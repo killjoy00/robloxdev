@@ -1,0 +1,207 @@
+-- Generated Roblox-native hulls and four environment kits. Client only.
+local RS=game:GetService("ReplicatedStorage")
+local Campaign=require(RS:WaitForChild("Shared"):WaitForChild("Campaign"))
+local Art={}
+local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
+local function make(parent,class,size,tint,cf,material,transparency)
+    local p=Instance.new(class or "Part")
+    p.Name="Hull detail"; p.Size=size; p.Color=tint; p.CFrame=cf; p.Anchored=true
+    p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+    p.Material=material or Enum.Material.Metal; p.Transparency=transparency or 0
+    p.Parent=parent
+    return p
+end
+local neon=Enum.Material.Neon
+local metal=Enum.Material.Metal
+local black=Color3.fromRGB(19,25,41)
+local white=Color3.fromRGB(220,234,250)
+local shapes={
+    vanguard={width=1.15,length=1.20,wing=1.25,pods=2,style="balanced"},
+    kestrel={width=.82,length=1.46,wing=1.48,pods=2,style="swept"},
+    bulwark={width=1.65,length=1.18,wing=.93,pods=4,style="heavy"},
+    wraith={width=1.26,length=1.1,wing=1.42,pods=4,style="missile"},
+    arcwing={width=.9,length=1.12,wing=1.8,pods=2,style="arc"},
+    haven={width=1.75,length=1.36,wing=1.12,pods=4,style="carrier"},
+    lancer={width=.83,length=1.92,wing=.85,pods=2,style="lance"},
+}
+local enemyWorld={
+    ion_frigate=2,corroder=2,disruptor=2,arc_spire=2,storm_weaver=2,boss2=2,
+    forge_turret=3,slag_bomber=3,ember_hunter=3,splitter=3,splitling=3,boss3=3,
+    phase_stalker=4,void_lancer=4,gravity_sentinel=4,echo_carrier=4,boss4=4,
+}
+local heavy={gunship=true,carrier=true,shieldguard=true,station=true,arc_spire=true,forge_turret=true,slag_bomber=true,gravity_sentinel=true,echo_carrier=true}
+local fast={scout=true,drone=true,interceptor=true,rusher=true,storm_weaver=true,ember_hunter=true,phase_stalker=true,splitling=true}
+function Art.ship(parent,kind,shipId,worldIndex)
+    local m=Instance.new("Model")
+    m.Name=kind; m.Parent=parent
+    local player=kind=="player"
+    local friendly=player or kind=="escort"
+    local boss=Campaign.isBoss(kind)
+    local spec=Campaign.Ships[shipId or "vanguard"] or Campaign.Ships.vanguard
+    local stage=enemyWorld[kind] or worldIndex or 1
+    local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color(Campaign.Worlds[stage].color))
+    local armor=friendly and Color3.fromRGB(103,130,169) or Color3.fromRGB(73,62,89):Lerp(accent,.14)
+    local trim=friendly and white or Color3.fromRGB(177,154,175)
+    local form=player and shapes[spec.id] or {width=heavy[kind] and 1.34 or .95,length=fast[kind] and 1.25 or 1,wing=fast[kind] and 1.42 or .95,pods=heavy[kind] and 4 or 2,style=heavy[kind] and "heavy" or "swept"}
+    local scale=player and 1.19 or (kind=="escort" and .47 or (boss and 2.25 or (kind=="module" and .95 or (heavy[kind] and 1.2 or .82))))
+    local facing=friendly and 1 or -1
+    local function piece(size,tint,x,y,z,rotation,mat,class,alpha)
+        return make(m,class,size*scale,tint,CFrame.new(x*scale,y*scale,z*scale*facing)*CFrame.Angles(0,(rotation or 0)+(friendly and 0 or math.pi),0),mat,alpha)
+    end
+    local function light(size,x,y,z,tint)
+        return piece(size,tint or accent,x,y,z,0,neon)
+    end
+    if kind=="boulder" then
+        local p=piece(Vector3.new(2.1,1.2,2.3),Color3.fromRGB(91,85,98),0,0,0,0,Enum.Material.Slate)
+        local mesh=Instance.new("SpecialMesh"); mesh.MeshType=Enum.MeshType.Sphere; mesh.Scale=Vector3.new(.93,.77,1.18); mesh.Parent=p
+        m.PrimaryPart=p
+        return m
+    end
+    if kind=="module" then
+        local p=piece(Vector3.new(1.8,.7,2.0),armor,0,0,0,0)
+        m.PrimaryPart=p
+        piece(Vector3.new(1.2,.45,1.4),black,0,.45,0)
+        light(Vector3.new(.85,.15,1.1),0,.75,0)
+        for _,side in ipairs({-1,1}) do
+            piece(Vector3.new(.55,.34,1.85),trim,side*.98,0,0,side*.15)
+        end
+        return m
+    end
+    if boss then
+        -- Four genuinely different silhouettes, using a shared readable red/scene-color core.
+        local width=stage==2 and 3.0 or (stage==3 and 2.0 or (stage==4 and 2.45 or 2.15))
+        local length=stage==2 and 2.4 or (stage==3 and 3.05 or (stage==4 and 3.45 or 2.65))
+        m.PrimaryPart=piece(Vector3.new(width,.72,length),armor,0,0,0)
+        piece(Vector3.new(width*.80,.42,length*.73),black,0,.55,0)
+        light(Vector3.new(.62,.24,1.36),0,.83,-.12)
+        piece(Vector3.new(width*.66,.35,length*.66),trim,0,.22,1.1,0,metal,"WedgePart")
+        for _,side in ipairs({-1,1}) do
+            if stage==2 then
+                piece(Vector3.new(1.9,.46,2.4),armor,side*1.68,.01,-.15,side*.1)
+                piece(Vector3.new(1.42,.20,2.0),black,side*1.68,.36,-.15)
+                light(Vector3.new(.18,.12,1.9),side*1.95,.51,-.15)
+                light(Vector3.new(.18,.12,1.9),side*1.42,.51,-.15)
+            elseif stage==3 then
+                piece(Vector3.new(.88,.85,2.9),armor,side*1.32,.13,.2,side*.28)
+                piece(Vector3.new(.68,.31,2.6),black,side*1.32,.64,.2,side*.28)
+                for i=1,4 do light(Vector3.new(.65,.13,.18),side*1.32,.84,-.92+i*.48,Color3.fromRGB(255,167,62)) end
+            elseif stage==4 then
+                piece(Vector3.new(1.15,.36,3.8),armor,side*1.9,.06,.12,side*.52,metal,"WedgePart")
+                piece(Vector3.new(.62,.24,2.5),trim,side*1.71,.29,-.15,side*.5)
+                light(Vector3.new(.17,.13,2.35),side*1.8,.48,-.1)
+                light(Vector3.new(.45,.18,.5),side*2.33,.14,-1.48)
+            else
+                piece(Vector3.new(1.15,.50,2.8),armor,side*1.25,.02,-.1,side*.23)
+                piece(Vector3.new(.82,.34,2.35),trim,side*1.25,.4,-.1,side*.23)
+                light(Vector3.new(.26,.14,1.45),side*1.25,.65,-.1)
+            end
+            local engine=light(Vector3.new(.46,.25,1.35),side*.75,.04,1.95)
+            engine.Name="EngineFlame"; engine.Transparency=.18
+        end
+        return m
+    end
+    local width,length,wing=form.width,form.length,form.wing
+    m.PrimaryPart=piece(Vector3.new(width,.62,length*2.05),armor,0,0,0)
+    piece(Vector3.new(width*.85,.4,length*.84),trim,0,.18,-length*.85,0,metal,"WedgePart")
+    piece(Vector3.new(width*.47,.35,length*.70),black,0,.54,-length*.20)
+    light(Vector3.new(width*.26,.12,length*.50),0,.76,-length*.20)
+    for _,side in ipairs({-1,1}) do
+        local offset=width*.62+wing*.37
+        local sweep=form.style=="swept" and .58 or (form.style=="arc" and .39 or .18)
+        piece(Vector3.new(wing,.27,length*1.38),armor,side*offset,.02,.06,side*sweep,metal,"WedgePart")
+        piece(Vector3.new(wing*.74,.17,length*.68),trim,side*offset,.20,.05,side*sweep)
+        light(Vector3.new(.11,.12,length*.83),side*offset,.35,.05)
+        piece(Vector3.new(.38,.48,length*1.28),black,side*width*.52,.09,length*.38)
+        light(Vector3.new(.22,.14,length*.78),side*width*.52,.41,length*.33)
+        if form.style=="missile" or form.style=="heavy" or form.style=="carrier" then
+            for i=1,2 do
+                piece(Vector3.new(.36,.31,.79),black,side*(offset+.09),.37,-.28+i*.53)
+                light(Vector3.new(.20,.11,.34),side*(offset+.09),.56,-.28+i*.53)
+            end
+        elseif form.style=="lance" then
+            piece(Vector3.new(.24,.25,length*1.72),trim,side*.36,.25,-length*.55)
+            light(Vector3.new(.13,.13,length*1.35),side*.36,.43,-length*.55)
+        elseif form.style=="arc" then
+            light(Vector3.new(.42,.14,.72),side*(offset+.63),.13,-.20)
+        end
+        local engine=light(Vector3.new(.27,.19,1.25),side*width*.52,.05,length*1.22)
+        engine.Name="EngineFlame"; engine.Transparency=.12
+        piece(Vector3.new(.49,.22,1.7),accent,side*width*.52,.02,length*1.39,0,neon,nil,.76)
+    end
+    return m
+end
+Art.Palettes={
+    {bg={7,16,34},ambient={111,144,184},light={223,237,255},star={130,183,240},debris={56,69,94},planet={34,62,99}},
+    {bg={10,11,42},ambient={128,128,211},light={196,212,255},star={159,178,255},debris={65,67,124},planet={58,47,125}},
+    {bg={33,12,13},ambient={183,111,72},light={255,204,142},star={255,178,102},debris={111,67,52},planet={116,51,25}},
+    {bg={12,6,29},ambient={121,84,180},light={224,171,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
+}
+function Art.applyPalette(viewport,index)
+    local p=Art.Palettes[index]
+    viewport.BackgroundColor3=color(p.bg); viewport.Ambient=color(p.ambient); viewport.LightColor=color(p.light)
+    return p
+end
+function Art.scene(parent,index)
+    local folder=Instance.new("Folder"); folder.Name="World environment"; folder.Parent=parent
+    local p=Art.Palettes[index]
+    local accent=color(Campaign.Worlds[index].color)
+    local items={}
+    local function prop(size,tint,x,y,z,angle,mat,alpha,class)
+        return make(folder,class,size,tint,CFrame.new(x,y,z)*CFrame.Angles(0,angle or 0,0),mat,alpha)
+    end
+    local planet=prop(Vector3.new(34,16,34),color(p.planet),23,-19,-20,0,Enum.Material.SmoothPlastic,.12)
+    planet.Shape=Enum.PartType.Ball
+    -- Thin ring arcs on the background plane; never obscure enemies.
+    local centerX=23
+    for i=1,22 do
+        local angle=2*math.pi*i/22
+        local radius=index==4 and 19 or 22
+        local r=prop(Vector3.new(.48,.14,5.5),accent,centerX+math.cos(angle)*radius,-15,-20+math.sin(angle)*radius,-angle,neon,.65)
+    end
+    if index==1 then
+        for i=1,6 do
+            local side=i%2==0 and 1 or -1
+            local z=-36+i*10
+            local x=side*(14+i%3*4)
+            local wreck=prop(Vector3.new(4.8,.75,2.4),color(p.debris),x,-6,z,i*.64,metal,.10,"WedgePart")
+            table.insert(items,{part=wreck,x=x,y=-6,z=z,angle=i*.64,spin=.11*(side),speed=2.0})
+        end
+    elseif index==2 then
+        for i=1,14 do
+            local x=(i%2==0 and -1 or 1)*(12+i%4*3)
+            local z=-43+i*6.1
+            local shard=prop(Vector3.new(.55,.8,4.2),accent,x,-6,z,i*.44,neon,.65,"WedgePart")
+            table.insert(items,{part=shard,x=x,y=-6,z=z,angle=i*.44,spin=.18,speed=4.0,pulse=true})
+        end
+    elseif index==3 then
+        for i=1,8 do
+            local x=(i%2==0 and -1 or 1)*(13+i%3*3)
+            local z=-42+i*10
+            local plate=prop(Vector3.new(4.6,.55,6.8),color(p.debris),x,-6,z,i*.16,metal,.1)
+            table.insert(items,{part=plate,x=x,y=-6,z=z,angle=i*.16,spin=.03,speed=2.3})
+            local heat=prop(Vector3.new(.44,.18,5.9),accent,x,-5.6,z,i*.16,neon,.20)
+            table.insert(items,{part=heat,x=x,y=-5.6,z=z,angle=i*.16,spin=.03,speed=2.3,pulse=true})
+        end
+    else
+        for i=1,12 do
+            local x=(i%2==0 and -1 or 1)*(13+i%3*3)
+            local z=-43+i*6.7
+            local obelisk=prop(Vector3.new(1.6,2.5,4.3),color(p.debris),x,-7,z,i*.41,metal,.10,"WedgePart")
+            table.insert(items,{part=obelisk,x=x,y=-7,z=z,angle=i*.41,spin=.14,speed=2.8})
+            local glow=prop(Vector3.new(.22,.18,3.8),accent,x,-5.5,z,i*.41,neon,.33)
+            table.insert(items,{part=glow,x=x,y=-5.5,z=z,angle=i*.41,spin=.14,speed=2.8,pulse=true})
+        end
+    end
+    return folder,items
+end
+function Art.animate(items,dt,time,move)
+    for i,v in ipairs(items) do
+        if move then
+            v.z+=v.speed*dt; v.angle+=v.spin*dt
+            if v.z>32 then v.z=-44 end
+        end
+        v.part.CFrame=CFrame.new(v.x,v.y,v.z)*CFrame.Angles(0,v.angle,0)
+        if v.pulse then v.part.Transparency=.48+.22*math.sin(time*4+i*.7) end
+    end
+end
+return Art

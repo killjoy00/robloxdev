@@ -34,6 +34,7 @@ jobs:
           luau tests/profile.luau
           luau tests/abilities.luau
           luau tests/builds.luau
+          luau tests/campaign.luau
       - uses: CompeyDev/setup-rokit@v0.2.1
       - name: Build Roblox place
         run: |

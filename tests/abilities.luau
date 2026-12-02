@@ -1,4 +1,5 @@
 local Run=require("../src/shared/Run")
+local testRun=require("./fixture")
 local A=Run.Abilities
 assert(#A.Order==23,"canonical base ability inventory")
 local function equip(s,id,rank)
@@ -7,9 +8,9 @@ local function equip(s,id,rank)
     s.cooldowns[id]=0
 end
 local function fixture(id,rank)
-    local s=Run.new(9,{})
+    local s=testRun(9,{})
     if id then equip(s,id,rank) end
-    s.t=30; s.openerIndex=9; s.spawnIn=999; s.fire=999
+    s.t=30; s.worldT=30; s.openerIndex=9; s.spawnIn=999; s.fire=999
     s.hull=50; s.shield=10; s.regen=999
     s.enemies={{id=11,kind="gunship",x=0,z=-1,hp=120,maxHp=120,damage=12,interval=2,speed=.1,fire=999}}
     s.bullets={{id=12,kind="chaff",x=0,z=9,vx=0,vz=15,damage=8},
@@ -52,7 +53,7 @@ for _,id in ipairs(A.Order) do
     elseif id=="ion_mine" then assert(#s.mines==1); s.bullets={}; step(s,10); assert(#s.mines==0 and s.enemies[1].hp<120)
     end
 end
-local unowned=Run.new(2,{})
+local unowned=testRun(2,{})
 assert(not Run.cast(unowned,"strike") and not Run.cast(unowned,{}))
 for _,id in ipairs({"mend","strike"}) do
     unowned.phase="draft"; unowned.offers={id}

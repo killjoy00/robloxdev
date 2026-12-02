@@ -12,14 +12,15 @@ local channel=Instance.new("RemoteEvent")
 channel.Name="StarRunChannel"; channel.Parent=RS
 local sessions={}
 local clean=Profile.clean
+local Campaign=Run.Campaign
 local function send(player,s)
     if player.Parent~=Players or not s.ready then return end
-    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar)},loading=s.loading,practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips)},selectedShip=s.selectedShip,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function load(player)
     if sessions[player] then return end
-    local s={loading=true,profile=clean(nil),ready=false,busy=false,practice=false,last=0,message="",settled=false}
+    local s={loading=true,profile=clean(nil),ready=false,busy=false,practice=false,last=0,message="",settled=false,selectedShip="vanguard"}
     sessions[player]=s
     task.spawn(function()
         local ok,data=pcall(function() return store:GetAsync("p:"..player.UserId) end)
@@ -55,7 +56,11 @@ local function transact(player,s,operation,id,value)
         if ok and result then
             s.profile=clean(result)
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
-            if operation=="reward" then s.settled=true else s.pendingPurchase=nil end
+            if operation=="reward" then s.settled=true
+            else
+                s.pendingPurchase=nil
+                if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end
+            end
         elseif ok then s.pendingPurchase=nil; s.message="Purchase unavailable."
         else s.message="Save failed. Retry; no reward has been confirmed." end
         send(player,s)
@@ -63,7 +68,7 @@ local function transact(player,s,operation,id,value)
 end
 local function settle(player,s)
     if s.run and s.run.phase=="ended" and not s.settled and not s.busy then
-        transact(player,s,"reward",s.runId,s.run.cores)
+        transact(player,s,"reward",s.runId,Run.reward(s.run))
     end
 end
 channel.OnServerEvent:Connect(function(player,action,value)
@@ -76,9 +81,14 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if s.loading or s.busy or not s.ready then return end
     if action=="retryPurchase" and not s.run and s.pendingPurchase then
         local pending=s.pendingPurchase
-        transact(player,s,"purchase",pending.id,pending.value)
-    elseif action=="launch" and not s.run and not s.pendingPurchase then
-        s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar)
+        transact(player,s,pending.operation or "purchase",pending.id,pending.value)
+    elseif action=="selectShip" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.owned(s.profile,value) then
+        s.selectedShip=value
+    elseif action=="buyShip" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.Ships[value] and Campaign.Ships[value].cost and not Campaign.owned(s.profile,value) then
+        s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="shipPurchase"}
+        transact(player,s,"shipPurchase",s.pendingPurchase.id,value)
+    elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) then
+        s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar,s.selectedShip)
         s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
@@ -87,6 +97,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
+    elseif action=="advance" and s.run then Run.advance(s.run); settle(player,s)
+    elseif action=="retreat" and s.run then Run.retreat(s.run); settle(player,s)
     elseif action=="settle" then settle(player,s)
     elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then s.run=nil; s.message=""
     else return end
