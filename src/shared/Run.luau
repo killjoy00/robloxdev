@@ -32,7 +32,7 @@ function Run.new(seed,hangar)
     local sh=44+8*(hangar.shield or 0)
     return {rng=math.floor(seed)%2147483646+1,phase="combat",t=0,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
         damage=12+2*(hangar.damage or 0),interval=.48,fire=.15,novaDamage=35,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,boss=false,
-        enemies={},bullets={},offers={},ranks={},shotId=0,shotX=0,shotZ=0,beam=0,beamIn=7,cores=0,reason=""}
+        enemies={},bullets={},offers={},ranks={},shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",beam=0,beamIn=7,cores=0,reason=""}
 end
 local function finish(s,win,reason)
     s.phase="ended"
@@ -40,6 +40,8 @@ local function finish(s,win,reason)
     s.reason=reason
     s.cores=math.floor(s.kills/2)+math.floor(s.t/15)+(win and 24 or 5)
     s.bullets={}
+    s.beam=0
+    s.guard=0
 end
 local function hurt(s,d)
     if s.guard>0 then return end
@@ -94,10 +96,10 @@ end
 function Run.cast(s,id)
     if s.phase~="combat" then return false end
     if id=="aegis" and s.aegis<=0 then
-        s.aegis=14; s.guard=3
+        s.aegis=14; s.guard=3; s.castId+=1; s.lastCast=id
         return true
     elseif id=="nova" and s.nova<=0 then
-        s.nova=21
+        s.nova=21; s.castId+=1; s.lastCast=id
         for _,e in ipairs(s.enemies) do e.hp-=s.novaDamage end
         collect(s)
         return true
@@ -180,6 +182,6 @@ function Run.snapshot(s)
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,x=b.x,z=b.z}) end
     return {phase=s.phase,t=s.t,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,enemies=enemies,bullets=bullets,offers=table.clone(s.offers),
-        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,cores=s.cores,win=s.win,reason=s.reason}
+        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run

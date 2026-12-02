@@ -118,9 +118,15 @@ local tracer=part(world,Vector3.new(.12,.12,1),C.cyan,CFrame.new(0,0,0),Enum.Mat
 tracer.Transparency=1
 local beam=part(world,Vector3.new(1.6,.25,38),C.red,CFrame.new(0,-.65,-7),Enum.Material.Neon)
 beam.Transparency=1
+local novaFlash=part(world,Vector3.new(.15,2,2),C.amber,CFrame.new(0,-.4,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
+novaFlash.Shape=Enum.PartType.Cylinder; novaFlash.Transparency=1
 local warning=text(root,UDim2.fromScale(.12,.215),UDim2.fromScale(.76,.055),"",20,C.red)
 warning.TextXAlignment=Enum.TextXAlignment.Center
 warning.ZIndex=4
+local bossTrack=box(root,UDim2.fromScale(.18,.276),UDim2.fromScale(.64,.018),C.line)
+bossTrack.ZIndex=4; bossTrack.Visible=false
+local bossFill=box(bossTrack,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.red)
+bossFill.ZIndex=5
 local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.91,.042),"",16,C.muted)
 local aegis=button(root,UDim2.fromScale(.045,.85),UDim2.fromScale(.44,.115),"AEGIS",function() action("cast","aegis") end,C.cyan)
 local nova=button(root,UDim2.fromScale(.515,.85),UDim2.fromScale(.44,.115),"NOVA",function() action("cast","nova") end,C.amber)
@@ -144,6 +150,8 @@ local latest=nil
 local oldRun=nil
 local shotId=-1
 local shotFade=0
+local castId=0
+local novaFade=0
 local function reconcile(objects,items,create)
     local alive={}
     for _,v in ipairs(items) do
@@ -187,8 +195,9 @@ local function draw(s)
     xp.Visible=r~=nil
     overlay.Visible=not r or r.phase~="combat"
     warning.Text=""
+    bossTrack.Visible=false
     if r then
-        if not oldRun then shotId=-1 end
+        if not oldRun then shotId=-1; castId=0; novaFade=0 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
@@ -201,6 +210,19 @@ local function draw(s)
         shield.Transparency=r.guard>0 and .68 or 1
         beam.Transparency=r.beam>0 and .66 or 1
         warning.Text=r.beam>0 and string.format("BEAM CHARGING  %.1fs",r.beam) or (r.boss and "HARVESTER" or "")
+        if r.phase=="combat" and r.boss then
+            for _,enemy in ipairs(r.enemies) do
+                if enemy.kind=="boss" then
+                    bossTrack.Visible=true
+                    bossFill.Size=UDim2.fromScale(math.clamp(enemy.hp/enemy.maxHp,0,1),1)
+                    break
+                end
+            end
+        end
+        if r.castId~=castId then
+            castId=r.castId
+            if r.lastCast=="nova" then novaFade=.65 end
+        end
         reconcile(enemies,r.enemies,function(v) return ship(v.kind) end)
         reconcile(bullets,r.bullets,function(v)
             return part(world,Vector3.new(.24,.24,.87),C.red,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
@@ -233,19 +255,20 @@ local function draw(s)
             else setPrimary("RETRY SAVE",function() action("settle") end) end
         end
     else
-        clearObjects(enemies); clearObjects(bullets); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1
+        clearObjects(enemies); clearObjects(bullets); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; novaFlash.Transparency=1; novaFade=0
         title.Text="THE HANGAR"; title.TextColor3=C.cyan
         desc.Text=s.loading and "Loading your pilot profile..." or ((s.message~="" and s.message) or "Auto-fire is active. Time Aegis and Nova. Earn Cores to upgrade.")
         for i,u in ipairs(Run.Hangar) do
             local rank=s.profile.hangar[u.id] or 0
             local cost=Run.cost(rank)
-            local can=not s.loading and not s.busy and rank<10 and s.profile.cores>=cost
+            local can=not s.loading and not s.busy and not s.pendingPurchase and rank<10 and s.profile.cores>=cost
             local id=u.id
             local label=u.name.."  "..rank.."/10  •  "..u.description.."  •  "..(rank>=10 and "MAX" or cost.." C")
             setChoice(i,label,can and function() action("buy",id) end or nil)
             choices[i].TextColor3=can and C.white or C.muted
         end
         if s.loading or s.busy then setPrimary("LOADING...",nil)
+        elseif s.pendingPurchase then setPrimary("RETRY PURCHASE SAVE",function() action("retryPurchase") end)
         else setPrimary("LAUNCH / DEBRIS BELT",function() action("launch") end) end
     end
     if r and r.phase=="draft" then
@@ -284,6 +307,12 @@ RunService.RenderStepped:Connect(function(dt)
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
         o.instance.Position=Vector3.new(o.x,.4,o.z)
     end
+    if novaFade>0 then
+        novaFade=math.max(0,novaFade-dt)
+        local radius=2+48*(1-novaFade/.65)
+        novaFlash.Size=Vector3.new(.15,radius,radius)
+        novaFlash.Transparency=1-.48*novaFade/.65
+    else novaFlash.Transparency=1 end
     if shotFade>0 then
         shotFade=math.max(0,shotFade-dt)
         tracer.Transparency=1-shotFade/.16

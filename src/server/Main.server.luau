@@ -3,29 +3,19 @@ local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local DataStoreService=game:GetService("DataStoreService")
 local HttpService=game:GetService("HttpService")
-local Run=require(RS:WaitForChild("Shared"):WaitForChild("Run"))
+local shared=RS:WaitForChild("Shared")
+local Run=require(shared:WaitForChild("Run"))
+local Profile=require(shared:WaitForChild("Profile"))
 local store=DataStoreService:GetDataStore("StarRunProfiles_v1")
 Players.CharacterAutoLoads=false
 local channel=Instance.new("RemoteEvent")
 channel.Name="StarRunChannel"; channel.Parent=RS
 local sessions={}
-local function clean(v)
-    local p={cores=0,hangar={damage=0,hull=0,shield=0},receipts={}}
-    if type(v)~="table" then return p end
-    if type(v.cores)=="number" and v.cores==v.cores then p.cores=math.clamp(math.floor(v.cores),0,10000000) end
-    if type(v.hangar)=="table" then
-        for k in pairs(p.hangar) do local n=v.hangar[k]; if type(n)=="number" and n==n then p.hangar[k]=math.clamp(math.floor(n),0,10) end end
-    end
-    if type(v.receipts)=="table" then
-        for _,id in ipairs(v.receipts) do if type(id)=="string" and #id<100 then table.insert(p.receipts,id) end end
-        while #p.receipts>48 do table.remove(p.receipts,1) end
-    end
-    return p
-end
+local clean=Profile.clean
 local function send(player,s)
     if player.Parent~=Players or not s.ready then return end
     channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar)},loading=s.loading,practice=s.practice,busy=s.busy,
-        message=s.message,settled=s.settled,run=s.run and Run.snapshot(s.run) or nil})
+        message=s.message,settled=s.settled,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function load(player)
     if sessions[player] then return end
@@ -49,18 +39,7 @@ local function transact(player,s,operation,id,value)
     send(player,s)
     task.spawn(function()
         local function change(old)
-            local p=clean(old)
-            if table.find(p.receipts,id) then return p end
-            if operation=="reward" then
-                p.cores=math.min(10000000,p.cores+value)
-            else
-                local rank=p.hangar[value]
-                if rank==nil or rank>=10 or p.cores<Run.cost(rank) then return nil end
-                p.cores-=Run.cost(rank); p.hangar[value]+=1
-            end
-            table.insert(p.receipts,id)
-            while #p.receipts>48 do table.remove(p.receipts,1) end
-            return p
+            return Profile.apply(old,operation,id,value)
         end
         local ok,result
         if s.practice then ok=true; result=change(s.profile)
@@ -76,8 +55,8 @@ local function transact(player,s,operation,id,value)
         if ok and result then
             s.profile=clean(result)
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
-            if operation=="reward" then s.settled=true end
-        elseif ok then s.message="Purchase unavailable."
+            if operation=="reward" then s.settled=true else s.pendingPurchase=nil end
+        elseif ok then s.pendingPurchase=nil; s.message="Purchase unavailable."
         else s.message="Save failed. Retry; no reward has been confirmed." end
         send(player,s)
     end)
@@ -95,11 +74,15 @@ channel.OnServerEvent:Connect(function(player,action,value)
     s.last=now
     if action=="ready" then s.ready=true; send(player,s); return end
     if s.loading or s.busy or not s.ready then return end
-    if action=="launch" and not s.run then
+    if action=="retryPurchase" and not s.run and s.pendingPurchase then
+        local pending=s.pendingPurchase
+        transact(player,s,"purchase",pending.id,pending.value)
+    elseif action=="launch" and not s.run and not s.pendingPurchase then
         s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar)
         s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
-    elseif action=="buy" and not s.run and type(value)=="string" and s.profile.hangar[value]~=nil then
-        transact(player,s,"purchase",HttpService:GenerateGUID(false),value)
+    elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
+        s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
+        transact(player,s,"purchase",s.pendingPurchase.id,value)
     elseif action=="cast" and s.run and (value=="aegis" or value=="nova") then
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
