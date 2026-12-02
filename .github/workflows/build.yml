@@ -1,0 +1,98 @@
+name: Build and publish Roblox test place
+on:
+  push:
+    branches: [main, star-run-first-playable]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to configured test place after checks
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: roblox-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Luau
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Compile scripts and run simulation tests
+        run: |
+          set -euo pipefail
+          find src tests -name '*.luau' -print0 | xargs -0 -n 1 luau-compile >/dev/null
+          luau tests/run.luau
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Build Roblox place
+        run: |
+          mkdir -p build
+          rojo build default.project.json --output build/star-run.rbxl
+          test -s build/star-run.rbxl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: star-run-place
+          path: build/star-run.rbxl
+          retention-days: 14
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: star-run-place
+          path: build
+      - name: Publish configured test place
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+          ROBLOX_PUBLISH_MODE: ${{ vars.ROBLOX_PUBLISH_MODE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ROBLOX_API_KEY" || -z "$ROBLOX_UNIVERSE_ID" || -z "$ROBLOX_PLACE_ID" ]]; then
+            echo "::error::Configure ROBLOX_API_KEY secret and ROBLOX_UNIVERSE_ID / ROBLOX_PLACE_ID variables."
+            exit 1
+          fi
+          [[ "$ROBLOX_UNIVERSE_ID" =~ ^[0-9]+$ && "$ROBLOX_PLACE_ID" =~ ^[0-9]+$ ]]
+          if [[ "$ROBLOX_PUBLISH_MODE" == assets ]]; then
+            request=$(jq -cn --argjson id "$ROBLOX_PLACE_ID" '{assetId:$id,assetType:"Place",published:true}')
+            response=$(curl --fail-with-body --silent --show-error --max-time 120 --request PATCH \
+              --header "x-api-key: $ROBLOX_API_KEY" --form "request=$request" \
+              --form "fileContent=@build/star-run.rbxl;type=application/octet-stream" \
+              "https://apis.roblox.com/assets/v1/assets/$ROBLOX_PLACE_ID")
+            op=$(jq -er '.path | select(test("^operations/[A-Za-z0-9_-]+$"))' <<< "$response")
+            for i in $(seq 1 40); do
+              sleep 5
+              response=$(curl --fail-with-body --silent --show-error --max-time 20 \
+                --header "x-api-key: $ROBLOX_API_KEY" "https://apis.roblox.com/assets/v1/$op")
+              if jq -e '.done == true' <<< "$response" >/dev/null; then
+                jq -e '.error == null and .response.isPublished == true' <<< "$response" >/dev/null
+                echo "Published revision $(jq -r '.response.revisionId' <<< "$response")"
+                exit 0
+              fi
+            done
+            echo "::error::Publication operation did not complete."
+            exit 1
+          elif [[ -z "$ROBLOX_PUBLISH_MODE" || "$ROBLOX_PUBLISH_MODE" == universe ]]; then
+            response=$(curl --fail-with-body --silent --show-error --max-time 120 --request POST \
+              --header "x-api-key: $ROBLOX_API_KEY" --header 'Content-Type: application/octet-stream' \
+              --data-binary @build/star-run.rbxl \
+              "https://apis.roblox.com/universes/v1/$ROBLOX_UNIVERSE_ID/places/$ROBLOX_PLACE_ID/versions?versionType=Published")
+            version=$(jq -er '.versionNumber | select(. != null)' <<< "$response")
+            echo "Published place version $version"
+          else
+            echo "::error::ROBLOX_PUBLISH_MODE must be universe or assets."
+            exit 1
+          fi
+          echo "Test place: https://www.roblox.com/games/$ROBLOX_PLACE_ID"
