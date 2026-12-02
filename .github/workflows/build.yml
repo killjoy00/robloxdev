@@ -2,7 +2,7 @@ name: Build and publish Roblox test place
 on:
   push:
     branches: [main, star-run-first-playable]
-    paths: ['src/**', 'tests/**', 'default.project.json', 'rokit.toml']
+    paths: ['src/**', 'tests/**', 'default.project.json', 'rokit.toml', '.github/workflows/build.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -46,7 +46,7 @@ jobs:
           retention-days: 14
   publish:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
