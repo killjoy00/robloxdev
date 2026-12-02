@@ -83,7 +83,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
         transact(player,s,"purchase",s.pendingPurchase.id,value)
-    elseif action=="cast" and s.run and (value=="aegis" or value=="nova") then
+    elseif action=="cast" and s.run and type(value)=="string" and #value<=32 then
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)

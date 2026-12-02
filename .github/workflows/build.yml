@@ -32,6 +32,7 @@ jobs:
           find src tests -name '*.luau' -print0 | xargs -0 -n 1 luau-compile >/dev/null
           luau tests/run.luau
           luau tests/profile.luau
+          luau tests/abilities.luau
       - uses: CompeyDev/setup-rokit@v0.2.1
       - name: Build Roblox place
         run: |
