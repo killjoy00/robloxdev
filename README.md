@@ -1,1 +1,23 @@
-# robloxdev
+# Star/Run: Roblox prototype
+
+A Roblox-native interpretation of [Star/Run](https://github.com/killjoy00/StarRun), not a port of its Godot executable. The first slice is Debris Belt: an automatic space shooter with real enemy waves, telegraphed attacks, active skills, random upgrade drafts, a boss, Core payouts and permanent Hangar purchases.
+
+## Play
+Launch from the Hangar. Weapons target and fire automatically. Use Aegis to block incoming hits, Nova to damage all visible enemies, and choose one of three upgrades at each level. Defeat the Harvester or return to the Hangar after destruction. Cores purchase permanent weapon, hull and shield upgrades. Touch controls and keyboard 1/2 are supported. There is no steering. Runs are solo instances of the combat simulation within a shared Roblox server; cooperative play is not implemented.
+
+## Architecture
+* Pure Luau simulation in src/shared/Run.luau; server owns time, RNG, health, cooldowns, choices and rewards.
+* Server owns profile loading and transactional DataStore updates; client sends only validated action requests. Failed data loads permit a clearly labeled temporary practice session without persistent writes.
+* Client renders a local 3D viewport with generated ship geometry and a responsive HUD. No external assets or runtime HTTP required.
+* GitHub Actions compiles every Luau file, runs the deterministic simulation tests, and builds a Rojo place artifact. Main-branch manual workflow with Publish selected publishes only after tests pass and the configured IDs/key are present. Pull request and default runs are build-only. It updates the existing place only; it does not change audience or make the game public.
+* Roblox publishing defaults to the universe place-version endpoint matching the original universe:publish setup. If the key uses the newer Assets API permissions, set repository variable ROBLOX_PUBLISH_MODE to assets; the workflow polls the operation and validates publication.
+* Required GitHub secret ROBLOX_API_KEY, variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID. Never put keys in source.
+
+## First playable gates
+- [ ] Verify Actions build and place publication.
+- [ ] Open private experience on phone; verify HUD, drafts, active abilities, boss and retry.
+- [ ] Finish a run, buy a Hangar upgrade, rejoin, verify persistence.
+- [ ] Check two simultaneous players cannot affect each other's runs.
+- [ ] Tune first-run difficulty and improve effects after real-device playtest.
+
+This is an initial slice, not the full four-world campaign. No Robux purchases, paid boosts, analytics or public launch. Subsequent work: authored boss patterns and stages, four active slots, ship unlocks, richer fusions, cosmetic rewards and opt-in co-op. No claims of engine testing or human playability until verified in Roblox. First-run publication is explicitly selected from Actions after the PR is merged; no public audience settings are changed. Failed purchase retries preserve the same receipt ID to avoid charging twice. A server crash before settlement remains a limitation.
