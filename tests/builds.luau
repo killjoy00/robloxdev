@@ -1,9 +1,10 @@
 local Run=require("../src/shared/Run")
+local testRun=require("./fixture")
 local A,B=Run.Abilities,Run.Build
 assert(#A.Order==23 and #A.FusionOrder==12 and #B.WeaponOrder==4 and #B.Synergies==5 and #B.Links==8)
 local function fixture()
-    local s=Run.new(29,{})
-    s.t=30; s.openerIndex=9; s.spawnIn=999; s.fire=999
+    local s=testRun(29,{})
+    s.t=30; s.worldT=30; s.openerIndex=9; s.spawnIn=999; s.fire=999
     s.hull=45; s.shield=5; s.regen=999
     s.enemies={{id=101,kind="gunship",x=0,z=-1,hp=300,maxHp=300,damage=12,interval=2,speed=.1,fire=999}}
     s.bullets={{id=102,kind="chaff",x=0,z=10,vx=0,vz=15,damage=8},
