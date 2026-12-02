@@ -181,10 +181,11 @@ local novaFlash=part(world,Vector3.new(.15,2,2),C.amber,CFrame.new(0,-.4,12)*CFr
 novaFlash.Shape=Enum.PartType.Cylinder; novaFlash.Transparency=1
 local hitFlash=part(world,Vector3.new(.13,5.4,5.4),C.red,CFrame.new(0,-.46,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
 hitFlash.Shape=Enum.PartType.Cylinder; hitFlash.Transparency=1
+local hiddenPose=CFrame.new(1000,-100,0)
 local decoyShip=ship("escort")
-decoyShip:PivotTo(CFrame.new(8,-100,12))
+decoyShip:PivotTo(hiddenPose)
 local wingModels,guardModels={},{}
-for i=1,4 do wingModels[i]=ship("escort"); guardModels[i]=ship("escort"); wingModels[i]:PivotTo(CFrame.new(0,-100,0)); guardModels[i]:PivotTo(CFrame.new(0,-100,0)) end
+for i=1,4 do wingModels[i]=ship("escort"); guardModels[i]=ship("escort"); wingModels[i]:PivotTo(hiddenPose); guardModels[i]:PivotTo(hiddenPose) end
 local warning=text(root,UDim2.fromScale(.12,.215),UDim2.fromScale(.76,.055),"",20,C.red)
 warning.TextXAlignment=Enum.TextXAlignment.Center
 warning.ZIndex=4
@@ -232,6 +233,8 @@ local shotId=-1
 local shotFade=0
 local castId=0
 local novaFade=0
+local novaDuration=.65
+local novaRadius=48
 local hitId=0
 local hitFade=0
 local castFade=0
@@ -346,7 +349,10 @@ local function draw(s)
             local spec=Catalog.ById[r.lastCast]
             local color=spec and roleColors[spec.role] or C.cyan
             novaFlash.Color=color
-            novaFade=(r.lastCast=="nova" or r.lastCast=="overload" or r.lastCast=="emp") and .65 or .32
+            local wide=r.lastCast=="nova" or r.lastCast=="overload" or r.lastCast=="emp"
+            novaDuration=wide and .65 or .32
+            novaRadius=wide and 48 or 12
+            novaFade=novaDuration
             burst(0,12,color,false)
             if r.lastCast=="strike" or r.lastCast=="siphon" then
                 local a,b=Vector3.new(0,.7,12),Vector3.new(r.castX,.7,r.castZ)
@@ -496,11 +502,11 @@ RunService.RenderStepped:Connect(function(dt)
     local guards=r and r.phase~="ended" and r.guardCount or 0
     for i=1,4 do
         local x=(i-(escorts+1)/2)*2.4
-        wingModels[i]:PivotTo(i<=escorts and CFrame.new(x,.1,12+math.sin(visualTime*4+i)*.7) or CFrame.new(0,-100,0))
+        wingModels[i]:PivotTo(i<=escorts and CFrame.new(x,.1,12+math.sin(visualTime*4+i)*.7) or hiddenPose)
         local angle=visualTime*2+i*math.pi*.5
-        guardModels[i]:PivotTo(i<=guards and CFrame.new(math.sin(angle)*3.8,.15,12+math.cos(angle)*2.6)*CFrame.Angles(0,angle,0) or CFrame.new(0,-100,0))
+        guardModels[i]:PivotTo(i<=guards and CFrame.new(math.sin(angle)*3.8,.15,12+math.cos(angle)*2.6)*CFrame.Angles(0,angle,0) or hiddenPose)
     end
-    decoyShip:PivotTo((effect.decoy or 0)>0 and CFrame.new(8,.1,12) or CFrame.new(0,-100,0))
+    decoyShip:PivotTo((effect.decoy or 0)>0 and CFrame.new(8,.1,12) or hiddenPose)
     for i=#sparks,1,-1 do
         local p=sparks[i]
         p.left-=dt
@@ -521,9 +527,9 @@ RunService.RenderStepped:Connect(function(dt)
     else hitFlash.Transparency=1 end
     if novaFade>0 then
         novaFade=math.max(0,novaFade-dt)
-        local radius=2+48*(1-novaFade/.65)
+        local radius=2+novaRadius*(1-novaFade/novaDuration)
         novaFlash.Size=Vector3.new(.15,radius,radius)
-        novaFlash.Transparency=1-.34*novaFade/.65
+        novaFlash.Transparency=1-.34*novaFade/novaDuration
     else novaFlash.Transparency=1 end
     if castFade>0 then
         castFade=math.max(0,castFade-dt)
