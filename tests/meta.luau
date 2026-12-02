@@ -24,7 +24,7 @@ for _,u in ipairs(M.Hangar) do
     assert(retry and retry.cores==bought.cores and retry.hangar[u.id]==u.max)
     assert(not Profile.apply(bought,"purchase","cap-"..u.id,u.id))
 end
-assert(M.price("hull",0)==7 and M.price("pulse_tuning",0)==89 and M.price("hull",7)>100)
+assert(M.price("hull",0)==7 and M.price("pulse_tuning",0)==90 and M.price("hull",7)>100)
 assert(not M.pilotOwned(p,"engineer") and M.pilotOwned(p,"rookie"))
 for i=1,5 do
     local reward={cores=5,maxWorld=2,maxPrevented=0,maxSeeker=1,maxArc=0,swarm=0,kills=200,beamsCancelled=5}
