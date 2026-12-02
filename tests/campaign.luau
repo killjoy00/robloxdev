@@ -6,7 +6,7 @@ local function has(s,id) return (s.weaponRanks[id] or 0)>0 end
 for _,id in ipairs(C.ShipOrder) do
     local spec=C.Ships[id]
     local s=Run.new(20,{hull=2,shield=3,damage=4},id)
-    assert(s.shipId==id and s.hull==spec.hull+24 and s.shield==spec.shield+24)
+    assert(s.shipId==id and s.hull==spec.hull+24 and s.shield==spec.shield+30)
     assert(s.world==1 and s.stageClears==0 and #s.slots==1 and s.slots[1]==spec.signature)
     for _,weapon in ipairs(Run.Build.WeaponOrder) do assert(s.weaponRanks[weapon]==spec.weapons[weapon],id.." starting weapon mismatch") end
     assert(Run.cast(s,spec.signature),id.." signature not usable")

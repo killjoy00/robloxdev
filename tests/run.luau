@@ -5,7 +5,7 @@ local function step(s,n)
 end
 local s=testRun(123,{})
 assert(s.hull==100 and s.shield==44 and s.damage==12)
-assert(Run.cost(0)==15 and Run.cost(10)>Run.cost(0))
+assert(Run.cost("damage",0)==7 and Run.cost("damage",10)>Run.cost("damage",0))
 assert(Run.cast(s,"aegis"))
 assert(not Run.cast(s,"aegis"))
 assert(not Run.cast(s,"bad"))

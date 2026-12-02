@@ -2,23 +2,24 @@
 local Profile={}
 local Run=if script then require(script.Parent.Run) else require("./Run")
 local Campaign=Run.Campaign
-local limits={maxWorld=4,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1}
+local Meta=Run.Meta
+local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000}
+local limits={maxWorld=4,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
 local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
 end
 function Profile.clean(v)
-    local p={cores=0,hangar={damage=0,hull=0,shield=0},receipts={},stats={maxWorld=0,maxPrevented=0,maxSeeker=0,maxArc=0,swarm=0},purchasedShips={}}
+    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={}}
+    for id in pairs(limits) do p.stats[id]=0 end
+    for id in pairs(cumulative) do p.stats[id]=0 end
     if type(v)~="table" then return p end
     if type(v.cores)=="number" and v.cores==v.cores then p.cores=math.clamp(math.floor(v.cores),0,10000000) end
-    if type(v.hangar)=="table" then
-        for k in pairs(p.hangar) do
-            local n=v.hangar[k]
-            if type(n)=="number" and n==n then p.hangar[k]=math.clamp(math.floor(n),0,10) end
-        end
-    end
+    p.hangar=Meta.cleanRanks(v.hangar)
     if type(v.stats)=="table" then
         for id,max in pairs(limits) do if bounded(v.stats[id],max) then p.stats[id]=v.stats[id] end end
+        for id,max in pairs(cumulative) do if bounded(v.stats[id],max) then p.stats[id]=v.stats[id] end end
     end
+    if type(v.purchasedPilots)=="table" and v.purchasedPilots.daredevil==true then p.purchasedPilots.daredevil=true end
     if type(v.purchasedShips)=="table" and v.purchasedShips.lancer==true then p.purchasedShips.lancer=true end
     if type(v.receipts)=="table" then
         local seen={}
@@ -40,9 +41,15 @@ function Profile.apply(old,operation,id,value)
         if type(value)=="table" then
             cores=value.cores
             for stat,max in pairs(limits) do
-                if not bounded(value[stat],max) then return nil end
-                p.stats[stat]=math.max(p.stats[stat],value[stat])
+                local v=stat=="maxBeamsCancelled" and (value.beamsCancelled or 0) or value[stat]
+                if not bounded(v,max) then return nil end
+                p.stats[stat]=math.max(p.stats[stat],v)
             end
+            local kills=value.kills or 0
+            if not bounded(kills,100000) then return nil end
+            p.stats.finishedRuns=math.min(cumulative.finishedRuns,p.stats.finishedRuns+1)
+            p.stats.totalKills=math.min(cumulative.totalKills,p.stats.totalKills+kills)
+            if value.maxWorld>=1 then p.stats.clearedRuns=math.min(cumulative.clearedRuns,p.stats.clearedRuns+1) end
         end
         if not bounded(cores,10000) then return nil end
         p.cores=math.min(10000000,p.cores+cores)
@@ -51,11 +58,17 @@ function Profile.apply(old,operation,id,value)
         local ship=Campaign.Ships[value]
         if not ship or not ship.cost or Campaign.owned(p,value) or p.cores<ship.cost then return nil end
         p.cores-=ship.cost; p.purchasedShips[value]=true
+    elseif operation=="pilotPurchase" then
+        if type(value)~="string" then return nil end
+        local pilot=Meta.Pilots[value]
+        if not pilot or not pilot.purchase or Meta.pilotOwned(p,value) or p.cores<pilot.cost then return nil end
+        p.cores-=pilot.cost; p.purchasedPilots[value]=true
     elseif operation=="purchase" then
         if type(value)~="string" then return nil end
         local rank=p.hangar[value]
-        if rank==nil or rank>=10 or p.cores<Run.cost(rank) then return nil end
-        p.cores-=Run.cost(rank); p.hangar[value]+=1
+        local price=rank~=nil and Meta.price(value,rank) or nil
+        if not price or p.cores<price then return nil end
+        p.cores-=price; p.hangar[value]+=1
     else return nil end
     table.insert(p.receipts,id)
     while #p.receipts>48 do table.remove(p.receipts,1) end
