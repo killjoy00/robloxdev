@@ -2,6 +2,7 @@ name: Build and publish Roblox test place
 on:
   push:
     branches: [main, star-run-first-playable]
+    paths: ['src/**', 'tests/**', 'default.project.json', 'rokit.toml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -9,7 +10,7 @@ on:
       publish:
         description: Publish to configured test place after checks
         type: boolean
-        default: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -44,7 +45,7 @@ jobs:
           retention-days: 14
   publish:
     needs: build
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,7 +79,9 @@ jobs:
                 --header "x-api-key: $ROBLOX_API_KEY" "https://apis.roblox.com/assets/v1/$op")
               if jq -e '.done == true' <<< "$response" >/dev/null; then
                 jq -e '.error == null and .response.isPublished == true' <<< "$response" >/dev/null
+                jq -e --arg id "$ROBLOX_PLACE_ID" '.response.path == ("assets/" + $id) and (.response.revisionId | tostring | test("^[0-9]+$"))' <<< "$response" >/dev/null
                 echo "Published revision $(jq -r '.response.revisionId' <<< "$response")"
+                echo "Test place: https://www.roblox.com/games/$ROBLOX_PLACE_ID"
                 exit 0
               fi
             done
