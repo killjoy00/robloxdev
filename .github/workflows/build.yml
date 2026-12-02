@@ -1,8 +1,7 @@
 name: Build and publish Roblox test place
 on:
   push:
-    branches: [main, star-run-first-playable]
-    paths: ['src/**', 'tests/**', 'default.project.json', 'rokit.toml', '.github/workflows/build.yml']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

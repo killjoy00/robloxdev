@@ -13,6 +13,17 @@ Run.Hangar = {
     {id="hull", name="Hull", description="+12 hull / rank"},
     {id="shield", name="Shields", description="+8 shield / rank"},
 }
+-- Hand-authored opening formations. Times advance only during combat.
+local opener={
+    {t=.8, ships={{"scout",-5}}},
+    {t=3.8, ships={{"scout",5}}},
+    {t=6.6, ships={{"scout",-7},{"scout",7}}},
+    {t=10.1, ships={{"fighter",0}}},
+    {t=13.3, ships={{"scout",-9},{"scout",9}}},
+    {t=16.5, ships={{"fighter",-5},{"fighter",5}}},
+    {t=20.1, ships={{"gunship",0},{"scout",-10},{"scout",10}}},
+    {t=23, ships={{"fighter",-6},{"fighter",6}}},
+}
 local function rand(s)
     s.rng = (s.rng * 48271) % 2147483647
     return s.rng / 2147483647
@@ -31,8 +42,8 @@ function Run.new(seed,hangar)
     local h=100+12*(hangar.hull or 0)
     local sh=44+8*(hangar.shield or 0)
     return {rng=math.floor(seed)%2147483646+1,phase="combat",t=0,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
-        damage=12+2*(hangar.damage or 0),interval=.48,fire=.15,novaDamage=35,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,boss=false,
-        enemies={},bullets={},offers={},ranks={},shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",beam=0,beamIn=7,cores=0,reason=""}
+        damage=12+2*(hangar.damage or 0),interval=.48,fire=.15,novaDamage=35,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,openerIndex=1,boss=false,
+        enemies={},bullets={},offers={},ranks={},shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",hitId=0,lastHit="",beam=0,beamIn=7,cores=0,reason=""}
 end
 local function finish(s,win,reason)
     s.phase="ended"
@@ -44,10 +55,12 @@ local function finish(s,win,reason)
     s.guard=0
 end
 local function hurt(s,d)
-    if s.guard>0 then return end
+    s.hitId+=1
+    if s.guard>0 then s.lastHit="blocked"; return end
     s.regen=4
     local absorbed=math.min(s.shield,d)
     s.shield-=absorbed
+    s.lastHit=absorbed<d and "hull" or "shield"
     s.hull=math.max(0,s.hull-(d-absorbed))
     if s.hull<=0 then finish(s,false,"Ship destroyed") end
 end
@@ -117,6 +130,13 @@ function Run.step(s,dt)
     if s.t>=55 and not s.boss then
         s.boss=true
         spawn(s,"boss",0)
+    elseif not s.boss and s.t<24 then
+        local wave=opener[s.openerIndex]
+        while wave and s.t>=wave.t and #s.enemies+#wave.ships<=14 do
+            for _,spec in ipairs(wave.ships) do spawn(s,spec[1],spec[2]) end
+            s.openerIndex+=1
+            wave=opener[s.openerIndex]
+        end
     elseif not s.boss then
         s.spawnIn-=dt
         if s.spawnIn<=0 and #s.enemies<14 then
@@ -182,6 +202,6 @@ function Run.snapshot(s)
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,x=b.x,z=b.z}) end
     return {phase=s.phase,t=s.t,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,enemies=enemies,bullets=bullets,offers=table.clone(s.offers),
-        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,cores=s.cores,win=s.win,reason=s.reason}
+        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,hitId=s.hitId,lastHit=s.lastHit,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run

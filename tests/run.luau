@@ -11,6 +11,23 @@ assert(not Run.cast(s,"bad"))
 assert(not Run.choose(s,"damage"))
 step(s,10)
 assert(s.aegis<14 and s.guard>0)
+-- Opening formations are authored and independent of the random seed.
+local introA,introB=Run.new(7,{}),Run.new(1234,{})
+step(introA,7); assert(#introA.enemies==0,"no enemy should teleport in at launch")
+step(introA,2); step(introB,9)
+assert(#introA.enemies==1 and #introB.enemies==1,"first scout spawns on schedule")
+assert(introA.enemies[1].kind=="scout" and introA.enemies[1].x==-5 and introA.enemies[1].z<-27)
+assert(introB.enemies[1].x==introA.enemies[1].x)
+local feedback=Run.new(2,{})
+feedback.bullets={{id=1,x=0,z=11.4,vx=0,vz=15,damage=10}}
+Run.step(feedback,.1)
+assert(feedback.hitId==1 and feedback.lastHit=="shield")
+assert(Run.cast(feedback,"aegis"))
+feedback.bullets={{id=2,x=0,z=11.4,vx=0,vz=15,damage=10}}
+Run.step(feedback,.1)
+assert(feedback.hitId==2 and feedback.lastHit=="blocked")
+assert(Run.snapshot(feedback).lastHit=="blocked")
+print("Authored opening and hit feedback passed")
 local function simulate(seed,hangar)
     local r=Run.new(seed,hangar)
     local seenDraft,seenBoss=false,false

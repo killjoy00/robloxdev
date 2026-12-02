@@ -120,6 +120,8 @@ local beam=part(world,Vector3.new(1.6,.25,38),C.red,CFrame.new(0,-.65,-7),Enum.M
 beam.Transparency=1
 local novaFlash=part(world,Vector3.new(.15,2,2),C.amber,CFrame.new(0,-.4,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
 novaFlash.Shape=Enum.PartType.Cylinder; novaFlash.Transparency=1
+local hitFlash=part(world,Vector3.new(.13,5.4,5.4),C.red,CFrame.new(0,-.46,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
+hitFlash.Shape=Enum.PartType.Cylinder; hitFlash.Transparency=1
 local warning=text(root,UDim2.fromScale(.12,.215),UDim2.fromScale(.76,.055),"",20,C.red)
 warning.TextXAlignment=Enum.TextXAlignment.Center
 warning.ZIndex=4
@@ -127,6 +129,9 @@ local bossTrack=box(root,UDim2.fromScale(.18,.276),UDim2.fromScale(.64,.018),C.l
 bossTrack.ZIndex=4; bossTrack.Visible=false
 local bossFill=box(bossTrack,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.red)
 bossFill.ZIndex=5
+local cue=text(root,UDim2.fromScale(.10,.716),UDim2.fromScale(.80,.055),"",15,C.cyan)
+cue.TextXAlignment=Enum.TextXAlignment.Center
+cue.ZIndex=4
 local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.91,.042),"",16,C.muted)
 local aegis=button(root,UDim2.fromScale(.045,.85),UDim2.fromScale(.44,.115),"AEGIS",function() action("cast","aegis") end,C.cyan)
 local nova=button(root,UDim2.fromScale(.515,.85),UDim2.fromScale(.44,.115),"NOVA",function() action("cast","nova") end,C.amber)
@@ -152,6 +157,8 @@ local shotId=-1
 local shotFade=0
 local castId=0
 local novaFade=0
+local hitId=0
+local hitFade=0
 local function reconcile(objects,items,create)
     local alive={}
     for _,v in ipairs(items) do
@@ -195,9 +202,10 @@ local function draw(s)
     xp.Visible=r~=nil
     overlay.Visible=not r or r.phase~="combat"
     warning.Text=""
+    cue.Text=""
     bossTrack.Visible=false
     if r then
-        if not oldRun then shotId=-1; castId=0; novaFade=0 end
+        if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
@@ -209,7 +217,21 @@ local function draw(s)
         nova.TextColor3=r.nova<=0 and C.amber or C.muted
         shield.Transparency=r.guard>0 and .68 or 1
         beam.Transparency=r.beam>0 and .66 or 1
-        warning.Text=r.beam>0 and string.format("BEAM CHARGING  %.1fs",r.beam) or (r.boss and "HARVESTER" or "")
+        if r.phase=="combat" then
+            warning.Text=r.beam>0 and string.format("BEAM CHARGING  %.1fs",r.beam) or (r.boss and "HARVESTER" or "")
+            if r.beam>0 then cue.Text="Use Aegis just before the beam fires."
+            elseif r.t<5 then cue.Text="Weapons fire automatically."
+            elseif r.t<10 then cue.Text="Aegis blocks enemy damage."
+            elseif r.t<16 then cue.Text="Nova hits every enemy on the field."
+            elseif r.t<24 then cue.Text="Destroy formations. Draft upgrades to grow."
+            elseif r.t<55 and r.t>=49 then cue.Text="Heavy contact approaching."
+            end
+        end
+        if r.hitId~=hitId then
+            hitId=r.hitId
+            hitFade=.30
+            hitFlash.Color=r.lastHit=="hull" and C.red or (r.lastHit=="blocked" and C.green or C.cyan)
+        end
         if r.phase=="combat" and r.boss then
             for _,enemy in ipairs(r.enemies) do
                 if enemy.kind=="boss" then
@@ -255,7 +277,7 @@ local function draw(s)
             else setPrimary("RETRY SAVE",function() action("settle") end) end
         end
     else
-        clearObjects(enemies); clearObjects(bullets); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; novaFlash.Transparency=1; novaFade=0
+        clearObjects(enemies); clearObjects(bullets); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         title.Text="THE HANGAR"; title.TextColor3=C.cyan
         desc.Text=s.loading and "Loading your pilot profile..." or ((s.message~="" and s.message) or "Auto-fire is active. Time Aegis and Nova. Earn Cores to upgrade.")
         for i,u in ipairs(Run.Hangar) do
@@ -307,6 +329,10 @@ RunService.RenderStepped:Connect(function(dt)
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
         o.instance.Position=Vector3.new(o.x,.4,o.z)
     end
+    if hitFade>0 then
+        hitFade=math.max(0,hitFade-dt)
+        hitFlash.Transparency=1-.6*hitFade/.30
+    else hitFlash.Transparency=1 end
     if novaFade>0 then
         novaFade=math.max(0,novaFade-dt)
         local radius=2+48*(1-novaFade/.65)
