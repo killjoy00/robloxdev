@@ -27,6 +27,22 @@ Catalog.ById={
     guard_drones={id="guard_drones",name="Guard drones",role="defense",description="Deploy escorts that intercept nearby small shots.",cooldown=16,max=10},
     ion_mine={id="ion_mine",name="Ion mine",role="attack",description="Deploy a timed explosive near the nearest enemy.",cooldown=15,max=10},
 }
+Catalog.FusionOrder={"nova_aegis","shieldstorm","railstorm","stasis_lock","repair_matrix","missile_grid","scrap_converter","prism_focus","reflective_wall","ghost_signal","reactor_surge","storm_carrier"}
+Catalog.Fusions={
+    nova_aegis={id="nova_aegis",name="Nova Guard",role="defense",description="Clear bullets and become immune briefly. Time it right for a bigger blast and repairs.",cooldown=22,max=10,parts={"aegis","nova"},fusion=true},
+    shieldstorm={id="shieldstorm",name="Shieldstorm",role="defense",description="Clear bullets and beams, refill shield and gain brief immunity.",cooldown=26,max=10,parts={"aegis","flak"},fusion=true},
+    railstorm={id="railstorm",name="Railstorm",role="attack",description="Speed up all your guns and hit the toughest enemy three times.",cooldown=28,max=10,parts={"overdrive","strike"},fusion=true},
+    stasis_lock={id="stasis_lock",name="Time Lock",role="control",description="Freeze enemy bullets, stop new beams and shut down enemy guns.",cooldown=29,max=10,parts={"chrono","emp"},fusion=true},
+    repair_matrix={id="repair_matrix",name="Repair Matrix",role="support",description="Repair your hull, refill your shield and block small bullets.",cooldown=28,max=10,parts={"mend","capacitor"},fusion=true},
+    missile_grid={id="missile_grid",name="Missile Grid",role="attack",description="Clear missiles and slag, then fire a big rocket volley.",cooldown=23,max=10,parts={"barrage","flak"},fusion=true},
+    scrap_converter={id="scrap_converter",name="Scrap Converter",role="support",description="Drain an enemy to repair yourself. Kills give extra Cores for a while.",cooldown=27,max=10,parts={"salvage","siphon"},fusion=true},
+    prism_focus={id="prism_focus",name="Prism Focus",role="attack",description="Your guns hit harder and enemy bullets turn into your shots.",cooldown=28,max=10,parts={"focus","prism"},fusion=true},
+    reflective_wall={id="reflective_wall",name="Reflector Wall",role="defense",description="Block small bullets, refill your shield and shoot back.",cooldown=25,max=10,parts={"barrier","deflector"},fusion=true},
+    ghost_signal={id="ghost_signal",name="Ghost Signal",role="control",description="Hide behind a decoy while enemy guns are jammed.",cooldown=29,max=10,parts={"jammer","decoy"},fusion=true},
+    reactor_surge={id="reactor_surge",name="Reactor Surge",role="attack",description="Blow up enemy bullets and cut the recharge of your other abilities.",cooldown=33,max=10,parts={"overload","reboot"},fusion=true},
+    storm_carrier={id="storm_carrier",name="Storm Carrier",role="attack",description="Launch four drones and drop three ion mines.",cooldown=22,max=10,parts={"wing_drones","ion_mine"},fusion=true},
+}
+for id,spec in pairs(Catalog.Fusions) do Catalog.ById[id]=spec end
 function Catalog.power(rank)
     return 1+.10*(rank-1)+(rank>=5 and .20 or 0)+(rank>=10 and .25 or 0)
 end

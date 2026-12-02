@@ -6,6 +6,7 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("StarRunChannel")
 local Run=require(RS:WaitForChild("Shared"):WaitForChild("Run"))
 local Catalog=Run.Abilities
+local Build=Run.Build
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
     white=Color3.fromRGB(232,244,255),muted=Color3.fromRGB(146,174,205),cyan=Color3.fromRGB(79,229,255),
@@ -196,9 +197,12 @@ bossFill.ZIndex=5
 local cue=text(root,UDim2.fromScale(.10,.716),UDim2.fromScale(.80,.055),"",15,C.cyan)
 cue.TextXAlignment=Enum.TextXAlignment.Center
 cue.ZIndex=4
-local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.91,.042),"",16,C.muted)
+local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.91,.022),"",14,C.muted)
+local buildText=text(root,UDim2.fromScale(.045,.820),UDim2.fromScale(.91,.024),"",12,C.cyan)
+local linkText=text(root,UDim2.fromScale(.045,.197),UDim2.fromScale(.91,.014),"",10,C.green)
 local latest=nil
 local activeButtons={}
+local cooldownBars={}
 for i=1,4 do
     local slot=i
     local b=button(root,UDim2.fromScale(.045+(i-1)*.23,.85),UDim2.fromScale(.218,.115),"EMPTY",function()
@@ -211,6 +215,9 @@ for i=1,4 do
     constraint.MaxTextSize=15
     constraint.MinTextSize=8
     activeButtons[i]=b
+    local rail=box(b,UDim2.fromScale(.06,.90),UDim2.fromScale(.88,.055),C.line)
+    local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
+    cooldownBars[i]=fill
 end
 local overlay=box(root,UDim2.fromScale(.06,.225),UDim2.fromScale(.88,.69),C.bg)
 overlay.ZIndex=5; outline(overlay)
@@ -242,6 +249,39 @@ local beamEvent=0
 local beamFade=0
 local bossIntro=0
 local visualTime=0
+local lastWeaponEvent=0
+local weaponFx={}
+local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple}
+local function weaponFlash(event)
+    if #weaponFx>=40 then return end
+    local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
+    local distance=(b-a).Magnitude
+    if distance<.05 then return end
+    local color=weaponColors[event.kind] or C.cyan
+    local width=event.kind=="lance" and .30 or (event.kind=="arc" and .18 or .11)
+    local duration=event.kind=="lance" and .25 or (event.kind=="arc" and .22 or .13)
+    local function segment(from,to,w,col,alpha)
+        if #weaponFx>=40 or (to-from).Magnitude<.03 then return end
+        local p=beamPart(col,w)
+        p.Size=Vector3.new(w,w,(to-from).Magnitude)
+        p.CFrame=CFrame.lookAt((from+to)/2,to)
+        p.Transparency=alpha
+        table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
+    end
+    if event.kind=="arc" then
+        local dir=(b-a).Unit
+        local normal=Vector3.new(dir.Z,0,-dir.X)
+        local p=a
+        for i=1,5 do
+            local target=a:Lerp(b,i/5)
+            if i<5 then target+=normal*(i%2==0 and -.36 or .36) end
+            segment(p,target,width,color,.06); p=target
+        end
+    else
+        segment(a,b,width*2.6,color,.65)
+        segment(a,b,width,event.kind=="lance" and Color3.fromRGB(244,220,255) or color,.02)
+    end
+end
 local function reconcile(objects,items,create,removed)
     local alive={}
     for _,v in ipairs(items) do
@@ -285,25 +325,37 @@ local function draw(s)
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" end
     xp.Visible=r~=nil
+    buildText.Visible=r~=nil
+    linkText.Visible=r~=nil
     overlay.Visible=not r or r.phase~="combat"
     warning.Text=""
     cue.Text=""
     bossTrack.Visible=false
     if r then
-        if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0 end
+        if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.boss and not (oldRun and oldRun.boss) then bossIntro=2.5 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
         shieldLabel.Text=string.format("SHIELD  %d / %d",math.ceil(r.shield),r.maxShield)
         xp.Text=string.format("XP %d / %d%s",r.xp,r.need,r.boss and "   /   HARVESTER" or "")
+        local weapons,synergyNames,linkNames={},{},{}
+        for _,id in ipairs(Build.WeaponOrder) do
+            if r.weaponRanks[id] then table.insert(weapons,string.upper(id).." "..r.weaponRanks[id]) end
+        end
+        for _,spec in ipairs(Build.Synergies) do if r.synergies[spec.id] then table.insert(synergyNames,spec.name) end end
+        for _,spec in ipairs(Build.Links) do if r.links[spec.id] then table.insert(linkNames,spec.name) end end
+        buildText.Text=table.concat(weapons,"  /  ")..(#synergyNames>0 and ("   •   "..table.concat(synergyNames," + ")) or "")
+        linkText.Text=table.concat(linkNames,"   •   ")
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
             local spec=id and Catalog.ById[id]
             if spec then
                 local cd=r.cooldowns[id] or 0
-                local color=roleColors[spec.role]
-                b.Text=string.upper(spec.name).."\nR"..r.abilityRanks[id].."  "..(cd<=0 and "READY" or (math.ceil(cd).."s"))
+                local color=spec.fusion and C.purple or roleColors[spec.role]
+                b.Text=string.upper(spec.name).."\n"..(spec.fusion and "FUSED " or "R")..r.abilityRanks[id].."  "..(cd<=0 and "READY" or (math.ceil(cd).."s"))
+                cooldownBars[i].BackgroundColor3=color
+                cooldownBars[i].Size=UDim2.fromScale(math.clamp(1-cd/Catalog.cooldown(id,r.abilityRanks[id]),0,1),1)
                 b.TextColor3=cd<=0 and color or C.muted
                 b.BackgroundColor3=cd<=0 and C.panel:Lerp(color,.13) or C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=cd<=0 and color or C.line
@@ -312,6 +364,7 @@ local function draw(s)
                 b.Text="EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=C.line
                 b.Active=false
+                cooldownBars[i].Size=UDim2.fromScale(0,1)
             end
         end
         shield.Transparency=r.guard>0 and .68 or ((r.effects.barrier or 0)>0 and .78 or 1)
@@ -347,14 +400,14 @@ local function draw(s)
         if r.castId~=castId then
             castId=r.castId
             local spec=Catalog.ById[r.lastCast]
-            local color=spec and roleColors[spec.role] or C.cyan
+            local color=spec and (spec.fusion and C.purple or roleColors[spec.role]) or C.cyan
             novaFlash.Color=color
-            local wide=r.lastCast=="nova" or r.lastCast=="overload" or r.lastCast=="emp"
+            local wide=r.lastCast=="nova" or r.lastCast=="overload" or r.lastCast=="emp" or (spec and spec.fusion)
             novaDuration=wide and .65 or .32
             novaRadius=wide and 48 or 12
             novaFade=novaDuration
             burst(0,12,color,false)
-            if r.lastCast=="strike" or r.lastCast=="siphon" then
+            if r.lastCast=="strike" or r.lastCast=="siphon" or r.lastCast=="railstorm" or r.lastCast=="scrap_converter" then
                 local a,b=Vector3.new(0,.7,12),Vector3.new(r.castX,.7,r.castZ)
                 if (a-b).Magnitude>.1 then
                     castBeam.Color=color
@@ -370,22 +423,19 @@ local function draw(s)
             return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),heavy and C.amber or C.red,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
-            return part(world,v.kind=="rocket" and Vector3.new(.30,.30,1.10) or Vector3.new(.18,.18,.72),v.kind=="rocket" and C.amber or C.cyan,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
+            local missile=v.kind=="rocket" or v.kind=="seeker"
+            return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),missile and C.amber or C.cyan,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
         end,function(o) burst(o.x,o.z,C.amber,false) end)
         reconcile(mines,r.mines,function(v)
             local p=part(world,Vector3.new(.78,.32,.78),C.purple,CFrame.new(v.x,.5,v.z),Enum.Material.Neon)
             p.Shape=Enum.PartType.Ball
             return p
         end,function(o) burst(o.x,o.z,C.purple,true) end)
-        if r.shotId>0 and r.shotId~=shotId then
-            shotId=r.shotId
-            local a,b=Vector3.new(0,.65,11),Vector3.new(r.shotX,.65,r.shotZ)
-            tracer.Size=Vector3.new(.105,.105,(a-b).Magnitude)
-            tracer.CFrame=CFrame.lookAt((a+b)/2,b)
-            tracer.Transparency=.05
-            tracerGlow.Size=Vector3.new(.30,.30,(a-b).Magnitude)
-            tracerGlow.CFrame=tracer.CFrame; tracerGlow.Transparency=.65
-            shotFade=.16
+        for _,event in ipairs(r.weaponEvents) do
+            if event.id>lastWeaponEvent then
+                weaponFlash(event)
+                lastWeaponEvent=event.id
+            end
         end
         if r.phase=="draft" then
             title.Text="LEVEL "..r.level.." / UPGRADE"
@@ -398,11 +448,15 @@ local function draw(s)
                 if found then
                     if found.ability then
                         local rank=r.abilityRanks[id]
-                        label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or "NEW ABILITY").."\n"..found.description
+                        label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or (found.fusion and "FUSION • FREE A SLOT" or "NEW ABILITY")).."\n"..found.description
+                    elseif found.weapon then
+                        local rank=r.weaponRanks[id]
+                        label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or "NEW WEAPON").."\n"..found.description
                     else label=found.name.."  /  SYSTEM\n"..found.description end
                 end
                 setChoice(i,label,found and function() action("choose",id) end or nil)
-                if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=roleColors[Catalog.ById[id].role]
+                if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
+                elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
                 else choices[i]:FindFirstChildOfClass("UIStroke").Color=C.line end
             end
             setPrimary(nil,nil)
@@ -416,6 +470,7 @@ local function draw(s)
             else setPrimary("RETRY SAVE",function() action("settle") end) end
         end
     else
+        for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
         clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         title.Text="THE HANGAR"; title.TextColor3=C.cyan
         desc.Text=s.loading and "Loading your pilot profile..." or ((s.message~="" and s.message) or "Auto-fire is active. Time Aegis and Nova. Earn Cores to upgrade.")
@@ -507,6 +562,12 @@ RunService.RenderStepped:Connect(function(dt)
         guardModels[i]:PivotTo(i<=guards and CFrame.new(math.sin(angle)*3.8,.15,12+math.cos(angle)*2.6)*CFrame.Angles(0,angle,0) or hiddenPose)
     end
     decoyShip:PivotTo((effect.decoy or 0)>0 and CFrame.new(8,.1,12) or hiddenPose)
+    for i=#weaponFx,1,-1 do
+        local fx=weaponFx[i]
+        fx.left-=dt
+        if fx.left<=0 then fx.part:Destroy(); table.remove(weaponFx,i)
+        else fx.part.Transparency=1-(1-fx.alpha)*fx.left/fx.life end
+    end
     for i=#sparks,1,-1 do
         local p=sparks[i]
         p.left-=dt
