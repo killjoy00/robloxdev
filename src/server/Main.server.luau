@@ -13,14 +13,15 @@ channel.Name="StarRunChannel"; channel.Parent=RS
 local sessions={}
 local clean=Profile.clean
 local Campaign=Run.Campaign
+local Meta=Run.Meta
 local function send(player,s)
     if player.Parent~=Players or not s.ready then return end
-    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips)},selectedShip=s.selectedShip,loading=s.loading,practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots)},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function load(player)
     if sessions[player] then return end
-    local s={loading=true,profile=clean(nil),ready=false,busy=false,practice=false,last=0,message="",settled=false,selectedShip="vanguard"}
+    local s={loading=true,profile=clean(nil),ready=false,busy=false,practice=false,last=0,message="",settled=false,selectedShip="vanguard",selectedPilot="rookie"}
     sessions[player]=s
     task.spawn(function()
         local ok,data=pcall(function() return store:GetAsync("p:"..player.UserId) end)
@@ -60,6 +61,7 @@ local function transact(player,s,operation,id,value)
             else
                 s.pendingPurchase=nil
                 if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end
+                if operation=="pilotPurchase" and Meta.pilotOwned(s.profile,value) then s.selectedPilot=value end
             end
         elseif ok then s.pendingPurchase=nil; s.message="Purchase unavailable."
         else s.message="Save failed. Retry; no reward has been confirmed." end
@@ -87,8 +89,13 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="buyShip" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.Ships[value] and Campaign.Ships[value].cost and not Campaign.owned(s.profile,value) then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="shipPurchase"}
         transact(player,s,"shipPurchase",s.pendingPurchase.id,value)
-    elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) then
-        s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar,s.selectedShip)
+    elseif action=="selectPilot" and not s.run and not s.pendingPurchase and type(value)=="string" and Meta.pilotOwned(s.profile,value) then
+        s.selectedPilot=value
+    elseif action=="buyPilot" and not s.run and not s.pendingPurchase and type(value)=="string" and Meta.Pilots[value] and Meta.Pilots[value].purchase and not Meta.pilotOwned(s.profile,value) then
+        s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="pilotPurchase"}
+        transact(player,s,"pilotPurchase",s.pendingPurchase.id,value)
+    elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) and Meta.pilotOwned(s.profile,s.selectedPilot) then
+        s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar,s.selectedShip,s.selectedPilot)
         s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
@@ -97,6 +104,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
+    elseif action=="reroll" and s.run then Run.reroll(s.run)
+    elseif action=="banish" and s.run and type(value)=="string" then Run.banish(s.run,value)
+    elseif action=="skip" and s.run then Run.skip(s.run); settle(player,s)
     elseif action=="advance" and s.run then Run.advance(s.run); settle(player,s)
     elseif action=="retreat" and s.run then Run.retreat(s.run); settle(player,s)
     elseif action=="settle" then settle(player,s)

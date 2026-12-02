@@ -8,6 +8,7 @@ local Run=require(RS:WaitForChild("Shared"):WaitForChild("Run"))
 local Catalog=Run.Abilities
 local Build=Run.Build
 local Campaign=Run.Campaign
+local Meta=Run.Meta
 local Art=require(script.Parent:WaitForChild("Art"))
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
@@ -174,11 +175,18 @@ local latest=nil
 local draw
 local hangarTab="fleet"
 local fleetIndex=1
-local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.445,.06),"FLEET",function()
+local pilotIndex=1
+local groupIndex=1
+local upgradePage=1
+local removeMode=false
+local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.29,.06),"FLEET",function()
     hangarTab="fleet"
     if latest then draw(latest) end
 end,C.cyan)
-local upgradeTab=button(root,UDim2.fromScale(.51,.137),UDim2.fromScale(.445,.06),"HANGAR UPGRADES",function()
+local pilotTab=button(root,UDim2.fromScale(.355,.137),UDim2.fromScale(.29,.06),"PILOTS",function()
+    hangarTab="pilots"; if latest then draw(latest) end
+end,C.purple)
+local upgradeTab=button(root,UDim2.fromScale(.665,.137),UDim2.fromScale(.29,.06),"HANGAR",function()
     hangarTab="upgrades"
     if latest then draw(latest) end
 end,C.amber)
@@ -208,13 +216,28 @@ local desc=text(overlay,UDim2.fromScale(.05,.155),UDim2.fromScale(.90,.15),"Load
 desc.ZIndex=6
 local choices={}
 local callbacks={}
-for i=1,3 do
+for i=1,4 do
     local n=i
     local b=button(overlay,UDim2.fromScale(.05,.33+(i-1)*.155),UDim2.fromScale(.90,.13),"",function() if callbacks[n] then callbacks[n]() end end)
     b.ZIndex=6; choices[i]=b
 end
-local primary=button(overlay,UDim2.fromScale(.05,.815),UDim2.fromScale(.90,.14),"LAUNCH",function() if callbacks[4] then callbacks[4]() end end,C.cyan)
+local primary=button(overlay,UDim2.fromScale(.05,.815),UDim2.fromScale(.90,.14),"LAUNCH",function() if callbacks[5] then callbacks[5]() end end,C.cyan)
 primary.ZIndex=6
+local tools={}
+for i=1,3 do
+    local index=i
+    local b=button(overlay,UDim2.fromScale(.05+(i-1)*.305,.80),UDim2.fromScale(.29,.105),"",function() if callbacks[5+index] then callbacks[5+index]() end end,C.cyan)
+    b.ZIndex=7; b.Visible=false; tools[i]=b
+end
+local groupButtons={}
+for i,name in ipairs(Meta.Groups) do
+    local index=i
+    local b=button(overlay,UDim2.fromScale(.035+(i-1)*.187,.18),UDim2.fromScale(.18,.09),string.upper(name),function() groupIndex=index; upgradePage=1; if latest then draw(latest) end end,C.amber)
+    b.ZIndex=7; b.Visible=false; groupButtons[i]=b
+    b:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=12
+end
+local pilotTrait=text(overlay,UDim2.fromScale(.05,.18),UDim2.fromScale(.90,.13),"",30,C.purple)
+pilotTrait.ZIndex=7; pilotTrait.TextXAlignment=Enum.TextXAlignment.Center; pilotTrait.Font=Enum.Font.GothamBold; pilotTrait.Visible=false
 local enemies,bullets,friendlyShots,mines={},{},{},{}
 local oldRun=nil
 local shotId=-1
@@ -294,14 +317,17 @@ local function setPrimary(label,fn)
     primary.Visible=label~=nil
     primary.Text=label or ""
     primary.Active=fn~=nil; primary.AutoButtonColor=fn~=nil
-    callbacks[4]=fn
+    callbacks[5]=fn
+end
+local function setTool(i,label,fn)
+    local b=tools[i]; b.Visible=label~=nil; b.Text=label or ""; callbacks[5+i]=fn; b.Active=fn~=nil; b.AutoButtonColor=fn~=nil; b.TextColor3=fn and C.cyan or C.muted
 end
 draw=function(s)
     latest=s
     local r=s.run
     local stage=Campaign.Worlds[r and r.world or 1]
     local preview=Campaign.ShipOrder[fleetIndex]
-    if not r and hangarTab=="upgrades" then preview=s.selectedShip or "vanguard" end
+    if not r and hangarTab~="fleet" then preview=s.selectedShip or "vanguard" end
     local shipId=r and r.shipId or preview
     environment(r and r.world or 1)
     if displayedShip~=shipId then
@@ -310,20 +336,28 @@ draw=function(s)
     local previewing=not r and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
-    fleetTab.Visible=not r; upgradeTab.Visible=not r
+    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r
+    pilotTab.TextColor3=hangarTab=="pilots" and C.purple or C.muted
     fleetTab.TextColor3=hangarTab=="fleet" and C.cyan or C.muted
     upgradeTab.TextColor3=hangarTab=="upgrades" and C.amber or C.muted
     overlay.Position=previewing and UDim2.fromScale(.06,.49) or UDim2.fromScale(.06,.225)
     overlay.Size=previewing and UDim2.fromScale(.88,.47) or UDim2.fromScale(.88,.69)
     desc.Size=previewing and UDim2.fromScale(.9,.30) or UDim2.fromScale(.9,.15)
+    desc.Position=UDim2.fromScale(.05,.155)
+    primary.Position=UDim2.fromScale(.05,.815); primary.Size=UDim2.fromScale(.90,.14)
+    for _,b in ipairs(groupButtons) do b.Visible=false end
+    pilotTrait.Visible=false
+    for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.80); b.Size=UDim2.fromScale(.29,.105); setTool(i,nil,nil) end
+    setChoice(4,nil,nil)
+    if not r or r.phase~="draft" or not oldRun or oldRun.phase~="draft" or oldRun.level~=r.level or oldRun.banishes~=r.banishes then removeMode=false end
     for i,b in ipairs(choices) do
         b.Position=UDim2.fromScale(.05,.33+(i-1)*.155); b.Size=UDim2.fromScale(.90,.13)
     end
     core.Text=string.format("CORES %d",s.profile.cores)
     header.Text=r and (stage.name.." / "..string.format("%02d",r.world)) or "STAR / RUN"
     header.TextColor3=r and Color3.fromRGB(stage.color[1],stage.color[2],stage.color[3]) or C.cyan
-    detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
-        or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  FLIGHT CONTROL"))
+    detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
+        or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" end
     xp.Visible=r~=nil
@@ -334,6 +368,7 @@ draw=function(s)
     cue.Text=""
     bossTrack.Visible=false
     if r then
+        if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
@@ -352,7 +387,8 @@ draw=function(s)
         for _,id in ipairs({"ion","corrosion","disrupt","heat","gravity"}) do
             if (r.statuses[id] or 0)>0 then table.insert(statuses,string.upper(id).." "..math.ceil(r.statuses[id]).."s") end
         end
-        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or table.concat(linkNames,"   •   ")
+        local pilotStatus=r.engineerTurret>0 and "TURRET ACTIVE" or (r.hunterMarkTime>0 and "HUNTER MARK" or "")
+        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or (pilotStatus~="" and pilotStatus or table.concat(linkNames,"   •   "))
         linkText.TextColor3=#statuses>0 and C.red or C.green
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
@@ -434,7 +470,8 @@ draw=function(s)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
             local missile=v.kind=="rocket" or v.kind=="seeker"
-            return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),missile and C.amber or C.cyan,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
+            local tint=(v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan)
+            return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),tint,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
         end,function(o) burst(o.x,o.z,C.amber,false) end)
         reconcile(mines,r.mines,function(v)
             local p=part(world,Vector3.new(.78,.32,.78),C.purple,CFrame.new(v.x,.5,v.z),Enum.Material.Neon)
@@ -449,8 +486,9 @@ draw=function(s)
         end
         if r.phase=="draft" then
             title.Text="LEVEL "..r.level.." / UPGRADE"
-            desc.Text=string.format("Choose one. Combat paused.  •  %d/4 active slots",#r.slots)
-            for i=1,3 do
+            desc.Text=removeMode and "Select a card to remove permanently from this run." or string.format("Choose one. Combat paused.  •  %d/4 active slots",#r.slots)
+            for i=1,4 do
+                choices[i].Position=UDim2.fromScale(.05,.27+(i-1)*.125); choices[i].Size=UDim2.fromScale(.90,.113)
                 local id=r.offers[i]
                 local found=nil
                 for _,u in ipairs(Run.Upgrades) do if u.id==id then found=u; break end end
@@ -464,16 +502,19 @@ draw=function(s)
                         label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or "NEW WEAPON").."\n"..found.description
                     else label=found.name.."  /  SYSTEM\n"..found.description end
                 end
-                setChoice(i,label,found and function() action("choose",id) end or nil)
+                setChoice(i,label,found and function() action(removeMode and "banish" or "choose",id) end or nil)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                 elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
                 else choices[i]:FindFirstChildOfClass("UIStroke").Color=C.line end
             end
             setPrimary(nil,nil)
+            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll") end or nil)
+            setTool(2,(removeMode and "CANCEL" or "REMOVE "..r.banishes),r.banishes>0 and function() removeMode=not removeMode; draw(latest) end or nil)
+            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip") end or nil)
         elseif r.phase=="intermission" then
             local nextStage=Campaign.Worlds[r.world+1]
             title.Text="WORLD "..r.stageClears.." CLEARED"; title.TextColor3=C.green
-            desc.Text=stage.bossName.." defeated. Your build carries forward. Repair 30% hull and restore shields on departure."
+            desc.Text=stage.bossName.." defeated. Your build carries forward. Repair "..math.floor(r.warpRepair*100+.5).."% hull and restore shields on departure."
             setChoice(1,"NEXT: "..nextStage.name.."\n"..nextStage.description,nil)
             setChoice(2,"BANK REWARDS & RETURN",function() action("retreat") end)
             setChoice(3,"World-clear bonus: "..r.worldBonus.." Cores",nil)
@@ -519,19 +560,58 @@ draw=function(s)
             elseif owned and chosen then setPrimary("LAUNCH "..string.upper(spec.name),function() action("launch") end)
             elseif owned then setPrimary("SELECT SHIP FIRST",nil)
             else setPrimary("SHIP LOCKED",nil) end
+        elseif hangarTab=="pilots" then
+            local id=Meta.PilotOrder[pilotIndex]
+            local spec=Meta.Pilots[id]
+            local owned=Meta.pilotOwned(s.profile,id)
+            local selected=s.selectedPilot==id
+            local busy=s.loading or s.busy or s.pendingPurchase
+            title.Text=spec.name; title.TextColor3=C.purple
+            pilotTrait.Text=spec.trait; pilotTrait.Visible=true
+            desc.Position=UDim2.fromScale(.05,.31); desc.Size=UDim2.fromScale(.9,.18)
+            local progress=spec.stat and string.format(" (%d/%d)",math.min(spec.target,s.profile.stats[spec.stat] or 0),spec.target) or ""
+            desc.Text=spec.description.."\n"..(owned and "UNLOCKED" or (spec.unlock or "")..progress)
+            choices[1].Position=UDim2.fromScale(.05,.50); choices[1].Size=UDim2.fromScale(.43,.11)
+            choices[2].Position=UDim2.fromScale(.52,.50); choices[2].Size=UDim2.fromScale(.43,.11)
+            choices[3].Position=UDim2.fromScale(.05,.65); choices[3].Size=UDim2.fromScale(.90,.12)
+            setChoice(1,"< PREV",function() pilotIndex=(pilotIndex-2)%#Meta.PilotOrder+1; draw(latest) end)
+            setChoice(2,"NEXT >",function() pilotIndex=pilotIndex%#Meta.PilotOrder+1; draw(latest) end)
+            if owned then setChoice(3,selected and "SELECTED" or "SELECT PILOT",(not selected and not busy) and function() action("selectPilot",id) end or nil)
+            elseif spec.purchase then setChoice(3,"BUY / "..spec.cost.." CORES",(not busy and s.profile.cores>=spec.cost) and function() action("buyPilot",id) end or nil)
+            else setChoice(3,"PILOT LOCKED",nil) end
+            for _,b in ipairs(choices) do b.TextColor3=C.white; b:FindFirstChildOfClass("UIStroke").Color=C.line end
+            if s.loading or s.busy then setPrimary("LOADING...",nil)
+            elseif s.pendingPurchase then setPrimary("RETRY PURCHASE SAVE",function() action("retryPurchase") end)
+            else setPrimary("LAUNCH WITH "..Meta.Pilots[s.selectedPilot or "rookie"].name:match("^[^ ]+"),function() action("launch") end) end
         else
-            title.Text="THE HANGAR"; title.TextColor3=C.cyan
-            desc.Text=s.loading and "Loading your pilot profile..." or ((s.message~="" and s.message) or "Permanent upgrades apply to every ship.")
-            for i,u in ipairs(Run.Hangar) do
-                local rank=s.profile.hangar[u.id] or 0
-                local cost=Run.cost(rank)
-                local can=not s.loading and not s.busy and not s.pendingPurchase and rank<10 and s.profile.cores>=cost
-                local id=u.id
-                local label=u.name.."  "..rank.."/10  •  "..u.description.."  •  "..(rank>=10 and "MAX" or cost.." C")
-                setChoice(i,label,can and function() action("buy",id) end or nil)
-                choices[i].TextColor3=can and C.white or C.muted
-                choices[i]:FindFirstChildOfClass("UIStroke").Color=C.line
+            local group=Meta.Groups[groupIndex]
+            local entries={}
+            for _,u in ipairs(Meta.Hangar) do if u.group==group then table.insert(entries,u) end end
+            local pages=math.max(1,math.ceil(#entries/3))
+            upgradePage=math.clamp(upgradePage,1,pages)
+            title.Text="HANGAR / "..string.upper(group); title.TextColor3=C.amber
+            for i,b in ipairs(groupButtons) do b.Visible=true; b.TextColor3=i==groupIndex and C.amber or C.muted end
+            desc.Position=UDim2.fromScale(.05,.275); desc.Size=UDim2.fromScale(.9,.075)
+            desc.Text=s.loading and "Loading profile..." or string.format("%d upgrades  /  Page %d of %d",#entries,upgradePage,pages)
+            for i=1,3 do
+                local u=entries[(upgradePage-1)*3+i]
+                choices[i].Position=UDim2.fromScale(.05,.36+(i-1)*.125); choices[i].Size=UDim2.fromScale(.90,.115)
+                if u then
+                    local rank=s.profile.hangar[u.id] or 0
+                    local price=Meta.price(u.id,rank)
+                    local can=not s.loading and not s.busy and not s.pendingPurchase and price and s.profile.cores>=price
+                    local id=u.id
+                    local label=u.name.."  "..rank.."/"..u.max.."  /  "..(price and price.." C" or "MAX").."\n"..u.description
+                    setChoice(i,label,can and function() action("buy",id) end or nil)
+                    choices[i].TextColor3=can and C.white or C.muted
+                    choices[i]:FindFirstChildOfClass("UIStroke").Color=can and C.amber or C.line
+                else setChoice(i,nil,nil) end
             end
+            for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.745); b.Size=UDim2.fromScale(.29,.10) end
+            setTool(1,"< PAGE",upgradePage>1 and function() upgradePage-=1; draw(latest) end or nil)
+            setTool(2,"PAGE "..upgradePage.."/"..pages,nil)
+            setTool(3,"PAGE >",upgradePage<pages and function() upgradePage+=1; draw(latest) end or nil)
+            primary.Position=UDim2.fromScale(.05,.86); primary.Size=UDim2.fromScale(.90,.10)
             if s.loading or s.busy then setPrimary("LOADING...",nil)
             elseif s.pendingPurchase then setPrimary("RETRY PURCHASE SAVE",function() action("retryPurchase") end)
             else setPrimary("LAUNCH "..string.upper(Campaign.Ships[s.selectedShip or "vanguard"].name),function() action("launch") end) end
@@ -543,7 +623,7 @@ draw=function(s)
     end
     oldRun=r
 end
-for i=1,3 do setChoice(i,nil,nil) end
+for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("CONNECTING...",nil)
 remote.OnClientEvent:Connect(draw)
 task.spawn(function()
