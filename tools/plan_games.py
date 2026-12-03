@@ -23,7 +23,7 @@ def validate(registry, root):
         if not isinstance(entry, dict):
             raise ValueError("Game must be an object")
         slug = entry.get("id")
-        if not isinstance(slug, str) or not SLUG.fullmatch(slug) or slug in seen:
+        if not isinstance(slug, str) or not SLUG.fullmatch(slug) or slug == "all" or slug in seen:
             raise ValueError(f"Invalid or duplicate game ID: {slug!r}")
         seen.add(slug)
         directory = root / "games" / slug
@@ -80,7 +80,7 @@ def diff(base, head):
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         raise ValueError("Invalid head commit")
     try:
-        return subprocess.check_output(["git", "diff", "--name-only", "-z", base, head], cwd=ROOT).decode().split("\0")
+        return subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", base, head], cwd=ROOT).decode().split("\0")
     except subprocess.CalledProcessError:
         return None  # Fail open for builds; registered place guards still apply.
 

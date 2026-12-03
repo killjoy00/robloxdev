@@ -18,7 +18,7 @@ if [[ -z "$ROBLOX_PUBLISH_MODE" || "$ROBLOX_PUBLISH_MODE" == assets ]]; then
   trap 'rm -f "$body"' EXIT
   status=$(curl --silent --show-error --max-time 120 --request PATCH \
     --header "x-api-key: $ROBLOX_API_KEY" --form "request=$request" \
-    --form "fileContent="@$PLACE_FILE";type=application/octet-stream" \
+    --form "fileContent=@$PLACE_FILE;type=application/octet-stream" \
     --output "$body" --write-out '%{http_code}' \
     "https://apis.roblox.com/assets/v1/assets/$ROBLOX_PLACE_ID")
   if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then

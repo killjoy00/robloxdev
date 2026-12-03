@@ -2,6 +2,8 @@ import json
 import pathlib
 import tempfile
 import unittest
+import os
+import subprocess
 from plan_games import validate, select, ROOT
 
 class WorkspaceTests(unittest.TestCase):
@@ -48,6 +50,20 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(ValueError): validate(self.registry, self.root)
     def test_duplicate_namespace(self):
         self.registry["games"][1]["save_namespace"] = "star-run"
+        with self.assertRaises(ValueError): validate(self.registry, self.root)
+    def test_publish_script_refuses_wrong_place(self):
+        f = self.root / "place.rbxl"
+        f.write_bytes(b"test")
+        script = ROOT / "tools/publish_place.sh"
+        subprocess.run(["bash", "-n", str(script)], check=True)
+        env = {**os.environ, "PLACE_FILE": str(f), "EXPECTED_PLACE_ID": "100", "ROBLOX_PLACE_ID": "101",
+               "ROBLOX_API_KEY": "not-a-real-key", "ROBLOX_UNIVERSE_ID": "1", "ROBLOX_PUBLISH_MODE": "assets"}
+        result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", result.stdout)
+        self.assertNotIn("Publishing through", result.stdout)
+    def test_reserved_slug(self):
+        self.registry["games"][1]["id"] = "all"
         with self.assertRaises(ValueError): validate(self.registry, self.root)
     def test_path_escape(self):
         self.registry["games"][1]["tests"] = ["../star-run/tests/run.luau"]
