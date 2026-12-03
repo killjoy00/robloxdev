@@ -59,6 +59,7 @@ local before=timed.shield;Run.step(timed,.1)
 assert(#timed.bullets==0);eq(timed.shield,before-10)
 local retired=fixture("hunter_lock");retired.enemies[1].hp=0;Run.step(retired,.1)
 assert(retired.rivalOutcome=="retired" and retired.phase=="rivalVictory")
-retired.world=3;assert(Run.reward(retired).rivalResult.world==1)
+assert(Run.continueRival(retired)); retired.world=3; retired.stageClears=3; retired.phase="intermission"
+assert(Run.retreat(retired)); assert(Run.reward(retired).rivalResult.world==1)
 print("Rival parity: 300 lore lines, source fighter, bounded/migrated history, dual beams, mine intercept and fuse, no bonus rewards, original encounter world passed")
 return true
