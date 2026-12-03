@@ -118,7 +118,7 @@ function A.pose(rig,seat,t,stress,reduced,count,emotion)
  local roll=reduced and 0 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
  rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z)*CFrame.Angles(0,0,roll))
  rig.tag.Enabled=count<=12 or rig.own
- rig.tag.StudsOffset=Vector3.new(0,4.3*seat.scale,0)
+ rig.tag.StudsOffset=Vector3.new(0,4.65*seat.scale,0)
  local blink=not reduced and ((t+seat.col*.41+seat.row*.19)%4.5)<.12
  for _,e in ipairs(rig.eyes) do
   local v=e.size*seat.scale

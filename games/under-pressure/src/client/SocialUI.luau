@@ -9,7 +9,7 @@ local S={}
 local C=Color3.fromRGB
 local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS"}
 local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225)}
-local function rounded(x,r)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
+local function rounded(x,r)local c=x:FindFirstChildOfClass("UICorner") or Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
 local function label(parent,txt,pos,size,font)
  local n=Instance.new("TextLabel");n.BackgroundTransparency=1;n.Position=pos;n.Size=size;n.TextColor3=C(236,247,234);n.Text=txt;n.TextSize=font or 13;n.Font=Enum.Font.GothamBold;n.TextWrapped=true;n.Parent=parent;return n
 end
@@ -42,7 +42,7 @@ function S.new(gui,command,id)
  self.open=toggle
  btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
  btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
- self.lookButton=btn(strip,"Your animal",UDim2.fromScale(.6075,0),UDim2.fromScale(.19,1),function()toggle("look","Choose your diver")end)
+ self.lookButton=btn(strip,"Locker",UDim2.fromScale(.6075,0),UDim2.fromScale(.19,1),function()toggle("look","Your diver locker")end)
  btn(strip,"Help",UDim2.fromScale(.81,0),UDim2.fromScale(.19,1),function()toggle("help","How to play")end)
  self.deckButton=btn(strip,"Dive log",UDim2.fromScale(.405,0),UDim2.fromScale(.19,1),function()toggle("deck",self.watching and "Rescue deck" or "Your dive log")end)
  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
