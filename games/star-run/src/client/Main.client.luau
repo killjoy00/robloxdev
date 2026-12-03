@@ -11,6 +11,7 @@ local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Arsenal=Run.Arsenal
 local Rival=Run.Rival
+local Engines=Run.Engines
 local Art=require(script.Parent:WaitForChild("Art"))
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
@@ -269,7 +270,7 @@ local function showPortrait(record)
     piece(Vector3.new(.71,.35,.49),0,.73,.70,C.line)
     piece(Vector3.new(.21,.55,.27),random:NextInteger(-1,1)*.46,2.0,.57,C.white)
 end
-local enemies,bullets,friendlyShots,mines={},{},{},{}
+local enemies,bullets,friendlyShots,mines,capturedShips={},{},{},{},{}
 local oldRun=nil
 local shotId=-1
 local shotFade=0
@@ -285,16 +286,18 @@ local beamFade=0
 local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
+local engineCueUntil=0
+local engineCue=""
 local weaponFx={}
-local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple}
+local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
     if #weaponFx>=40 then return end
     local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
     local distance=(b-a).Magnitude
     if distance<.05 then return end
     local color=weaponColors[event.kind] or C.cyan
-    local width=event.kind=="lance" and .30 or (event.kind=="arc" and .18 or .11)
-    local duration=event.kind=="lance" and .25 or (event.kind=="arc" and .22 or .13)
+    local width=(event.kind=="lance" or event.kind=="prism_engine" or event.kind=="fortress") and .30 or ((event.kind=="arc" or event.kind=="storm") and .18 or (event.kind=="execution" and .24 or .11))
+    local duration=event.kind=="prism_engine" and .40 or (event.kind=="lance" and .25 or ((event.kind=="arc" or event.kind=="storm") and .22 or .13))
     local function segment(from,to,w,col,alpha)
         if #weaponFx>=40 or (to-from).Magnitude<.03 then return end
         local p=beamPart(col,w)
@@ -303,7 +306,7 @@ local function weaponFlash(event)
         p.Transparency=alpha
         table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
     end
-    if event.kind=="arc" then
+    if event.kind=="arc" or event.kind=="storm" then
         local dir=(b-a).Unit
         local normal=Vector3.new(dir.Z,0,-dir.X)
         local p=a
@@ -403,7 +406,15 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then engineCueUntil=0; engineCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if r.engineSerial>0 and (not oldRun or oldRun.engineSerial~=r.engineSerial) then
+            local spec=Engines.Specs[r.lastEngine]
+            if spec then
+                engineCue=string.upper(spec.name)..(r.engineOnline and (" / TIER "..r.engineTiers[r.lastEngine].." ONLINE") or " / PROC")
+                engineCueUntil=visualTime+2
+                burst(0,12,C.green,true)
+            end
+        end
         if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
@@ -427,6 +438,15 @@ draw=function(s)
         end
         local pilotStatus=r.engineerTurret>0 and "TURRET ACTIVE" or (r.hunterMarkTime>0 and "HUNTER MARK" or "")
         linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or (pilotStatus~="" and pilotStatus or (r.mutation and ("MUTATION: "..string.upper(Arsenal.Mutations[r.mutation].name)) or table.concat(linkNames,"   •   ")))
+        local engineNames={}
+        for _,id in ipairs(Engines.Order) do
+            local tier=r.engineTiers[id] or 0
+            if tier>0 then table.insert(engineNames,Engines.Specs[id].name.." T"..tier) end
+        end
+        if #statuses==0 and #engineNames>0 then
+            linkText.Text=visualTime<engineCueUntil and engineCue or table.concat(engineNames," / ")
+            if #r.allies>0 then linkText.Text..=" / FLEET "..#r.allies end
+        end
         linkText.TextColor3=#statuses>0 and C.red or C.green
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
@@ -512,6 +532,24 @@ draw=function(s)
             end
             return m
         end,function(o) burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,Campaign.isBoss(o.kind) or o.kind=="module") end)
+        reconcile(capturedShips,r.allies,function(v)
+            local m=ship(v.kind)
+            m:ScaleTo(.77)
+            for _,p in ipairs(m:GetDescendants()) do
+                if p:IsA("BasePart") and p.Material==Enum.Material.Neon then p.Color=C.green end
+            end
+            local beacon=part(m,Vector3.new(.38,.22,1.5),C.green,CFrame.new(0,1.3,0),Enum.Material.Neon)
+            beacon.Name="CapturedBeacon"
+            local indicator=new("BillboardGui",beacon,{Size=UDim2.fromOffset(45,7),StudsOffset=Vector3.new(0,1,0),AlwaysOnTop=true})
+            local rail=new("Frame",indicator,{Size=UDim2.fromScale(1,1),BackgroundColor3=C.bg,BorderSizePixel=0})
+            new("Frame",rail,{Name="AllyHealth",Size=UDim2.fromScale(1,1),BackgroundColor3=C.green,BorderSizePixel=0})
+            return m
+        end,function(o) burst(o.x,o.z,C.green,true) end)
+        for _,v in ipairs(r.allies) do
+            local obj=capturedShips[v.id]
+            local bar=obj and obj.instance:FindFirstChild("AllyHealth",true)
+            if bar then bar.Size=UDim2.fromScale(math.clamp(v.hp/v.maxHp,0,1),1) end
+        end
         reconcile(bullets,r.bullets,function(v)
             local heavy=Campaign.isHeavy(v.kind)
             local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
@@ -519,8 +557,8 @@ draw=function(s)
             return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
-            local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard"
-            local tint=(v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan)
+            local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard" or v.kind=="captured_missile"
+            local tint=(v.kind=="captured" or v.kind=="captured_missile" or v.kind=="salvage_sortie") and C.green or ((v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan))
             return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),tint,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
         end,function(o) burst(o.x,o.z,C.amber,false) end)
         reconcile(mines,r.mines,function(v)
@@ -558,7 +596,9 @@ draw=function(s)
                     elseif found.weapon then
                         local rank=r.weaponRanks[id]
                         label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or "NEW WEAPON").."\n"..found.description
-                    else label=found.name.."  /  SYSTEM\n"..found.description end
+                    else label=found.name.."  /  R"..(r.systemRanks[id] or 0).." → R"..((r.systemRanks[id] or 0)+1).."\n"..found.description end
+                    local hint=Engines.hint(r,id)
+                    if hint then label..="\nENGINE: "..hint end
                 end
                 setChoice(i,label,found and function() action(removeMode and "banish" or "choose",id) end or nil)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
@@ -608,14 +648,26 @@ draw=function(s)
             title.Text=r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE"
             title.TextColor3=r.win and C.green or C.cyan
             desc.Text=r.reason.."  •  "..r.stageClears.."/4 worlds  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
-            for i=1,3 do setChoice(i,nil,nil) end
+            local impact={}
+            for _,id in ipairs(Engines.Order) do
+                local count=r.engineProcs[id] or 0
+                if count>0 then table.insert(impact,{id=id,count=count}) end
+            end
+            table.sort(impact,function(a,b) return a.count==b.count and a.id<b.id or a.count>b.count end)
+            for i=1,3 do
+                local row=impact[i]
+                local line=row and (Engines.Specs[row.id].name.." / "..row.count.." activations") or nil
+                if row and row.id=="hijacker" then line..=" / "..r.alliesBlocked.." shots blocked" end
+                setChoice(i,line,nil)
+                choices[i].TextColor3=C.green
+            end
             if s.busy then setPrimary("SAVING...",nil)
             elseif s.settled then setPrimary("RETURN TO HANGAR",function() action("hangar") end)
             else setPrimary("RETRY SAVE",function() action("settle") end) end
         end
     else
         for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
-        clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
+        clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); clearObjects(capturedShips); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         if hangarTab=="fleet" then
             local spec=Campaign.Ships[preview]
             local owned=Campaign.owned(s.profile,preview)
@@ -769,6 +821,11 @@ RunService.RenderStepped:Connect(function(dt)
     for id,o in pairs(enemies) do
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
         o.instance:PivotTo(CFrame.new(o.x,math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,math.sin(visualTime*2.1+id)*.06,0))
+        animateEngines(o.instance,id)
+    end
+    for id,o in pairs(capturedShips) do
+        o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
+        o.instance:PivotTo(CFrame.new(o.x,math.sin(visualTime*2+id)*.1,o.z)*CFrame.Angles(0,math.pi,0))
         animateEngines(o.instance,id)
     end
     local function moveShots(objects,y)
