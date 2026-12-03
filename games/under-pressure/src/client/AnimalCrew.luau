@@ -4,7 +4,7 @@ local C=Color3.fromRGB
 local ink=C(37,66,80)
 local suits={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225)}
 local fur={otter=C(185,136,100),axolotl=C(244,180,196),cat=C(244,197,140),frog=C(147,201,137),penguin=C(82,109,135),rabbit=C(234,217,209),pufferfish=C(240,206,125),crab=C(237,139,129),seal=C(154,175,183),shark=C(133,169,198),turtle=C(125,179,153),octopus=C(206,157,204)}
-local cream=C(255,241,207)
+local cream=C(255,244,216)
 local function part(root,name,pos,size,color,shape,rot)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=CFrame.new(pos)*(rot or CFrame.new());p.Color=color;p.Material=Enum.Material.SmoothPlastic;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Shape=shape or Enum.PartType.Block;p.Parent=root;return p
 end
@@ -51,7 +51,8 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  local f=fur[kind];local suit=suits[colorIndex]
  local paws={};local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
  if kind=="turtle" then ball(m,"Shell",0,1.05,-.42,2.15,1.83,1.13,C(97,139,111));for _,sgn in ipairs({-1,1}) do ball(m,"Shell rim",sgn*.79,1.04,-.29,.45,1.45,.72,C(151,187,132))end end
- ball(m,"Vest",0,1.05,0,1.68,1.62,1.13,suit)
+ ball(m,"Vest",0,1.05,0,1.76,1.66,1.19,suit:Lerp(cream,.07))
+ ball(m,"Soft vest collar",0,1.72,.18,1.28,.27,.92,suit:Lerp(cream,.40))
  ball(m,"Vest pocket",0,1.13,.60,.68,.48,.15,cream);ball(m,"Submarine badge",0,1.13,.69,.29,.2,.06,C(84,164,182))
  for _,sign in ipairs({-1,1}) do ball(m,"Padded strap",sign*.49,1.25,.49,.24,.95,.23,suit:Lerp(ink,.32));ball(m,"Strap clasp",sign*.49,1.36,.62,.19,.18,.07,C(248,215,148))end
  for _,sign in ipairs({-1,1}) do
@@ -59,7 +60,7 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
   if kind~="octopus" then ball(m,"Boot",sign*.49,.30,.22,.66,.45,.8,(kind=="seal" or kind=="turtle") and f or ink)end
  end
  if kind=="octopus" then for i=0,7 do local a=i*math.pi/4;local x=math.cos(a);local z=math.sin(a);limb(m,"Tentacle",Vector3.new(x*.45,.58,z*.32),Vector3.new(x*.95,.22,z*.72),.25,f);ball(m,"Tentacle tip",x*1.04,.22,z*.78,.36,.26,.38,f)end end
- ball(m,"Face",0,kind=="octopus" and 2.42 or 2.31,0,kind=="octopus" and 2.22 or 2.04,kind=="octopus" and 1.92 or 1.68,1.44,f)
+ ball(m,"Face",0,kind=="octopus" and 2.42 or 2.31,0,kind=="octopus" and 2.25 or 2.11,kind=="octopus" and 1.95 or 1.72,1.48,f:Lerp(cream,.035))
  if kind=="rabbit" then
   for _,sign in ipairs({-1,1}) do ball(m,"Long ear",sign*.48,3.35,0,.48,1.48,.42,f,CFrame.Angles(0,0,-sign*.15));ball(m,"Ear pink",sign*.48,3.36,.19,.23,1.05,.12,C(222,154,167),CFrame.Angles(0,0,-sign*.15))end
  elseif kind=="cat" then
@@ -96,7 +97,7 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  end
  local eyes={}
  if kind~="crab" then
-  for _,sign in ipairs({-1,1}) do local y=kind=="frog" and 2.98 or 2.49;local x=kind=="frog" and sign*.58 or sign*.35;local z=kind=="frog" and .43 or .72;local white=ball(m,"Eye white",x,y,z,.40,.44,.19,C(255,247,225));local eye=ball(m,"Eye",x,y+.01,z+.10,.24,.29,.13,ink);local glint=ball(m,"Eye glint",x-.06,y+.075,z+.17,.085,.085,.05,C(255,255,239));table.insert(eyes,{part=eye,size=eye.Size,white=white,whiteSize=white.Size,glint=glint,glintSize=glint.Size});ball(m,"Rosy cheek",x*1.55,y-.34,z-.03,.27,.14,.08,f:Lerp(C(239,139,143),.5))end
+  for _,sign in ipairs({-1,1}) do local y=kind=="frog" and 2.98 or 2.49;local x=kind=="frog" and sign*.58 or sign*.35;local z=kind=="frog" and .43 or .72;local white=ball(m,"Eye white",x,y,z,.40,.44,.19,C(255,247,225));local eye=ball(m,"Eye",x,y+.01,z+.10,.24,.29,.13,ink);local glint=ball(m,"Eye glint",x-.06,y+.075,z+.17,.085,.085,.05,C(255,255,239));table.insert(eyes,{part=eye,size=eye.Size,white=white,whiteSize=white.Size,glint=glint,glintSize=glint.Size});ball(m,"Rosy cheek",x*1.55,y-.34,z-.03,.32,.17,.08,f:Lerp(C(240,150,151),.42))end
  end
  if kind=="penguin" then tip(m,"Beak",0,2.04,.84,.44,.31,.41,C(237,170,97),math.pi) elseif kind=="shark" then
   ball(m,"Shark grin",0,1.99,.79,.68,.28,.17,ink);for j=-1,1 do tip(m,"Little tooth",j*.17,2.06,.88,.15,.14,.11,cream,math.pi)end

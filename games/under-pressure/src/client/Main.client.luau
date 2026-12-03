@@ -105,7 +105,7 @@ local function choose(choice)
  if not active() then return end
  seq+=1
  local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
- selected=choice;confirmed=false;Audio.play(audio,1.2,.16)
+ selected=choice;confirmed=false;Audio.cue(audio,choice=="escape" and "escapeChoice" or "stayChoice")
  task.spawn(function()
   local ok,accepted=pcall(function()return command:InvokeServer("choose",m,r,t,choice,n)end)
   if key==k and n==seq then if ok and accepted then confirmed=true else selected=nil;confirmed=false end end

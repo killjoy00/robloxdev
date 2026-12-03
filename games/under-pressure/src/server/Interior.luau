@@ -3,9 +3,9 @@ local Lighting=game:GetService("Lighting")
 local Workspace=game:GetService("Workspace")
 local I={}
 local C=Color3.fromRGB
-local rim=C(43,119,147)
-local mint=C(111,196,206)
-local cream=C(248,220,178)
+local rim=C(58,139,155)
+local mint=C(146,210,207)
+local cream=C(255,230,190)
 local function part(root,name,size,cf,color,mat,shape,alpha)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=mat or Enum.Material.SmoothPlastic;p.Shape=shape or Enum.PartType.Block;p.Transparency=alpha or 0;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=root;return p
 end
@@ -20,7 +20,7 @@ local function roundedWindow(root,x,y,z,w,h,r)
  for _,corner in ipairs({{x+w/2-r,y+h/2-r,0},{x-w/2+r,y+h/2-r,90},{x-w/2+r,y-h/2+r,180},{x+w/2-r,y-h/2+r,270}}) do
   for j=0,5 do local a=math.rad(corner[3]+j*18);table.insert(points,Vector3.new(corner[1]+math.cos(a)*r,corner[2]+math.sin(a)*r,z))end
  end
- for j=1,#points do local a=points[j];local b=points[j%#points+1];segment(root,"Soft window frame",a,b,1.45,rim);segment(root,"Window highlight",a+Vector3.new(0,.1,.61),b+Vector3.new(0,.1,.61),.51,C(172,232,227))end
+ for j=1,#points do local a=points[j];local b=points[j%#points+1];segment(root,"Warm window casing",a,b,1.86,cream);segment(root,"Painted window trim",a+Vector3.new(0,0,.33),b+Vector3.new(0,0,.33),1.29,rim);segment(root,"Window highlight",a+Vector3.new(0,.1,.91),b+Vector3.new(0,.1,.91),.39,C(188,237,226))end
  box(root,"Window glass",x,y,z-.12,w-.9,h-.9,.15,C(116,213,231),Enum.Material.Glass,.86)
 end
 local function lamp(root,name,x,y,z,color,brightness)
@@ -39,15 +39,16 @@ local function display(root)
 end
 function I.build()
  local model=Instance.new("Model");model.Name="UnderPressureInterior";model.Parent=Workspace
- Lighting.ClockTime=13;Lighting.Brightness=2.5;Lighting.Ambient=C(163,185,184);Lighting.OutdoorAmbient=C(132,184,203);Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
+ Lighting.ClockTime=13;Lighting.Brightness=2.65;Lighting.Ambient=C(185,192,173);Lighting.OutdoorAmbient=C(153,202,205);Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
  local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.01;grade.Saturation=.13;grade.TintColor=C(255,249,235);grade.Parent=Lighting
- box(model,"Cabin deck",0,-.55,0,68,1,48,C(83,157,175))
+ box(model,"Cabin deck",0,-.55,0,68,1,48,C(110,177,185))
  for z=-20,20,5 do box(model,"Deck seam",0,-.035,z,64,.035,.07,C(126,190,196))end
- box(model,"Ceiling",0,25,0,68,1,48,C(88,166,187))
+ box(model,"Ceiling",0,25,0,68,1,48,C(116,191,192))
  for _,z in ipairs({-18,-5,8,21}) do segment(model,"Rounded overhead rib",Vector3.new(-32,23.7,z),Vector3.new(32,23.7,z),1.18,C(132,205,211))end
  box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,C(62,149,174))
  segment(model,"Window sill",Vector3.new(-32,4.9,-22.2),Vector3.new(32,4.9,-22.2),1.1,C(182,230,224))
- box(model,"Window upper wall",0,22,-23,68,5,1.1,mint)
+ box(model,"Window upper wall",0,22,-23,68,5,1.1,cream)
+ for _,x in ipairs({-29,29})do part(model,"Rounded corner bolster",Vector3.new(3.2,19.3,1.8),CFrame.new(x,13,-21.9),C(189,224,209),nil,Enum.PartType.Ball)end
  for _,x in ipairs({-33,-12,12,33}) do box(model,"Window column",x,13,-23,3,18,1.2,cream)end
  for _,x in ipairs({-22,0,22}) do roundedWindow(model,x,12.6,-22.5,20,15.9,4.3)end
  for _,x in ipairs({-34,34}) do
@@ -56,7 +57,7 @@ function I.build()
  end
  -- Cutaway front: the camera must see the whole cabin without looking through a wall.
  box(model,"Front lip",0,-.15,23.9,68,.55,1,mint)
- for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,232,177),1.65)end
+ for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,230,174),2.10)end
  -- Small plant pots, circular speaker grilles and warm reading lights are objects, never extra crew.
  for _,side in ipairs({-1,1})do local x=side*29;local z=12
   part(model,"Clay plant pot",Vector3.new(3.0,2.4,3.0),CFrame.new(x,1.2,z),C(239,184,137),nil,Enum.PartType.Ball)
@@ -71,14 +72,17 @@ function I.build()
  -- Minimal rounded pod doors on either side, replacing industrial brass bays.
  for i=1,8 do
   local side=i<=4 and -1 or 1;local x=side*32.6;local z=-13+((i-1)%4)*8.2
-  box(model,"Pod frame",x,4.7,z,1.2,9,5.2,rim)
-  box(model,"Pod door",x-side*.45,4.7,z,.6,8.1,4.5,C(135,199,190))
+  part(model,"Pod frame",Vector3.new(1.2,9.1,5.4),CFrame.new(x,4.7,z),rim,nil,Enum.PartType.Ball)
+  part(model,"Pod door",Vector3.new(.85,8.2,4.7),CFrame.new(x-side*.45,4.7,z),C(151,214,202),nil,Enum.PartType.Ball)
+  part(model,"Cream pod seal",Vector3.new(.22,5.7,3.7),CFrame.new(x-side*.76,4.7,z),cream,nil,Enum.PartType.Ball)
   part(model,"Pod porthole",Vector3.new(.35,2.8,2.8),CFrame.new(x-side*.85,6,z),C(116,180,205),Enum.Material.Glass,Enum.PartType.Cylinder,.2)
   local indicator=box(model,"PodIndicator",x-side*.9,8.6,z,.4,.45,.85,C(131,216,166),Enum.Material.Neon);indicator:SetAttribute("PodIndex",i)
  end
  -- Ocean models remain outside the three windows.
  local exterior=Instance.new("Model");exterior.Name="OceanVista";exterior.Parent=model
- box(exterior,"Distant sea",0,15,-65,118,65,1,C(31,156,203),Enum.Material.Neon)
+ box(exterior,"Distant sea",0,15,-65,118,65,1,C(44,171,203),Enum.Material.Neon)
+ for i=1,8 do local x=-55+i*13;part(exterior,"Distant reef haze",Vector3.new(19+i%3*4,8+i%4*3,5),CFrame.new(x,2,-60+i%3),C(77,156,185),Enum.Material.SmoothPlastic,Enum.PartType.Ball,.13)end
+ for i=1,7 do local ray=part(exterior,"Soft sunlight shaft",Vector3.new(3.6,34,.05),CFrame.new(-50+i*14,17,-62)*CFrame.Angles(0,0,.27),C(196,246,224),Enum.Material.Neon,nil,.9)end
  box(exterior,"Seabed",0,-5,-44,118,2,44,C(67,142,170))
  for i=1,22 do
   local x=-48+(i*17)%97;local z=-31-(i*7)%25

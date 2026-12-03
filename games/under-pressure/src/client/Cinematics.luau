@@ -64,7 +64,7 @@ function F.new(interior)
   end
   group(self,m,1,Vector3.new(-30+i*5,-2,-35-i%3*4),"kelp",i)
  end
- for i=1,12 do local m=fish(self.root,"Reef fish",.45+i%3*.14,C(65+i%4*16,174,186));group(self,m,1,Vector3.new(-30+i*5,6+i%5*2,-34-i%3*3),"fish",i) end
+ for i=1,12 do local m=fish(self.root,"Reef fish",.45+i%3*.14,({C(103,204,198),C(246,197,121),C(234,153,164),C(148,187,223)})[i%4+1]);group(self,m,1,Vector3.new(-30+i*5,6+i%5*2,-34-i%3*3),"fish",i) end
  -- Ghostly shipwreck, framed so that its outline is visible through the panoramic glass.
  local wreck=model(self.root,"Wreck of the Mariner")
  local core=part(wreck,"Broken hull",Vector3.new(27,4,7),CFrame.new(),C(26,65,78),Enum.Material.CorrodedMetal);wreck.PrimaryPart=core
@@ -128,13 +128,13 @@ function F.update(self,s)
  for row,seat in pairs(rowData) do
   local bench=model(self.root,"Crew bench "..row)
   local y=seat.y-.12;local z=seat.z
-  local width=55;local cushion=C(64,159,182);local rail=C(148,223,227)
-  part(bench,"Seat base",Vector3.new(width,.55,2.7),CFrame.new(0,y-.26,z),C(43,116,146),Enum.Material.SmoothPlastic)
+  local width=55;local cushion=C(84,181,193);local rail=C(176,232,224)
+  part(bench,"Seat base",Vector3.new(width,.55,2.7),CFrame.new(0,y-.26,z),C(65,139,160),Enum.Material.SmoothPlastic)
   part(bench,"Seat cushion",Vector3.new(width,.67,2.8),CFrame.new(0,y+.08,z),cushion,Enum.Material.SmoothPlastic)
   segment(bench,"Padded front lip",Vector3.new(-width/2,y+.19,z+1.34),Vector3.new(width/2,y+.19,z+1.34),.66,rail)
-  part(bench,"Backrest",Vector3.new(width,1.72,.60),CFrame.new(0,y+.86,z-1.35),C(56,140,168),Enum.Material.SmoothPlastic)
+  part(bench,"Backrest",Vector3.new(width,1.72,.60),CFrame.new(0,y+.86,z-1.35),C(74,162,181),Enum.Material.SmoothPlastic)
   segment(bench,"Rounded backrest cap",Vector3.new(-width/2,y+1.72,z-1.35),Vector3.new(width/2,y+1.72,z-1.35),.65,rail)
-  if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then orb(bench,"Seat upholstery",Vector3.new(q.x,y+.82,z-1.02),Vector3.new(3.6*q.scale,1.6,.75),C(83,177,195))end end end
+  if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then orb(bench,"Seat upholstery",Vector3.new(q.x,y+.82,z-1.02),Vector3.new(3.6*q.scale,1.6,.75),C(113,199,203));orb(bench,"Upholstery top",Vector3.new(q.x,y+1.58,z-1.04),Vector3.new(3.4*q.scale,.36,.72),C(169,227,218))end end end
   table.insert(self.benches,bench)
  end
  end
