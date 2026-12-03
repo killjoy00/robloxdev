@@ -47,6 +47,28 @@ for _,q in ipairs(categories[#categories].questions) do
     assert(area==image.w*image.h);flagCount+=1
 end
 assert(flagCount==241)
+local puzzles=require("../src/server/VisualPuzzles")
+local puzzleCount=0
+for _,group in ipairs(puzzles.groups) do
+    local tiers={easy=0,medium=0,hard=0}
+    for _,q in ipairs(group.questions) do
+        assert(not seen[q[1]]);seen[q[1]]=true;tiers[q[2]]+=1;puzzleCount+=1
+        assert(#q[4]==4 and q[5]==1 and q[3]~="" and q[6]~="")
+        local unique={};for _,a in ipairs(q[4]) do assert(not unique[a]);unique[a]=true end
+        local img=assert(puzzles.visuals[q[7]])
+        assert(img.w==96 and img.h==64 and #img.rects>0)
+        local covered={}
+        for _,r in ipairs(img.rects) do
+            assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=img.w and r[2]+r[4]<=img.h)
+            for y=r[2],r[2]+r[4]-1 do for x=r[1],r[1]+r[3]-1 do local key=y*img.w+x+1;assert(not covered[key]);covered[key]=true end end
+        end
+        assert(#covered==img.w*img.h)
+    end
+    assert(tiers.easy==20 and tiers.medium==20 and tiers.hard==20)
+    table.insert(categories,group)
+end
+assert(puzzleCount==120 and #categories==20)
+print("120 original visual math and chart questions passed")
 local rng={seed=17}
 function rng:NextInteger(a,b)
     self.seed=(self.seed*48271)%2147483647
@@ -65,13 +87,13 @@ for n=1,100 do
             end
         end
         assert(source and q.answers[q.correct]==source[4][source[5]])
-        if q.visualKey then q.visual=flags[q.visualKey];local public=R.public(q,false);assert(public.id==nil and public.visual and public.visualKey==nil) end
+        if q.visualKey then q.visual=flags[q.visualKey] or puzzles.visuals[q.visualKey];local public=R.public(q,false);assert(public.id==nil and public.visual and public.visualKey==nil) end
         assert(R.public(q,false).correct==nil and R.public(q,false).explanation==nil)
         assert(R.public(q,true).correct==q.correct and R.public(q,true).explanation==source[6])
         assert(R.duration(q)>=14 and R.duration(q)<=22)
         assert(R.duration(q,i)>=12 and R.duration(q,i)<=22)
     end
-    assert(used["World Flags"])
+    assert(used["World Flags"] and (used["Visual Math"] or used["Chart Reading"]))
 end
 for i,c in ipairs(R.Zones) do assert(R.zone(c[1],4,c[2])==i) end
 assert(R.zone(0,4,0)==nil and R.zone(-15,20,-15)==nil and R.zone(15,3,30)==nil)
@@ -156,13 +178,14 @@ for _,cat in ipairs(categories) do allNames[cat.name]=true end
 for _,event in ipairs(Season.Events) do
     for _,name in ipairs(event.categories or {}) do assert(allNames[name],"unknown spotlight category "..name) end
     for trial=1,10 do
-        local match=R.match(categories,rng,event);local ids,visualCount,featured={},0,0
+        local match=R.match(categories,rng,event);local ids,visualCount,featured,flagsInMatch={},0,0,0
         for i,q in ipairs(match) do
             assert(not ids[q.id] and q.tier==R.Tiers[i]);ids[q.id]=true
             if q.visualKey then visualCount+=1 end
+            if q.category=="World Flags" then flagsInMatch+=1 end
             if event.categories and table.find(event.categories,q.category) then featured+=1 end
         end
-        assert(visualCount==1)
+        assert(visualCount==2 and flagsInMatch==1)
         if event.categories then assert(featured>=6) end
     end
 end

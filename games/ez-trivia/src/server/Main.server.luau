@@ -11,12 +11,14 @@ local Contestants=require(script.Parent.Contestants)
 local Stage=require(script.Parent.Stage)
 local Bots=require(script.Parent.Bots)
 local FlagPixels=require(script.Parent.FlagPixels)
+local VisualPuzzles=require(script.Parent.VisualPuzzles)
 local catalog={}
 for _,m in ipairs(script.Parent.Questions:GetChildren()) do
     if m:IsA("ModuleScript") then table.insert(catalog,require(m)) end
 end
+for _,group in ipairs(VisualPuzzles.groups) do table.insert(catalog,group) end
 table.sort(catalog,function(a,b) return a.name<b.name end)
-assert(#catalog==18,"question import incomplete")
+assert(#catalog==20,"question import incomplete")
 local rng=Random.new()
 local store=DataStores:GetDataStore("EZTriviaProfiles_v1")
 local pending=0
@@ -228,7 +230,7 @@ local function humanCount(ids)
     return n
 end
 local function addVisual(q)
-    if q.visualKey then q.visual=assert(FlagPixels[q.visualKey],"missing original flag") end
+    if q.visualKey then q.visual=assert(FlagPixels[q.visualKey] or VisualPuzzles.visuals[q.visualKey],"missing visual artwork") end
 end
 local function runQuestion(q,index,ids)
     addVisual(q)
@@ -257,7 +259,7 @@ local function runQuestion(q,index,ids)
             choices[id]=choice;lastAnswers[id]=choice
             if index<=R.Rounds then
                 lastEarned[id]=R.grade(scores[id],choice,q.correct,index)
-                if p and q.visualKey and choice==q.correct then flagCorrect[id]=(flagCorrect[id] or 0)+1 end
+                if p and q.category=="World Flags" and choice==q.correct then flagCorrect[id]=(flagCorrect[id] or 0)+1 end
                 if p then Contestants.update(p,lastEarned[id]>0 and "correct" or "miss",scores[id],lastEarned[id]) end
             else
                 lastEarned[id]=0
