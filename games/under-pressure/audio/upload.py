@@ -39,14 +39,18 @@ def creator():
     g=next(x for x in registry["games"] if x["id"]=="under-pressure")
     if str(g["universe_id"])!=UNIVERSE or str(g["place_id"])!=PLACE:
         fail("Registry target changed; refusing upload.")
-    data=request("https://games.roblox.com/v1/games?universeIds="+UNIVERSE,auth=False).get("data",[])
-    if len(data)!=1 or str(data[0]["id"])!=UNIVERSE or str(data[0]["rootPlaceId"])!=PLACE:
-        fail("Cannot independently resolve the registered universe and root place.")
-    c=data[0]["creator"]
-    kind=c["type"].lower()
-    if kind not in ("user","group") or not str(c["id"]).isdigit():
-        fail("Cannot resolve creator identity.")
-    return {"userId" if kind=="user" else "groupId":str(c["id"])}
+    # The experience is private/unlisted, so the public games listing can omit it.
+    # Resolve the creator and root place from authenticated Open Cloud metadata instead.
+    u=request(BASE+"/cloud/v2/universes/"+UNIVERSE)
+    if u.get("path")!="universes/"+UNIVERSE or u.get("rootPlace")!="universes/"+UNIVERSE+"/places/"+PLACE:
+        fail("Open Cloud universe metadata did not match the exact registered root place.")
+    if u.get("user") and not u.get("group"):
+        match=re.fullmatch(r"users/(\d+)",str(u["user"]))
+        if match: return {"userId":match.group(1)}
+    if u.get("group") and not u.get("user"):
+        match=re.fullmatch(r"groups/(\d+)",str(u["group"]))
+        if match: return {"groupId":match.group(1)}
+    fail("Open Cloud returned no unambiguous creator resource path.")
 def upload(file,owner):
     name=file.stem
     meta={"assetType":"Audio","displayName":"Deep Trouble Acoustic "+name.replace("-"," ").title(),
