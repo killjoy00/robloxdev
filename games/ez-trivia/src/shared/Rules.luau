@@ -1,11 +1,14 @@
 local R = {}
 R.Rounds = 10
-R.Intermission = 8
-R.RevealSeconds = 4
-R.ResultsSeconds = 12
+R.Intermission = 5
+R.IntroSeconds = 1.4
+R.RevealSeconds = 3.5
+R.ResultsSeconds = 9
+R.MaxTiebreaks = 3
+R.ScoreFormat = 2
 R.BasePoints = 100
-R.Zones = {{-15,-15},{15,-15},{-15,15},{15,15}}
-R.ZoneHalf = 11
+R.Zones = {{-17,-17},{17,-17},{-17,17},{17,17}}
+R.ZoneHalf = 12
 R.Letters = {"A","B","C","D"}
 R.Tiers = {"easy","easy","easy","medium","medium","medium","medium","hard","hard","hard"}
 
@@ -49,10 +52,54 @@ function R.match(groups, rng)
     return questions
 end
 
-function R.duration(q)
+function R.roundSpec(index)
+    if index > R.Rounds then return {name="SUDDEN DEATH",multiplier=0,speed=false,tiebreak=true} end
+    if index==10 then return {name="FINAL SHOWDOWN",multiplier=3,speed=false} end
+    if index==9 then return {name="DOUBLE POINTS",multiplier=2,speed=false} end
+    if index==7 or index==8 then return {name="SPEED ROUND",multiplier=1,speed=true} end
+    return {name="QUICK FIRE",multiplier=1,speed=false}
+end
+
+function R.duration(q,index)
     local chars = utf8.len(q.prompt) or #q.prompt
     for _, a in ipairs(q.answers) do chars += utf8.len(a) or #a end
-    return math.clamp(12 + math.floor(chars / 55),14,22)
+    local normal=math.clamp(12 + math.floor(chars / 55),14,22)
+    if R.roundSpec(index or 1).speed then return math.max(12,normal-3) end
+    return normal
+end
+
+function R.revealDuration(q)
+    local chars=utf8.len(q.explanation) or #q.explanation
+    return math.clamp(R.RevealSeconds+math.max(0,chars-90)/55,R.RevealSeconds,6)
+end
+
+function R.extraQuestion(groups,used,rng)
+    local pool={}
+    for _,cat in ipairs(groups) do
+        for _,q in ipairs(cat.questions) do
+            if q[2]=="hard" and not used[q[1]] then table.insert(pool,{cat=cat.name,q=q}) end
+        end
+    end
+    if #pool==0 then return nil end
+    local item=pool[rng:NextInteger(1,#pool)]
+    local q=item.q
+    local answers,correct={},nil
+    for index,original in ipairs(R.shuffle({1,2,3,4},rng)) do
+        answers[index]=q[4][original]
+        if original==q[5] then correct=index end
+    end
+    used[q[1]]=true
+    return {id=q[1],tier=q[2],category=item.cat,prompt=q[3],answers=answers,correct=correct,explanation=q[6]}
+end
+
+-- A correct answer narrows a tie; if nobody gets it right, retain the tie.
+-- Disconnected contestants are removed by the caller; no score is awarded.
+function R.resolveTie(candidates,choices,correct)
+    local right={}
+    for _,id in ipairs(candidates) do
+        if choices[id]==correct then table.insert(right,id) end
+    end
+    return #right>0 and right or table.clone(candidates)
 end
 
 function R.public(q, reveal)
@@ -65,13 +112,13 @@ function R.newScore()
     return {points=0,correct=0,streak=0,bestStreak=0,attempts=0}
 end
 
-function R.grade(s, selection, correct)
+function R.grade(s, selection, correct, index)
     s.attempts += 1
     if selection ~= correct then s.streak=0; return 0 end
     s.correct += 1
     s.streak += 1
     s.bestStreak = math.max(s.bestStreak,s.streak)
-    local earned = R.BasePoints + math.min(s.streak-1,4)*25
+    local earned = (R.BasePoints + math.min(s.streak-1,4)*25)*R.roundSpec(index or s.attempts).multiplier
     s.points += earned
     return earned
 end
