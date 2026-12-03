@@ -25,6 +25,7 @@ function Profile.clean(v)
     local veteran=p.stats.finishedRuns>0
     p.firstFlightSeen=v.firstFlightSeen==true or veteran
     p.firstFlightRewarded=v.firstFlightRewarded==true or (v.firstFlightRewarded==nil and veteran)
+    if p.firstFlightRewarded and type(v.firstFlightReceipt)=="string" and #v.firstFlightReceipt>0 and #v.firstFlightReceipt<100 then p.firstFlightReceipt=v.firstFlightReceipt end
     if type(v.purchasedPilots)=="table" and v.purchasedPilots.daredevil==true then p.purchasedPilots.daredevil=true end
     if type(v.purchasedShips)=="table" and v.purchasedShips.lancer==true then p.purchasedShips.lancer=true end
     if type(v.receipts)=="table" then
@@ -45,7 +46,7 @@ function Profile.apply(old,operation,id,value)
     if operation=="firstFlight" then
         if value~=true then return nil end
         p.firstFlightSeen=true
-        if not p.firstFlightRewarded then p.firstFlightRewarded=true; p.cores=math.min(10000000,p.cores+15) end
+        if not p.firstFlightRewarded then p.firstFlightRewarded=true; p.firstFlightReceipt=id; p.cores=math.min(10000000,p.cores+15) end
     elseif operation=="firstFlightSkip" then
         if value~=true then return nil end
         p.firstFlightSeen=true

@@ -797,6 +797,8 @@ draw=function(s)
         if r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "INCOMING SNIPER" or "FIRST FLIGHT"; title.TextColor3=C.cyan
             desc.Size=UDim2.fromScale(.90,.23)
+            choices[1].Position=UDim2.fromScale(.05,.43);choices[1].Size=UDim2.fromScale(.90,.14)
+            choices[2].Position=UDim2.fromScale(.05,.60);choices[2].Size=UDim2.fromScale(.90,.14)
             if r.guideBeat=="aegis" then
                 desc.Text="That red line is a charging beam. Aegis absorbs incoming damage while active. Use it now, then watch the shot hit your shield."
                 setChoice(1,"ACTIVATE AEGIS",function() action("guide","aegis") end)

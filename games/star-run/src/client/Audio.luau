@@ -93,7 +93,10 @@ function Audio.play(self,event)
     if not slot.sound.IsLoaded and not pool[1].sound.IsLoaded then return end
     local sound=slot.sound
     sound:Stop(); sound.TimePosition=0; sound.PlaybackSpeed=math.clamp(event.pitch,.5,2)
-    sound.Volume=math.clamp(event.gain,0,1)
+    local gain=event.gain
+    if event.group=="weapon" and self.clock<(self.duckUntil or 0) then gain*=.52 end
+    if event.priority>=4 then self.duckUntil=math.max(self.duckUntil or 0,self.clock+(event.priority>=5 and .8 or .42)) end
+    sound.Volume=math.clamp(gain,0,1)
     slot.priority=event.priority; slot.started=self.clock; self.last[tag]=self.clock
     sound:Play()
 end
@@ -104,9 +107,11 @@ end
 function Audio.tick(self,dt)
     self.clock+=dt
     local cruise,boss=Plan.mix(self.run)
+    if self.clock<(self.duckUntil or 0) then cruise*=.74;boss*=.74 end
     local engine=self.engine
     if engine then
         local target=self.effectsLevel>0 and Plan.engineGain(self.run) or 0
+        if self.clock<(self.duckUntil or 0) then target*=.45 end
         if target>0 and engine.IsLoaded and not engine.IsPlaying then engine:Play() end
         engine.Volume+=(target-engine.Volume)*(1-math.exp(-dt*4))
         engine.PlaybackSpeed=target>.05 and 1.12 or .94

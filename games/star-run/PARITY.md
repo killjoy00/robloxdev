@@ -23,3 +23,7 @@ Owner direction, 2026-12-03. Track via [issue #14](https://github.com/killjoy00/
 Other parity gaps (Daily, Endless, Archive, destinations, Codex, difficulty, tutorial, pause/speed, suspend/resume) are secondary, not excluded. Do not advance those ahead of the primary program without owner direction. No broad balance pass. Keep other Roblox games independent. Validate mechanics/reward integrity before publishing; identify actual on-device checks separately.
 
 Native reference: [1.5 TestFlight source](https://github.com/killjoy00/StarRun/tree/80b033c4a84695888494d59818e583f68e88b78e).
+
+## Player experience milestone (#25)
+
+Owner approved six further packages. This first pass implements richer hulls, moving boss weapons, layered impact effects and distant fleet volleys; clearer charge/XP indicators, structured cards, ability countdowns, selectable next goals, recovery and unlock notices; scripted First Flight; and priority audio ducking plus rival/boss soundtrack/phase cues. Device visuals, usability and listening still need verification. Exclusions unchanged.

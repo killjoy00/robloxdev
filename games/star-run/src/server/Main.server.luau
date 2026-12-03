@@ -58,7 +58,9 @@ local function transact(player,s,operation,id,value)
         if ok and result then
             s.profile=clean(result)
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
-            if operation=="reward" or operation=="firstFlight" then s.settled=true
+            if operation=="reward" or operation=="firstFlight" then
+                s.settled=true
+                if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
             elseif operation=="firstFlightSkip" then s.run=nil; s.settled=false; s.message="First Flight skipped. Replay it anytime from Fleet."
             else
                 s.pendingPurchase=nil
@@ -100,7 +102,10 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="selectArtifact" and not s.run and not s.pendingPurchase and type(value)=="string" and Run.Choices.owned(s.profile,value) then
         s.selectedArtifact=value
     elseif action=="skipFirstFlight" and not s.pendingPurchase and (not s.run or (s.run.firstFlight and s.run.phase~="ended")) then
-        transact(player,s,"firstFlightSkip",HttpService:GenerateGUID(false),true)
+        if s.profile.firstFlightSeen then
+            if not s.run then return end
+            s.run=nil;s.settled=false;s.message="Training stopped."
+        else transact(player,s,"firstFlightSkip",HttpService:GenerateGUID(false),true) end
     elseif action=="firstFlight" and not s.run and not s.pendingPurchase then
         local seed=Random.new():NextInteger(1,2147483645)
         s.run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded); s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
