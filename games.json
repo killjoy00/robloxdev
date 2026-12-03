@@ -36,12 +36,13 @@
       "id": "ez-trivia",
       "name": "EZ Trivia: Showdown",
       "save_namespace": "EZTriviaProfiles_v1",
-      "place_id": null,
-      "universe_id": null,
+      "place_id": "104059448588974",
+      "universe_id": "10780773350",
       "publish_mode": "assets",
-      "auto_publish": false,
+      "auto_publish": true,
       "tests": [
-        "tests/rules.luau"
+        "tests/rules.luau",
+        "tests/contestants.luau"
       ]
     }
   ]
