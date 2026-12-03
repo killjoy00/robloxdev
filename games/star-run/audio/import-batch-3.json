@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "source_commit": "80b033c4a84695888494d59818e583f68e88b78e",
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "assets": [
+    {
+      "name": "readyaegis",
+      "file": "ready-aegis.wav",
+      "git_blob": "fdae11fcdc938ae10040ec68c8f77742d21e1fe1",
+      "size": 166444
+    },
+    {
+      "name": "readybarrage",
+      "file": "ready-barrage.wav",
+      "git_blob": "c6c23808cadd3c42b4132fada94ac939225ab54f",
+      "size": 51244
+    },
+    {
+      "name": "readychrono",
+      "file": "ready-chrono.wav",
+      "git_blob": "28827ac109e0e1efc18d5f843ffbead304fd17f3",
+      "size": 51244
+    },
+    {
+      "name": "readymend",
+      "file": "ready-mend.wav",
+      "git_blob": "a1d0ad4629d4dd84947eb1164844c5f8aa682c72",
+      "size": 51244
+    },
+    {
+      "name": "readynova",
+      "file": "ready-nova.wav",
+      "git_blob": "ddcbdcd8cb807e43f94f2277d3ea84e07b8e7fb3",
+      "size": 166444
+    },
+    {
+      "name": "readyoverdrive",
+      "file": "ready-overdrive.wav",
+      "git_blob": "56a6a3e0f6eb36990363947f45bae773422ca1e6",
+      "size": 51244
+    },
+    {
+      "name": "engine",
+      "file": "engine.ogg",
+      "git_blob": "7c077a81098c694d37f53c35a75841c35282834c",
+      "size": 9171
+    }
+  ]
+}
