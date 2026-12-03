@@ -3,11 +3,11 @@ local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local V={}
 local C=Color3.fromRGB
-local backgrounds={confetti=C(149,206,178),bubble=C(129,200,216),salute=C(229,195,118),glow=C(68,99,151),spotlight=C(231,201,133),carnival=C(191,157,210)}
+local backgrounds={confetti=C(28,119,115),bubble=C(32,126,175),salute=C(160,103,38),glow=C(36,60,125),spotlight=C(143,95,37),carnival=C(116,62,149)}
 local poses={confetti="cheer",bubble="wave",salute="salute",glow="heart",spotlight="flex",carnival="dance"}
 function V.create(parent,q,style)
  style=backgrounds[style] and style or "confetti"
- local v=Instance.new("ViewportFrame");v.Name="VictoryAnimation";v.Size=UDim2.fromScale(1,1);v.BackgroundColor3=backgrounds[style];v.Ambient=C(205,231,231);v.LightColor=C(255,239,199);v.LightDirection=Vector3.new(-1,-1,-1);v.Parent=parent
+ local v=Instance.new("ViewportFrame");v.Name="VictoryAnimation";v.Size=UDim2.fromScale(1,1);v.BackgroundColor3=backgrounds[style];v.Ambient=C(110,135,154);v.LightColor=C(255,239,199);v.LightDirection=Vector3.new(-1,-1,-1);v.Parent=parent
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,10);corner.Parent=v
  local world=Instance.new("WorldModel");world.Parent=v
  local kind,color=Layout.kind(q.id,q.animal,q.suit);local rig=Animal.create(world,q.id,q.name,kind,color,false,q.accessory);rig.tag.Enabled=false

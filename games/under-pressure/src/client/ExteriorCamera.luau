@@ -14,7 +14,7 @@ function E.new(gui)
  local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,10);c.Parent=frame
  local stroke=Instance.new("UIStroke");stroke.Color=C(152,222,220);stroke.Thickness=2;stroke.Parent=frame
  local caption=Instance.new("TextButton");caption.Size=UDim2.new(1,0,0,20);caption.Text="OUTSIDE  ▾";caption.TextSize=10;caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,242,206);caption.BackgroundTransparency=1;caption.Parent=frame
- local view=Instance.new("ViewportFrame");view.Position=UDim2.fromOffset(0,20);view.Size=UDim2.new(1,0,1,-20);view.BackgroundColor3=C(66,164,201);view.Ambient=C(193,219,220);view.LightColor=C(255,238,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=frame
+ local view=Instance.new("ViewportFrame");view.Position=UDim2.fromOffset(0,20);view.Size=UDim2.new(1,0,1,-20);view.BackgroundColor3=C(66,164,201);view.Ambient=C(100,127,151);view.LightColor=C(255,236,199);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=frame
  local world=Instance.new("WorldModel");world.Parent=view;local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2,17),Vector3.new(0,0,0));camera.FieldOfView=43;camera.Parent=view;view.CurrentCamera=camera
  local sub=Instance.new("Model");sub.Name="ToySubmarine";sub.Parent=world;local base=part(sub,"Hull",Vector3.new(8.4,3.6,3.0),Vector3.zero,C(241,193,113));sub.PrimaryPart=base
  part(sub,"Cabin stripe",Vector3.new(7.8,.68,3.05),Vector3.new(0,-.98,0),C(92,184,193));part(sub,"Conning tower",Vector3.new(2.4,1.25,2),Vector3.new(-.9,1.72,0),C(114,199,201))
@@ -42,7 +42,7 @@ end
 function E.frame(self,s,depth,reduced)
  local now=os.clock();if now-self.lastFrame<.06 then return end;self.lastFrame=now
  if not self.frame.Visible or self.collapsed then return end
- local t=reduced and 0 or now;self.view.BackgroundColor3=Worlds.color(s.round,depth);Worlds.frame(self.worldArt,depth,reduced,now)
+ local t=reduced and 0 or now;self.view.BackgroundColor3=Worlds.color(s.round,depth):Lerp(C(18,65,104),.26);Worlds.frame(self.worldArt,depth,reduced,now)
  local age=math.max(0,now-self.at);local collapse=D.collapse(age,reduced);local scale=self.failed and collapse.scale or 1
  self.sub:ScaleTo(scale);self.sub:PivotTo(CFrame.new(0,-.15+math.sin(t*1.4)*.17,0)*CFrame.Angles(0,0,-.08+math.sin(t*.7)*.03));if self.failed and not collapse.showHull then self.sub:PivotTo(CFrame.new(0,-35,0))end
  for i,q in ipairs(self.bubbles)do local a=(t*.45+i/15)%1;local theta=i*2.399;local r=self.failed and math.min(1.9,age)*2.5 or .35;q.Position=self.failed and Vector3.new(math.cos(theta)*r,math.sin(theta)*r*.55,1) or Vector3.new(-4.7-a*3,1.5+a*2.2+math.sin(i)*.65,-.5+i%3*.32)end

@@ -60,13 +60,11 @@ function F.update(self,s)
  clear(self);local escaped=table.clone(s.last.escaped);table.sort(escaped,function(a,b)if a==self.id then return b~=self.id elseif b==self.id then return false end;return a<b end)
  for i,id in ipairs(escaped) do
   local lamp=self.indicators[i];if lamp then lamp.Color=C(255,170,65) end
-  local q=byId[id];if q then launch(self,i,q,#escaped)end
+  -- All pods are rendered exclusively in the separate exterior viewport, never over the seated crew.
  end
  if s.last.imploded then
   self.failureAt=os.clock()
-  if not self.reduced then
-   for i=1,24 do local q=prop(self.root,"Soft implosion bubble",Vector3.one*.25,C(177,233,223),1);self.collapseBubbles[i]=q end
-  end
+  -- The dedicated outcome screen owns the visible collapse animation.
  end
 end
 function F.frame(self,depth,active)
@@ -79,9 +77,9 @@ function F.frame(self,depth,active)
  local pulse=self.reduced and .65 or .65+.35*math.sin(t*(4+stress*2))
  local alarm=math.max(stress>.4 and (stress-.35)*pulse or 0,failure*.8)
  for _,b in ipairs(self.beacons) do b.Transparency=1-math.clamp(alarm*1.5,0,.94);local l=b:FindFirstChildOfClass("PointLight");if l then l.Brightness=alarm*3 end end
- self.grade.TintColor=C(255,249,235):Lerp(C(255,200,181),math.max(stress*.24,failure*.35))
- self.grade.Contrast=.01+stress*.06;self.grade.Saturation=.13-stress*.05
- self.grade.Brightness=-stress*.045-failure*.055
+ self.grade.TintColor=C(255,255,255):Lerp(C(255,194,171),math.max(stress*.18,failure*.28))
+ self.grade.Contrast=.19+stress*.05;self.grade.Saturation=.24-stress*.025
+ self.grade.Brightness=-.035-stress*.055-failure*.065
  if not self.reduced then
   for _,bubble in ipairs(self.bubbles) do local pos=bubble.Position;local y=6+((bubble:GetAttribute("BaseY")+t*2.3+bubble:GetAttribute("Seed")*.2)%10);bubble.Position=Vector3.new(pos.X,y,pos.Z) end
  end

@@ -3,8 +3,8 @@ local Lighting=game:GetService("Lighting")
 local Workspace=game:GetService("Workspace")
 local I={}
 local C=Color3.fromRGB
-local rim=C(58,139,155)
-local mint=C(146,210,207)
+local rim=C(22,95,124)
+local mint=C(49,158,157)
 local cream=C(255,230,190)
 local function part(root,name,size,cf,color,mat,shape,alpha)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=mat or Enum.Material.SmoothPlastic;p.Shape=shape or Enum.PartType.Block;p.Transparency=alpha or 0;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=root;return p
@@ -39,11 +39,11 @@ local function display(root)
 end
 function I.build()
  local model=Instance.new("Model");model.Name="UnderPressureInterior";model.Parent=Workspace
- Lighting.ClockTime=13;Lighting.Brightness=2.65;Lighting.Ambient=C(185,192,173);Lighting.OutdoorAmbient=C(153,202,205);Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
- local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.01;grade.Saturation=.13;grade.TintColor=C(255,249,235);grade.Parent=Lighting
- box(model,"Cabin deck",0,-.55,0,68,1,48,C(110,177,185))
+ Lighting.ClockTime=13;Lighting.Brightness=1.65;Lighting.Ambient=C(77,91,113);Lighting.OutdoorAmbient=C(85,119,142);Lighting.EnvironmentDiffuseScale=.35;Lighting.EnvironmentSpecularScale=.15;Lighting.ExposureCompensation=-.15;Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
+ local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.19;grade.Saturation=.24;grade.TintColor=C(255,255,255);grade.Parent=Lighting
+ box(model,"Cabin deck",0,-.55,0,68,1,48,C(37,116,145))
  for z=-20,20,5 do box(model,"Deck seam",0,-.035,z,64,.035,.07,C(126,190,196))end
- box(model,"Ceiling",0,25,0,68,1,48,C(116,191,192))
+ box(model,"Ceiling",0,25,0,68,1,48,C(53,147,154))
  for _,z in ipairs({-18,-5,8,21}) do segment(model,"Rounded overhead rib",Vector3.new(-32,23.7,z),Vector3.new(32,23.7,z),1.18,C(132,205,211))end
  box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,C(62,149,174))
  segment(model,"Window sill",Vector3.new(-32,4.9,-22.2),Vector3.new(32,4.9,-22.2),1.1,C(182,230,224))
@@ -57,7 +57,7 @@ function I.build()
  end
  -- Cutaway front: the camera must see the whole cabin without looking through a wall.
  box(model,"Front lip",0,-.15,23.9,68,.55,1,mint)
- for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,230,174),2.10)end
+ for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,216,157),1.25)end
  -- Small plant pots, circular speaker grilles and warm reading lights are objects, never extra crew.
  for _,side in ipairs({-1,1})do local x=side*29;local z=12
   part(model,"Clay plant pot",Vector3.new(3.0,2.4,3.0),CFrame.new(x,1.2,z),C(239,184,137),nil,Enum.PartType.Ball)

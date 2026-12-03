@@ -139,7 +139,7 @@ function S:update(s)
   end end
  end
  local phaseKey=s.match..":"..s.round..":"..s.phase
- if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.open("scores",final and (ranks[1] and ranks[1].name.." leads the winners!" or "Final results") or "Dive "..s.round.." results") elseif self.page=="scores" then self.panel.Visible=false end end
+ if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.panel.Visible=false elseif self.page=="scores" then self.panel.Visible=false end end
  local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching then self.open("deck","Rescue pod party • watch live") end;self.wasWatching=watching
 end
 function S:frame(reduced)if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end;if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
