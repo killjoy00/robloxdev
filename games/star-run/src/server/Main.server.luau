@@ -104,6 +104,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
+    elseif action=="evolve" and s.run and type(value)=="string" then Run.evolve(s.run,value); settle(player,s)
+    elseif action=="mutate" and s.run and type(value)=="string" then Run.mutate(s.run,value)
     elseif action=="reroll" and s.run then Run.reroll(s.run)
     elseif action=="banish" and s.run and type(value)=="string" then Run.banish(s.run,value)
     elseif action=="skip" and s.run then Run.skip(s.run); settle(player,s)

@@ -9,6 +9,7 @@ local Catalog=Run.Abilities
 local Build=Run.Build
 local Campaign=Run.Campaign
 local Meta=Run.Meta
+local Arsenal=Run.Arsenal
 local Art=require(script.Parent:WaitForChild("Art"))
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
@@ -369,6 +370,7 @@ draw=function(s)
     bossTrack.Visible=false
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
+        if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
         if not oldRun then shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
@@ -378,17 +380,21 @@ draw=function(s)
         xp.Text=string.format("XP %d / %d%s",r.xp,r.need,r.boss and ("   /   "..string.upper(stage.bossName)) or ("   /   WORLD "..r.world.."/4"))
         local weapons,synergyNames,linkNames={},{},{}
         for _,id in ipairs(Build.WeaponOrder) do
-            if r.weaponRanks[id] then table.insert(weapons,string.upper(id).." "..r.weaponRanks[id]) end
+            if r.weaponRanks[id] then
+                local evo=r.evolutions[id] and Arsenal.evolution(id,r.evolutions[id])
+                table.insert(weapons,(evo and string.upper(evo.name) or string.upper(id)).." "..r.weaponRanks[id])
+            end
         end
         for _,spec in ipairs(Build.Synergies) do if r.synergies[spec.id] then table.insert(synergyNames,spec.name) end end
         for _,spec in ipairs(Build.Links) do if r.links[spec.id] then table.insert(linkNames,spec.name) end end
         buildText.Text=table.concat(weapons,"  /  ")..(#synergyNames>0 and ("   •   "..table.concat(synergyNames," + ")) or "")
+        if r.mutation then linkText.Text=Arsenal.Mutations[r.mutation].name end
         local statuses={}
         for _,id in ipairs({"ion","corrosion","disrupt","heat","gravity"}) do
             if (r.statuses[id] or 0)>0 then table.insert(statuses,string.upper(id).." "..math.ceil(r.statuses[id]).."s") end
         end
         local pilotStatus=r.engineerTurret>0 and "TURRET ACTIVE" or (r.hunterMarkTime>0 and "HUNTER MARK" or "")
-        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or (pilotStatus~="" and pilotStatus or table.concat(linkNames,"   •   "))
+        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or (pilotStatus~="" and pilotStatus or (r.mutation and ("MUTATION: "..string.upper(Arsenal.Mutations[r.mutation].name)) or table.concat(linkNames,"   •   ")))
         linkText.TextColor3=#statuses>0 and C.red or C.green
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
@@ -469,7 +475,7 @@ draw=function(s)
             return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
-            local missile=v.kind=="rocket" or v.kind=="seeker"
+            local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard"
             local tint=(v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan)
             return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),tint,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
         end,function(o) burst(o.x,o.z,C.amber,false) end)
@@ -511,10 +517,36 @@ draw=function(s)
             setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll") end or nil)
             setTool(2,(removeMode and "CANCEL" or "REMOVE "..r.banishes),r.banishes>0 and function() removeMode=not removeMode; draw(latest) end or nil)
             setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip") end or nil)
+        elseif r.phase=="evolution" then
+            local weapon=r.evolutionWeapon
+            title.Text="WEAPON EVOLUTION"; title.TextColor3=C.purple
+            desc.Text=Build.Weapons[weapon].name.." reached rank 5. Choose a permanent specialization for this run."
+            for i,spec in ipairs(Arsenal.Evolutions[weapon]) do
+                local id=spec.id
+                choices[i].Position=UDim2.fromScale(.05,.35+(i-1)*.21); choices[i].Size=UDim2.fromScale(.90,.19)
+                setChoice(i,spec.name.." / "..spec.role.."\n"..spec.description,function() action("evolve",id) end)
+                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.purple
+            end
+            setChoice(3,nil,nil); setChoice(4,nil,nil); setPrimary(nil,nil)
+        elseif r.phase=="intermission" and #r.mutationOffers>0 then
+            local nextStage=Campaign.Worlds[r.world+1]
+            title.Text="MUTATION LAB"; title.TextColor3=C.amber
+            desc.Text="World "..r.stageClears.." cleared. Install one optional weapon mutation per run. Permanent hull or shield trade-off for this run only."
+            for i=1,3 do
+                local id=r.mutationOffers[i]
+                local spec=id and Arsenal.Mutations[id]
+                choices[i].Position=UDim2.fromScale(.05,.33+(i-1)*.13); choices[i].Size=UDim2.fromScale(.90,.12)
+                setChoice(i,spec and (spec.name.."  /  "..spec.market_cost.."\n"..spec.description) or nil,spec and function() action("mutate",id) end or nil)
+                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.amber
+            end
+            setTool(1,"BANK & EXIT",function() action("retreat") end)
+            tools[1].Position=UDim2.fromScale(.05,.73); tools[1].Size=UDim2.fromScale(.90,.08)
+            primary.Position=UDim2.fromScale(.05,.84); primary.Size=UDim2.fromScale(.90,.12)
+            setPrimary("SKIP LAB / JUMP TO "..nextStage.name,function() action("advance") end)
         elseif r.phase=="intermission" then
             local nextStage=Campaign.Worlds[r.world+1]
             title.Text="WORLD "..r.stageClears.." CLEARED"; title.TextColor3=C.green
-            desc.Text=stage.bossName.." defeated. Your build carries forward. Repair "..math.floor(r.warpRepair*100+.5).."% hull and restore shields on departure."
+            desc.Text=stage.bossName.." defeated. Your build carries forward. Repair "..math.floor(r.warpRepair*100+.5).."% hull and restore shields on departure."..(r.mutation and (" / "..Arsenal.Mutations[r.mutation].name.." installed.") or "")
             setChoice(1,"NEXT: "..nextStage.name.."\n"..nextStage.description,nil)
             setChoice(2,"BANK REWARDS & RETURN",function() action("retreat") end)
             setChoice(3,"World-clear bonus: "..r.worldBonus.." Cores",nil)
