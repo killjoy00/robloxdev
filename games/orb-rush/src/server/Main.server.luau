@@ -84,7 +84,9 @@ local function spawnOrb()
     local claimed=false; local currentRound=round
     orb.Touched:Connect(function(hit)
         if claimed or not active or round~=currentRound then return end
-        local player=Players:GetPlayerFromCharacter(hit:FindFirstAncestorOfClass("Model"))
+        local character=hit:FindFirstAncestorOfClass("Model")
+        if not character then return end
+        local player=Players:GetPlayerFromCharacter(character)
         local root=player and rootFor(player)
         local s=player and scores[player.UserId]
         if not root or not s or (root.Position-orb.Position).Magnitude>5 or not Rules.collect(s,kind) then return end
