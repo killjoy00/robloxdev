@@ -62,26 +62,34 @@ function Stage.new()
         for _,dx in ipairs({-12.15,12.15}) do
             table.insert(self.rails[i],strip(a,"Answer edge",Vector3.new(.24,.14,24.5),Vector3.new(x+dx,.7,z),hue))
         end
-        -- Floor lettering is visible while running even with color vision differences.
+        -- Flat floor graphics replace large floating signs in the running lanes.
         local g=face(pad,Enum.NormalId.Top,600,600)
-        self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.09),UDim2.fromScale(.9,.82),R.Letters[i],hue,Enum.Font.GothamBlack)
-        self.letters[i].TextTransparency=.16
-        local marker=part(a,"Answer label anchor "..i,Vector3.new(.2,.2,.2),Vector3.new(x,4.8,z-8.4),hue,nil,false)
-        marker.Transparency=1
-        local bill=Instance.new("BillboardGui");bill.Adornee=marker;bill.Size=UDim2.fromScale(12,3.7)
-        bill.MaxDistance=75;bill.AlwaysOnTop=false;bill.LightInfluence=0;bill.Parent=marker
-        local bg=panel(bill,"Answer sign",UDim2.fromScale(.02,.06),UDim2.fromScale(.96,.88),dark)
+        self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.035),UDim2.fromScale(.9,.54),R.Letters[i],hue,Enum.Font.GothamBlack)
+        self.letters[i].TextTransparency=.06
+        local bg=panel(g,"Answer inlay",UDim2.fromScale(.045,.61),UDim2.fromScale(.91,.34),dark)
+        bg.BackgroundTransparency=.14
         local edge=Instance.new("UIStroke");edge.Color=hue;edge.Thickness=2;edge.Parent=bg
         self.captions[i]=text(bg,"Answer",UDim2.fromScale(.04,.05),UDim2.fromScale(.92,.9),R.Letters[i],ice,Enum.Font.GothamBold)
+        -- A low sign at the outside edge faces the runway, never floating over
+        -- the pad or the central cross. Two faces make it readable in either direction.
+        local outerZ=z>0 and 30.4 or -30.4
+        local sign=part(a,"Perimeter answer placard "..i,Vector3.new(9,1.9,.2),Vector3.new(x,1.3,outerZ),dark,nil,false)
+        self.edgeCaptions=self.edgeCaptions or {}
+        self.edgeCaptions[i]={}
+        for _,side in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do
+            local sg=face(sign,side,480,105)
+            local label=text(sg,"Answer",UDim2.fromScale(.025,.04),UDim2.fromScale(.95,.92),R.Letters[i],ice,Enum.Font.GothamBold)
+            table.insert(self.edgeCaptions[i],label)
+        end
     end
     -- Layered scenic walls and terraced audience seating outside the play field.
     for _,side in ipairs({-1,1}) do
         local z=side*40
-        part(a,"End wall",Vector3.new(80,12,1),Vector3.new(0,6,z),navy)
-        strip(a,"End wall ribbon",Vector3.new(80,.3,.35),Vector3.new(0,10.2,z-side*.6),gold)
+        part(a,"End wall",Vector3.new(80,4.5,1),Vector3.new(0,2.25,z),navy)
+        strip(a,"End wall ribbon",Vector3.new(80,.3,.35),Vector3.new(0,4.42,z-side*.6),gold)
         local x=side*40
-        part(a,"Side wall",Vector3.new(1,12,80),Vector3.new(x,6,0),navy)
-        strip(a,"Side ribbon",Vector3.new(.3,.25,80),Vector3.new(x-side*.6,10.2,0),C(112,141,235))
+        part(a,"Side wall",Vector3.new(1,4.5,80),Vector3.new(x,2.25,0),navy)
+        strip(a,"Side ribbon",Vector3.new(.3,.25,80),Vector3.new(x-side*.6,4.42,0),C(112,141,235))
         for row=1,3 do
             part(a,"Audience tier",Vector3.new(3.1,.55,62),Vector3.new(side*(33+row*2),row*1.1,0),steel)
             for j=-5,5 do
@@ -99,10 +107,10 @@ function Stage.new()
             table.insert(self.lights,l)
         end
     end
-    -- A full-size LED video wall faces the arena.
-    local screen=part(a,"Main broadcast screen",Vector3.new(43,13,.8),Vector3.new(0,10.3,-39),dark)
-    strip(a,"Screen crown",Vector3.new(43.7,.35,1),Vector3.new(0,17,-39),gold)
-    strip(a,"Screen base",Vector3.new(43.7,.25,1),Vector3.new(0,3.55,-39),C(92,145,255))
+    -- A high, shallow, non-colliding perimeter display keeps eye-level sightlines clear.
+    local screen=part(a,"Main broadcast screen",Vector3.new(38,8,.45),Vector3.new(0,15,-40.5),dark,nil,false)
+    strip(a,"Screen crown",Vector3.new(38.7,.3,.65),Vector3.new(0,19.1,-40.5),gold)
+    strip(a,"Screen base",Vector3.new(38.7,.25,.65),Vector3.new(0,10.9,-40.5),C(92,145,255))
     local sg=face(screen,Enum.NormalId.Back,1100,340)
     local bg=panel(sg,"Broadcast",UDim2.fromScale(0,0),UDim2.fromScale(1,1),dark)
     self.title=text(bg,"Show title",UDim2.fromScale(.035,.025),UDim2.fromScale(.73,.16),"EZ TRIVIA / SHOWDOWN",gold,Enum.Font.GothamBlack)
@@ -111,7 +119,7 @@ function Stage.new()
     self.prompt=text(bg,"Main question",UDim2.fromScale(.04,.22),UDim2.fromScale(.92,.46),"THE QUIZ IS ABOUT TO BEGIN",ice,Enum.Font.GothamBlack)
     self.subtitle=text(bg,"Subtitle",UDim2.fromScale(.04,.71),UDim2.fromScale(.92,.23),"10 QUESTIONS • ONE SHOWDOWN",C(169,190,231))
     -- Separate back-wall scoreboard: no giant UI panels obscuring the arena.
-    local score=part(a,"Live scoreboard",Vector3.new(27,10,.8),Vector3.new(0,8,39),dark)
+    local score=part(a,"Live scoreboard",Vector3.new(24,7,.45),Vector3.new(0,13,40.5),dark,nil,false)
     local board=face(score,Enum.NormalId.Front,720,280)
     text(board,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.17),"LIVE STANDINGS",gold,Enum.Font.GothamBlack)
     self.board=text(board,"Top five",UDim2.fromScale(.04,.23),UDim2.fromScale(.92,.73),"GET READY",ice)
@@ -144,6 +152,9 @@ function Stage:phase(phase,q,index)
         self.letters[i].TextColor3=tint
         self.captions[i].Text=(phase=="question" or phase=="reveal") and q and (R.Letters[i].."  /  "..q.answers[i]) or R.Letters[i]
         self.captions[i].TextColor3=phase=="reveal" and i==q.correct and green or ice
+        for _,caption in ipairs(self.edgeCaptions[i]) do
+            caption.Text=self.captions[i].Text;caption.TextColor3=self.captions[i].TextColor3
+        end
         for _,rail in ipairs(self.rails[i]) do
             rail.Color=tint
             if phase=="question" then
