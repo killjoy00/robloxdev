@@ -2,9 +2,13 @@
 set -euo pipefail
 : "${ROBLOX_API_KEY:?}"
 test "${GITHUB_REF:-}" = refs/heads/main
-receipt=games/star-run/audio/import-receipts.json
+case "${1:-original}" in
+  original) receipt=games/star-run/audio/import-receipts.json; expected=10 ;;
+  expansion) receipt=games/star-run/audio/expansion-receipts.json; expected=17 ;;
+  *) exit 1 ;;
+esac
 universe=$(jq -er '.games[]|select(.id=="star-run")|.universe_id' games.json)
-jq -e --arg u "$universe" '.universe_id==$u and (.assets|length==10) and ([.assets[].id]|unique|length==10) and all(.assets[].id;test("^[1-9][0-9]*$"))' "$receipt" >/dev/null
+jq -e --arg u "$universe" --argjson count "$expected" '.universe_id==$u and (.assets|length==$count) and ([.assets[].id]|unique|length==$count) and all(.assets[].id;test("^[1-9][0-9]*$"))' "$receipt" >/dev/null
 mkdir -p audio-permission-result
 base=https://apis.roblox.com
 while IFS=$'\t' read -r name id; do
@@ -17,5 +21,5 @@ code=$(curl -sS --max-time 45 -o audio-permission-result/grants.json -w '%{http_
 echo "Audio permission HTTP $code"
 jq -c '{successAssetIds,errors,error}' audio-permission-result/grants.json
 test "$code" = 200
-jq -e '(.errors // [] | length)==0 and (.successAssetIds|length)==10' audio-permission-result/grants.json >/dev/null
-echo "Ten explicit universe playback grants verified."
+jq -e --argjson count "$expected" '(.errors // [] | length)==0 and (.successAssetIds|length)==$count' audio-permission-result/grants.json >/dev/null
+echo "$expected explicit universe playback grants verified."
