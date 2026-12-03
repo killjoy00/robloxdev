@@ -1,0 +1,31 @@
+name: Under Pressure acoustic asset upload
+on:
+  push:
+    branches: [build/under-pressure]
+    paths:
+      - "games/under-pressure/audio/manifest.json"
+      - ".github/workflows/under-pressure-audio.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: under-pressure-audio-assets
+  cancel-in-progress: false
+jobs:
+  upload:
+    # Never run this on a fork, a PR from a fork, or another game.
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/build/under-pressure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload verified audio bank for the registered Under Pressure universe
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_AUDIO_API_KEY || secrets.ROBLOX_API_KEY }}
+        run: python3 games/under-pressure/audio/upload.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: under-pressure-audio-upload-ledger
+          path: audio-upload-results.json
+          if-no-files-found: warn
