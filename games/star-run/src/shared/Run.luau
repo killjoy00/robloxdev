@@ -1129,6 +1129,15 @@ local function guideTick(s)
         s.beam=2.4; s.guideBeam=true; s.bossEmitters=s.guideSniper and {s.guideSniper} or {}; s.phase="guide"; return true
     elseif s.guideStage==2 and t>=23 then
         s.guideStage=3; s.guideBeat="weapon"; s.level+=1; s.xp=0; s.offers={"arc","seeker","lance"}; s.curatedOffer="arc"; s.phase="draft"; return true
+    elseif s.guideStage==3 and t>=25 and not s.guideWingSent then
+        s.guideWingSent=true
+        local pick=s.guideWeapon
+        local wing=pick=="arc" and {{"drone",-4},{"drone",0},{"drone",4}} or (pick=="seeker" and {{"gunship",0},{"scout",-6},{"scout",6}} or {{"interceptor",0},{"interceptor",0},{"interceptor",0}})
+        s.guideWing=pick=="arc" and "ARC / CLUSTERED TARGETS" or (pick=="seeker" and "SEEKER / ARMORED TARGET" or "LANCE / ALIGNED TARGETS")
+        for i,spec in ipairs(wing) do
+            local e=spawn(s,spec[1],spec[2],-22-(i-1)*1.8,true)
+            if e then e.formation=true;e.formationName=s.guideWing;e.entryUntil=s.t+1.0;e.fire=3+i*.3 end
+        end
     elseif s.guideStage==3 and t>=28 then
         s.guideStage=4; guideSniper(s)
     elseif s.guideStage==4 and t>=30 then
@@ -1150,12 +1159,17 @@ local function guideTick(s)
         if remain<=3.2 then s.beam=math.max(0,remain) end
         if remain<=0 then
             Results.take(s,"beam","boss",s.hull,s.shield); s.hull=0; s.shield=0; s.hitId+=1; s.lastHit="hull"; s.beamEvent+=1; s.lastBeam="fired"
-            s.guideBeat="ejection"; finish(s,false,"Harvester main gun overloaded the Vanguard. Pilot recovered."); return true
+            s.guideBeat="ejection";s.guideEjectTime=2.4;s.phase="ejection";s.beam=0;s.guard=0;s.bullets={};s.friendly={};s.mines={};s.effects={};return true
         end
     end
     return false
 end
 function Run.step(s,dt)
+    if s.phase=="ejection" and s.firstFlight then
+        s.guideEjectTime=math.max(0,s.guideEjectTime-dt)
+        if s.guideEjectTime<=.0001 then finish(s,false,"Harvester main gun overloaded the Vanguard. Pilot recovered.") end
+        return
+    end
     if s.phase~="combat" then return end
     refreshBuild(s)
     s.t+=dt; s.worldT+=dt
@@ -1459,7 +1473,7 @@ function Run.snapshot(s)
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status,rivalMine=b.rivalMine,hp=b.hp,maxHp=b.maxHp,fuse=b.fuse}) end
     for _,b in ipairs(s.friendly) do table.insert(shots,{id=b.id,kind=b.kind,x=b.x,z=b.z}) end
     for _,m in ipairs(s.mines) do table.insert(mines,{id=m.id,x=m.x,z=m.z,fuse=m.fuse}) end
-    return {firstFlight=s.firstFlight==true,guideBeat=s.guideBeat,guideStage=s.guideStage,results=s.phase=="ended" and Results.snapshot(s) or nil,prevented=s.prevented,beamsCancelled=s.beamsCancelled,phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,rivalBeamLanes=table.clone(s.rivalBeamLanes),rivalBeamSource=s.rivalBeamSource,rivalCue=s.rivalCue,rivalMinesDestroyed=s.rivalMinesDestroyed,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
+    return {firstFlight=s.firstFlight==true,guideBeat=s.guideBeat,guideStage=s.guideStage,guideWing=s.guideWing,ejectionRemaining=s.guideEjectTime,results=s.phase=="ended" and Results.snapshot(s) or nil,prevented=s.prevented,beamsCancelled=s.beamsCancelled,phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,rivalBeamLanes=table.clone(s.rivalBeamLanes),rivalBeamSource=s.rivalBeamSource,rivalCue=s.rivalCue,rivalMinesDestroyed=s.rivalMinesDestroyed,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,bossPhase=s.bossPhase,bossCue=s.bossCue,bossEmitters=table.clone(s.bossEmitters),enemies=enemies,bullets=bullets,friendly=shots,mines=mines,offers=table.clone(s.offers),
         slots=table.clone(s.slots),abilityRanks=table.clone(s.abilityRanks),cooldowns=table.clone(s.cooldowns),effects=table.clone(s.effects),
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),

@@ -147,7 +147,7 @@ RunService.Heartbeat:Connect(function(dt)
     if acc<.1 then return end
     local ticks=math.floor(acc/.1); acc-=ticks*.1
     for player,s in pairs(sessions) do
-        if s.run and s.run.phase=="combat" then
+        if s.run and (s.run.phase=="combat" or s.run.phase=="ejection") then
             for _=1,ticks do Run.step(s.run,.1) end
             settle(player,s)
             send(player,s)

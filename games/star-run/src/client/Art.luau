@@ -195,6 +195,15 @@ function Art.ship(parent,kind,shipId,worldIndex)
     end
     return m
 end
+function Art.escapePod(parent)
+    local m=Instance.new("Model");m.Name="Vanguard escape capsule";m.Parent=parent
+    local core=make(m,"Part",Vector3.new(.83,.58,1.40),white,CFrame.new(),metal);core.Shape=Enum.PartType.Ball;m.PrimaryPart=core
+    local window=make(m,"Part",Vector3.new(.50,.16,.56),black,CFrame.new(0,.28,-.16),metal);window.Shape=Enum.PartType.Ball
+    make(m,"Part",Vector3.new(.30,.12,.30),Color3.fromRGB(77,218,255),CFrame.new(0,.37,-.18),neon)
+    make(m,"Part",Vector3.new(.34,.22,.66),Color3.fromRGB(255,191,92),CFrame.new(0,0,.85),neon,.18)
+    make(m,"Part",Vector3.new(.17,.10,2.2),Color3.fromRGB(255,191,92),CFrame.new(0,0,1.85),neon,.65)
+    return m
+end
 function Art.pose(model,phase,charge,time)
     local core=model.PrimaryPart
     if not core then return end

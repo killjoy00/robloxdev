@@ -40,6 +40,7 @@ for _,defend in ipairs({false,true}) do
             local s=Run.newFirstFlight(41,true)
             assert(Run.guide(s,"continue"))
             local prompts,drafts,hadBoss,hadSecondBeam=0,0,false,false
+            local hadEjection,hadWing=false,false
             local hadAegis=false
             for tick=1,900 do
                 if s.phase=="ended" then break end
@@ -54,6 +55,9 @@ for _,defend in ipairs({false,true}) do
                     assert(Run.choose(s,choice))
                 elseif s.phase=="evolution" then
                     assert(Run.evolve(s,Run.Arsenal.Evolutions[s.evolutionWeapon][1].id))
+                elseif s.phase=="ejection" then
+                    hadEjection=true;assert(Run.reward(s)==nil and s.hull==0 and s.guideEjectTime>0)
+                    Run.step(s,.1)
                 else
                     assert(s.phase=="combat")
                     if s.guideStage==5 and s.beam>0 then
@@ -63,8 +67,9 @@ for _,defend in ipairs({false,true}) do
                     Run.step(s,.1)
                 end
                 if s.boss then hadBoss=true end
+                if s.guideWingSent then hadWing=true;assert(s.guideWing and s.guideWeapon) end
             end
-            assert(prompts==1 and drafts==2 and hadBoss and hadSecondBeam and hadAegis==defend,"tutorial beats")
+            assert(prompts==1 and drafts==2 and hadBoss and hadSecondBeam and hadEjection and hadWing and hadAegis==defend,"tutorial beats")
             assert(s.phase=="ended" and s.guideBeat=="ejection" and s.t>=67 and s.t<=74 and s.hull==0 and s.stageClears==0 and not s.win and s.cores==15,"scripted ending")
             assert(Run.reward(s).firstFlight and Run.reward(s).cores==15 and Run.reward(s).maxWorld==nil)
             local snap=Run.snapshot(s);assert(snap.firstFlight and snap.guideBeat=="ejection" and snap.results and snap.results.totalTaken>0)

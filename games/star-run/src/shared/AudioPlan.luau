@@ -56,8 +56,10 @@ function A.events(state,r,now)
     end
     local priorPhase=old.phase
     if r.phase~=priorPhase then
-        if r.phase=="ended" then
-            cue(r.win and "victory" or "defeat","result",.8,1)
+        if r.phase=="ejection" then
+            cue("bossexplosion","result",.78,.77)
+        elseif r.phase=="ended" then
+            if priorPhase=="ejection" then cue("card","result",.68,1.08) else cue(r.win and "victory" or "defeat","result",.8,1) end
         elseif r.phase=="intermission" or r.phase=="rivalVictory" then
             cue("bossexplosion","result",.75,1); cue("card","result",.54,1.08)
         elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" then

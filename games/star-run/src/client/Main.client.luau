@@ -239,6 +239,7 @@ end,function()
     if not latest or latest.run or latest.loading or latest.busy or latest.pendingPurchase then return end
     action(latest.profile.firstFlightSeen and "firstFlight" or "skipFirstFlight")
 end)
+ux.pod=Art.escapePod(world);ux.pod:PivotTo(hiddenPose)
 local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.175,.06),"FLEET",function()
     hangarTab="fleet"
     if latest then draw(latest) end
@@ -579,7 +580,7 @@ draw=function(s)
     xp.Visible=r~=nil
     buildText.Visible=r~=nil
     linkText.Visible=r~=nil
-    overlay.Visible=not r or r.phase~="combat"
+    overlay.Visible=not r or (r.phase~="combat" and r.phase~="ejection")
     warning.Text=""
     cue.Text=""
     bossTrack.Visible=false
@@ -666,6 +667,7 @@ draw=function(s)
         if r.phase=="combat" then
             warning.Text=r.beam>0 and string.format("BEAM CHARGING  %.1fs",r.beam) or (r.boss and string.upper(stage.bossName) or "")
             if r.beam>0 then cue.Text=r.firstFlight and r.guideBeat=="harvester" and "MAIN GUN OVERLOAD / PREPARE TO EJECT" or "BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION"
+            elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then cue.Text=stage.subtitle.." / "..stage.description
             elseif r.world==1 and r.worldT<24 then cue.Text="Auto-fire is active. Draft abilities and weapons."
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
@@ -673,6 +675,12 @@ draw=function(s)
                 cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
             elseif r.boss and r.world>1 then
                 for _,e in ipairs(r.enemies) do if e.kind=="module" then cue.Text="Destroy boss components to weaken its defenses."; break end end
+            end
+        end
+        if r.phase=="ejection" then
+            warning.Text="PILOT EJECTING";warning.TextColor3=C.amber;cue.Text="Recovery capsule launched. Signal acquired."
+            if not oldRun or oldRun.phase~="ejection" then
+                ux.ejectProgress=0;FX.emit(shockwaves,0,12,C.amber,"boss");wreckBurst(0,12,true);burst(0,12,C.amber,true)
             end
         end
         if r.shieldBreakId>lastShieldBreak then
@@ -1200,7 +1208,15 @@ RunService.RenderStepped:Connect(function(dt)
         end
     end
     local previewing=not r and hangarTab=="fleet"
-    own:PivotTo(previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035))
+    if r and r.phase=="ejection" then
+        own:PivotTo(hiddenPose)
+        local target=math.clamp(1-(r.ejectionRemaining or 0)/2.4,0,1)
+        ux.ejectProgress=(ux.ejectProgress or 0)+(target-(ux.ejectProgress or 0))*(1-math.exp(-dt*12))
+        local f=ux.ejectProgress;ux.pod:PivotTo(CFrame.new(13*f,.5+f*1.4,12+5*f)*CFrame.Angles(0,-1.2,-.25*f))
+    else
+        ux.pod:PivotTo(hiddenPose)
+        own:PivotTo((r and r.firstFlight and r.phase=="ended") and hiddenPose or (previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035)))
+    end
     local function animateEngines(model,offset)
         for _,p in ipairs(model:GetChildren()) do
             if p.Name=="EngineFlame" then p.Transparency=.13+math.sin(visualTime*24+offset)*.10
