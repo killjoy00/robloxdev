@@ -1,0 +1,77 @@
+{
+  "source_commit": "80b033c4a84695888494d59818e583f68e88b78e",
+  "import_run": 47153718486,
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "assets": {
+    "bossexplosion": {
+      "id": "89433974513333",
+      "initial_moderation": "Reviewing"
+    },
+    "hit": {
+      "id": "122137026388117",
+      "initial_moderation": "Reviewing"
+    },
+    "lowhull": {
+      "id": "116153176954383",
+      "initial_moderation": "Reviewing"
+    },
+    "barrage": {
+      "id": "84556430650876",
+      "initial_moderation": "Reviewing"
+    },
+    "chrono": {
+      "id": "84866277291516",
+      "initial_moderation": "Reviewing"
+    },
+    "mend": {
+      "id": "99351282341438",
+      "initial_moderation": "Reviewing"
+    },
+    "overdrive": {
+      "id": "99013138214555",
+      "initial_moderation": "Reviewing"
+    },
+    "victory": {
+      "id": "85174789434434",
+      "initial_moderation": "Reviewing"
+    },
+    "defeat": {
+      "id": "98206079925118",
+      "initial_moderation": "Reviewing"
+    },
+    "start": {
+      "id": "74990526916442",
+      "initial_moderation": "Reviewing"
+    },
+    "readyaegis": {
+      "id": "125096237551750",
+      "initial_moderation": "Reviewing"
+    },
+    "readybarrage": {
+      "id": "98380034382942",
+      "initial_moderation": "Reviewing"
+    },
+    "readychrono": {
+      "id": "122487867019339",
+      "initial_moderation": "Reviewing"
+    },
+    "readymend": {
+      "id": "104908838710417",
+      "initial_moderation": "Reviewing"
+    },
+    "readynova": {
+      "id": "99098510442146",
+      "initial_moderation": "Reviewing"
+    },
+    "readyoverdrive": {
+      "id": "93598867784023",
+      "initial_moderation": "Reviewing"
+    },
+    "engine": {
+      "id": "113477420438857",
+      "initial_moderation": "Reviewing"
+    }
+  },
+  "permission_grant": "HTTP 200, all 17 IDs, no errors"
+}

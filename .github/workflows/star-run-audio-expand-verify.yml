@@ -1,0 +1,29 @@
+name: Verify Star Run expanded audio permissions
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/star-run/audio/expansion-receipts.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: star-run-audio-grants
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all 17 expanded sound IDs and universe grants
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/star-run/audio/grant.sh expansion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-run-expanded-audio-verification
+          path: audio-permission-result/*.json
+          if-no-files-found: ignore

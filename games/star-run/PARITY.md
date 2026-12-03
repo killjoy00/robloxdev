@@ -13,7 +13,7 @@ Owner direction, 2026-12-03. Track via [issue #14](https://github.com/killjoy00/
 | 4 | Rival captain tactics, portraits, history | Rival pass |
 | 5 | Damage dealt/taken and results details | Results pass |
 | 6 | Art, animation and environment polish | Combat readability pass; device QA open |
-| 6 | Expanded original audio effects | Open |
+| 6 | Expanded original audio effects | All 27 original assets; device listening QA open |
 
 ## Explicit exclusions
 - Hangar refunds and resets.

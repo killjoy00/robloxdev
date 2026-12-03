@@ -22,9 +22,12 @@ function Audio.new()
                 local sound=new("Sound",folder,key)
                 sound.SoundId="rbxassetid://"..id; sound.Looped=true; sound.Volume=0; sound.SoundGroup=self.musicGroup
                 self.music[key]=sound; table.insert(preload,sound)
+            elseif key=="engine" then
+                local sound=new("Sound",folder,key); sound.SoundId="rbxassetid://"..id; sound.Looped=true; sound.Volume=0; sound.SoundGroup=self.effectsGroup
+                self.engine=sound; table.insert(preload,sound)
             else
                 self.pools[key]={}
-                for i=1,3 do
+                for i=1,((key=="pulse" or key=="seeker" or key=="explosion" or key=="hit") and 3 or 2) do
                     local sound=new("Sound",folder,key..i); sound.SoundId="rbxassetid://"..id; sound.SoundGroup=self.effectsGroup; sound.Volume=0
                     table.insert(self.pools[key],{sound=sound,priority=0,started=-100})
                     if i==1 then table.insert(preload,sound) end
@@ -47,7 +50,10 @@ function Audio.cycle(self,channel)
     if channel=="music" then self.musicLevel=(self.musicLevel+1)%4; self.musicGroup.Volume=volumes[self.musicLevel+1]
     else
         self.effectsLevel=(self.effectsLevel+1)%4; self.effectsGroup.Volume=volumes[self.effectsLevel+1]
-        if self.effectsLevel==0 then for _,pool in pairs(self.pools) do for _,v in ipairs(pool) do v.sound:Stop() end end end
+        if self.effectsLevel==0 then
+            for _,pool in pairs(self.pools) do for _,v in ipairs(pool) do v.sound:Stop() end end
+            if self.engine then self.engine:Stop() end
+        end
     end
 end
 function Audio.label(self,channel)
@@ -55,9 +61,11 @@ function Audio.label(self,channel)
 end
 function Audio.play(self,event)
     if self.effectsLevel==0 then return end
-    local pool=self.pools[event.key]
+    local key=event.key
+    local pool=self.pools[key]
+    if not pool or not pool[1].sound.IsLoaded then key=Plan.Fallback[key];pool=key and self.pools[key] end
     if not pool then return end
-    local tag=event.group..":"..event.key
+    local tag=event.group..":"..key
     local gap=event.group=="weapon" and .14 or (event.group=="destruction" and .10 or .18)
     if self.clock-(self.last[tag] or -100)<gap then return end
     local slot=nil
@@ -68,6 +76,19 @@ function Audio.play(self,event)
         end
     end
     if not slot then return end
+    local active,evict=0,nil
+    for _,voices in pairs(self.pools) do
+        for _,v in ipairs(voices) do
+            if v.sound.IsPlaying then
+                active+=1
+                if v.priority<event.priority and (not evict or v.priority<evict.priority or (v.priority==evict.priority and v.started<evict.started)) then evict=v end
+            end
+        end
+    end
+    if active>=Plan.VoiceCap and not slot.sound.IsPlaying then
+        if not evict then return end
+        evict.sound:Stop()
+    end
     -- The preload of one instance warms the same underlying asset for the pool.
     if not slot.sound.IsLoaded and not pool[1].sound.IsLoaded then return end
     local sound=slot.sound
@@ -83,6 +104,14 @@ end
 function Audio.tick(self,dt)
     self.clock+=dt
     local cruise,boss=Plan.mix(self.run)
+    local engine=self.engine
+    if engine then
+        local target=self.effectsLevel>0 and Plan.engineGain(self.run) or 0
+        if target>0 and engine.IsLoaded and not engine.IsPlaying then engine:Play() end
+        engine.Volume+=(target-engine.Volume)*(1-math.exp(-dt*4))
+        engine.PlaybackSpeed=target>.05 and 1.12 or .94
+        if target==0 and engine.Volume<.003 and engine.IsPlaying then engine:Stop() end
+    end
     local target={cruise=cruise,boss=boss}
     -- Same-length synchronized arrangements. When either track first becomes
     -- available, start at the other track's phase; thereafter crossfade only.

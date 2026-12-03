@@ -1,16 +1,19 @@
 -- Pure, deterministic audio event routing. Presentation only.
 local A={}
-A.Keys={"cruise","boss","pulse","seeker","explosion","shield","nova","impact","warning","card"}
+A.Keys={"cruise","boss","pulse","seeker","explosion","shield","nova","impact","warning","card","bossexplosion","hit","lowhull","barrage","chrono","mend","overdrive","victory","defeat","start","readyaegis","readybarrage","readychrono","readymend","readynova","readyoverdrive","engine"}
+A.Fallback={bossexplosion="explosion",hit="impact",lowhull="warning",barrage="seeker",chrono="shield",mend="shield",overdrive="seeker",victory="card",defeat="nova",start="card",readyaegis="shield",readybarrage="shield",readychrono="shield",readymend="shield",readynova="shield",readyoverdrive="shield"}
+A.Ready={aegis="readyaegis",barrage="readybarrage",chrono="readychrono",mend="readymend",nova="readynova",overdrive="readyoverdrive"}
+A.VoiceCap=16
 A.Priority={weapon=1,destruction=2,ui=3,cast=4,alert=5,result=6}
 local casts={
-    aegis={"shield",1},deflector={"shield",.82},barrier={"shield",.70},capacitor={"shield",1.35},mend={"shield",1.55},
-    nova={"nova",1},overload={"nova",1.3},emp={"nova",1.5},jammer={"pulse",.64},chrono={"shield",.62},
-    barrage={"seeker",.67},strike={"nova",1.2},prism={"pulse",1.65},focus={"shield",1.16},siphon={"nova",1.65},
-    overdrive={"seeker",1.3},reboot={"card",1.1},salvage={"card",.88},flak={"explosion",1.55},
+    aegis={"shield",1},deflector={"shield",.82},barrier={"shield",.70},capacitor={"shield",1.35},mend={"mend",1},
+    nova={"nova",1},overload={"nova",1.3},emp={"nova",1.5},jammer={"pulse",.64},chrono={"chrono",1},
+    barrage={"barrage",1},strike={"nova",1.2},prism={"pulse",1.65},focus={"shield",1.16},siphon={"nova",1.65},
+    overdrive={"overdrive",1},reboot={"card",1.1},salvage={"card",.88},flak={"explosion",1.55},
     wing_drones={"seeker",1.65},guard_drones={"shield",1.28},decoy={"pulse",.84},ion_mine={"explosion",.75},
-    nova_aegis={"nova",.85},shieldstorm={"shield",.72},railstorm={"nova",1.12},stasis_lock={"shield",.55},
-    repair_matrix={"shield",1.45},missile_grid={"seeker",.58},scrap_converter={"card",.78},prism_focus={"pulse",1.5},
-    reflective_wall={"shield",.92},ghost_signal={"pulse",.55},reactor_surge={"nova",.72},storm_carrier={"seeker",.73},
+    nova_aegis={"nova",.85},shieldstorm={"shield",.72},railstorm={"overdrive",.90},stasis_lock={"chrono",.82},
+    repair_matrix={"mend",.86},missile_grid={"barrage",.82},scrap_converter={"card",.78},prism_focus={"pulse",1.5},
+    reflective_wall={"shield",.92},ghost_signal={"pulse",.55},reactor_surge={"nova",.72},storm_carrier={"barrage",.72},
 }
 function A.new()
     return {last=nil,weapon=0,ready={},clock=0,lastLow=-100}
@@ -25,6 +28,11 @@ function A.mix(r)
     if intense then return 0,gain end
     return gain,0
 end
+function A.engineGain(r)
+    if not r or r.phase~="combat" then return 0 end
+    if (r.beam or 0)>0 then return .018 end
+    return ((r.effects or {}).overdrive or 0)>0 and .072 or .038
+end
 function A.events(state,r,now)
     local out={}
     local function cue(key,group,gain,pitch)
@@ -36,7 +44,7 @@ function A.events(state,r,now)
     if not old or r.t<old.t then
         state.weapon=0; state.ready={}; state.lastLow=-100
         for _,e in ipairs(r.weaponEvents or {}) do state.weapon=math.max(state.weapon,e.id) end
-        cue("card","result",.57,.86)
+        cue("start","result",.62,1)
         return out
     end
     if r.world~=old.world then
@@ -46,9 +54,9 @@ function A.events(state,r,now)
     local priorPhase=old.phase
     if r.phase~=priorPhase then
         if r.phase=="ended" then
-            cue(r.win and "card" or "nova","result",.8,r.win and 1.18 or .58)
+            cue(r.win and "victory" or "defeat","result",.8,1)
         elseif r.phase=="intermission" or r.phase=="rivalVictory" then
-            cue("explosion","result",.75,.58); cue("card","result",.62,1.08)
+            cue("bossexplosion","result",.75,1); cue("card","result",.54,1.08)
         elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" then
             cue("card","ui",.55,r.phase=="merchant" and .73 or 1.10)
         elseif r.phase=="rivalIntro" then
@@ -64,15 +72,15 @@ function A.events(state,r,now)
         cue("impact","alert",.88,.96)
     elseif r.hitId~=old.hitId then
         if r.lastHit=="blocked" then cue("shield","destruction",.25,1.45)
-        elseif r.lastHit=="hull" then cue("impact","alert",.52,.72)
-        else cue("impact","destruction",.24,1.38) end
+        elseif r.lastHit=="hull" then cue("hit","alert",.52,.93)
+        else cue("hit","destruction",.21,1.35) end
     end
     if r.castId~=old.castId and (r.castId or 0)>0 then
         local c=casts[r.lastCast] or {"nova",.9}
         cue(c[1],"cast",.74,c[2])
     end
     if (r.destroyId or 0)>(old.destroyId or 0) and r.phase~="intermission" and r.phase~="ended" and r.phase~="rivalVictory" then
-        cue("explosion","destruction",r.lastDestroy=="heavy" and .62 or .38,r.lastDestroy=="heavy" and .78 or 1.2)
+        cue(r.lastDestroy=="heavy" and "bossexplosion" or "explosion","destruction",r.lastDestroy=="heavy" and .62 or .34,r.lastDestroy=="heavy" and 1.05 or 1.2)
     end
     if (r.friendlyFireId or 0)>(old.friendlyFireId or 0) then
         local missile=r.lastFriendlyFire=="seeker" or r.lastFriendlyFire=="rocket" or r.lastFriendlyFire=="captured_missile"
@@ -100,11 +108,11 @@ function A.events(state,r,now)
     if r.phase=="combat" then
         for _,id in ipairs(r.slots or {}) do
             if old.cooldowns and old.cooldowns[id] and old.cooldowns[id]>.05 and (r.cooldowns[id] or 0)<=0 then
-                cue("shield","ui",.27,1.7); break
+                cue(A.Ready[id] or "shield","ui",.35,A.Ready[id] and 1 or 1.7); break
             end
         end
         if r.maxHull and r.hull/r.maxHull<.3 and now-state.lastLow>=4 then
-            state.lastLow=now; cue("warning","alert",.64,.62)
+            state.lastLow=now; cue("lowhull","alert",.64,1)
         end
     end
     -- Highest priority first: warnings and casts precede automatic gun chatter.
