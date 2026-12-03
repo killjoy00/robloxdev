@@ -160,6 +160,11 @@ function C.react(player,id)
     t.TextStrokeTransparency=.25
     local h=char:FindFirstChildOfClass("Humanoid")
     if h and (id=="wave" or id=="cheer") then pcall(function() h:PlayEmote(id) end) end
+    if id=="star" then
+        local point=head:FindFirstChild("ShowdownSparkles")
+        local emitter=point and point:FindFirstChild("Celebration")
+        if emitter then emitter:Emit(18) end
+    end
     task.delay(2,function() if b.Parent then b:Destroy() end end)
 end
 function C.unbind(player)

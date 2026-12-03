@@ -101,7 +101,8 @@ for i=1,3 do
     face.Size=UDim2.fromScale(.43,.43);face.Position=UDim2.fromScale(.285,.07);face.ScaleType=Enum.ScaleType.Fit;face.Parent=card
     local circle=Instance.new("UICorner");circle.CornerRadius=UDim.new(1,0);circle.Parent=face
     local edge=outline(card,i==1 and gold or C(78,99,143),1.6)
-    podium[i]={card=card,avatar=face,edge=edge,name=text(card,"Name",UDim2.fromScale(.025,.54),UDim2.fromScale(.95,.21),"",ice,Enum.Font.GothamBold,20),points=text(card,"Points",UDim2.fromScale(.025,.77),UDim2.fromScale(.95,.19),"",gold,Enum.Font.GothamBlack,20)}
+    local botFace=text(face,"BotPortrait",UDim2.fromScale(.03,.10),UDim2.fromScale(.94,.80),"◉  ◉\nAI",dark,Enum.Font.GothamBlack,25);botFace.Visible=false
+    podium[i]={card=card,avatar=face,botFace=botFace,edge=edge,name=text(card,"Name",UDim2.fromScale(.025,.54),UDim2.fromScale(.95,.21),"",ice,Enum.Font.GothamBold,20),points=text(card,"Points",UDim2.fromScale(.025,.77),UDim2.fromScale(.95,.19),"",gold,Enum.Font.GothamBlack,20)}
 end
 local confetti=Instance.new("Frame")
 confetti.Name="Celebration";confetti.BackgroundTransparency=1;confetti.Size=UDim2.fromScale(1,1);confetti.ClipsDescendants=true;confetti.ZIndex=10;confetti.Parent=gui
@@ -293,6 +294,7 @@ local function showPodium(rows)
             card.points.Text=tostring(row.points).." PTS"
             card.avatar.Image=""
             card.avatar.BackgroundColor3=row.bot and C(80,155,171) or C(52,69,108)
+            card.botFace.Visible=row.bot==true
             if not row.bot then
                 task.spawn(function()
                     local ok,uri=pcall(function() return Players:GetUserThumbnailAsync(row.id,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)

@@ -202,3 +202,12 @@ for _,v in ipairs({{1920,1080},{844,390},{360,780},{320,568}}) do
     end
 end
 print("Flag question HUD keeps image and answer cards disjoint")
+
+local audio=require("../src/shared/TriviaAudioAssets")
+local assetCount,assetIds=0,{}
+for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd"}) do
+    local id=audio[key];assert(type(id)=="string" and id:match("^%d+$") and not assetIds[id])
+    assetIds[id]=true;assetCount+=1
+end
+assert(assetCount==8)
+print("Eight distinct original Roblox audio asset IDs installed")
