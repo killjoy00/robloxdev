@@ -1,0 +1,104 @@
+"""Validate registered games and select isolated build/publish targets."""
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
+TEST = re.compile(r"tests/[a-zA-Z0-9_-]+\.luau\Z")
+ID = re.compile(r"[1-9][0-9]*\Z")
+COMMON = ("tools/", ".github/workflows/", "packages/")
+
+def validate(registry, root):
+    if not isinstance(registry, dict) or registry.get("schema") != 1:
+        raise ValueError("Unsupported games.json schema")
+    games = registry.get("games")
+    if not isinstance(games, list) or not games:
+        raise ValueError("Register at least one game")
+    seen, places, stores, matrix = set(), set(), set(), []
+    for entry in games:
+        if not isinstance(entry, dict):
+            raise ValueError("Game must be an object")
+        slug = entry.get("id")
+        if not isinstance(slug, str) or not SLUG.fullmatch(slug) or slug == "all" or slug in seen:
+            raise ValueError(f"Invalid or duplicate game ID: {slug!r}")
+        seen.add(slug)
+        directory = root / "games" / slug
+        if not (directory / "default.project.json").is_file() or not (directory / "src").is_dir():
+            raise ValueError(f"Missing project or source for {slug}")
+        tests = entry.get("tests")
+        if not isinstance(tests, list) or not tests or len(set(tests)) != len(tests):
+            raise ValueError(f"Missing or duplicate tests for {slug}")
+        if any(not isinstance(t, str) or not TEST.fullmatch(t) or not (directory / t).is_file() for t in tests):
+            raise ValueError(f"Invalid or absent test for {slug}")
+        namespace = entry.get("save_namespace")
+        if not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,50}", namespace) or namespace in stores:
+            raise ValueError(f"Invalid or duplicate save namespace: {slug}")
+        stores.add(namespace)
+        place = entry.get("place_id")
+        if place is not None and (not isinstance(place, str) or not ID.fullmatch(place) or place in places):
+            raise ValueError(f"Invalid or duplicate place ID: {slug}")
+        if place is not None:
+            places.add(place)
+        auto = entry.get("auto_publish", False)
+        if not isinstance(auto, bool) or (auto and place is None):
+            raise ValueError(f"Auto publish requires a registered place: {slug}")
+        matrix.append({"game": slug, "prefix": slug.upper().replace("-", "_"), "directory": f"games/{slug}",
+                       "tests": tests, "place_id": place or "", "auto_publish": auto})
+    folders = {p.name for p in (root / "games").iterdir() if p.is_dir() and (p / "default.project.json").is_file()}
+    if folders != seen:
+        raise ValueError(f"Every game project must be registered: {folders ^ seen}")
+    return matrix
+
+def select(games, event, changed=None, game="all", publish=False):
+    if event not in ("push", "pull_request", "workflow_dispatch"):
+        raise ValueError("Unexpected event")
+    if game != "all" and game not in {g["game"] for g in games}:
+        raise ValueError(f"Unknown game: {game}")
+    if publish and (event != "workflow_dispatch" or game == "all"):
+        raise ValueError("Manual publication requires exactly one game")
+    common = changed is None or any(p in ("games.json", "rokit.toml") or p.startswith(COMMON) for p in changed)
+    build = []
+    for g in games:
+        if event == "workflow_dispatch" and game not in ("all", g["game"]):
+            continue
+        if event == "push" and not common and not any(p.startswith(g["directory"] + "/") for p in changed):
+            continue
+        do_publish = (event == "push" and g["auto_publish"]) or (event == "workflow_dispatch" and publish)
+        if do_publish and not g["place_id"]:
+            raise ValueError(f"No publish place configured for {g['game']}")
+        build.append(g)
+    deploy = [g for g in build if (event == "push" and g["auto_publish"]) or (event == "workflow_dispatch" and publish)]
+    return build, deploy
+
+def diff(base, head):
+    if not base or not re.fullmatch(r"[0-9a-f]{40}", base) or set(base) == {"0"}:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
+        raise ValueError("Invalid head commit")
+    try:
+        return subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", base, head], cwd=ROOT).decode().split("\0")
+    except subprocess.CalledProcessError:
+        return None  # Fail open for builds; registered place guards still apply.
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--event", required=True)
+    parser.add_argument("--base", default="")
+    parser.add_argument("--head", default="")
+    parser.add_argument("--game", default="all")
+    parser.add_argument("--publish", choices=("true", "false"), default="false")
+    args = parser.parse_args()
+    games = validate(json.loads((ROOT / "games.json").read_text()), ROOT)
+    builds, publishes = select(games, args.event, diff(args.base, args.head) if args.event == "push" else None,
+                                args.game or "all", args.publish == "true")
+    print("builds=" + json.dumps({"include": builds}, separators=(",", ":")))
+    print("publishes=" + json.dumps({"include": publishes}, separators=(",", ":")))
+    print("has_builds=" + str(bool(builds)).lower())
+    print("has_publishes=" + str(bool(publishes)).lower())
+
+if __name__ == "__main__":
+    main()

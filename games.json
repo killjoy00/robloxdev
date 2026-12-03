@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "games": [
+    {
+      "id": "star-run",
+      "name": "Star/Run",
+      "save_namespace": "StarRunProfiles_v1",
+      "place_id": "94083437446941",
+      "auto_publish": true,
+      "tests": [
+        "tests/run.luau",
+        "tests/profile.luau",
+        "tests/abilities.luau",
+        "tests/builds.luau",
+        "tests/campaign.luau",
+        "tests/meta.luau"
+      ]
+    }
+  ]
+}
