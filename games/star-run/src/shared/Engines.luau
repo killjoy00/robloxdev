@@ -145,7 +145,7 @@ function E.tryCapture(s,manual,ops)
     local chosen,weakest=nil,math.huge
     for _,e in ipairs(s.enemies) do
         local frac=e.hp/math.max(1,e.maxHp)
-        if E.Roles[e.kind] and not e.rival and not e.rivalEscort and not e.pressure and not e.captured and e.hp>0 and frac<=threshold and e.z>=-24 and e.z<11 and (frac<weakest or (frac==weakest and e.id<chosen.id)) then chosen,weakest=e,frac end
+        if E.Roles[e.kind] and not e.rival and not e.rivalEscort and not e.pressure and not e.captured and e.hp>0 and (e.entryUntil or 0)<=s.t and frac<=threshold and e.z>=-24 and e.z<11 and (frac<weakest or (frac==weakest and e.id<chosen.id)) then chosen,weakest=e,frac end
     end
     if not chosen then return false end
     local hp=50+18*s.world+(cap==3 and 20 or 0)

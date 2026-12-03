@@ -49,6 +49,9 @@ local function spawn(s,kind,x,z)
     s.serial+=1
     local e={id=s.serial,kind=kind,x=x,z=z or -29,hp=a[1],maxHp=a[1],damage=a[2]*stage.damage,interval=a[3],speed=a[4],
         shotKind=a[5],status=a[6],xp=a[7],fire=1.6+rand(s)*1.8,blink=2.7,spawnClock=5.5}
+    if s.director.enabled and not isBoss and (z==nil or z<=-24) then
+        e.z=-23; e.entryUntil=s.t+.85
+    end
     table.insert(s.enemies,e)
     if isBoss and stage.modules then
         for i,name in ipairs(stage.modules) do
@@ -225,10 +228,13 @@ local function hurt(s,d,kind,status,bossShot,source)
         if source=="rival" and s.rivalSpawned and s.rivalOutcome~="retired" then s.rivalOutcome="defeated" end
     end
 end
+local function targetable(s,e)
+    return e.hp>0 and (e.entryUntil or 0)<=s.t
+end
 local function nearest(s,x,z)
     local target,dist=nil,math.huge
     for _,e in ipairs(s.enemies) do
-        if e.hp>0 then
+        if targetable(s,e) then
             local d=(e.x-x)^2+(e.z-z)^2
             if d<dist then target,dist=e,d end
         end
@@ -238,13 +244,13 @@ end
 local function toughest(s)
     local target=nil
     for _,e in ipairs(s.enemies) do
-        if e.hp>0 and (not target or e.hp>target.hp) then target=e end
+        if targetable(s,e) and (not target or e.hp>target.hp) then target=e end
         if s.beam>0 and Campaign.isBoss(e.kind) and e.hp>0 then return e end
     end
     return target
 end
 local function damage(s,e,n)
-    if not e or e.hp<=0 then return 0 end
+    if not e or not targetable(s,e) then return 0 end
     if e.rivalTrait=="reactive_shield" then
         if (e.rivalShield or 0)>0 then n*=.5
         elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5 end
@@ -270,7 +276,7 @@ end
 local function nearby(s,origin,radius,limit)
     local list={}
     for _,e in ipairs(s.enemies) do
-        if e~=origin and e.hp>0 then
+        if e~=origin and targetable(s,e) then
             local d=(e.x-origin.x)^2+(e.z-origin.z)^2
             if d<=radius^2 then table.insert(list,{enemy=e,d=d}) end
         end
@@ -290,7 +296,7 @@ local engineOps={isBoss=Campaign.isBoss,priority=priority,nearby=nearby,nearest=
         if target and target.hp>0 then recordWeapon(s,kind,x,z,target.x,target.z); damage(s,target,n) end
     end}
 local function gunDamage(s,e,n,id)
-    if not e or e.hp<=0 then return 0 end
+    if not e or not targetable(s,e) then return 0 end
     local evo=s.evolutions[id]
     local normal=id=="pulse" or id=="seeker" or id=="arc" or id=="lance"
     if Campaign.isBoss(e.kind) then n*=1+.03*meta(s,"boss_damage"); if s.shipId=="bulwark" then n*=1.20 end end
@@ -369,7 +375,7 @@ local function pulseTarget(s)
     local range=41+3*meta(s,"guidance")+(s.pilotId=="ace" and 4 or 0)
     for _,e in ipairs(s.enemies) do
         local d=e.x^2+(e.z-12)^2
-        if e.hp>0 and d<=range^2 and d<best then target,best=e,d end
+        if targetable(s,e) and d<=range^2 and d<best then target,best=e,d end
     end
     return target
 end
@@ -690,7 +696,7 @@ local function reflectShots(s,p,limit)
 end
 local function rockets(s,p,count)
     local targets={}
-    for _,e in ipairs(s.enemies) do if e.hp>0 then table.insert(targets,e) end end
+    for _,e in ipairs(s.enemies) do if targetable(s,e) then table.insert(targets,e) end end
     for i=1,count do
         if #targets>0 then friendly(s,"rocket",(i%7-3)*.5,11,targets[(i-1)%#targets+1],9*p) end
     end
@@ -786,7 +792,7 @@ function Run.cast(s,id)
         damageAll(s,35*p)
     elseif id=="barrage" then
         local targets={}
-        for _,e in ipairs(s.enemies) do if e.hp>0 then table.insert(targets,e) end end
+        for _,e in ipairs(s.enemies) do if targetable(s,e) then table.insert(targets,e) end end
         for i=1,math.min(17,7+rank-1) do
             if #targets>0 then friendly(s,"rocket",(i%7-3)*.5,11,targets[(i-1)%#targets+1],8*p) end
         end
@@ -869,7 +875,7 @@ local function stepFriendly(s,dt)
     for i=#s.friendly,1,-1 do
         local b=s.friendly[i]
         local target=nil
-        for _,e in ipairs(s.enemies) do if e.id==b.target and e.hp>0 then target=e; break end end
+        for _,e in ipairs(s.enemies) do if e.id==b.target and targetable(s,e) then target=e; break end end
         target=target or nearest(s,b.x,b.z)
         b.life-=dt
         if not target or b.life<=0 then table.remove(s.friendly,i)
@@ -921,7 +927,7 @@ local function fireWeapon(s,id,rank)
             local nextTarget,best=nil,15^2
             for _,e in ipairs(s.enemies) do
                 local dist=(e.x-x)^2+(e.z-z)^2
-                if e.hp>0 and not hit[e.id] and dist<=best then nextTarget,best=e,dist end
+                if targetable(s,e) and not hit[e.id] and dist<=best then nextTarget,best=e,dist end
             end
             target=nextTarget
         end
@@ -938,7 +944,7 @@ local function fireWeapon(s,id,rank)
             local ex,ez=e.x,e.z-11
             local along=ex*dx+ez*dz
             local across=math.abs(ex*dz-ez*dx)
-            if e.hp>0 and along>=0 and along<=55 and across<=2.1 then
+            if targetable(s,e) and along>=0 and along<=55 and across<=2.1 then
                 gunDamage(s,e,power,"lance")
                 if e.hp<=0 and s.mutation=="capacitor_lance" and not refunded then refunded=true; arsenalProc(s,s.mutation) end
                 if s.mutation=="refracting_lance" and not echo then
@@ -1071,7 +1077,7 @@ function Run.step(s,dt)
                 else e.rivalTimer=8 end
             end
         end
-        if e.z>=-21 and not jammed and (e.jammedUntil or 0)<=s.t and e.interval>0 then
+        if e.z>=-21 and targetable(s,e) and not jammed and (e.jammedUntil or 0)<=s.t and e.interval>0 then
             e.fire-=dt*slow
             if e.fire<=0 then
                 e.fire=e.interval
@@ -1204,7 +1210,7 @@ end
 function Run.snapshot(s)
     local enemies,bullets,shots,mines,allies={},{},{},{},{}
     for _,a in ipairs(s.engine.allies) do table.insert(allies,{id=a.id,kind=a.kind,role=a.role,x=a.x,z=a.z,hp=a.hp,maxHp=a.maxHp}) end
-    for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0}) end
+    for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,incoming=not targetable(s,e) and e.hp>0,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0}) end
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status}) end
     for _,b in ipairs(s.friendly) do table.insert(shots,{id=b.id,kind=b.kind,x=b.x,z=b.z}) end
     for _,m in ipairs(s.mines) do table.insert(mines,{id=m.id,x=m.x,z=m.z,fuse=m.fuse}) end

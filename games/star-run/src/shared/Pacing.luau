@@ -34,19 +34,19 @@ function P.step(s,dt,spawn)
     if s.world==1 and s.worldT<10 then d.flow=1 end
     d.wave+=dt*d.flow
     if s.worldT>=d.nextPressure and not s.boss and s.beam<=0 and n<12 and visible<2 and pressure<2 then
-        d.nextPressure=s.worldT+(s.world==1 and 3.3 or 4)
+        d.nextPressure=s.worldT+(visible==0 and 1.25 or 2.0)
         local list=s.world==1 and {"scout","interceptor","drone"} or (s.world==2 and {"storm_weaver","interceptor"} or (s.world==3 and {"ember_hunter","drone"} or {"phase_stalker","interceptor"}))
         local count=math.min(2-visible,2-pressure,12-n)
         for i=1,count do
             local kind=list[(s.seed+d.pressureCount+i)%#list+1]
             local x=(i==1 and -1 or 1)* (5+(d.pressureCount%3)*1.4)
             local old=s.rng
-            local e=spawn(s,kind,x,-19-i*1.8)
+            local e=spawn(s,kind,x,-22-i*.45)
             s.rng=old
             if e then
                 e.pressure=true; e.xp=0; e.expires=s.t+7.5
                 e.maxHp*=s.world==1 and .85 or .55; e.hp=e.maxHp
-                e.damage*=.60; e.fire=2.6+i*.35
+                e.damage*=.60; e.fire=2.6+i*.35; e.entryUntil=s.t+1.05
                 d.pressureCount+=1
             end
         end
@@ -64,8 +64,8 @@ function P.wave(s,spawn,kind,x,pace)
     local group=list[(s.seed+d.formation)%#list+1]
     d.formation+=1; d.serial+=1; d.last="STRIKE WING"
     for i,id in ipairs(group) do
-        local e=spawn(s,id,(i-2)*8,-23-(i==2 and 1 or 0))
-        if e then e.fire=1.9+i*.25; e.formation=true end
+        local e=spawn(s,id,(i-2)*8,-22-(i==2 and .7 or 0))
+        if e then e.fire=1.9+i*.25; e.formation=true; e.entryUntil=s.t+.85+i*.12 end
     end
     s.spawnIn=pace*3
     return true

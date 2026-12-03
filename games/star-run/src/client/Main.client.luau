@@ -336,7 +336,7 @@ local function reconcile(objects,items,create,removed)
             objects[v.id]=obj
         end
         if obj.hp and v.hp and v.hp<obj.hp then burst(obj.x,obj.z,C.amber,false) end
-        obj.hp=v.hp
+        obj.hp=v.hp; obj.incoming=v.incoming
         obj.targetX=v.x; obj.targetZ=v.z
     end
     for id,obj in pairs(objects) do
@@ -904,6 +904,11 @@ RunService.RenderStepped:Connect(function(dt)
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
         o.instance:PivotTo(CFrame.new(o.x,math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,math.sin(visualTime*2.1+id)*.06,0))
         animateEngines(o.instance,id)
+        local glow=o.instance:FindFirstChild("ArrivalGlow")
+        if o.incoming and not glow then
+            glow=part(o.instance,Vector3.new(2.8,.10,2.8),C.cyan,CFrame.new(o.x,.28,o.z),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Transparency=.55
+        elseif glow and not o.incoming then glow:Destroy() end
+        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,visualTime*3,0); glow.Transparency=.45+.18*math.sin(visualTime*8) end
     end
     for id,o in pairs(capturedShips) do
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha

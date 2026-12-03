@@ -90,6 +90,9 @@ local slow=Run.new(23,{},"vanguard","rookie",nil,"standard",false)
 fast.weaponRanks={}; slow.weaponRanks={}; fast.need=999; slow.need=999
 for _=1,16 do Run.step(fast,.1); Run.step(slow,.1) end
 assert(fast.director.pressureCount>0 and fast.rng==slow.rng and #fast.enemies>#slow.enemies)
+local arriving=fixture("standard",true); arriving.director.nextPressure=999; arriving.enemies={enemy(1,"gunship",100)}; arriving.enemies[1].entryUntil=arriving.t+.7; arriving.weaponRanks={pulse=10}; arriving.fire=0
+Run.step(arriving,.1); assert(arriving.enemies[1].hp==100 and Run.snapshot(arriving).enemies[1].incoming)
+arriving.t+=.8; arriving.fire=0; Run.step(arriving,.1); assert(arriving.enemies[1].hp<100)
 local firstPressure
 for _,e in ipairs(fast.enemies) do if e.pressure then firstPressure=e; e.hp=0 end end
 assert(firstPressure)
@@ -117,7 +120,7 @@ local function compare(enabled)
 end
 local oldEmpty,oldGap=compare(false)
 local newEmpty,newGap,new=compare(true)
-assert(new.director.pressureCount>0 and new.director.formation>0 and newEmpty<oldEmpty and newGap<oldGap,"director must reduce blank combat time")
+assert(new.director.pressureCount>0 and new.director.formation>0 and newEmpty<oldEmpty*.8 and newGap<oldGap*.5,"director must reduce blank combat time")
 print(string.format("Pacing fixed-seed strong build: empty screen %.1fs -> %.1fs; longest gap %.1fs -> %.1fs",oldEmpty,newEmpty,oldGap,newGap))
 print("Eight prototypes, five artifacts, five merchant trade types, offer validation, warp rotation, no-reward pressure and denser action passed")
 return true
