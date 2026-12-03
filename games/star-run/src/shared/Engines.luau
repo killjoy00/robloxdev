@@ -22,7 +22,7 @@ function E.rank(s,id)
     return math.max(s.ranks and s.ranks[id] or (s.systemRanks and s.systemRanks[id] or 0),s.weaponRanks[id] or 0,s.abilityRanks[id] or 0,s.consumedRanks[id] or 0)
 end
 function E.tier(s,id)
-    if s.world<2 then return 0 end
+    if s.world<2 or s.artifactId=="drone_armada" then return 0 end
     local spec=E.Specs[id]
     if not spec then return 0 end
     local a,b=E.rank(s,spec.primary),E.rank(s,spec.secondary)
@@ -101,7 +101,7 @@ function E.onHit(s,e,amount,id,ops)
         local needed=math.max(3,(tier==3 and 3 or 5)-(s.pilotId=="ace" and 1 or 0)-((s.effects.overdrive or 0)>0 and 1 or 0))
         if t.executionHits>=needed and s.t>=t.executionReady then
             t.executionHits=0; t.executionReady=s.t+(tier==3 and .6 or .92)
-            E.proc(s,"execution_network"); ops.strike(s,0,11,e,amount*(tier==3 and 2 or 1.4),"execution")
+            E.proc(s,"execution_network"); ops.strike(s,0,11,e,amount*(tier==3 and 2 or 1.4)*(s.prototypes.volatile_core and 1.1 or 1),"execution")
         end
     elseif id=="seeker" and E.tier(s,"missile_siege")>=2 and ops.priority(e) then
         if t.siegeTarget~=e.id or t.siegeExpires<s.t then t.siegeTarget=e.id; t.siegeStacks=0 end
@@ -117,7 +117,7 @@ function E.onHit(s,e,amount,id,ops)
     if id~="arc" and tier>=2 and s.t>=t.stormReady then
         for i,mark in ipairs(t.stormMarks) do
             if mark.id==e.id and mark.expires>s.t then
-                table.remove(t.stormMarks,i); t.stormReady=s.t+(tier==3 and .53 or (s.pilotId=="tactician" and .77 or .87))
+                table.remove(t.stormMarks,i); t.stormReady=s.t+(tier==3 and .53 or ((s.pilotId=="tactician" or s.prototypes.null_harmonics) and .77 or .87))
                 E.proc(s,"storm_circuit")
                 ops.strike(s,0,11,e,amount*(tier==3 and .95 or .65),"storm")
                 for _,other in ipairs(ops.nearby(s,e,15,(tier==3 or s.shipId=="arcwing") and 2 or 1)) do ops.strike(s,e.x,e.z,other,amount*.35,"storm") end
@@ -145,7 +145,7 @@ function E.tryCapture(s,manual,ops)
     local chosen,weakest=nil,math.huge
     for _,e in ipairs(s.enemies) do
         local frac=e.hp/math.max(1,e.maxHp)
-        if E.Roles[e.kind] and not e.rival and not e.rivalEscort and not e.captured and e.hp>0 and frac<=threshold and e.z>=-24 and e.z<11 and (frac<weakest or (frac==weakest and e.id<chosen.id)) then chosen,weakest=e,frac end
+        if E.Roles[e.kind] and not e.rival and not e.rivalEscort and not e.pressure and not e.captured and e.hp>0 and (e.entryUntil or 0)<=s.t and frac<=threshold and e.z>=-24 and e.z<11 and (frac<weakest or (frac==weakest and e.id<chosen.id)) then chosen,weakest=e,frac end
     end
     if not chosen then return false end
     local hp=50+18*s.world+(cap==3 and 20 or 0)
@@ -214,7 +214,7 @@ function E.update(s,dt,ops)
         local target=ops.nearest(s,0,12)
         if t.fortressCharge>=threshold and target then
             t.fortressCharge=0; E.proc(s,"fortress_reactor")
-            ops.strike(s,0,11,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(s.world-1)),"fortress")
+            ops.strike(s,0,11,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(s.world-1))*(s.prototypes.bastion_lattice and 1.18 or 1),"fortress")
         end
     else t.fortressCharge=0 end
     tier=E.tier(s,"salvage_carrier")
