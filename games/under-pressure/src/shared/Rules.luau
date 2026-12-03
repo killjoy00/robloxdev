@@ -1,15 +1,35 @@
 local R = {}
 R.points = {1, 3, 6, 10, 15, 21, 28}
 R.hazards = {0, .05, .10, .25, .40, .60, 1}
+R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab"}
+R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon"}
+R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!"}
+R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
+local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil end
+local function ranks(s)
+ local a={};for _,p in pairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end
+ table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
+ local rank=0;local total=nil;for i,p in ipairs(a) do if p.total~=total then rank=i;total=p.total end;p.rank=rank end
+end
+function R.identity(s,id,animal,suit)
+ local p=s.players[id];if not p or (s.phase~="lobby" and s.phase~="finished") or not table.find(R.animals,animal) or not table.find(R.suits,suit) then return false end
+ p.animal=animal;p.suit=suit;s.revision+=1;return true
+end
+function R.react(s,id,code,now)
+ if not s.players[id] or type(code)~="string" or not R.reactions[code] or now-(s.lastReaction[id] or -math.huge)<1.6 then return false end
+ s.lastReaction[id]=now;s.messageId+=1;table.insert(s.messages,{id=s.messageId,player=id,code=code,at=now})
+ while #s.messages>24 or (#s.messages>0 and now-s.messages[1].at>12) do table.remove(s.messages,1) end
+ s.revision+=1;return true
+end
 function R.new(capacity, random)
- return {capacity=capacity or 100, random=random or math.random, players={}, phase="lobby", match=0, round=0, turn=0, deadline=0, started=0, revision=0, choices={}, host=nil, last=nil}
+ return {capacity=capacity or 100, random=random or math.random, players={}, phase="lobby", match=0, round=0, turn=0, deadline=0, started=0, revision=0, choices={}, host=nil,last=nil,messages={},lastReaction={},messageId=0,solo=nil,soloOutcome=nil,autoStartAt=nil}
 end
 function R.add(s,id,name,bot)
  if s.players[id] then return false end
  local count=0
  for _ in pairs(s.players) do count+=1 end
  if count>=s.capacity then return false end
- s.players[id]={id=id,name=name,bot=bot==true,total=0,earned=0,status=(s.phase=="lobby" or s.phase=="finished") and "ready" or "spectator"}
+ local p={id=id,name=name,bot=bot==true,connected=true};reset(p);if s.phase~="lobby" and s.phase~="finished" then p.status="spectator" end;s.players[id]=p
  if not s.host and not bot then s.host=id end
  s.revision+=1
  return true
@@ -21,8 +41,14 @@ local function open(s,now)
  for id,p in pairs(s.players) do
   if p.bot and p.status=="aboard" then
    local chance=({.96,.86,.72,.54,.35,.15,0})[s.turn]
+   local bias=({Cautious=-.14,Careful=-.09,Daredevil=.14,Reckless=.09,Sneaky=.04})[p.personality] or 0
+   chance=math.clamp(chance+(s.turn==7 and 0 or bias),0,1)
    s.choices[id]={choice=s.random()<chance and "stay" or "escape",seq=0}
   end
+ end
+ if s.turn>1 then
+  local bots={};for _,p in pairs(s.players) do if p.bot and p.status~="spectator" then table.insert(bots,p) end end;table.sort(bots,function(a,b)return a.id<b.id end)
+  if #bots>0 then local p=bots[(s.round+s.turn)%#bots+1];R.react(s,p.id,p.status~="aboard" and "cheer" or ({"stay","trust","chicken","panic"})[(s.round+s.turn)%4+1],now) end
  end
  s.revision+=1
 end
@@ -30,24 +56,24 @@ local function begin(s,now)
  s.phase="dive"
  s.round+=1
  s.turn=1
- s.last=nil
+ s.last=nil;s.solo=nil;s.soloOutcome=nil
  s.failure=#R.points
  for i,h in ipairs(R.hazards) do
   if s.random()<h then s.failure=i; break end
  end
  for _,p in pairs(s.players) do
-  if p.status~="spectator" then p.status="aboard"; p.earned=0 end
+  if p.status~="spectator" then p.status="aboard";p.earned=0;p.previousRank=p.rank end
  end
  open(s,now)
 end
 function R.start(s,id,now)
  if s.host~=id or (s.phase~="lobby" and s.phase~="finished") then return false end
  local count=0
- for _ in pairs(s.players) do count+=1 end
+ for key,p in pairs(s.players) do if p.connected==false and not p.bot then s.players[key]=nil else count+=1 end end
  if count<3 then return false end
  s.match+=1
- s.round=0
- for _,p in pairs(s.players) do p.status="ready";p.total=0;p.earned=0 end
+ s.round=0;s.autoStartAt=nil;s.messages={};s.lastReaction={}
+ for _,p in pairs(s.players) do reset(p) end
  begin(s,now)
  return true
 end
@@ -68,27 +94,28 @@ function R.advance(s,now)
   if p.status=="aboard" then
    local c=s.choices[id]
    if not c or c.choice=="escape" then
-    p.status="escaped";p.earned=R.points[s.turn];p.total+=p.earned;table.insert(escaped,id)
+    p.status="escaped";p.earned=R.points[s.turn];p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end
+    if s.solo==id then p.soloEscapes+=1;s.soloOutcome={id=id,escaped=true,points=p.earned,depth=s.turn*100} end;table.insert(escaped,id)
    else table.insert(aboard,p) end
   end
  end
  local imploded=#aboard>0 and s.turn==s.failure
  if imploded then
-  for _,p in ipairs(aboard) do p.status="lost";table.insert(lost,p.id) end
+  for _,p in ipairs(aboard) do p.status="lost";p.implosions+=1;table.insert(lost,p.id);if s.solo==p.id then s.soloOutcome={id=p.id,escaped=false,points=0,depth=(s.turn+1)*100} end end
  end
  s.last={depth=s.turn*100,escaped=escaped,lost=lost,imploded=imploded}
- s.choices={}
+ s.choices={};ranks(s)
  if imploded or #aboard==0 then
   s.phase=s.round==6 and "finished" or "break"
   s.started=now
   s.deadline=s.phase=="break" and now+4 or 0
   s.revision+=1
- else s.turn+=1;open(s,now) end
+ else s.turn+=1;if #aboard==1 then s.solo=aboard[1].id end;open(s,now) end
  return true
 end
 function R.snapshot(s,id)
  local players={}
  for _,p in pairs(s.players) do table.insert(players,table.clone(p)) end
- return {phase=s.phase,host=s.host,match=s.match,round=s.round,turn=s.turn,started=s.started,deadline=s.deadline,depth=math.max(1,s.turn)*100,points=R.points[math.max(1,s.turn)],nextPoints=R.points[s.turn+1],revision=s.revision,players=players,last=s.last,ownChoice=s.choices[id]}
+ return {phase=s.phase,host=s.host,match=s.match,round=s.round,turn=s.turn,started=s.started,deadline=s.deadline,depth=math.max(1,s.turn)*100,points=R.points[math.max(1,s.turn)],nextPoints=R.points[s.turn+1],revision=s.revision,players=players,last=s.last,solo=s.solo,soloOutcome=s.soloOutcome,messages=s.messages,autoStartAt=s.autoStartAt,ownChoice=s.choices[id]}
 end
 return R

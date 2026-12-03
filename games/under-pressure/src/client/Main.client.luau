@@ -46,6 +46,9 @@ local bannerKey=""
 local zone=Instance.new("TextLabel");zone.Name="OceanZone";zone.Position=UDim2.fromOffset(12,12);zone.Size=UDim2.fromOffset(165,32);zone.BackgroundColor3=Color3.fromRGB(12,37,53);zone.BackgroundTransparency=.1;zone.TextColor3=Color3.fromRGB(155,235,220);zone.Font=Enum.Font.GothamBold;zone.TextSize=11;zone.Text="SUNLIT WATERS";zone.Parent=gui;local zc=Instance.new("UICorner");zc.CornerRadius=UDim.new(0,8);zc.Parent=zone
 local summary=label("RoundResult",UDim2.fromScale(.05,.72),UDim2.fromScale(.9,.2),19);summary.TextColor3=Color3.fromRGB(255,213,130);summary.Visible=false
 local id=tostring(player.UserId)
+local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,command,id)
+local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.new()
+local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-124,0,50);soundToggle.Size=UDim2.fromOffset(112,28);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()audio.muted=not audio.muted;soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
@@ -53,7 +56,7 @@ local function active() local p=me();return s and s.phase=="dive" and p and p.st
 local function update(new)
  s=new
  Effects.update(fx,s)
- cinematic:update(s)
+ cinematic:update(s);social:update(s);Audio.update(audio,s)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil end
  local p=me()
@@ -82,20 +85,20 @@ local function update(new)
    local winners={}
    for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
    status.Text="Winners: "..table.concat(winners,", ")
-  else status.Text="Waiting for at least 3 crew" end
+  else status.Text=s.autoStartAt and "Crew ready • starting shortly" or "Choose your animal • at least 3 crew" end
  elseif s.phase=="break" then stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
  else
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
   stay.Text="STAY  ▼  "..(s.nextPoints and tostring(s.nextPoints) or "RISK")
   escape.Text="ESCAPE  ▲  "..s.points.." pts"
-  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Spectating the crew"
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Watching live • cheer or taunt in Chatter"
  end
 end
 local function choose(choice)
  if not active() then return end
  seq+=1
  local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
- selected=choice
+ selected=choice;Audio.play(audio,1.2,.16)
  task.spawn(function()
   local ok,accepted=pcall(function()return command:InvokeServer("choose",m,r,t,choice,n)end)
   if key==k and n==seq and (not ok or not accepted) then selected=nil end
@@ -117,14 +120,17 @@ RunService.RenderStepped:Connect(function()
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
- cinematic:frame(fx.reduced,liveDepth)
+ cinematic:frame(fx.reduced,liveDepth);Audio.frame(audio,s,remain)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
   local distance=math.max(52,37/(math.tan(math.rad(34))*aspect)+12)
   local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
+  local solo=s.phase=="dive" and #cinematic.seats==1
+  if solo then local seat=cinematic.seats[1];aim=Vector3.new(seat.x,seat.y+4.3,seat.z);distance=math.max(14,6/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
-  camera.CFrame=CFrame.lookAt(Vector3.new(0,14.5,-8+distance)+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
+  local pos=solo and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,-8+distance)
+  camera.CFrame=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
  end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"
  bar.Size=UDim2.fromScale(fraction,1)
