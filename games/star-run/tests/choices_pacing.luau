@@ -101,7 +101,7 @@ local timed=fixture("standard",true); timed.director.nextPressure=999; timed.ene
 timed.enemies[1].pressure=true; timed.enemies[1].expires=timed.t+.05
 Run.step(timed,.1); assert(#timed.enemies==0 and timed.kills==0 and timed.xp==0 and timed.director.flow>1)
 local group=fixture("standard",true); group.director.nextPressure=999; group.director.slot=4; group.spawnIn=.01
-Run.step(group,.1); assert(#group.enemies==3 and group.director.formation==1 and group.spawnIn>2)
+Run.step(group,.1); assert(Run.Pacing.count(group)==3 and group.director.formation==1 and group.spawnIn>2)
 for _,e in ipairs(group.enemies) do assert(e.formation and not e.pressure) end
 local function compare(enabled)
     local s=Run.new(42,{hull=10,shield=10,damage=10},"vanguard","rookie",nil,"standard",enabled)
@@ -114,7 +114,7 @@ local function compare(enabled)
         local visible=0
         for _,e in ipairs(s.enemies) do if e.hp>0 and e.z>=-23 then visible+=1 end end
         if visible==0 then empty+=.1; streak+=.1; longest=math.max(longest,streak) else streak=0 end
-        assert(#s.enemies<=19 and #s.bullets<=100)
+        assert(#s.enemies<=(enabled and Run.Pacing.PhysicalCap or 19) and #s.bullets<=100)
     end
     return empty,longest,s
 end

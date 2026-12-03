@@ -1,0 +1,25 @@
+# Star/Run Roblox primary parity program
+
+Owner direction, 2026-12-03. Track via [issue #14](https://github.com/killjoy00/robloxdev/issues/14).
+
+| Priority | Scope | Status |
+| --- | --- | --- |
+| 1 | Boss patterns, phases, regenerated parts, counters | Combat pass |
+| 1 | All 60 formations, five shapes | Combat pass |
+| 1 | Swarm packs, background battle, maintain action | Combat pass |
+| 2 | Six original passive cards | Open |
+| 2 | Upgrade rank-5/10 milestones | Open |
+| 3 | Curated drafts, explicit active replacement | Open |
+| 4 | Rival captain tactics, portraits, history | Open |
+| 5 | Damage dealt/taken and results details | Open |
+| 6 | Art, animation and environment polish | Ongoing |
+| 6 | Expanded original audio effects | Open |
+
+## Explicit exclusions
+- Hangar refunds and resets.
+- Achievements.
+- Start-world selection.
+
+Other parity gaps (Daily, Endless, Archive, destinations, Codex, difficulty, tutorial, pause/speed, suspend/resume) are secondary, not excluded. Do not advance those ahead of the primary program without owner direction. No broad balance pass. Keep other Roblox games independent. Validate mechanics/reward integrity before publishing; identify actual on-device checks separately.
+
+Native reference: [1.5 TestFlight source](https://github.com/killjoy00/StarRun/tree/80b033c4a84695888494d59818e583f68e88b78e).

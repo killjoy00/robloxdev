@@ -132,3 +132,5 @@ require("./engines")
 require("./choices_pacing")
 
 require("./audio")
+
+require("./combat_parity")

@@ -122,6 +122,24 @@ for i=1,17 do
     local mesh=new("SpecialMesh",p,{MeshType=Enum.MeshType.Sphere,Scale=Vector3.new(1,.82,1.2)})
     debris[i]={part=p,x=x,z=z,angle=rng:NextNumber(0,6),spin=rng:NextNumber(-.22,.22),speed=rng:NextNumber(1.7,4.6)}
 end
+local backgroundBattle={}
+for i=1,10 do
+    local side=i%2==0 and 1 or -1
+    local tint=side==1 and Color3.fromRGB(64,113,146) or Color3.fromRGB(117,64,77)
+    local body=part(world,Vector3.new(.85,.24,2.0),tint,CFrame.new(),Enum.Material.Metal,"WedgePart")
+    local trail=part(world,Vector3.new(.12,.10,3.2),tint,CFrame.new(),Enum.Material.Neon)
+    body.Transparency=.48; trail.Transparency=.83
+    table.insert(backgroundBattle,{body=body,trail=trail,side=side,offset=i*1.7,speed=1.0+i%3*.23})
+end
+local wreckage={}
+local function wreckBurst(x,z,big)
+    for i=1,(big and 6 or 2) do
+        if #wreckage>=48 then break end
+        local a=rng:NextNumber(0,math.pi*2); local life=rng:NextNumber(.7,1.35)
+        local f=part(world,Vector3.new(rng:NextNumber(.2,.6),.18,rng:NextNumber(.45,1.05)),Color3.fromRGB(87,103,133),CFrame.new(x,.35,z),Enum.Material.Metal,"WedgePart")
+        table.insert(wreckage,{part=f,x=x,z=z,vx=math.cos(a)*6,vz=math.sin(a)*6,angle=a,left=life,life=life})
+    end
+end
 local sceneFolder,sceneItems=Art.scene(world,1)
 Art.applyPalette(viewport,1)
 local function environment(index)
@@ -163,6 +181,7 @@ local tracerGlow=beamPart(Color3.fromRGB(64,144,255),.28)
 local castBeam=beamPart(C.purple,.22)
 local beam=part(world,Vector3.new(1.6,.25,38),C.red,CFrame.new(0,-.65,-7),Enum.Material.Neon)
 beam.Transparency=1
+local beamLanes={beamPart(C.red,.8),beamPart(C.red,.8)}
 local novaFlash=part(world,Vector3.new(.15,2,2),C.amber,CFrame.new(0,-.4,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
 novaFlash.Shape=Enum.PartType.Cylinder; novaFlash.Transparency=1
 local hitFlash=part(world,Vector3.new(.13,5.4,5.4),C.red,CFrame.new(0,-.46,12)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon)
@@ -300,6 +319,7 @@ local beamFade=0
 local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
+local lastDestroyEvent=0
 local engineCueUntil=0
 local engineCue=""
 local pressureCueUntil=0
@@ -342,7 +362,7 @@ local function reconcile(objects,items,create,removed)
         alive[v.id]=true
         local obj=objects[v.id]
         if not obj then
-            obj={instance=create(v),x=v.x,z=v.z,targetX=v.x,targetZ=v.z,kind=v.kind,hp=v.hp}
+            obj={instance=create(v),x=v.x,z=v.z-(v.incoming and 5 or 0),targetX=v.x,targetZ=v.z,kind=v.kind,hp=v.hp}
             objects[v.id]=obj
         end
         if obj.hp and v.hp and v.hp<obj.hp then burst(obj.x,obj.z,C.amber,false) end
@@ -423,7 +443,7 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then lastDestroyEvent=0; engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
             pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
         end
@@ -502,6 +522,8 @@ draw=function(s)
             elseif r.worldT<6 then cue.Text=stage.subtitle.." / "..stage.description
             elseif r.world==1 and r.worldT<24 then cue.Text="Auto-fire is active. Draft abilities and weapons."
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
+            elseif r.boss and r.bossCue and r.bossCue~="" then
+                cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
             elseif r.boss and r.world>1 then
                 for _,e in ipairs(r.enemies) do if e.kind=="module" then cue.Text="Destroy boss components to weaken its defenses."; break end end
             end
@@ -544,6 +566,14 @@ draw=function(s)
         end
         reconcile(enemies,r.enemies,function(v)
             local m=ship(v.kind)
+            if v.pack then m:ScaleTo(.64) end
+            if v.phaseObjective or v.kind=="module" then
+                for i=1,8 do
+                    local a=i*math.pi/4
+                    local ring=part(m,Vector3.new(.12,.12,1.05),v.phaseObjective and C.amber or C.red,CFrame.new(math.cos(a)*1.6,.25,math.sin(a)*1.6)*CFrame.Angles(0,-a,0),Enum.Material.Neon)
+                    ring.Name="ObjectiveRing"
+                end
+            end
             if v.pressure then
                 m:ScaleTo(.86)
                 local glow=part(m,Vector3.new(.22,.16,.9),C.amber,CFrame.new(0,.75,0),Enum.Material.Neon); glow.Name="ScoutBeacon"
@@ -559,7 +589,10 @@ draw=function(s)
                 end
             end
             return m
-        end,function(o) burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,Campaign.isBoss(o.kind) or o.kind=="module") end)
+        end,function(o)
+            local big=Campaign.isBoss(o.kind) or o.kind=="module"
+            burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,big)
+        end)
         reconcile(capturedShips,r.allies,function(v)
             local m=ship(v.kind)
             m:ScaleTo(.77)
@@ -581,7 +614,7 @@ draw=function(s)
         reconcile(bullets,r.bullets,function(v)
             local heavy=Campaign.isHeavy(v.kind)
             local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
-            local tint=statusColor[v.status] or (heavy and C.amber or C.red)
+            local tint=v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red))
             return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
@@ -594,6 +627,11 @@ draw=function(s)
             p.Shape=Enum.PartType.Ball
             return p
         end,function(o) burst(o.x,o.z,C.purple,true) end)
+        for _,event in ipairs(r.destroyEvents or {}) do
+            if event.id>lastDestroyEvent then
+                wreckBurst(event.x,event.z,event.heavy); lastDestroyEvent=event.id
+            end
+        end
         for _,event in ipairs(r.weaponEvents) do
             if event.id>lastWeaponEvent then
                 weaponFlash(event)
@@ -905,6 +943,25 @@ RunService.RenderStepped:Connect(function(dt)
         end
     end
     Art.animate(sceneItems,dt,visualTime,combat==true)
+    for i,v in ipairs(backgroundBattle) do
+        local t=visualTime*v.speed+v.offset
+        local z=-30+((t*3.0)%63); local x=v.side*(17+5*math.sin(t*.47))
+        local yaw=v.side*.6+math.sin(t*.5)*.35
+        local cf=CFrame.new(x,-12-i%2,z)*CFrame.Angles(0,yaw,0)
+        if combat then
+            v.body.CFrame=cf; v.body.Transparency=.48
+            v.trail.CFrame=cf*CFrame.new(0,0,-2.1); v.trail.Transparency=.83+.11*math.sin(t*5)
+        else v.body.Transparency=1; v.trail.Transparency=1 end
+    end
+    for i=#wreckage,1,-1 do
+        local v=wreckage[i]; v.left-=dt
+        if v.left<=0 then v.part:Destroy(); table.remove(wreckage,i)
+        else
+            v.x+=v.vx*dt; v.z+=v.vz*dt
+            v.part.CFrame=CFrame.new(v.x,.15,v.z)*CFrame.Angles(v.angle+visualTime*3,v.angle,visualTime*2)
+            v.part.Transparency=1-v.left/v.life
+        end
+    end
     local previewing=not r and hangarTab=="fleet"
     own:PivotTo(previewing and CFrame.new(0,.3,-19)*CFrame.Angles(0,visualTime*.4,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035))
     local function animateEngines(model,offset)
@@ -988,9 +1045,21 @@ RunService.RenderStepped:Connect(function(dt)
         castFade=math.max(0,castFade-dt)
         castBeam.Transparency=1-castFade/.33
     else castBeam.Transparency=1 end
+    for _,lane in ipairs(beamLanes) do lane.Transparency=1 end
     if r and r.beam>0 then
         beam.Size=Vector3.new(.45+2.1*(1-math.min(1,r.beam/2.6)),.25,38)
         beam.Transparency=.62+.10*math.sin(visualTime*20)
+        if r.bossEmitters and #r.bossEmitters>0 then
+            beam.Transparency=1
+            for i,id in ipairs(r.bossEmitters) do
+                local lane=beamLanes[i]; local emitter=enemies[id]
+                if lane and emitter then
+                    local from=Vector3.new(emitter.x,-.6,emitter.z); local to=Vector3.new(0,-.6,12)
+                    lane.Size=Vector3.new(.45+1.8*(1-math.min(1,r.beam/1.8)),.20,(to-from).Magnitude)
+                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Transparency=.57+.10*math.sin(visualTime*20)
+                end
+            end
+        end
     end
     if beamFade>0 then
         beamFade=math.max(0,beamFade-dt)

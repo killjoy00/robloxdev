@@ -1,6 +1,29 @@
 -- Compressed adaptation of StarRun's adaptive wave clock, scout screens,
 -- pressure wings and grouped attacks. No extra rewards for director ships.
 local P={}
+local Formations=if script then require(script.Parent.Formations) else require("./Formations")
+local Campaign=if script then require(script.Parent.Campaign) else require("./Campaign")
+P.Formations=Formations
+P.PhysicalCap=32
+P.PackSizes={scout=4,drone=4,rusher=3,interceptor=3}
+function P.packSize(s,kind)
+    return s.director.enabled and s.world==1 and (P.PackSizes[kind] or 1) or 1
+end
+function P.packMembers(s,pack)
+    local n=0
+    for _,e in ipairs(s.enemies) do if e.pack==pack and e.hp>0 then n+=1 end end
+    return n
+end
+function P.packFire(s,e,dt)
+    local pack=e.pack
+    if not pack then e.fire-=dt; if e.fire<=0 then e.fire=e.interval; return true end; return false end
+    if pack.tick==s.t then return false end
+    pack.tick=s.t; pack.fire-=dt
+    if pack.fire>0 then return false end
+    local alive=P.packMembers(s,pack)
+    pack.fire=e.interval*(1+.35*(1-alive/pack.size))
+    return alive>0
+end
 function P.new(enabled)
     return {enabled=enabled==true,wave=0,slot=0,nextPressure=1.5,pressureCount=0,formation=0,flow=1,contacts=0,emptyTime=0,maxEmpty=0,emptyStreak=0,serial=0,last=""}
 end
@@ -10,10 +33,12 @@ function P.reset(s)
 end
 function P.count(s)
     local n,visible,pressure=0,0,0
+    local counted,seenVisible={},{}
     for _,e in ipairs(s.enemies) do
         if e.hp>0 then
-            n+=1
-            if e.z>=-23 then visible+=1 end
+            local key=e.pack or e.id
+            if not counted[key] then counted[key]=true; n+=1 end
+            if e.z>=-23 and not seenVisible[key] then seenVisible[key]=true; visible+=1 end
             if e.pressure then pressure+=1 end
         end
     end
@@ -41,7 +66,7 @@ function P.step(s,dt,spawn)
             local kind=list[(s.seed+d.pressureCount+i)%#list+1]
             local x=(i==1 and -1 or 1)* (5+(d.pressureCount%3)*1.4)
             local old=s.rng
-            local e=spawn(s,kind,x,-22-i*.45)
+            local e=spawn(s,kind,x,-22-i*.45,true)
             s.rng=old
             if e then
                 e.pressure=true; e.xp=0; e.expires=s.t+7.5
@@ -59,13 +84,23 @@ function P.wave(s,spawn,kind,x,pace)
     if not d.enabled then return false end
     d.slot+=1
     -- Group three normal spawn opportunities into one readable formation.
-    if d.slot%5~=0 or #s.enemies>10 then return false end
-    local list=s.world==1 and {{"drone","gunship","drone"},{"interceptor","sniper","interceptor"},{"rusher","missile_bomber","rusher"}} or (s.world==2 and {{"storm_weaver","ion_frigate","storm_weaver"},{"ion_frigate","disruptor","interceptor"}} or (s.world==3 and {{"ember_hunter","forge_turret","ember_hunter"},{"splitter","slag_bomber","ember_hunter"}} or {{"phase_stalker","void_lancer","phase_stalker"},{"phase_stalker","gravity_sentinel","phase_stalker"}}))
-    local group=list[(s.seed+d.formation)%#list+1]
-    d.formation+=1; d.serial+=1; d.last="STRIKE WING"
-    for i,id in ipairs(group) do
-        local e=spawn(s,id,(i-2)*8,-22-(i==2 and .7 or 0))
-        if e then e.fire=1.9+i*.25; e.formation=true; e.entryUntil=s.t+.85+i*.12 end
+    local crowd=P.count(s)
+    if d.slot%5~=0 or crowd>10 or #s.enemies>P.PhysicalCap-12 then return false end
+    local spec=Formations.pick(s.world,s.seed,d.formation,s.worldT,Campaign.Worlds[s.world].bossAt)
+    local shape=Formations.Shapes[spec.shape]
+    d.formation+=1; d.serial+=1; d.last=string.upper(spec.name)
+    for i,id in ipairs(spec.ships) do
+        local lane=shape.lanes[i]
+        local e=spawn(s,id,lane[1],lane[2])
+        if e then
+            e.fire=1.9+i*.25
+            if e.pack then e.pack.fire=e.fire end
+            for _,member in ipairs(s.enemies) do
+                if member==e or (e.pack and member.pack==e.pack) then
+                    member.formation=true; member.formationName=spec.name; member.entryUntil=s.t+.85+i*.12
+                end
+            end
+        end
     end
     s.spawnIn=pace*3
     return true
