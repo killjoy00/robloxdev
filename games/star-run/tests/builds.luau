@@ -130,3 +130,5 @@ print("12 fusion recipes and casts, 4 automatic weapons, 5 ability synergies, 8 
 require("./engines")
 
 require("./choices_pacing")
+
+require("./audio")
