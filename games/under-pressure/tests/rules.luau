@@ -65,3 +65,16 @@ for _,q in ipairs({sturdy,fragile})do local snap=R.snapshot(q,"1");assert(snap.f
 assert(R.hazardAt(10000,fragile.fragility)<1)
 local samples=0;s=R.new(3,function()return .99 end,function()samples+=1;return samples==1 and 0 or 1 end);for i=1,3 do R.add(s,tostring(i),"Diver",false)end;R.start(s,"1",0);assert(s.fragility==.65);R.advance(s,s.deadline);R.advance(s,s.deadline);assert(math.abs(s.fragility-1.35)<.00001)
 print("Solo Launch, Close Call, timeout protection, private varying risk and resampling passed")
+
+local T=require("../src/shared/Tutorial")
+local function lesson(choices)
+ local t=T.new(R,"learn","Learner",{animal="rabbit",suit="rose",accessory="bow",pod="bubble"},-1)
+ assert(T.start(t,100));local snap=T.snapshot(t);assert(snap.tutorial and snap.rounds==1 and #snap.players==3 and snap.ownChoice==nil)
+ local n=0;while t.state.phase=="dive"do n+=1;local c=choices[n];if c and t.state.players.learn.status=="aboard" then assert(T.choose(t,t.state.match,t.state.round,t.state.turn,c,1,t.state.started))end;assert(T.advance(t,t.state.deadline));assert(n<=3)end
+ assert(t.state.phase=="finished" and #t.state.players.learn.dives==1);return t
+end
+local guided=lesson({"stay","stay","escape"});assert(guided.state.players.learn.total==9 and guided.state.last.imploded and guided.state.players["lesson-fin"].total==0)
+assert(lesson({"stay","stay","stay"}).state.players.learn.total==0)
+assert(lesson({"escape"}).state.players.learn.total==1)
+assert(lesson({}).state.players.learn.total==1)
+print("Guided training: real choice/deadline/bonus rules; isolated single dive; alternate choices and timeout passed")

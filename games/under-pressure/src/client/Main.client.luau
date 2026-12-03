@@ -50,9 +50,17 @@ local hullReadout=Instance.new("TextLabel");hullReadout.Name="HullCondition";hul
 local summary=label("RoundResult",UDim2.fromScale(.05,.695),UDim2.fromScale(.9,.265),18);summary.TextColor3=Color3.fromRGB(48,119,94);summary.BackgroundColor3=Color3.fromRGB(225,240,206);summary.BackgroundTransparency=.04;summary.TextScaled=true;summary.Visible=false;local sr=Instance.new("UICorner");sr.CornerRadius=UDim.new(0,13);sr.Parent=summary;local sl=Instance.new("UITextSizeConstraint");sl.MaxTextSize=20;sl.MinTextSize=12;sl.Parent=summary;local ss=Instance.new("UIStroke");ss.Thickness=1.5;ss.Color=Color3.fromRGB(157,196,156);ss.Parent=summary
 local receiptKey="";local cameraPose=nil;local cameraDive=""
 local id=tostring(player.UserId)
-local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,command,id)
+local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
+local training=nil;local liveState=nil;local lessonId=0;local trainingRevision=-1;local completedLesson=false
+-- Every social action during a lesson is local. No profile writes or server reactions.
+local socialCommand={};function socialCommand:InvokeServer(action,...)
+ if training then if action=="react" then return Tutorial.react(training,(...),Workspace:GetServerTimeNow()) end;return false end
+ return command:InvokeServer(action,...)
+end
+local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,socialCommand,id)
 local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.new()
 local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
+local lessonButton=Instance.new("TextButton");lessonButton.Name="GuidedFirstDive";lessonButton.Position=UDim2.fromScale(.72,.015);lessonButton.Size=UDim2.fromScale(.25,.12);lessonButton.Text="First dive";lessonButton.TextColor3=Color3.fromRGB(78,104,79);lessonButton.BackgroundColor3=Color3.fromRGB(246,224,167);lessonButton.Font=Enum.Font.GothamBold;lessonButton.TextScaled=true;lessonButton.Visible=false;lessonButton.Parent=panel;local lc=Instance.new("UICorner");lc.CornerRadius=UDim.new(0,8);lc.Parent=lessonButton;local lt=Instance.new("UITextSizeConstraint");lt.MinTextSize=10;lt.MaxTextSize=14;lt.Parent=lessonButton
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
@@ -61,6 +69,7 @@ local function update(new)
  s=new
  Effects.update(fx,s)
  cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id)
+ if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
  local p=me()
@@ -111,11 +120,50 @@ local function update(new)
   status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (p and p.status=="escaped" and "Safe! Join the rescue pod party" or "Watching the remaining crew")
  end
 end
+local function lessonLabels()
+ if not s then return end
+ lessonButton.Visible=training~=nil or s.phase=="lobby" or s.phase=="finished"
+ lessonButton.Text=training and "Exit lesson" or completedLesson and "Replay lesson" or "First dive"
+ title.Size=lessonButton.Visible and UDim2.fromScale(.70,.12) or UDim2.fromScale(1,.12)
+ if not training then return end
+ local p=me();local aboard=0;for _,q in ipairs(s.players)do if q.status=="aboard" then aboard+=1 end end
+ info.Text="GUIDED DIVE  •  "..aboard.." aboard  •  "..(p and p.total or 0).." pts"
+ if s.phase=="lobby" then
+  title.Text="Training • meet the crew";status.Text="One scripted dive with Pebble and Fin. No records or unlocks."
+  stay.Visible=true;escape.Visible=true;stay.Text="Start lesson";escape.Text="Back to crew"
+ elseif s.phase=="finished" then
+  completedLesson=true;title.Text="Training complete"
+  status.Text=p and p.status=="escaped" and ("You banked "..p.earned.." training points! Real matches have six dives.") or "Soggy lesson! Staying through a collapse earns zero."
+  stay.Visible=true;escape.Visible=true;stay.Text="Try again";escape.Text="Ready room"
+ elseif p and p.status=="escaped" then
+  title.Text="Safe in your pod";status.Text="Your points are safe. Cheer in the rescue party while others dive."
+ elseif s.turn==1 then
+  title.Text="Step 1 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Stay: 1 → 3 pts. First crossing is safe."
+ elseif s.turn==2 then
+  title.Text="Step 2 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Pebble escaped. Risk 3 to aim for 6; real risk varies secretly."
+ else
+  title.Text="Step 3 / 3 • Try ESCAPE";status.Text=selected and "Private selection • change before time ends" or "Bank 6. Solo +1, close call +2. This lesson's crossing is scripted."
+ end
+end
+local function endTraining()
+ training=nil;trainingRevision=-1;social.panel.Visible=false;social.wasWatching=false;social.focus=nil
+ if liveState then update(liveState) end
+ lessonLabels()
+end
+local function beginTraining()
+ if not liveState or (liveState.phase~="lobby" and liveState.phase~="finished") then return end
+ local look=nil;for _,q in ipairs(liveState.players)do if q.id==id then look=q;break end end
+ lessonId-=1;training=Tutorial.new(Rules,id,player.DisplayName,look,lessonId);trainingRevision=training.state.revision
+ social.panel.Visible=false;social.wasWatching=false;social.focus=nil
+ update(Tutorial.snapshot(training));lessonLabels()
+end
+lessonButton.Activated:Connect(function()if training then endTraining()else beginTraining()end end)
 local function choose(choice)
  if not active() then return end
  seq+=1
  local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
  selected=choice;confirmed=false;Audio.cue(audio,choice=="escape" and "escapeChoice" or "stayChoice")
+ if training then confirmed=Tutorial.choose(training,m,r,t,choice,n,Workspace:GetServerTimeNow());if not confirmed then selected=nil end;return end
  task.spawn(function()
   local ok,accepted=pcall(function()return command:InvokeServer("choose",m,r,t,choice,n)end)
   if key==k and n==seq then if ok and accepted then confirmed=true else selected=nil;confirmed=false end end
@@ -123,15 +171,24 @@ local function choose(choice)
 end
 stay.Activated:Connect(function()
  if not s then return end
+ if training then if s.phase=="lobby" then Tutorial.start(training,Workspace:GetServerTimeNow());update(Tutorial.snapshot(training));lessonLabels() elseif s.phase=="finished" then beginTraining()else choose("stay")end;return end
  if s.phase=="lobby" or s.phase=="finished" then task.spawn(function()pcall(function()command:InvokeServer("start")end)end) else choose("stay") end
 end)
 escape.Activated:Connect(function()
+ if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
  if s and s.phase=="lobby" then task.spawn(function()pcall(function()command:InvokeServer("practice")end)end) else choose("escape") end
 end)
-event.OnClientEvent:Connect(update)
+local function receiveLive(new)
+ liveState=new
+ if training then -- A real public match must take precedence over the local lesson.
+  if new.phase=="dive" or new.phase=="break"then endTraining()end
+ else update(new);lessonLabels()end
+end
+event.OnClientEvent:Connect(receiveLive)
 local initial=command:InvokeServer("state")
-if initial then update(initial) end
+if initial then receiveLive(initial) end
 RunService.RenderStepped:Connect(function(dt)
+ if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
@@ -167,4 +224,5 @@ RunService.RenderStepped:Connect(function(dt)
   if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (#cinematic.seats==1 and "You are last aboard. Your call." or #cinematic.seats<=4 and ("Final "..#cinematic.seats.." — who dares?") or "Stay or bank your points?") end
  else panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
+ if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
 end)
