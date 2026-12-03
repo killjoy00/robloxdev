@@ -47,3 +47,6 @@ All ten acoustic instrument and original Foley assets were uploaded successfully
 
 ### Quiet acoustic mix
 The uploaded instrument samples are retained, but both versions now use a sparse monophonic guitar line, generous rests, no accompaniment and no reaction stingers. One outcome cue per batch; music yields to effects. Only one last-second wooden knock for an undecided diver; occasional single creaks on major damage transitions. No ambient layer or gameplay changes.
+
+### Player-experience refinement
+Personal cash-out tickets show banked depth, actual points and bonus breakdown, or zero with prior scores retained. Risk is explicit on Stay; checkpoint banners name resolved escapees and count losses. Camera and small-room survivor seating transitions ease into the new composition, with immediate positioning when reduced motion is enabled. The rescue party adds bright pennants, floating cushions, bigger animals and calmer idle poses. All gameplay rules and the quiet acoustic mix remain unchanged.

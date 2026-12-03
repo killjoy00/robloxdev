@@ -103,7 +103,7 @@ function F.update(self,s)
   local visible=item.round and item.round==s.round or not item.round and (item.zone==self.zone or item.zone==3 and self.zone==4)
   if item.visible~=visible then item.visible=visible;for _,v in ipairs(item.parts) do v.p.Transparency=visible and v.alpha or 1 end end
  end
- if self.sea then local colors={C(17,103,134),C(15,68,108),C(16,42,79),C(9,24,51)};self.sea.Color=colors[self.zone] end
+ if self.sea then local colors={C(45,164,191),C(40,118,161),C(37,80,132),C(28,52,94)};self.sea.Color=colors[self.zone] end
  self.stress=math.clamp((depth-100)/600,0,1)
  local roster=Layout.roster(s)
  local seats=Layout.seats(roster);self.seats=seats
@@ -115,9 +115,9 @@ function F.update(self,s)
   local kind,color=Layout.kind(p.id,p.animal,p.suit);local appearance=kind..":"..color..":"..tostring(p.accessory)
   if self.crew[p.id] and self.crew[p.id].appearance~=appearance then self.crew[p.id].model:Destroy();self.crew[p.id]=nil end
   if not self.crew[p.id] then self.crew[p.id]=Animal.create(self.root,p.id,p.name,kind,color,p.id==id,p.accessory);self.crew[p.id].appearance=appearance end
-  local rig=self.crew[p.id]
-  if rig.scale~=seat.scale then rig.model:ScaleTo(seat.scale);rig.scale=seat.scale end
-  Animal.pose(rig,seat,0,self.stress,true,#seats)
+  local rig=self.crew[p.id];local k=seat.x..":"..seat.y..":"..seat.z..":"..seat.scale
+  if not rig.drawSeat then rig.drawSeat=seat;rig.targetKey=k;rig.model:ScaleTo(seat.scale);rig.scale=seat.scale;Animal.pose(rig,seat,0,self.stress,true,#seats)
+  elseif rig.targetKey~=k then rig.fromSeat=rig.drawSeat;rig.targetKey=k;rig.seatChanged=os.clock()end
   if not rowData[seat.row] then rowData[seat.row]=seat end
  end
  for key,rig in pairs(self.crew) do if not active[key] then rig.model:Destroy();self.crew[key]=nil end end
@@ -158,7 +158,12 @@ function F.frame(self,reduced,depth)
   o.m:PivotTo(CFrame.new(p)*(o.kind=="kelp" and CFrame.Angles(0,0,math.sin(clock*.75+o.index)*.07) or CFrame.new()))
  end end
  for _,seat in ipairs(self.seats) do
-  local rig=self.crew[seat.player.id];if rig then local em=self.emotions[seat.player.id];Animal.pose(rig,seat,clock,self.stress,reduced,#self.seats,em and em.untilAt>t and em.code or nil) end
+  local rig=self.crew[seat.player.id];if rig then
+   local q=seat
+   if not reduced and #self.seats<=12 and rig.fromSeat and rig.seatChanged then local a=math.clamp((t-rig.seatChanged)/.48,0,1);local ease=1-(1-a)^3;local old=rig.fromSeat;q={player=seat.player,x=old.x+(seat.x-old.x)*ease,y=old.y+(seat.y-old.y)*ease,z=old.z+(seat.z-old.z)*ease,scale=old.scale+(seat.scale-old.scale)*ease,row=seat.row,col=seat.col};if a>=1 then rig.fromSeat=nil end else rig.fromSeat=nil end
+   if math.abs((rig.scale or 0)-q.scale)>.0001 then rig.model:ScaleTo(q.scale);rig.scale=q.scale end;rig.drawSeat=q
+   local em=self.emotions[seat.player.id];Animal.pose(rig,q,clock,self.stress,reduced,#self.seats,em and em.untilAt>t and em.code or nil)
+  end
  end
  if self.needle then
   local center=self.needle:GetAttribute("DialCenter")

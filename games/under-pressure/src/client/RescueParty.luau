@@ -13,7 +13,7 @@ end
 function P.new(parent,id,react)
  local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,143);root.LayoutOrder=-100;root.BackgroundColor3=C(57,130,141);root.Parent=parent;root.Visible=false;rounded(root,10)
  local caption=Instance.new("TextLabel");caption.Position=UDim2.fromOffset(5,1);caption.Size=UDim2.new(1,-78,0,20);caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,244,213);caption.BackgroundTransparency=1;caption.TextSize=11;caption.TextXAlignment=Enum.TextXAlignment.Left;caption.Text="RESCUE POD PARTY";caption.Parent=root
- local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,91);view.BackgroundColor3=C(133,213,209);view.Ambient=C(220,237,227);view.LightColor=C(255,240,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
+ local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,91);view.BackgroundColor3=C(153,220,215);view.Ambient=C(220,237,227);view.LightColor=C(255,240,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
  local world=Instance.new("WorldModel");world.Parent=view
  local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(0,4,16),Vector3.new(0,1,0));cam.FieldOfView=37;cam.Parent=view;view.CurrentCamera=cam
  local self={root=root,caption=caption,view=view,world=world,id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
@@ -23,14 +23,21 @@ function P.new(parent,id,react)
 end
 function P.build(self)
  self.world:ClearAllChildren();self.rigs={}
+ local function decoration(name,size,pos,color,shape,angle)
+  local q=Instance.new("Part");q.Name=name;q.Size=size;q.Anchored=true;q.CanCollide=false;q.CanTouch=false;q.CanQuery=false;q.CastShadow=false;q.Shape=shape or Enum.PartType.Block;q.Material=Enum.Material.SmoothPlastic;q.Color=color;q.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,angle or 0);q.Parent=self.world;return q
+ end
+ -- Small painted pennants and a floating cushion under each real rescued crew member.
+ local colors={C(248,210,134),C(233,158,170),C(178,222,158),C(193,178,225)}
+ for i=1,12 do local x=(i-6.5)*1.8;local y=4.5+.48*math.abs(x)/10;decoration("Party pennant",Vector3.new(.85,.72,.09),Vector3.new(x,y,-2.3),colors[(i-1)%4+1],nil,(i%2==0 and .10 or -.10))end
  local first=(self.page-1)*6+1;local count=math.min(6,#self.roster-first+1)
  if count<=0 then return end
- local scale=count<=3 and .94 or .71
+ local scale=count<=3 and 1.12 or .83
  for i=1,count do
   local q=self.roster[first+i-1];local kind,color=Layout.kind(q.id,q.animal,q.suit)
   local pod=PodArt.create(self.world,q);pod:ScaleTo(scale*.72)
+  local x=(i-(count+1)/2)*3.6;local cushion=decoration("Floating celebration cushion",Vector3.new(2.9,.35,2.2)*scale,Vector3.new(x,-1.30,0),C(246,213,151),Enum.PartType.Ball)
   local rig=Animal.create(self.world,q.id,q.name,kind,color,q.id==self.id,q.accessory);rig.model:ScaleTo(scale*.78);if rig.tag.Parent then rig.tag.Enabled=false end
-  table.insert(self.rigs,{q=q,pod=pod,rig=rig,x=(i-(count+1)/2)*3.6,scale=scale*.78,i=i})
+  table.insert(self.rigs,{q=q,pod=pod,rig=rig,x=x,scale=scale*.78,i=i,cushion=cushion})
  end
  self.next.Visible=#self.roster>6;self.next.Text=tostring(self.page).."/"..math.ceil(#self.roster/6).." ›"
 end
@@ -53,8 +60,8 @@ function P.frame(self,reduced)
  local t=os.clock();if t-self.last<.045 then return end;self.last=t
  for _,a in ipairs(self.rigs)do
   local bob=reduced and 0 or math.sin(t*2+a.i)*.11
-  a.pod:PivotTo(CFrame.new(a.x,-.7+bob,0)*CFrame.Angles(0,0,reduced and 0 or math.sin(t*1.7+a.i)*.06))
-  Animal.pose(a.rig,{x=a.x,y=.6+bob,z=.13,scale=a.scale,col=a.i,row=0},t,0,reduced,#self.rigs,self.emotion[a.q.id] or (a.q.id==self.id and "wave" or "cheer"))
+  a.cushion.Position=Vector3.new(a.x,-1.30+bob,0);a.pod:PivotTo(CFrame.new(a.x,-.7+bob,0)*CFrame.Angles(0,0,reduced and 0 or math.sin(t*1.7+a.i)*.06))
+  Animal.pose(a.rig,{x=a.x,y=.6+bob,z=.13,scale=a.scale,col=a.i,row=0},t,0,reduced,#self.rigs,self.emotion[a.q.id] or (not reduced and math.floor(t*.45+a.i)%5==0 and "wave" or nil))
   if a.rig.tag.Parent then a.rig.tag.Enabled=false end
  end
 end
