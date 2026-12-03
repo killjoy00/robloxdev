@@ -1,8 +1,10 @@
 local R = {}
 R.points = {1, 3, 6, 10, 15, 21, 28}
 R.hazards = {0, .05, .10, .25, .40, .60, 1}
-R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab"}
-R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon"}
+R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus"}
+R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
+R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones"}
+R.pods={"classic","bubble","rocket","teacup"}
 R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!"}
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
 local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil;p.dives={} end
@@ -11,9 +13,10 @@ local function ranks(s)
  table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
  local rank=0;local total=nil;for i,p in ipairs(a) do if p.total~=total then rank=i;total=p.total end;p.rank=rank end
 end
-function R.identity(s,id,animal,suit)
+function R.identity(s,id,animal,suit,accessory,pod)
  local p=s.players[id];if not p or (s.phase~="lobby" and s.phase~="finished") or not table.find(R.animals,animal) or not table.find(R.suits,suit) then return false end
- p.animal=animal;p.suit=suit;s.revision+=1;return true
+ if accessory~=nil and not table.find(R.accessories,accessory) or pod~=nil and not table.find(R.pods,pod) then return false end
+ p.animal=animal;p.suit=suit;p.accessory=accessory or "none";p.pod=pod or "classic";s.revision+=1;return true
 end
 function R.react(s,id,code,now)
  if not s.players[id] or type(code)~="string" or not R.reactions[code] or now-(s.lastReaction[id] or -math.huge)<1.6 then return false end

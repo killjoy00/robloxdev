@@ -3,11 +3,12 @@ local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
+local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local Workspace=game:GetService("Workspace")
 local S={}
 local C=Color3.fromRGB
-local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB"}
-local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123)}
+local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS"}
+local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225)}
 local function rounded(x,r)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
 local function label(parent,txt,pos,size,font)
  local n=Instance.new("TextLabel");n.BackgroundTransparency=1;n.Position=pos;n.Size=size;n.TextColor3=C(236,247,234);n.Text=txt;n.TextSize=font or 13;n.Font=Enum.Font.GothamBold;n.TextWrapped=true;n.Parent=parent;return n
@@ -23,12 +24,12 @@ local function animalPortrait(parent,q)
  local kind,color=Layout.kind(q.id,q.animal,q.suit)
  local view=Instance.new("ViewportFrame");view.Size=UDim2.fromScale(1,.67);view.BackgroundColor3=colors[color];view.BackgroundTransparency=.2;view.Ambient=C(222,235,228);view.LightColor=C(255,244,214);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=parent;rounded(view,9)
  local world=Instance.new("WorldModel");world.Parent=view
- local rig=Animal.create(world,q.id,q.name,kind,color,false);rig.tag:Destroy()
- local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2.8,7.8),Vector3.new(0,2,0));camera.FieldOfView=42;camera.Parent=view;view.CurrentCamera=camera
+ local rig=Animal.create(world,q.id,q.name,kind,color,false,q.accessory);rig.tag:Destroy()
+ local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2.9,9.1),Vector3.new(0,2.05,0));camera.FieldOfView=42;camera.Parent=view;view.CurrentCamera=camera
  return view
 end
 function S.new(gui,command,id)
- local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,nextReaction=0}
+ local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,accessory=1,pod=1,nextReaction=0}
  local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
  self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
@@ -49,11 +50,27 @@ function S.new(gui,command,id)
  for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*37),UDim2.new(.25,-4,0,32),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
  self.feed=label(chat,"Say something to the crew!",UDim2.new(0,4,0,78),UDim2.new(1,-8,1,-80),12);self.feed.TextYAlignment=Enum.TextYAlignment.Top
  local scores=page("scores");local scroll=Instance.new("ScrollingFrame");scroll.Size=UDim2.fromScale(1,1);scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.Parent=scores;local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,3);list.Parent=scroll;self.scoreScroll=scroll
- local look=page("look");local preview=Instance.new("Frame");preview.Position=UDim2.fromScale(.02,.04);preview.Size=UDim2.fromScale(.31,.88);preview.BackgroundTransparency=1;preview.Parent=look;self.lookAnimal=label(look,"Otter",UDim2.fromScale(.51,0),UDim2.fromScale(.30,.25),14);self.lookSuit=label(look,"Sunshine",UDim2.fromScale(.51,.29),UDim2.fromScale(.30,.25),13)
- local function refresh()self.lookAnimal.Text=icons[Rules.animals[self.animal]];self.lookSuit.Text=string.upper(Rules.suits[self.suit]);self.lookSuit.BackgroundTransparency=0;self.lookSuit.BackgroundColor3=colors[self.suit];self.lookSuit.TextColor3=C(31,57,74);preview:ClearAllChildren();local v=animalPortrait(preview,{id="preview",name="",animal=Rules.animals[self.animal],suit=Rules.suits[self.suit]});v.Size=UDim2.fromScale(1,1)end;self.refresh=refresh
- btn(look,"‹",UDim2.fromScale(.35,0),UDim2.fromScale(.14,.25),function()self.animal=(self.animal-2)%8+1;refresh()end);btn(look,"›",UDim2.fromScale(.83,0),UDim2.fromScale(.14,.25),function()self.animal=self.animal%8+1;refresh()end)
- btn(look,"‹",UDim2.fromScale(.35,.29),UDim2.fromScale(.14,.25),function()self.suit=(self.suit-2)%8+1;refresh()end);btn(look,"›",UDim2.fromScale(.83,.29),UDim2.fromScale(.14,.25),function()self.suit=self.suit%8+1;refresh()end)
- btn(look,"Wear this look",UDim2.fromScale(.35,.62),UDim2.fromScale(.62,.27),function()send(command,"identity",Rules.animals[self.animal],Rules.suits[self.suit]);panel.Visible=false end);refresh()
+ local look=page("look")
+ local preview=Instance.new("Frame");preview.Position=UDim2.fromScale(.02,.03);preview.Size=UDim2.fromScale(.39,.76);preview.BackgroundTransparency=1;preview.Parent=look
+ local category=1;local options={{key="animal",title="Animal",values=Rules.animals},{key="suit",title="Suit",values=Rules.suits},{key="accessory",title="Gear",values=Rules.accessories},{key="pod",title="Pod",values=Rules.pods}}
+ local tabButtons={};local choice=label(look,"",UDim2.fromScale(.57,.29),UDim2.fromScale(.28,.23),14)
+ local summary=label(look,"",UDim2.fromScale(.44,.54),UDim2.fromScale(.54,.22),11)
+ local function refresh()
+  local opt=options[category];choice.Text=string.upper(opt.values[self[opt.key]]);choice.BackgroundTransparency=0;choice.BackgroundColor3=category==2 and colors[self.suit] or C(222,235,218);choice.TextColor3=C(38,68,83);rounded(choice,8)
+  summary.Text=icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod]
+  for i,b in ipairs(tabButtons) do b.BackgroundColor3=i==category and C(172,143,78) or C(61,119,132)end
+  preview:ClearAllChildren()
+  local q={id="preview",name="",animal=Rules.animals[self.animal],suit=Rules.suits[self.suit],accessory=Rules.accessories[self.accessory],pod=Rules.pods[self.pod]}
+  if category==4 then
+   local v=Instance.new("ViewportFrame");v.Size=UDim2.fromScale(1,1);v.BackgroundColor3=C(162,208,203);v.Ambient=C(222,235,228);v.LightColor=C(255,244,214);v.LightDirection=Vector3.new(-1,-1,-1);v.Parent=preview;rounded(v,9)
+   local world=Instance.new("WorldModel");world.Parent=v;PodArt.create(world,q);local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(2,1,8),Vector3.zero);camera.FieldOfView=40;camera.Parent=v;v.CurrentCamera=camera
+  else local v=animalPortrait(preview,q);v.Size=UDim2.fromScale(1,1)end
+ end;self.refresh=refresh
+ for i,opt in ipairs(options) do tabButtons[i]=btn(look,opt.title,UDim2.fromScale(.43+(i-1)*.14,.02),UDim2.fromScale(.135,.2),function()category=i;refresh()end)end
+ local function move(delta)local o=options[category];self[o.key]=(self[o.key]-1+delta)%#o.values+1;refresh()end
+ btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end)
+ btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do self[o.key]=math.random(#o.values)end;refresh()end)
+ btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()send(command,"identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod]);panel.Visible=false end);refresh()
  local help=page("help");label(help,"Six dives. Stay to risk the next depth. Escape to bank points. Your real choice stays secret and can change before time runs out. No choice = escape. An implosion gives all aboard zero, even the last diver. Highest total wins. Escaped? Cheer or bluff in Chatter!",UDim2.fromScale(0,0),UDim2.fromScale(1,1),14)
  return setmetatable(self,{__index=S})
 end
@@ -62,7 +79,7 @@ function S:update(s)
  for _,q in ipairs(s.players) do nameBy[q.id]=q.name;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q) end end
  local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=lobby
  if not lobby and self.page=="look" then self.panel.Visible=false end
- if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.refresh()end end
+ if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit)..":"..tostring(p.accessory)..":"..tostring(p.pod);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.accessory=table.find(Rules.accessories,p.accessory) or 1;self.pod=table.find(Rules.pods,p.pod) or 1;self.refresh()end end
  local ranks=sorted(s);local out=s.soloOutcome;local final=s.phase=="finished"
  local msg=""
  if s.phase=="dive" and #aboard==1 then msg=aboard[1].name.." • LAST ABOARD • "..s.points.." pts to bank"

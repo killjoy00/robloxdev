@@ -14,8 +14,8 @@ for _,n in ipairs({1,3,8,12,32,60,100}) do
  if n==12 then assert(counts[0]==4 and counts[1]==4 and counts[2]==4)end
 end
 local kinds={}
-for i=1,100 do local k,c=L.kind("p"..i);kinds[k]=true;assert(c>=1 and c<=8)end
+for i=1,100 do local k,c=L.kind("p"..i);kinds[k]=true;assert(c>=1 and c<=#L.suits)end
 local count=0;for _ in pairs(kinds) do count+=1 end
-assert(count==8)
+assert(count==#L.species)
 assert(#L.roster({phase="lobby",players={{id="a",status="ready"},{id="b",status="spectator"}}})==1)
 print("Animal crew layout: exactly one seat per active player, 12-seat tiers, 100-player capacity, stable species.")

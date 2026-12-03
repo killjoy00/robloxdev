@@ -3,6 +3,7 @@ local Lighting=game:GetService("Lighting")
 local TweenService=game:GetService("TweenService")
 local RunService=game:GetService("RunService")
 local Workspace=game:GetService("Workspace")
+local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local F={}
 local C=Color3.fromRGB
 function F.new()
@@ -19,12 +20,17 @@ function F.new()
  self.grade=Lighting:WaitForChild("UnderPressureGrade")
  return self
 end
-local function launch(self,index)
- local pod=Instance.new("Part");pod.Name="EscapePodFX";pod.Shape=Enum.PartType.Ball;pod.Size=Vector3.new(2.2,3.8,2.2);pod.Anchored=true;pod.CanCollide=false;pod.CanTouch=false;pod.CanQuery=false;pod.Material=Enum.Material.Metal;pod.Color=C(246,186,81);pod.CFrame=CFrame.new(-22+(index-1)%5*11,4,-30-(index%3)*2);pod.Parent=self.root
- local glow=Instance.new("PointLight");glow.Color=C(255,217,118);glow.Range=9;glow.Brightness=2;glow.Parent=pod
- local trail=Instance.new("ParticleEmitter");trail.Rate=42;trail.Lifetime=NumberRange.new(.2,.45);trail.Speed=NumberRange.new(1,3);trail.EmissionDirection=Enum.NormalId.Bottom;trail.Color=ColorSequence.new(C(176,245,255));trail.Size=NumberSequence.new(.22,0);trail.Parent=pod
- local tween=TweenService:Create(pod,TweenInfo.new(1.5,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=pod.Position+Vector3.new((index%2==0 and 1 or -1)*4,29,-3),Transparency=.25})
- tween.Completed:Connect(function()pod:Destroy()end);tween:Play();task.delay(2.2,function()if pod.Parent then pod:Destroy()end end)
+local function launch(self,index,q,count)
+ local pod=PodArt.create(self.root,q);local cols=math.min(count,12);local scale=count>32 and .62 or count>12 and .83 or 1.1
+ pod:ScaleTo(scale);local col=(index-1)%cols;local row=math.floor((index-1)/cols)
+ local origin=Vector3.new((col-(cols-1)/2)*(48/cols),3+row*.36,-30-row*1.3)
+ pod:PivotTo(CFrame.new(origin))
+ local root=pod.PrimaryPart;local glow=Instance.new("PointLight");glow.Color=C(176,235,229);glow.Range=6;glow.Brightness=.8;glow.Parent=root
+ local value=Instance.new("CFrameValue");value.Value=pod:GetPivot();value.Parent=pod
+ local conn=value:GetPropertyChangedSignal("Value"):Connect(function()if pod.Parent then pod:PivotTo(value.Value)end end)
+ local tween=TweenService:Create(value,TweenInfo.new(1.7,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Value=CFrame.new(origin+Vector3.new(index%2==0 and 2 or -2,29,-4))*CFrame.Angles(0,0,index%2==0 and -.13 or .13)})
+ tween.Completed:Connect(function()conn:Disconnect();pod:Destroy()end);tween:Play()
+ task.delay(2.1,function()if pod.Parent then conn:Disconnect();pod:Destroy()end end)
 end
 function F.setReduced(self,value)
  self.reduced=value
@@ -42,9 +48,10 @@ function F.update(self,s)
  local key=dive..":"..s.last.depth..":"..tostring(s.last.imploded)
  if self.eventKey==key then return end
  self.eventKey=key
- for i=1,math.min(#s.last.escaped,8) do
+ local byId={};for _,q in ipairs(s.players) do byId[q.id]=q end
+ for i,id in ipairs(s.last.escaped) do
   local lamp=self.indicators[i];if lamp then lamp.Color=C(255,170,65) end
-  if not self.reduced then task.delay((i-1)*.06,function()if self.diveKey==dive then launch(self,i) end end) end
+  local q=byId[id];if q and not self.reduced then task.delay((i-1)*.018,function()if self.diveKey==dive then launch(self,i,q,#s.last.escaped) end end) end
  end
  if s.last.imploded then
   self.failureAt=os.clock()

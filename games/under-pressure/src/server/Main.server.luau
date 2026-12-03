@@ -31,7 +31,7 @@ local function add(p)
   local data,ok=Profiles.load(id)
   if not profiles[id] then profiles[id]=data;saveStatus[id]=ok end
   local q=s.players[id];local look=data.identity
-  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit) then publish()
+  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit,look.accessory,look.pod) then publish()
   elseif p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
  end)end
 end
@@ -58,14 +58,14 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if action=="practice" and s.host==id and s.phase=="lobby" then
-  s.autoStartAt=nil;for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local p=s.players["bot-"..i];p.personality=Rules.bots[i][2];p.animal=Rules.animals[i];p.suit=Rules.suits[i] end end
+  s.autoStartAt=nil;for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local p=s.players["bot-"..i];p.personality=Rules.bots[i][2];p.animal=Rules.animals[i];p.suit=Rules.suits[i];p.accessory=Rules.accessories[i%#Rules.accessories+1];p.pod=Rules.pods[(i-1)%#Rules.pods+1] end end
   publish();return true
  elseif action=="start" then
   if Rules.start(s,id,t) then publish();return true end
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then publish();return true end
- elseif action=="identity" then if Rules.identity(s,id,a,b) then
-  identityChanged[id]=true;local look={animal=a,suit=b};local stamp=DateTime.now().UnixTimestampMillis
+ elseif action=="identity" then if Rules.identity(s,id,a,b,c,d) then
+  identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod};local stamp=DateTime.now().UnixTimestampMillis
   profiles[id]=Profiles.apply(profiles[id] or {records={}},nil,look,stamp);publish()
   task.spawn(function()local saved,ok=Profiles.save(id,nil,look,stamp);if ok then profiles[id]=saved end;saveStatus[id]=ok;if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end end)
   return true end end

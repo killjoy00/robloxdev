@@ -112,9 +112,9 @@ function F.update(self,s)
  local rowData={}
  for _,seat in ipairs(seats) do
   local p=seat.player;active[p.id]=true
-  local kind,color=Layout.kind(p.id,p.animal,p.suit);local appearance=kind..":"..color
+  local kind,color=Layout.kind(p.id,p.animal,p.suit);local appearance=kind..":"..color..":"..tostring(p.accessory)
   if self.crew[p.id] and self.crew[p.id].appearance~=appearance then self.crew[p.id].model:Destroy();self.crew[p.id]=nil end
-  if not self.crew[p.id] then self.crew[p.id]=Animal.create(self.root,p.id,p.name,kind,color,p.id==id);self.crew[p.id].appearance=appearance end
+  if not self.crew[p.id] then self.crew[p.id]=Animal.create(self.root,p.id,p.name,kind,color,p.id==id,p.accessory);self.crew[p.id].appearance=appearance end
   local rig=self.crew[p.id]
   if rig.scale~=seat.scale then rig.model:ScaleTo(seat.scale);rig.scale=seat.scale end
   Animal.pose(rig,seat,0,self.stress,true,#seats)

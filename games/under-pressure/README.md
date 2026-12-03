@@ -18,3 +18,6 @@ Choose animal and suit before each match; identity remains associated with the R
 ## Expedition progression
 
 Each resolved dive is recorded in the match's personal scorecard. The Rescue drawer lets escaped players watch an individual diver; the final diver always takes priority. Animal reactions and six round-specific scenery sets are cosmetic and independent of failure. The animal picker has a live 3D preview. Roblox profile persistence is implemented through the server-owned UnderPressureProfiles_v1 DataStore, with a session fallback; save/load operation in a published experience has not yet been verified. Career milestones and history never affect score or odds.
+
+## Cosmetic locker
+Twelve species, twelve suits, eight headgear choices and four pod designs are available immediately. The locker previews the actual selected character and pod, and the server validates all four selections. Saved profiles retain the complete look, including old profiles with default gear and pod. Escape cinematics instantiate each resolved diver's selected pod and suit; cosmetics never influence gameplay.
