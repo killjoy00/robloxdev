@@ -91,7 +91,7 @@ function F.new(interior)
  end
  self.needle=interior:FindFirstChild("PressureNeedle",true)
  self.sea=interior:FindFirstChild("Distant sea",true)
- return self
+ return setmetatable(self,{__index=F})
 end
 function F.update(self,s)
  local depth=s.depth or 100

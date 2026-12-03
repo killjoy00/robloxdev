@@ -55,7 +55,7 @@ function S.new(gui,command,id)
  btn(look,"‹",UDim2.fromScale(.35,.29),UDim2.fromScale(.14,.25),function()self.suit=(self.suit-2)%8+1;refresh()end);btn(look,"›",UDim2.fromScale(.83,.29),UDim2.fromScale(.14,.25),function()self.suit=self.suit%8+1;refresh()end)
  btn(look,"Wear this look",UDim2.fromScale(.35,.62),UDim2.fromScale(.62,.27),function()send(command,"identity",Rules.animals[self.animal],Rules.suits[self.suit]);panel.Visible=false end);refresh()
  local help=page("help");label(help,"Six dives. Stay to risk the next depth. Escape to bank points. Your real choice stays secret and can change before time runs out. No choice = escape. An implosion gives all aboard zero, even the last diver. Highest total wins. Escaped? Cheer or bluff in Chatter!",UDim2.fromScale(0,0),UDim2.fromScale(1,1),14)
- return self
+ return setmetatable(self,{__index=S})
 end
 function S:update(s)
  local p=nil;local nameBy={};local aboard={}

@@ -7,6 +7,7 @@ local F={}
 local C=Color3.fromRGB
 function F.new()
  local root=Workspace:WaitForChild("UnderPressureInterior")
+ while not root:GetAttribute("ArtReady") do root:GetAttributeChangedSignal("ArtReady"):Wait() end
  local self={root=root,beacons={},leaks={},bubbles={},indicators={},stress=0,eventKey="",diveKey="",failureAt=-100,reduced=false}
  for _,d in ipairs(root:GetDescendants()) do
   if d.Name=="AlarmBeacon" and d:IsA("BasePart") then table.insert(self.beacons,d)

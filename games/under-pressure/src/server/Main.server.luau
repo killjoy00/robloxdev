@@ -31,8 +31,8 @@ local function add(p)
   local data,ok=Profiles.load(id)
   if not profiles[id] then profiles[id]=data;saveStatus[id]=ok end
   local q=s.players[id];local look=data.identity
-  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") then Rules.identity(s,id,look.animal,look.suit) end
-  if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
+  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit) then publish()
+  elseif p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
  end)end
 end
 Players.PlayerAdded:Connect(add)
