@@ -24,12 +24,12 @@
       "id": "orb-rush",
       "name": "Orb Rush",
       "save_namespace": "OrbRushProfiles_v1",
-      "place_id": null,
-      "auto_publish": false,
+      "place_id": "130425295935465",
+      "auto_publish": true,
       "tests": [
         "tests/rules.luau"
       ],
-      "universe_id": null,
+      "universe_id": "10780662936",
       "publish_mode": "assets"
     }
   ]

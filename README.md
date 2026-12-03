@@ -7,7 +7,7 @@ One repository for multiple independently developed Roblox experiences. Each gam
 | Game | Project | Experience |
 |---|---|---|
 | Star/Run | [games/star-run](games/star-run) | [Private playtest](https://www.roblox.com/games/94083437446941) |
-| Orb Rush | [games/orb-rush](games/orb-rush) | Build-only; separate experience not yet registered |
+| Orb Rush | [games/orb-rush](games/orb-rush) | [Roblox playtest](https://www.roblox.com/games/130425295935465) |
 
 ## Layout
 
