@@ -136,7 +136,7 @@ for tierIndex,tier in ipairs({"easy","medium","hard"}) do
                 answers=numeric(total-k);explanation=total.." minus "..k.." equals "..(total-k).."."
             else
                 prompt="If every blue square is worth 2 points, how many points are shown?"
-                answers=numeric(k*2);explanation=k.." shaded squares × 2 = "..k*2.." points."
+                answers=numeric(k*2);explanation=k.." shaded squares × 2 = "..(k*2).." points."
             end
         else
             if mode==0 then
