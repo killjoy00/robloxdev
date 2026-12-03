@@ -58,6 +58,9 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
           unzip -q /tmp/luau.zip -d /tmp/luau
           echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Prepare pinned visual trivia content
+        if: matrix.game == 'ez-trivia'
+        run: bash games/ez-trivia/tools/prepare_flags.sh
       - name: Compile scripts and run game tests
         working-directory: ${{ matrix.directory }}
         env:

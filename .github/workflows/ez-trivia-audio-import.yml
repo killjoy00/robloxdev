@@ -1,0 +1,28 @@
+name: EZ Trivia original audio import
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/audio/import-v1.json
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-audio-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate and upload original game-show cues
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/audio/import.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-audio-import
+          path: trivia-audio-result/*.json
+          if-no-files-found: ignore
