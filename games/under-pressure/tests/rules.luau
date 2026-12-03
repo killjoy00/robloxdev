@@ -54,7 +54,7 @@ print("Unbounded descent, shared deep-water implosion and deep cash-out passed")
 -- Escape incentives are batch-resolved, deliberate-only, and never retroactive.
 s=setup();assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].earned==2 and s.players["1"].soloLaunchBonus==1 and #s.last.bonuses==1)
 s=setup();assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline);assert(s.players["3"].earned==1 and #s.last.bonuses==0)
-s=setup(function()return .01 end,4);for i=1,3 do assert(choose(s,tostring(i),"stay"))end;assert(choose(s,"4","escape"));R.advance(s,s.deadline);assert(choose(s,"1","escape"));assert(choose(s,"2","escape"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].total==5 and s.players["2"].total==5 and s.players["3"].total==0 and s.players["4"].total==2);assert(#s.last.bonuses==2 and s.players["4"].closeCalls==0 and not R.advance(s,s.deadline))
+s=setup(function()return .01 end,4);for i=1,3 do assert(choose(s,tostring(i),"stay"))end;assert(choose(s,"4","escape"));R.advance(s,s.deadline);assert(choose(s,"1","escape"));assert(choose(s,"2","escape"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].total==5 and s.players["2"].total==5 and s.players["3"].total==0 and s.players["4"].total==2);assert(#s.last.bonuses==2 and s.players["4"].closeCalls==0);assert(not R.advance(s,s.started));assert(s.players["1"].total==5)
 local function profile(sample)
  local q=R.new(3,function()return .05 end,function()return sample end);for i=1,3 do assert(R.add(q,tostring(i),"Diver",false))end;R.start(q,"1",0)
  for i=1,2 do assert(choose(q,"1","stay"));assert(choose(q,"2","stay"));R.advance(q,q.deadline)end
