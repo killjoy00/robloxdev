@@ -1,4 +1,5 @@
 local Players=game:GetService("Players")
+Players.CharacterAutoLoads=false
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Workspace=game:GetService("Workspace")
 local Rules=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))

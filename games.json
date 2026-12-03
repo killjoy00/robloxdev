@@ -35,7 +35,8 @@
       "place_id": null,
       "auto_publish": false,
       "tests": [
-        "tests/rules.luau"
+        "tests/rules.luau",
+        "tests/crew_layout.luau"
       ]
     }
   ]

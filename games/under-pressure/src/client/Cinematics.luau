@@ -2,6 +2,8 @@
 local Workspace=game:GetService("Workspace")
 local Players=game:GetService("Players")
 local TweenService=game:GetService("TweenService")
+local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
+local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local C=Color3.fromRGB
 local F={}
 local palette={C(244,181,82),C(70,205,186),C(229,107,104),C(163,144,225),C(107,184,237),C(198,219,103),C(228,137,193)}
@@ -47,25 +49,8 @@ local function jelly(root,i,size)
  end
  return m
 end
-local function diver(root,id,name,index)
- local m=model(root,"Diver "..id)
- local color=palette[(index-1)%#palette+1]
- local body=part(m,"Suit",Vector3.new(1.65,1.6,.95),CFrame.new(0,2,0),color,Enum.Material.SmoothPlastic,Enum.PartType.Ball);m.PrimaryPart=body
- orb(m,"Helmet",Vector3.new(0,3.25,0),Vector3.new(1.9,1.75,1.65),color)
- orb(m,"Visor",Vector3.new(0,3.25,.68),Vector3.new(1.42,1.2,.5),C(55,125,155),Enum.Material.Glass,.13)
- for _,x in ipairs({-.3,.3}) do
-  orb(m,"Eye",Vector3.new(x,3.37,.94),Vector3.new(.15,.19,.1),C(233,255,244),Enum.Material.Neon)
-  part(m,"Boot",Vector3.new(.63,.65,.93),CFrame.new(x*1.8,.65,.17),C(30,58,72),Enum.Material.SmoothPlastic)
-  segment(m,"Sleeve",Vector3.new(x*2.7,2.35,0),Vector3.new(x*3.6,1.45,.12),.46,color)
- end
- part(m,"Suit computer",Vector3.new(.76,.48,.12),CFrame.new(0,2.1,.49),C(20,53,65))
- part(m,"Computer screen",Vector3.new(.5,.19,.08),CFrame.new(0,2.16,.59),C(133,232,198),Enum.Material.Neon)
- local nameplate=Instance.new("BillboardGui");nameplate.Name="BotName";nameplate.Size=UDim2.fromOffset(100,23);nameplate.StudsOffset=Vector3.new(0,2.45,0);nameplate.AlwaysOnTop=false;nameplate.MaxDistance=52;nameplate.Adornee=body;nameplate.Parent=body
- local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundColor3=C(14,35,48);text.BackgroundTransparency=.2;text.Text=name;text.TextColor3=C(231,248,243);text.TextSize=12;text.Font=Enum.Font.GothamBold;text.Parent=nameplate;local round=Instance.new("UICorner");round.CornerRadius=UDim.new(0,6);round.Parent=text
- return m
-end
 function F.new(interior)
- local self={root=Instance.new("Folder"),scenery={},bots={},tags={},zone=0,lastFrame=0,reduced=false}
+ local self={root=Instance.new("Folder"),scenery={},crew={},seats={},benches={},zone=0,lastFrame=0,reduced=false,stress=0}
  self.root.Name="CinematicArt";self.root.Parent=interior
  -- Kelp grove and a school of fish; vegetation recedes as the dive deepens.
  for i=1,12 do
@@ -110,38 +95,31 @@ function F.update(self,s)
   if item.visible~=visible then item.visible=visible;for _,v in ipairs(item.parts) do v.p.Transparency=visible and v.alpha or 1 end end
  end
  if self.sea then local colors={C(17,103,134),C(15,68,108),C(16,42,79),C(9,24,51)};self.sea.Color=colors[self.zone] end
+ self.stress=math.clamp((depth-100)/600,0,1)
+ local roster=Layout.roster(s)
+ local seats=Layout.seats(roster);self.seats=seats
  local active={}
- local roster={}
- for _,p in ipairs(s.players) do if p.bot and (p.status=="aboard" or s.phase=="lobby" and p.status=="ready") then table.insert(roster,p)end end
- table.sort(roster,function(a,b)return a.id<b.id end)
- for i=1,math.min(8,#roster) do
-  local p=roster[i];active[p.id]=true
-  if not self.bots[p.id] then self.bots[p.id]={model=diver(self.root,p.id,p.name,i),index=i}end
-  self.bots[p.id].index=i
+ local id=tostring(Players.LocalPlayer.UserId)
+ local rowData={}
+ for _,seat in ipairs(seats) do
+  local p=seat.player;active[p.id]=true
+  if not self.crew[p.id] then local kind,color=Layout.kind(p.id);self.crew[p.id]=Animal.create(self.root,p.id,p.name,kind,color,p.id==id)end
+  local rig=self.crew[p.id]
+  if rig.scale~=seat.scale then rig.model:ScaleTo(seat.scale);rig.scale=seat.scale end
+  Animal.pose(rig,seat,0,self.stress,true,#seats)
+  if not rowData[seat.row] then rowData[seat.row]=seat end
  end
- for id,b in pairs(self.bots) do if not active[id] then b.model:Destroy();self.bots[id]=nil end end
- -- Crew badges reveal only resolved public status; actual Roblox avatars retain their controls.
- local statuses={};for _,p in ipairs(s.players) do if not p.bot then statuses[p.id]=p.status end end
- self.statuses=statuses
- self:refreshTags()
-end
-function F:refreshTags()
- local localPlayer=Players.LocalPlayer
- for _,p in ipairs(Players:GetPlayers()) do
-  local id=tostring(p.UserId);local head=p.Character and p.Character:FindFirstChild("Head")
-  local existing=self.tags[id]
-  if existing and (not existing.gui.Parent or existing.head~=head) then existing.gui:Destroy();self.tags[id]=nil;existing=nil end
-  local status=self.statuses and self.statuses[id]
-  if head and status and p~=localPlayer then
-   if not existing then
-    local g=Instance.new("BillboardGui");g.Name="CrewStatus";g.Size=UDim2.fromOffset(86,20);g.StudsOffset=Vector3.new(0,2.6,0);g.AlwaysOnTop=false;g.MaxDistance=48;g.Adornee=head;g.Parent=head
-    local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=.14;l.Font=Enum.Font.GothamBold;l.TextSize=11;l.TextColor3=C(240,251,249);l.Parent=g;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,5);c.Parent=l
-    existing={gui=g,head=head,label=l};self.tags[id]=existing
-   end
-   existing.label.Text=status=="aboard" and "ABOARD" or status=="escaped" and "SAFE" or status=="lost" and "LOST" or "CREW"
-   existing.label.BackgroundColor3=status=="escaped" and C(32,112,92) or status=="lost" and C(114,55,54) or C(28,70,91)
-  end
+ for key,rig in pairs(self.crew) do if not active[key] then rig.model:Destroy();self.crew[key]=nil end end
+ for _,bench in pairs(self.benches) do bench:Destroy() end;self.benches={}
+ -- Lightweight tiered benches, each row derived from the actual seated roster.
+ for row,seat in pairs(rowData) do
+  local bench=model(self.root,"Crew bench "..row)
+  local y=seat.y-.12;local z=seat.z
+  part(bench,"Seat cushion",Vector3.new(55,.48,2.5),CFrame.new(0,y,z),C(106,175,185),Enum.Material.SmoothPlastic)
+  part(bench,"Backrest",Vector3.new(55,.9,.46),CFrame.new(0,y+.48,z-.99),C(74,145,160),Enum.Material.SmoothPlastic)
+  table.insert(self.benches,bench)
  end
+ self.root:SetAttribute("RenderedCrewCount",#seats)
 end
 function F.frame(self,reduced,depth)
  local t=os.clock()
@@ -157,14 +135,12 @@ function F.frame(self,reduced,depth)
   elseif o.kind=="mote" then p+=Vector3.new(math.sin(clock+o.index)*.65,math.sin(clock*.6+o.index)*.8,0) end
   o.m:PivotTo(CFrame.new(p)*(o.kind=="kelp" and CFrame.Angles(0,0,math.sin(clock*.75+o.index)*.07) or CFrame.new()))
  end end
- for _,b in pairs(self.bots) do
-  local i=b.index;local x=(i-4.5)*3.25;local z=-8+math.sin(i*1.9)*1.7
-  b.model:PivotTo(CFrame.new(x,2+math.sin(clock*2+i)*.1,z)*CFrame.Angles(0,math.sin(clock*.7+i)*.09,0))
+ for _,seat in ipairs(self.seats) do
+  local rig=self.crew[seat.player.id];if rig then Animal.pose(rig,seat,clock,self.stress,reduced,#self.seats) end
  end
  if self.needle then
   local center=self.needle:GetAttribute("DialCenter")
   if center then local a=math.rad(210-math.clamp((depth-100)/700,0,1)*240);local dir=Vector3.new(math.cos(a),math.sin(a),0);self.needle.CFrame=CFrame.lookAt(center+dir*.825,center+dir*1.65)*CFrame.Angles(0,math.pi/2,0) end
  end
- if not self.tagAt or t-self.tagAt>.6 then self.tagAt=t;self:refreshTags() end
 end
 return F

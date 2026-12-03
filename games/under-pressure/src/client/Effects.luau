@@ -65,8 +65,8 @@ function F.frame(self)
  local pulse=self.reduced and .65 or .65+.35*math.sin(t*4)
  local alarm=math.max(stress>.4 and (stress-.35)*pulse or 0,failure*.8)
  for _,b in ipairs(self.beacons) do b.Transparency=1-math.clamp(alarm*1.5,0,.94);local l=b:FindFirstChildOfClass("PointLight");if l then l.Brightness=alarm*3 end end
- self.grade.TintColor=C(222,248,255):Lerp(C(255,165,143),math.max(stress*.46,failure*.5))
- self.grade.Contrast=.08+stress*.12
+ self.grade.TintColor=C(240,251,240):Lerp(C(255,191,173),math.max(stress*.30,failure*.35))
+ self.grade.Contrast=.02+stress*.08
  self.grade.Brightness=-stress*.08+failure*.08
  if not self.reduced then
   for _,bubble in ipairs(self.bubbles) do local pos=bubble.Position;local y=6+((bubble:GetAttribute("BaseY")+t*2.3+bubble:GetAttribute("Seed")*.2)%10);bubble.Position=Vector3.new(pos.X,y,pos.Z) end

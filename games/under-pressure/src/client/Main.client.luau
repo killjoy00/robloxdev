@@ -16,7 +16,7 @@ local gradient=Instance.new("UIGradient");gradient.Color=ColorSequence.new(Color
 local function label(name,pos,size,textSize)
  local x=Instance.new("TextLabel");x.Name=name;x.Position=pos;x.Size=size;x.BackgroundTransparency=1;x.TextColor3=Color3.fromRGB(237,248,255);x.Font=Enum.Font.GothamBold;x.TextSize=textSize;x.TextWrapped=true;x.Parent=panel;return x
 end
-local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="UNDER PRESSURE  /  DIVE CONTROL";title.TextColor3=Color3.fromRGB(247,203,112)
+local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="under pressure.";title.TextColor3=Color3.fromRGB(233,248,229)
 local depth=label("Depth",UDim2.fromScale(0,.13),UDim2.fromScale(1,.17),30)
 local info=label("Info",UDim2.fromScale(0,.31),UDim2.fromScale(1,.15),17)
 local status=label("Status",UDim2.fromScale(0,.46),UDim2.fromScale(1,.16),16)
@@ -29,8 +29,8 @@ local barCorner=Instance.new("UICorner");barCorner.CornerRadius=UDim.new(1,0);ba
 local function button(text,x,color)
  local b=Instance.new("TextButton");b.Text=text;b.Position=UDim2.fromScale(x,.72);b.Size=UDim2.fromScale(.44,.22);b.BackgroundColor3=color;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextScaled=true;b.AutoButtonColor=true;b.Parent=panel;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,12);c.Parent=b;local stroke=Instance.new("UIStroke");stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(186,225,225);stroke.Transparency=.4;stroke.Thickness=1.5;stroke.Parent=b;local g=Instance.new("UIGradient");g.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(165,185,195));g.Rotation=90;g.Parent=b;local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=23;limit.MinTextSize=11;limit.Parent=b;return b
 end
-local stay=button("STAY",.05,Color3.fromRGB(23,108,138))
-local escape=button("ESCAPE",.51,Color3.fromRGB(199,99,37))
+local escape=button("ESCAPE",.05,Color3.fromRGB(97,189,151))
+local stay=button("STAY",.51,Color3.fromRGB(227,132,139))
 local Effects=require(script.Parent:WaitForChild("Effects"))
 local fx=Effects.new()
 local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
@@ -44,9 +44,6 @@ reduced.Activated:Connect(function()Effects.setReduced(fx,not fx.reduced);reduce
 local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.fromScale(.5,.14);banner.Size=UDim2.new(.9,0,0,52);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,224,148);banner.TextStrokeTransparency=.35;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=34;bc.Parent=banner
 local bannerKey=""
 local zone=Instance.new("TextLabel");zone.Name="OceanZone";zone.Position=UDim2.fromOffset(12,12);zone.Size=UDim2.fromOffset(165,32);zone.BackgroundColor3=Color3.fromRGB(12,37,53);zone.BackgroundTransparency=.1;zone.TextColor3=Color3.fromRGB(155,235,220);zone.Font=Enum.Font.GothamBold;zone.TextSize=11;zone.Text="SUNLIT WATERS";zone.Parent=gui;local zc=Instance.new("UICorner");zc.CornerRadius=UDim.new(0,8);zc.Parent=zone
-local view=Instance.new("TextButton");view.Name="CinematicView";view.AnchorPoint=Vector2.new(1,0);view.Position=UDim2.new(1,-12,0,52);view.Size=UDim2.fromOffset(112,32);view.BackgroundColor3=Color3.fromRGB(18,48,64);view.TextColor3=Color3.fromRGB(220,246,247);view.Font=Enum.Font.GothamBold;view.TextSize=12;view.Text="Cabin view";view.Parent=gui;local vc=Instance.new("UICorner");vc.Parent=view
-local cinematicView=false
-view.Activated:Connect(function()cinematicView=not cinematicView;view.Text=cinematicView and "Avatar view" or "Cabin view";local camera=Workspace.CurrentCamera;if camera then camera.CameraType=cinematicView and Enum.CameraType.Scriptable or Enum.CameraType.Custom;if not cinematicView and player.Character then camera.CameraSubject=player.Character:FindFirstChildOfClass("Humanoid") end end end)
 local summary=label("RoundResult",UDim2.fromScale(.05,.72),UDim2.fromScale(.9,.2),19);summary.TextColor3=Color3.fromRGB(255,213,130);summary.Visible=false
 local id=tostring(player.UserId)
 local function me()
@@ -121,14 +118,14 @@ RunService.RenderStepped:Connect(function()
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
  cinematic:frame(fx.reduced,liveDepth)
- if cinematicView then local camera=Workspace.CurrentCamera;if camera then local t=fx.reduced and 0 or os.clock();camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(Vector3.new(0,10,18)+Vector3.new(math.sin(t*.45)*.8,math.sin(t*.6)*.16,0),Vector3.new(0,8,-17));camera.FieldOfView=74 end end
+ local camera=Workspace.CurrentCamera;if camera then local t=fx.reduced and 0 or os.clock();camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(Vector3.new(0,15.5,43)+Vector3.new(math.sin(t*.35)*.22,math.sin(t*.6)*.07,0),Vector3.new(0,9,-12));camera.Focus=CFrame.new(0,9,-12);camera.FieldOfView=70 end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"
  bar.Size=UDim2.fromScale(fraction,1)
  bar.BackgroundColor3=remain<1.7 and s.phase=="dive" and Color3.fromRGB(250,117,79) or Color3.fromRGB(255,190,75)
  if s.phase=="dive" then local allowed=active()==true;stay.Active=allowed;escape.Active=allowed else stay.Active=true;escape.Active=true end
  if s.phase=="dive" then
-  stay.BackgroundColor3=selected=="stay" and Color3.fromRGB(52,180,200) or Color3.fromRGB(23,108,138)
-  escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(255,168,65) or Color3.fromRGB(199,99,37)
+  stay.BackgroundColor3=selected=="stay" and Color3.fromRGB(249,180,175) or Color3.fromRGB(227,132,139)
+  escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
   panel.BackgroundColor3=Color3.fromRGB(32+math.floor(s.depth/25),45,57)
   panelStroke.Color=s.depth>=500 and Color3.fromRGB(234,130,75) or Color3.fromRGB(74,131,149)
  end

@@ -7,3 +7,7 @@ Prototype: 3–100 crew rules, secret simultaneous Stay/Escape decisions, 6.5-se
 Run the workspace's existing Luau compiler and Rojo build pipeline. In Studio, start a local server or use the host's Add 7 Bots button and Start. Public matchmaking across separate servers, spectator reactions, authored character cosmetics, audio, and published experience setup are future work. DataStore namespace reserved for later cosmetics; this version does not persist profiles.
 
 Publication requires a separate Roblox experience, a scoped Open Cloud key and the UNDER_PRESSURE_ROBLOX_UNIVERSE_ID / UNDER_PRESSURE_ROBLOX_PLACE_ID variables. Never point these at Star/Run or Orb Rush.
+
+## Approved animal cabin
+
+The standalone-style seated cabin is the primary Roblox view. Default Roblox avatars do not spawn in this edition: each actual active player or actual practice bot is represented by one original animal rig (otter, axolotl, cat, frog, penguin, rabbit, pufferfish, crab). The seating grid adapts to all active IDs (including 100), and resolved escapes remove the corresponding character. No generic crowd or duplicate human avatars. A 12-player room has three rows of four. The camera is deliberately fixed on the seated stage; character movement is cosmetic, not a gameplay mechanic. Species and seat layout are deterministic and separately tested. Matte pastel styling and the plain wordmark replace the industrial art. Real-device and Studio playtesting remains necessary.
