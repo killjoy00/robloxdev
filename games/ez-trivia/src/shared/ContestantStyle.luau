@@ -8,11 +8,13 @@ Style.Palettes={
     {name="Glacier",base={31,48,77},accent={166,221,255}},
     {name="Orchid",base={49,32,75},accent={228,177,255}},
 }
-function Style.palette(id)
-    return Style.Palettes[math.abs(id)%#Style.Palettes+1]
+local outfits={neon={name="Neon League",base={15,32,48},accent={58,255,202}},royal={name="Royal League",base={43,28,83},accent={237,179,255}},gold={name="Golden Legend",base={73,51,21},accent={255,220,109}}}
+function Style.palette(id,outfit)
+    return outfits[outfit] or Style.Palettes[math.abs(id)%#Style.Palettes+1]
 end
 function Style.badge(kind,score,earned)
     if kind=="champion" then return "SHOWDOWN CHAMPION","gold" end
+    if kind=="tieCorrect" then return "TIEBREAKER CORRECT","green" end
     if kind=="correct" then
         return "+"..tostring(earned or 0).." PTS  /  "..tostring(score and score.streak or 0).." STREAK","green"
     end

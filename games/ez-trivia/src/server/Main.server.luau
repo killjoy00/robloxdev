@@ -1,26 +1,27 @@
-local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local WS = game:GetService("Workspace")
-local Http = game:GetService("HttpService")
-local DataStores = game:GetService("DataStoreService")
-local R = require(RS.Shared.Rules)
-local Contestants = require(script.Parent.Contestants)
-local Stage = require(script.Parent.Stage)
-local Physics = game:GetService("PhysicsService")
-
-local catalog = {}
-for _, module in ipairs(script.Parent.Questions:GetChildren()) do
-    if module:IsA("ModuleScript") then table.insert(catalog,require(module)) end
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local WS=game:GetService("Workspace")
+local Http=game:GetService("HttpService")
+local DataStores=game:GetService("DataStoreService")
+local Physics=game:GetService("PhysicsService")
+local R=require(RS.Shared.Rules)
+local Career=require(RS.Shared.Career)
+local Season=require(RS.Shared.Season)
+local Contestants=require(script.Parent.Contestants)
+local Stage=require(script.Parent.Stage)
+local Bots=require(script.Parent.Bots)
+local FlagPixels=require(script.Parent.FlagPixels)
+local catalog={}
+for _,m in ipairs(script.Parent.Questions:GetChildren()) do
+    if m:IsA("ModuleScript") then table.insert(catalog,require(m)) end
 end
 table.sort(catalog,function(a,b) return a.name<b.name end)
-assert(#catalog==17,"question import incomplete")
-
-local rng = Random.new()
-local store = DataStores:GetDataStore("EZTriviaProfiles_v1")
-local pending = 0
-local closing = false
+assert(#catalog==18,"question import incomplete")
+local rng=Random.new()
+local store=DataStores:GetDataStore("EZTriviaProfiles_v1")
+local pending=0
+local closing=false
 local stage=Stage.new()
--- Players should never be able to body-block a narrow runway.
 pcall(function() Physics:RegisterCollisionGroup("TriviaContestants") end)
 Physics:CollisionGroupSetCollidable("TriviaContestants","TriviaContestants",false)
 local function noBodyBlock(char)
@@ -28,66 +29,74 @@ local function noBodyBlock(char)
     for _,p in ipairs(char:GetDescendants()) do set(p) end
     char.DescendantAdded:Connect(set)
 end
-local snapshot=Instance.new("StringValue")
-snapshot.Name="EZTriviaState";snapshot.Value="{}";snapshot.Parent=RS
-local scores={}
-local roster={}
-local participants={}
-local competing={}
-local lastAnswers={}
-local lastEarned={}
+local snapshot=Instance.new("StringValue");snapshot.Name="EZTriviaState";snapshot.Value="{}";snapshot.Parent=RS
+local action=Instance.new("RemoteEvent");action.Name="EZTriviaAction";action.Parent=RS
+local scores,participants,competing,botIds,flagCorrect={},{},{},{},{}
+local lastAnswers,lastEarned,predictions,predictionStats,predictionResults={},{},{},{},{}
 local matchId=""
-local function currentTime() return WS:GetServerTimeNow() end
+local roundIndex=0
+local matchNumber=0
+local currentPhase="waiting"
+local currentDeadline=0
+local event=Season.Events[1]
+local solo=false
+local profileBusy,rate={},{}
 
+local function currentTime() return WS:GetServerTimeNow() end
 local function standings()
     local rows={}
     for _,p in ipairs(Players:GetPlayers()) do
-        local s=scores[p.UserId] or R.newScore()
-        table.insert(rows,{id=p.UserId,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,active=participants[p.UserId]==p,competing=competing[p.UserId]==p})
+        local id=p.UserId
+        local active=participants[id]==p
+        local s=active and scores[id] or R.newScore()
+        local ps=predictionStats[p] or {correct=0,total=0}
+        table.insert(rows,{id=id,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,active=active,competing=competing[id]==true and active,predictionCorrect=ps.correct,predictionCount=ps.total})
     end
-    table.sort(rows,function(a,b) if a.active~=b.active then return a.active end;if a.points~=b.points then return a.points>b.points end;return a.id<b.id end)
-    return rows
-end
-
-local function publish(phase,deadline,number,q,reveal,winners)
-    local rows=standings()
-    local data={phase=phase,deadline=deadline,number=number or 0,total=R.Rounds,standings=rows,winners=winners or {},matchId=matchId,format=R.ScoreFormat}
-    if number and number>0 then data.spec=R.roundSpec(number) end
-    if q then
-        if phase=="intro" then data.question={category=q.category,tier=q.tier}
-        else data.question=R.public(q,reveal) end
-    end
-    stage:phase(phase,q,number)
-    stage:standings(rows,phase=="results" and (winners or {}) or nil)
-    if reveal then
-        data.results={}
-        for id,earned in pairs(lastEarned) do
-            data.results[tostring(id)]={selection=lastAnswers[id] or 0,earned=earned}
+    for _,bot in ipairs(Season.Bots) do
+        if botIds[bot.id] then
+            local s=scores[bot.id]
+            table.insert(rows,{id=bot.id,name=bot.name.." (AI)",bot=true,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,active=true,competing=competing[bot.id]==true})
         end
     end
+    table.sort(rows,function(a,b)
+        if a.active~=b.active then return a.active end
+        if a.points~=b.points then return a.points>b.points end
+        return a.id<b.id
+    end)
+    return rows
+end
+local function publish(phase,deadline,index,q,reveal,winners)
+    currentPhase=phase;currentDeadline=deadline;roundIndex=index or 0
+    local rows=standings()
+    local data={phase=phase,deadline=deadline,number=roundIndex,total=R.Rounds,standings=rows,winners=winners or {},matchId=matchId,format=R.ScoreFormat,event=event.name,theme=event.theme,solo=solo}
+    if index and index>0 then data.spec=R.roundSpec(index) end
+    if q then
+        if phase=="intro" then data.question={category=q.category,tier=q.tier} else data.question=R.public(q,reveal) end
+    end
+    if reveal then
+        data.results={}
+        for id,earned in pairs(lastEarned) do data.results[tostring(id)]={selection=lastAnswers[id] or 0,earned=earned} end
+        data.predictions=predictionResults
+    end
+    stage:phase(phase,q,index)
+    stage:standings(rows,phase=="results" and (winners or {}) or nil)
     snapshot.Value=Http:JSONEncode(data)
 end
-
 local function moveToCenter(p,index)
     local char=p.Character
-    if not char then return end
-    local root=char:FindFirstChild("HumanoidRootPart")
+    local root=char and char:FindFirstChild("HumanoidRootPart")
     if root then
-        local x=((index-1)%5-2)*1.1
-        local z=(math.floor((index-1)/5)%5-2)*1.1
+        local x=((index-1)%5-2)*1.4;local z=(math.floor((index-1)/5)%5-2)*1.4
         char:PivotTo(CFrame.lookAt(Vector3.new(x,4,z),Vector3.new(x,4,z-1)))
-        root.AssemblyLinearVelocity=Vector3.zero
-        root.AssemblyAngularVelocity=Vector3.zero
+        root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
     end
 end
 local function activeChoice(p)
     local char=p.Character
-    if not char then return nil end
-    local hum=char:FindFirstChildOfClass("Humanoid")
-    local root=char:FindFirstChild("HumanoidRootPart")
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    local root=char and char:FindFirstChild("HumanoidRootPart")
     if not hum or hum.Health<=0 or not root then return nil end
-    local v=root.Position
-    return R.zone(v.X,v.Y,v.Z)
+    local v=root.Position;return R.zone(v.X,v.Y,v.Z)
 end
 local function waitUntil(deadline)
     local last=-1
@@ -99,41 +108,47 @@ local function waitUntil(deadline)
     end
     stage:clock(0)
 end
-
-local function record(p,s,won,id)
-    local points,correct,streak=s.points,s.correct,s.bestStreak
+local function applyProfile(p,old)
+    old=Career.profile(old)
+    p:SetAttribute("TriviaBest",tonumber(old.bestShowdown2) or 0)
+    p:SetAttribute("TriviaGames",tonumber(old.games) or 0)
+    p:SetAttribute("TriviaWins",tonumber(old.wins) or 0)
+    p:SetAttribute("TriviaBotWins",old.botWins)
+    p:SetAttribute("TriviaXP",old.xp)
+    p:SetAttribute("TriviaLevel",Career.level(old.xp))
+    p:SetAttribute("TriviaTitle",Career.title(Career.level(old.xp)))
+    p:SetAttribute("TriviaOutfit",old.outfit)
+    local names={}
+    for _,t in ipairs(Career.Trophies) do if old.trophies[t.id] then table.insert(names,t.id) end end
+    p:SetAttribute("TriviaTrophies",table.concat(names,","))
+end
+local function record(p,s,won,id,wasSolo,flags)
     pending+=1
     p:SetAttribute("TriviaSave","Saving…")
     task.spawn(function()
         local ok,result=pcall(function()
             return store:UpdateAsync(tostring(p.UserId),function(old)
-                old=type(old)=="table" and old or {}
+                old=Career.profile(old)
                 local receipts=type(old.receipts)=="table" and old.receipts or {}
                 for _,receipt in ipairs(receipts) do if receipt==id then return old end end
-                table.insert(receipts,id)
-                while #receipts>24 do table.remove(receipts,1) end
-                -- Preserve the original best, since multipliers change the scoring scale.
-                old.bestShowdown2=math.max(tonumber(old.bestShowdown2) or 0,points)
+                table.insert(receipts,id);while #receipts>24 do table.remove(receipts,1) end
+                old.bestShowdown2=math.max(tonumber(old.bestShowdown2) or 0,s.points)
                 old.games=(tonumber(old.games) or 0)+1
-                old.correct=(tonumber(old.correct) or 0)+correct
-                old.wins=(tonumber(old.wins) or 0)+(won and 1 or 0)
-                old.bestStreak=math.max(tonumber(old.bestStreak) or 0,streak)
+                old.correct=(tonumber(old.correct) or 0)+s.correct
+                old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and 1 or 0)
+                old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
                 old.receipts=receipts
-                return old
+                local updated=Career.award(old,s,won,wasSolo,flags)
+                return updated
             end)
         end)
         if p.Parent==Players then
-            if ok and type(result)=="table" then
-                p:SetAttribute("TriviaBest",result.bestShowdown2 or 0)
-                p:SetAttribute("TriviaGames",result.games)
-                p:SetAttribute("TriviaWins",result.wins)
-                p:SetAttribute("TriviaSave","Saved")
+            if ok and type(result)=="table" then applyProfile(p,result);p:SetAttribute("TriviaSave","Saved")
             else p:SetAttribute("TriviaSave","Save unavailable") end
         end
         pending-=1
     end)
 end
-
 local function setupPlayer(p)
     Contestants.bind(p)
     p.CharacterAdded:Connect(noBodyBlock)
@@ -142,95 +157,155 @@ local function setupPlayer(p)
     task.spawn(function()
         local ok,data=pcall(function() return store:GetAsync(tostring(p.UserId)) end)
         if p.Parent==Players and p:GetAttribute("TriviaSave")=="Loading…" then
-            if ok then
-                data=type(data)=="table" and data or {}
-                p:SetAttribute("TriviaBest",tonumber(data.bestShowdown2) or 0)
-                p:SetAttribute("TriviaGames",tonumber(data.games) or 0)
-                p:SetAttribute("TriviaWins",tonumber(data.wins) or 0)
-                p:SetAttribute("TriviaSave","Ready")
+            if ok then applyProfile(p,data);p:SetAttribute("TriviaSave","Ready")
             else p:SetAttribute("TriviaSave","Save unavailable") end
         end
     end)
 end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,p in ipairs(Players:GetPlayers()) do setupPlayer(p) end
-Players.PlayerRemoving:Connect(Contestants.unbind)
-game:BindToClose(function()
-    closing=true
-    local limit=os.clock()+25
-    while pending>0 and os.clock()<limit do task.wait(0.1) end
+Players.PlayerRemoving:Connect(function(p)
+    Contestants.unbind(p);rate[p]=nil;predictions[p]=nil;predictionStats[p]=nil;profileBusy[p]=nil
 end)
-
+local function allowedRate(p,key,seconds)
+    rate[p]=rate[p] or {}
+    local now=currentTime()
+    if now-(rate[p][key] or -1e9)<seconds then return false end
+    rate[p][key]=now;return true
+end
+action.OnServerEvent:Connect(function(p,kind,a,b)
+    if closing or type(kind)~="string" then return end
+    if kind=="predict" then
+        local live=participants[p.UserId]==p and competing[p.UserId]==true
+        local token=matchId..":"..tostring(roundIndex)
+        if a==token and Season.validPrediction(currentPhase,live,currentTime(),currentDeadline,a,token,b) and allowedRate(p,kind,.22) then
+            predictions[p]=b
+            p:SetAttribute("TriviaPredictionRound",token);p:SetAttribute("TriviaPrediction",b)
+        end
+    elseif kind=="react" then
+        if (currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting") and type(a)=="string" and Career.allowed(Career.Reactions,a,p:GetAttribute("TriviaLevel") or 1) and allowedRate(p,kind,2.5) then Contestants.react(p,a) end
+    elseif kind=="equip" then
+        local status=p:GetAttribute("TriviaSave")
+        if currentPhase~="lobby" and currentPhase~="results" and currentPhase~="waiting" then return end
+        if status~="Ready" and status~="Saved" then return end
+        if type(a)~="string" or not Career.allowed(Career.Outfits,a,p:GetAttribute("TriviaLevel") or 1) or profileBusy[p] or not allowedRate(p,kind,2) then return end
+        profileBusy[p]=true;pending+=1
+        task.spawn(function()
+            local ok,result=pcall(function()
+                return store:UpdateAsync(tostring(p.UserId),function(old)
+                    old=Career.profile(old)
+                    if Career.allowed(Career.Outfits,a,Career.level(old.xp)) then old.outfit=a end
+                    return old
+                end)
+            end)
+            if p.Parent==Players and ok and type(result)=="table" then
+                -- Only update the outfit; a concurrent match save owns the other attributes.
+                p:SetAttribute("TriviaOutfit",result.outfit)
+            end
+            profileBusy[p]=nil;pending-=1
+        end)
+    end
+end)
+game:BindToClose(function()
+    closing=true;Bots.clear()
+    local limit=os.clock()+25
+    while pending>0 and os.clock()<limit do task.wait(.1) end
+end)
 local function connectedIds(ids)
     local live={}
     for _,id in ipairs(ids) do
         local p=participants[id]
-        if p and p.Parent==Players then table.insert(live,id) end
+        if botIds[id] or (p and p.Parent==Players) then table.insert(live,id) end
     end
     return live
 end
+local function humanCount(ids)
+    local n=0
+    for _,id in ipairs(ids) do
+        local p=participants[id]
+        if p and p.Parent==Players then n+=1 end
+    end
+    return n
+end
+local function addVisual(q)
+    if q.visualKey then q.visual=assert(FlagPixels[q.visualKey],"missing original flag") end
+end
 local function runQuestion(q,index,ids)
-    lastAnswers={};lastEarned={};roster={};competing={}
+    addVisual(q)
+    lastAnswers={};lastEarned={};competing={};predictions={};predictionResults={}
     for n,id in ipairs(ids) do
         local p=participants[id]
-        if p and p.Parent==Players then
-            roster[id]=p;competing[id]=p
-            Contestants.update(p,"idle",scores[id]);moveToCenter(p,n)
-        end
+        if botIds[id] or (p and p.Parent==Players) then competing[id]=true end
+        if p and p.Parent==Players then Contestants.update(p,"idle",scores[id]);moveToCenter(p,n) end
     end
+    Bots.reset(ids)
     local deadline=currentTime()+R.IntroSeconds
-    publish("intro",deadline,index,q,false)
-    waitUntil(deadline)
-    if closing or #connectedIds(ids)==0 then return {} end
-    deadline=currentTime()+R.duration(q,index)
+    publish("intro",deadline,index,q,false);waitUntil(deadline)
+    if closing or #Players:GetPlayers()==0 then return {} end
+    local duration=R.duration(q,index)
+    deadline=currentTime()+duration
     publish("question",deadline,index,q,false)
+    local botChoices=Bots.choose(q,ids,rng,duration)
     waitUntil(deadline)
     if closing then return {} end
+    currentPhase="locking"
     local choices={}
-    for id,p in pairs(roster) do
-        if p.Parent==Players then
-            local choice=activeChoice(p)
+    for _,id in ipairs(ids) do
+        local p=participants[id]
+        if botIds[id] or (p and p.Parent==Players) then
+            local choice=botIds[id] and botChoices[id] or (p and activeChoice(p))
             choices[id]=choice;lastAnswers[id]=choice
             if index<=R.Rounds then
                 lastEarned[id]=R.grade(scores[id],choice,q.correct,index)
-                Contestants.update(p,lastEarned[id]>0 and "correct" or "miss",scores[id],lastEarned[id])
+                if p and q.visualKey and choice==q.correct then flagCorrect[id]=(flagCorrect[id] or 0)+1 end
+                if p then Contestants.update(p,lastEarned[id]>0 and "correct" or "miss",scores[id],lastEarned[id]) end
             else
-                -- Tie-break answers do not inflate the ten-question career score.
                 lastEarned[id]=0
-                Contestants.update(p,choice==q.correct and "correct" or "miss",scores[id],0)
+                if p then Contestants.update(p,choice==q.correct and "tieCorrect" or "miss",scores[id],0) end
             end
         end
     end
+    Bots.reveal(botChoices,q.correct)
+    for p,choice in pairs(predictions) do
+        if p.Parent==Players and not (participants[p.UserId]==p and competing[p.UserId]) then
+            local stats=predictionStats[p] or {correct=0,total=0}
+            stats.total+=1;if choice==q.correct then stats.correct+=1 end
+            predictionStats[p]=stats
+            predictionResults[tostring(p.UserId)]={selection=choice,correct=choice==q.correct,total=stats.total,points=stats.correct}
+        end
+    end
     deadline=currentTime()+R.revealDuration(q)
-    publish("reveal",deadline,index,q,true)
-    waitUntil(deadline)
+    publish("reveal",deadline,index,q,true);waitUntil(deadline)
     return choices
 end
-
 while not closing do
     while #Players:GetPlayers()==0 and not closing do
         publish("waiting",0);task.wait(1)
     end
     if closing then break end
-    scores={};roster={};participants={};competing={};lastAnswers={};lastEarned={}
+    Bots.clear()
+    scores={};participants={};competing={};botIds={};flagCorrect={};lastAnswers={};lastEarned={};predictions={};predictionStats={};predictionResults={}
     matchId=Http:GenerateGUID(false)
+    matchNumber+=1;event=Season.event(matchNumber);solo=false
+    stage:theme(event.theme)
     for _,p in ipairs(Players:GetPlayers()) do Contestants.update(p,"idle") end
     local deadline=currentTime()+R.Intermission
-    publish("lobby",deadline)
-    waitUntil(deadline)
+    publish("lobby",deadline);waitUntil(deadline)
     if #Players:GetPlayers()==0 or closing then continue end
     local ids={}
-    for _,p in ipairs(Players:GetPlayers()) do
-        participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId)
-    end
+    for _,p in ipairs(Players:GetPlayers()) do participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
     table.sort(ids)
-    local questions=R.match(catalog,rng)
+    solo=#ids==1
+    if solo then
+        Bots.spawn()
+        for _,bot in ipairs(Season.Bots) do botIds[bot.id]=true;scores[bot.id]=R.newScore();table.insert(ids,bot.id) end
+    end
+    local questions=R.match(catalog,rng,event)
     local used={}
-    for i,q in ipairs(questions) do
+    for index,q in ipairs(questions) do
         used[q.id]=true
-        local live=connectedIds(ids)
-        if #live==0 or closing then break end
-        runQuestion(q,i,live)
+        if humanCount(ids)==0 or closing then break end
+        runQuestion(q,index,connectedIds(ids))
     end
     if closing then break end
     local eligible={}
@@ -238,22 +313,20 @@ while not closing do
     local winners=R.winners(eligible)
     for i=1,R.MaxTiebreaks do
         winners=connectedIds(winners)
-        if #winners<=1 or closing then break end
+        if #winners<=1 or humanCount(ids)==0 or closing then break end
         local q=R.extraQuestion(catalog,used,rng)
         if not q then break end
         local choices=runQuestion(q,R.Rounds+i,winners)
         winners=R.resolveTie(connectedIds(winners),choices,q.correct)
     end
     if closing then break end
-    winners=connectedIds(winners)
-    competing={}
+    winners=connectedIds(winners);competing={}
     for _,p in ipairs(Players:GetPlayers()) do
         local s=eligible[p.UserId]
         local won=participants[p.UserId]==p and table.find(winners,p.UserId)~=nil
         Contestants.update(p,won and "champion" or "idle",s)
-        if participants[p.UserId]==p and s and s.attempts==R.Rounds then record(p,s,won,matchId) end
+        if participants[p.UserId]==p and s and s.attempts==R.Rounds then record(p,s,won,matchId,solo,flagCorrect[p.UserId] or 0) end
     end
     deadline=currentTime()+R.ResultsSeconds
-    publish("results",deadline,R.Rounds,nil,false,winners)
-    waitUntil(deadline)
+    publish("results",deadline,R.Rounds,nil,false,winners);waitUntil(deadline)
 end

@@ -17,6 +17,7 @@ local categories={
     require("../src/server/Questions/TV"),
     require("../src/server/Questions/VideoGames"),
     require("../src/server/Questions/WordplayLanguage"),
+    require("../src/server/Questions/WorldFlags"),
 }
 local seen, count={},0
 for _,group in ipairs(categories) do
@@ -28,9 +29,24 @@ for _,group in ipairs(categories) do
         local answers={}
         for _,a in ipairs(q[4]) do assert(#a>0 and not answers[a]);answers[a]=true end
     end
-    assert(tiers.easy==100 and tiers.medium==100 and tiers.hard==80,group.name)
+    if group.name=="World Flags" then assert(tiers.easy==51 and tiers.medium==91 and tiers.hard==99)
+    else assert(tiers.easy==100 and tiers.medium==100 and tiers.hard==80,group.name) end
 end
-assert(#categories==17 and count==4760)
+assert(#categories==18 and count==5001)
+local flags=require("../src/server/FlagPixels")
+local flagCount=0
+for _,q in ipairs(categories[#categories].questions) do
+    local image=assert(flags[q[7]])
+    assert(image.w<=96 and image.h<=64 and #image.rects>0 and #image.rects<=6144)
+    local area=0
+    for _,r in ipairs(image.rects) do
+        assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=image.w and r[2]+r[4]<=image.h)
+        for k=5,7 do assert(r[k]>=0 and r[k]<=255) end
+        area+=r[3]*r[4]
+    end
+    assert(area==image.w*image.h);flagCount+=1
+end
+assert(flagCount==241)
 local rng={seed=17}
 function rng:NextInteger(a,b)
     self.seed=(self.seed*48271)%2147483647
@@ -49,11 +65,13 @@ for n=1,100 do
             end
         end
         assert(source and q.answers[q.correct]==source[4][source[5]])
+        if q.visualKey then q.visual=flags[q.visualKey];local public=R.public(q,false);assert(public.id==nil and public.visual and public.visualKey==nil) end
         assert(R.public(q,false).correct==nil and R.public(q,false).explanation==nil)
         assert(R.public(q,true).correct==q.correct and R.public(q,true).explanation==source[6])
         assert(R.duration(q)>=14 and R.duration(q)<=22)
         assert(R.duration(q,i)>=12 and R.duration(q,i)<=22)
     end
+    assert(used["World Flags"])
 end
 for i,c in ipairs(R.Zones) do assert(R.zone(c[1],4,c[2])==i) end
 assert(R.zone(0,4,0)==nil and R.zone(-15,20,-15)==nil and R.zone(15,3,30)==nil)
@@ -91,7 +109,7 @@ local q={prompt="Short?",answers={"a","b","c","d"},explanation="Short."}
 assert(R.duration(q,7)==12 and R.duration(q,1)==14)
 assert(R.revealDuration(q)==R.RevealSeconds)
 q.explanation=string.rep("x",500);assert(R.revealDuration(q)==6)
-print("EZ Trivia: 4,760 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
+print("EZ Trivia: 5,001 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
 
 -- Viewport geometry regression: no floating center overlays, no card overlap,
 -- compact default leaves the play field open, and hide mode is a thin strip.
@@ -129,3 +147,58 @@ for _,v in ipairs({{1920,1080},{1280,720},{844,390},{640,360},{360,780},{390,844
     end
 end
 print("Arena HUD: desktop, tablet and phone layouts, focus strip and expanded question geometry passed")
+
+local Season=require("../src/shared/Season")
+local Career=require("../src/shared/Career")
+function rng:NextNumber() return self:NextInteger(0,99999)/100000 end
+local allNames={}
+for _,cat in ipairs(categories) do allNames[cat.name]=true end
+for _,event in ipairs(Season.Events) do
+    for _,name in ipairs(event.categories or {}) do assert(allNames[name],"unknown spotlight category "..name) end
+    for trial=1,10 do
+        local match=R.match(categories,rng,event);local ids,visualCount,featured={},0,0
+        for i,q in ipairs(match) do
+            assert(not ids[q.id] and q.tier==R.Tiers[i]);ids[q.id]=true
+            if q.visualKey then visualCount+=1 end
+            if event.categories and table.find(event.categories,q.category) then featured+=1 end
+        end
+        assert(visualCount==1)
+        if event.categories then assert(featured>=6) end
+    end
+end
+for _,bot in ipairs(Season.Bots) do
+    assert(bot.id<0)
+    for _,tier in ipairs({"easy","medium","hard"}) do
+        local right=0
+        for i=1,200 do local choice=Season.botChoice(bot,tier,2,rng);assert(choice>=1 and choice<=4);if choice==2 then right+=1 end end
+        assert(right>0 and right<200)
+    end
+end
+assert(Season.validPrediction("question",false,1,2,"r","r",1))
+assert(not Season.validPrediction("question",true,1,2,"r","r",1))
+assert(not Season.validPrediction("question",false,2,2,"r","r",1))
+assert(not Season.validPrediction("question",false,1,2,"old","r",1))
+assert(not Season.validPrediction("question",false,1,2,"r","r",5))
+assert(not Season.validPrediction("reveal",false,1,2,"r","r",1))
+local p=Career.profile({best=123,games=10})
+assert(p.best==123 and p.outfit=="classic" and Career.level(p.xp)==1)
+local updated,gain=Career.award(p,perfect,true,true,1)
+assert(gain==215 and updated.xp==215 and updated.botWins==1 and updated.trophies.perfect and updated.trophies.robots and updated.trophies.veteran and not updated.trophies.champion)
+assert(Career.level(480)==3 and Career.allowed(Career.Outfits,"neon",3) and not Career.allowed(Career.Outfits,"gold",3))
+assert(Career.level(Career.threshold(8))==8 and Career.title(8)=="Quiz Master")
+assert(Career.profile({xp=0,outfit="gold"}).outfit=="classic")
+print("Season events, 241 original flag rasters, answer privacy, AI choices, career and spectator admission passed")
+
+for _,v in ipairs({{1920,1080},{844,390},{360,780},{320,568}}) do
+    for _,mode in ipairs({"compact","expanded","collapsed"}) do
+        local g=L.compute(v[1],v[2],"question",mode,true)
+        if not g.collapsed then
+            local flag=g.rects.flag;local question=g.rects.question
+            assert(flag.w>0 and flag.h>0 and flag.x+flag.w<question.x)
+            for i=1,4 do
+                local a=g.rects["answer"..i];assert(flag.x+flag.w<a.x and a.x+a.w<=g.width and a.y+a.h<=g.rects.status.y)
+            end
+        end
+    end
+end
+print("Flag question HUD keeps image and answer cards disjoint")

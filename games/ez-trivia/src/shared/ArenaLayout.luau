@@ -1,7 +1,7 @@
 -- Pixel geometry for the broadcast HUD, independent of Roblox UI APIs so CI can
 -- check small phones, tablets, desktop, and all view modes.
 local L={}
-function L.compute(viewWidth,viewHeight,phase,mode)
+function L.compute(viewWidth,viewHeight,phase,mode,visual)
     local w=math.max(240,math.floor(viewWidth))
     local h=math.max(160,math.floor(viewHeight))
     local wide=w>=560 and w/h>=1.15
@@ -24,6 +24,9 @@ function L.compute(viewWidth,viewHeight,phase,mode)
     else
         height=math.clamp(math.floor(h*(live and .235 or .25)),128,198)
     end
+    if visual and not collapsed and compact then
+        height=math.max(height,math.min(wide and 174 or 215,math.floor(h*.29)))
+    end
     height=math.min(height,h-18)
     local bodyTop=headerH+5
     local footerY=height-statusH-3
@@ -33,7 +36,9 @@ function L.compute(viewWidth,viewHeight,phase,mode)
     local categoryH=wide and 0 or 13
     local answerH=math.max(14,math.floor((bodyH-categoryH)*.43/answerRows))
     local questionH=math.max(0,bodyH-categoryH-answerRows*answerH-(answerRows-1)*gap-gap)
-    local cardW=math.floor((width-2*pad-(cols-1)*gap)/cols)
+    local visualW=visual and not collapsed and math.min(wide and 140 or 96,math.floor(width*.23)) or 0
+    local inset=visualW>0 and visualW+gap or 0
+    local cardW=math.floor((width-2*pad-inset-(cols-1)*gap)/cols)
     local rects={}
     local function rect(name,x,y,rw,rh)
         rects[name]={x=x,y=y,w=math.max(0,rw),h=math.max(0,rh)}
@@ -56,16 +61,17 @@ function L.compute(viewWidth,viewHeight,phase,mode)
     else
         rect("category",pad,bodyTop,width-2*pad,categoryH)
     end
-    rect("question",pad,bodyTop+categoryH,width-2*pad,questionH)
+    rect("flag",pad,bodyTop+categoryH,visualW,math.max(0,bodyH-categoryH))
+    rect("question",pad+inset,bodyTop+categoryH,width-2*pad-inset,questionH)
     for i=1,4 do
         local row=math.floor((i-1)/cols)
         local col=(i-1)%cols
-        rect("answer"..i,pad+col*(cardW+gap),bodyTop+categoryH+questionH+gap+row*(answerH+gap),cardW,answerH)
+        rect("answer"..i,pad+inset+col*(cardW+gap),bodyTop+categoryH+questionH+gap+row*(answerH+gap),cardW,answerH)
     end
     -- Non-question phases use the same small header and a flexible text area.
     local summaryQ=math.floor(math.max(0,bodyH-categoryH)*.43)
-    rect("summaryQuestion",pad,bodyTop+categoryH,width-2*pad,summaryQ)
-    rect("info",pad,bodyTop+categoryH+summaryQ+2,width-2*pad,math.max(0,bodyH-categoryH-summaryQ-2))
+    rect("summaryQuestion",pad+inset,bodyTop+categoryH,width-2*pad-inset,summaryQ)
+    rect("info",pad+inset,bodyTop+categoryH+summaryQ+2,width-2*pad-inset,math.max(0,bodyH-categoryH-summaryQ-2))
     local progressW=math.min(96,math.floor(width*.18))
     rect("progress",pad,footerY,progressW,statusH)
     rect("status",pad+progressW+5,footerY,width-2*pad-progressW-5,statusH)

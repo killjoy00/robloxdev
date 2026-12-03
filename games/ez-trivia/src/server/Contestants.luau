@@ -50,10 +50,13 @@ local function apply(session)
     local kit=session.kit
     if not kit or not kit.folder.Parent then return end
     local text,tone=Style.badge(session.kind,session.score,session.earned)
+    if session.kind=="idle" and (not session.score or session.score.streak<3) then
+        text="LV "..tostring(session.player:GetAttribute("TriviaLevel") or 1).." / "..string.upper(session.player:GetAttribute("TriviaTitle") or "Rookie")
+    end
     local color=({gold=gold,green=green,muted=muted,accent=kit.accent})[tone]
     kit.status.Text=text;kit.status.TextColor3=color
     kit.edge.Color=color
-    kit.highlight.Enabled=session.kind=="correct" or session.kind=="champion"
+    kit.highlight.Enabled=session.kind=="correct" or session.kind=="tieCorrect" or session.kind=="champion"
     kit.highlight.FillColor=color;kit.highlight.OutlineColor=color
     kit.highlight.FillTransparency=session.kind=="champion" and .8 or .91
     kit.sparkles.Color=ColorSequence.new(color)
@@ -69,7 +72,7 @@ local function attach(session,char)
     local previous=char:FindFirstChild("EZTriviaContestant")
     if previous then previous:Destroy() end
     local folder=Instance.new("Folder");folder.Name="EZTriviaContestant";folder.Parent=char
-    local palette=Style.palette(session.player.UserId)
+    local palette=Style.palette(session.player.UserId,session.player:GetAttribute("TriviaOutfit"))
     local base,accent=rgb(palette.base),rgb(palette.accent)
     -- The R6 and R15 torso panels scale to actual body geometry. No asset uploads.
     makeBib(folder,torso,true,base,accent)
@@ -132,6 +135,11 @@ function C.bind(player)
     table.insert(session.connections,player.CharacterAppearanceLoaded:Connect(function(char)
         if sessions[player]==session and player.Character==char then attach(session,char) end
     end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaOutfit"):Connect(function()
+        if player.Character then attach(session,player.Character) end
+    end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaLevel"):Connect(function() apply(session) end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaTitle"):Connect(function() apply(session) end))
     if player.Character then onCharacter(player.Character) end
 end
 function C.update(player,kind,score,earned)
@@ -139,6 +147,20 @@ function C.update(player,kind,score,earned)
     if not session then return end
     session.kind=kind;session.score=score;session.earned=earned
     apply(session)
+end
+function C.react(player,id)
+    local char=player.Character
+    local head=char and char:FindFirstChild("Head")
+    if not head then return end
+    local old=head:FindFirstChild("TriviaReaction");if old then old:Destroy() end
+    local words={wave="HELLO!",cheer="LET’S GO!",star="★"}
+    local b=Instance.new("BillboardGui");b.Name="TriviaReaction";b.Adornee=head;b.Size=UDim2.fromOffset(100,40)
+    b.StudsOffset=Vector3.new(0,head.Size.Y/2+2.7,0);b.MaxDistance=65;b.LightInfluence=0;b.Parent=head
+    local t=label(b,"Reaction",words[id] or "★",UDim2.fromScale(1,1),UDim2.fromScale(0,0),Enum.Font.GothamBlack,gold)
+    t.TextStrokeTransparency=.25
+    local h=char:FindFirstChildOfClass("Humanoid")
+    if h and (id=="wave" or id=="cheer") then pcall(function() h:PlayEmote(id) end) end
+    task.delay(2,function() if b.Parent then b:Destroy() end end)
 end
 function C.unbind(player)
     local session=sessions[player]
