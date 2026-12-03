@@ -33,4 +33,7 @@ Warm reading lamps, rounded two-tone window frames, brighter reef, padded tiered
 
 ## No terminal depth
 
-The 800 m guaranteed implosion has been removed. The existing triangular reward ladder continues at every 100 m checkpoint (700 m = 28, 800 m = 36, 900 m = 45), with a single hidden shared 60% conditional implosion roll from 600 m onward. Escape resolves before the roll, and last aboard can keep diving at the same risk. Six dives, decision timing and shallow risk remain unchanged.
+The 800 m guaranteed implosion has been removed. The existing triangular reward ladder continues at every 100 m checkpoint (700 m = 28, 800 m = 36, 900 m = 45), with a single hidden shared conditional roll from 600 m onward, with baseline risk 60% multiplied by the dive's private fragility factor (0.65–1.35). Escape resolves before the roll, and last aboard can keep diving at the same risk. Six dives, decision timing and shallow risk remain unchanged.
+
+## Escape incentives and variable hull risk
+Every dive samples a secret uniform hull fragility multiplier from 0.65–1.35; all baseline checkpoint risks are multiplied by it, with the first crossing safe and deep-water risk 39–81%. No future rolls or multiplier appear in snapshots. A deliberate sole escape earns +1 Solo Launch (including last aboard); every deliberate escape on the same checkpoint as an implosion earns +2 Close Call. Bonuses stack, timeout escapes earn base only, and the server records the breakdown once. The rescue pod party shows actual escaped animals and their customized pods in a paged animated viewport, with dedicated emotes, live watch controls and a lighter tune. All safe players remain listed even when the viewport is paged.

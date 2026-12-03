@@ -1,6 +1,6 @@
 local R=require("../src/shared/Rules")
 local function setup(rng,n)
- local s=R.new(100,rng or function() return .99 end)
+ local s=R.new(100,rng or function() return .99 end,function()return .5 end)
  for i=1,n or 3 do assert(R.add(s,tostring(i),"Diver "..i,false)) end
  assert(R.start(s,"1",0));return s
 end
@@ -10,7 +10,7 @@ end
 local s=setup()
 assert(choose(s,"1","stay"));assert(R.snapshot(s,"2").ownChoice==nil);assert(R.snapshot(s,"2").failure==nil)
 assert(R.advance(s,s.deadline));assert(s.phase=="dive" and s.players["2"].total==1 and s.players["1"].status=="aboard")
-assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==3)
+assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==4)
 local draws=0
 s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
 for _=1,8 do assert(choose(s,"1","stay"));R.advance(s,s.deadline) end
@@ -19,7 +19,7 @@ assert(s.players["1"].total==0 and s.players["1"].status=="lost" and s.last.impl
 s=setup(function()return .01 end)
 assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline)
 assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));R.advance(s,s.deadline)
-assert(s.players["1"].total==3 and s.players["2"].total==0)
+assert(s.players["1"].total==6 and s.players["2"].total==0)
 s=setup()
 assert(choose(s,"1","stay",2));assert(not choose(s,"1","escape",1));assert(not R.choose(s,"2",s.match,s.round,s.turn,"stay",1,s.deadline))
 s=setup(nil,100)
@@ -37,16 +37,31 @@ assert(R.start(s,"1",0));assert(not R.identity(s,"1","seal","mint","none","class
 assert(choose(s,"1","stay"));assert(R.react(s,"1","dance",0));assert(not R.react(s,"1","wave",.1));assert(R.snapshot(s,"2").ownChoice==nil)
 R.advance(s,s.deadline);assert(s.solo=="1");assert(R.react(s,"2","heart",s.started));assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.soloOutcome.escaped and s.players["1"].soloEscapes==1)
 for round=2,6 do R.advance(s,s.deadline);R.advance(s,s.deadline)end
-assert(s.phase=="finished" and #s.players["1"].dives==6 and s.players["1"].total==8)
+assert(s.phase=="finished" and #s.players["1"].dives==6 and s.players["1"].total==9)
 assert(R.add(s,"late","Late",false));assert(s.players.late.status=="spectator");assert(R.start(s,"1",s.started+1));assert(s.match==2 and s.players["1"].total==0 and s.players["1"].victory=="spotlight" and s.players.late.status=="aboard")
 print("Cosmetic identity, unlock conditions, emote throttling, spectator interaction, full expedition and rematch passed")
 
 -- The final diver can pass 800m and continue far beyond the old limit.
 s=setup()
 for i=1,10 do assert(choose(s,"1","stay"));assert(R.advance(s,s.deadline));assert(s.phase=="dive");local snap=R.snapshot(s,"1");assert(snap.points==R.pointsAt(s.turn) and snap.nextPoints==R.pointsAt(s.turn+1));assert(snap.failure==nil and R.hazardAt(s.turn)<1);if snap.depth==800 then assert(snap.points==36 and snap.nextPoints==45)end;if snap.depth==900 then assert(snap.points==45 and snap.nextPoints==55)end end
-assert(R.snapshot(s,"1").depth==1100);assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==66 and s.soloOutcome.depth==1100 and s.soloOutcome.escaped);assert(R.hazardAt(10000)==.60)
+assert(R.snapshot(s,"1").depth==1100);assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==67 and s.soloOutcome.depth==1100 and s.soloOutcome.escaped);assert(R.hazardAt(10000)==.60)
 -- A single roll applies to every remaining diver; escapes are resolved first.
 draws=0;s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
 for i=1,7 do for id in pairs(s.players) do assert(choose(s,id,"stay"))end;assert(R.advance(s,s.deadline))end
-assert(R.snapshot(s,"1").depth==800);assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(draws==7 and s.last.imploded and #s.last.lost==2 and s.players["1"].total==36 and s.players["2"].total==0 and s.players["3"].total==0)
+assert(R.snapshot(s,"1").depth==800);assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(draws==7 and s.last.imploded and #s.last.lost==2 and s.players["1"].total==39 and s.players["2"].total==0 and s.players["3"].total==0)
 print("Unbounded descent, shared deep-water implosion and deep cash-out passed")
+
+-- Escape incentives are batch-resolved, deliberate-only, and never retroactive.
+s=setup();assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].earned==2 and s.players["1"].soloLaunchBonus==1 and #s.last.bonuses==1)
+s=setup();assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline);assert(s.players["3"].earned==1 and #s.last.bonuses==0)
+s=setup(function()return .01 end,4);for i=1,3 do assert(choose(s,tostring(i),"stay"))end;assert(choose(s,"4","escape"));R.advance(s,s.deadline);assert(choose(s,"1","escape"));assert(choose(s,"2","escape"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].total==5 and s.players["2"].total==5 and s.players["3"].total==0 and s.players["4"].total==2);assert(#s.last.bonuses==2 and s.players["4"].closeCalls==0 and not R.advance(s,s.deadline))
+local function profile(sample)
+ local q=R.new(3,function()return .05 end,function()return sample end);for i=1,3 do assert(R.add(q,tostring(i),"Diver",false))end;R.start(q,"1",0)
+ for i=1,2 do assert(choose(q,"1","stay"));assert(choose(q,"2","stay"));R.advance(q,q.deadline)end
+ return q
+end
+local sturdy,fragile=profile(0),profile(1);assert(sturdy.phase=="dive" and fragile.phase=="break")
+for _,q in ipairs({sturdy,fragile})do local snap=R.snapshot(q,"1");assert(snap.fragility==nil and snap.riskRandom==nil and snap.risk==nil and snap.failure==nil)end
+assert(R.hazardAt(10000,fragile.fragility)<1)
+local samples=0;s=R.new(3,function()return .99 end,function()samples+=1;return samples==1 and 0 or 1 end);for i=1,3 do R.add(s,tostring(i),"Diver",false)end;R.start(s,"1",0);assert(s.fragility==.65);R.advance(s,s.deadline);R.advance(s,s.deadline);assert(math.abs(s.fragility-1.35)<.00001)
+print("Solo Launch, Close Call, timeout protection, private varying risk and resampling passed")

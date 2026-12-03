@@ -23,7 +23,7 @@ end
 local function motif(self,notes,interval,volume)for i,pitch in ipairs(notes)do if pitch>0 then A.play(self,pitch,volume,(i-1)*interval)end end end
 local function bubble(self,pitch,delay)A.play(self,pitch,.10,delay,"Bubble");A.play(self,pitch*1.55,.08,(delay or 0)+.09,"Bubble")end
 local function creak(self,stage)A.play(self,.68-stage*.02,.19,0,"Creak");A.play(self,.7,.12,.15,"Rattle");if stage>=2 then bubble(self,.68,.25);A.play(self,.9,.10,.28,"Splash")end;if stage>=3 then A.play(self,.83,.10,.4,"Wood")end end
-function A.update(self,s)
+function A.update(self,s,id)
  local dive=s.match..":"..s.round;if dive~=self.dive then self.dive=dive;self.step=0;self.stage=-1;self.few=""end
  local key=dive..":"..s.turn..":"..s.phase
  if key~=self.key then self.key=key
@@ -31,15 +31,17 @@ function A.update(self,s)
   elseif s.last and #s.last.escaped>0 then A.play(self,1.08,.13,0,"Splash");bubble(self,.94,.02);bubble(self,1.18,.17);A.play(self,1.55,.13,.31,"Escape")
   elseif s.phase=="dive" and s.turn==1 then motif(self,{.75,.94,1.12,1.5},.085,.17);bubble(self,.8,.35)end
   if s.phase=="finished" then motif(self,{1,1.25,1.5,2,1.67,2},.11,.18)end
+  for _,b in ipairs(s.last and s.last.bonuses or {})do if b.id==id then motif(self,{1.12,1.4,1.68},.13,.14);break end end
  end
  local n=0;for _,p in ipairs(s.players)do if p.status=="aboard" then n+=1 end end
  local few=s.phase=="dive" and n>=1 and n<=4 and (dive..":"..n) or ""
  if few~="" and few~=self.few then if n==1 then motif(self,{1.12,1,.84,.56},.11,.19);bubble(self,.7,.48)elseif n==2 then motif(self,{.98,.98,1.5},.11,.18)else motif(self,{1.12,1.33,1.5},.09,.16)end end;self.few=few
  local m=s.messages and s.messages[#s.messages];if m and m.id~=self.message then self.message=m.id;if m.code=="wave" or m.code=="dance" or m.code=="heart" or m.code=="laugh" then bubble(self,1.8,0)end end
 end
-function A.frame(self,s,remain)
+function A.frame(self,s,remain,id)
  if self.muted or s.phase~="dive" then return end
  local now=os.clock();local depth=s.depth+math.clamp(1-remain/math.max(.1,s.deadline-s.started),0,1)*100;local stress=math.clamp((depth-100)/600,0,1);local stage=depth>=650 and 4 or depth>=500 and 3 or depth>=350 and 2 or depth>=200 and 1 or 0
+ for _,p in ipairs(s.players)do if p.id==id and p.status=="escaped" then if now-self.last>=.49 then self.last=now;self.step+=1;local notes={.75,.94,1.12,1.5,1.25,1.12,.94,1.12};A.play(self,notes[(self.step-1)%#notes+1],.12,0,"Pluck");if self.step%4==0 then A.play(self,.48,.09,0,"Bass")end end;return end end
  if stage~=self.stage then self.stage=stage;if stage>0 then creak(self,stage)end end
  local n=0;for _,p in ipairs(s.players)do if p.status=="aboard" then n+=1 end end
  if now>self.bubble then self.bubble=now+2.1-stress*1.15;bubble(self,.68+math.random()*.35,0)end

@@ -5,6 +5,7 @@ local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local VictoryArt=require(script.Parent:WaitForChild("VictoryArt"))
+local RescueParty=require(script.Parent:WaitForChild("RescueParty"))
 local Workspace=game:GetService("Workspace")
 local S={}
 local C=Color3.fromRGB
@@ -45,8 +46,9 @@ function S.new(gui,command,id)
  btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
  self.lookButton=btn(strip,"Locker",UDim2.fromScale(.6075,0),UDim2.fromScale(.19,1),function()local opening=not panel.Visible or self.page~="look";if opening and self.savedLook then for k,v in pairs(self.savedLook) do self[k]=v end;self.refresh()end;toggle("look","Your diver locker")end)
  btn(strip,"Help",UDim2.fromScale(.81,0),UDim2.fromScale(.19,1),function()toggle("help","How to play")end)
- self.deckButton=btn(strip,"Dive log",UDim2.fromScale(.405,0),UDim2.fromScale(.19,1),function()toggle("deck",self.watching and "Rescue deck" or "Your dive log")end)
+ self.deckButton=btn(strip,"Dive log",UDim2.fromScale(.405,0),UDim2.fromScale(.19,1),function()toggle("deck",self.watching and "Rescue pod party" or "Your dive log")end)
  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
+ self.party=RescueParty.new(deckScroll,id,function(code)if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)
  local chat=page("chat");local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
  for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*28),UDim2.new(.25,-4,0,25),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
  self.feed=label(chat,"Say something to the crew!",UDim2.new(0,4,0,114),UDim2.new(1,-8,1,-114),11);self.feed.TextYAlignment=Enum.TextYAlignment.Top
@@ -73,7 +75,7 @@ function S.new(gui,command,id)
  btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end)
  btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then self[o.key]=math.random(#o.values)end end;refresh()end)
  equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not self.unlocked[v] then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then panel.Visible=false end end);refresh()
- local help=page("help");label(help,"Six dives. Stay to risk the next depth. Escape to bank points. Your real choice stays secret and can change before time runs out. No choice = escape. An implosion gives all aboard zero, even the last diver. Highest total wins. Escaped? Cheer or bluff in Chatter!",UDim2.fromScale(0,0),UDim2.fromScale(1,1),14)
+ local help=page("help");label(help,"Six dives. Risk varies secretly each dive. Escape to bank points: +1 for the only deliberate launch, +2 for escaping immediately before an implosion. Bonuses stack. Timeout = base escape. Stay risks everything. An implosion gives everyone aboard zero. Highest total wins. Join the rescue pod party when safe!",UDim2.fromScale(0,0),UDim2.fromScale(1,1),14)
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
@@ -90,19 +92,19 @@ function S:update(s)
  elseif s.phase=="lobby" and s.autoStartAt then msg="Public crew assembled — starting shortly"
  elseif ranks[1] then msg=ranks[1].name.." leads • "..ranks[1].total.." pts" end
  self.info.Text=msg
- self.watching=s.phase=="dive" and p and p.status~="aboard";self.deckButton.Text=self.watching and "Rescue" or "Dive log"
+ self.watching=s.phase=="dive" and p and p.status~="aboard";self.deckButton.Text=self.watching and "Rescue" or "Dive log";RescueParty.update(self.party,s,self.watching)
  if self.focus and not table.find((function()local ids={};for _,q in ipairs(aboard) do table.insert(ids,q.id)end;return ids end)(),self.focus) then self.focus=nil end
  if #aboard==1 then self.focus=aboard[1].id end
  local deckKey=tostring(s.revision)..":"..s.phase..":"..tostring(s.logbook and s.logbook.matches)..":"..tostring(s.logbookSaved)..":"..tostring(self.focus)
  if deckKey~=self.deckKey then self.deckKey=deckKey
-  for _,v in ipairs(self.deckScroll:GetChildren()) do if v:IsA("GuiObject") then v:Destroy()end end
+  for _,v in ipairs(self.deckScroll:GetChildren()) do if v:IsA("GuiObject") and v~=self.party.root then v:Destroy()end end
   local function line(txt,bg)local n=label(self.deckScroll,txt,UDim2.new(),UDim2.new(1,-8,0,28),12);n.BackgroundColor3=bg or C(58,103,117);n.BackgroundTransparency=0;rounded(n,7);return n end
-  local dives=p and p.dives or {};local cells={};for i=1,6 do local d=nil;for _,v in ipairs(dives) do if v.round==i then d=v;break end end;cells[i]=d and ("D"..i..": "..d.points.." pts ("..d.depth.."m)"..(d.solo and " ★" or "")) or ("D"..i..": —") end
+  local dives=p and p.dives or {};local cells={};for i=1,6 do local d=nil;for _,v in ipairs(dives) do if v.round==i then d=v;break end end;cells[i]=d and ("D"..i..": "..d.points.." pts ("..d.depth.."m)"..(d.solo and " ★" or "")..(((d.soloLaunchBonus or 0)+(d.closeCallBonus or 0))>0 and (" +"..((d.soloLaunchBonus or 0)+(d.closeCallBonus or 0)).." bonus") or "")) or ("D"..i..": —") end
   line(table.concat({cells[1],cells[2],cells[3]},"  •  "));line(table.concat({cells[4],cells[5],cells[6]},"  •  "))
   if self.watching then
    line("FOLLOW A DIVER • "..#aboard.." aboard",C(45,87,104))
    for _,q in ipairs(aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "★ " or "")..q.name.." • Watch",UDim2.new(),UDim2.new(1,-8,0,29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(s);self.panel.Visible=false end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
-   line("ESCAPED CREW",C(45,87,104));for _,q in ipairs(s.players) do if q.status=="escaped" then line(q.name.." • +"..q.earned.." pts",C(59,119,101))end end
+   line("ESCAPED CREW",C(45,87,104));for _,q in ipairs(s.players) do if q.status=="escaped" then line(q.name.." • +"..q.earned.." pts"..((q.soloLaunchBonus or 0)>0 and " • Solo +1" or "")..((q.closeCallBonus or 0)>0 and " • Close Call +2" or ""),C(59,119,101))end end
   elseif s.logbook then local l=s.logbook;line("Expeditions "..l.matches.."  •  Wins/ties "..l.wins);line("Best "..l.best.." pts  •  Deepest "..l.deepest.." m");line("Solo escapes "..l.solos.."  •  Dives "..l.dives);line(s.logbookSaved and "Saved career • all completed modes" or "Session history • storage unavailable",C(45,87,104))
    for _,milestone in ipairs({{"First Expedition",l.matches>=1},{"Into the Abyss",l.deepest>=600},{"Last Aboard Legend",l.solos>=1},{"Captain",l.wins>=1},{"Veteran",l.dives>=60}}) do line((milestone[2] and "✓ " or "○ ")..milestone[1],milestone[2] and C(147,112,58) or C(58,103,117)) end
   else line("Your log starts after your first expedition.") end
@@ -124,14 +126,14 @@ function S:update(s)
    line.Text="  #"..q.displayRank.."  "..q.name..(q.id==self.id and " (you)" or "").."  ["..icons[a].."]   "..q.total.." pts  "..(s.phase=="break" and (delta>0 and "↑"..delta or delta<0 and "↓"..(-delta) or "") or "").."  "..q.status
    line.Parent=self.scoreScroll;rounded(line,7)
   end
-  if final then for _,award in ipairs({{"deepest","Deepest Diver"},{"early","Early Bird"},{"implosions","Deep Trouble"},{"soloEscapes","Last Aboard Legend"}}) do
+  if final then for _,award in ipairs({{"deepest","Deepest Diver"},{"early","Early Bird"},{"implosions","Deep Trouble"},{"soloEscapes","Last Aboard Legend"},{"closeCalls","Close Call Champion"},{"soloLaunches","Lone Launch Legend"}}) do
    local top=0;local names={};for _,q in ipairs(ranks) do local val=q[award[1]] or 0;if val>top then top=val;names={q.name} elseif val==top and val>0 then table.insert(names,q.name)end end
    if top>0 then local x=label(self.scoreScroll,award[2].." • "..table.concat(names,", "),UDim2.new(),UDim2.new(1,-8,0,30),12);x.BackgroundTransparency=.2;x.BackgroundColor3=C(65,112,121);rounded(x) end
   end end
  end
  local phaseKey=s.match..":"..s.round..":"..s.phase
  if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.open("scores",final and (ranks[1] and ranks[1].name.." leads the winners!" or "Final results") or "Dive "..s.round.." results") elseif self.page=="scores" then self.panel.Visible=false end end
- local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching then self.open("chat","Spectators • cheer or bluff") end;self.wasWatching=watching
+ local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching then self.open("deck","Rescue pod party • watch live") end;self.wasWatching=watching
 end
-function S:frame(reduced)if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end;if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced)end end end
+function S:frame(reduced)if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end;if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
 return S

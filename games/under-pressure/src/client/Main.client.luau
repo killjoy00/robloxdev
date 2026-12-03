@@ -60,14 +60,14 @@ local function active() local p=me();return s and s.phase=="dive" and p and p.st
 local function update(new)
  s=new
  Effects.update(fx,s)
- cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s)
+ cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
  local p=me()
  local trips={"Kelp Carnival","Coral Crossing","Sunken Snack Bar","Jellyfish Parade","Midnight Canyon","Deep Trouble"}
  zone.Text=s.phase=="lobby" and "READY ROOM" or trips[math.clamp(s.round,1,6)]
  summary.Visible=s.phase=="break" or s.phase=="dive" and p and p.status=="escaped" or false
- summary.Text=p and p.status=="lost" and "0 POINTS • HULL FAILURE" or "+"..tostring(p and p.earned or 0).." POINTS BANKED"
+ summary.Text=p and p.status=="lost" and "0 POINTS • HULL FAILURE" or "+"..tostring(p and p.earned or 0).." POINTS BANKED"..(p and (p.soloLaunchBonus or 0)>0 and " • SOLO +1" or "")..(p and (p.closeCallBonus or 0)>0 and " • CLOSE CALL +2" or "")
  local aboard=0
  local ready=#s.players
  local eventKey=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.last and s.last.depth or 0)..":"..tostring(s.last and s.last.imploded or false)
@@ -97,8 +97,8 @@ local function update(new)
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
   stay.Text="STAY  ▼  "..s.nextPoints.." pts next"
-  escape.Text="ESCAPE  ▲  bank "..s.points.." pts"
-  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Watching live • cheer or taunt in Chatter"
+  escape.Text="ESCAPE  ▲  "..s.points.." pts + bonuses"
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Safe! Join the rescue pod party"
  end
 end
 local function choose(choice)
@@ -128,7 +128,7 @@ RunService.RenderStepped:Connect(function()
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
  Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
  local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=s.phase=="dive" or s.phase=="break"
- cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain);social:frame(fx.reduced)
+ cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))

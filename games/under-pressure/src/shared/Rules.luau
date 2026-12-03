@@ -1,9 +1,10 @@
 local R = {}
 R.points = {1, 3, 6, 10, 15, 21, 28}
--- Preserve the original shallow ladder, with no terminal checkpoint.
+-- Baseline ladder; each dive privately samples a new hull fragility multiplier.
 R.hazards = {0, .05, .10, .25, .40, .60, .60}
 function R.pointsAt(turn)return turn*(turn+1)/2 end
-function R.hazardAt(turn)return R.hazards[math.min(turn,#R.hazards)] end
+function R.hazardAt(turn,fragility)return R.hazards[math.min(turn,#R.hazards)]*(fragility or 1) end
+R.escapeBonuses={closeCall=2,soloLaunch=1}
 R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus"}
 R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
 R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones"}
@@ -17,7 +18,7 @@ function R.earnedVictories(stats)
 end
 R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!",wave="Wave",dance="Dance",salute="Salute",facepalm="Facepalm",heart="Heart",cry="Cry",flex="Flex",yawn="Yawn"}
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
-local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil;p.dives={} end
+local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.closeCalls=0;p.soloLaunches=0;p.basePoints=0;p.closeCallBonus=0;p.soloLaunchBonus=0;p.rank=nil;p.previousRank=nil;p.dives={} end
 local function ranks(s)
  local a={};for _,p in pairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end
  table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
@@ -35,8 +36,8 @@ function R.react(s,id,code,now)
  while #s.messages>24 or (#s.messages>0 and now-s.messages[1].at>12) do table.remove(s.messages,1) end
  s.revision+=1;return true
 end
-function R.new(capacity, random)
- return {capacity=capacity or 100, random=random or math.random, players={}, phase="lobby", match=0, round=0, turn=0, deadline=0, started=0, revision=0, choices={}, host=nil,last=nil,messages={},lastReaction={},messageId=0,solo=nil,soloOutcome=nil,autoStartAt=nil}
+function R.new(capacity, random, riskRandom)
+ return {capacity=capacity or 100, random=random or math.random,riskRandom=riskRandom or random or math.random, players={}, phase="lobby", match=0, round=0, turn=0, deadline=0, started=0, revision=0, choices={}, host=nil,last=nil,messages={},lastReaction={},messageId=0,solo=nil,soloOutcome=nil,autoStartAt=nil}
 end
 function R.add(s,id,name,bot)
  if s.players[id] then return false end
@@ -71,8 +72,9 @@ local function begin(s,now)
  s.round+=1
  s.turn=1
  s.last=nil;s.solo=nil;s.soloOutcome=nil
+ s.fragility=.65+.70*math.clamp(s.riskRandom(),0,1)
  for _,p in pairs(s.players) do
-  if p.status~="spectator" then p.status=p.connected==false and not p.bot and "away" or "aboard";p.earned=0;p.previousRank=p.rank end
+  if p.status~="spectator" then p.status=p.connected==false and not p.bot and "away" or "aboard";p.earned=0;p.basePoints=0;p.closeCallBonus=0;p.soloLaunchBonus=0;p.previousRank=p.rank end
  end
  open(s,now)
 end
@@ -104,18 +106,27 @@ function R.advance(s,now)
   if p.status=="aboard" then
    local c=s.choices[id]
    if not c or c.choice=="escape" then
-    p.status="escaped";p.earned=R.pointsAt(s.turn);p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end;table.insert(p.dives,{round=s.round,depth=s.turn*100,points=p.earned,outcome="escaped",solo=s.solo==id})
-    if s.solo==id then p.soloEscapes+=1;s.soloOutcome={id=id,escaped=true,points=p.earned,depth=s.turn*100} end;table.insert(escaped,id)
+    p.status="escaped";table.insert(escaped,id)
    else table.insert(aboard,p) end
   end
  end
- -- One private shared roll, after escapes; no fixed implosion boundary.
- local risk=R.hazardAt(s.turn)
+ -- One private shared roll; bonuses are calculated only once the simultaneous batch resolves.
+ local risk=R.hazardAt(s.turn,s.fragility)
  local imploded=#aboard>0 and risk>0 and s.random()<risk
+ local bonuses={}
+ for _,id in ipairs(escaped) do
+  local p=s.players[id];local c=s.choices[id];local explicit=c and c.choice=="escape"
+  p.basePoints=R.pointsAt(s.turn);p.closeCallBonus=explicit and imploded and R.escapeBonuses.closeCall or 0;p.soloLaunchBonus=explicit and #escaped==1 and R.escapeBonuses.soloLaunch or 0
+  p.earned=p.basePoints+p.closeCallBonus+p.soloLaunchBonus;p.total+=p.earned;p.deepest=math.max(p.deepest,s.turn*100);if s.turn==1 then p.early+=1 end
+  if p.closeCallBonus>0 then p.closeCalls+=1 end;if p.soloLaunchBonus>0 then p.soloLaunches+=1 end
+  table.insert(p.dives,{round=s.round,depth=s.turn*100,points=p.earned,basePoints=p.basePoints,closeCallBonus=p.closeCallBonus,soloLaunchBonus=p.soloLaunchBonus,outcome="escaped",solo=s.solo==id})
+  if s.solo==id then p.soloEscapes+=1;s.soloOutcome={id=id,escaped=true,points=p.earned,depth=s.turn*100} end
+  if p.closeCallBonus+p.soloLaunchBonus>0 then table.insert(bonuses,{id=id,closeCall=p.closeCallBonus,soloLaunch=p.soloLaunchBonus})end
+ end
  if imploded then
   for _,p in ipairs(aboard) do p.status="lost";p.implosions+=1;table.insert(p.dives,{round=s.round,depth=(s.turn+1)*100,points=0,outcome="lost",solo=s.solo==p.id});table.insert(lost,p.id);if s.solo==p.id then s.soloOutcome={id=p.id,escaped=false,points=0,depth=(s.turn+1)*100} end end
  end
- s.last={depth=s.turn*100,escaped=escaped,lost=lost,imploded=imploded}
+ s.last={depth=s.turn*100,escaped=escaped,lost=lost,bonuses=bonuses,imploded=imploded}
  s.choices={};ranks(s)
  if imploded or #aboard==0 then
   s.phase=s.round==6 and "finished" or "break"
