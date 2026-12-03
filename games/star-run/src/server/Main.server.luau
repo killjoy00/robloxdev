@@ -108,6 +108,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
+    elseif action=="resolveSwap" and s.run and type(value)=="string" then Run.resolveSwap(s.run,value); settle(player,s)
+    elseif action=="resolveFusion" and s.run and type(value)=="string" then Run.resolveFusion(s.run,value); settle(player,s)
     elseif action=="continueRival" and s.run then Run.continueRival(s.run); settle(player,s)
     elseif action=="evolve" and s.run and type(value)=="string" then Run.evolve(s.run,value); settle(player,s)
     elseif action=="prototype" and s.run and type(value)=="string" then Run.prototype(s.run,value)

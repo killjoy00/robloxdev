@@ -49,7 +49,7 @@ function A.events(state,r,now)
             cue(r.win and "card" or "nova","result",.8,r.win and 1.18 or .58)
         elseif r.phase=="intermission" or r.phase=="rivalVictory" then
             cue("explosion","result",.75,.58); cue("card","result",.62,1.08)
-        elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" then
+        elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" then
             cue("card","ui",.55,r.phase=="merchant" and .73 or 1.10)
         elseif r.phase=="rivalIntro" then
             cue("warning","alert",.86,.72)

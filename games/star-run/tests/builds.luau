@@ -136,3 +136,5 @@ require("./audio")
 require("./combat_parity")
 
 require("./passive_parity")
+
+require("./draft_parity")
