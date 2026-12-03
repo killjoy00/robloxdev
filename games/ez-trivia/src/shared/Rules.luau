@@ -49,9 +49,11 @@ function R.match(groups,rng,event)
     assert(#groups>=R.Rounds,"not enough categories")
     local shuffled=R.shuffle(groups,rng)
     local flags
+    local visualGroups={}
     local mixed,focus={},{}
     for _,cat in ipairs(shuffled) do
         if cat.name=="World Flags" then flags=cat
+        elseif cat.name=="Visual Math" or cat.name=="Chart Reading" then table.insert(visualGroups,cat)
         else
             table.insert(mixed,cat)
             if event and event.categories and table.find(event.categories,cat.name) then table.insert(focus,cat) end
@@ -59,11 +61,15 @@ function R.match(groups,rng,event)
     end
     local flagSlot=flags and ({3,6,8})[rng:NextInteger(1,3)] or -1
     local focusSlots={[1]=true,[2]=true,[4]=true,[5]=true,[7]=true,[9]=true}
+    local visualSlots={}
+    for _,slot in ipairs({3,6,8,10}) do if slot~=flagSlot then table.insert(visualSlots,slot) end end
+    local visualSlot=#visualGroups>0 and visualSlots[rng:NextInteger(1,#visualSlots)] or -1
     local used,cats,questions={},{},{}
     local focusIndex=0
     for index,tier in ipairs(R.Tiers) do
         local cat
         if index==flagSlot then cat=flags
+        elseif index==visualSlot then cat=visualGroups[rng:NextInteger(1,#visualGroups)]
         elseif #focus>0 and focusSlots[index] then
             focusIndex+=1;cat=focus[(focusIndex-1)%#focus+1]
         else
