@@ -2,6 +2,8 @@
 local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
+local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
+local Workspace=game:GetService("Workspace")
 local S={}
 local C=Color3.fromRGB
 local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB"}
@@ -17,12 +19,21 @@ local function send(command,...)
  local args=table.pack(...);task.spawn(function()pcall(function()command:InvokeServer(table.unpack(args,1,args.n))end)end)
 end
 local function sorted(s)local a={};for _,p in ipairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end;table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end);local n=0;local t=nil;for i,p in ipairs(a) do if t~=p.total then n=i;t=p.total end;p.displayRank=n end;return a end
+local function animalPortrait(parent,q)
+ local kind,color=Layout.kind(q.id,q.animal,q.suit)
+ local view=Instance.new("ViewportFrame");view.Size=UDim2.fromScale(1,.67);view.BackgroundColor3=colors[color];view.BackgroundTransparency=.2;view.Ambient=C(222,235,228);view.LightColor=C(255,244,214);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=parent;rounded(view,9)
+ local world=Instance.new("WorldModel");world.Parent=view
+ local rig=Animal.create(world,q.id,q.name,kind,color,false);rig.tag:Destroy()
+ local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2.8,7.8),Vector3.new(0,2,0));camera.FieldOfView=42;camera.Parent=view;view.CurrentCamera=camera
+ return view
+end
 function S.new(gui,command,id)
  local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,nextReaction=0}
- local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.fromScale(.5,.075);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui
+ local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
- self.info=label(gui,"",UDim2.new(.05,0,.135,0),UDim2.new(.9,0,0,38),13);self.info.TextStrokeTransparency=.6
- local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.fromScale(.5,.18);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel
+ self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
+ self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
+ local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel
  local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-20,0,23),15);self.heading=heading
  self.pages={}
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
@@ -58,9 +69,14 @@ function S:update(s)
  elseif ranks[1] then msg=ranks[1].name.." leads • "..ranks[1].total.." pts" end
  self.info.Text=msg
  local messages={};for i=math.max(1,#(s.messages or {})-2),#(s.messages or {}) do local m=s.messages[i];table.insert(messages,(nameBy[m.player] or "Diver")..": "..(Rules.reactions[m.code] or ""))end;self.feed.Text=#messages>0 and table.concat(messages,"\n") or "Say something to the crew!"
+ local last=s.messages and s.messages[#s.messages];self.lastFeedAt=last and last.at;self.liveFeed.Visible=last~=nil and s.phase=="dive" and Workspace:GetServerTimeNow()-last.at<8;self.liveFeed.Text=self.liveFeed.Visible and ((nameBy[last.player] or "Diver")..": "..(Rules.reactions[last.code] or "")) or ""
  local key=tostring(s.revision)..":"..s.phase..":"..s.round
  if key~=self.key then self.key=key
   for _,v in ipairs(self.scoreScroll:GetChildren()) do if v:IsA("GuiObject") then v:Destroy() end end
+  if final then
+   local podium=Instance.new("Frame");podium.Name="WinnerPodium";podium.Size=UDim2.new(1,-8,0,116);podium.BackgroundTransparency=1;podium.Parent=self.scoreScroll
+   for i=1,math.min(3,#ranks) do local q=ranks[i];local card=Instance.new("Frame");card.Position=UDim2.new((i-1)/3,2,0,2);card.Size=UDim2.new(1/3,-4,1,-4);card.BackgroundColor3=q.displayRank==1 and C(235,196,117) or C(117,173,177);card.Parent=podium;rounded(card,10);animalPortrait(card,q);local title=label(card,"#"..q.displayRank.." "..q.name.."\n"..q.total.." pts",UDim2.fromScale(.03,.68),UDim2.fromScale(.94,.30),12);title.TextColor3=C(31,57,74) end
+  end
   for _,q in ipairs(ranks) do
    local a,c=Layout.kind(q.id,q.animal,q.suit);local line=Instance.new("TextLabel");line.Size=UDim2.new(1,-8,0,29);line.BackgroundColor3=colors[c];line.TextColor3=C(32,55,68);line.Font=Enum.Font.GothamBold;line.TextSize=12;line.TextXAlignment=Enum.TextXAlignment.Left;line.TextTruncate=Enum.TextTruncate.AtEnd
    local delta=q.previousRank and q.previousRank-q.displayRank or 0
@@ -73,6 +89,8 @@ function S:update(s)
   end end
  end
  local phaseKey=s.match..":"..s.round..":"..s.phase
- if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.open("scores",final and "Final results • winners" or "Dive "..s.round.." results") elseif self.page=="scores" then self.panel.Visible=false end end
+ if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.open("scores",final and (ranks[1] and ranks[1].name.." leads the winners!" or "Final results") or "Dive "..s.round.." results") elseif self.page=="scores" then self.panel.Visible=false end end
+ local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching then self.open("chat","Spectators • cheer or bluff") end;self.wasWatching=watching
 end
+function S:frame()if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end end
 return S

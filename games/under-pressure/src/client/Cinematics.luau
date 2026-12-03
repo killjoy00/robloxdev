@@ -112,6 +112,8 @@ function F.update(self,s)
   if not rowData[seat.row] then rowData[seat.row]=seat end
  end
  for key,rig in pairs(self.crew) do if not active[key] then rig.model:Destroy();self.crew[key]=nil end end
+ local layoutKey=tostring(#seats)
+ if self.layoutKey~=layoutKey then self.layoutKey=layoutKey
  for _,bench in pairs(self.benches) do bench:Destroy() end;self.benches={}
  -- Lightweight tiered benches, each row derived from the actual seated roster.
  for row,seat in pairs(rowData) do
@@ -120,6 +122,7 @@ function F.update(self,s)
   part(bench,"Seat cushion",Vector3.new(55,.48,2.5),CFrame.new(0,y,z),C(106,175,185),Enum.Material.SmoothPlastic)
   part(bench,"Backrest",Vector3.new(55,.9,.46),CFrame.new(0,y+.48,z-.99),C(74,145,160),Enum.Material.SmoothPlastic)
   table.insert(self.benches,bench)
+ end
  end
  self.root:SetAttribute("RenderedCrewCount",#seats)
  if self.spotlight then self.spotlight:Destroy();self.spotlight=nil end
