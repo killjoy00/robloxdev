@@ -134,3 +134,5 @@ require("./choices_pacing")
 require("./audio")
 
 require("./combat_parity")
+
+require("./passive_parity")

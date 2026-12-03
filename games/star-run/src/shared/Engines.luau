@@ -82,7 +82,10 @@ function E.damageFactor(s,e,id,priority,isBoss)
     if e.hp<=e.maxHp*.30 then factor*=1+bonus(E.rank(s,"finisher"),.04,.15,.25) end
     if e.hp>=e.maxHp*.75 then factor*=1+bonus(E.rank(s,"opening_salvo"),.04,.15,.25) end
     local focus=E.rank(s,"shield_focus")
-    if focus>0 and s.shield>=s.maxShield*.75 then factor*=1+bonus(focus,.025,.10,.15)+(s.hull>=s.maxHull and (focus>=10 and .18 or (focus>=5 and .12 or 0)) or 0) end
+    if s.parityProgression then
+        if focus>0 and s.shield>s.maxShield*.75 then factor*=1+bonus(focus,.025,.10,.15) end
+        if s.hull>=s.maxHull-.01 then factor*=1+(focus>=5 and .12 or 0)+(focus>=10 and .18 or 0) end
+    elseif focus>0 and s.shield>=s.maxShield*.75 then factor*=1+bonus(focus,.025,.10,.15)+(s.hull>=s.maxHull and (focus>=10 and .18 or (focus>=5 and .12 or 0)) or 0) end
     return factor
 end
 function E.charge(s,amount)
