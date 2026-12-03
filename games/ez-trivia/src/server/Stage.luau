@@ -152,6 +152,12 @@ function Stage:phase(phase,q,index)
     self:stopPulse()
     local visual=q and (phase=="question" or phase=="reveal") and q.visual or nil
     FlagView.draw(self.flag,visual)
+    if visual then
+        local scale=math.min(275/visual.w,149.6/visual.h)
+        local w,h=visual.w*scale/1100,visual.h*scale/340
+        self.flag.Size=UDim2.fromScale(w,h)
+        self.flag.Position=UDim2.fromScale(.04+(.25-w)/2,.225+(.44-h)/2)
+    end
     self.prompt.Position=UDim2.fromScale(visual and .32 or .04,.22)
     self.prompt.Size=UDim2.fromScale(visual and .64 or .92,.46)
     for i,pad in ipairs(self.pads) do
