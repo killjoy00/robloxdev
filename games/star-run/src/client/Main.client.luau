@@ -212,6 +212,7 @@ local hangarTab="fleet"
 local fleetIndex=1
 local pilotIndex=1
 local rivalIndex=1
+local rivalHistory=false
 local artifactIndex=1
 local merchantPage=1
 local groupIndex=1
@@ -290,20 +291,46 @@ local function showPortrait(record)
     portraitSeed=record.seed
     portraitWorld:ClearAllChildren()
     local random=Random.new(record.seed)
-    local color=Color3.fromHSV(random:NextNumber(),.55,.85)
-    local function piece(size,x,y,z,tint,rotation)
-        return part(portraitWorld,size,tint,CFrame.new(x,y,z)*CFrame.Angles(0,0,rotation or 0),Enum.Material.Metal)
+    local tint=Color3.fromHSV(random:NextNumber(),.46,.80)
+    local trim=tint:Lerp(C.white,.33)
+    local accent=({charged_barrage=C.red,interceptor_screen=C.cyan,reactive_shield=C.green,hunter_lock=C.amber,mine_scatter=C.purple})[record.trait] or C.red
+    local function piece(size,x,y,z,color,rotation,mat,class)
+        return part(portraitWorld,size,color,CFrame.new(x,y,z)*CFrame.Angles(0,0,rotation or 0),mat or Enum.Material.Metal,class)
     end
-    piece(Vector3.new(2.9,.75,1.15),0,-.30,0,C.steel)
-    local helmet=piece(Vector3.new(1.95,2.1,1.55),0,1.2,0,color)
-    local mesh=new("SpecialMesh",helmet,{MeshType=Enum.MeshType.Sphere,Scale=Vector3.new(1,1,1)})
-    piece(Vector3.new(1.64,.62,.43),0,1.4,.69,C.bg)
+    piece(Vector3.new(3.35,.76,1.35),0,-.35,0,C.steel)
+    piece(Vector3.new(1.35,.66,.94),0,.10,.03,C.bg)
     for _,side in ipairs({-1,1}) do
-        piece(Vector3.new(.54,.17,.12),side*.39,1.46,.94,C.red,side*.12).Material=Enum.Material.Neon
-        piece(Vector3.new(.28,.88,.56),side*.96,1.12,0,C.steel)
+        piece(Vector3.new(1.05,.68,1.1),side*1.16,-.13,.08,tint,-side*.18)
+        piece(Vector3.new(.53,.09,.16),side*1.16,.16,.67,accent,-side*.18,Enum.Material.Neon)
+        piece(Vector3.new(.55,.29,.18),side*.92,-.27,.68,trim,side*.09)
     end
-    piece(Vector3.new(.71,.35,.49),0,.73,.70,C.line)
-    piece(Vector3.new(.21,.55,.27),random:NextInteger(-1,1)*.46,2.0,.57,C.white)
+    local helmet=piece(Vector3.new(1.95,2.1,1.55),0,1.2,0,tint)
+    local mesh=new("SpecialMesh",helmet,{MeshType=Enum.MeshType.Sphere,Scale=Vector3.new(1,1,1)})
+    local brow=piece(Vector3.new(1.84,.24,.49),0,1.78,.61,trim,0,Enum.Material.Metal)
+    local visor=piece(Vector3.new(1.70,.65,.45),0,1.40,.68,C.bg)
+    local visorShape=random:NextInteger(1,3)
+    for _,side in ipairs({-1,1}) do
+        local angle=visorShape==1 and side*.13 or (visorShape==2 and -side*.18 or 0)
+        local width=visorShape==3 and .68 or .57
+        piece(Vector3.new(width,.20,.14),side*.40,1.44,.95,accent,angle,Enum.Material.Neon)
+        piece(Vector3.new(width*.66,.055,.08),side*.40,1.50,.99,C.white,angle,Enum.Material.Neon)
+        piece(Vector3.new(.32,.92,.58),side*.99,1.12,0,C.steel)
+        piece(Vector3.new(.16,.44,.60),side*1.11,1.15,0,trim)
+        piece(Vector3.new(.37,.29,.37),side*.64,.84,.63,C.bg,side*.34)
+        piece(Vector3.new(.32,.09,.09),side*.64,.91,.84,accent,side*.34,Enum.Material.Neon)
+        if random:NextInteger(1,3)==1 then
+            piece(Vector3.new(.10,.54,.08),side*.79,1.82,.62,C.white,-side*.33)
+        end
+    end
+    piece(Vector3.new(.78,.40,.48),0,.71,.71,C.line)
+    for i=1,3 do piece(Vector3.new(.09,.21,.08),(i-2)*.18,.71,.97,C.bg) end
+    local crest=random:NextInteger(1,3)
+    for i=1,crest do piece(Vector3.new(.13,.44,.16),(i-(crest+1)/2)*.22,2.05,.55,accent,0,Enum.Material.Neon) end
+    local antenna=random:NextInteger(1,2)==1
+    if antenna then
+        piece(Vector3.new(.10,.68,.10),.91,2.0,-.04,C.steel,-.12)
+        piece(Vector3.new(.16,.16,.16),.95,2.36,-.04,accent,0,Enum.Material.Neon)
+    end
 end
 local enemies,bullets,friendlyShots,mines,capturedShips={},{},{},{},{}
 local oldRun=nil
@@ -538,7 +565,7 @@ draw=function(s)
         if r.phase=="combat" and (r.boss or r.rival) then
             for _,enemy in ipairs(r.enemies) do
                 if Campaign.isBoss(enemy.kind) or enemy.rival then
-                    if enemy.rival and not r.boss then warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name); cue.Text=Rival.Traits[r.rival.trait].name end
+                    if enemy.rival and not r.boss then warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name); cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
                     bossTrack.Visible=true
                     bossFill.BackgroundColor3=enemy.protected and C.amber or C.red
                     bossFill.Size=UDim2.fromScale(math.clamp(enemy.hp/enemy.maxHp,0,1),1)
@@ -584,6 +611,7 @@ draw=function(s)
             end
             if v.rival then
                 m:ScaleTo(1.38)
+                local flag=part(m,Vector3.new(.20,.20,1.10),C.amber,CFrame.new(0,1.1,-.7),Enum.Material.Neon); flag.Name="RivalEmblem"
                 for i=1,12 do
                     local angle=i*math.pi/6
                     local glow=part(m,Vector3.new(.18,.13,1.8),C.red,CFrame.new(math.cos(angle)*4.1,.65,math.sin(angle)*4.1)*CFrame.Angles(0,-angle,0),Enum.Material.Neon)
@@ -617,6 +645,9 @@ draw=function(s)
             local heavy=Campaign.isHeavy(v.kind)
             local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
             local tint=v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red))
+            if v.rivalMine then
+                local mine=part(world,Vector3.new(1.05,.64,1.05),C.amber,CFrame.new(v.x,.4,v.z),Enum.Material.Neon); mine.Shape=Enum.PartType.Ball; return mine
+            end
             return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
@@ -682,8 +713,8 @@ draw=function(s)
             local spec=Rival.Traits[r.rival.trait]
             title.Text=r.phase=="rivalIntro" and "RIVAL SIGHTED!" or "RIVAL DEFEATED!"; title.TextColor3=r.phase=="rivalIntro" and C.red or C.green
             showPortrait(r.rival)
-            desc.Position=UDim2.fromScale(.05,.50); desc.Size=UDim2.fromScale(.90,.21)
-            desc.Text=r.rival.name.."\n"..spec.name.." / "..(r.phase=="rivalIntro" and spec.counter or "Personal revenge achieved. Finish your run to record the trophy.")
+            desc.Position=UDim2.fromScale(.05,.47); desc.Size=UDim2.fromScale(.90,.30)
+            desc.Text=r.rival.name.."  /  "..r.rival.defeats.." defeats\n"..spec.name.." / "..(r.phase=="rivalIntro" and spec.counter or "Personal revenge achieved. Finish your run to record the trophy.").."\n"..Rival.flavor(r.rival)
             for i=1,4 do setChoice(i,nil,nil) end
             setPrimary("CONTINUE",function() action("continueRival") end)
         elseif r.phase=="fusionSwap" then
@@ -869,16 +900,31 @@ draw=function(s)
             local entry=list[rivalIndex]
             title.Text="RIVAL JOURNAL"; title.TextColor3=C.red
             if entry then
-                showPortrait(entry)
                 local active=s.profile.rivalActive and s.profile.rivalActive.id==entry.id
-                desc.Position=UDim2.fromScale(.05,.49); desc.Size=UDim2.fromScale(.90,.18)
-                desc.Text=entry.name.." / "..(active and "ACTIVE" or "RETIRED").."\n"..Rival.Traits[entry.trait].name.." · World "..entry.world.." · "..entry.defeats.." defeats · "..entry.encounters.." sightings · "..entry.escapes.." escapes"
-                choices[1].Position=UDim2.fromScale(.05,.69); choices[1].Size=UDim2.fromScale(.43,.10)
-                choices[2].Position=UDim2.fromScale(.52,.69); choices[2].Size=UDim2.fromScale(.43,.10)
+                title.Text=entry.name
+                if rivalHistory then
+                    local history=entry.history or {}
+                    local lines={}
+                    local outcomes={created="FIRST DEFEAT",escaped="ESCAPED",defeated="DEFEATED YOU",retired="YOU WON"}
+                    for i=#history,math.max(1,#history-4),-1 do
+                        local row=history[i]
+                        table.insert(lines,"Flight "..row.run.." · World "..row.world.." · "..outcomes[row.outcome])
+                    end
+                    desc.Position=UDim2.fromScale(.05,.155); desc.Size=UDim2.fromScale(.9,.37)
+                    desc.Text="ENCOUNTER HISTORY / LAST "..#lines.." RECORDED\n"..(#lines>0 and table.concat(lines,"\n") or "Earlier encounters predate detailed recording.").."\n"..entry.encounters.." sightings · "..entry.escapes.." escapes · "..entry.defeats.." defeats"
+                else
+                    showPortrait(entry)
+                    desc.Position=UDim2.fromScale(.05,.45); desc.Size=UDim2.fromScale(.90,.22)
+                    desc.Text=(active and "ACTIVE" or "RETIRED").." · "..Rival.Traits[entry.trait].name.." · World "..entry.world.."\n"..string.gsub(entry.source,"_"," ").." → "..string.gsub(Rival.combatKind(entry),"_"," ").."\n"..Rival.flavor(entry)
+                end
+                choices[1].Position=UDim2.fromScale(.05,.68); choices[1].Size=UDim2.fromScale(.23,.115)
+                choices[2].Position=UDim2.fromScale(.72,.68); choices[2].Size=UDim2.fromScale(.23,.115)
+                choices[3].Position=UDim2.fromScale(.29,.68); choices[3].Size=UDim2.fromScale(.42,.115)
                 setChoice(1,"< PREV",#list>1 and function() rivalIndex=(rivalIndex-2)%#list+1; draw(latest) end or nil)
                 setChoice(2,"NEXT >",#list>1 and function() rivalIndex=rivalIndex%#list+1; draw(latest) end or nil)
-            else desc.Text="No rival yet. An enemy that genuinely destroys your ship may become a personal nemesis."; setChoice(1,nil,nil); setChoice(2,nil,nil) end
-            setChoice(3,nil,nil); setChoice(4,nil,nil)
+                setChoice(3,rivalHistory and "PORTRAIT" or "HISTORY",function() rivalHistory=not rivalHistory; draw(latest) end)
+            else desc.Text="No rival yet. An enemy that genuinely destroys your ship may become a personal nemesis."; setChoice(1,nil,nil); setChoice(2,nil,nil); setChoice(3,nil,nil) end
+            setChoice(4,nil,nil)
             setPrimary("BACK TO FLEET",function() hangarTab="fleet"; draw(latest) end)
         elseif hangarTab=="pilots" then
             local id=Meta.PilotOrder[pilotIndex]
@@ -1084,7 +1130,18 @@ RunService.RenderStepped:Connect(function(dt)
     if r and r.beam>0 then
         beam.Size=Vector3.new(.45+2.1*(1-math.min(1,r.beam/2.6)),.25,38)
         beam.Transparency=.62+.10*math.sin(visualTime*20)
-        if r.bossEmitters and #r.bossEmitters>0 then
+        if r.rivalBeam and r.rivalBeamSource and #r.rivalBeamLanes>0 then
+            beam.Transparency=1
+            local emitter=enemies[r.rivalBeamSource]
+            for i,x in ipairs(r.rivalBeamLanes) do
+                local lane=beamLanes[i]
+                if lane and emitter then
+                    local from=Vector3.new(emitter.x+x,-.58,emitter.z); local to=Vector3.new(x,-.58,12)
+                    lane.Size=Vector3.new(.48+1.2*(1-math.min(1,r.beam/1.9)),.22,(to-from).Magnitude)
+                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Transparency=.54+.12*math.sin(visualTime*24)
+                end
+            end
+        elseif r.bossEmitters and #r.bossEmitters>0 then
             beam.Transparency=1
             for i,id in ipairs(r.bossEmitters) do
                 local lane=beamLanes[i]; local emitter=enemies[id]

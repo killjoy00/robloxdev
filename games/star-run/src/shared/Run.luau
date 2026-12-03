@@ -122,7 +122,7 @@ function Run.new(seed,hangar,shipId,pilotId,rival,artifactId,enhancedPacing)
     if hangar.lance_start>0 then weapons.lance=math.max(1,weapons.lance or 0) end
     artifactId=Choices.Artifacts[artifactId] and artifactId or "standard"
     if artifactId=="glass_fleet" then h*=.50; sh*=1.25 elseif artifactId=="drone_armada" then weapons={} end
-    return {artifactId=artifactId,parityProgression=enhancedPacing==true,fusionDeclined={},pendingSwap=nil,pendingFusion=nil,curatedOffer=nil,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
+    return {artifactId=artifactId,parityProgression=enhancedPacing==true,fusionDeclined={},pendingSwap=nil,pendingFusion=nil,curatedOffer=nil,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,rivalBeamLanes={},rivalBeamSource=nil,rivalMinesDestroyed=0,rivalCue="",rivalEncounterWorld=nil,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
         damage=12,hangarDamage=0,interval=.48,fire=.15,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,openerIndex=1,boss=false,
         enemies={},bullets={},friendly={},mines={},offers={},ranks={},slots={spec.signature},abilityRanks={[spec.signature]=1+hangar.signature_rank},cooldowns={[spec.signature]=0},
         consumed={},consumedRanks={},engine=Engines.new(),weaponRanks=weapons,evolutions={},evolutionWeapon=nil,mutation=nil,mutationOffers={},labSeen=false,arsenalProc=0,lastArsenalProc="",weaponTimers={seeker=0,arc=0,lance=0},weaponEvents={},weaponSerial=0,xpRemainder=0,synergyFlags={},linkFlags={},
@@ -186,7 +186,7 @@ end
 local function cancelBeam(s)
     if s.beam>0 then
         s.prevented+=s.rivalBeam and s.rivalBeamDamage or (s.bossBeamDamage>0 and Bosses.beamDamage(s) or 37*Campaign.Worlds[s.world].damage)
-        s.bossBeamDamage=0; s.bossEmitters={}
+        s.bossBeamDamage=0; s.bossEmitters={}; s.rivalBeamLanes={}; s.rivalBeamSource=nil
         s.beam=0; s.rivalBeam=false; s.beamIn=7; s.beamEvent+=1; s.lastBeam="cancelled"; s.beamsCancelled+=1
         return true
     end
@@ -201,7 +201,7 @@ local function finish(s,win,reason)
     base=base+2*meta(s,"stipend")
     s.cores=math.floor(base*(1+.08*meta(s,"cores"))*(s.synergyFlags.salvager and 1.25 or 1)*(s.pilotId=="scavenger" and 1.15 or 1)*(s.prototypes.salvage_charter and 1.75 or 1)+.5)
     s.bullets={}; s.friendly={}; s.mines={}; s.engine.allies={}
-    s.beam=0; s.guard=0; s.effects={}; s.statuses={}
+    s.beam=0; s.rivalBeam=false; s.rivalBeamLanes={}; s.rivalBeamSource=nil; s.guard=0; s.effects={}; s.statuses={}
 end
 local function heal(s,value)
     s.hull=math.min(s.maxHull,s.hull+value)
@@ -291,7 +291,7 @@ local function damage(s,e,n)
     if not e or not targetable(s,e) then return 0 end
     if e.rivalTrait=="reactive_shield" then
         if (e.rivalShield or 0)>0 then n*=.5
-        elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5 end
+        elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5; s.rivalCue="REACTIVE SHIELD / WAIT FOR OPENING" end
     end
     if s.director.enabled and Campaign.isBoss(e.kind) then n*=Bosses.protection(s,e)
     elseif e.moduleShield then n*=.40 elseif e.ventArmor then n*=.70 end
@@ -433,11 +433,26 @@ local function clearBullets(s,predicate,limit)
     local count=0
     for i=#s.bullets,1,-1 do
         if count<(limit or math.huge) and predicate(s.bullets[i]) then
-            s.prevented+=s.bullets[i].damage or 0
+            local b=s.bullets[i]
+            s.prevented+=b.damage or 0
+            if b.rivalMine then s.rivalMinesDestroyed+=1 end
             table.remove(s.bullets,i); count+=1
         end
     end
     return count
+end
+local function hitRivalMine(s,index,n)
+    local b=s.bullets[index]
+    if not b or not b.rivalMine then return false end
+    b.hp-=n
+    if b.hp<=0 then
+        s.prevented+=b.damage; s.rivalMinesDestroyed+=1
+        s.destroyId+=1; s.lastDestroy="light"
+        table.insert(s.destroyEvents,{id=s.destroyId,x=b.x,z=b.z,heavy=false})
+        if #s.destroyEvents>24 then table.remove(s.destroyEvents,1) end
+        table.remove(s.bullets,index)
+    end
+    return true
 end
 local function friendly(s,kind,x,z,target,dmg)
     if #s.friendly>=96 or not target then return end
@@ -682,7 +697,7 @@ function Run.retreat(s)
 end
 function Run.reward(s)
     if s.phase~="ended" then return nil end
-    return {cores=s.cores,maxWorld=s.stageClears,maxPrevented=math.floor(s.prevented),maxSeeker=s.weaponRanks.seeker or 0,maxArc=s.weaponRanks.arc or 0,swarm=s.swarmSeen and 1 or 0,kills=s.kills,beamsCancelled=s.beamsCancelled,rivalResult={seed=s.seed,world=s.deathWorld or s.world,source=s.lastKillingSource,id=s.rival and s.rival.id or nil,outcome=s.rivalOutcome}}
+    return {cores=s.cores,maxWorld=s.stageClears,maxPrevented=math.floor(s.prevented),maxSeeker=s.weaponRanks.seeker or 0,maxArc=s.weaponRanks.arc or 0,swarm=s.swarmSeen and 1 or 0,kills=s.kills,beamsCancelled=s.beamsCancelled,rivalResult={seed=s.seed,world=s.rivalEncounterWorld or s.deathWorld or s.world,source=s.lastKillingSource,id=s.rival and s.rival.id or nil,outcome=s.rivalOutcome}}
 end
 local function commitFusion(s,id)
     if s.fusionDeclined[id] or s.banished[id] or not Build.eligible(s,Catalog,id) then return false end
@@ -996,7 +1011,11 @@ local function stepFriendly(s,dt)
             local dx,dz=target.x-b.x,target.z-b.z
             local dist=math.sqrt(dx*dx+dz*dz)
             local move=((b.kind=="rocket" or b.kind=="seeker" or b.kind=="seeker_shard" or b.kind=="captured_missile") and 25 or 34)*dt
-            if dist<=move then
+            local fraction=dist>.0001 and math.min(1,move/dist) or 1
+            local mine=(b.kind=="seeker" or b.kind=="rocket" or b.kind=="seeker_shard") and Rival.mineOnPath(s,b.x,b.z,b.x+dx*fraction,b.z+dz*fraction)
+            if mine then
+                hitRivalMine(s,mine,b.damage); table.remove(s.friendly,i)
+            elseif dist<=move then
                 if b.kind=="seeker" or b.kind=="ace" or b.kind=="turret" then
                     gunDamage(s,target,b.damage,b.kind)
                     if b.kind=="seeker" and s.mutation=="split_seeker" then
@@ -1131,11 +1150,13 @@ function Run.step(s,dt)
         end
     end
     if s.rival and not s.rivalSpawned and not s.boss and s.world==math.min(3,s.rival.world) and s.worldT>=(s.world==1 and 30 or 25) and #s.enemies<=11 then
-        local e=spawn(s,"gunship",0,-19)
+        local kind=s.parityProgression and Rival.combatKind(s.rival) or "gunship"
+        local e=spawn(s,kind,0,-19,true)
         if e then
             e.rival=true; e.rivalTrait=s.rival.trait; e.rivalTimer=2.8; e.rivalRank=math.min(3,s.rival.defeats+s.rival.escapes)
-            e.maxHp=math.min(740,160*s.world*(1+.15*(e.rivalRank-1))); e.hp=e.maxHp; e.fire=3.2; e.speed*=.4
-            s.rivalSpawned=true; s.phase="rivalIntro"; return
+            local base=s.parityProgression and math.max(160,e.maxHp*4.5) or 160*s.world
+            e.maxHp=math.min(740,base*(1+.15*(e.rivalRank-1))); e.hp=e.maxHp; e.fire=3.2; e.speed*=.4; e.xp=0
+            s.rivalSpawned=true; s.rivalEncounterWorld=s.world; s.rivalCue="RIVAL SIGHTED"; s.phase="rivalIntro"; return
         end
     end
     local function emit(e,kind,status,x,overrideDamage,angle)
@@ -1177,17 +1198,28 @@ function Run.step(s,dt)
                 local trait=e.rivalTrait
                 local power=stage.damage*(1+.12*(e.rivalRank-1))
                 if trait=="charged_barrage" or trait=="hunter_lock" then
-                    if s.beam<=0 then s.rivalBeam=true; s.rivalBeamDamage=(trait=="charged_barrage" and 38 or 24)*power; s.beam=trait=="charged_barrage" and 1.9 or 1.6 end
+                    if s.beam<=0 then
+                        s.rivalBeam=true; s.rivalBeamDamage=(trait=="charged_barrage" and 38 or 24)*power; s.beam=trait=="charged_barrage" and 1.9 or 1.6
+                        s.rivalBeamSource=e.id; s.rivalBeamLanes=trait=="charged_barrage" and {-1.45,1.45} or {0}
+                        s.rivalCue=trait=="charged_barrage" and "TWIN BEAMS / INTERRUPT" or "HUNTER LOCK / DEFEND NOW"
+                    end
                     e.rivalTimer=trait=="charged_barrage" and 9.5 or 7
                 elseif trait=="interceptor_screen" then
                     if not e.escortsUsed and #s.enemies<=11 then
                         for _,side in ipairs({-1,1}) do table.insert(reinforcements,{kind="interceptor",x=e.x+side*5,z=e.z+2,rivalEscort=true}) end
-                        e.escortsUsed=true
+                        e.escortsUsed=true; s.rivalCue="INTERCEPTOR SCREEN / TWO ESCORTS"
                     end
                     e.rivalTimer=11
                 elseif trait=="mine_scatter" then
-                    for _,side in ipairs({-5,0,5}) do emit(e,"mine",nil,e.x+side,12*power) end
-                    e.rivalTimer=10
+                    for _,side in ipairs({-5,0,5}) do
+                        if s.parityProgression then
+                            if #s.bullets<100 then
+                                s.serial+=1
+                                table.insert(s.bullets,{id=s.serial,kind="mine",x=e.x+side,z=e.z+2,vx=side*.15,vz=8,damage=12*power,rivalMine=true,hp=15,maxHp=15,fuse=3.8,source="rival"})
+                            end
+                        else emit(e,"mine",nil,e.x+side,12*power) end
+                    end
+                    s.rivalCue="MINE FIELD / SHOOT OR CLEAR"; e.rivalTimer=10
                 else e.rivalTimer=8 end
             end
         end
@@ -1210,7 +1242,17 @@ function Run.step(s,dt)
         local b=s.bullets[i]
         local oldX,oldZ=b.x,b.z
         b.x+=b.vx*dt*bulletSlow; b.z+=b.vz*dt*bulletSlow
-        if Engines.intercept(s,b,oldX,oldZ) then table.remove(s.bullets,i)
+        if b.rivalMine then b.fuse-=dt*bulletSlow end
+        if Engines.intercept(s,b,oldX,oldZ) then
+            if b.rivalMine then s.rivalMinesDestroyed+=1 end
+            table.remove(s.bullets,i)
+        elseif b.rivalMine then
+            local distance=b.x^2+(b.z-12)^2
+            if b.fuse<=0 or distance<=1.8^2 or b.z>18 then
+                table.remove(s.bullets,i)
+                if distance<=5.2^2 then hurt(s,b.damage,"mine",nil,false,"rival") end
+                if s.phase=="ended" then return end
+            end
         elseif b.z>=11.5 then
             table.remove(s.bullets,i)
             local cross=math.clamp((11.5-oldZ)/math.max(.0001,b.z-oldZ),0,1)
@@ -1222,9 +1264,13 @@ function Run.step(s,dt)
     if s.rivalBeam and s.beam>0 then
         s.beam-=dt*slow
         if s.beam<=0 then
-            s.beam=0; s.rivalBeam=false; s.beamEvent+=1; s.lastBeam="fired"
-            hurt(s,s.rivalBeamDamage,"beam",nil,false,"rival")
-            if s.phase=="ended" then return end
+            local lanes=s.rivalBeamLanes
+            s.beam=0; s.rivalBeam=false; s.rivalBeamLanes={}; s.rivalBeamSource=nil; s.beamEvent+=1; s.lastBeam="fired"
+            local hits=s.parityProgression and math.max(1,#lanes) or 1
+            for _=1,hits do
+                hurt(s,s.rivalBeamDamage/hits,"beam",nil,false,"rival")
+                if s.phase=="ended" then return end
+            end
         end
     end
     if s.boss and s.director.enabled then
@@ -1306,8 +1352,12 @@ function Run.step(s,dt)
             for i=1,barrels do
                 target=pulseTarget(s)
                 if target then
-                    gunDamage(s,target,power*(barrels==1 and 1 or .72),"pulse")
-                    recordWeapon(s,"pulse",(i-(barrels+1)/2)*.8,11,target.x,target.z)
+                    local x=(i-(barrels+1)/2)*.8
+                    local n=power*(barrels==1 and 1 or .72)
+                    local mine=Rival.mineOnPath(s,x,11,target.x,target.z)
+                    if mine then
+                        local b=s.bullets[mine]; recordWeapon(s,"pulse",x,11,b.x,b.z); hitRivalMine(s,mine,n)
+                    else gunDamage(s,target,n,"pulse"); recordWeapon(s,"pulse",x,11,target.x,target.z) end
                 end
             end
             s.shotId+=1; s.shotX=target and target.x or s.shotX; s.shotZ=target and target.z or s.shotZ
@@ -1330,10 +1380,10 @@ function Run.snapshot(s)
     local enemies,bullets,shots,mines,allies={},{},{},{},{}
     for _,a in ipairs(s.engine.allies) do table.insert(allies,{id=a.id,kind=a.kind,role=a.role,x=a.x,z=a.z,hp=a.hp,maxHp=a.maxHp}) end
     for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,formationName=e.formationName,pack=e.pack and e.pack.id or nil,packSize=e.pack and e.pack.size or nil,phaseObjective=e.phaseObjective,incoming=not targetable(s,e) and e.hp>0,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0}) end
-    for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status}) end
+    for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status,rivalMine=b.rivalMine,hp=b.hp,maxHp=b.maxHp,fuse=b.fuse}) end
     for _,b in ipairs(s.friendly) do table.insert(shots,{id=b.id,kind=b.kind,x=b.x,z=b.z}) end
     for _,m in ipairs(s.mines) do table.insert(mines,{id=m.id,x=m.x,z=m.z,fuse=m.fuse}) end
-    return {phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
+    return {phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,rivalBeamLanes=table.clone(s.rivalBeamLanes),rivalBeamSource=s.rivalBeamSource,rivalCue=s.rivalCue,rivalMinesDestroyed=s.rivalMinesDestroyed,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,bossPhase=s.bossPhase,bossCue=s.bossCue,bossEmitters=table.clone(s.bossEmitters),enemies=enemies,bullets=bullets,friendly=shots,mines=mines,offers=table.clone(s.offers),
         slots=table.clone(s.slots),abilityRanks=table.clone(s.abilityRanks),cooldowns=table.clone(s.cooldowns),effects=table.clone(s.effects),
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),

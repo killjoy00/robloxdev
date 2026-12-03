@@ -138,3 +138,5 @@ require("./combat_parity")
 require("./passive_parity")
 
 require("./draft_parity")
+
+require("./rival_parity")
