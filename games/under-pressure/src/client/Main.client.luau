@@ -60,7 +60,8 @@ local function update(new)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil end
  local p=me()
- zone.Text=s.depth>=600 and "CRUSH ZONE" or s.depth>=400 and "MIDNIGHT ZONE" or s.depth>=200 and "TWILIGHT ZONE" or "SUNLIT WATERS"
+ local trips={"Kelp Carnival","Coral Crossing","Sunken Snack Bar","Jellyfish Parade","Midnight Canyon","Deep Trouble"}
+ zone.Text=s.phase=="lobby" and "READY ROOM" or trips[math.clamp(s.round,1,6)]
  summary.Visible=s.phase=="break" or s.phase=="dive" and p and p.status=="escaped" or false
  summary.Text=p and p.status=="lost" and "0 POINTS • HULL FAILURE" or "+"..tostring(p and p.earned or 0).." POINTS BANKED"
  local aboard=0
@@ -127,9 +128,11 @@ RunService.RenderStepped:Connect(function()
   local distance=math.max(52,37/(math.tan(math.rad(34))*aspect)+12)
   local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
   local solo=s.phase=="dive" and #cinematic.seats==1
-  if solo then local seat=cinematic.seats[1];aim=Vector3.new(seat.x,seat.y+4.3,seat.z);distance=math.max(14,6/(math.tan(math.rad(34))*aspect)+3) end
+  local focusSeat=solo and cinematic.seats[1] or nil
+  if not focusSeat and social.watching and social.focus then for _,seat in ipairs(cinematic.seats) do if seat.player.id==social.focus then focusSeat=seat;break end end end
+  if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
-  local pos=solo and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,-8+distance)
+  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or Vector3.new(0,14.5,-8+distance)
   camera.CFrame=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
  end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"

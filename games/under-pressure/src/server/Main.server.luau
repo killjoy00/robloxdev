@@ -7,19 +7,33 @@ local remotes=Instance.new("Folder");remotes.Name="UnderPressure";remotes.Parent
 local stateEvent=Instance.new("RemoteEvent");stateEvent.Name="State";stateEvent.Parent=remotes
 local command=Instance.new("RemoteFunction");command.Name="Command";command.Parent=remotes
 local s=Rules.new(100)
+local Profiles=require(script.Parent:WaitForChild("Profiles"))
+local HttpService=game:GetService("HttpService")
+local serverSession=HttpService:GenerateGUID(false)
+local profiles={};local profileLoaded={};local identityChanged={};local recorded={};local saveStatus={}
+local function personalSnapshot(id)
+ local snap=Rules.snapshot(s,id);local data=profiles[id];if data then snap.logbook=Profiles.summary(data);snap.logbookSaved=saveStatus[id]==true end;return snap
+end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
 local lastRequest={}
 local function now() return Workspace:GetServerTimeNow() end
 local function publish()
  Interior.refresh(interior,s)
- for _,p in ipairs(Players:GetPlayers()) do stateEvent:FireClient(p,Rules.snapshot(s,tostring(p.UserId))) end
+ for _,p in ipairs(Players:GetPlayers()) do stateEvent:FireClient(p,personalSnapshot(tostring(p.UserId))) end
 end
 local function add(p)
  local id=tostring(p.UserId)
  if not s.players[id] then Rules.add(s,id,p.DisplayName,false) else s.players[id].connected=true end
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
+ if not profileLoaded[id] then profileLoaded[id]=true;task.spawn(function()
+  local data,ok=Profiles.load(id)
+  if not profiles[id] then profiles[id]=data;saveStatus[id]=ok end
+  local q=s.players[id];local look=data.identity
+  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") then Rules.identity(s,id,look.animal,look.suit) end
+  if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
+ end)end
 end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
@@ -40,7 +54,7 @@ end)
 for _,p in ipairs(Players:GetPlayers()) do add(p) end
 command.OnServerInvoke=function(p,action,a,b,c,d,e)
  local id=tostring(p.UserId);local t=now()
- if action=="state" then return Rules.snapshot(s,id) end
+ if action=="state" then return personalSnapshot(id) end
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if action=="practice" and s.host==id and s.phase=="lobby" then
@@ -50,7 +64,11 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
   if Rules.start(s,id,t) then publish();return true end
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then publish();return true end
- elseif action=="identity" then if Rules.identity(s,id,a,b) then publish();return true end end
+ elseif action=="identity" then if Rules.identity(s,id,a,b) then
+  identityChanged[id]=true;local look={animal=a,suit=b};local stamp=DateTime.now().UnixTimestampMillis
+  profiles[id]=Profiles.apply(profiles[id] or {records={}},nil,look,stamp);publish()
+  task.spawn(function()local saved,ok=Profiles.save(id,nil,look,stamp);if ok then profiles[id]=saved end;saveStatus[id]=ok;if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end end)
+  return true end end
  return false
 end
 while true do
@@ -62,5 +80,16 @@ while true do
    if t>=s.autoStartAt and s.host then if Rules.start(s,s.host,t) then publish() end end
   elseif s.autoStartAt then s.autoStartAt=nil;s.revision+=1;publish() end
  end
- if Rules.advance(s,t) then publish() end
+ if Rules.advance(s,t) then
+  if s.phase=="finished" then
+   local gameId=serverSession..":"..s.match
+   local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
+   for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots}
+    profiles[id]=Profiles.apply(profiles[id] or {records={}},record,nil,0)
+    task.spawn(function()local saved,ok=Profiles.save(id,record,nil,0);if ok then profiles[id]=saved end;saveStatus[id]=ok;local player=Players:GetPlayerByUserId(tonumber(id));if player then stateEvent:FireClient(player,personalSnapshot(id))end end)
+   end end
+  end
+  publish()
+ end
 end

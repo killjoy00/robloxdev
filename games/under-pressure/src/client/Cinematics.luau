@@ -50,7 +50,7 @@ local function jelly(root,i,size)
  return m
 end
 function F.new(interior)
- local self={root=Instance.new("Folder"),scenery={},crew={},seats={},benches={},zone=0,lastFrame=0,reduced=false,stress=0}
+ local self={root=Instance.new("Folder"),scenery={},crew={},seats={},benches={},zone=0,lastFrame=0,reduced=false,stress=0,emotions={},reactionId=0,round=0}
  self.root.Name="CinematicArt";self.root.Parent=interior
  -- Kelp grove and a school of fish; vegetation recedes as the dive deepens.
  for i=1,12 do
@@ -81,6 +81,14 @@ function F.new(interior)
  orb(angler,"Lure",Vector3.new(3,2.8,0),Vector3.new(.7,.7,.7),C(174,255,203),Enum.Material.Neon)
  group(self,angler,4,Vector3.new(-20,12,-43),"angler",1)
  for i=1,16 do local m=model(self.root,"Abyssal mote");local o=orb(m,"Light",Vector3.zero,Vector3.one*(.13+i%4*.09),C(97,223,181),Enum.Material.Neon,.3);m.PrimaryPart=o;group(self,m,4,Vector3.new(-34+i*4.1,5+i%5*2,-35-i%3*5),"mote",i)end
+ -- Round-specific scenery groups, independent of the hidden failure checkpoint.
+ for r=1,6 do
+  if r==1 or r==2 then for i=1,6 do local m=model(self.root,"Excursion coral "..r);m.PrimaryPart=orb(m,"Base",Vector3.zero,Vector3.one*1.8,C(67,129,132));local color=r==1 and C(102,191,165) or ({C(239,153,160),C(238,198,114),C(151,180,215)})[i%3+1];for j=-1,1 do segment(m,"Coral",Vector3.zero,Vector3.new(j*1.5,2.8+math.abs(j),0),.48,color);orb(m,"Coral tip",Vector3.new(j*1.5,2.8+math.abs(j),0),Vector3.one*.7,color)end;local g=group(self,m,0,Vector3.new(-30+i*10,3+i%3*2,-40),"excursion",i);g.round=r end
+  elseif r==3 then local m=model(self.root,"Sunken snack bar");m.PrimaryPart=part(m,"Snack shack",Vector3.new(12,6,3),CFrame.new(),C(102,167,180));part(m,"Awning",Vector3.new(14,1,4),CFrame.new(0,3.3,0),C(235,158,146));for j=-1,1 do part(m,"Window",Vector3.new(2.2,2.4,.2),CFrame.new(j*3,0,1.6),C(163,215,221))end;local g=group(self,m,0,Vector3.new(-20,9,-40),"excursion",1);g.round=r
+  elseif r==4 then for i=1,5 do local g=group(self,jelly(self.root,i,1.5),0,Vector3.new(-28+i*10,8+i%3*3,-39),"jelly",i);g.round=r end
+  elseif r==5 then for i=1,5 do local m=model(self.root,"Canyon spire");m.PrimaryPart=orb(m,"Rock",Vector3.zero,Vector3.new(5,12+i%3*4,5),C(55,101,133));local g=group(self,m,0,Vector3.new(-28+i*12,3,-45),"excursion",i);g.round=r end
+  else local m=fish(self.root,"Friendly giant",3.8,C(91,152,175));local g=group(self,m,0,Vector3.new(-21,10,-43),"angler",1);g.round=r end
+ end
  self.needle=interior:FindFirstChild("PressureNeedle",true)
  self.sea=interior:FindFirstChild("Distant sea",true)
  return self
@@ -89,9 +97,10 @@ function F.update(self,s)
  local depth=s.depth or 100
  self.zone=depth>=600 and 4 or depth>=400 and 3 or depth>=200 and 2 or 1
  self.depth=depth
- self.phase=s.phase
+ self.phase=s.phase;self.round=s.round
+ for _,m in ipairs(s.messages or {}) do if m.id>self.reactionId then self.reactionId=m.id;self.emotions[m.player]={code=m.code,untilAt=os.clock()+1.5}end end
  for _,item in ipairs(self.scenery) do
-  local visible=item.zone==self.zone or item.zone==3 and self.zone==4
+  local visible=item.round and item.round==s.round or not item.round and (item.zone==self.zone or item.zone==3 and self.zone==4)
   if item.visible~=visible then item.visible=visible;for _,v in ipairs(item.parts) do v.p.Transparency=visible and v.alpha or 1 end end
  end
  if self.sea then local colors={C(17,103,134),C(15,68,108),C(16,42,79),C(9,24,51)};self.sea.Color=colors[self.zone] end
@@ -138,12 +147,13 @@ function F.frame(self,reduced,depth)
   if o.kind=="fish" or o.kind=="angler" then
    local x=((o.origin.X+36+clock*(o.kind=="angler" and 2.5 or 5+o.index%3))%72)-36;p=Vector3.new(x,p.Y+math.sin(clock+o.index)*.5,p.Z)
   elseif o.kind=="jelly" then p+=Vector3.new(math.sin(clock*.45+o.index)*1.5,math.sin(clock*.65+o.index)*1.3,0)
+  elseif o.kind=="excursion" then p+=Vector3.new(0,((depth-100)*.035)%18,0)
   elseif o.kind=="wreck" then p+=Vector3.new(0,math.clamp((depth-200)*.018,0,3),0)
   elseif o.kind=="mote" then p+=Vector3.new(math.sin(clock+o.index)*.65,math.sin(clock*.6+o.index)*.8,0) end
   o.m:PivotTo(CFrame.new(p)*(o.kind=="kelp" and CFrame.Angles(0,0,math.sin(clock*.75+o.index)*.07) or CFrame.new()))
  end end
  for _,seat in ipairs(self.seats) do
-  local rig=self.crew[seat.player.id];if rig then Animal.pose(rig,seat,clock,self.stress,reduced,#self.seats) end
+  local rig=self.crew[seat.player.id];if rig then local em=self.emotions[seat.player.id];Animal.pose(rig,seat,clock,self.stress,reduced,#self.seats,em and em.untilAt>t and em.code or nil) end
  end
  if self.needle then
   local center=self.needle:GetAttribute("DialCenter")

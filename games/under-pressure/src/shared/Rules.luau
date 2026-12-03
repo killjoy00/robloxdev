@@ -5,7 +5,7 @@ R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab"
 R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon"}
 R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!"}
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
-local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil end
+local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil;p.dives={} end
 local function ranks(s)
  local a={};for _,p in pairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end
  table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
@@ -94,14 +94,14 @@ function R.advance(s,now)
   if p.status=="aboard" then
    local c=s.choices[id]
    if not c or c.choice=="escape" then
-    p.status="escaped";p.earned=R.points[s.turn];p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end
+    p.status="escaped";p.earned=R.points[s.turn];p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end;table.insert(p.dives,{round=s.round,depth=s.turn*100,points=p.earned,outcome="escaped",solo=s.solo==id})
     if s.solo==id then p.soloEscapes+=1;s.soloOutcome={id=id,escaped=true,points=p.earned,depth=s.turn*100} end;table.insert(escaped,id)
    else table.insert(aboard,p) end
   end
  end
  local imploded=#aboard>0 and s.turn==s.failure
  if imploded then
-  for _,p in ipairs(aboard) do p.status="lost";p.implosions+=1;table.insert(lost,p.id);if s.solo==p.id then s.soloOutcome={id=p.id,escaped=false,points=0,depth=(s.turn+1)*100} end end
+  for _,p in ipairs(aboard) do p.status="lost";p.implosions+=1;table.insert(p.dives,{round=s.round,depth=(s.turn+1)*100,points=0,outcome="lost",solo=s.solo==p.id});table.insert(lost,p.id);if s.solo==p.id then s.soloOutcome={id=p.id,escaped=false,points=0,depth=(s.turn+1)*100} end end
  end
  s.last={depth=s.turn*100,escaped=escaped,lost=lost,imploded=imploded}
  s.choices={};ranks(s)

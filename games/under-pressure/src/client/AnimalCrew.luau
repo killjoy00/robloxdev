@@ -72,16 +72,18 @@ function A.create(root,id,name,kind,colorIndex,own)
  local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=own and C(251,224,155) or C(214,237,223);l.BackgroundTransparency=.12;l.Text=own and "YOU" or name;l.TextColor3=ink;l.TextSize=11;l.Font=Enum.Font.GothamBold;l.TextTruncate=Enum.TextTruncate.AtEnd;l.Parent=tag;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,6);c.Parent=l
  return {model=m,tag=tag,eyes=eyes,own=own}
 end
-function A.pose(rig,seat,t,stress,reduced,count)
- local phase=t*2+seat.col*1.3+seat.row
- local bob=reduced and 0 or math.sin(phase)*.06
- rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z))
+function A.pose(rig,seat,t,stress,reduced,count,emotion)
+ local happy=emotion=="cheer" or emotion=="laugh" or emotion=="respect";local scared=stress>.68 or emotion=="panic"
+ local phase=t*(happy and 9 or scared and 12 or 2)+seat.col*1.3+seat.row
+ local bob=reduced and 0 or happy and math.abs(math.sin(phase))*.24 or math.sin(phase)*(scared and .12 or .06)
+ local roll=reduced and 0 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
+ rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z)*CFrame.Angles(0,0,roll))
  rig.tag.Enabled=count<=12 or rig.own
  rig.tag.StudsOffset=Vector3.new(0,4.3*seat.scale,0)
  local blink=not reduced and ((t+seat.col*.41+seat.row*.19)%4.5)<.12
  for _,e in ipairs(rig.eyes) do
   local v=e.size*seat.scale
-  e.part.Size=Vector3.new(v.X,v.Y*(blink and .22 or stress>.68 and 1.25 or 1),v.Z)
+  e.part.Size=Vector3.new(v.X,v.Y*(blink and .22 or happy and .5 or scared and 1.3 or 1),v.Z)
  end
 end
 return A
