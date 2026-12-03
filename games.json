@@ -16,7 +16,9 @@
         "tests/meta.luau",
         "tests/arsenal.luau",
         "tests/rivals.luau"
-      ]
+      ],
+      "universe_id": "10780526228",
+      "publish_mode": "assets"
     },
     {
       "id": "orb-rush",
@@ -26,7 +28,9 @@
       "auto_publish": false,
       "tests": [
         "tests/rules.luau"
-      ]
+      ],
+      "universe_id": null,
+      "publish_mode": "assets"
     }
   ]
 }

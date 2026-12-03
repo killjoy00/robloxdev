@@ -18,7 +18,7 @@ def validate(registry, root):
     games = registry.get("games")
     if not isinstance(games, list) or not games:
         raise ValueError("Register at least one game")
-    seen, places, stores, matrix = set(), set(), set(), []
+    seen, places, universes, stores, matrix = set(), set(), set(), set(), []
     for entry in games:
         if not isinstance(entry, dict):
             raise ValueError("Game must be an object")
@@ -38,16 +38,24 @@ def validate(registry, root):
         if not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,50}", namespace) or namespace in stores:
             raise ValueError(f"Invalid or duplicate save namespace: {slug}")
         stores.add(namespace)
-        place = entry.get("place_id")
+        place, universe = entry.get("place_id"), entry.get("universe_id")
+        if (place is None) != (universe is None):
+            raise ValueError(f"Place and universe IDs must be configured together: {slug}")
         if place is not None and (not isinstance(place, str) or not ID.fullmatch(place) or place in places):
             raise ValueError(f"Invalid or duplicate place ID: {slug}")
+        if universe is not None and (not isinstance(universe, str) or not ID.fullmatch(universe) or universe in universes):
+            raise ValueError(f"Invalid or duplicate universe ID: {slug}")
         if place is not None:
             places.add(place)
+            universes.add(universe)
+        mode = entry.get("publish_mode", "assets")
+        if mode not in ("assets", "universe"):
+            raise ValueError(f"Invalid publish mode: {slug}")
         auto = entry.get("auto_publish", False)
         if not isinstance(auto, bool) or (auto and place is None):
-            raise ValueError(f"Auto publish requires a registered place: {slug}")
-        matrix.append({"game": slug, "prefix": slug.upper().replace("-", "_"), "directory": f"games/{slug}",
-                       "tests": tests, "place_id": place or "", "auto_publish": auto})
+            raise ValueError(f"Auto publish requires a registered place and universe: {slug}")
+        matrix.append({"game": slug, "directory": f"games/{slug}", "tests": tests,
+                       "place_id": place or "", "universe_id": universe or "", "publish_mode": mode, "auto_publish": auto})
     folders = {p.name for p in (root / "games").iterdir() if p.is_dir() and (p / "default.project.json").is_file()}
     if folders != seen:
         raise ValueError(f"Every game project must be registered: {folders ^ seen}")

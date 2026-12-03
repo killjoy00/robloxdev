@@ -96,10 +96,10 @@ jobs:
           path: build
       - name: Publish registered game place
         env:
+          GAME_ID: ${{ matrix.game }}
           PLACE_FILE: build/${{ matrix.game }}.rbxl
           EXPECTED_PLACE_ID: ${{ matrix.place_id }}
-          ROBLOX_API_KEY: ${{ secrets[format('{0}_ROBLOX_API_KEY', matrix.prefix)] || (matrix.game == 'star-run' && secrets.ROBLOX_API_KEY) || '' }}
-          ROBLOX_UNIVERSE_ID: ${{ vars[format('{0}_ROBLOX_UNIVERSE_ID', matrix.prefix)] || (matrix.game == 'star-run' && vars.ROBLOX_UNIVERSE_ID) || '' }}
-          ROBLOX_PLACE_ID: ${{ vars[format('{0}_ROBLOX_PLACE_ID', matrix.prefix)] || (matrix.game == 'star-run' && vars.ROBLOX_PLACE_ID) || '' }}
-          ROBLOX_PUBLISH_MODE: ${{ vars[format('{0}_ROBLOX_PUBLISH_MODE', matrix.prefix)] || (matrix.game == 'star-run' && vars.ROBLOX_PUBLISH_MODE) || '' }}
+          EXPECTED_UNIVERSE_ID: ${{ matrix.universe_id }}
+          EXPECTED_PUBLISH_MODE: ${{ matrix.publish_mode }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: bash tools/publish_place.sh

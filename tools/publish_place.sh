@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${PLACE_FILE:?missing built place}" "${EXPECTED_PLACE_ID:?missing registered place}"
+: "${GAME_ID:?missing game ID}" "${PLACE_FILE:?missing built place}" "${EXPECTED_PLACE_ID:?missing registered place}" "${EXPECTED_UNIVERSE_ID:?missing registered universe}" "${EXPECTED_PUBLISH_MODE:?missing registered publish mode}"
+if [[ ! "$GAME_ID" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ || "$PLACE_FILE" != "build/$GAME_ID.rbxl" ]]; then
+  echo "::error::Artifact path does not match selected game. Refusing to publish."
+  exit 1
+fi
+registry="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/games.json"
+entry=$(jq -ce --arg game "$GAME_ID" '[.games[] | select(.id == $game)] | select(length == 1) | .[0]' "$registry")
+ROBLOX_PLACE_ID=$(jq -er '.place_id | strings | select(test("^[1-9][0-9]*$"))' <<< "$entry")
+ROBLOX_UNIVERSE_ID=$(jq -er '.universe_id | strings | select(test("^[1-9][0-9]*$"))' <<< "$entry")
+ROBLOX_PUBLISH_MODE=$(jq -er '(.publish_mode // "assets") | select(. == "assets" or . == "universe")' <<< "$entry")
+if [[ "$ROBLOX_PLACE_ID" != "$EXPECTED_PLACE_ID" || "$ROBLOX_UNIVERSE_ID" != "$EXPECTED_UNIVERSE_ID" || "$ROBLOX_PUBLISH_MODE" != "$EXPECTED_PUBLISH_MODE" ]]; then
+  echo "::error::Selected destination does not match the checked-out game registry. Refusing to publish."
+  exit 1
+fi
 test -s "$PLACE_FILE"
-if [[ "${ROBLOX_PLACE_ID:-}" != "$EXPECTED_PLACE_ID" ]]; then
-  echo "::error::Configured place does not match this game registry entry. Refusing to publish."
+if [[ -z "${ROBLOX_API_KEY:-}" ]]; then
+  echo "::error::Configure the shared ROBLOX_API_KEY repository secret."
   exit 1
 fi
-if [[ -z "$ROBLOX_API_KEY" || -z "$ROBLOX_UNIVERSE_ID" || -z "$ROBLOX_PLACE_ID" ]]; then
-  echo "::error::Configure ROBLOX_API_KEY secret and ROBLOX_UNIVERSE_ID / ROBLOX_PLACE_ID variables."
-  exit 1
-fi
-[[ "$ROBLOX_UNIVERSE_ID" =~ ^[0-9]+$ && "$ROBLOX_PLACE_ID" =~ ^[0-9]+$ ]]
 if [[ -z "$ROBLOX_PUBLISH_MODE" || "$ROBLOX_PUBLISH_MODE" == assets ]]; then
   request=$(jq -cn --argjson id "$ROBLOX_PLACE_ID" '{assetId:$id,assetType:"Place",published:true}')
   echo "Publishing through Roblox Assets API"

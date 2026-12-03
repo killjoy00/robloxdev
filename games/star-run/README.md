@@ -11,8 +11,8 @@ Launch from the Hangar. Weapons target and fire automatically. Start with Aegis 
 * Server owns profile loading and transactional DataStore updates; client sends only validated action requests. Failed data loads permit a clearly labeled temporary practice session without persistent writes.
 * Client renders a local 3D viewport with generated ship geometry and a responsive HUD. No external assets or runtime HTTP required.
 * The workspace's game-aware GitHub Actions compiles every Luau file, runs the deterministic simulation tests, and builds a Rojo place artifact. Star/Run changes on main publish to the configured test place only after tests pass and the configured IDs/key are present. Pull requests and non-main branches are build-only. Manual runs default to build-only. It updates the existing place only; it does not change audience or make the game public.
-* Roblox publishing defaults to the Assets API and verifies the operation actually published a revision. The legacy universe endpoint is available only via ROBLOX_PUBLISH_MODE=universe.
-* Required GitHub secret ROBLOX_API_KEY, variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID. Never put keys in source.
+* Roblox publishing defaults to the Assets API and verifies the operation actually published a revision. The legacy universe endpoint is available via publish_mode: universe in the root games.json.
+* The only publishing credential is the shared GitHub secret ROBLOX_API_KEY. Star/Run's existing Universe ID and Place ID are registered in the root games.json; no GitHub variables are needed. Never put keys in source.
 
 ## First playable gates
 - [ ] Verify Actions build and place publication.
