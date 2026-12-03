@@ -37,4 +37,20 @@ cue("correct",[72,76,79],.11,.28)
 cue("wrong",[62,57],.16,.19)
 cue("victory",[60,64,67,72,76,79,84],.14,.24)
 cue("choose",[69],.10,.14)
-print("Generated seven original WAV assets")
+# A restrained synthetic clap cluster, no sampled voices or outside audio.
+import random
+rng=random.Random(4318)
+duration=1.35;data=[0.0]*int(duration*RATE)
+for i in range(21):
+    start=int((i*.045+rng.random()*.06)*RATE)
+    amp=.11+rng.random()*.08
+    prev=0
+    for j in range(min(int(.10*RATE),len(data)-start)):
+        t=j/RATE
+        white=rng.uniform(-1,1)
+        prev=.72*prev+.28*white
+        data[start+j]+=amp*(white*.36+prev*.64)*math.exp(-t*37)*min(1,t/.005)
+with wave.open(str(out/"crowd.wav"),"wb") as w:
+    w.setnchannels(1);w.setsampwidth(2);w.setframerate(RATE)
+    w.writeframes(b"".join(struct.pack("<h",int(max(-1,min(1,v))*32767)) for v in data))
+print("Generated eight original WAV assets")

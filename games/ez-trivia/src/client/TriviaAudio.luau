@@ -3,7 +3,7 @@ local Assets=require(game:GetService("ReplicatedStorage").Shared.TriviaAudioAsse
 local A={}
 local enabled=true
 local sounds={}
-local volumes={theme=.12,intro=.23,tick=.16,correct=.30,wrong=.21,victory=.33,choose=.12}
+local volumes={theme=.12,intro=.23,tick=.16,correct=.30,wrong=.21,victory=.33,choose=.12,crowd=.18}
 local group=Instance.new("SoundGroup");group.Name="EZTriviaAudio";group.Volume=1;group.Parent=SoundService
 for name,id in pairs(Assets) do
     if type(id)=="string" and id:match("^%d+$") then

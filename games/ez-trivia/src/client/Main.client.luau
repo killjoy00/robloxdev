@@ -382,7 +382,13 @@ local function read()
         question.TextColor3=gold
         info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,R.Rounds,s.streak) or "You're up in the next match."
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
-        if changed then showPodium(rows);if won then celebrate();Audio.play("victory") end end
+        if changed then
+            showPodium(rows)
+            if won then celebrate();Audio.play("victory") end
+            if #(data.winners or {})>0 then
+                task.delay(won and 1.1 or .2,function() if data.phase=="results" then Audio.play("crowd") end end)
+            end
+        end
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
         category.Text="THE LIVE QUIZ SHOW"

@@ -19,7 +19,7 @@ test -n "$creator"
 mkdir -p trivia-audio-result
 python3 games/ez-trivia/audio/generate.py trivia-audio-result
 echo '{}' > trivia-audio-result/assets.json
-for name in theme intro tick correct wrong victory choose; do
+for name in theme intro tick correct wrong victory choose crowd; do
   request=$(jq -cn --arg n "EZ Trivia $name" --argjson creator "$creator" '{assetType:"Audio",displayName:$n,description:"Original synthesized EZ Trivia game-show cue",creationContext:{creator:$creator,expectedPrice:0}}')
   code=$(curl -sS --max-time 60 -o "trivia-audio-result/$name-operation.json" -w '%{http_code}' -H "x-api-key: $ROBLOX_API_KEY" --form "request=$request" --form "fileContent=@trivia-audio-result/$name.wav;type=audio/wav" "$base/assets/v1/assets")
   if [[ "$code" != 2* ]]; then
