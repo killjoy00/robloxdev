@@ -13,6 +13,7 @@ local Arsenal=Run.Arsenal
 local Rival=Run.Rival
 local Engines=Run.Engines
 local Choices=Run.Choices
+local Passives=Run.Passives
 local Art=require(script.Parent:WaitForChild("Art"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
@@ -700,14 +701,23 @@ draw=function(s)
                     elseif found.weapon then
                         local rank=r.weaponRanks[id]
                         label=found.name.."  /  "..(rank and ("R"..rank.." → R"..math.min(10,rank+3)) or "NEW WEAPON").."\n"..found.description
-                    else label=found.name.."  /  R"..(r.systemRanks[id] or 0).." → R"..((r.systemRanks[id] or 0)+1).."\n"..found.description end
+                    else
+                        local native=Passives.Specs[id]
+                        local detail,milestone=Passives.cardText(r,found)
+                        local name=r.parityProgression and native and native.name or found.name
+                        label=id=="repair" and (name.."\n"..detail) or (name.."  /  R"..(r.systemRanks[id] or 0).." → R"..Passives.nextRank(r,found).."\n"..(milestone or detail))
+                    end
                     local hint=Engines.hint(r,id)
                     if hint then label..="\nENGINE: "..hint end
                 end
                 setChoice(i,label,found and function() action(removeMode and "banish" or "choose",id) end or nil)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                 elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
-                else choices[i]:FindFirstChildOfClass("UIStroke").Color=C.line end
+                else
+                    local before=found and (r.systemRanks[found.id] or 0) or 0
+                    local after=found and Passives.nextRank(r,found) or 0
+                    choices[i]:FindFirstChildOfClass("UIStroke").Color=found and Passives.Specs[found.id] and (Passives.crossed(before,after,5) or Passives.crossed(before,after,10)) and C.amber or C.line
+                end
             end
             setPrimary(nil,nil)
             setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll") end or nil)
