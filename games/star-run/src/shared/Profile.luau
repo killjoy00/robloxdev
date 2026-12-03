@@ -10,7 +10,7 @@ local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
 end
 function Profile.clean(v)
-    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={}}
+    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false}
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)
@@ -21,6 +21,10 @@ function Profile.clean(v)
         for id,max in pairs(limits) do if bounded(v.stats[id],max) then p.stats[id]=v.stats[id] end end
         for id,max in pairs(cumulative) do if bounded(v.stats[id],max) then p.stats[id]=v.stats[id] end end
     end
+    -- Existing campaign players are exempt; never retroactively grant tutorial money.
+    local veteran=p.stats.finishedRuns>0
+    p.firstFlightSeen=v.firstFlightSeen==true or veteran
+    p.firstFlightRewarded=v.firstFlightRewarded==true or (v.firstFlightRewarded==nil and veteran)
     if type(v.purchasedPilots)=="table" and v.purchasedPilots.daredevil==true then p.purchasedPilots.daredevil=true end
     if type(v.purchasedShips)=="table" and v.purchasedShips.lancer==true then p.purchasedShips.lancer=true end
     if type(v.receipts)=="table" then
@@ -38,7 +42,14 @@ function Profile.apply(old,operation,id,value)
     if type(id)~="string" or #id==0 or #id>=100 then return nil end
     local p=Profile.clean(old)
     if table.find(p.receipts,id) then return p end
-    if operation=="reward" then
+    if operation=="firstFlight" then
+        if value~=true then return nil end
+        p.firstFlightSeen=true
+        if not p.firstFlightRewarded then p.firstFlightRewarded=true; p.cores=math.min(10000000,p.cores+15) end
+    elseif operation=="firstFlightSkip" then
+        if value~=true then return nil end
+        p.firstFlightSeen=true
+    elseif operation=="reward" then
         local cores=value
         if type(value)=="table" then
             cores=value.cores

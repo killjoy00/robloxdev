@@ -27,10 +27,10 @@ function FX.emit(self,x,z,tint,style)
         if not slot or v.left<slot.left then slot=v end
     end
     if not slot then return end
-    local large=style=="boss"
+    local large=style=="boss" or style=="phase"
     local shield=style=="shield"
-    slot.life=large and .80 or (shield and .72 or .40);slot.left=slot.life
-    slot.x=x;slot.z=z;slot.maxRadius=large and 12 or (shield and 5.4 or 3.7)
+    slot.life=large and 1.05 or (shield and .72 or (style=="impact" and .24 or .40));slot.left=slot.life
+    slot.x=x;slot.z=z;slot.maxRadius=large and 13.2 or (shield and 5.4 or (style=="impact" and 2.4 or 3.7))
     slot.tint=tint;slot.style=style
     for _,p in ipairs(slot.ring) do p.Color=tint end
     slot.core.Color=Color3.new(1,.94,.76);slot.halo.Color=tint
@@ -46,9 +46,9 @@ function FX.tick(self,dt)
                 local angle=(i-1)*math.pi*2/segments+(v.style=="shield" and progress*.45 or 0)
                 p.Size=Vector3.new(.11+fade*.10,.12,math.max(.15,2*math.pi*radius/segments*.71))
                 p.CFrame=CFrame.new(v.x+math.cos(angle)*radius,.66,v.z+math.sin(angle)*radius)*CFrame.Angles(0,-angle,0)
-                p.Transparency=1-.74*fade
+                p.Transparency=1-.74*fade*(i%2==0 and 1 or .78)
             end
-            local coreSize=(v.style=="boss" and 5 or 1.7)*math.max(.1,1-progress*2)
+            local coreSize=(v.style=="boss" and 6 or (v.style=="phase" and 3.5 or 1.7))*math.max(.1,1-progress*2)
             v.core.Size=Vector3.new(coreSize,coreSize*.75,coreSize)
             v.core.CFrame=CFrame.new(v.x,.6,v.z)
             v.core.Transparency=math.clamp(.13+progress*3.7,0,1)
