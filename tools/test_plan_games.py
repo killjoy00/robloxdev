@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import os
 import subprocess
+import shutil
 from plan_games import validate, select, ROOT
 
 class WorkspaceTests(unittest.TestCase):
@@ -18,7 +19,8 @@ class WorkspaceTests(unittest.TestCase):
             (p / "tests").mkdir()
             (p / "default.project.json").write_text("{}")
             (p / "tests/run.luau").write_text("print('ok')")
-            self.registry["games"].append({"id": slug, "place_id": place, "auto_publish": auto,
+            self.registry["games"].append({"id": slug, "place_id": place, "universe_id": "10" if place else None,
+                                           "publish_mode": "assets", "auto_publish": auto,
                                            "save_namespace": slug, "tests": ["tests/run.luau"]})
     def test_live_registry(self):
         g = validate(json.loads((ROOT / "games.json").read_text()), ROOT)
@@ -43,25 +45,59 @@ class WorkspaceTests(unittest.TestCase):
         b, p = select(g, "workflow_dispatch", game="star-run", publish=True)
         self.assertEqual(b, p); self.assertEqual(len(p), 1)
     def test_duplicate_place(self):
-        self.registry["games"][1]["place_id"] = "100"
+        self.registry["games"][1].update(place_id="100", universe_id="20")
         with self.assertRaises(ValueError): validate(self.registry, self.root)
+    def test_duplicate_universe(self):
+        self.registry["games"][1].update(place_id="200", universe_id="10")
+        with self.assertRaises(ValueError): validate(self.registry, self.root)
+    def test_incomplete_destination(self):
+        self.registry["games"][1]["place_id"] = "200"
+        with self.assertRaises(ValueError): validate(self.registry, self.root)
+    def test_invalid_publish_mode(self):
+        self.registry["games"][0]["publish_mode"] = "invalid"
+        with self.assertRaises(ValueError): validate(self.registry, self.root)
+    def test_registry_supplies_all_destination_values(self):
+        self.registry["games"][1].update(place_id="200", universe_id="20", auto_publish=True)
+        g = validate(self.registry, self.root)
+        b, p = select(g, "push", ["games/new-game/src/main.luau"])
+        self.assertEqual(len(b), 1)
+        self.assertEqual(b, p)
+        self.assertEqual((p[0]["place_id"], p[0]["universe_id"], p[0]["publish_mode"]), ("200", "20", "assets"))
+        self.assertNotIn("prefix", p[0])
     def test_unconfigured_auto(self):
         self.registry["games"][1]["auto_publish"] = True
         with self.assertRaises(ValueError): validate(self.registry, self.root)
     def test_duplicate_namespace(self):
         self.registry["games"][1]["save_namespace"] = "star-run"
         with self.assertRaises(ValueError): validate(self.registry, self.root)
-    def test_publish_script_refuses_wrong_place(self):
-        f = self.root / "place.rbxl"
-        f.write_bytes(b"test")
-        script = ROOT / "tools/publish_place.sh"
+    def test_publish_script_guards(self):
+        (self.root / "tools").mkdir()
+        (self.root / "build").mkdir()
+        (self.root / "build/star-run.rbxl").write_bytes(b"test")
+        (self.root / "games.json").write_text(json.dumps(self.registry))
+        script = self.root / "tools/publish_place.sh"
+        shutil.copyfile(ROOT / "tools/publish_place.sh", script)
         subprocess.run(["bash", "-n", str(script)], check=True)
-        env = {**os.environ, "PLACE_FILE": str(f), "EXPECTED_PLACE_ID": "100", "ROBLOX_PLACE_ID": "101",
-               "ROBLOX_API_KEY": "not-a-real-key", "ROBLOX_UNIVERSE_ID": "1", "ROBLOX_PUBLISH_MODE": "assets"}
-        result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("does not match", result.stdout)
-        self.assertNotIn("Publishing through", result.stdout)
+        env = {**os.environ, "GAME_ID": "star-run", "PLACE_FILE": "build/star-run.rbxl",
+               "EXPECTED_PLACE_ID": "100", "EXPECTED_UNIVERSE_ID": "10",
+               "EXPECTED_PUBLISH_MODE": "assets", "ROBLOX_API_KEY": ""}
+        for change, expected in [
+            ({"EXPECTED_PLACE_ID": "101"}, "does not match"),
+            ({"EXPECTED_UNIVERSE_ID": "11"}, "does not match"),
+            ({"EXPECTED_PUBLISH_MODE": "universe"}, "does not match"),
+            ({"PLACE_FILE": "build/new-game.rbxl"}, "Artifact path does not match"),
+            ({}, "shared ROBLOX_API_KEY"),
+        ]:
+            result = subprocess.run(["bash", str(script)], cwd=self.root, env={**env, **change}, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+            self.assertIn(expected, result.stdout)
+            self.assertNotIn("Publishing through", result.stdout)
+    def test_workflow_uses_one_secret(self):
+        workflow = (ROOT / ".github/workflows/build.yml").read_text()
+        self.assertIn("secrets.ROBLOX_API_KEY", workflow)
+        self.assertNotIn("secrets[", workflow)
+        self.assertNotIn("vars.", workflow)
+        self.assertNotIn("vars[", workflow)
     def test_reserved_slug(self):
         self.registry["games"][1]["id"] = "all"
         with self.assertRaises(ValueError): validate(self.registry, self.root)

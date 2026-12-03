@@ -16,28 +16,34 @@
         "tests/meta.luau",
         "tests/arsenal.luau",
         "tests/rivals.luau"
-      ]
+      ],
+      "universe_id": "10780526228",
+      "publish_mode": "assets"
     },
     {
       "id": "orb-rush",
       "name": "Orb Rush",
       "save_namespace": "OrbRushProfiles_v1",
-      "place_id": null,
-      "auto_publish": false,
+      "place_id": "130425295935465",
+      "auto_publish": true,
       "tests": [
         "tests/rules.luau"
-      ]
+      ],
+      "universe_id": "10780662936",
+      "publish_mode": "assets"
     },
     {
       "id": "under-pressure",
       "name": "Under Pressure",
       "save_namespace": "UnderPressureProfiles_v1",
-      "place_id": null,
+      "place_id": "111700655370661",
       "auto_publish": false,
       "tests": [
         "tests/rules.luau",
         "tests/crew_layout.luau"
-      ]
+      ],
+      "universe_id": "10780662763",
+      "publish_mode": "assets"
     }
   ]
 }
