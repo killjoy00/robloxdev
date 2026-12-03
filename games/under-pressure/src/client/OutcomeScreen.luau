@@ -1,5 +1,8 @@
 -- Dedicated central presentation; never shown during a timed decision.
 local RS=game:GetService("ReplicatedStorage")
+local Workspace=game:GetService("Workspace")
+local Players=game:GetService("Players")
+local Destinations=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"))
 local Awards=require(RS:WaitForChild("Shared"):WaitForChild("RoundAwards"))
 local Victory=require(script.Parent:WaitForChild("VictoryArt"))
 local O={}
@@ -11,19 +14,20 @@ local function part(parent,size,pos,color,shape)
  local p=Instance.new("Part");p.Size=size;p.Position=pos;p.Color=color;p.Shape=shape or Enum.PartType.Ball;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=parent;return p
 end
 function O.new(gui)
- local self={key="",at=0,art=nil,stage="",dismissed=false}
- local frame=Instance.new("Frame");frame.Name="DiveOutcome";frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.34);frame.Size=UDim2.new(.88,0,.36,0);frame.BackgroundColor3=C(13,48,77);frame.Visible=false;frame.ZIndex=12;frame.Parent=gui
- local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(540,330);cap.Parent=frame
+ local self={key="",at=0,art=nil,stage="",dismissed=false,stageAt=0,arts={},id=tostring(Players.LocalPlayer.UserId)}
+ local frame=Instance.new("Frame");frame.Name="DiveOutcome";frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.36);frame.Size=UDim2.new(.94,0,.43,0);frame.BackgroundColor3=C(13,48,77);frame.Visible=false;frame.ZIndex=12;frame.Parent=gui
+ local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(620,380);cap.Parent=frame
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,18);corner.Parent=frame
  local stroke=Instance.new("UIStroke");stroke.Color=C(245,192,80);stroke.Thickness=3;stroke.Parent=frame
  self.frame=frame;self.heading=label(frame,"Heading",UDim2.fromScale(.03,.02),UDim2.fromScale(.94,.17),29);self.heading.ZIndex=13
- self.detail=label(frame,"Detail",UDim2.fromScale(.04,.76),UDim2.fromScale(.92,.22),19);self.detail.ZIndex=13
+ self.detail=label(frame,"Detail",UDim2.fromScale(.04,.76),UDim2.fromScale(.92,.22),19);self.detail.ZIndex=13;self.detail.Position=UDim2.fromScale(.04,.76);self.detail.Size=UDim2.fromScale(.92,.14)
+ self.clock=label(frame,"NextDiveCountdown",UDim2.fromScale(.04,.91),UDim2.fromScale(.92,.075),15);self.clock.ZIndex=14;self.clock.TextColor3=C(150,235,213)
  local content=Instance.new("Frame");content.Position=UDim2.fromScale(.05,.20);content.Size=UDim2.fromScale(.90,.55);content.BackgroundTransparency=1;content.ZIndex=13;content.Parent=frame;self.content=content
  local close=Instance.new("TextButton");close.Name="Dismiss";close.Size=UDim2.fromOffset(29,29);close.Position=UDim2.new(1,-33,0,3);close.Text="×";close.TextSize=22;close.Font=Enum.Font.GothamBold;close.BackgroundColor3=C(33,80,107);close.TextColor3=C(255,255,245);close.ZIndex=15;close.Parent=frame;close.Activated:Connect(function()self.dismissed=true;frame.Visible=false end)
  return self
 end
 local function clear(self)
- self.content:ClearAllChildren();self.art=nil;self.hull=nil;self.bubbles=nil
+ self.content:ClearAllChildren();self.art=nil;self.arts={};self.hull=nil;self.bubbles=nil;self.stageAt=os.clock()
 end
 local function collapse(self)
  clear(self);self.stage="collapse";self.heading.Text="HULL IMPLOSION!";self.detail.Text=tostring(#self.state.last.lost).." divers lost this dive's points"
@@ -42,26 +46,55 @@ local function awards(self,overall)
  if #winners>1 then self.heading.Text=overall and "EXPEDITION CO-CHAMPIONS" or "DIVE "..self.state.round.." TIE"end
  local names={};for i=1,math.min(3,#winners)do table.insert(names,winners[i].name)end
  self.detail.Text=table.concat(names,", ")..(#winners>3 and " +"..(#winners-3) or "").."  •  "..points.." pts"..(overall and " total" or " this dive")
- self.art=Victory.create(self.content,winners[1],winners[1].victory);self.art.view.ZIndex=14
+ local featured=winners[1];for _,q in ipairs(winners)do if q.id==self.id then featured=q;break end end;self.art=Victory.create(self.content,featured,featured.victory);self.art.view.ZIndex=14;self.art.view.BackgroundColor3=C(24,109,120)
+end
+local function podium(self)
+ clear(self);self.stage="podium";self.heading.Text="DIVE "..self.state.round.." PODIUM"
+ local rows=Awards.standings(self.state,false);local shown=math.min(3,#rows);local own=nil
+ for _,r in ipairs(rows)do if r.player.id==self.id then own=r;break end end
+ self.detail.Text=own and ("YOU  •  +"..own.points.." this dive  •  "..(own.player.total or 0).." total") or "Round results"
+ if shown==0 then return end
+ if rows[1].points==0 then self.heading.Text="NO POINTS BANKED";return end
+ for i=1,shown do
+  local r=rows[i];local slot=Instance.new("Frame");slot.Position=UDim2.fromScale((i-1)/shown+.008,.02);slot.Size=UDim2.fromScale(1/shown-.016,.96);slot.BackgroundColor3=r.rank==1 and C(137,92,32) or C(30,86,112);slot.ZIndex=14;slot.Parent=self.content
+  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,9);corner.Parent=slot
+  local artHolder=Instance.new("Frame");artHolder.Size=UDim2.fromScale(1,.64);artHolder.BackgroundTransparency=1;artHolder.ZIndex=15;artHolder.Parent=slot
+  local v=Victory.create(artHolder,r.player,r.player.victory);v.view.ZIndex=16;table.insert(self.arts,v)
+  local name=label(slot,"Name",UDim2.fromScale(.03,.66),UDim2.fromScale(.94,.16),15);name.Text="#"..r.rank.." "..r.player.name;name.ZIndex=16
+  local score=label(slot,"Points",UDim2.fromScale(.03,.83),UDim2.fromScale(.94,.16),17);score.Text="+"..r.points.." pts";score.ZIndex=16
+ end
+ if #rows>shown and rows[shown+1].rank==rows[shown].rank then self.detail.Text=self.detail.Text.."  •  more tied divers in Scores"end
+end
+local function nextDive(self)
+ clear(self);self.stage="next";local destination=Destinations.at(self.state.round+1);self.heading.Text="NEXT EXPEDITION"
+ local title=label(self.content,"Destination",UDim2.fromScale(.04,.06),UDim2.fromScale(.92,.38),32);title.Text=destination.name;title.ZIndex=14
+ local rows=Awards.standings(self.state,true);local names={};local top=rows[1] and rows[1].points or 0
+ for _,r in ipairs(rows)do if r.rank==1 and #names<3 then table.insert(names,r.player.name)end end
+ local lead=label(self.content,"Leader",UDim2.fromScale(.04,.50),UDim2.fromScale(.92,.42),20);lead.ZIndex=14;lead.Text=top>0 and ("Overall lead: "..table.concat(names,", ").." • "..top.." pts") or "A fresh chance to bank points"
+ self.detail.Text="Dive "..(self.state.round+1).." of 6  •  Everyone gets a fresh chance"
 end
 function O.update(self,s)
  self.state=s
- if s.tutorial or (s.phase~="break" and s.phase~="finished") then self.frame.Visible=false;self.key="";clear(self);return end
+ if s.tutorial or (s.phase~="break" and s.phase~="finished") then self.frame.Visible=false;if self.key~="" then self.key="";clear(self)end;return end
  local key=s.match..":"..s.round..":"..s.phase;if self.key==key then return end
  self.key=key;self.at=os.clock();self.dismissed=false;self.frame.Visible=true
  if s.last and s.last.imploded then collapse(self)else awards(self,false)end
 end
 function O.frame(self,reduced)
  if not self.frame.Visible or self.dismissed then return end
- local age=os.clock()-self.at
+ local s=self.state
+ local age=s.phase=="break" and math.max(0,20-(s.deadline-Workspace:GetServerTimeNow())) or os.clock()-self.at
+ self.clock.Text=s.phase=="break" and ("NEXT DIVE IN "..math.max(0,math.ceil(s.deadline-Workspace:GetServerTimeNow())).."s") or "EXPEDITION COMPLETE"
+ local stage=Awards.stage(age,s.last and s.last.imploded,s.phase=="finished")
+ if stage~=self.stage then
+  if stage=="round" then awards(self,false)elseif stage=="overall" then awards(self,true)elseif stage=="podium" then podium(self)elseif stage=="next" then nextDive(self)end
+ end
  if self.stage=="collapse" then
-  local a=reduced and 1 or math.clamp(age/1.05,0,1);local squeeze=math.clamp(a/.42,0,1)
-  self.hull:ScaleTo(math.max(.025,1-squeeze*squeeze*.975));self.hull:PivotTo(CFrame.new(0,0,0)*CFrame.Angles(0,0,-.12*squeeze))
-  if a>=.42 then self.hull:PivotTo(CFrame.new(0,-40,0))end
+  local t=os.clock()-self.stageAt;local a=reduced and 1 or math.clamp(t/2.3,0,1);local squeeze=math.clamp(a/.40,0,1)
+  self.hull:ScaleTo(math.max(.025,1-squeeze*squeeze*.975));self.hull:PivotTo(CFrame.new(0,0,0)*CFrame.Angles(0,0,-.16*squeeze))
+  if a>=.40 then self.hull:PivotTo(CFrame.new(0,-40,0))end
   local burst=math.clamp((a-.35)/.65,0,1)
   for i,q in ipairs(self.bubbles)do local angle=i*2.399;local r=burst^.45*(.5+i%5*.13);q.Position=Vector3.new(math.cos(angle)*6*r,math.sin(angle)*3.2*r,1+i%3*.12);q.Size=Vector3.one*(.16+i%5*.12)*(1+burst*.55);q.Transparency=a<.35 and 1 or .12+burst*.6 end
-  if age>=1.25 then awards(self,false)end
- elseif self.stage=="round" and self.state.phase=="finished" and age>=3.1 then awards(self,true)
- else Victory.frame(self.art,reduced)end
+ else Victory.frame(self.art,reduced);for _,v in ipairs(self.arts)do Victory.frame(v,reduced)end end
 end
 return O

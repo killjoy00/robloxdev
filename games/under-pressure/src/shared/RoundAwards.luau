@@ -15,4 +15,24 @@ function A.winners(s,overall)
  if best<=0 then return {},0 end
  return winners,best
 end
+-- Stable competition ranking: tied scores share a place.
+function A.standings(s,overall)
+ local rows={}
+ for _,q in ipairs(s.players)do
+  local d=nil;for _,entry in ipairs(q.dives or {})do if entry.round==s.round then d=entry;break end end
+  if overall and #(q.dives or {})>0 and q.status~="spectator" or not overall and d then
+   table.insert(rows,{player=q,points=overall and (q.total or 0) or d.points,record=d})
+  end
+ end
+ table.sort(rows,function(a,b)return a.points==b.points and a.player.id<b.player.id or a.points>b.points end)
+ local rank=0;local last=nil;for i,r in ipairs(rows)do if r.points~=last then rank=i;last=r.points end;r.rank=rank end
+ return rows
+end
+function A.stage(age,imploded,finished)
+ if imploded and age<2.6 then return "collapse" end
+ if age<7 then return "round" end
+ if finished then return "overall" end
+ if age<14 then return "podium" end
+ return "next"
+end
 return A

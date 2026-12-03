@@ -65,3 +65,6 @@ Reduce over-bright ambient light and exposure; increase contrast and saturation,
 
 ### Intermission
 Twenty seconds between dives so the entire crew can see the collapse, round winner and standings. Decision timer remains 6.5 seconds; the final dive and training lesson end directly.
+
+### Twenty-second results show
+Each intermission now stages the resolved collapse (when applicable), animated round champion, three-place podium with tie-aware ranks and personal score, then a next-destination and cumulative-leader preview. The countdown follows the authoritative server deadline. Final results transition from the last-dive champion to overall champion. No scoring or decision timing changes.
