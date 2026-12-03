@@ -40,3 +40,7 @@ Every dive samples a secret uniform hull fragility multiplier from 0.65–1.35; 
 
 ## Acoustic storybook revision
 The same ten-file CC0 acoustic instrument/short original foley bank is in audio/. DiveAudio uses the uploaded game-specific IDs from AudioAssets; the uploader targets only the registered universe and refuses fees. Missing assets do not fall back to electronic pings or splash beds. A pair of quiet tactile built-ins provide temporary choice/impact feedback until upload is confirmed. The cabin has cream-edged rounded windows, stronger warm light, soft seat trim, brighter reef fish and rounded pod doors. No rule changes.
+
+### Custom acoustic audio upload
+
+All ten acoustic instrument and original Foley assets were uploaded successfully through Open Cloud, with Use permission granted to Under Pressure's universe (`10780662763`). See `audio/asset-ids.json` for the verified IDs and upload receipt. `AudioAssets.luau` wires these assets into the acoustic player. Do not rerun the uploader for these files: they already have asset IDs. Final moderation and playback in a published Roblox client remain to be verified.
