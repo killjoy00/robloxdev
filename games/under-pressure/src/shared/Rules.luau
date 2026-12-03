@@ -131,7 +131,7 @@ function R.advance(s,now)
  if imploded or #aboard==0 then
   s.phase=s.round==6 and "finished" or "break"
   s.started=now
-  s.deadline=s.phase=="break" and now+4 or 0
+  s.deadline=s.phase=="break" and now+20 or 0
   s.revision+=1
  else s.turn+=1;if #aboard==1 then s.solo=aboard[1].id end;open(s,now) end
  return true

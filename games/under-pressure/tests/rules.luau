@@ -78,3 +78,10 @@ assert(lesson({"stay","stay","stay"}).state.players.learn.total==0)
 assert(lesson({"escape"}).state.players.learn.total==1)
 assert(lesson({}).state.players.learn.total==1)
 print("Guided training: real choice/deadline/bonus rules; isolated single dive; alternate choices and timeout passed")
+
+local intermission=R.new(12);for _,id in ipairs({"a","b","c"})do assert(R.add(intermission,id,id,false))end
+assert(R.start(intermission,"a",100));assert(intermission.deadline-intermission.started==6.5)
+local endAt=intermission.deadline;assert(R.advance(intermission,endAt));assert(intermission.phase=="break" and intermission.deadline-endAt==20)
+assert(not R.advance(intermission,endAt+19.99));assert(intermission.round==1)
+assert(R.advance(intermission,endAt+20));assert(intermission.round==2 and intermission.deadline-intermission.started==6.5)
+print("Twenty-second intermission and unchanged 6.5-second decision window verified")

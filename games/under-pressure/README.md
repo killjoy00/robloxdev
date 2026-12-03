@@ -62,3 +62,6 @@ The Crew tab in the ready room/rematch console displays the actual connected ros
 
 ### Live-play feedback fixes
 Reduce over-bright ambient light and exposure; increase contrast and saturation, with richer teal furnishings. Escape pods animate only in the separate exterior viewport, never in the cabin or over active divers. A central outcome screen automatically shows the resolved implosion in a dedicated large viewport, then the actual highest per-dive scorers (including ties and zero-point outcomes) with animated victory art. Final dive recognition transitions to overall expedition champions. The timed decision phase never shows this overlay. No scoring or risk changes.
+
+### Intermission
+Twenty seconds between dives so the entire crew can see the collapse, round winner and standings. Decision timer remains 6.5 seconds; the final dive and training lesson end directly.
