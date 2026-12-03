@@ -3,6 +3,8 @@ local Stage={}
 local Lighting=game:GetService("Lighting")
 local Tween=game:GetService("TweenService")
 local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
+local FlagView=require(game:GetService("ReplicatedStorage").Shared.FlagView)
+local Themes=require(script.Parent.Themes)
 local C=Color3.fromRGB
 local dark=C(15,22,41)
 local navy=C(24,36,63)
@@ -118,6 +120,8 @@ function Stage.new()
     self.timer=text(bg,"Timer",UDim2.fromScale(.79,.025),UDim2.fromScale(.17,.16),"",ice,Enum.Font.GothamBlack)
     self.prompt=text(bg,"Main question",UDim2.fromScale(.04,.22),UDim2.fromScale(.92,.46),"THE QUIZ IS ABOUT TO BEGIN",ice,Enum.Font.GothamBlack)
     self.subtitle=text(bg,"Subtitle",UDim2.fromScale(.04,.71),UDim2.fromScale(.92,.23),"10 QUESTIONS • ONE SHOWDOWN",C(169,190,231))
+    self.flag=panel(bg,"Question flag",UDim2.fromScale(.04,.225),UDim2.fromScale(.25,.44),ice)
+    self.flag.ClipsDescendants=true;self.flag.Visible=false
     -- Separate back-wall scoreboard: no giant UI panels obscuring the arena.
     local score=part(a,"Live scoreboard",Vector3.new(24,7,.45),Vector3.new(0,13,40.5),dark,nil,false)
     local board=face(score,Enum.NormalId.Front,720,280)
@@ -143,8 +147,13 @@ function Stage:stopPulse()
     for _,t in ipairs(self.tweens) do t:Cancel() end
     table.clear(self.tweens)
 end
+function Stage:theme(key) Themes.apply(self,key) end
 function Stage:phase(phase,q,index)
     self:stopPulse()
+    local visual=q and (phase=="question" or phase=="reveal") and q.visual or nil
+    FlagView.draw(self.flag,visual)
+    self.prompt.Position=UDim2.fromScale(visual and .32 or .04,.22)
+    self.prompt.Size=UDim2.fromScale(visual and .64 or .92,.46)
     for i,pad in ipairs(self.pads) do
         local tint=palette[i]
         if phase=="reveal" and q then tint=i==q.correct and green or C(85,63,84) end

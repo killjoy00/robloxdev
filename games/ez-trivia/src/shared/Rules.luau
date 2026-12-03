@@ -29,25 +29,49 @@ function R.shuffle(list, rng)
     return copy
 end
 
-function R.match(groups, rng)
-    assert(#groups >= R.Rounds, "not enough categories")
-    local cats = R.shuffle(groups,rng)
-    local questions = {}
-    for i, tier in ipairs(R.Tiers) do
-        local cat = cats[i]
-        local pool = {}
-        for _, q in ipairs(cat.questions) do
-            if q[2] == tier then table.insert(pool,q) end
+local function questionFrom(cat,tier,rng,used)
+    local pool={}
+    for _,q in ipairs(cat.questions) do
+        if q[2]==tier and not used[q[1]] then table.insert(pool,q) end
+    end
+    assert(#pool>0,"empty difficulty pool: "..cat.name)
+    local q=pool[rng:NextInteger(1,#pool)]
+    local answers,correct={},nil
+    for index,original in ipairs(R.shuffle({1,2,3,4},rng)) do
+        answers[index]=q[4][original]
+        if original==q[5] then correct=index end
+    end
+    used[q[1]]=true
+    return {id=q[1],tier=tier,category=cat.name,prompt=q[3],answers=answers,correct=correct,explanation=q[6],visualKey=q[7]}
+end
+
+function R.match(groups,rng,event)
+    assert(#groups>=R.Rounds,"not enough categories")
+    local shuffled=R.shuffle(groups,rng)
+    local flags
+    local mixed,focus={},{}
+    for _,cat in ipairs(shuffled) do
+        if cat.name=="World Flags" then flags=cat
+        else
+            table.insert(mixed,cat)
+            if event and event.categories and table.find(event.categories,cat.name) then table.insert(focus,cat) end
         end
-        assert(#pool > 0, "empty difficulty pool: "..cat.name)
-        local q = pool[rng:NextInteger(1,#pool)]
-        local order = R.shuffle({1,2,3,4},rng)
-        local answers,correct = {},nil
-        for index, original in ipairs(order) do
-            answers[index] = q[4][original]
-            if original == q[5] then correct = index end
+    end
+    local flagSlot=flags and ({3,6,8})[rng:NextInteger(1,3)] or -1
+    local focusSlots={[1]=true,[2]=true,[4]=true,[5]=true,[7]=true,[9]=true}
+    local used,cats,questions={},{},{}
+    local focusIndex=0
+    for index,tier in ipairs(R.Tiers) do
+        local cat
+        if index==flagSlot then cat=flags
+        elseif #focus>0 and focusSlots[index] then
+            focusIndex+=1;cat=focus[(focusIndex-1)%#focus+1]
+        else
+            for _,c in ipairs(mixed) do if not cats[c.name] then cat=c;break end end
+            assert(cat,"not enough mixed categories")
         end
-        questions[i] = {id=q[1],tier=tier,category=cat.name,prompt=q[3],answers=answers,correct=correct,explanation=q[6]}
+        cats[cat.name]=true
+        questions[index]=questionFrom(cat,tier,rng,used)
     end
     return questions
 end
@@ -89,7 +113,7 @@ function R.extraQuestion(groups,used,rng)
         if original==q[5] then correct=index end
     end
     used[q[1]]=true
-    return {id=q[1],tier=q[2],category=item.cat,prompt=q[3],answers=answers,correct=correct,explanation=q[6]}
+    return {id=q[1],tier=q[2],category=item.cat,prompt=q[3],answers=answers,correct=correct,explanation=q[6],visualKey=q[7]}
 end
 
 -- A correct answer narrows a tie; if nobody gets it right, retain the tie.
@@ -103,7 +127,9 @@ function R.resolveTie(candidates,choices,correct)
 end
 
 function R.public(q, reveal)
-    local out = {id=q.id,tier=q.tier,category=q.category,prompt=q.prompt,answers=table.clone(q.answers)}
+    local out = {tier=q.tier,category=q.category,prompt=q.prompt,answers=table.clone(q.answers)}
+    -- Never expose a visual question ID or flag filename (both encode its answer).
+    if q.visualKey then out.visual=q.visual else out.id=q.id end
     if reveal then out.correct=q.correct; out.explanation=q.explanation end
     return out
 end
