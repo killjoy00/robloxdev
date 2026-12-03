@@ -6,6 +6,7 @@ local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local VictoryArt=require(script.Parent:WaitForChild("VictoryArt"))
 local RescueParty=require(script.Parent:WaitForChild("RescueParty"))
+local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local Workspace=game:GetService("Workspace")
 local S={}
 local C=Color3.fromRGB
@@ -42,11 +43,13 @@ function S.new(gui,command,id)
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
- btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
- btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
+ self.chatButton=btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
+ self.scoresButton=btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
  self.lookButton=btn(strip,"Locker",UDim2.fromScale(.6075,0),UDim2.fromScale(.19,1),function()local opening=not panel.Visible or self.page~="look";if opening and self.savedLook then for k,v in pairs(self.savedLook) do self[k]=v end;self.refresh()end;toggle("look","Your diver locker")end)
- btn(strip,"Help",UDim2.fromScale(.81,0),UDim2.fromScale(.19,1),function()toggle("help","How to play")end)
+ self.helpButton=btn(strip,"Help",UDim2.fromScale(.81,0),UDim2.fromScale(.19,1),function()toggle("help","How to play")end)
  self.deckButton=btn(strip,"Dive log",UDim2.fromScale(.405,0),UDim2.fromScale(.19,1),function()toggle("deck",self.watching and "Rescue pod party" or "Your dive log")end)
+ local lounge=page("lounge");self.loungeButton=btn(strip,"Crew",UDim2.fromScale(0,0),UDim2.fromScale(.15,1),function()toggle("lounge","Crew lounge");if self.state then LobbyUI.update(self.lounge,self.state)end end)
+ self.lounge=LobbyUI.new(lounge,command,id,animalPortrait,function()if self.savedLook then for k,v in pairs(self.savedLook)do self[k]=v end;self.refresh()end;toggle("look","Your diver locker")end,function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react","wave")end end)
  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
  self.party=RescueParty.new(deckScroll,id,function(code)if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)
  local chat=page("chat");local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
@@ -79,6 +82,10 @@ function S.new(gui,command,id)
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
+ self.state=s;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready
+ local buttons=ready and {self.loungeButton,self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton} or {self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton};if not ready then buttons={self.chatButton,self.scoresButton,self.deckButton,self.helpButton}end
+ for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
+ if not ready and self.page=="lounge"then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)
  local p=nil;local nameBy={};local aboard={}
  for _,q in ipairs(s.players) do nameBy[q.id]=q.name;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q) end end
  self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";for _,v in ipairs(Rules.victories)do if self.unlocked[v] then unlockKey..=v..";" end end;local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=lobby

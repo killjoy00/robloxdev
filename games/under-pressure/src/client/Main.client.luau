@@ -109,7 +109,7 @@ local function update(new)
    local winners={}
    for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
    status.Text="Winners: "..table.concat(winners,", ")
-  else status.Text=s.autoStartAt and "Crew ready • starting shortly" or "Choose your animal • at least 3 crew" end
+  else local humans,bots=0,0;for _,q in ipairs(s.players)do if q.connected~=false then if q.bot then bots+=1 else humans+=1 end end end;status.Text=s.holdUntil and "Waiting for friends • open Crew" or s.autoStartAt and "Crew ready • starting shortly" or (humans+bots<3 and "Invite friends or add bots • 3 crew required" or "Crew ready • open Crew to invite friends");stay.Text=humans+bots<3 and "Need "..(3-humans-bots).." more crew" or "Start dive" end
  elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
  else
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
@@ -186,7 +186,9 @@ end
 event.OnClientEvent:Connect(receiveLive)
 local initial=command:InvokeServer("state")
 if initial then receiveLive(initial) end
+local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 RunService.RenderStepped:Connect(function(dt)
+ if social.lounge then LobbyUI.frame(social.lounge)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
