@@ -126,3 +126,5 @@ assert(shield.shield>5+.3*1.4*1.6)
 local snap=Run.snapshot(shield)
 assert(snap.synergies.fortress and snap.links.shield_cycle and snap.weaponRanks.pulse==1)
 print("12 fusion recipes and casts, 4 automatic weapons, 5 ability synergies, 8 passive pair recipes and rank/draft rules passed")
+
+require("./engines")
