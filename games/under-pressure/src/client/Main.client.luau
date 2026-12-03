@@ -9,7 +9,7 @@ local command=remotes:WaitForChild("Command")
 local event=remotes:WaitForChild("State")
 local gui=Instance.new("ScreenGui");gui.Name="UnderPressureHUD";gui.ResetOnSpawn=false;gui.Parent=player:WaitForChild("PlayerGui")
 local panel=Instance.new("Frame");panel.Name="DiveConsole";panel.AnchorPoint=Vector2.new(.5,1);panel.Position=UDim2.fromScale(.5,.98);panel.Size=UDim2.new(.94,0,0,228);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panel.BackgroundTransparency=.025;panel.Parent=gui
-local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,16);corner.Parent=panel
+local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,22);corner.Parent=panel
 local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(700,228);limit.Parent=panel
 local panelStroke=Instance.new("UIStroke");panelStroke.Color=Color3.fromRGB(102,165,164);panelStroke.Thickness=2;panelStroke.Parent=panel
 local shadow=Instance.new("Frame");shadow.Name="ConsoleShadow";shadow.AnchorPoint=Vector2.new(.5,1);shadow.Position=UDim2.new(.5,0,1,5);shadow.Size=UDim2.new(1,0,1,0);shadow.BackgroundColor3=Color3.fromRGB(43,98,113);shadow.BackgroundTransparency=.66;shadow.ZIndex=0;shadow.Parent=panel;local sh=Instance.new("UICorner");sh.CornerRadius=UDim.new(0,16);sh.Parent=shadow;shadow.Visible=false
@@ -27,15 +27,16 @@ local trackCorner=Instance.new("UICorner");trackCorner.CornerRadius=UDim.new(1,0
 local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(0,1);bar.BackgroundColor3=Color3.fromRGB(255,181,69);bar.BorderSizePixel=0;bar.Parent=track
 local barCorner=Instance.new("UICorner");barCorner.CornerRadius=UDim.new(1,0);barCorner.Parent=bar
 local function button(text,x,color)
- local b=Instance.new("TextButton");b.Text=text;b.Position=UDim2.fromScale(x,.72);b.Size=UDim2.fromScale(.44,.22);b.BackgroundColor3=color;b.TextColor3=Color3.fromRGB(41,75,82);b.Font=Enum.Font.GothamBlack;b.TextScaled=true;b.AutoButtonColor=true;b.Parent=panel;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,12);c.Parent=b;local stroke=Instance.new("UIStroke");stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(186,225,225);stroke.Transparency=.4;stroke.Thickness=1.5;stroke.Parent=b;local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=23;limit.MinTextSize=11;limit.Parent=b;return b
+ local b=Instance.new("TextButton");b.Text=text;b.Position=UDim2.fromScale(x,.72);b.Size=UDim2.fromScale(.44,.22);b.BackgroundColor3=color;b.TextColor3=Color3.fromRGB(41,75,82);b.Font=Enum.Font.GothamBlack;b.TextScaled=true;b.AutoButtonColor=true;b.Parent=panel;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,18);c.Parent=b;local gradient=Instance.new("UIGradient");gradient.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(209,220,213));gradient.Rotation=90;gradient.Parent=b;local stroke=Instance.new("UIStroke");stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(186,225,225);stroke.Transparency=.4;stroke.Thickness=1.5;stroke.Parent=b;local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=23;limit.MinTextSize=11;limit.Parent=b;return b
 end
 local escape=button("ESCAPE",.05,Color3.fromRGB(97,189,151))
-local stay=button("STAY",.51,Color3.fromRGB(227,132,139))
+local stay=button("STAY",.51,Color3.fromRGB(239,149,146))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Effects=require(script.Parent:WaitForChild("Effects"))
 local fx=Effects.new()
 local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
 local cinematic=Cinematics.new(fx.root)
+local Exterior=require(script.Parent:WaitForChild("ExteriorCamera"));local outside=Exterior.new(gui)
 local s=nil
 local seq=0
 local selected=nil
@@ -51,7 +52,7 @@ local summary=label("RoundResult",UDim2.fromScale(.05,.72),UDim2.fromScale(.9,.2
 local id=tostring(player.UserId)
 local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,command,id)
 local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.new()
-local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()audio.muted=not audio.muted;soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
+local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
@@ -59,7 +60,7 @@ local function active() local p=me();return s and s.phase=="dive" and p and p.st
 local function update(new)
  s=new
  Effects.update(fx,s)
- cinematic:update(s);social:update(s);Audio.update(audio,s)
+ cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
  local p=me()
@@ -95,8 +96,8 @@ local function update(new)
  else
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
-  stay.Text="STAY  ▼  "..(s.nextPoints and tostring(s.nextPoints) or "RISK")
-  escape.Text="ESCAPE  ▲  "..s.points.." pts"
+  stay.Text=s.nextPoints and ("STAY  ▼  "..s.nextPoints.." pts next") or "STAY  ▼  no safe reward"
+  escape.Text="ESCAPE  ▲  bank "..s.points.." pts"
   status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Watching live • cheer or taunt in Chatter"
  end
 end
@@ -127,12 +128,13 @@ RunService.RenderStepped:Connect(function()
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
  Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
  local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=s.phase=="dive" or s.phase=="break"
- cinematic:frame(fx.reduced,liveDepth);Audio.frame(audio,s,remain);social:frame(fx.reduced)
+ cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain);social:frame(fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
-  local distance=math.max(52,37/(math.tan(math.rad(34))*aspect)+12)
+  local distance=math.max(48,37/(math.tan(math.rad(34))*aspect)+10)
   local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
+  if aspect<.85 and #cinematic.seats>4 then local span=0;local meanZ=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*1.8);meanZ+=seat.z end;distance=math.max(35,(span+3)/(math.tan(math.rad(34))*aspect)+8);aim=Vector3.new(0,3.6,meanZ/#cinematic.seats);end
   local solo=s.phase=="dive" and #cinematic.seats==1
   local few=s.phase=="dive" and #cinematic.seats>=2 and #cinematic.seats<=4
   if few then aim=Vector3.new(0,4.3,9);local span=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*2)end;distance=math.max(18,(span+2)/(math.tan(math.rad(34))*aspect)+3)end
@@ -140,7 +142,7 @@ RunService.RenderStepped:Connect(function()
   if not focusSeat and social.watching and social.focus then for _,seat in ipairs(cinematic.seats) do if seat.player.id==social.focus then focusSeat=seat;break end end end
   if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
-  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,-8+distance)
+  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
   camera.CFrame=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
  end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or s.phase=="finished" and "Six dives complete" or s.autoStartAt and string.format("Starting in %ds",math.max(0,math.ceil(s.autoStartAt-Workspace:GetServerTimeNow()))) or "Ready room"

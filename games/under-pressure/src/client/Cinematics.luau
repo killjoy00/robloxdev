@@ -35,7 +35,7 @@ local function fish(root,name,size,color,glow)
  m.PrimaryPart=body
  wedge(m,"Tail",Vector3.new(-2.3*size,0,0),Vector3.new(.72,1.7,.33)*size,color,math.pi/2)
  wedge(m,"Fin",Vector3.new(0,.65*size,0),Vector3.new(1.0,.72,.25)*size,color,0)
- orb(m,"Eye",Vector3.new(1.1*size,.22*size,.37*size),Vector3.new(.18,.18,.14)*size,glow or C(170,237,224),Enum.Material.Neon)
+ orb(m,"Eye white",Vector3.new(1.1*size,.22*size,.37*size),Vector3.new(.38,.39,.20)*size,C(245,248,222));orb(m,"Eye",Vector3.new(1.16*size,.23*size,.47*size),Vector3.new(.19,.22,.13)*size,C(35,69,89));orb(m,"Fin accent",Vector3.new(-.3*size,-.12*size,.36*size),Vector3.new(.75,.45,.18)*size,color:Lerp(C(255,255,230),.3))
  return m
 end
 local function jelly(root,i,size)
@@ -128,8 +128,13 @@ function F.update(self,s)
  for row,seat in pairs(rowData) do
   local bench=model(self.root,"Crew bench "..row)
   local y=seat.y-.12;local z=seat.z
-  part(bench,"Seat cushion",Vector3.new(55,.48,2.5),CFrame.new(0,y,z),C(106,175,185),Enum.Material.SmoothPlastic)
-  part(bench,"Backrest",Vector3.new(55,.9,.46),CFrame.new(0,y+.48,z-.99),C(74,145,160),Enum.Material.SmoothPlastic)
+  local width=55;local cushion=C(64,159,182);local rail=C(148,223,227)
+  part(bench,"Seat base",Vector3.new(width,.55,2.7),CFrame.new(0,y-.26,z),C(43,116,146),Enum.Material.SmoothPlastic)
+  part(bench,"Seat cushion",Vector3.new(width,.67,2.8),CFrame.new(0,y+.08,z),cushion,Enum.Material.SmoothPlastic)
+  segment(bench,"Padded front lip",Vector3.new(-width/2,y+.19,z+1.34),Vector3.new(width/2,y+.19,z+1.34),.66,rail)
+  part(bench,"Backrest",Vector3.new(width,1.72,.60),CFrame.new(0,y+.86,z-1.35),C(56,140,168),Enum.Material.SmoothPlastic)
+  segment(bench,"Rounded backrest cap",Vector3.new(-width/2,y+1.72,z-1.35),Vector3.new(width/2,y+1.72,z-1.35),.65,rail)
+  if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then orb(bench,"Seat upholstery",Vector3.new(q.x,y+.82,z-1.02),Vector3.new(3.6*q.scale,1.6,.75),C(83,177,195))end end end
   table.insert(self.benches,bench)
  end
  end

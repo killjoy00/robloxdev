@@ -27,3 +27,6 @@ Eight separate expressive emotes and six victory animations. Players earn the la
 
 ## Pressure and tension pass
 Depth-driven branching window cracks, buckling ribs, rattling pipes and four water jets; damage resets between dives. Final four/three/head-to-head get larger seats, tighter camera and individual warm spotlights. A playful pitched score, bubbles, creaks, escape and implosion motifs intensify with depth and survivor count. These cues depend solely on visible public state. Roblox audio uses a bundled sound sample until uploaded authored assets can be verified in the live client.
+
+## Storybook observation lounge and softer sound
+Warm reading lamps, rounded two-tone window frames, brighter reef, padded tiered seating and more expressive faces. A second collapsible live exterior viewport tracks the current submarine, the actual resolved escape pods and implosion without obscuring controls. The sound mix softens the existing tonal cue with EQ and gentle room reverb, adds short built-in wood/water textures, replaces countdown pings, and uses a slower lilt. This is not the standalone authored sample bank: custom Roblox audio requires uploaded asset IDs and published-experience playback verification. No change to rules or hazard.

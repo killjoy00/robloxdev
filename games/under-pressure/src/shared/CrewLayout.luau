@@ -26,9 +26,9 @@ function L.seats(roster)
  if n<=4 then local a={};local spacing=n==4 and 10 or n==3 and 12 or 14;for i,q in ipairs(roster)do table.insert(a,{player=q,row=0,col=i-1,x=(i-(n+1)/2)*spacing,y=1,z=9,scale=n==4 and 1.85 or n==3 and 2.05 or 2.2})end;return a end
  local cols=n<=4 and n or n<=12 and 4 or n<=32 and 8 or n<=60 and 10 or 12
  local rows=math.ceil(n/cols)
- local width=math.min(9,53/cols)
- local spacing=math.min(6,27/rows)
- local scale=math.min(n==1 and 1.5 or 1.25,width/3.5,spacing/4.2)
+ local width=math.min(n<=12 and 10.8 or 9,53/cols)
+ local spacing=n<=8 and 8 or n<=12 and 6.4 or math.min(6,27/rows)
+ local scale=math.min(n<=8 and 1.6 or n<=12 and 1.42 or 1.25,width/3.6,spacing/4.2)
  local result={}
  for i,p in ipairs(roster) do
   local row=math.floor((i-1)/cols)

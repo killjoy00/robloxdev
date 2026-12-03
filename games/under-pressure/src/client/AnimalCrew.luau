@@ -51,8 +51,9 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  local f=fur[kind];local suit=suits[colorIndex]
  local paws={};local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
  if kind=="turtle" then ball(m,"Shell",0,1.05,-.42,2.15,1.83,1.13,C(97,139,111));for _,sgn in ipairs({-1,1}) do ball(m,"Shell rim",sgn*.79,1.04,-.29,.45,1.45,.72,C(151,187,132))end end
- ball(m,"Vest",0,1.05,0,1.58,1.55,1.06,suit)
- part(m,"Vest pocket",Vector3.new(0,1.13,.54),Vector3.new(.61,.42,.09),cream)
+ ball(m,"Vest",0,1.05,0,1.68,1.62,1.13,suit)
+ ball(m,"Vest pocket",0,1.13,.60,.68,.48,.15,cream);ball(m,"Submarine badge",0,1.13,.69,.29,.2,.06,C(84,164,182))
+ for _,sign in ipairs({-1,1}) do ball(m,"Padded strap",sign*.49,1.25,.49,.24,.95,.23,suit:Lerp(ink,.32));ball(m,"Strap clasp",sign*.49,1.36,.62,.19,.18,.07,C(248,215,148))end
  for _,sign in ipairs({-1,1}) do
   local paw=ball(m,"Paw",sign*.86,.95,.16,.45,.78,.47,f,CFrame.Angles(0,0,sign*.18));table.insert(paws,{part=paw,sign=sign,offset=anchor.CFrame:ToObjectSpace(paw.CFrame)})
   if kind~="octopus" then ball(m,"Boot",sign*.49,.30,.22,.66,.45,.8,(kind=="seal" or kind=="turtle") and f or ink)end
@@ -95,12 +96,13 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  end
  local eyes={}
  if kind~="crab" then
-  for _,sign in ipairs({-1,1}) do local y=kind=="frog" and 2.98 or 2.49;local x=kind=="frog" and sign*.58 or sign*.35;local z=kind=="frog" and .43 or .72;local eye=ball(m,"Eye",x,y,z,.18,.25,.13,ink);table.insert(eyes,{part=eye,size=eye.Size});ball(m,"Eye glint",x-.035,y+.04,z+.063,.055,.055,.045,C(255,255,239))end
+  for _,sign in ipairs({-1,1}) do local y=kind=="frog" and 2.98 or 2.49;local x=kind=="frog" and sign*.58 or sign*.35;local z=kind=="frog" and .43 or .72;local white=ball(m,"Eye white",x,y,z,.40,.44,.19,C(255,247,225));local eye=ball(m,"Eye",x,y+.01,z+.10,.24,.29,.13,ink);local glint=ball(m,"Eye glint",x-.06,y+.075,z+.17,.085,.085,.05,C(255,255,239));table.insert(eyes,{part=eye,size=eye.Size,white=white,whiteSize=white.Size,glint=glint,glintSize=glint.Size});ball(m,"Rosy cheek",x*1.55,y-.34,z-.03,.27,.14,.08,f:Lerp(C(239,139,143),.5))end
  end
  if kind=="penguin" then tip(m,"Beak",0,2.04,.84,.44,.31,.41,C(237,170,97),math.pi) elseif kind=="shark" then
   ball(m,"Shark grin",0,1.99,.79,.68,.28,.17,ink);for j=-1,1 do tip(m,"Little tooth",j*.17,2.06,.88,.15,.14,.11,cream,math.pi)end
  else
   ball(m,"Nose",0,2.15,.78,.22,.14,.17,ink)
+  if kind~="crab" then for _,sgn in ipairs({-1,1})do limb(m,"Smile",Vector3.new(0,1.98,.79),Vector3.new(sgn*.16,1.94,.77),.047,ink);limb(m,"Smile corner",Vector3.new(sgn*.16,1.94,.77),Vector3.new(sgn*.26,2.00,.75),.047,ink)end end
  end
  if kind=="cat" or kind=="seal" then for _,sign in ipairs({-1,1}) do for j=0,1 do limb(m,"Whisker",Vector3.new(sign*.42,2.14-j*.12,.75),Vector3.new(sign*.85,2.19-j*.10,.75),.036,ink)end end end
  if kind~="frog" and kind~="crab" and accessory~="captain" and accessory~="beanie" and accessory~="crown" and accessory~="headphones" then
@@ -123,7 +125,8 @@ function A.pose(rig,seat,t,stress,reduced,count,emotion)
  local blink=not reduced and ((t+seat.col*.41+seat.row*.19)%4.5)<.12
  for _,e in ipairs(rig.eyes) do
   local v=e.size*seat.scale
-  e.part.Size=Vector3.new(v.X,v.Y*((blink or emotion=="cry" or emotion=="yawn" or emotion=="facepalm") and .22 or happy and .5 or scared and 1.3 or 1),v.Z)
+  local lid=(blink or emotion=="cry" or emotion=="yawn" or emotion=="facepalm") and .22 or happy and .58 or scared and 1.16 or 1
+  e.part.Size=Vector3.new(v.X,v.Y*lid,v.Z);if e.white then local w=e.whiteSize*seat.scale;e.white.Size=Vector3.new(w.X,w.Y*lid,w.Z);e.glint.Transparency=lid<.3 and 1 or 0 end
  end
 end
 return A

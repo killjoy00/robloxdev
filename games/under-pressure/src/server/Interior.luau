@@ -1,11 +1,11 @@
--- Matte pastel cabin, designed as a tiered seated stage with panoramic views.
+-- Rounded, warm-lit observation lounge with cyan panoramic windows and toy-like furnishings.
 local Lighting=game:GetService("Lighting")
 local Workspace=game:GetService("Workspace")
 local I={}
 local C=Color3.fromRGB
-local rim=C(45,113,132)
-local mint=C(170,215,206)
-local cream=C(236,229,201)
+local rim=C(43,119,147)
+local mint=C(111,196,206)
+local cream=C(248,220,178)
 local function part(root,name,size,cf,color,mat,shape,alpha)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=mat or Enum.Material.SmoothPlastic;p.Shape=shape or Enum.PartType.Block;p.Transparency=alpha or 0;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=root;return p
 end
@@ -20,11 +20,12 @@ local function roundedWindow(root,x,y,z,w,h,r)
  for _,corner in ipairs({{x+w/2-r,y+h/2-r,0},{x-w/2+r,y+h/2-r,90},{x-w/2+r,y-h/2+r,180},{x+w/2-r,y-h/2+r,270}}) do
   for j=0,5 do local a=math.rad(corner[3]+j*18);table.insert(points,Vector3.new(corner[1]+math.cos(a)*r,corner[2]+math.sin(a)*r,z))end
  end
- for j=1,#points do segment(root,"Soft window frame",points[j],points[j%#points+1],.85,rim)end
- box(root,"Window glass",x,y,z-.12,w-.9,h-.9,.15,C(116,201,220),Enum.Material.Glass,.78)
+ for j=1,#points do local a=points[j];local b=points[j%#points+1];segment(root,"Soft window frame",a,b,1.45,rim);segment(root,"Window highlight",a+Vector3.new(0,.1,.61),b+Vector3.new(0,.1,.61),.51,C(172,232,227))end
+ box(root,"Window glass",x,y,z-.12,w-.9,h-.9,.15,C(116,213,231),Enum.Material.Glass,.86)
 end
 local function lamp(root,name,x,y,z,color,brightness)
- local b=box(root,name,x,y,z,4.3,.55,1.3,color,Enum.Material.Neon)
+ part(root,"Rounded lamp housing",Vector3.new(5.4,.75,2.0),CFrame.new(x,y+.13,z),C(231,186,130),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+ local b=part(root,name,Vector3.new(4.5,.6,1.5),CFrame.new(x,y-.12,z),color,Enum.Material.Neon,Enum.PartType.Ball)
  local l=Instance.new("PointLight");l.Color=color;l.Range=24;l.Brightness=brightness;l.Shadows=false;l.Parent=b;return b
 end
 local function display(root)
@@ -38,21 +39,31 @@ local function display(root)
 end
 function I.build()
  local model=Instance.new("Model");model.Name="UnderPressureInterior";model.Parent=Workspace
- Lighting.ClockTime=12;Lighting.Brightness=2;Lighting.Ambient=C(144,178,181);Lighting.OutdoorAmbient=C(102,155,181);Lighting.FogColor=C(39,85,117);Lighting.FogStart=180;Lighting.FogEnd=280
- local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.02;grade.Saturation=.05;grade.TintColor=C(240,251,240);grade.Parent=Lighting
- box(model,"Cabin deck",0,-.55,0,68,1,48,C(128,185,181))
- box(model,"Ceiling",0,25,0,68,1,48,mint)
- box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,mint)
+ Lighting.ClockTime=13;Lighting.Brightness=2.5;Lighting.Ambient=C(163,185,184);Lighting.OutdoorAmbient=C(132,184,203);Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
+ local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.01;grade.Saturation=.13;grade.TintColor=C(255,249,235);grade.Parent=Lighting
+ box(model,"Cabin deck",0,-.55,0,68,1,48,C(83,157,175))
+ for z=-20,20,5 do box(model,"Deck seam",0,-.035,z,64,.035,.07,C(126,190,196))end
+ box(model,"Ceiling",0,25,0,68,1,48,C(88,166,187))
+ for _,z in ipairs({-18,-5,8,21}) do segment(model,"Rounded overhead rib",Vector3.new(-32,23.7,z),Vector3.new(32,23.7,z),1.18,C(132,205,211))end
+ box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,C(62,149,174))
+ segment(model,"Window sill",Vector3.new(-32,4.9,-22.2),Vector3.new(32,4.9,-22.2),1.1,C(182,230,224))
  box(model,"Window upper wall",0,22,-23,68,5,1.1,mint)
  for _,x in ipairs({-33,-12,12,33}) do box(model,"Window column",x,13,-23,3,18,1.2,cream)end
- for _,x in ipairs({-22,0,22}) do roundedWindow(model,x,12,-22.5,20,15.1,3.6)end
+ for _,x in ipairs({-22,0,22}) do roundedWindow(model,x,12.6,-22.5,20,15.9,4.3)end
  for _,x in ipairs({-34,34}) do
   box(model,"Side shell",x,12.5,0,1,25,48,mint)
   for z=-16,16,8 do box(model,"Side trim",x*.97,10,z,.45,13,5.5,C(119,188,187)) end
  end
  -- Cutaway front: the camera must see the whole cabin without looking through a wall.
  box(model,"Front lip",0,-.15,23.9,68,.55,1,mint)
- for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,237,183),.8)end
+ for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,232,177),1.65)end
+ -- Small plant pots, circular speaker grilles and warm reading lights are objects, never extra crew.
+ for _,side in ipairs({-1,1})do local x=side*29;local z=12
+  part(model,"Clay plant pot",Vector3.new(3.0,2.4,3.0),CFrame.new(x,1.2,z),C(239,184,137),nil,Enum.PartType.Ball)
+  part(model,"Pot rim",Vector3.new(.36,3.05,3.05),CFrame.new(x,2.1,z)*CFrame.Angles(0,0,math.pi/2),C(250,211,164),nil,Enum.PartType.Cylinder)
+  for i=0,5 do local angle=i*math.pi/3;local a=Vector3.new(x,2.2,z);local tip=Vector3.new(x+math.cos(angle)*1.25,4.7+i%2*.6,z+math.sin(angle)*1.25);segment(model,"Plant stem",a,tip,.18,C(83,151,111));part(model,"Soft leaf",Vector3.new(.72,1.9,.65),CFrame.new(tip)*CFrame.Angles(math.sin(angle)*.55,angle,math.cos(angle)*.55),i%2==0 and C(129,194,139) or C(170,216,145),nil,Enum.PartType.Ball)end
+  lamp(model,"Reading light",x,10,-17,C(255,223,152),.7)
+ end
  for _,x in ipairs({-28,28}) do
   for _,z in ipairs({-16,15}) do local alarm=lamp(model,"AlarmBeacon",x,20,z,C(247,131,120),0);alarm.Transparency=.9 end
  end
@@ -67,13 +78,13 @@ function I.build()
  end
  -- Ocean models remain outside the three windows.
  local exterior=Instance.new("Model");exterior.Name="OceanVista";exterior.Parent=model
- box(exterior,"Distant sea",0,15,-65,118,65,1,C(69,151,179),Enum.Material.Neon)
- box(exterior,"Seabed",0,-5,-44,118,2,44,C(68,123,142))
+ box(exterior,"Distant sea",0,15,-65,118,65,1,C(31,156,203),Enum.Material.Neon)
+ box(exterior,"Seabed",0,-5,-44,118,2,44,C(67,142,170))
  for i=1,22 do
   local x=-48+(i*17)%97;local z=-31-(i*7)%25
   local rock=part(exterior,"Rounded reef",Vector3.new(3+i%6,3+i%7,4+i%3),CFrame.new(x,-1.8,z),C(61+i%3*14,115+i%4*9,143+i%3*10),nil,Enum.PartType.Ball)
   if i%2==0 then
-   for j=-1,1 do segment(exterior,"Coral branch",Vector3.new(x,0,z),Vector3.new(x+j*1.4,2.5+math.abs(j),z),.48,C(235,144,154))end
+   for j=-1,1 do local hue=({C(237,137,159),C(249,197,111),C(139,202,177),C(180,151,224)})[i%4+1];local tip=Vector3.new(x+j*1.4,2.5+math.abs(j),z);segment(exterior,"Coral branch",Vector3.new(x,0,z),tip,.55,hue);part(exterior,"Coral bud",Vector3.one*.85,CFrame.new(tip),hue,nil,Enum.PartType.Ball)end
   end
  end
  for i=1,36 do
