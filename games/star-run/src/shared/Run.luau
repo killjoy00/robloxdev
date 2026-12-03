@@ -123,7 +123,7 @@ function Run.new(seed,hangar,shipId,pilotId,rival,artifactId,enhancedPacing)
         consumed={},consumedRanks={},engine=Engines.new(),weaponRanks=weapons,evolutions={},evolutionWeapon=nil,mutation=nil,mutationOffers={},labSeen=false,arsenalProc=0,lastArsenalProc="",weaponTimers={seeker=0,arc=0,lance=0},weaponEvents={},weaponSerial=0,xpRemainder=0,synergyFlags={},linkFlags={},
         statuses={},prevented=0,swarmSeen=false,bossPattern=5,bossPhase=1,bossCue="",bossAttack=0,bossAttackIn=2.2,bossBeamDamage=0,bossEmitters={},bossSurge=false,bossCoolingUntil=0,bossBayIn=3,permanentFire=.1,beamsCancelled=0,rerolls=hangar.rerolls+(pilot.id=="tactician" and 1 or 0),banishes=hangar.banishes,skips=hangar.skips,banished={},firstCasts={},emergencyUsed=false,secondWindUsed=false,pilotProc=0,lastPilotProc="",aceChain=0,aceLastKill=-100,aceVolley=0,engineerTurret=0,engineerFire=0,engineerService=false,hunterMark=0,hunterMarkTime=0,hunterNext=0,counterUntil=-1,counterUsed=false,counterPending=false,
         effects={},repairRate=0,escortDamage=0,escortCount=0,guardCount=0,escortFire=0,guardFire=0,salvageCores=0,salvageWindow=0,
-        destroyId=0,lastDestroy="",shieldBreakId=0,friendlyFireId=0,lastFriendlyFire="",shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",castX=0,castZ=12,hitId=0,lastHit="",beam=0,beamIn=7,beamEvent=0,lastBeam="",cores=0,reason=""}
+        destroyId=0,lastDestroy="",destroyEvents={},shieldBreakId=0,friendlyFireId=0,lastFriendlyFire="",shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",castX=0,castZ=12,hitId=0,lastHit="",beam=0,beamIn=7,beamEvent=0,lastBeam="",cores=0,reason=""}
 end
 local function refreshBuild(s)
     s.synergyFlags=Build.synergies(s,Catalog)
@@ -511,6 +511,8 @@ local function collect(s)
             if not e.captured then
                 s.destroyId+=1
                 s.lastDestroy=(Campaign.isBoss(e.kind) or e.kind=="module" or e.rival) and "heavy" or "light"
+                table.insert(s.destroyEvents,{id=s.destroyId,x=e.x,z=e.z,heavy=s.lastDestroy=="heavy"})
+                if #s.destroyEvents>24 then table.remove(s.destroyEvents,1) end
             end
             Bosses.moduleDestroyed(s,e)
             if e.pressure or e.noReward or e.packFollower then continue end
@@ -1156,7 +1158,9 @@ function Run.step(s,dt)
         end
     end
     if s.boss and s.director.enabled then
-        Bosses.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancelBeam)
+        Bosses.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancelBeam,function(core)
+            if s.guard>0 and ((s.abilityRanks.aegis or 0)>=5 or s.consumed.aegis) then damage(s,core,37) end
+        end)
         if s.phase=="ended" then return end
     elseif s.boss then
         s.bossPattern-=dt*slow
@@ -1265,7 +1269,7 @@ function Run.snapshot(s)
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),
         escortCount=math.max(active(s,"wing_drones") and s.escortCount or 0,(s.artifactId=="drone_armada" and 3 or Campaign.escortCount(s,Build.sources(s,Catalog)))),guardCount=active(s,"guard_drones") and s.guardCount or 0,salvageCores=s.salvageCores,
         shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,
-        destroyId=s.destroyId,lastDestroy=s.lastDestroy,shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
+        destroyId=s.destroyId,lastDestroy=s.lastDestroy,destroyEvents=table.clone(s.destroyEvents),shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
         hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run

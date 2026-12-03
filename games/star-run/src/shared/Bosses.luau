@@ -73,7 +73,7 @@ end
 local function fan(e,kind,status,n,damage,emit)
     for i=1,n do emit(e,kind,status,e.x,damage,(i-(n+1)/2)*.13) end
 end
-function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel)
+function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel,reflect)
     local c=core(s)
     if not c or c.z< -21 then return end
     local parts=B.parts(s,c)
@@ -87,6 +87,7 @@ function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel)
             if s.beam<=0 then
                 s.beam=0; s.bossEmitters={}; s.bossBeamDamage=0
                 s.beamEvent+=1; s.lastBeam="fired"
+                reflect(c)
                 hurt(s,d,"beam",status,true,c.kind)
             end
         end

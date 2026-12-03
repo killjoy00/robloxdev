@@ -319,6 +319,7 @@ local beamFade=0
 local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
+local lastDestroyEvent=0
 local engineCueUntil=0
 local engineCue=""
 local pressureCueUntil=0
@@ -442,7 +443,7 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then lastDestroyEvent=0; engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
             pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
         end
@@ -590,7 +591,6 @@ draw=function(s)
             return m
         end,function(o)
             local big=Campaign.isBoss(o.kind) or o.kind=="module"
-            if (o.hp or 0)<=0 then wreckBurst(o.x,o.z,big) end
             burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,big)
         end)
         reconcile(capturedShips,r.allies,function(v)
@@ -627,6 +627,11 @@ draw=function(s)
             p.Shape=Enum.PartType.Ball
             return p
         end,function(o) burst(o.x,o.z,C.purple,true) end)
+        for _,event in ipairs(r.destroyEvents or {}) do
+            if event.id>lastDestroyEvent then
+                wreckBurst(event.x,event.z,event.heavy); lastDestroyEvent=event.id
+            end
+        end
         for _,event in ipairs(r.weaponEvents) do
             if event.id>lastWeaponEvent then
                 weaponFlash(event)
