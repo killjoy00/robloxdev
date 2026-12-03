@@ -22,16 +22,21 @@ local function publish()
  Interior.refresh(interior,s)
  for _,p in ipairs(Players:GetPlayers()) do stateEvent:FireClient(p,personalSnapshot(tostring(p.UserId))) end
 end
+local function restoreLook(id)
+ local q=s.players[id];local data=profiles[id];local look=data and data.identity
+ if not q or not look or (s.phase~="lobby" and s.phase~="finished") then return false end
+ local victory=Profiles.unlocked(data)[look.victory] and look.victory or "confetti"
+ return Rules.identity(s,id,look.animal,look.suit,look.accessory,look.pod,victory)
+end
 local function add(p)
  local id=tostring(p.UserId)
- if not s.players[id] then Rules.add(s,id,p.DisplayName,false) else s.players[id].connected=true end
+ if not s.players[id] then Rules.add(s,id,p.DisplayName,false);restoreLook(id) else s.players[id].connected=true end
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
  if not profileLoaded[id] then profileLoaded[id]=true;task.spawn(function()
   local data,ok=Profiles.load(id)
   profiles[id]=Profiles.combine(profiles[id],data);saveStatus[id]=ok
-  local q=s.players[id];local look=data.identity
-  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit,look.accessory,look.pod,Profiles.unlocked(profiles[id])[look.victory] and look.victory or "confetti") then publish()
+  if not identityChanged[id] and restoreLook(id) then publish()
   elseif p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
  end)end
 end
