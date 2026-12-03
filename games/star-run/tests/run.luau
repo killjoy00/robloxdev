@@ -43,6 +43,9 @@ local function simulate(seed,hangar)
             local pick=r.offers[1]
             for _,id in ipairs(r.offers) do if id=="damage" then pick=id end end
             assert(Run.choose(r,pick))
+        elseif r.phase=="evolution" then
+            local t=r.t; step(r,10); assert(r.t==t)
+            assert(Run.evolve(r,Run.Arsenal.Evolutions[r.evolutionWeapon][1].id))
         elseif r.phase=="intermission" then assert(r.stageClears==1); assert(Run.retreat(r)); break
         elseif r.phase=="ended" then break
         else

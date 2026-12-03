@@ -13,7 +13,8 @@
         "tests/abilities.luau",
         "tests/builds.luau",
         "tests/campaign.luau",
-        "tests/meta.luau"
+        "tests/meta.luau",
+        "tests/arsenal.luau"
       ]
     }
   ]
