@@ -178,8 +178,15 @@ function Stage:standings(rows,winners)
             for _,r in ipairs(rows) do if r.id==id then table.insert(places,r.name) end end
         end
         self.prompt.Text=#places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
-        for i,row in ipairs(rows) do if i<=3 and row.attempts==R.Rounds then self.podiums[i].Text=row.name end end
-        if #places>0 then self.podiums[1].Text=table.concat(places," & ") end
+        local ranked={}
+        for _,r in ipairs(rows) do if r.active and r.attempts==R.Rounds then table.insert(ranked,r) end end
+        table.sort(ranked,function(a,b)
+            local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
+            if aw~=bw then return aw end
+            if a.points~=b.points then return a.points>b.points end
+            return a.id<b.id
+        end)
+        for i=1,3 do self.podiums[i].Text=ranked[i] and ranked[i].name or "" end
     end
 end
 function Stage:clock(left)

@@ -6,144 +6,270 @@ local Http=game:GetService("HttpService")
 local R=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
-local colors={Color3.fromRGB(55,135,255),Color3.fromRGB(230,75,147),Color3.fromRGB(29,190,160),Color3.fromRGB(255,165,62)}
-local dark=Color3.fromRGB(22,25,47)
-local muted=Color3.fromRGB(197,204,238)
-local green=Color3.fromRGB(89,255,132)
+local C=Color3.fromRGB
+local colors={C(57,151,255),C(247,91,155),C(39,210,181),C(255,174,67)}
+local dark=C(15,22,41)
+local navy=C(24,36,63)
+local ice=C(239,246,255)
+local muted=C(174,190,222)
+local gold=C(255,220,119)
+local green=C(86,244,159)
+local coral=C(255,119,130)
 local gui=Instance.new("ScreenGui")
 gui.Name="TriviaShowdown";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.Parent=player:WaitForChild("PlayerGui")
-local function round(p,r)
-    local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r);c.Parent=p
-end
-local function frame(p,name,pos,size,color)
+local function frame(p,name,pos,size,color,r)
     local f=Instance.new("Frame");f.Name=name;f.Position=pos;f.Size=size
-    f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=p;round(f,12);return f
+    f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=p
+    local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 10);c.Parent=f
+    return f
 end
 local function text(p,name,pos,size,content,color,font,maxSize)
     local l=Instance.new("TextLabel")
     l.Name=name;l.Position=pos;l.Size=size;l.BackgroundTransparency=1
     l.Text=content;l.TextColor3=color;l.TextScaled=true;l.TextWrapped=true
     l.Font=font or Enum.Font.GothamBold;l.Parent=p
-    local c=Instance.new("UITextSizeConstraint");c.MinTextSize=10;c.MaxTextSize=maxSize or 28;c.Parent=l
+    local c=Instance.new("UITextSizeConstraint");c.MinTextSize=9;c.MaxTextSize=maxSize or 24;c.Parent=l
     return l
 end
-local panel=frame(gui,"Main",UDim2.fromScale(.05,.015),UDim2.fromScale(.9,.43),dark)
-panel.BackgroundTransparency=.08
-local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(920,400);limit.Parent=panel
-panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.fromScale(.5,.015)
-local header=text(panel,"Header",UDim2.fromScale(.04,.025),UDim2.fromScale(.69,.11),"EZ TRIVIA  /  SHOWDOWN",Color3.fromRGB(255,225,120),Enum.Font.GothamBlack,22)
-header.TextXAlignment=Enum.TextXAlignment.Left
-local timer=text(panel,"Timer",UDim2.fromScale(.74,.025),UDim2.fromScale(.22,.11),"",Color3.new(1,1,1),Enum.Font.GothamBlack,28)
-local track=frame(panel,"TimerTrack",UDim2.fromScale(.04,.145),UDim2.fromScale(.92,.015),Color3.fromRGB(54,58,95))
-local bar=frame(track,"TimeLeft",UDim2.fromScale(0,0),UDim2.fromScale(1,1),Color3.fromRGB(255,220,110))
-local prompt=text(panel,"Question",UDim2.fromScale(.04,.18),UDim2.fromScale(.92,.29),"Welcome to EZ Trivia!",Color3.new(1,1,1),Enum.Font.GothamBold,32)
-local cards={}
-local optionLabels={}
-local outlines={}
-for i=1,4 do
-    local x=i%2==1 and .04 or .51
-    local y=i<=2 and .49 or .72
-    local card=frame(panel,"Answer"..i,UDim2.fromScale(x,y),UDim2.fromScale(.45,.20),colors[i])
-    cards[i]=card
-    local badge=text(card,"Letter",UDim2.fromScale(.03,.08),UDim2.fromScale(.16,.84),R.Letters[i],Color3.new(1,1,1),Enum.Font.GothamBlack,25)
-    optionLabels[i]=text(card,"Option",UDim2.fromScale(.2,.08),UDim2.fromScale(.76,.84),"",Color3.new(1,1,1),Enum.Font.GothamBold,24)
-    local stroke=Instance.new("UIStroke");stroke.Color=Color3.new(1,1,1);stroke.Thickness=4;stroke.Enabled=false;stroke.Parent=card
-    outlines[i]=stroke
+local function outline(p,color,thickness)
+    local s=Instance.new("UIStroke");s.Color=color;s.Thickness=thickness;s.Parent=p;return s
 end
-local info=text(panel,"Info",UDim2.fromScale(.05,.49),UDim2.fromScale(.9,.46),"Walk onto a colored answer zone before time runs out.",muted,Enum.Font.GothamMedium,25)
-local bottom=frame(gui,"Status",UDim2.fromScale(.5,.47),UDim2.fromScale(.72,.075),dark)
-bottom.AnchorPoint=Vector2.new(.5,0);bottom.BackgroundTransparency=.12
-local status=text(bottom,"StatusText",UDim2.fromScale(.02,.05),UDim2.fromScale(.96,.9),"Get ready!",Color3.new(1,1,1),Enum.Font.GothamBold,20)
-local score=frame(gui,"Score",UDim2.fromScale(.5,.88),UDim2.fromScale(.48,.07),dark)
-score.AnchorPoint=Vector2.new(.5,0)
-local scoreLabel=text(score,"ScoreText",UDim2.fromScale(.025,.05),UDim2.fromScale(.95,.9),"0 PTS",Color3.new(1,1,1),Enum.Font.GothamBold,18)
+local function gradient(p,top,bottom)
+    local g=Instance.new("UIGradient");g.Rotation=90;g.Color=ColorSequence.new(top,bottom);g.Parent=p
+end
+local function left(t) t.TextXAlignment=Enum.TextXAlignment.Left;return t end
+local function capped(p,x,y)
+    local l=Instance.new("UISizeConstraint");l.MaxSize=Vector2.new(x,y);l.Parent=p
+end
+local panel=frame(gui,"Broadcast",UDim2.fromScale(.5,.012),UDim2.fromScale(.92,.36),dark,14)
+panel.AnchorPoint=Vector2.new(.5,0);capped(panel,880,310);outline(panel,C(64,87,133),1.5)
+gradient(panel,C(255,255,255),C(174,189,224))
+local eyebrow=left(text(panel,"Show",UDim2.fromScale(.035,.025),UDim2.fromScale(.45,.1),"EZ TRIVIA / SHOWDOWN",gold,Enum.Font.GothamBlack,18))
+local chip=frame(panel,"RoundType",UDim2.fromScale(.49,.03),UDim2.fromScale(.31,.095),C(58,73,110),6)
+local chipText=text(chip,"RoundLabel",UDim2.fromScale(.025,.03),UDim2.fromScale(.95,.94),"QUICK FIRE",ice,Enum.Font.GothamBlack,15)
+local timer=text(panel,"Clock",UDim2.fromScale(.82,.015),UDim2.fromScale(.145,.13),"",gold,Enum.Font.GothamBlack,32)
+local track=frame(panel,"TimeTrack",UDim2.fromScale(.035,.145),UDim2.fromScale(.93,.019),C(63,79,115),4)
+local bar=frame(track,"TimeRemaining",UDim2.fromScale(0,0),UDim2.fromScale(1,1),gold,4)
+local category=left(text(panel,"Category",UDim2.fromScale(.04,.179),UDim2.fromScale(.92,.09),"",muted,Enum.Font.GothamMedium,17))
+local question=text(panel,"Question",UDim2.fromScale(.035,.277),UDim2.fromScale(.93,.24),"Welcome to the show!",ice,Enum.Font.GothamBlack,30)
+local cards,optionLabels,outlines,letterLabels={},{},{},{}
+for i=1,4 do
+    local x=i%2==1 and .035 or .515
+    local y=i<=2 and .55 or .77
+    local card=frame(panel,"Answer"..i,UDim2.fromScale(x,y),UDim2.fromScale(.45,.193),navy,9)
+    cards[i]=card
+    local letter=frame(card,"LetterPill",UDim2.fromScale(.025,.1),UDim2.fromScale(.15,.8),colors[i],7)
+    letterLabels[i]=text(letter,"Letter",UDim2.fromScale(0,0),UDim2.fromScale(1,1),R.Letters[i],dark,Enum.Font.GothamBlack,26)
+    optionLabels[i]=left(text(card,"Option",UDim2.fromScale(.205,.05),UDim2.fromScale(.77,.9),"",ice,Enum.Font.GothamBold,22))
+    local s=outline(card,colors[i],1.4);outlines[i]=s
+end
+local info=text(panel,"Info",UDim2.fromScale(.04,.55),UDim2.fromScale(.92,.4),"",ice,Enum.Font.GothamMedium,23)
+local progress=frame(gui,"RoundProgress",UDim2.fromScale(.5,.385),UDim2.fromScale(.62,.027),dark,8)
+progress.AnchorPoint=Vector2.new(.5,0);capped(progress,510,24)
+local segments={}
+for i=1,10 do
+    segments[i]=frame(progress,"Question"..i,UDim2.fromScale((i-1)/10+.006,.22),UDim2.fromScale(.086,.56),C(54,69,99),4)
+end
+local statusBox=frame(gui,"AnswerStatus",UDim2.fromScale(.5,.425),UDim2.fromScale(.78,.055),dark,10)
+statusBox.AnchorPoint=Vector2.new(.5,0);capped(statusBox,680,48)
+local status=text(statusBox,"Status",UDim2.fromScale(.025,.045),UDim2.fromScale(.95,.91),"Get ready!",ice,Enum.Font.GothamBold,21)
+local score=frame(gui,"Scoreboard",UDim2.fromScale(.5,.885),UDim2.fromScale(.48,.075),dark,12)
+score.AnchorPoint=Vector2.new(.5,0);capped(score,430,64);outline(score,C(80,100,142),1.5)
+local points=text(score,"Points",UDim2.fromScale(.02,.02),UDim2.fromScale(.48,.96),"0 PTS",gold,Enum.Font.GothamBlack,28)
+local stats=text(score,"Stats",UDim2.fromScale(.52,.05),UDim2.fromScale(.46,.9),"0 CORRECT",ice,Enum.Font.GothamBold,16)
+local board=frame(gui,"Standings",UDim2.fromScale(.985,.51),UDim2.fromScale(.235,.27),dark,12)
+board.AnchorPoint=Vector2.new(1,0);capped(board,245,218);outline(board,C(68,88,133),1.3)
+local boardTitle=left(text(board,"Title",UDim2.fromScale(.05,.025),UDim2.fromScale(.9,.14),"LIVE  /  TOP 5",gold,Enum.Font.GothamBlack,15))
+local rankLabels={}
+for i=1,5 do
+    local row=frame(board,"Rank"..i,UDim2.fromScale(.04,.18+(i-1)*.155),UDim2.fromScale(.92,.14),navy,6)
+    rankLabels[i]={row=row,name=left(text(row,"Name",UDim2.fromScale(.035,.05),UDim2.fromScale(.66,.9),"",ice,Enum.Font.GothamBold,15)),score=text(row,"Score",UDim2.fromScale(.71,.05),UDim2.fromScale(.26,.9),"",gold,Enum.Font.GothamBold,16)}
+end
+local resultPanel=frame(gui,"Podium",UDim2.fromScale(.5,.51),UDim2.fromScale(.86,.31),dark,14)
+resultPanel.AnchorPoint=Vector2.new(.5,0);capped(resultPanel,690,245);outline(resultPanel,gold,1.5);resultPanel.Visible=false
+local resultsTitle=text(resultPanel,"Title",UDim2.fromScale(.03,.02),UDim2.fromScale(.94,.15),"FINAL STANDINGS",gold,Enum.Font.GothamBlack,19)
+local podium={}
+for i=1,3 do
+    local card=frame(resultPanel,"Place"..i,UDim2.fromScale(.035+(i-1)*.315,.22),UDim2.fromScale(.30,.71),navy,10)
+    local face=Instance.new("ImageLabel")
+    face.Name="Avatar";face.BackgroundColor3=C(52,69,108);face.BorderSizePixel=0
+    face.Size=UDim2.fromScale(.43,.43);face.Position=UDim2.fromScale(.285,.07);face.ScaleType=Enum.ScaleType.Fit;face.Parent=card
+    local circle=Instance.new("UICorner");circle.CornerRadius=UDim.new(1,0);circle.Parent=face
+    local edge=outline(card,i==1 and gold or C(78,99,143),1.6)
+    podium[i]={card=card,avatar=face,edge=edge,name=text(card,"Name",UDim2.fromScale(.025,.54),UDim2.fromScale(.95,.21),"",ice,Enum.Font.GothamBold,20),points=text(card,"Points",UDim2.fromScale(.025,.77),UDim2.fromScale(.95,.19),"",gold,Enum.Font.GothamBlack,20)}
+end
+local confetti=Instance.new("Frame")
+confetti.Name="Celebration";confetti.BackgroundTransparency=1;confetti.Size=UDim2.fromScale(1,1);confetti.ClipsDescendants=true;confetti.ZIndex=10;confetti.Parent=gui
+local function celebrate()
+    for i=1,24 do
+        local piece=Instance.new("Frame");piece.Size=UDim2.fromOffset(7,11);piece.BorderSizePixel=0
+        piece.BackgroundColor3=({gold,colors[1],colors[2],colors[3],ice})[(i-1)%5+1]
+        piece.Position=UDim2.fromScale(.2+.6*((i*37)%101)/100,-.08);piece.Rotation=i*23
+        piece.ZIndex=11;piece.Parent=confetti
+        local t=Tween:Create(piece,TweenInfo.new(1.8+(i%4)*.25,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromScale(math.clamp(piece.Position.X.Scale+((i%7)-3)*.04,0,1),1.08),Rotation=piece.Rotation+280,BackgroundTransparency=.4})
+        t.Completed:Connect(function() piece:Destroy() end);t:Play()
+    end
+end
 local data={phase="waiting"}
-local phaseStart=0
 local phaseLength=1
 local prevKey=""
 local currentZone=nil
-
+local podiumVersion=0
 local function own()
     for _,row in ipairs(data.standings or {}) do if row.id==player.UserId then return row end end
-    return {points=0,correct=0,streak=0,attempts=0}
+    return {points=0,correct=0,streak=0,attempts=0,active=false,competing=false}
 end
-local function updateScore()
+local function scoreUpdate()
     local s=own()
+    points.Text=string.format("%d PTS",s.points)
     local best=player:GetAttribute("TriviaBest")
-    scoreLabel.Text=string.format("%d PTS  •  %d correct%s",s.points,s.correct,best and ("  •  Best "..best) or "")
+    stats.Text=string.format("%d CORRECT  /  %d STREAK%s",s.correct,s.streak,best and ("\nBEST "..best) or "")
+end
+local function showStandings()
+    local active={}
+    for _,row in ipairs(data.standings or {}) do if row.active then table.insert(active,row) end end
+    for i,widgets in ipairs(rankLabels) do
+        local row=active[i];widgets.row.Visible=row~=nil
+        if row then
+            widgets.row.BackgroundColor3=row.id==player.UserId and C(49,75,110) or navy
+            widgets.name.Text=tostring(i).."  "..row.name;widgets.score.Text=tostring(row.points)
+        end
+    end
+    return active
+end
+local function showPodium(rows)
+    podiumVersion+=1
+    local version=podiumVersion
+    local winnerSet={}
+    for _,id in ipairs(data.winners or {}) do winnerSet[id]=true end
+    local ranked={}
+    for _,row in ipairs(rows) do if row.attempts==R.Rounds then table.insert(ranked,row) end end
+    table.sort(ranked,function(a,b)
+        local aw,bw=winnerSet[a.id]==true,winnerSet[b.id]==true
+        if aw~=bw then return aw end
+        if a.points~=b.points then return a.points>b.points end
+        return a.id<b.id
+    end)
+    for i,card in ipairs(podium) do
+        local row=ranked[i];card.card.Visible=row~=nil
+        if row then
+            card.edge.Color=winnerSet[row.id] and gold or C(78,99,143)
+            card.name.Text=(winnerSet[row.id] and "★ " or "")..row.name
+            card.points.Text=tostring(row.points).." PTS"
+            card.avatar.Image=""
+            task.spawn(function()
+                local ok,uri=pcall(function() return Players:GetUserThumbnailAsync(row.id,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
+                if ok and podiumVersion==version then card.avatar.Image=uri end
+            end)
+        end
+    end
+end
+local function applySpec()
+    local spec=data.spec
+    local mode=spec and spec.name or "SHOWDOWN"
+    chipText.Text=mode
+    chip.BackgroundColor3=mode=="SPEED ROUND" and C(34,109,113) or mode=="DOUBLE POINTS" and C(116,78,31) or mode=="FINAL SHOWDOWN" and C(122,60,103) or mode=="SUDDEN DEATH" and C(119,60,72) or C(58,73,110)
 end
 local function read()
     local ok,new=pcall(function() return Http:JSONDecode(state.Value) end)
     if not ok or type(new)~="table" or not new.phase then return end
     data=new
     local key=tostring(data.matchId)..":"..data.phase..":"..tostring(data.number)
-    if key~=prevKey then phaseStart=workspace:GetServerTimeNow();phaseLength=math.max(1,(data.deadline or phaseStart)-phaseStart);prevKey=key end
+    local changed=key~=prevKey
+    if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil end
     local q=data.question
-    local showCards=data.phase=="question"
+    local s=own()
+    local isQuestion=data.phase=="question"
+    local isIntro=data.phase=="intro"
+    local isReveal=data.phase=="reveal"
+    local isResults=data.phase=="results"
+    local showCards=isQuestion and q and q.answers~=nil
     for i,card in ipairs(cards) do
-        card.Visible=showCards
-        card.BackgroundColor3=colors[i]
-        outlines[i].Enabled=false
-        if q then optionLabels[i].Text=q.answers[i] end
+        card.Visible=showCards==true;card.BackgroundColor3=navy
+        outlines[i].Color=colors[i];outlines[i].Thickness=1.4
+        if showCards then optionLabels[i].Text=q.answers[i] end
     end
     info.Visible=not showCards
-    header.Text="EZ TRIVIA  /  SHOWDOWN"
-    prompt.TextColor3=Color3.new(1,1,1)
-    status.TextColor3=Color3.new(1,1,1)
-    if data.phase=="question" and q then
-        header.Text=string.format("%02d / %02d  •  %s  •  %s",data.number,data.total,q.category,string.upper(q.tier))
-        prompt.Text=q.prompt
-        status.Text="Walk onto the answer you choose"
-    elseif data.phase=="reveal" and q then
-        header.Text=string.format("ANSWER  %02d / %02d  •  %s",data.number,data.total,q.category)
-        prompt.Text=R.Letters[q.correct].."  •  "..q.answers[q.correct]
-        prompt.TextColor3=green
-        info.Text=q.explanation
-        local result=(data.results or {})[tostring(player.UserId)]
-        if result and result.earned>0 then
-            status.Text="CORRECT!  +"..result.earned.." pts";status.TextColor3=green
-        elseif result then
-            status.Text=result.selection==0 and "No answer locked" or "Not this time — next question!"
-        else status.Text="Join the next question" end
-    elseif data.phase=="results" then
-        local names={}
-        for _,id in ipairs(data.winners or {}) do
-            for _,row in ipairs(data.standings or {}) do if row.id==id then table.insert(names,row.name) end end
-        end
-        header.Text="EZ TRIVIA  /  FINAL RESULTS"
-        prompt.Text=#names>0 and ("Winner: "..table.concat(names,", ")) or "Round complete!"
-        local lines={}
-        for i,row in ipairs(data.standings or {}) do
-            if i>5 then break end
-            table.insert(lines,string.format("%d. %s   %d pts   (%d/%d)",i,row.name,row.points,row.correct,row.attempts))
-        end
-        info.Text=table.concat(lines,"\n")
-        status.Text=own().attempts==R.Rounds and "Next match soon • "..(player:GetAttribute("TriviaSave") or "") or "Next match soon • full rounds save your best"
-    else
-        prompt.Text="Welcome to EZ Trivia!"
-        info.Text="10 questions • 10 different categories\nRun onto A, B, C or D before time runs out.\nCorrect answers build your scoring streak!"
-        status.Text="Next match starting soon"
+    question.TextColor3=ice;status.TextColor3=ice;category.Text=""
+    local rows=showStandings()
+    resultPanel.Visible=isResults
+    board.Visible=not isResults and gui.AbsoluteSize.X>=850
+    applySpec()
+    for i,seg in ipairs(segments) do
+        local n=data.number or 0
+        seg.BackgroundColor3=i<n and C(70,174,146) or i==n and gold or C(54,69,99)
     end
-    updateScore()
+    if isIntro and q then
+        eyebrow.Text=data.spec.tiebreak and "SUDDEN DEATH" or string.format("QUESTION %02d / %02d",data.number,data.total)
+        category.Text=string.upper(q.tier).."  /  "..(data.spec.tiebreak and "TIED LEADERS" or tostring(data.spec.multiplier).."× POINTS")
+        question.Text=string.upper(q.category)
+        info.Text=data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
+        status.Text=s.competing and "GET READY" or "SPECTATING • next match soon"
+    elseif isQuestion and q then
+        eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("QUESTION %02d / %02d",data.number,data.total)
+        category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
+        question.Text=q.prompt
+        status.Text=s.competing and "Choose a colored platform" or "SPECTATING • next match soon"
+    elseif isReveal and q then
+        eyebrow.Text="THE ANSWER IS"
+        category.Text=string.upper(q.category)
+        question.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];question.TextColor3=green
+        info.Text=q.explanation
+        local r=(data.results or {})[tostring(player.UserId)]
+        if r and r.selection==q.correct then
+            status.Text=data.spec.tiebreak and "CORRECT • still in contention" or ("CORRECT!  +"..r.earned.." PTS  /  "..s.streak.." STREAK")
+            status.TextColor3=green
+        elseif r then status.Text=r.selection==0 and "NO ANSWER LOCKED" or "KEEP GOING • NEXT QUESTION";status.TextColor3=coral
+        else status.Text="SPECTATING • next match soon" end
+    elseif isResults then
+        eyebrow.Text="FINAL RESULTS"
+        local won=table.find(data.winners or {},player.UserId)~=nil
+        local names={}
+        for _,id in ipairs(data.winners or {}) do for _,r in ipairs(rows) do if r.id==id then table.insert(names,r.name) end end end
+        category.Text=won and "YOU ARE THE CHAMPION" or "SHOWDOWN COMPLETE"
+        question.Text=#names>0 and table.concat(names," & ") or "Great round!"
+        question.TextColor3=gold
+        info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,R.Rounds,s.streak) or "You're up in the next match."
+        status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
+        if changed then showPodium(rows);if won then celebrate() end end
+    else
+        eyebrow.Text="EZ TRIVIA / SHOWDOWN"
+        category.Text="THE LIVE QUIZ SHOW"
+        question.Text="Ready to play?"
+        info.Text="10 categories • run onto A, B, C or D\nSpeed rounds, double points and a triple-point finale."
+        status.Text="NEXT MATCH STARTING"
+    end
+    scoreUpdate()
 end
 state:GetPropertyChangedSignal("Value"):Connect(read)
-player:GetAttributeChangedSignal("TriviaBest"):Connect(updateScore)
+player:GetAttributeChangedSignal("TriviaBest"):Connect(scoreUpdate)
 player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
-    if data.phase=="results" and own().attempts==R.Rounds then status.Text="Next match soon • "..(player:GetAttribute("TriviaSave") or "") end
+    if data.phase=="results" then status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "") end
+end)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+    board.Visible=data.phase~="results" and gui.AbsoluteSize.X>=850
 end)
 read()
 Run.RenderStepped:Connect(function()
-    local left=math.max(0,(data.deadline or 0)-workspace:GetServerTimeNow())
-    timer.Text=data.deadline and data.deadline>0 and string.format("%02ds",math.ceil(left)) or ""
-    bar.Size=UDim2.fromScale(math.clamp(left/phaseLength,0,1),1)
-    bar.BackgroundColor3=left<=3 and Color3.fromRGB(255,99,95) or Color3.fromRGB(255,220,110)
-    if data.phase=="question" then
+    local remaining=math.max(0,(data.deadline or 0)-workspace:GetServerTimeNow())
+    timer.Text=data.deadline and data.deadline>0 and string.format("%02d",math.ceil(remaining)) or "--"
+    bar.Size=UDim2.fromScale(math.clamp(remaining/phaseLength,0,1),1)
+    bar.BackgroundColor3=remaining<=3 and coral or gold
+    timer.TextColor3=remaining<=3 and coral or gold
+    if data.phase=="question" and own().competing then
         local char=player.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
         local zone=nil
         if root then local p=root.Position;zone=R.zone(p.X,p.Y,p.Z) end
-        for i,stroke in ipairs(outlines) do stroke.Enabled=i==zone end
-        status.Text=zone and ("CHOOSING  "..R.Letters[zone].."  •  Stay until the timer ends") or "Walk onto the answer you choose"
-        status.TextColor3=zone and colors[zone] or Color3.new(1,1,1)
+        if zone~=currentZone then
+            currentZone=zone
+            for i,s in ipairs(outlines) do
+                s.Thickness=i==zone and 3 or 1.4
+                cards[i].BackgroundColor3=i==zone and colors[i]:Lerp(navy,.55) or navy
+            end
+            status.Text=zone and ("CHOOSING "..R.Letters[zone].."  /  STAY UNTIL LOCK") or "RUN TO AN ANSWER PLATFORM"
+            status.TextColor3=zone and colors[zone] or ice
+        end
+        if remaining<=0 then status.Text="LOCKING ANSWERS…" end
     end
 end)
