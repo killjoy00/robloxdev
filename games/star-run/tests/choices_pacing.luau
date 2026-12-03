@@ -42,7 +42,7 @@ assert(Run.cast(breach,"nova")); eq(breach.enemies[1].hp,1000-35*2.4); eq(breach
 local emergency=fixture(); install(emergency,"emergency_safeguard"); emergency.hull=50; emergency.shield=1
 emergency.bullets={{id=1,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=11}}
 Run.step(emergency,.1); eq(emergency.hull,55); eq(emergency.shield,emergency.maxShield*.8); assert(emergency.safeguardUsed)
-emergency.shield=1; emergency.bullets={{id=2,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=11}}
+emergency.shield=1; emergency.regen=999; emergency.bullets={{id=2,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=11}}
 Run.step(emergency,.1); eq(emergency.hull,45); eq(emergency.shield,0)
 emergency.phase="intermission"; emergency.stageClears=1; assert(Run.advance(emergency) and not emergency.safeguardUsed)
 local charter=fixture(); install(charter,"salvage_charter"); charter.phase="intermission"; charter.worldBonus=20; assert(Run.retreat(charter)); eq(charter.cores,math.floor(27*1.75+.5))
