@@ -84,10 +84,11 @@ function I.build()
  for i=1,8 do local x=-55+i*13;part(exterior,"Distant reef haze",Vector3.new(19+i%3*4,8+i%4*3,5),CFrame.new(x,2,-60+i%3),C(77,156,185),Enum.Material.SmoothPlastic,Enum.PartType.Ball,.13)end
  for i=1,7 do local ray=part(exterior,"Soft sunlight shaft",Vector3.new(3.6,34,.05),CFrame.new(-50+i*14,17,-62)*CFrame.Angles(0,0,.27),C(196,246,224),Enum.Material.Neon,nil,.9)end
  box(exterior,"Seabed",0,-5,-44,118,2,44,C(67,142,170))
- for i=1,22 do
+ -- Foreground landmarks and reef life are now built per destination by the client.
+ for i=1,10 do
   local x=-48+(i*17)%97;local z=-31-(i*7)%25
   local rock=part(exterior,"Rounded reef",Vector3.new(3+i%6,3+i%7,4+i%3),CFrame.new(x,-1.8,z),C(61+i%3*14,115+i%4*9,143+i%3*10),nil,Enum.PartType.Ball)
-  if i%2==0 then
+  if i%3==0 then
    for j=-1,1 do local hue=({C(237,137,159),C(249,197,111),C(139,202,177),C(180,151,224)})[i%4+1];local tip=Vector3.new(x+j*1.4,2.5+math.abs(j),z);segment(exterior,"Coral branch",Vector3.new(x,0,z),tip,.55,hue);part(exterior,"Coral bud",Vector3.one*.85,CFrame.new(tip),hue,nil,Enum.PartType.Ball)end
   end
  end

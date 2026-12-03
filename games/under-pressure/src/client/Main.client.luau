@@ -50,7 +50,7 @@ local hullReadout=Instance.new("TextLabel");hullReadout.Name="HullCondition";hul
 local summary=label("RoundResult",UDim2.fromScale(.05,.695),UDim2.fromScale(.9,.265),18);summary.TextColor3=Color3.fromRGB(48,119,94);summary.BackgroundColor3=Color3.fromRGB(225,240,206);summary.BackgroundTransparency=.04;summary.TextScaled=true;summary.Visible=false;local sr=Instance.new("UICorner");sr.CornerRadius=UDim.new(0,13);sr.Parent=summary;local sl=Instance.new("UITextSizeConstraint");sl.MaxTextSize=20;sl.MinTextSize=12;sl.Parent=summary;local ss=Instance.new("UIStroke");ss.Thickness=1.5;ss.Color=Color3.fromRGB(157,196,156);ss.Parent=summary
 local receiptKey="";local cameraPose=nil;local cameraDive=""
 local id=tostring(player.UserId)
-local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
+local Destinations=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"));local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
 local training=nil;local liveState=nil;local lessonId=0;local trainingRevision=-1;local completedLesson=false
 -- Every social action during a lesson is local. No profile writes or server reactions.
 local socialCommand={};function socialCommand:InvokeServer(action,...)
@@ -73,8 +73,7 @@ local function update(new)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
  local p=me()
- local trips={"Kelp Carnival","Coral Crossing","Sunken Snack Bar","Jellyfish Parade","Midnight Canyon","Deep Trouble"}
- zone.Text=s.phase=="lobby" and "READY ROOM" or trips[math.clamp(s.round,1,6)]
+ zone.Text=s.phase=="lobby" and "READY ROOM" or Destinations.at(s.round).name
  local resolved=p and (p.status=="escaped" or p.status=="lost") and (s.phase=="break" or s.phase=="dive")
  summary.Visible=resolved==true
  if resolved then

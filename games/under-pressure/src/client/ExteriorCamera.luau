@@ -1,6 +1,9 @@
 -- Second, non-blocking viewpoint of the authoritative expedition.
 -- No hidden failure or choice data enters this view.
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
+local D=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Destinations"))
+local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
+local Players=game:GetService("Players")
 local E={}
 local C=Color3.fromRGB
 local function part(parent,name,size,pos,color,shape)
@@ -19,28 +22,31 @@ function E.new(gui)
  part(sub,"Tail",Vector3.new(1.5,2.45,1.1),Vector3.new(-4.2,0,0),C(232,164,119))
  for _,x in ipairs({-2.45,0,2.45})do part(sub,"Porthole rim",Vector3.new(1.75,1.7,.45),Vector3.new(x,.18,1.15),C(251,229,181));part(sub,"Porthole",Vector3.new(1.36,1.33,.5),Vector3.new(x,.18,1.37),C(82,163,198));part(sub,"Glass gleam",Vector3.new(.45,.18,.12),Vector3.new(x-.2,.5,1.65),C(184,237,233))end
  local bubbles={};for i=1,15 do local q=part(world,"Sea bubble",Vector3.one*(.10+i%4*.055),Vector3.zero,C(202,243,235));q.Transparency=.38;bubbles[i]=q end
- local self={frame=frame,caption=caption,view=view,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0}
+ local self={frame=frame,caption=caption,view=view,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=tostring(Players.LocalPlayer.UserId),burst={}}
+ for i=1,24 do local q=part(world,"Collapse bubble",Vector3.one*.15,Vector3.zero,C(198,242,230));q.Transparency=1;self.burst[i]=q end
  caption.Activated:Connect(function()self.collapsed=not self.collapsed;view.Visible=not self.collapsed;frame.Size=UDim2.fromOffset(145,self.collapsed and 20 or 90);caption.Text=self.collapsed and "OUTSIDE  ▸" or "OUTSIDE  ▾"end)
  return self
 end
 function E.update(self,s)
- self.frame.Visible=s.phase=="dive" or s.phase=="break"
+ self.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true);Worlds.set(self.worldArt,s.round)
  local dive=s.match..":"..s.round;local key=dive..":"..tostring(s.last and s.last.depth)..":"..tostring(s.last and s.last.imploded)
  if key==self.key then return end;self.key=key
  if dive~=self.dive then self.dive=dive;self.failed=false;self.sub:ScaleTo(1)end
- for _,pod in ipairs(self.pods)do pod:Destroy()end;self.pods={}
+ for _,entry in ipairs(self.pods)do entry.model:Destroy()end;self.pods={};for _,q in ipairs(self.burst)do q.Transparency=1 end
  self.at=os.clock();self.failed=s.last and s.last.imploded or false
  if not s.last then return end
  local byId={};for _,q in ipairs(s.players)do byId[q.id]=q end
- for _,id in ipairs(s.last.escaped)do local q=byId[id];if q then local m=PodArt.create(self.world,q);m:ScaleTo(#s.last.escaped>16 and .18 or .32);table.insert(self.pods,m)end end
+ local escaped=table.clone(s.last.escaped);table.sort(escaped,function(a,b)if a==self.id then return b~=self.id elseif b==self.id then return false end;return a<b end)
+ for i,id in ipairs(escaped)do local q=byId[id];if q then local m=PodArt.create(self.world,q);m:ScaleTo(#escaped>32 and .14 or #escaped>12 and .22 or .37);if id==self.id then local halo=part(m,"Your pod marker",Vector3.new(.23,.23,.23),Vector3.new(0,1.5,.15),C(255,235,159));halo.Material=Enum.Material.Neon end;table.insert(self.pods,{model=m,delay=((i-1)%12)*.045})end end
 end
 function E.frame(self,s,depth,reduced)
  local now=os.clock();if now-self.lastFrame<.06 then return end;self.lastFrame=now
  if not self.frame.Visible or self.collapsed then return end
- local t=reduced and 0 or now;local stress=math.clamp((depth-100)/600,0,1);self.view.BackgroundColor3=C(66,178,210):Lerp(C(50,76,128),stress)
- local age=reduced and 2.1 or math.max(0,now-self.at);local scale=self.failed and math.max(.025,1-age*2.1) or 1
- self.sub:ScaleTo(scale);self.sub:PivotTo(CFrame.new(0,-.15+math.sin(t*1.4)*.17,0)*CFrame.Angles(0,0,-.08+math.sin(t*.7)*.03))
+ local t=reduced and 0 or now;self.view.BackgroundColor3=Worlds.color(s.round,depth);Worlds.frame(self.worldArt,depth,reduced,now)
+ local age=math.max(0,now-self.at);local collapse=D.collapse(age,reduced);local scale=self.failed and collapse.scale or 1
+ self.sub:ScaleTo(scale);self.sub:PivotTo(CFrame.new(0,-.15+math.sin(t*1.4)*.17,0)*CFrame.Angles(0,0,-.08+math.sin(t*.7)*.03));if self.failed and not collapse.showHull then self.sub:PivotTo(CFrame.new(0,-35,0))end
  for i,q in ipairs(self.bubbles)do local a=(t*.45+i/15)%1;local theta=i*2.399;local r=self.failed and math.min(1.9,age)*2.5 or .35;q.Position=self.failed and Vector3.new(math.cos(theta)*r,math.sin(theta)*r*.55,1) or Vector3.new(-4.7-a*3,1.5+a*2.2+math.sin(i)*.65,-.5+i%3*.32)end
- for i,pod in ipairs(self.pods)do local a=math.clamp(age/1.8,0,1);local x=((i-1)%12-5.5)*.48+(i%2==0 and 1 or -1)*a*1.7;pod:PivotTo(CFrame.new(x,.5+a*7,-.4-i%3*.5)*CFrame.Angles(0,0,i%2==0 and -.15 or .15))end
+ for i,entry in ipairs(self.pods)do local a=D.launch(age-entry.delay,i,reduced);if a.visible then local x=((i-1)%12-5.5)*.48+(i%2==0 and 1 or -1)*a.rise*2.7;entry.model:PivotTo(CFrame.new(x,.42+a.rise*6.4-a.kick*.18-(math.floor((i-1)/12)%4)*.3,-.4-i%3*.35)*CFrame.Angles(0,0,a.tilt))else entry.model:PivotTo(CFrame.new(0,-40,0))end end
+ for i,q in ipairs(self.burst)do if self.failed and not reduced and collapse.burst>0 and collapse.a<1 then local a=i*2.399;local r=collapse.burst^.55;local ring=.4+i%5*.15;q.Position=Vector3.new(math.cos(a)*r*5.1*ring,math.sin(a)*r*2.9*ring+r*.65,1.2+i%3*.08);q.Size=Vector3.one*(.12+i%6*.07)*(1+r*.6);q.Transparency=.28+collapse.burst*.72 else q.Transparency=1 end end
 end
 return E

@@ -1,4 +1,5 @@
 name: Save Under Pressure to Studio
+# Six destination worlds and resolved cinematic polish.
 # Guided first dive and individual animal art sprint.
 # Owner requested continued visual refinement after Studio revision 5.
 on:
@@ -30,6 +31,7 @@ jobs:
           find src tests -name '*.luau' -print0 | xargs -0 -r -n 1 luau-compile >/dev/null
           luau tests/rules.luau
           luau tests/crew_layout.luau
+          luau tests/destinations.luau
           grep -q '96059799574874' src/client/AudioAssets.luau
           grep -q 'Sparse, monophonic phrases' src/client/DiveAudio.luau
       - uses: CompeyDev/setup-rokit@v0.2.1
