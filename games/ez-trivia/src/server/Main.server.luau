@@ -5,6 +5,7 @@ local Lighting = game:GetService("Lighting")
 local Http = game:GetService("HttpService")
 local DataStores = game:GetService("DataStoreService")
 local R = require(RS.Shared.Rules)
+local Contestants = require(script.Parent.Contestants)
 
 local catalog = {}
 for _, module in ipairs(script.Parent.Questions:GetChildren()) do
@@ -168,6 +169,7 @@ local function record(p,s,won,id)
 end
 
 Players.PlayerAdded:Connect(function(p)
+    Contestants.bind(p)
     p:SetAttribute("TriviaSave","Loading…")
     task.spawn(function()
         local ok,data=pcall(function() return store:GetAsync(tostring(p.UserId)) end)
@@ -182,6 +184,8 @@ Players.PlayerAdded:Connect(function(p)
         end
     end)
 end)
+for _,p in ipairs(Players:GetPlayers()) do Contestants.bind(p) end
+Players.PlayerRemoving:Connect(Contestants.unbind)
 game:BindToClose(function()
     closing=true
     local limit=os.clock()+25
@@ -195,6 +199,7 @@ while not closing do
     if closing then break end
     scores={};roster={};lastAnswers={};lastEarned={}
     matchId=Http:GenerateGUID(false)
+    for _,p in ipairs(Players:GetPlayers()) do Contestants.update(p,"idle") end
     resetStage(nil,false)
     local deadline=currentTime()+R.Intermission
     publish("lobby",deadline)
@@ -207,6 +212,7 @@ while not closing do
         for index,p in ipairs(Players:GetPlayers()) do
             roster[p.UserId]=p
             scores[p.UserId]=scores[p.UserId] or R.newScore()
+            Contestants.update(p,"idle",scores[p.UserId])
             moveToCenter(p,index)
         end
         resetStage(q,false)
@@ -219,6 +225,7 @@ while not closing do
                 local choice=activeChoice(p)
                 lastAnswers[id]=choice
                 lastEarned[id]=R.grade(scores[id],choice,q.correct)
+                Contestants.update(p,lastEarned[id]>0 and "correct" or "miss",scores[id],lastEarned[id])
             end
         end
         resetStage(q,true)
@@ -234,7 +241,9 @@ while not closing do
     local winners=R.winners(eligible)
     for _,p in ipairs(Players:GetPlayers()) do
         local s=eligible[p.UserId]
-        if s and s.attempts==R.Rounds then record(p,s,table.find(winners,p.UserId)~=nil,matchId) end
+        local won=table.find(winners,p.UserId)~=nil
+        Contestants.update(p,won and "champion" or "idle",s)
+        if s and s.attempts==R.Rounds then record(p,s,won,matchId) end
     end
     resetStage(nil,false)
     deadline=currentTime()+R.ResultsSeconds
