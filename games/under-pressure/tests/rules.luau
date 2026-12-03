@@ -11,8 +11,10 @@ local s=setup()
 assert(choose(s,"1","stay"));assert(R.snapshot(s,"2").ownChoice==nil);assert(R.snapshot(s,"2").failure==nil)
 assert(R.advance(s,s.deadline));assert(s.phase=="dive" and s.players["2"].total==1 and s.players["1"].status=="aboard")
 assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==3)
-s=setup()
-for _=1,7 do assert(choose(s,"1","stay"));R.advance(s,s.deadline) end
+local draws=0
+s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
+for _=1,8 do assert(choose(s,"1","stay"));R.advance(s,s.deadline) end
+assert(s.last.depth==800)
 assert(s.players["1"].total==0 and s.players["1"].status=="lost" and s.last.imploded)
 s=setup(function()return .01 end)
 assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline)
@@ -38,3 +40,13 @@ for round=2,6 do R.advance(s,s.deadline);R.advance(s,s.deadline)end
 assert(s.phase=="finished" and #s.players["1"].dives==6 and s.players["1"].total==8)
 assert(R.add(s,"late","Late",false));assert(s.players.late.status=="spectator");assert(R.start(s,"1",s.started+1));assert(s.match==2 and s.players["1"].total==0 and s.players["1"].victory=="spotlight" and s.players.late.status=="aboard")
 print("Cosmetic identity, unlock conditions, emote throttling, spectator interaction, full expedition and rematch passed")
+
+-- The final diver can pass 800m and continue far beyond the old limit.
+s=setup()
+for i=1,10 do assert(choose(s,"1","stay"));assert(R.advance(s,s.deadline));assert(s.phase=="dive");local snap=R.snapshot(s,"1");assert(snap.points==R.pointsAt(s.turn) and snap.nextPoints==R.pointsAt(s.turn+1));assert(snap.failure==nil and R.hazardAt(s.turn)<1);if snap.depth==800 then assert(snap.points==36 and snap.nextPoints==45)end;if snap.depth==900 then assert(snap.points==45 and snap.nextPoints==55)end end
+assert(R.snapshot(s,"1").depth==1100);assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==66 and s.soloOutcome.depth==1100 and s.soloOutcome.escaped);assert(R.hazardAt(10000)==.60)
+-- A single roll applies to every remaining diver; escapes are resolved first.
+draws=0;s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
+for i=1,7 do for id in pairs(s.players) do assert(choose(s,id,"stay"))end;assert(R.advance(s,s.deadline))end
+assert(R.snapshot(s,"1").depth==800);assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(draws==7 and s.last.imploded and #s.last.lost==2 and s.players["1"].total==36 and s.players["2"].total==0 and s.players["3"].total==0)
+print("Unbounded descent, shared deep-water implosion and deep cash-out passed")

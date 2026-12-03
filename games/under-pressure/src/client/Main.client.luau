@@ -96,7 +96,7 @@ local function update(new)
  else
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
-  stay.Text=s.nextPoints and ("STAY  ▼  "..s.nextPoints.." pts next") or "STAY  ▼  no safe reward"
+  stay.Text="STAY  ▼  "..s.nextPoints.." pts next"
   escape.Text="ESCAPE  ▲  bank "..s.points.." pts"
   status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Watching live • cheer or taunt in Chatter"
  end

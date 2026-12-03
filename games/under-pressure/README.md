@@ -30,3 +30,7 @@ Depth-driven branching window cracks, buckling ribs, rattling pipes and four wat
 
 ## Storybook observation lounge and softer sound
 Warm reading lamps, rounded two-tone window frames, brighter reef, padded tiered seating and more expressive faces. A second collapsible live exterior viewport tracks the current submarine, the actual resolved escape pods and implosion without obscuring controls. The sound mix softens the existing tonal cue with EQ and gentle room reverb, adds short built-in wood/water textures, replaces countdown pings, and uses a slower lilt. This is not the standalone authored sample bank: custom Roblox audio requires uploaded asset IDs and published-experience playback verification. No change to rules or hazard.
+
+## No terminal depth
+
+The 800 m guaranteed implosion has been removed. The existing triangular reward ladder continues at every 100 m checkpoint (700 m = 28, 800 m = 36, 900 m = 45), with a single hidden shared 60% conditional implosion roll from 600 m onward. Escape resolves before the roll, and last aboard can keep diving at the same risk. Six dives, decision timing and shallow risk remain unchanged.

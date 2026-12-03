@@ -1,6 +1,9 @@
 local R = {}
 R.points = {1, 3, 6, 10, 15, 21, 28}
-R.hazards = {0, .05, .10, .25, .40, .60, 1}
+-- Preserve the original shallow ladder, with no terminal checkpoint.
+R.hazards = {0, .05, .10, .25, .40, .60, .60}
+function R.pointsAt(turn)return turn*(turn+1)/2 end
+function R.hazardAt(turn)return R.hazards[math.min(turn,#R.hazards)] end
 R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus"}
 R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
 R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones"}
@@ -51,9 +54,9 @@ local function open(s,now)
  s.choices={}
  for id,p in pairs(s.players) do
   if p.bot and p.status=="aboard" then
-   local chance=({.96,.86,.72,.54,.35,.15,0})[s.turn]
+   local chance=({.96,.86,.72,.54,.35,.15})[s.turn] or .10
    local bias=({Cautious=-.14,Careful=-.09,Daredevil=.14,Reckless=.09,Sneaky=.04})[p.personality] or 0
-   chance=math.clamp(chance+(s.turn==7 and 0 or bias),0,1)
+   chance=math.clamp(chance+bias,0,1)
    s.choices[id]={choice=s.random()<chance and "stay" or "escape",seq=0}
   end
  end
@@ -68,10 +71,6 @@ local function begin(s,now)
  s.round+=1
  s.turn=1
  s.last=nil;s.solo=nil;s.soloOutcome=nil
- s.failure=#R.points
- for i,h in ipairs(R.hazards) do
-  if s.random()<h then s.failure=i; break end
- end
  for _,p in pairs(s.players) do
   if p.status~="spectator" then p.status=p.connected==false and not p.bot and "away" or "aboard";p.earned=0;p.previousRank=p.rank end
  end
@@ -105,12 +104,14 @@ function R.advance(s,now)
   if p.status=="aboard" then
    local c=s.choices[id]
    if not c or c.choice=="escape" then
-    p.status="escaped";p.earned=R.points[s.turn];p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end;table.insert(p.dives,{round=s.round,depth=s.turn*100,points=p.earned,outcome="escaped",solo=s.solo==id})
+    p.status="escaped";p.earned=R.pointsAt(s.turn);p.total+=p.earned;p.deepest=math.max(p.deepest or 0,s.turn*100);if s.turn==1 then p.early+=1 end;table.insert(p.dives,{round=s.round,depth=s.turn*100,points=p.earned,outcome="escaped",solo=s.solo==id})
     if s.solo==id then p.soloEscapes+=1;s.soloOutcome={id=id,escaped=true,points=p.earned,depth=s.turn*100} end;table.insert(escaped,id)
    else table.insert(aboard,p) end
   end
  end
- local imploded=#aboard>0 and s.turn==s.failure
+ -- One private shared roll, after escapes; no fixed implosion boundary.
+ local risk=R.hazardAt(s.turn)
+ local imploded=#aboard>0 and risk>0 and s.random()<risk
  if imploded then
   for _,p in ipairs(aboard) do p.status="lost";p.implosions+=1;table.insert(p.dives,{round=s.round,depth=(s.turn+1)*100,points=0,outcome="lost",solo=s.solo==p.id});table.insert(lost,p.id);if s.solo==p.id then s.soloOutcome={id=p.id,escaped=false,points=0,depth=(s.turn+1)*100} end end
  end
@@ -127,6 +128,6 @@ end
 function R.snapshot(s,id)
  local players={}
  for _,p in pairs(s.players) do table.insert(players,table.clone(p)) end
- return {phase=s.phase,host=s.host,match=s.match,round=s.round,turn=s.turn,started=s.started,deadline=s.deadline,depth=math.max(1,s.turn)*100,points=R.points[math.max(1,s.turn)],nextPoints=R.points[s.turn+1],revision=s.revision,players=players,last=s.last,solo=s.solo,soloOutcome=s.soloOutcome,messages=s.messages,autoStartAt=s.autoStartAt,ownChoice=s.choices[id]}
+ return {phase=s.phase,host=s.host,match=s.match,round=s.round,turn=s.turn,started=s.started,deadline=s.deadline,depth=math.max(1,s.turn)*100,points=R.pointsAt(math.max(1,s.turn)),nextPoints=R.pointsAt(math.max(1,s.turn)+1),revision=s.revision,players=players,last=s.last,solo=s.solo,soloOutcome=s.soloOutcome,messages=s.messages,autoStartAt=s.autoStartAt,ownChoice=s.choices[id]}
 end
 return R
