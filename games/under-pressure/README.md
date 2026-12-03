@@ -44,3 +44,6 @@ The same ten-file CC0 acoustic instrument/short original foley bank is in audio/
 ### Custom acoustic audio upload
 
 All ten acoustic instrument and original Foley assets were uploaded successfully through Open Cloud, with Use permission granted to Under Pressure's universe (`10780662763`). See `audio/asset-ids.json` for the verified IDs and upload receipt. `AudioAssets.luau` wires these assets into the acoustic player. Do not rerun the uploader for these files: they already have asset IDs. Final moderation and playback in a published Roblox client remain to be verified.
+
+### Quiet acoustic mix
+The uploaded instrument samples are retained, but both versions now use a sparse monophonic guitar line, generous rests, no accompaniment and no reaction stingers. One outcome cue per batch; music yields to effects. Only one last-second wooden knock for an undecided diver; occasional single creaks on major damage transitions. No ambient layer or gameplay changes.
