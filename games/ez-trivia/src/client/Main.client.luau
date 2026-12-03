@@ -4,6 +4,7 @@ local Run=game:GetService("RunService")
 local Tween=game:GetService("TweenService")
 local Http=game:GetService("HttpService")
 local R=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
+local Layout=require(RS.Shared:WaitForChild("ArenaLayout"))
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
 local C=Color3.fromRGB
@@ -41,10 +42,9 @@ local function left(t) t.TextXAlignment=Enum.TextXAlignment.Left;return t end
 local function capped(p,x,y)
     local l=Instance.new("UISizeConstraint");l.MaxSize=Vector2.new(x,y);l.Parent=p
 end
-local panel=frame(gui,"Broadcast",UDim2.fromScale(.5,.012),UDim2.fromScale(.92,.36),dark,14)
-panel.AnchorPoint=Vector2.new(.5,0);capped(panel,880,310);outline(panel,C(64,87,133),1.5)
-gradient(panel,C(255,255,255),C(174,189,224))
-local eyebrow=left(text(panel,"Show",UDim2.fromScale(.035,.025),UDim2.fromScale(.45,.1),"EZ TRIVIA / SHOWDOWN",gold,Enum.Font.GothamBlack,18))
+local panel=frame(gui,"Broadcast",UDim2.new(.5,0,0,3),UDim2.fromOffset(600,110),dark,10)
+panel.AnchorPoint=Vector2.new(.5,0);panel.BackgroundTransparency=.13;outline(panel,C(64,87,133),1.2)
+local eyebrow=left(text(panel,"Show",UDim2.fromScale(.035,.025),UDim2.fromScale(.45,.1),"EZ TRIVIA",gold,Enum.Font.GothamBlack,15))
 local chip=frame(panel,"RoundType",UDim2.fromScale(.49,.03),UDim2.fromScale(.31,.095),C(58,73,110),6)
 local chipText=text(chip,"RoundLabel",UDim2.fromScale(.025,.03),UDim2.fromScale(.95,.94),"QUICK FIRE",ice,Enum.Font.GothamBlack,15)
 local timer=text(panel,"Clock",UDim2.fromScale(.82,.015),UDim2.fromScale(.145,.13),"",gold,Enum.Font.GothamBlack,32)
@@ -64,19 +64,19 @@ for i=1,4 do
     local s=outline(card,colors[i],1.4);outlines[i]=s
 end
 local info=text(panel,"Info",UDim2.fromScale(.04,.55),UDim2.fromScale(.92,.4),"",ice,Enum.Font.GothamMedium,23)
-local progress=frame(gui,"RoundProgress",UDim2.fromScale(.5,.385),UDim2.fromScale(.62,.027),dark,8)
-progress.AnchorPoint=Vector2.new(.5,0);capped(progress,510,24)
+local progress=frame(panel,"RoundProgress",UDim2.fromOffset(0,0),UDim2.fromOffset(96,16),dark,5)
+progress.BackgroundTransparency=1
 local segments={}
 for i=1,10 do
     segments[i]=frame(progress,"Question"..i,UDim2.fromScale((i-1)/10+.006,.22),UDim2.fromScale(.086,.56),C(54,69,99),4)
 end
-local statusBox=frame(gui,"AnswerStatus",UDim2.fromScale(.5,.425),UDim2.fromScale(.78,.055),dark,10)
-statusBox.AnchorPoint=Vector2.new(.5,0);capped(statusBox,680,48)
-local status=text(statusBox,"Status",UDim2.fromScale(.025,.045),UDim2.fromScale(.95,.91),"Get ready!",ice,Enum.Font.GothamBold,21)
-local score=frame(gui,"Scoreboard",UDim2.fromScale(.5,.885),UDim2.fromScale(.48,.075),dark,12)
-score.AnchorPoint=Vector2.new(.5,0);capped(score,430,64);outline(score,C(80,100,142),1.5)
-local points=text(score,"Points",UDim2.fromScale(.02,.02),UDim2.fromScale(.48,.96),"0 PTS",gold,Enum.Font.GothamBlack,28)
-local stats=text(score,"Stats",UDim2.fromScale(.52,.05),UDim2.fromScale(.46,.9),"0 CORRECT",ice,Enum.Font.GothamBold,16)
+local statusBox=frame(panel,"AnswerStatus",UDim2.fromOffset(0,0),UDim2.fromOffset(250,16),dark,5)
+statusBox.BackgroundTransparency=1
+local status=text(statusBox,"Status",UDim2.fromScale(.025,.045),UDim2.fromScale(.95,.91),"Get ready!",ice,Enum.Font.GothamBold,15)
+local score=frame(gui,"Scoreboard",UDim2.new(.5,0,1,-6),UDim2.new(.43,0,0,32),dark,8)
+score.AnchorPoint=Vector2.new(.5,1);score.BackgroundTransparency=.22;capped(score,330,36);outline(score,C(80,100,142),1.2)
+local points=text(score,"Points",UDim2.fromScale(.02,.02),UDim2.fromScale(.48,.96),"0 PTS",gold,Enum.Font.GothamBlack,19)
+local stats=text(score,"Stats",UDim2.fromScale(.52,.05),UDim2.fromScale(.46,.9),"0 CORRECT",ice,Enum.Font.GothamBold,12)
 local board=frame(gui,"Standings",UDim2.fromScale(.985,.51),UDim2.fromScale(.235,.27),dark,12)
 board.AnchorPoint=Vector2.new(1,0);capped(board,245,218);outline(board,C(68,88,133),1.3)
 local boardTitle=left(text(board,"Title",UDim2.fromScale(.05,.025),UDim2.fromScale(.9,.14),"LIVE  /  TOP 5",gold,Enum.Font.GothamBlack,15))
@@ -111,10 +111,61 @@ local function celebrate()
     end
 end
 local data={phase="waiting"}
+local viewMode="compact"
 local phaseLength=1
 local prevKey=""
 local currentZone=nil
 local podiumVersion=0
+local function control(name,caption)
+    local b=Instance.new("TextButton")
+    b.Name=name;b.Text=caption;b.BackgroundColor3=C(50,67,99)
+    b.TextColor3=ice;b.Font=Enum.Font.GothamBold;b.TextScaled=true
+    b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=panel
+    local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,5);corner.Parent=b
+    local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=8;limit.MaxTextSize=13;limit.Parent=b
+    return b
+end
+local toggle=control("ToggleQuestionBoard","HIDE")
+local expand=control("ExpandQuestionBoard","LARGE")
+local function geometry()
+    local phase=data.phase
+    local width,height=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+    if width<=0 or height<=0 then return end
+    local g=Layout.compute(width,height,phase,viewMode)
+    local function place(obj,key)
+        local r=g.rects[key];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
+    end
+    panel.Size=UDim2.fromOffset(g.width,g.height)
+    place(eyebrow,"eyebrow");place(chip,"chip");place(timer,"timer")
+    place(track,"track");place(category,"category");place(toggle,"toggle");place(expand,"expand")
+    place(progress,"progress");place(statusBox,"status")
+    local questionPhase=phase=="question" and data.question and data.question.answers~=nil
+    local live=phase=="question" or phase=="intro"
+    place(question,questionPhase and "question" or "summaryQuestion")
+    place(info,"info")
+    for i,card in ipairs(cards) do
+        place(card,"answer"..i)
+        card.Visible=questionPhase==true and not g.collapsed
+    end
+    question.Visible=not g.collapsed
+    info.Visible=not questionPhase and not g.collapsed
+    category.Visible=g.wide or not g.collapsed
+    toggle.Visible=live
+    expand.Visible=live and not g.collapsed
+    toggle.Text=g.collapsed and "SHOW" or "HIDE"
+    expand.Text=g.expanded and "SMALL" or "LARGE"
+    board.Visible=(phase=="lobby" or phase=="waiting") and width>=850
+    -- The viewport center and native touch-control corners remain unoccupied
+    -- throughout all active question, intro and reveal phases.
+end
+toggle.Activated:Connect(function()
+    viewMode=viewMode=="collapsed" and "compact" or "collapsed"
+    geometry()
+end)
+expand.Activated:Connect(function()
+    viewMode=viewMode=="expanded" and "compact" or "expanded"
+    geometry()
+end)
 local function own()
     for _,row in ipairs(data.standings or {}) do if row.id==player.UserId then return row end end
     return {points=0,correct=0,streak=0,attempts=0,active=false,competing=false}
@@ -193,20 +244,19 @@ local function read()
     question.TextColor3=ice;status.TextColor3=ice;category.Text=""
     local rows=showStandings()
     resultPanel.Visible=isResults
-    board.Visible=not isResults and gui.AbsoluteSize.X>=850
     applySpec()
     for i,seg in ipairs(segments) do
         local n=data.number or 0
         seg.BackgroundColor3=i<n and C(70,174,146) or i==n and gold or C(54,69,99)
     end
     if isIntro and q then
-        eyebrow.Text=data.spec.tiebreak and "SUDDEN DEATH" or string.format("QUESTION %02d / %02d",data.number,data.total)
+        eyebrow.Text=data.spec.tiebreak and "SUDDEN DEATH" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.tier).."  /  "..(data.spec.tiebreak and "TIED LEADERS" or tostring(data.spec.multiplier).."× POINTS")
         question.Text=string.upper(q.category)
         info.Text=data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
         status.Text=s.competing and "GET READY" or "SPECTATING • next match soon"
     elseif isQuestion and q then
-        eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("QUESTION %02d / %02d",data.number,data.total)
+        eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
         question.Text=q.prompt
         status.Text=s.competing and "Choose a colored platform" or "SPECTATING • next match soon"
@@ -240,15 +290,15 @@ local function read()
         status.Text="NEXT MATCH STARTING"
     end
     scoreUpdate()
+    geometry()
 end
 state:GetPropertyChangedSignal("Value"):Connect(read)
 player:GetAttributeChangedSignal("TriviaBest"):Connect(scoreUpdate)
 player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
     if data.phase=="results" then status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "") end
 end)
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-    board.Visible=data.phase~="results" and gui.AbsoluteSize.X>=850
-end)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(geometry)
+geometry()
 read()
 Run.RenderStepped:Connect(function()
     local remaining=math.max(0,(data.deadline or 0)-workspace:GetServerTimeNow())

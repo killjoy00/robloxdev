@@ -92,3 +92,40 @@ assert(R.duration(q,7)==12 and R.duration(q,1)==14)
 assert(R.revealDuration(q)==R.RevealSeconds)
 q.explanation=string.rep("x",500);assert(R.revealDuration(q)==6)
 print("EZ Trivia: 4,760 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
+
+-- Viewport geometry regression: no floating center overlays, no card overlap,
+-- compact default leaves the play field open, and hide mode is a thin strip.
+local L=require("../src/shared/ArenaLayout")
+for _,v in ipairs({{1920,1080},{1280,720},{844,390},{640,360},{360,780},{390,844},{1024,768},{320,568}}) do
+    local w,h=v[1],v[2]
+    for _,phase in ipairs({"question","intro","reveal","results"}) do
+        for _,mode in ipairs({"compact","expanded","collapsed"}) do
+            local g=L.compute(w,h,phase,mode)
+            assert(g.width<=w-12 and g.height<h)
+            for _,r in pairs(g.rects) do
+                assert(r.x>=0 and r.y>=0 and r.w>=0 and r.h>=0)
+                assert(r.x+r.w<=g.width+.01)
+            end
+            if g.collapsed then
+                assert(g.height<=48)
+            else
+                for _,key in ipairs({"eyebrow","chip","timer","toggle","expand","track","category","question","answer1","answer2","answer3","answer4","summaryQuestion","info","progress","status"}) do
+                    local r=g.rects[key];assert(r.y+r.h<=g.height+.01,key.." out of bounds")
+                end
+                local a,b=g.rects.answer1,g.rects.answer2
+                assert(a.x+a.w<b.x and a.y==b.y)
+                for i=1,4 do
+                    local card=g.rects["answer"..i]
+                    assert(card.y>=g.rects.question.y+g.rects.question.h)
+                    assert(card.y+card.h<=g.rects.status.y)
+                    assert(card.h>=14)
+                end
+            end
+            if phase=="question" and mode=="compact" then
+                assert(g.height/h<=.28)
+                assert(g.rects.question.h>=14)
+            end
+        end
+    end
+end
+print("Arena HUD: desktop, tablet and phone layouts, focus strip and expanded question geometry passed")
