@@ -102,7 +102,11 @@ function Art.ship(parent,kind,shipId,worldIndex)
         local length=stage==2 and 2.4 or (stage==3 and 3.05 or (stage==4 and 3.45 or 2.65))
         m.PrimaryPart=piece(Vector3.new(width,.72,length),armor,0,0,0)
         piece(Vector3.new(width*.80,.42,length*.73),black,0,.55,0)
-        light(Vector3.new(.62,.24,1.36),0,.83,-.12)
+        local core=light(Vector3.new(.62,.24,1.36),0,.83,-.12); core.Name="ReactorCore"
+        -- Armored bridge, recessed reactor and articulated weapons make each boss readable.
+        piece(Vector3.new(width*.55,.34,length*.44),trim,0,.58,-length*.36,0,metal,"WedgePart")
+        piece(Vector3.new(width*.44,.16,length*.22),black,0,.78,-length*.30)
+        light(Vector3.new(width*.34,.10,.16),0,.88,-length*.30,white)
         piece(Vector3.new(width*.66,.35,length*.66),trim,0,.22,1.1,0,metal,"WedgePart")
         for _,side in ipairs({-1,1}) do
             if stage==2 then
@@ -126,11 +130,26 @@ function Art.ship(parent,kind,shipId,worldIndex)
             end
             local engine=light(Vector3.new(.46,.25,1.35),side*.75,.04,1.95)
             engine.Name="EngineFlame"; engine.Transparency=.18
+            local exhaust=piece(Vector3.new(.43,.13,2.7),accent,side*.75,.02,3.0,0,neon,nil,.70);exhaust.Name="EngineTrail"
+            local mount=piece(Vector3.new(.72,.43,1.8),armor,side*(width*.59),.62,-length*.47,0,metal)
+            local barrel=piece(Vector3.new(.31,.25,1.7),trim,side*(width*.59),.78,-length*.76,0,metal)
+            barrel.Name="BossBarrel"; barrel:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(barrel.CFrame)); barrel:SetAttribute("Side",side)
+            local charge=light(Vector3.new(.34,.24,.50),side*(width*.59),.80,-length*.98,accent)
+            charge.Name="BossCharge"; charge:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(charge.CFrame)); charge:SetAttribute("Side",side)
+            for i=1,3 do piece(Vector3.new(.25,.10,.48),black,side*(width*.35),.73,.40+i*.45,0,metal) end
         end
         return m
     end
     local width,length,wing=form.width,form.length,form.wing
     m.PrimaryPart=piece(Vector3.new(width,.62,length*2.05),armor,0,0,0)
+    if player or heavy[kind] then
+        piece(Vector3.new(width*.86,.21,length*1.25),black,0,.32,.22,0,metal)
+        piece(Vector3.new(width*.74,.19,length*1.12),armor:Lerp(trim,.35),0,.43,.25,0,metal)
+        for _,side in ipairs({-1,1}) do
+            piece(Vector3.new(.22,.28,length*1.62),trim,side*width*.60,.18,.16,0,metal)
+            piece(Vector3.new(.12,.10,length*.84),black,side*width*.47,.44,.20,0,metal)
+        end
+    end
     piece(Vector3.new(width*.85,.4,length*.84),trim,0,.18,-length*.85,0,metal,"WedgePart")
     piece(Vector3.new(width*.47,.35,length*.70),black,0,.54,-length*.20)
     light(Vector3.new(width*.26,.12,length*.50),0,.76,-length*.20)
@@ -166,11 +185,39 @@ function Art.ship(parent,kind,shipId,worldIndex)
         engine.Name="EngineFlame"; engine.Transparency=.12
         local plume=piece(Vector3.new(.36,.15,2.1),accent,side*width*.52,.02,length*1.76,0,neon,nil,.73);plume.Name="EngineTrail"
         if player then
+            local nozzle=piece(Vector3.new(.44,.33,.40),black,side*width*.52,.04,length*.99,0,metal); nozzle.Name="ThrusterNozzle"
+            piece(Vector3.new(.54,.15,.42),trim,side*width*.52,.22,length*.96,0,metal)
+            piece(Vector3.new(.22,.18,length*.82),black,side*width*.69,.20,-length*.58,0,metal)
+            light(Vector3.new(.14,.10,.45),side*width*.69,.32,-length*.70,white)
             for i=1,3 do piece(Vector3.new(.17,.08,.23),black,side*(width*.36),.35,-length*.44+i*.25,0,metal) end
             light(Vector3.new(.13,.10,.21),side*(offset+.18),.39,-.37,white)
         end
     end
     return m
+end
+function Art.escapePod(parent)
+    local m=Instance.new("Model");m.Name="Vanguard escape capsule";m.Parent=parent
+    local core=make(m,"Part",Vector3.new(.83,.58,1.40),white,CFrame.new(),metal);core.Shape=Enum.PartType.Ball;m.PrimaryPart=core
+    local window=make(m,"Part",Vector3.new(.50,.16,.56),black,CFrame.new(0,.28,-.16),metal);window.Shape=Enum.PartType.Ball
+    make(m,"Part",Vector3.new(.30,.12,.30),Color3.fromRGB(77,218,255),CFrame.new(0,.37,-.18),neon)
+    make(m,"Part",Vector3.new(.34,.22,.66),Color3.fromRGB(255,191,92),CFrame.new(0,0,.85),neon,.18)
+    make(m,"Part",Vector3.new(.17,.10,2.2),Color3.fromRGB(255,191,92),CFrame.new(0,0,1.85),neon,.65)
+    return m
+end
+function Art.pose(model,phase,charge,time)
+    local core=model.PrimaryPart
+    if not core then return end
+    for _,p in ipairs(model:GetChildren()) do
+        if p.Name=="BossBarrel" or p.Name=="BossCharge" then
+            local mount=p:GetAttribute("Mount")
+            if mount then
+                local side=p:GetAttribute("Side") or 1
+                local focus=charge>0 and .18 or .07
+                p.CFrame=core.CFrame*mount*CFrame.new(0,0,charge>0 and -.13 or 0)*CFrame.Angles(0,side*(focus+math.sin(time*1.3)*.035),0)
+                if p.Name=="BossCharge" then p.Transparency=charge>0 and (.10+.13*math.sin(time*15)) or .60 end
+            end
+        elseif p.Name=="ReactorCore" then p.Transparency=math.clamp(.21-.045*(phase or 1)+.10*math.sin(time*(3+(phase or 1)*2)),.02,.38) end
+    end
 end
 Art.Palettes={
     {bg={7,16,34},ambient={111,144,184},light={223,237,255},star={130,183,240},debris={56,69,94},planet={34,62,99}},
@@ -193,6 +240,27 @@ function Art.scene(parent,index)
     end
     local planet=prop(Vector3.new(34,16,34),color(p.planet),23,-19,-20,0,Enum.Material.SmoothPlastic,.12)
     planet.Shape=Enum.PartType.Ball
+    -- Distant atmospheric rim and world-specific landmarks stay behind the play plane.
+    local rim=prop(Vector3.new(36,17,36),accent,23,-19,-20,0,Enum.Material.Neon,.91);rim.Shape=Enum.PartType.Ball
+    if index==1 then
+        for _,side in ipairs({-1,1}) do
+            prop(Vector3.new(9,.7,2.4),color(p.debris),side*24,-10,-10,side*.38,metal,.32)
+            prop(Vector3.new(2.5,.75,12),color(p.debris),side*26,-10,-9,side*.38,metal,.40,"WedgePart")
+        end
+    elseif index==2 then
+        for i=1,5 do prop(Vector3.new(1.1,.6,14),accent,-26+i*3,-17,-24+i*3,.7,neon,.85,"WedgePart") end
+    elseif index==3 then
+        for _,side in ipairs({-1,1}) do
+            prop(Vector3.new(6,2,34),color(p.debris),side*26,-12,-7,side*.08,metal,.25)
+            for j=1,4 do prop(Vector3.new(4,.17,2.8),accent,side*26,-10.8,-22+j*8,side*.08,neon,.60) end
+        end
+    else
+        for i=1,6 do
+            local x=(i%2==0 and -1 or 1)*(22+i%3*3)
+            prop(Vector3.new(4,1.4,10),color(p.debris),x,-15,-34+i*10,i*.32,metal,.37,"WedgePart")
+            prop(Vector3.new(.4,.16,7),accent,x,-14,-34+i*10,i*.32,neon,.64)
+        end
+    end
     -- Thin ring arcs on the background plane; never obscure enemies.
     local centerX=23
     for i=1,22 do

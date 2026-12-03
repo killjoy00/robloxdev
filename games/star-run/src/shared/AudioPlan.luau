@@ -22,16 +22,19 @@ function A.mix(r)
     if not r then return .24,0 end
     if r.phase=="ended" then return .12,0 end
     local urgent=(r.beam or 0)>0
-    local intense=r.boss or r.phase=="rivalIntro" or (r.rival and not r.rivalOutcome and r.rivalBeam)
+    local rival=r.phase=="rivalIntro" or r.rivalBeam==true
+    if not rival and r.rival and not r.rivalOutcome then for _,enemy in ipairs(r.enemies or {}) do if enemy.rival then rival=true;break end end end
+    local intense=r.boss or rival
     local gain=r.phase=="combat" and .58 or .27
     if urgent then gain*=.42 end
-    if intense then return 0,gain end
+    if r.boss then return 0,gain end
+    if rival then return gain*.15,gain*.85 end
     return gain,0
 end
 function A.engineGain(r)
     if not r or r.phase~="combat" then return 0 end
     if (r.beam or 0)>0 then return .018 end
-    return ((r.effects or {}).overdrive or 0)>0 and .072 or .038
+    return ((r.effects or {}).overdrive or 0)>0 and .052 or .024
 end
 function A.events(state,r,now)
     local out={}
@@ -53,8 +56,10 @@ function A.events(state,r,now)
     end
     local priorPhase=old.phase
     if r.phase~=priorPhase then
-        if r.phase=="ended" then
-            cue(r.win and "victory" or "defeat","result",.8,1)
+        if r.phase=="ejection" then
+            cue("bossexplosion","result",.78,.77)
+        elseif r.phase=="ended" then
+            if priorPhase=="ejection" then cue("card","result",.68,1.08) else cue(r.win and "victory" or "defeat","result",.8,1) end
         elseif r.phase=="intermission" or r.phase=="rivalVictory" then
             cue("bossexplosion","result",.75,1); cue("card","result",.54,1.08)
         elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" then
@@ -63,7 +68,12 @@ function A.events(state,r,now)
             cue("warning","alert",.86,.72)
         elseif r.phase=="combat" and priorPhase~="merchant" then cue("card","ui",.32,1.24) end
     end
-    if r.boss and not old.boss and r.world==old.world then cue("warning","alert",.9,.76) end
+    if r.boss and not old.boss and r.world==old.world then
+        cue("warning","alert",.88,({.76,.90,.64,.53})[r.world] or .76)
+    end
+    if r.boss and old.boss and r.world==old.world and r.bossPhase and old.bossPhase and r.bossPhase~=old.bossPhase then
+        cue("bossexplosion","alert",.70,.84+.08*r.bossPhase)
+    end
     if (r.beam or 0)>0 and (old.beam or 0)<=0 then cue("warning","alert",.96,1.08) end
     if r.beamEvent~=old.beamEvent then
         cue(r.lastBeam=="fired" and "nova" or "shield","alert",r.lastBeam=="fired" and .92 or .65,r.lastBeam=="fired" and .65 or 1.28)
