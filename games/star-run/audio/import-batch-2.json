@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "source_commit": "80b033c4a84695888494d59818e583f68e88b78e",
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "assets": [
+    {
+      "name": "bossexplosion",
+      "file": "boss-explosion.wav",
+      "git_blob": "c0fe59bc9694259fabcdd849720ab91112270bd4",
+      "size": 204844
+    },
+    {
+      "name": "hit",
+      "file": "hit.wav",
+      "git_blob": "b530ce89eaf556e99eed0f8ac7154aabceebc6d7",
+      "size": 23084
+    },
+    {
+      "name": "lowhull",
+      "file": "low-hull.wav",
+      "git_blob": "c0c34c53471644484b70b912d59ca39f99b5db93",
+      "size": 76844
+    },
+    {
+      "name": "barrage",
+      "file": "barrage.wav",
+      "git_blob": "64487f92e8098f42b9aa88db19ebc4007b81ae5d",
+      "size": 51244
+    },
+    {
+      "name": "chrono",
+      "file": "chrono.wav",
+      "git_blob": "0733e92d4b23045a3fdc7f573e3e493e06c99561",
+      "size": 51244
+    },
+    {
+      "name": "mend",
+      "file": "mend.wav",
+      "git_blob": "3c16598a68ddf4dab0263a9812a42600c7018621",
+      "size": 51244
+    },
+    {
+      "name": "overdrive",
+      "file": "overdrive.wav",
+      "git_blob": "5fc6d028644f140905daf18d1be7c03205591fbf",
+      "size": 51244
+    },
+    {
+      "name": "victory",
+      "file": "victory.wav",
+      "git_blob": "3485647487fb04325c4550a70fb615f6673d61d6",
+      "size": 166444
+    },
+    {
+      "name": "defeat",
+      "file": "defeat.wav",
+      "git_blob": "7ff29a9a7e23074084298e0dcad9083e4ac6d74b",
+      "size": 166444
+    },
+    {
+      "name": "start",
+      "file": "start.wav",
+      "git_blob": "e1a3655d298069a13a8e2ae2e53918238ff80601",
+      "size": 166444
+    }
+  ]
+}

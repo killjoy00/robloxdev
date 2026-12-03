@@ -4,7 +4,11 @@ set -euo pipefail
 : "${ROBLOX_API_KEY:?shared key missing}"
 test "${GITHUB_REF:-}" = refs/heads/main
 test "${GITHUB_RUN_ATTEMPT:-}" = 1
-batch=games/star-run/audio/import-batch.json
+case "${1:-original}" in
+  original) batch=games/star-run/audio/import-batch.json ;;
+  2|3) batch="games/star-run/audio/import-batch-$1.json" ;;
+  *) echo "Invalid approved audio batch"; exit 1 ;;
+esac
 entry=$(jq -ce '.games[] | select(.id=="star-run")' games.json)
 universe=$(jq -er '.universe_id' <<< "$entry")
 place=$(jq -er '.place_id' <<< "$entry")

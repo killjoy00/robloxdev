@@ -1,0 +1,43 @@
+name: Expand Star Run original audio library
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/star-run/audio/import-batch-2.json
+      - games/star-run/audio/import-batch-3.json
+permissions:
+  contents: read
+concurrency:
+  group: star-run-audio-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import ten original effects
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/star-run/audio/import.sh 2
+      - name: Save verified batch two receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: star-run-audio-batch-two
+          path: audio-import-result/*.json
+          if-no-files-found: ignore
+      - name: Clear working results before second approved batch
+        run: rm -rf audio-import-result
+      - name: Import six recharge cues and original engine loop
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/star-run/audio/import.sh 3
+      - name: Save verified batch three receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: star-run-audio-batch-three
+          path: audio-import-result/*.json
+          if-no-files-found: ignore
