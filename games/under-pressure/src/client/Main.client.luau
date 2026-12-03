@@ -118,7 +118,14 @@ RunService.RenderStepped:Connect(function()
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
  cinematic:frame(fx.reduced,liveDepth)
- local camera=Workspace.CurrentCamera;if camera then local t=fx.reduced and 0 or os.clock();camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(Vector3.new(0,15.5,43)+Vector3.new(math.sin(t*.35)*.22,math.sin(t*.6)*.07,0),Vector3.new(0,9,-12));camera.Focus=CFrame.new(0,9,-12);camera.FieldOfView=70 end
+ local camera=Workspace.CurrentCamera;if camera then
+  local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
+  local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
+  local distance=math.max(52,37/(math.tan(math.rad(34))*aspect)+12)
+  local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
+  camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
+  camera.CFrame=CFrame.lookAt(Vector3.new(0,14.5,-8+distance)+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
+ end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"
  bar.Size=UDim2.fromScale(fraction,1)
  bar.BackgroundColor3=remain<1.7 and s.phase=="dive" and Color3.fromRGB(250,117,79) or Color3.fromRGB(255,190,75)

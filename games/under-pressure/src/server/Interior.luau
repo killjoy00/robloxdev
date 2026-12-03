@@ -38,7 +38,7 @@ local function display(root)
 end
 function I.build()
  local model=Instance.new("Model");model.Name="UnderPressureInterior";model.Parent=Workspace
- Lighting.ClockTime=12;Lighting.Brightness=2;Lighting.Ambient=C(144,178,181);Lighting.OutdoorAmbient=C(102,155,181);Lighting.FogColor=C(39,85,117);Lighting.FogStart=72;Lighting.FogEnd=170
+ Lighting.ClockTime=12;Lighting.Brightness=2;Lighting.Ambient=C(144,178,181);Lighting.OutdoorAmbient=C(102,155,181);Lighting.FogColor=C(39,85,117);Lighting.FogStart=180;Lighting.FogEnd=280
  local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.02;grade.Saturation=.05;grade.TintColor=C(240,251,240);grade.Parent=Lighting
  box(model,"Cabin deck",0,-.55,0,68,1,48,C(128,185,181))
  box(model,"Ceiling",0,25,0,68,1,48,mint)
@@ -50,7 +50,8 @@ function I.build()
   box(model,"Side shell",x,12.5,0,1,25,48,mint)
   for z=-16,16,8 do box(model,"Side trim",x*.97,10,z,.45,13,5.5,C(119,188,187)) end
  end
- box(model,"Front wall",0,12.5,23.9,68,25,1,mint)
+ -- Cutaway front: the camera must see the whole cabin without looking through a wall.
+ box(model,"Front lip",0,-.15,23.9,68,.55,1,mint)
  for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,237,183),.8)end
  for _,x in ipairs({-28,28}) do
   for _,z in ipairs({-16,15}) do local alarm=lamp(model,"AlarmBeacon",x,20,z,C(247,131,120),0);alarm.Transparency=.9 end

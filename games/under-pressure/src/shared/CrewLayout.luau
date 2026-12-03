@@ -2,9 +2,15 @@
 local L={}
 L.species={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab"}
 function L.kind(id)
- local h=0
- for i=1,#id do h=(h*31+string.byte(id,i))%2147483647 end
- return L.species[(math.floor(h/8)%#L.species)+1],h%8+1
+ -- FNV-1a with exact 32-bit arithmetic, matching the standalone renderer.
+ local h=2166136261
+ for i=1,#id do
+  h=bit32.bxor(h,string.byte(id,i))
+  local lo=bit32.band(h,65535)*403
+  local hi=bit32.rshift(h,16)*403+bit32.band(h,65535)*256+math.floor(lo/65536)
+  h=bit32.bor(bit32.lshift(bit32.band(hi,65535),16),bit32.band(lo,65535))
+ end
+ return L.species[(bit32.rshift(h,8)%#L.species)+1],h%8+1
 end
 function L.roster(s)
  local r={}
