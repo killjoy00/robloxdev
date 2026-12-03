@@ -1,0 +1,28 @@
+name: Star Run original audio import
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/star-run/audio/import-batch.json
+permissions:
+  contents: read
+concurrency:
+  group: star-run-audio-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload verified original source audio
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/star-run/audio/import.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-run-audio-import-results
+          path: audio-import-result/*.json
+          if-no-files-found: ignore

@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "source_commit": "879700b3838e40856942c0c8a7a37a3abce774a2",
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "assets": [
+    {
+      "name": "cruise",
+      "file": "score-cruise.ogg",
+      "git_blob": "1c772c171689045542249e24425c3d9b12e2d0d9",
+      "size": 514626
+    },
+    {
+      "name": "boss",
+      "file": "score-boss.ogg",
+      "git_blob": "55f86a414b3dc73ee8bf09e56f8e722aeebaddf0",
+      "size": 515367
+    },
+    {
+      "name": "pulse",
+      "file": "pulse.wav",
+      "git_blob": "55a6255bcce59167367003fd5b980d72bad62b65",
+      "size": 20524
+    },
+    {
+      "name": "seeker",
+      "file": "seeker.wav",
+      "git_blob": "b057d1800291143eb41597ae05eb35abaca2b922",
+      "size": 38444
+    },
+    {
+      "name": "explosion",
+      "file": "explosion.wav",
+      "git_blob": "e44c97d7892f71f79c6714cff40bf28b4fdb5b13",
+      "size": 87084
+    },
+    {
+      "name": "shield",
+      "file": "aegis.wav",
+      "git_blob": "1709be3fd0f109a27a1c1662a76b3af03eae89b6",
+      "size": 70444
+    },
+    {
+      "name": "nova",
+      "file": "nova.wav",
+      "git_blob": "f0e5e7d8134982bdf83d3a4ff8bad856a31812e0",
+      "size": 140844
+    },
+    {
+      "name": "impact",
+      "file": "shield-break.wav",
+      "git_blob": "c6a063f69eec6e28c3ac44ef74374b60e0e80be7",
+      "size": 83244
+    },
+    {
+      "name": "warning",
+      "file": "warning.wav",
+      "git_blob": "9a5e20aa5d17de8b286e4608f045c1c02f4714c6",
+      "size": 102444
+    },
+    {
+      "name": "card",
+      "file": "card.wav",
+      "git_blob": "7b7a5e5fa512dc61f7480883977a935426cd134e",
+      "size": 166444
+    }
+  ]
+}
