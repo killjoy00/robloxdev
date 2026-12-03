@@ -12,7 +12,7 @@ Owner direction, 2026-12-03. Track via [issue #14](https://github.com/killjoy00/
 | 3 | Curated drafts, explicit active replacement | Draft pass |
 | 4 | Rival captain tactics, portraits, history | Rival pass |
 | 5 | Damage dealt/taken and results details | Results pass |
-| 6 | Art, animation and environment polish | Ongoing |
+| 6 | Art, animation and environment polish | Combat readability pass; device QA open |
 | 6 | Expanded original audio effects | Open |
 
 ## Explicit exclusions
