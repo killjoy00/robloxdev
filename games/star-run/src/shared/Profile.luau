@@ -3,7 +3,8 @@ local Profile={}
 local Run=if script then require(script.Parent.Run) else require("./Run")
 local Campaign=Run.Campaign
 local Meta=Run.Meta
-local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000}
+local Rival=Run.Rival
+local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000,rivalsDefeated=1000000}
 local limits={maxWorld=4,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
 local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
@@ -12,6 +13,7 @@ function Profile.clean(v)
     local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={}}
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
+    Rival.cleanProfile(p,v)
     if type(v)~="table" then return p end
     if type(v.cores)=="number" and v.cores==v.cores then p.cores=math.clamp(math.floor(v.cores),0,10000000) end
     p.hangar=Meta.cleanRanks(v.hangar)
@@ -50,6 +52,7 @@ function Profile.apply(old,operation,id,value)
             p.stats.finishedRuns=math.min(cumulative.finishedRuns,p.stats.finishedRuns+1)
             p.stats.totalKills=math.min(cumulative.totalKills,p.stats.totalKills+kills)
             if value.maxWorld>=1 then p.stats.clearedRuns=math.min(cumulative.clearedRuns,p.stats.clearedRuns+1) end
+            Rival.settle(p,id,value.rivalResult)
         end
         if not bounded(cores,10000) then return nil end
         p.cores=math.min(10000000,p.cores+cores)

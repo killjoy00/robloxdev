@@ -10,6 +10,7 @@ local Build=Run.Build
 local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Arsenal=Run.Arsenal
+local Rival=Run.Rival
 local Art=require(script.Parent:WaitForChild("Art"))
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
@@ -177,21 +178,23 @@ local draw
 local hangarTab="fleet"
 local fleetIndex=1
 local pilotIndex=1
+local rivalIndex=1
 local groupIndex=1
 local upgradePage=1
 local removeMode=false
-local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.29,.06),"FLEET",function()
+local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.217,.06),"FLEET",function()
     hangarTab="fleet"
     if latest then draw(latest) end
 end,C.cyan)
-local pilotTab=button(root,UDim2.fromScale(.355,.137),UDim2.fromScale(.29,.06),"PILOTS",function()
+local pilotTab=button(root,UDim2.fromScale(.275,.137),UDim2.fromScale(.217,.06),"PILOTS",function()
     hangarTab="pilots"; if latest then draw(latest) end
 end,C.purple)
-local upgradeTab=button(root,UDim2.fromScale(.665,.137),UDim2.fromScale(.29,.06),"HANGAR",function()
+local upgradeTab=button(root,UDim2.fromScale(.505,.137),UDim2.fromScale(.217,.06),"HANGAR",function()
     hangarTab="upgrades"
     if latest then draw(latest) end
 end,C.amber)
 local activeButtons={}
+local rivalTab=button(root,UDim2.fromScale(.735,.137),UDim2.fromScale(.22,.06),"RIVALS",function() hangarTab="rivals"; rivalIndex=1; if latest then draw(latest) end end,C.red)
 local cooldownBars={}
 for i=1,4 do
     local slot=i
@@ -239,6 +242,33 @@ for i,name in ipairs(Meta.Groups) do
 end
 local pilotTrait=text(overlay,UDim2.fromScale(.05,.18),UDim2.fromScale(.90,.13),"",30,C.purple)
 pilotTrait.ZIndex=7; pilotTrait.TextXAlignment=Enum.TextXAlignment.Center; pilotTrait.Font=Enum.Font.GothamBold; pilotTrait.Visible=false
+local portrait=new("ViewportFrame",overlay,{Position=UDim2.fromScale(.30,.17),Size=UDim2.fromScale(.40,.31),BackgroundColor3=C.panel,BorderSizePixel=0,ZIndex=7,Ambient=Color3.fromRGB(175,185,222),LightColor=C.white,Visible=false})
+outline(portrait,C.red)
+local portraitWorld=new("WorldModel",portrait,{})
+local portraitCamera=new("Camera",portrait,{CFrame=CFrame.lookAt(Vector3.new(0,1,8),Vector3.new(0,1,0)),FieldOfView=38})
+portrait.CurrentCamera=portraitCamera
+local portraitSeed=nil
+local function showPortrait(record)
+    portrait.Visible=true
+    if portraitSeed==record.seed then return end
+    portraitSeed=record.seed
+    portraitWorld:ClearAllChildren()
+    local random=Random.new(record.seed)
+    local color=Color3.fromHSV(random:NextNumber(),.55,.85)
+    local function piece(size,x,y,z,tint,rotation)
+        return part(portraitWorld,size,tint,CFrame.new(x,y,z)*CFrame.Angles(0,0,rotation or 0),Enum.Material.Metal)
+    end
+    piece(Vector3.new(2.9,.75,1.15),0,-.30,0,C.steel)
+    local helmet=piece(Vector3.new(1.95,2.1,1.55),0,1.2,0,color)
+    local mesh=new("SpecialMesh",helmet,{MeshType=Enum.MeshType.Sphere,Scale=Vector3.new(1,1,1)})
+    piece(Vector3.new(1.64,.62,.43),0,1.4,.69,C.bg)
+    for _,side in ipairs({-1,1}) do
+        piece(Vector3.new(.54,.17,.12),side*.39,1.46,.94,C.red,side*.12).Material=Enum.Material.Neon
+        piece(Vector3.new(.28,.88,.56),side*.96,1.12,0,C.steel)
+    end
+    piece(Vector3.new(.71,.35,.49),0,.73,.70,C.line)
+    piece(Vector3.new(.21,.55,.27),random:NextInteger(-1,1)*.46,2.0,.57,C.white)
+end
 local enemies,bullets,friendlyShots,mines={},{},{},{}
 local oldRun=nil
 local shotId=-1
@@ -337,7 +367,9 @@ draw=function(s)
     local previewing=not r and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
-    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r
+    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r; rivalTab.Visible=not r
+    rivalTab.TextColor3=hangarTab=="rivals" and C.red or C.muted
+    portrait.Visible=false
     pilotTab.TextColor3=hangarTab=="pilots" and C.purple or C.muted
     fleetTab.TextColor3=hangarTab=="fleet" and C.cyan or C.muted
     upgradeTab.TextColor3=hangarTab=="upgrades" and C.amber or C.muted
@@ -437,9 +469,10 @@ draw=function(s)
             hitFade=.30
             hitFlash.Color=r.lastHit=="hull" and C.red or (r.lastHit=="blocked" and C.green or C.cyan)
         end
-        if r.phase=="combat" and r.boss then
+        if r.phase=="combat" and (r.boss or r.rival) then
             for _,enemy in ipairs(r.enemies) do
-                if Campaign.isBoss(enemy.kind) then
+                if Campaign.isBoss(enemy.kind) or enemy.rival then
+                    if enemy.rival and not r.boss then warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name); cue.Text=Rival.Traits[r.rival.trait].name end
                     bossTrack.Visible=true
                     bossFill.BackgroundColor3=enemy.protected and C.amber or C.red
                     bossFill.Size=UDim2.fromScale(math.clamp(enemy.hp/enemy.maxHp,0,1),1)
@@ -467,7 +500,18 @@ draw=function(s)
                 end
             end
         end
-        reconcile(enemies,r.enemies,function(v) return ship(v.kind) end,function(o) burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,Campaign.isBoss(o.kind) or o.kind=="module") end)
+        reconcile(enemies,r.enemies,function(v)
+            local m=ship(v.kind)
+            if v.rival then
+                m:ScaleTo(1.38)
+                for i=1,12 do
+                    local angle=i*math.pi/6
+                    local glow=part(m,Vector3.new(.18,.13,1.8),C.red,CFrame.new(math.cos(angle)*4.1,.65,math.sin(angle)*4.1)*CFrame.Angles(0,-angle,0),Enum.Material.Neon)
+                    glow.Name="RivalRing"
+                end
+            end
+            return m
+        end,function(o) burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,Campaign.isBoss(o.kind) or o.kind=="module") end)
         reconcile(bullets,r.bullets,function(v)
             local heavy=Campaign.isHeavy(v.kind)
             local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
@@ -490,7 +534,15 @@ draw=function(s)
                 lastWeaponEvent=event.id
             end
         end
-        if r.phase=="draft" then
+        if r.phase=="rivalIntro" or r.phase=="rivalVictory" then
+            local spec=Rival.Traits[r.rival.trait]
+            title.Text=r.phase=="rivalIntro" and "RIVAL SIGHTED!" or "RIVAL DEFEATED!"; title.TextColor3=r.phase=="rivalIntro" and C.red or C.green
+            showPortrait(r.rival)
+            desc.Position=UDim2.fromScale(.05,.50); desc.Size=UDim2.fromScale(.90,.21)
+            desc.Text=r.rival.name.."\n"..spec.name.." / "..(r.phase=="rivalIntro" and spec.counter or "Personal revenge achieved. Finish your run to record the trophy.")
+            for i=1,4 do setChoice(i,nil,nil) end
+            setPrimary("CONTINUE",function() action("continueRival") end)
+        elseif r.phase=="draft" then
             title.Text="LEVEL "..r.level.." / UPGRADE"
             desc.Text=removeMode and "Select a card to remove permanently from this run." or string.format("Choose one. Combat paused.  •  %d/4 active slots",#r.slots)
             for i=1,4 do
@@ -592,6 +644,25 @@ draw=function(s)
             elseif owned and chosen then setPrimary("LAUNCH "..string.upper(spec.name),function() action("launch") end)
             elseif owned then setPrimary("SELECT SHIP FIRST",nil)
             else setPrimary("SHIP LOCKED",nil) end
+        elseif hangarTab=="rivals" then
+            local list={}
+            if s.profile.rivalActive then table.insert(list,s.profile.rivalActive) end
+            for i=#(s.profile.rivalArchive or {}),1,-1 do table.insert(list,s.profile.rivalArchive[i]) end
+            rivalIndex=math.clamp(rivalIndex,1,math.max(1,#list))
+            local entry=list[rivalIndex]
+            title.Text="RIVAL JOURNAL"; title.TextColor3=C.red
+            if entry then
+                showPortrait(entry)
+                local active=s.profile.rivalActive and s.profile.rivalActive.id==entry.id
+                desc.Position=UDim2.fromScale(.05,.49); desc.Size=UDim2.fromScale(.90,.18)
+                desc.Text=entry.name.." / "..(active and "ACTIVE" or "RETIRED").."\n"..Rival.Traits[entry.trait].name.." · World "..entry.world.." · "..entry.defeats.." defeats · "..entry.encounters.." sightings · "..entry.escapes.." escapes"
+                choices[1].Position=UDim2.fromScale(.05,.69); choices[1].Size=UDim2.fromScale(.43,.10)
+                choices[2].Position=UDim2.fromScale(.52,.69); choices[2].Size=UDim2.fromScale(.43,.10)
+                setChoice(1,"< PREV",#list>1 and function() rivalIndex=(rivalIndex-2)%#list+1; draw(latest) end or nil)
+                setChoice(2,"NEXT >",#list>1 and function() rivalIndex=rivalIndex%#list+1; draw(latest) end or nil)
+            else desc.Text="No rival yet. An enemy that genuinely destroys your ship may become a personal nemesis."; setChoice(1,nil,nil); setChoice(2,nil,nil) end
+            setChoice(3,nil,nil); setChoice(4,nil,nil)
+            setPrimary("BACK TO FLEET",function() hangarTab="fleet"; draw(latest) end)
         elseif hangarTab=="pilots" then
             local id=Meta.PilotOrder[pilotIndex]
             local spec=Meta.Pilots[id]

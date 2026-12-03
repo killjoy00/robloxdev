@@ -14,7 +14,18 @@
         "tests/builds.luau",
         "tests/campaign.luau",
         "tests/meta.luau",
-        "tests/arsenal.luau"
+        "tests/arsenal.luau",
+        "tests/rivals.luau"
+      ]
+    },
+    {
+      "id": "orb-rush",
+      "name": "Orb Rush",
+      "save_namespace": "OrbRushProfiles_v1",
+      "place_id": null,
+      "auto_publish": false,
+      "tests": [
+        "tests/rules.luau"
       ]
     }
   ]

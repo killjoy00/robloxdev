@@ -14,9 +14,10 @@ local sessions={}
 local clean=Profile.clean
 local Campaign=Run.Campaign
 local Meta=Run.Meta
+local Rival=Run.Rival
 local function send(player,s)
     if player.Parent~=Players or not s.ready then return end
-    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots)},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,loading=s.loading,practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{profile={cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function load(player)
@@ -95,7 +96,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="pilotPurchase"}
         transact(player,s,"pilotPurchase",s.pendingPurchase.id,value)
     elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) and Meta.pilotOwned(s.profile,s.selectedPilot) then
-        s.run=Run.new(Random.new():NextInteger(1,2147483646),s.profile.hangar,s.selectedShip,s.selectedPilot)
+        local seed=Random.new():NextInteger(1,2147483645)
+        s.run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed))
         s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
@@ -104,6 +106,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
+    elseif action=="continueRival" and s.run then Run.continueRival(s.run); settle(player,s)
     elseif action=="evolve" and s.run and type(value)=="string" then Run.evolve(s.run,value); settle(player,s)
     elseif action=="mutate" and s.run and type(value)=="string" then Run.mutate(s.run,value)
     elseif action=="reroll" and s.run then Run.reroll(s.run)
