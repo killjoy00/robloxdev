@@ -1,0 +1,196 @@
+-- Broadcast studio, built from native geometry. No external assets.
+local Stage={}
+local Lighting=game:GetService("Lighting")
+local Tween=game:GetService("TweenService")
+local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
+local C=Color3.fromRGB
+local dark=C(15,22,41)
+local navy=C(24,36,63)
+local steel=C(45,59,88)
+local gold=C(255,220,119)
+local ice=C(230,242,255)
+local green=C(86,244,159)
+local palette={C(57,151,255),C(247,91,155),C(39,210,181),C(255,174,67)}
+Stage.colors=palette
+local function part(parent,name,size,pos,color,material,collide)
+    local p=Instance.new("Part")
+    p.Name=name;p.Anchored=true;p.Size=size;p.Position=pos;p.Color=color
+    p.Material=material or Enum.Material.SmoothPlastic;p.CanCollide=collide~=false
+    p.CanTouch=false;p.CanQuery=collide~=false;p.TopSurface=Enum.SurfaceType.Smooth
+    p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=parent;return p
+end
+local function text(parent,name,pos,size,content,color,font)
+    local l=Instance.new("TextLabel");l.Name=name;l.BackgroundTransparency=1;l.Position=pos;l.Size=size
+    l.Text=content;l.TextColor3=color;l.Font=font or Enum.Font.GothamBold
+    l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l
+end
+local function face(p,side,w,h)
+    local g=Instance.new("SurfaceGui");g.Face=side;g.CanvasSize=Vector2.new(w,h)
+    g.LightInfluence=0;g.Parent=p;return g
+end
+local function panel(parent,name,pos,size,color)
+    local f=Instance.new("Frame");f.Name=name;f.Position=pos;f.Size=size
+    f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=parent
+    local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,18);c.Parent=f
+    return f
+end
+local function strip(parent,name,size,pos,color)
+    return part(parent,name,size,pos,color,Enum.Material.Neon,false)
+end
+function Stage.new()
+    local self={pads={},rails={},letters={},captions={},lights={},tweens={}}
+    local a=Instance.new("Model");a.Name="TriviaShowdown";a.Parent=workspace;self.model=a
+    Lighting.ClockTime=19;Lighting.Brightness=2.7;Lighting.Ambient=C(105,123,158)
+    Lighting.OutdoorAmbient=C(105,123,158);Lighting.EnvironmentDiffuseScale=.4
+    local bloom=Instance.new("BloomEffect");bloom.Intensity=.22;bloom.Size=28;bloom.Threshold=1.35;bloom.Parent=Lighting
+    local grade=Instance.new("ColorCorrectionEffect");grade.Contrast=.08;grade.Saturation=.08;grade.Parent=Lighting
+    part(a,"Foundation",Vector3.new(88,2,88),Vector3.new(0,-1.15,0),dark)
+    part(a,"Studio floor",Vector3.new(80,0.4,80),Vector3.new(0,-.15,0),navy)
+    -- Central cross remains unobstructed; the raised decks are one short step up.
+    part(a,"North runway",Vector3.new(8,.12,78),Vector3.new(0,.12,0),steel)
+    part(a,"East runway",Vector3.new(78,.12,8),Vector3.new(0,.12,0),steel)
+    for _,x in ipairs({-4.1,4.1}) do strip(a,"Runway guide",Vector3.new(.13,.06,76),Vector3.new(x,.2,0),C(110,151,211)) end
+    for _,z in ipairs({-4.1,4.1}) do strip(a,"Runway guide",Vector3.new(76,.06,.13),Vector3.new(0,.2,z),C(110,151,211)) end
+    for i,c in ipairs(R.Zones) do
+        local x,z=c[1],c[2];local hue=palette[i]
+        part(a,"Answer deck "..i,Vector3.new(24.8,.44,24.8),Vector3.new(x,.27,z),steel)
+        local pad=part(a,"Answer "..R.Letters[i],Vector3.new(24,.16,24),Vector3.new(x,.57,z),hue:Lerp(navy,.62))
+        self.pads[i]=pad;self.rails[i]={}
+        for _,dz in ipairs({-12.15,12.15}) do
+            table.insert(self.rails[i],strip(a,"Answer edge",Vector3.new(24.5,.14,.24),Vector3.new(x,.7,z+dz),hue))
+        end
+        for _,dx in ipairs({-12.15,12.15}) do
+            table.insert(self.rails[i],strip(a,"Answer edge",Vector3.new(.24,.14,24.5),Vector3.new(x+dx,.7,z),hue))
+        end
+        -- Floor lettering is visible while running even with color vision differences.
+        local g=face(pad,Enum.NormalId.Top,600,600)
+        self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.09),UDim2.fromScale(.9,.82),R.Letters[i],hue,Enum.Font.GothamBlack)
+        self.letters[i].TextTransparency=.16
+        local marker=part(a,"Answer label anchor "..i,Vector3.new(.2,.2,.2),Vector3.new(x,4.8,z-8.4),hue,nil,false)
+        marker.Transparency=1
+        local bill=Instance.new("BillboardGui");bill.Adornee=marker;bill.Size=UDim2.fromScale(12,3.7)
+        bill.MaxDistance=75;bill.AlwaysOnTop=false;bill.LightInfluence=0;bill.Parent=marker
+        local bg=panel(bill,"Answer sign",UDim2.fromScale(.02,.06),UDim2.fromScale(.96,.88),dark)
+        local edge=Instance.new("UIStroke");edge.Color=hue;edge.Thickness=2;edge.Parent=bg
+        self.captions[i]=text(bg,"Answer",UDim2.fromScale(.04,.05),UDim2.fromScale(.92,.9),R.Letters[i],ice,Enum.Font.GothamBold)
+    end
+    -- Layered scenic walls and terraced audience seating outside the play field.
+    for _,side in ipairs({-1,1}) do
+        local z=side*40
+        part(a,"End wall",Vector3.new(80,12,1),Vector3.new(0,6,z),navy)
+        strip(a,"End wall ribbon",Vector3.new(80,.3,.35),Vector3.new(0,10.2,z-side*.6),gold)
+        local x=side*40
+        part(a,"Side wall",Vector3.new(1,12,80),Vector3.new(x,6,0),navy)
+        strip(a,"Side ribbon",Vector3.new(.3,.25,80),Vector3.new(x-side*.6,10.2,0),C(112,141,235))
+        for row=1,3 do
+            part(a,"Audience tier",Vector3.new(3.1,.55,62),Vector3.new(side*(33+row*2),row*1.1,0),steel)
+            for j=-5,5 do
+                local chair=part(a,"Seat",Vector3.new(1.8,1.25,2.2),Vector3.new(side*(33+row*2),row*1.1+.85,j*5.6),row%2==0 and C(52,77,125) or C(43,59,97),nil,false)
+                chair.CastShadow=false
+            end
+        end
+    end
+    for _,x in ipairs({-32,32}) do
+        for _,z in ipairs({-34,34}) do
+            part(a,"Lighting tower",Vector3.new(1.1,17,1.1),Vector3.new(x,8.5,z),steel)
+            strip(a,"Tower light",Vector3.new(.28,13,.28),Vector3.new(x,8,z+.63),C(138,153,255))
+            local light=part(a,"Studio lamp",Vector3.new(3.2,.7,3.2),Vector3.new(x,17,z),ice,Enum.Material.Neon,false)
+            local l=Instance.new("SurfaceLight");l.Face=Enum.NormalId.Bottom;l.Angle=115;l.Range=38;l.Brightness=1.6;l.Color=ice;l.Parent=light
+            table.insert(self.lights,l)
+        end
+    end
+    -- A full-size LED video wall faces the arena.
+    local screen=part(a,"Main broadcast screen",Vector3.new(43,13,.8),Vector3.new(0,10.3,-39),dark)
+    strip(a,"Screen crown",Vector3.new(43.7,.35,1),Vector3.new(0,17,-39),gold)
+    strip(a,"Screen base",Vector3.new(43.7,.25,1),Vector3.new(0,3.55,-39),C(92,145,255))
+    local sg=face(screen,Enum.NormalId.Back,1100,340)
+    local bg=panel(sg,"Broadcast",UDim2.fromScale(0,0),UDim2.fromScale(1,1),dark)
+    self.title=text(bg,"Show title",UDim2.fromScale(.035,.025),UDim2.fromScale(.73,.16),"EZ TRIVIA / SHOWDOWN",gold,Enum.Font.GothamBlack)
+    self.title.TextXAlignment=Enum.TextXAlignment.Left
+    self.timer=text(bg,"Timer",UDim2.fromScale(.79,.025),UDim2.fromScale(.17,.16),"",ice,Enum.Font.GothamBlack)
+    self.prompt=text(bg,"Main question",UDim2.fromScale(.04,.22),UDim2.fromScale(.92,.46),"THE QUIZ IS ABOUT TO BEGIN",ice,Enum.Font.GothamBlack)
+    self.subtitle=text(bg,"Subtitle",UDim2.fromScale(.04,.71),UDim2.fromScale(.92,.23),"10 QUESTIONS • ONE SHOWDOWN",C(169,190,231))
+    -- Separate back-wall scoreboard: no giant UI panels obscuring the arena.
+    local score=part(a,"Live scoreboard",Vector3.new(27,10,.8),Vector3.new(0,8,39),dark)
+    local board=face(score,Enum.NormalId.Front,720,280)
+    text(board,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.17),"LIVE STANDINGS",gold,Enum.Font.GothamBlack)
+    self.board=text(board,"Top five",UDim2.fromScale(.04,.23),UDim2.fromScale(.92,.73),"GET READY",ice)
+    -- Podium display is safely outside the answer zones and has no scoring role.
+    self.podiums={}
+    for i,place in ipairs({{0,1.2},{-6,.8},{6,.5}}) do
+        local p=part(a,"Podium "..i,Vector3.new(5,place[2],4),Vector3.new(place[1],place[2]/2,33),i==1 and C(145,110,49) or steel)
+        local g=face(p,Enum.NormalId.Front,300,90)
+        text(g,"Rank",UDim2.fromScale(0,0),UDim2.fromScale(1,1),tostring(i),ice,Enum.Font.GothamBlack)
+        local m=part(a,"Podium label anchor",Vector3.new(.2,.2,.2),Vector3.new(place[1],5.2,33),gold,nil,false)
+        m.Transparency=1
+        local b=Instance.new("BillboardGui");b.Adornee=m;b.Size=UDim2.fromScale(6,1.5);b.MaxDistance=65;b.LightInfluence=0;b.Parent=m
+        self.podiums[i]=text(b,"Winner",UDim2.fromScale(0,0),UDim2.fromScale(1,1),"",gold)
+    end
+    local spawn=Instance.new("SpawnLocation")
+    spawn.Name="Show entrance";spawn.Size=Vector3.new(6,.3,6);spawn.Position=Vector3.new(0,.18,0)
+    spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=1;spawn.Parent=a
+    return setmetatable(self,{__index=Stage})
+end
+function Stage:stopPulse()
+    for _,t in ipairs(self.tweens) do t:Cancel() end
+    table.clear(self.tweens)
+end
+function Stage:phase(phase,q,index)
+    self:stopPulse()
+    for i,pad in ipairs(self.pads) do
+        local tint=palette[i]
+        if phase=="reveal" and q then tint=i==q.correct and green or C(85,63,84) end
+        pad.Color=tint:Lerp(navy,phase=="reveal" and i==q.correct and .18 or .58)
+        self.letters[i].TextColor3=tint
+        self.captions[i].Text=(phase=="question" or phase=="reveal") and q and (R.Letters[i].."  /  "..q.answers[i]) or R.Letters[i]
+        self.captions[i].TextColor3=phase=="reveal" and i==q.correct and green or ice
+        for _,rail in ipairs(self.rails[i]) do
+            rail.Color=tint
+            if phase=="question" then
+                local t=Tween:Create(rail,TweenInfo.new(.85,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Color=tint:Lerp(dark,.45)})
+                t:Play();table.insert(self.tweens,t)
+            end
+        end
+    end
+    local spec=R.roundSpec(index or 1)
+    self.title.Text="EZ TRIVIA / "..((index or 0)>0 and spec.name or "SHOWDOWN")
+    if phase~="results" then for _,p in ipairs(self.podiums) do p.Text="" end end
+    for _,l in ipairs(self.lights) do l.Color=phase=="results" and gold or (phase=="reveal" and green or ice) end
+    if phase=="intro" then
+        self.prompt.Text=string.upper(q.category);self.subtitle.Text=spec.name.."  •  "..string.upper(q.tier)
+    elseif phase=="question" then
+        self.prompt.Text=q.prompt;self.subtitle.Text=spec.tiebreak and "TIED LEADERS ONLY" or ("WORTH "..spec.multiplier.."× POINTS  •  CHOOSE A PLATFORM")
+    elseif phase=="reveal" then
+        self.prompt.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];self.subtitle.Text=q.explanation
+    elseif phase=="results" then self.prompt.Text="SHOWDOWN COMPLETE";self.subtitle.Text="NEXT MATCH SOON"
+    else self.prompt.Text="THE QUIZ IS ABOUT TO BEGIN";self.subtitle.Text="10 QUESTIONS • FOUR ANSWERS • ONE SHOWDOWN" end
+end
+function Stage:standings(rows,winners)
+    local lines={}
+    for i,row in ipairs(rows) do
+        if i>5 then break end
+        table.insert(lines,string.format("%d   %s   %d",i,row.name,row.points))
+    end
+    self.board.Text=#lines>0 and table.concat(lines,"\n") or "GET READY"
+    if winners then
+        local places={}
+        for _,id in ipairs(winners) do
+            for _,r in ipairs(rows) do if r.id==id then table.insert(places,r.name) end end
+        end
+        self.prompt.Text=#places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
+        local ranked={}
+        for _,r in ipairs(rows) do if r.active and r.attempts==R.Rounds then table.insert(ranked,r) end end
+        table.sort(ranked,function(a,b)
+            local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
+            if aw~=bw then return aw end
+            if a.points~=b.points then return a.points>b.points end
+            return a.id<b.id
+        end)
+        for i=1,3 do self.podiums[i].Text=ranked[i] and ranked[i].name or "" end
+    end
+end
+function Stage:clock(left)
+    self.timer.Text=left>0 and string.format("%02d",math.ceil(left)) or ""
+    self.timer.TextColor3=left<=3 and C(255,115,120) or ice
+end
+return Stage

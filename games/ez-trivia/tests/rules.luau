@@ -52,10 +52,12 @@ for n=1,100 do
         assert(R.public(q,false).correct==nil and R.public(q,false).explanation==nil)
         assert(R.public(q,true).correct==q.correct and R.public(q,true).explanation==source[6])
         assert(R.duration(q)>=14 and R.duration(q)<=22)
+        assert(R.duration(q,i)>=12 and R.duration(q,i)<=22)
     end
 end
 for i,c in ipairs(R.Zones) do assert(R.zone(c[1],4,c[2])==i) end
 assert(R.zone(0,4,0)==nil and R.zone(-15,20,-15)==nil and R.zone(15,3,30)==nil)
+assert(R.zone(-29,4,-17)==1 and R.zone(-30,4,-17)==nil)
 local s=R.newScore()
 assert(R.grade(s,1,1)==100 and R.grade(s,1,1)==125 and R.grade(s,1,1)==150)
 assert(R.grade(s,2,1)==0 and s.streak==0)
@@ -66,4 +68,27 @@ local t=table.clone(s)
 local w=R.winners({[1]=s});assert(#w==0)
 w=R.winners({[1]=s,[2]=t});assert(#w==2 and w[1]==1 and w[2]==2)
 t.attempts=9;w=R.winners({[1]=s,[2]=t});assert(#w==0)
+assert(R.roundSpec(7).speed and R.roundSpec(8).speed and not R.roundSpec(6).speed)
+assert(R.roundSpec(9).multiplier==2 and R.roundSpec(10).multiplier==3 and R.roundSpec(11).tiebreak)
+local perfect=R.newScore()
+for i=1,10 do R.grade(perfect,1,1,i) end
+assert(perfect.points==2350 and perfect.correct==10 and perfect.streak==10)
+local bonus=R.newScore()
+assert(R.grade(bonus,2,2,9)==200 and R.grade(bonus,2,2,10)==375)
+assert(R.grade(bonus,nil,2,10)==0)
+local used={}
+for _,q in ipairs(R.match(categories,rng)) do used[q.id]=true end
+for i=1,3 do
+    local q=R.extraQuestion(categories,used,rng)
+    assert(q and q.tier=="hard" and used[q.id])
+    assert(R.public(q,false).correct==nil)
+end
+local tied=R.resolveTie({1,2,3},{[1]=2,[2]=2,[3]=1},2);assert(#tied==2 and tied[1]==1 and tied[2]==2)
+tied=R.resolveTie(tied,{[1]=1,[2]=3},2);assert(#tied==2)
+tied=R.resolveTie(tied,{[1]=1,[2]=2},2);assert(#tied==1 and tied[1]==2)
+assert(#R.resolveTie({}, {}, 2)==0)
+local q={prompt="Short?",answers={"a","b","c","d"},explanation="Short."}
+assert(R.duration(q,7)==12 and R.duration(q,1)==14)
+assert(R.revealDuration(q)==R.RevealSeconds)
+q.explanation=string.rep("x",500);assert(R.revealDuration(q)==6)
 print("EZ Trivia: 4,760 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")

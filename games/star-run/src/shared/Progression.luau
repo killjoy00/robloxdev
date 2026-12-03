@@ -4,7 +4,7 @@ function P.next(profile,Campaign,Meta)
     if not profile.firstFlightSeen then return {title="First Flight",description="Learn to defend and draft in a real combat run.",progress=0} end
     if (profile.hangar.hull or 0)==0 then
         local price=Meta.price("hull",0)
-        if price and profile.cores>=price then return {title="Upgrade your hull",description="Hull plating: +"..12.." starting hull for "..price.." Cores.",progress=1,tab="upgrades",group="Hull"} end
+        if price and profile.cores>=price then return {title="Upgrade your hull",description= "Hull plating: +12 starting hull for "..price.." Cores.",progress=1,tab="upgrades",group="Hull"} end
     end
     local best=nil
     local function consider(spec,kind,owned)
