@@ -21,6 +21,8 @@ local Bosses=if script then require(script.Parent.Bosses) else require("./Bosses
 Run.Bosses=Bosses
 local Passives=if script then require(script.Parent.Passives) else require("./Passives")
 Run.Passives=Passives
+local Drafts=if script then require(script.Parent.Drafts) else require("./Drafts")
+Run.Drafts=Drafts
 Run.Upgrades = {
     {id="damage", name="Pulse amplifier", description="+6 automatic weapon damage"},
     {id="rate", name="Rapid fire", description="Fire 14% faster"},
@@ -120,7 +122,7 @@ function Run.new(seed,hangar,shipId,pilotId,rival,artifactId,enhancedPacing)
     if hangar.lance_start>0 then weapons.lance=math.max(1,weapons.lance or 0) end
     artifactId=Choices.Artifacts[artifactId] and artifactId or "standard"
     if artifactId=="glass_fleet" then h*=.50; sh*=1.25 elseif artifactId=="drone_armada" then weapons={} end
-    return {artifactId=artifactId,parityProgression=enhancedPacing==true,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
+    return {artifactId=artifactId,parityProgression=enhancedPacing==true,fusionDeclined={},pendingSwap=nil,pendingFusion=nil,curatedOffer=nil,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
         damage=12,hangarDamage=0,interval=.48,fire=.15,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,openerIndex=1,boss=false,
         enemies={},bullets={},friendly={},mines={},offers={},ranks={},slots={spec.signature},abilityRanks={[spec.signature]=1+hangar.signature_rank},cooldowns={[spec.signature]=0},
         consumed={},consumedRanks={},engine=Engines.new(),weaponRanks=weapons,evolutions={},evolutionWeapon=nil,mutation=nil,mutationOffers={},labSeen=false,arsenalProc=0,lastArsenalProc="",weaponTimers={seeker=0,arc=0,lance=0},weaponEvents={},weaponSerial=0,xpRemainder=0,synergyFlags={},linkFlags={},
@@ -450,19 +452,19 @@ local function draft(s,exclude,focus)
     for _,u in ipairs(Run.Upgrades) do
         if s.banished[u.id] or (exclude and exclude[u.id]) or not Passives.available(s,u) then continue end
         if u.fusion then
-            if Build.eligible(s,Catalog,u.id) then table.insert(fusions,u.id)
+            if Build.eligible(s,Catalog,u.id) and not s.fusionDeclined[u.id] then table.insert(fusions,u.id)
             elseif s.abilityRanks[u.id] and s.abilityRanks[u.id]<10 then table.insert(owned,u.id) end
         elseif u.ability then
             local rank=s.abilityRanks[u.id]
             if rank and rank<10 then table.insert(owned,u.id)
-            elseif not rank and not s.consumed[u.id] and #s.slots<4 then table.insert(newActives,u.id) end
+            elseif not rank and not s.consumed[u.id] and (#s.slots<4 or #Drafts.swapTargets(s,u.id,Catalog)>0) then table.insert(newActives,u.id) end
         elseif u.weapon then
             if s.artifactId~="drone_armada" and (s.weaponRanks[u.id] or 0)<10 then table.insert(weapons,u.id) end
         elseif u.id=="repair" or (s.ranks[u.id] or 0)<Passives.cap(s,u) then
             table.insert(systems,u.id)
         end
     end
-    s.offers={}
+    s.offers={}; s.curatedOffer=nil
     local function pick(pool)
         if #pool>0 and #s.offers<count then
             table.insert(s.offers,table.remove(pool,math.floor(rand(s)*#pool)+1))
@@ -490,6 +492,14 @@ local function draft(s,exclude,focus)
     end
     while #s.offers<count and #pool>0 do pick(pool) end
     if #s.offers==0 and exclude then return draft(s,nil,focus) end
+    if s.parityProgression and s.world>=2 then
+        if s.hull<s.maxHull*.4 and #s.offers>0 and not s.banished.repair and not (exclude and exclude.repair) and not table.find(s.offers,"repair") then
+            local defensive=false
+            for _,id in ipairs(s.offers) do if id=="armor" or id=="regen" or id=="hull" or id=="aegis" then defensive=true end end
+            if not defensive then s.offers[1]="repair" end
+        end
+        s.curatedOffer=Drafts.curate(s,s.offers,pool,Build,Catalog,Passives,Engines,function() return rand(s) end)
+    end
     s.phase="draft"
 end
 function Run.reroll(s)
@@ -498,7 +508,7 @@ function Run.reroll(s)
     s.rerolls-=1; draft(s,excluded,meta(s,"reroll_focus")>0); return true
 end
 function Run.banish(s,id)
-    if s.phase~="draft" or s.banishes<=0 or type(id)~="string" or not table.find(s.offers,id) then return false end
+    if s.phase~="draft" or s.banishes<=0 or type(id)~="string" or not table.find(s.offers,id) or (s.parityProgression and id=="repair") then return false end
     s.banishes-=1; s.banished[id]=true
     draft(s,nil,false); return true
 end
@@ -674,30 +684,72 @@ function Run.reward(s)
     if s.phase~="ended" then return nil end
     return {cores=s.cores,maxWorld=s.stageClears,maxPrevented=math.floor(s.prevented),maxSeeker=s.weaponRanks.seeker or 0,maxArc=s.weaponRanks.arc or 0,swarm=s.swarmSeen and 1 or 0,kills=s.kills,beamsCancelled=s.beamsCancelled,rivalResult={seed=s.seed,world=s.deathWorld or s.world,source=s.lastKillingSource,id=s.rival and s.rival.id or nil,outcome=s.rivalOutcome}}
 end
+local function commitFusion(s,id)
+    if s.fusionDeclined[id] or s.banished[id] or not Build.eligible(s,Catalog,id) then return false end
+    local parts=Catalog.Fusions[id].parts
+    local remaining=math.max(s.cooldowns[parts[1]] or 0,s.cooldowns[parts[2]] or 0)
+    local slots={}
+    local replaced=false
+    for _,slot in ipairs(s.slots) do
+        if table.find(parts,slot) then
+            if not replaced then table.insert(slots,id); replaced=true end
+        else table.insert(slots,slot) end
+    end
+    for _,part in ipairs(parts) do
+        s.consumedRanks[part]=s.abilityRanks[part]; s.consumed[part]=true; s.abilityRanks[part]=nil; s.cooldowns[part]=nil; s.firstCasts[part]=nil
+    end
+    s.slots=slots; s.abilityRanks[id]=1; s.cooldowns[id]=math.min(remaining,Catalog.cooldown(id,1))
+    refreshBuild(s)
+    return true
+end
+local function queueFusion(s)
+    if not s.parityProgression or s.world<2 or s.artifactId=="drone_armada" then return false end
+    for _,id in ipairs(Catalog.FusionOrder) do
+        if not s.fusionDeclined[id] and not s.banished[id] and Build.eligible(s,Catalog,id) then
+            s.pendingFusion=id; s.phase="fusionChoice"; return true
+        end
+    end
+    return false
+end
+function Run.resolveFusion(s,value)
+    if s.phase~="fusionChoice" or not s.pendingFusion then return false end
+    local id=s.pendingFusion
+    if value=="keep" then s.fusionDeclined[id]=true
+    elseif value=="fuse" then
+        if not commitFusion(s,id) then return false end
+    else return false end
+    s.pendingFusion=nil; s.phase="combat"
+    if not queueFusion(s) then collect(s) end
+    return true
+end
+function Run.resolveSwap(s,value)
+    if s.phase~="fusionSwap" or not s.pendingSwap then return false end
+    local id=s.pendingSwap
+    if value=="back" then s.pendingSwap=nil; s.phase="draft"; return true end
+    if type(value)~="string" or not table.find(s.offers,id) or s.banished[id] or not table.find(Drafts.swapTargets(s,id,Catalog),value) then return false end
+    local index=table.find(s.slots,value)
+    if not index then return false end
+    -- A server-side validated swap, with no rank/cooldown transfer or fifth slot.
+    table.remove(s.slots,index)
+    s.abilityRanks[value]=nil; s.cooldowns[value]=nil; s.firstCasts[value]=nil
+    s.pendingSwap=nil; s.phase="draft"
+    return Run.choose(s,id)
+end
 function Run.choose(s,id)
     if s.phase~="draft" or type(id)~="string" or s.banished[id] or not table.find(s.offers,id) then return false end
     if Catalog.Fusions[id] and not s.abilityRanks[id] then
-        if not Build.eligible(s,Catalog,id) then return false end
-        local parts=Catalog.Fusions[id].parts
-        local remaining=math.max(s.cooldowns[parts[1]] or 0,s.cooldowns[parts[2]] or 0)
-        local slots={}
-        local replaced=false
-        for _,slot in ipairs(s.slots) do
-            if table.find(parts,slot) then
-                if not replaced then table.insert(slots,id); replaced=true end
-            else table.insert(slots,slot) end
-        end
-        for _,part in ipairs(parts) do
-            s.consumedRanks[part]=s.abilityRanks[part]; s.consumed[part]=true; s.abilityRanks[part]=nil; s.cooldowns[part]=nil
-        end
-        s.slots=slots; s.abilityRanks[id]=1; s.cooldowns[id]=math.min(remaining,Catalog.cooldown(id,1))
+        if not commitFusion(s,id) then return false end
     elseif Catalog.ById[id] then
         local rank=s.abilityRanks[id]
         if rank then
             if rank>=10 then return false end
             s.abilityRanks[id]=math.min(10,rank+3)
         else
-            if #s.slots>=4 or s.consumed[id] or Catalog.Fusions[id] then return false end
+            if s.consumed[id] or Catalog.Fusions[id] then return false end
+            if #s.slots>=4 then
+                if #Drafts.swapTargets(s,id,Catalog)==0 then return false end
+                s.pendingSwap=id; s.phase="fusionSwap"; return true
+            end
             table.insert(s.slots,id); s.abilityRanks[id]=1; s.cooldowns[id]=0
         end
     elseif Build.Weapons[id] then
@@ -717,8 +769,9 @@ function Run.choose(s,id)
         elseif id=="shield" then local n=Passives.capacity(s,id,before,after); s.maxShield+=n; shield(s,n)
         elseif id=="repair" then heal(s,45); shield(s,20) end
     else return false end
-    s.offers={}; s.phase="combat"
+    s.offers={}; s.curatedOffer=nil; s.phase="combat"
     refreshBuild(s)
+    if Catalog.ById[id] and queueFusion(s) then return true end
     if Build.Weapons[id] and (s.weaponRanks[id] or 0)>=5 and not s.evolutions[id] then
         s.evolutionWeapon=id; s.phase="evolution"; return true
     end
@@ -1280,7 +1333,7 @@ function Run.snapshot(s)
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status}) end
     for _,b in ipairs(s.friendly) do table.insert(shots,{id=b.id,kind=b.kind,x=b.x,z=b.z}) end
     for _,m in ipairs(s.mines) do table.insert(mines,{id=m.id,x=m.x,z=m.z,fuse=m.fuse}) end
-    return {phase=s.phase,parityProgression=s.parityProgression,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
+    return {phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,bossPhase=s.bossPhase,bossCue=s.bossCue,bossEmitters=table.clone(s.bossEmitters),enemies=enemies,bullets=bullets,friendly=shots,mines=mines,offers=table.clone(s.offers),
         slots=table.clone(s.slots),abilityRanks=table.clone(s.abilityRanks),cooldowns=table.clone(s.cooldowns),effects=table.clone(s.effects),
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),

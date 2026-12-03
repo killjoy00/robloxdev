@@ -14,6 +14,7 @@ local Rival=Run.Rival
 local Engines=Run.Engines
 local Choices=Run.Choices
 local Passives=Run.Passives
+local Drafts=Run.Drafts
 local Art=require(script.Parent:WaitForChild("Art"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
@@ -685,6 +686,28 @@ draw=function(s)
             desc.Text=r.rival.name.."\n"..spec.name.." / "..(r.phase=="rivalIntro" and spec.counter or "Personal revenge achieved. Finish your run to record the trophy.")
             for i=1,4 do setChoice(i,nil,nil) end
             setPrimary("CONTINUE",function() action("continueRival") end)
+        elseif r.phase=="fusionSwap" then
+            local id=r.pendingSwap; local spec=Catalog.ById[id]
+            title.Text="REPLACE AN ACTIVE?"; title.TextColor3=C.purple
+            desc.Text="Learn "..spec.name.." at rank 1 to pursue a fusion. The removed ability loses its ranks. Partners and completed fusions are protected."
+            for i,slot in ipairs(Drafts.swapTargets(r,id,Catalog)) do
+                choices[i].Position=UDim2.fromScale(.05,.33+(i-1)*.145); choices[i].Size=UDim2.fromScale(.90,.13)
+                setChoice(i,"REPLACE "..Catalog.ById[slot].name.."  /  R"..r.abilityRanks[slot],function() action("resolveSwap",slot) end)
+                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.amber
+            end
+            setPrimary("BACK TO DRAFT",function() action("resolveSwap","back") end)
+        elseif r.phase=="fusionChoice" then
+            local id=r.pendingFusion; local spec=Catalog.Fusions[id]
+            title.Text=string.upper(spec.name); title.TextColor3=C.purple
+            desc.Size=UDim2.fromScale(.9,.24)
+            desc.Text=Catalog.ById[spec.parts[1]].name.." + "..Catalog.ById[spec.parts[2]].name.."\nBoth reached rank 5. Fuse to free one active slot, or keep them separate for this run."
+            choices[1].Position=UDim2.fromScale(.05,.42); choices[1].Size=UDim2.fromScale(.9,.18)
+            choices[2].Position=UDim2.fromScale(.05,.63); choices[2].Size=UDim2.fromScale(.9,.13)
+            setChoice(1,"FORM "..spec.name.."\n"..spec.description,function() action("resolveFusion","fuse") end)
+            setChoice(2,"KEEP BOTH ABILITIES",function() action("resolveFusion","keep") end)
+            choices[1].TextColor3=C.white; choices[2].TextColor3=C.white
+            choices[1]:FindFirstChildOfClass("UIStroke").Color=C.purple
+            setPrimary(nil,nil)
         elseif r.phase=="draft" then
             title.Text="LEVEL "..r.level.." / UPGRADE"
             desc.Text=removeMode and "Select a card to remove permanently from this run." or string.format("Choose one. Combat paused.  •  %d/4 active slots",#r.slots)
@@ -707,10 +730,12 @@ draw=function(s)
                         local name=r.parityProgression and native and native.name or found.name
                         label=id=="repair" and (name.."\n"..detail) or (name.."  /  R"..(r.systemRanks[id] or 0).." → R"..Passives.nextRank(r,found).."\n"..(milestone or detail))
                     end
-                    local hint=Engines.hint(r,id)
-                    if hint then label..="\nENGINE: "..hint end
+                    local _,hint=Drafts.relevance(r,id,Build,Catalog,Passives,Engines)
+                    if not hint then hint=Engines.hint(r,id) end
+                    if #Drafts.swapTargets(r,id,Catalog)>0 then label=found.name.."  /  REPLACE ACTIVE\n"..found.description end
+                    if hint then label..="\n"..(r.curatedOffer==id and "BUILD PICK: " or "")..hint end
                 end
-                setChoice(i,label,found and function() action(removeMode and "banish" or "choose",id) end or nil)
+                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",id) end or nil)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                 elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
                 else

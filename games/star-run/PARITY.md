@@ -9,7 +9,7 @@ Owner direction, 2026-12-03. Track via [issue #14](https://github.com/killjoy00/
 | 1 | Swarm packs, background battle, maintain action | Combat pass |
 | 2 | Six original passive cards | Passive pass |
 | 2 | Upgrade rank-5/10 milestones | Passive pass (systems) |
-| 3 | Curated drafts, explicit active replacement | Open |
+| 3 | Curated drafts, explicit active replacement | Draft pass |
 | 4 | Rival captain tactics, portraits, history | Open |
 | 5 | Damage dealt/taken and results details | Open |
 | 6 | Art, animation and environment polish | Ongoing |
