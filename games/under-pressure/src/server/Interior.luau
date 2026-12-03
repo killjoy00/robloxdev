@@ -145,12 +145,50 @@ function I.build()
   box(model,"Pod handle",x-side*1.65,3.8,z, .35,.45,1.7,colors.dark,metal)
   local lamp=box(model,"PodIndicator",x-side*1.75,8.7,z,.35,.55,.8,C(110,235,185),neon);lamp:SetAttribute("PodIndex",i)
  end
+ -- Additional layered art kit: engine manifolds, brass instruments, benches and hatch numbers.
+ for _,side in ipairs({-1,1}) do
+  local x=side*28
+  local manifold=box(model,"Coolant manifold",x,3,-19,5.6,5.6,4.2,colors.teal,metal,true)
+  box(model,"Manifold cap",x,6.05,-19,6,.55,4.4,colors.trim,metal)
+  for j=1,3 do
+   local xx=x-2+j
+   beam(model,"Copper coolant return",Vector3.new(xx,6,-19),Vector3.new(xx,12,-19),.63,C(198,124,72),metal)
+   beam(model,"Coolant elbow",Vector3.new(xx,12,-19),Vector3.new(xx+side*3,12,-19),.63,C(198,124,72),metal)
+   for yy=7,11,2 do box(model,"Flange",xx,yy,-19,1.1,.24,1.1,colors.steel,metal) end
+  end
+  local bench=box(model,"Crew bench seat",side*20,1.7,10,6,.65,2.5,C(117,159,155),smooth,true)
+  box(model,"Crew bench backing",side*20,3.15,11.05,6,2.5,.45,colors.teal,smooth,true)
+  for xx=-2,2,4 do box(model,"Bench foot",side*20+xx,.75,10,.65,1.5,2,colors.dark,metal,true) end
+ end
+ for i=1,8 do
+  local side=i<=4 and -1 or 1;local z=-13+((i-1)%4)*8.5;local x=side*29.5
+  local sign=box(model,"Bay ID",x,10.6,z,.3,.85,2.6,colors.dark,smooth);sign.CFrame*=CFrame.Angles(0,side*math.pi/2,0)
+  surface(sign,"BayNumber",string.format("%02d",i),"LIFEPOD")
+  for yy=2,8,3 do box(model,"Pod hinge",x+side*.35,yy,z+2.1,.6,.75,.42,colors.steel,metal) end
+ end
+ -- Floor hatches with concentric brass rings, bolts, and nonsolid trim.
+ for _,z in ipairs({-10,6}) do
+  local hatch=part(model,"Service hatch",Vector3.new(.12,4.8,4.8),CFrame.new(0,.12,z)*CFrame.Angles(0,0,math.pi/2),colors.dark,metal,false,Enum.PartType.Cylinder)
+  local lip=part(model,"Hatch brass trim",Vector3.new(.08,4.35,4.35),hatch.CFrame+CFrame.new(0,.09,0).Position,colors.trim,metal,false,Enum.PartType.Cylinder)
+  local inset=part(model,"Hatch inset",Vector3.new(.08,3.94,3.94),hatch.CFrame+Vector3.new(0,.15,0),colors.steel,metal,false,Enum.PartType.Cylinder)
+  for j=0,7 do local a=j*math.pi/4;box(model,"Hatch bolt",math.cos(a)*2.05,.23,z+math.sin(a)*2.05,.24,.13,.24,colors.dark,metal) end
+ end
+ -- Large analog pressure gauge on the bridge.
+ local gaugeCenter=Vector3.new(-10.8,10.6,21.45)
+ ring(model,"Pressure gauge rim",gaugeCenter,2.5,.42,colors.trim,24)
+ local face=part(model,"Pressure gauge dial",Vector3.new(.15,4.8,4.8),CFrame.new(gaugeCenter)*CFrame.Angles(0,math.pi/2,0),C(19,42,53),smooth,false,Enum.PartType.Cylinder)
+ local needle=beam(model,"PressureNeedle",gaugeCenter+Vector3.new(0,0,-.2),gaugeCenter+Vector3.new(0,1.65,-.2),.16,C(247,194,91),neon)
+ needle:SetAttribute("DialCenter",gaugeCenter+Vector3.new(0,0,-.25))
+ for j=0,10 do local a=math.rad(210-j*24);local d=Vector3.new(math.cos(a),math.sin(a),0);beam(model,"Dial marking",gaugeCenter+d*1.8+Vector3.new(0,0,-.19),gaugeCenter+d*2.12+Vector3.new(0,0,-.19),.13,j>7 and C(240,126,73) or C(191,226,216),neon) end
+ box(model,"Gauge caption",gaugeCenter.X,7.25,21.7,4,.7,.25,colors.dark,smooth)
+ local caption=model:FindFirstChild("Gauge caption");caption.CFrame*=CFrame.Angles(0,math.pi,0);surface(caption,"PressureCaption","HULL LOAD","")
  -- Leak emitters are cosmetic, enabled by public depth on clients.
  for _,x in ipairs({-29,29}) do
   local nozzle=box(model,"Leak nozzle",x,15,-11,.5,.5,.5,colors.steel,metal)
   local emitter=Instance.new("ParticleEmitter");emitter.Name="LeakFX";emitter.Enabled=false;emitter.Rate=27;emitter.Lifetime=NumberRange.new(.35,.8);emitter.Speed=NumberRange.new(8,15);emitter.Acceleration=Vector3.new(0,-23,0);emitter.SpreadAngle=Vector2.new(24,20);emitter.EmissionDirection=Enum.NormalId.Bottom;emitter.Color=ColorSequence.new(C(170,233,255));emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,.04)});emitter.Transparency=NumberSequence.new(.2,.85);emitter.Parent=nozzle
  end
  local spawn=Instance.new("SpawnLocation");spawn.Name="CrewSpawn";spawn.Anchored=true;spawn.Size=Vector3.new(16,1,12);spawn.Position=Vector3.new(0,.5,-4);spawn.Transparency=1;spawn.CanCollide=false;spawn.Neutral=true;spawn.Duration=0;spawn.Parent=model
+ model:SetAttribute("ArtReady",true)
  return {model=model,heading=heading,sub=sub}
 end
 function I.refresh(interior,s)

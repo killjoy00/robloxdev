@@ -45,7 +45,18 @@ function F.update(self,s)
   local lamp=self.indicators[i];if lamp then lamp.Color=C(255,170,65) end
   if not self.reduced then task.delay((i-1)*.06,function()if self.diveKey==dive then launch(self,i) end end) end
  end
- if s.last.imploded then self.failureAt=os.clock() end
+ if s.last.imploded then
+  self.failureAt=os.clock()
+  if not self.reduced then
+   local shock=Instance.new("Part");shock.Name="ImplosionPressureWave";shock.Shape=Enum.PartType.Ball;shock.Size=Vector3.new(1,1,1);shock.Position=Vector3.new(0,10,-37);shock.Anchored=true;shock.CanCollide=false;shock.CanQuery=false;shock.CanTouch=false;shock.CastShadow=false;shock.Material=Enum.Material.Neon;shock.Color=C(162,229,226);shock.Transparency=.65;shock.Parent=self.root
+   local tween=TweenService:Create(shock,TweenInfo.new(.9,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(52,52,52),Transparency=1});tween.Completed:Connect(function()shock:Destroy()end);tween:Play()
+   for i=1,12 do
+    local a=i*2.399;local d=Vector3.new(math.cos(a),math.sin(a),math.sin(a*2)*.3)
+    local shard=Instance.new("Part");shard.Name="PressureDebris";shard.Size=Vector3.new(.35,.55,.2);shard.Position=shock.Position;shard.Anchored=true;shard.CanCollide=false;shard.CanQuery=false;shard.CanTouch=false;shard.Color=i%2==0 and C(224,170,85) or C(82,142,156);shard.Material=Enum.Material.Metal;shard.Parent=self.root
+    local burst=TweenService:Create(shard,TweenInfo.new(1.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=shock.Position+d*18,Orientation=Vector3.new(i*37,i*61,i*19),Transparency=1});burst.Completed:Connect(function()shard:Destroy()end);burst:Play()
+   end
+  end
+ end
 end
 function F.frame(self)
  local t=os.clock()

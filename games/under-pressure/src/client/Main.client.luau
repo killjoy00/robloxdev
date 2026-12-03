@@ -33,6 +33,8 @@ local stay=button("STAY",.05,Color3.fromRGB(23,108,138))
 local escape=button("ESCAPE",.51,Color3.fromRGB(199,99,37))
 local Effects=require(script.Parent:WaitForChild("Effects"))
 local fx=Effects.new()
+local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
+local cinematic=Cinematics.new(fx.root)
 local s=nil
 local seq=0
 local selected=nil
@@ -41,6 +43,11 @@ local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.Anc
 reduced.Activated:Connect(function()Effects.setReduced(fx,not fx.reduced);reduced.Text=fx.reduced and "Effects: LOW" or "Effects: ON" end)
 local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.fromScale(.5,.14);banner.Size=UDim2.new(.9,0,0,52);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,224,148);banner.TextStrokeTransparency=.35;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=34;bc.Parent=banner
 local bannerKey=""
+local zone=Instance.new("TextLabel");zone.Name="OceanZone";zone.Position=UDim2.fromOffset(12,12);zone.Size=UDim2.fromOffset(165,32);zone.BackgroundColor3=Color3.fromRGB(12,37,53);zone.BackgroundTransparency=.1;zone.TextColor3=Color3.fromRGB(155,235,220);zone.Font=Enum.Font.GothamBold;zone.TextSize=11;zone.Text="SUNLIT WATERS";zone.Parent=gui;local zc=Instance.new("UICorner");zc.CornerRadius=UDim.new(0,8);zc.Parent=zone
+local view=Instance.new("TextButton");view.Name="CinematicView";view.AnchorPoint=Vector2.new(1,0);view.Position=UDim2.new(1,-12,0,52);view.Size=UDim2.fromOffset(112,32);view.BackgroundColor3=Color3.fromRGB(18,48,64);view.TextColor3=Color3.fromRGB(220,246,247);view.Font=Enum.Font.GothamBold;view.TextSize=12;view.Text="Cabin view";view.Parent=gui;local vc=Instance.new("UICorner");vc.Parent=view
+local cinematicView=false
+view.Activated:Connect(function()cinematicView=not cinematicView;view.Text=cinematicView and "Avatar view" or "Cabin view";local camera=Workspace.CurrentCamera;if camera then camera.CameraType=cinematicView and Enum.CameraType.Scriptable or Enum.CameraType.Custom;if not cinematicView and player.Character then camera.CameraSubject=player.Character:FindFirstChildOfClass("Humanoid") end end end)
+local summary=label("RoundResult",UDim2.fromScale(.05,.72),UDim2.fromScale(.9,.2),19);summary.TextColor3=Color3.fromRGB(255,213,130);summary.Visible=false
 local id=tostring(player.UserId)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
@@ -49,9 +56,13 @@ local function active() local p=me();return s and s.phase=="dive" and p and p.st
 local function update(new)
  s=new
  Effects.update(fx,s)
+ cinematic:update(s)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil end
  local p=me()
+ zone.Text=s.depth>=600 and "CRUSH ZONE" or s.depth>=400 and "MIDNIGHT ZONE" or s.depth>=200 and "TWILIGHT ZONE" or "SUNLIT WATERS"
+ summary.Visible=s.phase=="break" or s.phase=="dive" and p and p.status=="escaped" or false
+ summary.Text=p and p.status=="lost" and "0 POINTS • HULL FAILURE" or "+"..tostring(p and p.earned or 0).." POINTS BANKED"
  local aboard=0
  local ready=#s.players
  local eventKey=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.last and s.last.depth or 0)..":"..tostring(s.last and s.last.imploded or false)
@@ -108,6 +119,9 @@ RunService.RenderStepped:Connect(function()
  Effects.frame(fx)
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
+ local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
+ cinematic:frame(fx.reduced,liveDepth)
+ if cinematicView then local camera=Workspace.CurrentCamera;if camera then local t=fx.reduced and 0 or os.clock();camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(Vector3.new(0,10,18)+Vector3.new(math.sin(t*.45)*.8,math.sin(t*.6)*.16,0),Vector3.new(0,8,-17));camera.FieldOfView=74 end end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"
  bar.Size=UDim2.fromScale(fraction,1)
  bar.BackgroundColor3=remain<1.7 and s.phase=="dive" and Color3.fromRGB(250,117,79) or Color3.fromRGB(255,190,75)
