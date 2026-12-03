@@ -1,0 +1,96 @@
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local RunService=game:GetService("RunService")
+local TweenService=game:GetService("TweenService")
+local Workspace=game:GetService("Workspace")
+local player=Players.LocalPlayer
+local remotes=RS:WaitForChild("UnderPressure")
+local command=remotes:WaitForChild("Command")
+local event=remotes:WaitForChild("State")
+local gui=Instance.new("ScreenGui");gui.Name="UnderPressureHUD";gui.ResetOnSpawn=false;gui.Parent=player:WaitForChild("PlayerGui")
+local panel=Instance.new("Frame");panel.AnchorPoint=Vector2.new(.5,1);panel.Position=UDim2.fromScale(.5,.97);panel.Size=UDim2.new(.9,0,0,250);panel.BackgroundColor3=Color3.fromRGB(8,27,42);panel.BackgroundTransparency=.1;panel.Parent=gui
+local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,16);corner.Parent=panel
+local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(650,250);limit.Parent=panel
+local function label(name,pos,size,textSize)
+ local x=Instance.new("TextLabel");x.Name=name;x.Position=pos;x.Size=size;x.BackgroundTransparency=1;x.TextColor3=Color3.fromRGB(237,248,255);x.Font=Enum.Font.GothamBold;x.TextSize=textSize;x.TextWrapped=true;x.Parent=panel;return x
+end
+local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="UNDER PRESSURE"
+local depth=label("Depth",UDim2.fromScale(0,.13),UDim2.fromScale(1,.17),30)
+local info=label("Info",UDim2.fromScale(0,.31),UDim2.fromScale(1,.15),17)
+local status=label("Status",UDim2.fromScale(0,.46),UDim2.fromScale(1,.16),16)
+local track=Instance.new("Frame");track.Position=UDim2.fromScale(.05,.63);track.Size=UDim2.fromScale(.9,.035);track.BackgroundColor3=Color3.fromRGB(38,68,85);track.BorderSizePixel=0;track.Parent=panel
+local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(0,1);bar.BackgroundColor3=Color3.fromRGB(255,181,69);bar.BorderSizePixel=0;bar.Parent=track
+local function button(text,x,color)
+ local b=Instance.new("TextButton");b.Text=text;b.Position=UDim2.fromScale(x,.72);b.Size=UDim2.fromScale(.44,.22);b.BackgroundColor3=color;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.Parent=panel;local c=Instance.new("UICorner");c.Parent=b;return b
+end
+local stay=button("STAY",.05,Color3.fromRGB(23,108,138))
+local escape=button("ESCAPE",.51,Color3.fromRGB(199,99,37))
+local s=nil
+local seq=0
+local selected=nil
+local key=""
+local id=tostring(player.UserId)
+local function me()
+ if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
+end
+local function active() local p=me();return s and s.phase=="dive" and p and p.status=="aboard" and Workspace:GetServerTimeNow()<s.deadline end
+local function update(new)
+ s=new
+ local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
+ if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil end
+ local p=me()
+ local aboard=0
+ local ready=#s.players
+ for _,other in ipairs(s.players) do if other.status=="aboard" then aboard+=1 end end
+ info.Text="DIVE "..s.round.."/6   |   "..(s.phase=="lobby" and ready or aboard).." crew   |   "..(p and p.total or 0).." pts"
+ if s.phase=="lobby" or s.phase=="finished" then
+  stay.Visible=s.host==id;escape.Visible=s.host==id and s.phase=="lobby"
+  stay.Text=s.phase=="finished" and "REMATCH" or "START"
+  escape.Text="ADD 7 BOTS"
+  if s.phase=="finished" then
+   local best=-1
+   for _,other in ipairs(s.players) do if other.status~="spectator" then best=math.max(best,other.total) end end
+   local winners={}
+   for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
+   status.Text="Winners: "..table.concat(winners,", ")
+  else status.Text="Waiting for at least 3 crew" end
+ elseif s.phase=="break" then stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
+ else
+  stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
+  stay.Text="STAY / "..(s.nextPoints and tostring(s.nextPoints) or "RISK")
+  escape.Text="ESCAPE / "..s.points
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or "Spectating the crew"
+ end
+end
+local function choose(choice)
+ if not active() then return end
+ seq+=1
+ local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
+ selected=choice
+ task.spawn(function()
+  local ok,accepted=pcall(function()return command:InvokeServer("choose",m,r,t,choice,n)end)
+  if key==k and n==seq and (not ok or not accepted) then selected=nil end
+ end)
+end
+stay.Activated:Connect(function()
+ if not s then return end
+ if s.phase=="lobby" or s.phase=="finished" then task.spawn(function()pcall(function()command:InvokeServer("start")end)end) else choose("stay") end
+end)
+escape.Activated:Connect(function()
+ if s and s.phase=="lobby" then task.spawn(function()pcall(function()command:InvokeServer("practice")end)end) else choose("escape") end
+end)
+event.OnClientEvent:Connect(update)
+local initial=command:InvokeServer("state")
+if initial then update(initial) end
+RunService.RenderStepped:Connect(function()
+ if not s then return end
+ local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
+ local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
+ depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or "READY ROOM"
+ bar.Size=UDim2.fromScale(fraction,1)
+ if s.phase=="dive" then
+  stay.BackgroundColor3=selected=="stay" and Color3.fromRGB(52,180,200) or Color3.fromRGB(23,108,138)
+  escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(255,168,65) or Color3.fromRGB(199,99,37)
+  panel.BackgroundColor3=Color3.fromRGB(8+math.floor(s.depth/25),27,42)
+ end
+end)

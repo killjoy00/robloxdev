@@ -27,6 +27,16 @@
       "tests": [
         "tests/rules.luau"
       ]
+    },
+    {
+      "id": "under-pressure",
+      "name": "Under Pressure",
+      "save_namespace": "UnderPressureProfiles_v1",
+      "place_id": null,
+      "auto_publish": false,
+      "tests": [
+        "tests/rules.luau"
+      ]
     }
   ]
 }
