@@ -17,6 +17,7 @@ local Passives=Run.Passives
 local Drafts=Run.Drafts
 local Results=Run.Results
 local Art=require(script.Parent:WaitForChild("Art"))
+local FX=require(script.Parent:WaitForChild("Effects"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
 local C={
@@ -84,6 +85,7 @@ local viewport=new("ViewportFrame",root,{Position=UDim2.fromScale(.045,.211),Siz
     BorderSizePixel=0,Ambient=Color3.fromRGB(116,142,188),LightColor=Color3.fromRGB(235,243,255),LightDirection=Vector3.new(-1,-2,-1)})
 outline(viewport)
 local world=new("WorldModel",viewport,{})
+local shockwaves=FX.new(world)
 local camera=new("Camera",viewport,{})
 viewport.CurrentCamera=camera
 local function updateCamera()
@@ -428,6 +430,7 @@ local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
 local lastDestroyEvent=0
+local lastShieldBreak=0
 local engineCueUntil=0
 local engineCue=""
 local pressureCueUntil=0
@@ -474,7 +477,7 @@ local function reconcile(objects,items,create,removed)
             objects[v.id]=obj
         end
         if obj.hp and v.hp and v.hp<obj.hp then burst(obj.x,obj.z,C.amber,false) end
-        obj.hp=v.hp; obj.incoming=v.incoming
+        obj.hp=v.hp; obj.incoming=v.incoming; obj.protected=v.protected; obj.rivalMine=v.rivalMine; obj.fuse=v.fuse
         obj.targetX=v.x; obj.targetZ=v.z
     end
     for id,obj in pairs(objects) do
@@ -553,7 +556,7 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then lastDestroyEvent=0; engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
         if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
             pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
         end
@@ -638,6 +641,9 @@ draw=function(s)
                 for _,e in ipairs(r.enemies) do if e.kind=="module" then cue.Text="Destroy boss components to weaken its defenses."; break end end
             end
         end
+        if r.shieldBreakId>lastShieldBreak then
+            lastShieldBreak=r.shieldBreakId; FX.emit(shockwaves,0,12,C.cyan,"shield")
+        end
         if r.hitId~=hitId then
             hitId=r.hitId
             hitFade=.30
@@ -700,10 +706,7 @@ draw=function(s)
                 end
             end
             return m
-        end,function(o)
-            local big=Campaign.isBoss(o.kind) or o.kind=="module"
-            burst(o.x,o.z,Campaign.isBoss(o.kind) and C.amber or C.red,big)
-        end)
+        end) -- Only actual destruction events emit explosions, not despawns or escapes.
         reconcile(capturedShips,r.allies,function(v)
             local m=ship(v.kind)
             m:ScaleTo(.77)
@@ -743,7 +746,9 @@ draw=function(s)
         end,function(o) burst(o.x,o.z,C.purple,true) end)
         for _,event in ipairs(r.destroyEvents or {}) do
             if event.id>lastDestroyEvent then
-                wreckBurst(event.x,event.z,event.heavy); lastDestroyEvent=event.id
+                local tint=event.heavy and C.amber or C.red
+                wreckBurst(event.x,event.z,event.heavy); burst(event.x,event.z,tint,event.heavy)
+                FX.emit(shockwaves,event.x,event.z,tint,event.heavy and "boss" or "light"); lastDestroyEvent=event.id
             end
         end
         for _,event in ipairs(r.weaponEvents) do
@@ -925,6 +930,7 @@ draw=function(s)
             else setPrimary("RETRY SAVE",function() action("settle") end) end
         end
     else
+        FX.clear(shockwaves)
         for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
         clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); clearObjects(capturedShips); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         if hangarTab=="fleet" then
@@ -1088,6 +1094,7 @@ RunService.RenderStepped:Connect(function(dt)
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
+    FX.tick(shockwaves,dt)
     local r=latest and latest.run
     local combat=r and r.phase=="combat"
     if combat then
@@ -1126,7 +1133,8 @@ RunService.RenderStepped:Connect(function(dt)
     own:PivotTo(previewing and CFrame.new(0,.3,-19)*CFrame.Angles(0,visualTime*.4,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035))
     local function animateEngines(model,offset)
         for _,p in ipairs(model:GetChildren()) do
-            if p.Name=="EngineFlame" then p.Transparency=.13+math.sin(visualTime*24+offset)*.10 end
+            if p.Name=="EngineFlame" then p.Transparency=.13+math.sin(visualTime*24+offset)*.10
+            elseif p.Name=="EngineTrail" then p.Transparency=.66+.12*math.sin(visualTime*14+offset) end
         end
     end
     animateEngines(own,0)
@@ -1140,6 +1148,11 @@ RunService.RenderStepped:Connect(function(dt)
             glow=part(o.instance,Vector3.new(2.8,.10,2.8),C.cyan,CFrame.new(o.x,.28,o.z),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Transparency=.55
         elseif glow and not o.incoming then glow:Destroy() end
         if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,visualTime*3,0); glow.Transparency=.45+.18*math.sin(visualTime*8) end
+        local field=o.instance:FindFirstChild("ProtectiveField")
+        if o.protected and not field then
+            field=part(o.instance,Vector3.new(.12,5.3,5.3),C.cyan,CFrame.new(o.x,.65,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon);field.Name="ProtectiveField";field.Shape=Enum.PartType.Cylinder;field.Transparency=.83
+        elseif field and not o.protected then field:Destroy();field=nil end
+        if field then field.CFrame=CFrame.new(o.x,.36,o.z)*CFrame.Angles(0,0,math.pi/2);field.Transparency=.82+.07*math.sin(visualTime*10) end
     end
     for id,o in pairs(capturedShips) do
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
@@ -1157,6 +1170,9 @@ RunService.RenderStepped:Connect(function(dt)
         end
     end
     moveShots(bullets,.4); moveShots(friendlyShots,.65)
+    for _,o in pairs(bullets) do
+        if o.rivalMine then o.instance.Transparency=.10+.28*(.5+.5*math.sin(visualTime*(o.fuse and o.fuse<1 and 24 or 10))) end
+    end
     for _,o in pairs(mines) do
         o.instance.Position=Vector3.new(o.targetX,.55+math.sin(visualTime*12)*.13,o.targetZ)
         o.instance.Transparency=.12+.12*math.sin(visualTime*20)

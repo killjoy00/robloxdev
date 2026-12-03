@@ -31,6 +31,35 @@ local enemyWorld={
 }
 local heavy={gunship=true,carrier=true,shieldguard=true,station=true,arc_spire=true,forge_turret=true,slag_bomber=true,gravity_sentinel=true,echo_carrier=true}
 local fast={scout=true,drone=true,interceptor=true,rusher=true,storm_weaver=true,ember_hunter=true,phase_stalker=true,splitling=true}
+-- Each major enemy role has a different silhouette, not just a color swap.
+local enemyForms={
+    scout={width=.62,length=.86,wing=1.25,style="swept"},
+    drone={width=.78,length=.72,wing=1.54,style="claw"},
+    fighter={width=1.03,length=1.18,wing=1.28,style="swept"},
+    interceptor={width=.65,length=1.45,wing=1.42,style="swept"},
+    rusher={width=.56,length=1.60,wing=.72,style="lance"},
+    gunship={width=1.54,length=.93,wing=1.30,style="heavy"},
+    sniper={width=.70,length=1.88,wing=.68,style="lance"},
+    missile_bomber={width=1.42,length=1.36,wing=1.24,style="missile"},
+    carrier={width=1.85,length=1.48,wing=1.35,style="carrier"},
+    shieldguard={width=1.80,length=.89,wing=1.12,style="shield"},
+    minelayer={width=1.24,length=1.06,wing=1.42,style="mine"},
+    station={width=1.75,length=1.35,wing=1.70,style="heavy"},
+    ion_frigate={width=1.03,length=1.62,wing=1.42,style="arc"},
+    corroder={width=1.55,length=1.27,wing=1.05,style="tank"},
+    disruptor={width=.95,length=1.42,wing=1.72,style="claw"},
+    arc_spire={width=.94,length=1.95,wing=1.64,style="arc"},
+    storm_weaver={width=.68,length=1.46,wing=1.82,style="arc"},
+    forge_turret={width=1.85,length=1.04,wing=1.5,style="heavy"},
+    slag_bomber={width=1.45,length=1.35,wing=1.22,style="tank"},
+    ember_hunter={width=.66,length=1.60,wing=1.48,style="swept"},
+    splitter={width=1.18,length=1.31,wing=1.58,style="claw"},
+    splitling={width=.53,length=.74,wing=1.04,style="claw"},
+    phase_stalker={width=.61,length=1.69,wing=1.80,style="claw"},
+    void_lancer={width=.88,length=2.04,wing=.83,style="lance"},
+    gravity_sentinel={width=1.68,length=1.12,wing=1.50,style="shield"},
+    echo_carrier={width=1.79,length=1.71,wing=1.61,style="carrier"},
+}
 function Art.ship(parent,kind,shipId,worldIndex)
     local m=Instance.new("Model")
     m.Name=kind; m.Parent=parent
@@ -42,7 +71,7 @@ function Art.ship(parent,kind,shipId,worldIndex)
     local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color(Campaign.Worlds[stage].color))
     local armor=friendly and Color3.fromRGB(103,130,169) or Color3.fromRGB(73,62,89):Lerp(accent,.14)
     local trim=friendly and white or Color3.fromRGB(177,154,175)
-    local form=player and shapes[spec.id] or {width=heavy[kind] and 1.34 or .95,length=fast[kind] and 1.25 or 1,wing=fast[kind] and 1.42 or .95,pods=heavy[kind] and 4 or 2,style=heavy[kind] and "heavy" or "swept"}
+    local form=player and shapes[spec.id] or enemyForms[kind] or {width=heavy[kind] and 1.34 or .95,length=fast[kind] and 1.25 or 1,wing=fast[kind] and 1.42 or .95,pods=heavy[kind] and 4 or 2,style=heavy[kind] and "heavy" or "swept"}
     local scale=player and 1.19 or (kind=="escort" and .47 or (boss and 2.25 or (kind=="module" and .95 or (heavy[kind] and 1.2 or .82))))
     local facing=friendly and 1 or -1
     local function piece(size,tint,x,y,z,rotation,mat,class,alpha)
@@ -107,7 +136,7 @@ function Art.ship(parent,kind,shipId,worldIndex)
     light(Vector3.new(width*.26,.12,length*.50),0,.76,-length*.20)
     for _,side in ipairs({-1,1}) do
         local offset=width*.62+wing*.37
-        local sweep=form.style=="swept" and .58 or (form.style=="arc" and .39 or .18)
+        local sweep=form.style=="claw" and -.52 or (form.style=="swept" and .58 or (form.style=="arc" and .39 or .18))
         piece(Vector3.new(wing,.27,length*1.38),armor,side*offset,.02,.06,side*sweep,metal,"WedgePart")
         piece(Vector3.new(wing*.74,.17,length*.68),trim,side*offset,.20,.05,side*sweep)
         light(Vector3.new(.11,.12,length*.83),side*offset,.35,.05)
@@ -123,10 +152,23 @@ function Art.ship(parent,kind,shipId,worldIndex)
             light(Vector3.new(.13,.13,length*1.35),side*.36,.43,-length*.55)
         elseif form.style=="arc" then
             light(Vector3.new(.42,.14,.72),side*(offset+.63),.13,-.20)
+        elseif form.style=="shield" then
+            piece(Vector3.new(.35,.57,length*1.80),trim,side*(offset+.45),.20,0,side*.14)
+            light(Vector3.new(.11,.15,length*1.48),side*(offset+.45),.56,0)
+        elseif form.style=="tank" or form.style=="mine" then
+            local tank=piece(Vector3.new(.62,.53,length*1.18),accent,side*offset,.27,.28,0,metal)
+            local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Sphere;mesh.Parent=tank
+            light(Vector3.new(.22,.16,.55),side*offset,.57,.10)
+        elseif form.style=="claw" then
+            piece(Vector3.new(.27,.32,length*1.33),trim,side*(offset+.53),.12,-.42,-side*.25,metal,"WedgePart")
         end
         local engine=light(Vector3.new(.27,.19,1.25),side*width*.52,.05,length*1.22)
         engine.Name="EngineFlame"; engine.Transparency=.12
-        piece(Vector3.new(.49,.22,1.7),accent,side*width*.52,.02,length*1.39,0,neon,nil,.76)
+        local plume=piece(Vector3.new(.36,.15,2.1),accent,side*width*.52,.02,length*1.76,0,neon,nil,.73);plume.Name="EngineTrail"
+        if player then
+            for i=1,3 do piece(Vector3.new(.17,.08,.23),black,side*(width*.36),.35,-length*.44+i*.25,0,metal) end
+            light(Vector3.new(.13,.10,.21),side*(offset+.18),.39,-.37,white)
+        end
     end
     return m
 end
