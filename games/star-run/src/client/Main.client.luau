@@ -15,6 +15,7 @@ local Engines=Run.Engines
 local Choices=Run.Choices
 local Passives=Run.Passives
 local Drafts=Run.Drafts
+local Results=Run.Results
 local Art=require(script.Parent:WaitForChild("Art"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
@@ -218,6 +219,8 @@ local merchantPage=1
 local groupIndex=1
 local upgradePage=1
 local removeMode=false
+local resultPage="overview"
+local resultKey=nil
 local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.175,.06),"FLEET",function()
     hangarTab="fleet"
     if latest then draw(latest) end
@@ -255,6 +258,82 @@ local title=text(overlay,UDim2.fromScale(.05,.035),UDim2.fromScale(.90,.12),"HAN
 title.Font=Enum.Font.GothamBold; title.ZIndex=6
 local desc=text(overlay,UDim2.fromScale(.05,.155),UDim2.fromScale(.90,.15),"Loading profile...",18,C.muted)
 desc.ZIndex=6
+local resultScroll=new("ScrollingFrame",overlay,{Position=UDim2.fromScale(.05,.29),Size=UDim2.fromScale(.90,.43),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,ScrollBarImageColor3=C.muted,ZIndex=7,Visible=false})
+local resultContent=new("Frame",resultScroll,{Size=UDim2.new(1,-9,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,ZIndex=7})
+local resultLayout=new("UIListLayout",resultContent,{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder})
+local function resultRow(label,value,ratio,color)
+    local row=new("Frame",resultContent,{Size=UDim2.new(1,0,0,38),BackgroundColor3=C.panel,BorderSizePixel=0,LayoutOrder=#resultContent:GetChildren(),ZIndex=7})
+    outline(row,C.line)
+    if ratio then
+        local fill=box(row,UDim2.fromScale(0,.90),UDim2.fromScale(math.clamp(ratio,0,1),.10),color)
+        fill.ZIndex=8
+    end
+    local left=text(row,UDim2.fromScale(.035,.05),UDim2.fromScale(.66,.80),label,15,C.white);left.ZIndex=8
+    local right=text(row,UDim2.fromScale(.70,.05),UDim2.fromScale(.265,.80),value,15,color or C.cyan);right.TextXAlignment=Enum.TextXAlignment.Right;right.ZIndex=8
+end
+local function resultNote(label,note,color)
+    local row=new("Frame",resultContent,{Size=UDim2.new(1,0,0,76),BackgroundColor3=C.panel,BorderSizePixel=0,LayoutOrder=#resultContent:GetChildren(),ZIndex=7})
+    outline(row,color or C.line)
+    local heading=text(row,UDim2.fromScale(.035,.04),UDim2.fromScale(.93,.29),label,15,color or C.cyan);heading.ZIndex=8
+    local body=text(row,UDim2.fromScale(.035,.36),UDim2.fromScale(.93,.59),note,15,C.white);body.ZIndex=8
+end
+local function fmt(n) return tostring(math.floor((n or 0)+.5)) end
+local function showResults(r,page)
+    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page
+    if key==resultKey then return end
+    resultKey=key;resultScroll.CanvasPosition=Vector2.zero
+    for _,child in ipairs(resultContent:GetChildren()) do if child~=resultLayout then child:Destroy() end end
+    local stats=r.results or Results.new()
+    if page=="overview" then
+        resultRow("Damage dealt",fmt(stats.totalDealt),nil,C.amber)
+        resultRow("Damage sustained",fmt(stats.totalTaken),nil,C.red)
+        resultRow("Hull damage",fmt(stats.hullLost),nil,C.red)
+        resultRow("Shield damage",fmt(stats.shieldLost),nil,C.cyan)
+        resultRow("Damage prevented",fmt(r.prevented),nil,C.green)
+        resultRow("Beams interrupted",fmt(r.beamsCancelled),nil,C.cyan)
+        resultRow("Abilities used",fmt(stats.abilityUses),nil,C.purple)
+        resultRow("Critical hits",fmt(r.critCount),nil,C.amber)
+        resultRow("Mine damage intercepted",fmt(stats.projectileDamage),nil,C.green)
+        resultRow("Flight time",string.format("%d:%02d",math.floor(r.t/60),math.floor(r.t%60)),nil,C.cyan)
+        local worst=Results.rows(stats.taken)[1]
+        if worst and not r.win then
+            resultNote("BIGGEST DAMAGE SOURCE: "..(Results.TakenNames[worst.id] or worst.id),fmt(worst.value/math.max(stats.totalTaken,.001)*100).."% of damage taken. "..(Results.Tips[worst.id] or Results.Tips.unknown),C.red)
+        end
+    elseif page=="dealt" or page=="taken" then
+        local total=page=="dealt" and stats.totalDealt or stats.totalTaken
+        local color=page=="dealt" and C.amber or C.red
+        local rows=Results.rows(page=="dealt" and stats.dealt or stats.taken)
+        if #rows==0 then resultNote("NO DAMAGE RECORDED","No effective damage in this category.",color) end
+        for _,row in ipairs(rows) do
+            local label=page=="taken" and (Results.TakenNames[row.id] or row.id) or Results.name(row.id,Catalog,Build)
+            resultRow(label,fmt(row.value).." / "..fmt(row.value/math.max(total,.001)*100).."%",row.value/math.max(total,.001),color)
+        end
+        if page=="taken" then
+            resultNote("ENEMY SOURCES","Actual shield and hull loss, grouped by attacking enemy.",C.red)
+            for _,row in ipairs(Results.rows(stats.takenSources)) do
+                resultRow(string.gsub(row.id,"_"," "),fmt(row.value),row.value/math.max(total,.001),C.red)
+            end
+        end
+    else
+        for _,id in ipairs(Build.WeaponOrder) do
+            if r.weaponRanks[id] then resultRow(Build.Weapons[id].name,"R"..r.weaponRanks[id],nil,C.amber) end
+        end
+        for _,id in ipairs(r.slots) do resultRow(Catalog.ById[id].name,"R"..r.abilityRanks[id],nil,C.purple) end
+        for _,spec in ipairs(Build.Synergies) do if r.synergies[spec.id] then resultRow(spec.name,"ACTIVE",nil,C.green) end end
+        for _,spec in ipairs(Build.Links) do if r.links[spec.id] then resultRow(spec.name,"LINK",nil,C.green) end end
+        for _,id in ipairs(Engines.Order) do
+            local tier=r.engineTiers[id] or 0
+            if tier>0 then resultRow(Engines.Specs[id].name,"T"..tier.." / "..fmt(r.engineProcs[id]),nil,C.green) end
+        end
+        for _,id in ipairs(Build.WeaponOrder) do
+            for _,spec in ipairs(Arsenal.Evolutions[id]) do if r.evolutions[id]==spec.id then resultRow(spec.name,"EVOLUTION",nil,C.amber) end end
+        end
+        for id in pairs(r.prototypes) do if Choices.Prototypes[id] then resultRow(Choices.Prototypes[id].name,"PROTOTYPE",nil,C.purple) end end
+        if r.mutation then resultRow(Arsenal.Mutations[r.mutation].name,"MUTATION",nil,C.purple) end
+        if r.artifactId~="standard" then resultRow(Choices.Artifacts[r.artifactId].name,"ARTIFACT",nil,C.green) end
+        for _,row in ipairs(Results.rows(stats.casts)) do resultRow(Results.name(row.id,Catalog,Build),fmt(row.value).." casts",nil,C.cyan) end
+    end
+end
 local choices={}
 local callbacks={}
 for i=1,4 do
@@ -449,6 +528,8 @@ draw=function(s)
     primary.Position=UDim2.fromScale(.05,.815); primary.Size=UDim2.fromScale(.90,.14)
     for _,b in ipairs(groupButtons) do b.Visible=false end
     pilotTrait.Visible=false
+    resultScroll.Visible=false
+    if not r or r.phase~="ended" then resultPage="overview"; resultKey=nil end
     for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.80); b.Size=UDim2.fromScale(.29,.105); setTool(i,nil,nil) end
     setChoice(4,nil,nil)
     if not r or r.phase~="draft" or not oldRun or oldRun.phase~="draft" or oldRun.level~=r.level or oldRun.banishes~=r.banishes then removeMode=false end
@@ -827,19 +908,17 @@ draw=function(s)
         elseif r.phase=="ended" then
             title.Text=r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE"
             title.TextColor3=r.win and C.green or C.cyan
+            desc.Size=UDim2.fromScale(.90,.13)
             desc.Text=r.reason.."  •  "..r.stageClears.."/4 worlds  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
-            local impact={}
-            for _,id in ipairs(Engines.Order) do
-                local count=r.engineProcs[id] or 0
-                if count>0 then table.insert(impact,{id=id,count=count}) end
-            end
-            table.sort(impact,function(a,b) return a.count==b.count and a.id<b.id or a.count>b.count end)
-            for i=1,3 do
-                local row=impact[i]
-                local line=row and (Engines.Specs[row.id].name.." / "..row.count.." activations") or nil
-                if row and row.id=="hijacker" then line..=" / "..r.alliesBlocked.." shots blocked" end
-                setChoice(i,line,nil)
-                choices[i].TextColor3=C.green
+            for i=1,4 do setChoice(i,nil,nil) end
+            resultScroll.Visible=true;showResults(r,resultPage)
+            local tabs={{"overview","SUMMARY"},{"dealt","DEALT"},{"taken","TAKEN"},{"build","BUILD"}}
+            for i,v in ipairs(tabs) do
+                local key,label=v[1],v[2]
+                choices[i].Position=UDim2.fromScale(.05+(i-1)*.23,.735);choices[i].Size=UDim2.fromScale(.215,.07)
+                setChoice(i,label,function() resultPage=key; draw(latest) end)
+                choices[i].TextColor3=resultPage==key and C.cyan or C.muted
+                choices[i]:FindFirstChildOfClass("UIStroke").Color=resultPage==key and C.cyan or C.line
             end
             if s.busy then setPrimary("SAVING...",nil)
             elseif s.settled then setPrimary("RETURN TO HANGAR",function() action("hangar") end)
