@@ -85,6 +85,7 @@ function S:update(s)
  local ranks=sorted(s);local out=s.soloOutcome;local final=s.phase=="finished"
  local msg=""
  if s.phase=="dive" and #aboard==1 then msg=aboard[1].name.." • LAST ABOARD • "..s.points.." pts to bank"
+ elseif s.phase=="dive" and #aboard>=2 and #aboard<=4 then local names={};for _,q in ipairs(aboard)do table.insert(names,q.name)end;msg=(#aboard==2 and "HEAD TO HEAD" or "FINAL "..#aboard).." • "..table.concat(names," / ").." • "..s.points.." pts"
  elseif out and (s.phase=="break" or final) then msg=(nameBy[out.id] or "Diver")..(out.escaped and " survived! +"..out.points.." pts" or " went down with the sub!")
  elseif s.phase=="lobby" and s.autoStartAt then msg="Public crew assembled — starting shortly"
  elseif ranks[1] then msg=ranks[1].name.." leads • "..ranks[1].total.." pts" end

@@ -24,3 +24,6 @@ Twelve species, twelve suits, eight headgear choices and four pod designs are av
 
 ## Emotes and victory collection
 Eight separate expressive emotes and six victory animations. Players earn the latter from server-owned match history, including practice, and can preview locked effects in the locker. The server validates selected victory effects and stores the selection with the rest of the cosmetic profile. A winner's chosen animation appears in the results viewport. Reduced motion freezes the celebration. Nothing changes score, hidden risk or timing.
+
+## Pressure and tension pass
+Depth-driven branching window cracks, buckling ribs, rattling pipes and four water jets; damage resets between dives. Final four/three/head-to-head get larger seats, tighter camera and individual warm spotlights. A playful pitched score, bubbles, creaks, escape and implosion motifs intensify with depth and survivor count. These cues depend solely on visible public state. Roblox audio uses a bundled sound sample until uploaded authored assets can be verified in the live client.

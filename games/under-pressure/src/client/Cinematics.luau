@@ -134,8 +134,8 @@ function F.update(self,s)
  end
  end
  self.root:SetAttribute("RenderedCrewCount",#seats)
- if self.spotlight then self.spotlight:Destroy();self.spotlight=nil end
- if #seats==1 and s.phase=="dive" then local rig=self.crew[seats[1].player.id];if rig then local light=Instance.new("PointLight");light.Name="LastAboardSpotlight";light.Color=C(255,222,152);light.Brightness=2.1;light.Range=21;light.Parent=rig.model.PrimaryPart;self.spotlight=light end end
+ local few=s.phase=="dive" and #seats>=1 and #seats<=4
+ for _,seat in ipairs(seats) do local rig=self.crew[seat.player.id];local light=rig.model.PrimaryPart:FindFirstChild("FinalSurvivorSpotlight");if few then if not light then light=Instance.new("PointLight");light.Name="FinalSurvivorSpotlight";light.Color=C(255,222,152);light.Parent=rig.model.PrimaryPart end;light.Brightness=#seats==1 and 2.1 or 1.25;light.Range=#seats==1 and 21 or 14 elseif light then light:Destroy()end end
 end
 function F.frame(self,reduced,depth)
  local t=os.clock()

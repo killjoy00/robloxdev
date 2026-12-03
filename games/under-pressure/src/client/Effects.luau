@@ -4,6 +4,7 @@ local TweenService=game:GetService("TweenService")
 local RunService=game:GetService("RunService")
 local Workspace=game:GetService("Workspace")
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
+local HullDamage=require(script.Parent:WaitForChild("HullDamage"))
 local F={}
 local C=Color3.fromRGB
 function F.new()
@@ -17,7 +18,7 @@ function F.new()
   elseif d.Name=="PodIndicator" and d:IsA("BasePart") then table.insert(self.indicators,d) end
  end
  table.sort(self.indicators,function(a,b)return a:GetAttribute("PodIndex")<b:GetAttribute("PodIndex")end)
- self.grade=Lighting:WaitForChild("UnderPressureGrade")
+ self.grade=Lighting:WaitForChild("UnderPressureGrade");self.damage=HullDamage.new(root)
  return self
 end
 local function launch(self,index,q,count)
@@ -66,11 +67,12 @@ function F.update(self,s)
   end
  end
 end
-function F.frame(self)
+function F.frame(self,depth,active)
+ HullDamage.frame(self.damage,depth or 100,self.reduced,active)
  local t=os.clock()
- local stress=self.stress
+ local stress=active and math.clamp(((depth or 100)-100)/600,0,1) or self.stress
  local failure=math.clamp(1-(t-self.failureAt)/1.5,0,1)
- local pulse=self.reduced and .65 or .65+.35*math.sin(t*4)
+ local pulse=self.reduced and .65 or .65+.35*math.sin(t*(4+stress*2))
  local alarm=math.max(stress>.4 and (stress-.35)*pulse or 0,failure*.8)
  for _,b in ipairs(self.beacons) do b.Transparency=1-math.clamp(alarm*1.5,0,.94);local l=b:FindFirstChildOfClass("PointLight");if l then l.Brightness=alarm*3 end end
  self.grade.TintColor=C(240,251,240):Lerp(C(255,191,173),math.max(stress*.30,failure*.35))

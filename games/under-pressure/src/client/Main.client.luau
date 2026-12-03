@@ -31,6 +31,7 @@ local function button(text,x,color)
 end
 local escape=button("ESCAPE",.05,Color3.fromRGB(97,189,151))
 local stay=button("STAY",.51,Color3.fromRGB(227,132,139))
+local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Effects=require(script.Parent:WaitForChild("Effects"))
 local fx=Effects.new()
 local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
@@ -42,9 +43,10 @@ local confirmed=false
 local key=""
 local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.AnchorPoint=Vector2.new(1,0);reduced.Position=UDim2.new(1,-12,0,12);reduced.Size=UDim2.fromOffset(76,32);reduced.BackgroundColor3=Color3.fromRGB(18,48,64);reduced.TextColor3=Color3.fromRGB(220,246,247);reduced.Text="FX on";reduced.Font=Enum.Font.GothamBold;reduced.TextSize=13;reduced.Parent=gui;local rc=Instance.new("UICorner");rc.Parent=reduced
 reduced.Activated:Connect(function()Effects.setReduced(fx,not fx.reduced);reduced.Text=fx.reduced and "FX low" or "FX on" end)
-local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.new(.5,0,0,148);banner.Size=UDim2.new(.88,0,0,37);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,224,148);banner.TextStrokeTransparency=.35;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=26;bc.Parent=banner
+local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.new(.5,0,0,176);banner.Size=UDim2.new(.88,0,0,37);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,224,148);banner.TextStrokeTransparency=.35;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=26;bc.Parent=banner
 local bannerKey=""
 local zone=Instance.new("TextLabel");zone.Name="OceanZone";zone.Position=UDim2.fromOffset(12,12);zone.Size=UDim2.fromOffset(126,32);zone.BackgroundColor3=Color3.fromRGB(12,37,53);zone.BackgroundTransparency=.1;zone.TextColor3=Color3.fromRGB(155,235,220);zone.Font=Enum.Font.GothamBold;zone.TextSize=11;zone.Text="SUNLIT WATERS";zone.Parent=gui;local zc=Instance.new("UICorner");zc.CornerRadius=UDim.new(0,8);zc.Parent=zone
+local hullReadout=Instance.new("TextLabel");hullReadout.Name="HullCondition";hullReadout.AnchorPoint=Vector2.new(.5,0);hullReadout.Position=UDim2.new(.5,0,0,148);hullReadout.Size=UDim2.fromOffset(190,24);hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100);hullReadout.BackgroundTransparency=.1;hullReadout.TextColor3=Color3.fromRGB(240,243,219);hullReadout.Font=Enum.Font.GothamBold;hullReadout.TextSize=12;hullReadout.Parent=gui;local hc=Instance.new("UICorner");hc.CornerRadius=UDim.new(0,8);hc.Parent=hullReadout
 local summary=label("RoundResult",UDim2.fromScale(.05,.72),UDim2.fromScale(.9,.2),19);summary.TextColor3=Color3.fromRGB(91,136,106);summary.Visible=false
 local id=tostring(player.UserId)
 local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,command,id)
@@ -91,7 +93,7 @@ local function update(new)
   else status.Text=s.autoStartAt and "Crew ready • starting shortly" or "Choose your animal • at least 3 crew" end
  elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
  else
-  title.Text=s.solo and "last aboard." or "deep trouble."
+  title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
   stay.Text="STAY  ▼  "..(s.nextPoints and tostring(s.nextPoints) or "RISK")
   escape.Text="ESCAPE  ▲  "..s.points.." pts"
@@ -120,10 +122,11 @@ local initial=command:InvokeServer("state")
 if initial then update(initial) end
 RunService.RenderStepped:Connect(function()
  if not s then return end
- Effects.frame(fx)
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
- local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
+ local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
+ Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
+ local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=s.phase=="dive" or s.phase=="break"
  cinematic:frame(fx.reduced,liveDepth);Audio.frame(audio,s,remain);social:frame(fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
@@ -131,11 +134,13 @@ RunService.RenderStepped:Connect(function()
   local distance=math.max(52,37/(math.tan(math.rad(34))*aspect)+12)
   local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
   local solo=s.phase=="dive" and #cinematic.seats==1
+  local few=s.phase=="dive" and #cinematic.seats>=2 and #cinematic.seats<=4
+  if few then aim=Vector3.new(0,4.3,9);local span=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*2)end;distance=math.max(18,(span+2)/(math.tan(math.rad(34))*aspect)+3)end
   local focusSeat=solo and cinematic.seats[1] or nil
   if not focusSeat and social.watching and social.focus then for _,seat in ipairs(cinematic.seats) do if seat.player.id==social.focus then focusSeat=seat;break end end end
   if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
-  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or Vector3.new(0,14.5,-8+distance)
+  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,-8+distance)
   camera.CFrame=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);camera.Focus=CFrame.new(aim)
  end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or s.phase=="finished" and "Six dives complete" or s.autoStartAt and string.format("Starting in %ds",math.max(0,math.ceil(s.autoStartAt-Workspace:GetServerTimeNow()))) or "Ready room"
@@ -147,7 +152,7 @@ RunService.RenderStepped:Connect(function()
   escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
   panel.BackgroundColor3=Color3.fromRGB(244,244,226):Lerp(Color3.fromRGB(250,225,205),math.clamp((s.depth-300)/400,0,1))
   panelStroke.Color=s.depth>=500 and Color3.fromRGB(223,146,116) or Color3.fromRGB(102,165,164)
-  if active() then status.Text=selected and ((confirmed and "Locked in: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (#cinematic.seats==1 and "You are last aboard. Your call." or "Stay or bank your points?") end
+  if active() then status.Text=selected and ((confirmed and "Locked in: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (#cinematic.seats==1 and "You are last aboard. Your call." or #cinematic.seats<=4 and ("Final "..#cinematic.seats.." — who dares?") or "Stay or bank your points?") end
  else panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
 end)

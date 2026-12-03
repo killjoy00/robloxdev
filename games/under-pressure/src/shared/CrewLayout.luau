@@ -23,6 +23,7 @@ function L.seats(roster)
  local n=#roster
  if n==0 then return {} end
  if n==1 then return {{player=roster[1],row=0,col=0,x=0,y=1,z=9,scale=2.35}} end
+ if n<=4 then local a={};local spacing=n==4 and 10 or n==3 and 12 or 14;for i,q in ipairs(roster)do table.insert(a,{player=q,row=0,col=i-1,x=(i-(n+1)/2)*spacing,y=1,z=9,scale=n==4 and 1.85 or n==3 and 2.05 or 2.2})end;return a end
  local cols=n<=4 and n or n<=12 and 4 or n<=32 and 8 or n<=60 and 10 or 12
  local rows=math.ceil(n/cols)
  local width=math.min(9,53/cols)
@@ -37,4 +38,5 @@ function L.seats(roster)
  end
  return result
 end
+function L.hullStage(d)return d>=650 and 4 or d>=500 and 3 or d>=350 and 2 or d>=200 and 1 or 0 end
 return L
