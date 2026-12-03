@@ -1,0 +1,49 @@
+{
+  "source_commit": "879700b3838e40856942c0c8a7a37a3abce774a2",
+  "import_run": 47122496231,
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "assets": {
+    "cruise": {
+      "id": "121926320299415",
+      "initial_moderation": "Reviewing"
+    },
+    "boss": {
+      "id": "94355694648346",
+      "initial_moderation": "Reviewing"
+    },
+    "pulse": {
+      "id": "124395617719279",
+      "initial_moderation": "Reviewing"
+    },
+    "seeker": {
+      "id": "84252359380858",
+      "initial_moderation": "Reviewing"
+    },
+    "explosion": {
+      "id": "98145849232665",
+      "initial_moderation": "Reviewing"
+    },
+    "shield": {
+      "id": "91884384571938",
+      "initial_moderation": "Reviewing"
+    },
+    "nova": {
+      "id": "106534950620934",
+      "initial_moderation": "Reviewing"
+    },
+    "impact": {
+      "id": "98056326004272",
+      "initial_moderation": "Reviewing"
+    },
+    "warning": {
+      "id": "122102031923269",
+      "initial_moderation": "Reviewing"
+    },
+    "card": {
+      "id": "78710396547936",
+      "initial_moderation": "Reviewing"
+    }
+  },
+  "permission_grant": "HTTP 403 Scope not authorized"
+}

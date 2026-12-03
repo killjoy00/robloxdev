@@ -14,6 +14,8 @@ local Rival=Run.Rival
 local Engines=Run.Engines
 local Choices=Run.Choices
 local Art=require(script.Parent:WaitForChild("Art"))
+local Audio=require(script.Parent:WaitForChild("Audio"))
+local audio=Audio.new()
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
     white=Color3.fromRGB(232,244,255),muted=Color3.fromRGB(146,174,205),cyan=Color3.fromRGB(79,229,255),
@@ -56,7 +58,15 @@ local header=text(root,UDim2.fromScale(.045,.015),UDim2.fromScale(.69,.065),"STA
 header.Font=Enum.Font.GothamBold
 local core=text(root,UDim2.fromScale(.73,.015),UDim2.fromScale(.23,.065),"CORES --",19,C.amber)
 core.TextXAlignment=Enum.TextXAlignment.Right
-local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.91,.047),"CONNECTING TO HANGAR",16,C.muted)
+local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.60,.047),"CONNECTING TO HANGAR",16,C.muted)
+local musicButton,fxButton
+musicButton=button(root,UDim2.fromScale(.65,.084),UDim2.fromScale(.15,.04),"MUSIC: MED",function()
+    Audio.cycle(audio,"music"); musicButton.Text="MUSIC: "..Audio.label(audio,"music")
+end,C.purple)
+fxButton=button(root,UDim2.fromScale(.81,.084),UDim2.fromScale(.145,.04),"SFX: HIGH",function()
+    Audio.cycle(audio,"effects"); fxButton.Text="SFX: "..Audio.label(audio,"effects")
+end,C.cyan)
+for _,b in ipairs({musicButton,fxButton}) do local size=b:FindFirstChildOfClass("UITextSizeConstraint"); size.MinTextSize=7; size.MaxTextSize=12 end
 local function meter(y,color)
     local track=box(root,UDim2.fromScale(.045,y),UDim2.fromScale(.91,.025),C.line)
     local fill=box(track,UDim2.fromScale(0,0),UDim2.fromScale(1,1),color)
@@ -862,7 +872,10 @@ draw=function(s)
 end
 for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("CONNECTING...",nil)
-remote.OnClientEvent:Connect(draw)
+remote.OnClientEvent:Connect(function(s)
+    Audio.observe(audio,s.run)
+    draw(s)
+end)
 task.spawn(function()
     while not latest do action("ready"); task.wait(1) end
 end)
@@ -876,6 +889,7 @@ end)
 RunService.RenderStepped:Connect(function(dt)
     dt=math.min(dt,.05)
     visualTime+=dt
+    Audio.tick(audio,dt)
     local r=latest and latest.run
     local combat=r and r.phase=="combat"
     if combat then
