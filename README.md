@@ -7,12 +7,18 @@ One repository for multiple independently developed Roblox experiences. Each gam
 | Game | Project | Experience |
 |---|---|---|
 | Star/Run | [games/star-run](games/star-run) | [Private playtest](https://www.roblox.com/games/94083437446941) |
+| Orb Rush | [games/orb-rush](games/orb-rush) | Build-only; separate experience not yet registered |
 
 ## Layout
 
 ```
 games/
   star-run/
+    default.project.json
+    src/{client,server,shared}/
+    tests/
+    README.md
+  orb-rush/
     default.project.json
     src/{client,server,shared}/
     tests/

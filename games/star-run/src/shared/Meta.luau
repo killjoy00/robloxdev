@@ -55,7 +55,7 @@ Meta.Pilots={
     rookie={id="rookie",name="Vale · Flight leader",cost=0,description="No special bonus.",trait="BALANCED"},
     ace={id="ace",name="Vega · Ace",cost=25,description="+25% Pulse damage and better aim. 3 quick kills fire a bonus volley.",trait="AIM",stat="totalKills",target=1000,unlock="Destroy 1,000 enemies in total"},
     engineer={id="engineer",name="Patch · Engineer",cost=35,description="+20 shield and faster shield recharge. Drops a turret when your shield breaks or between waves.",trait="SHIELDS",stat="finishedRuns",target=5,unlock="Finish five runs"},
-    hunter={id="hunter",name="Orion · Hunter",cost=45,description="+30% Seeker damage and faster lock-on. Marks a target for all your guns.",trait="MISSILES",stat="maxWorld",target=2,unlock="Defeat the Storm Carrier (Roblox campaign unlock)"},
+    hunter={id="hunter",name="Orion · Hunter",cost=45,description="+30% Seeker damage and faster lock-on. Marks a target for all your guns.",trait="MISSILES",stat="maxWorld",target=2,unlock="Defeat a rival captain (prior World 2 unlocks retained)"},
     scavenger={id="scavenger",name="Scrap · Salvager",cost=60,description="+25% XP and +15% Cores. Every 12 kills sends out a damaging shockwave.",trait="LOOT",stat="clearedRuns",target=3,unlock="Clear at least one world in three completed runs"},
     tactician={id="tactician",name="Nyx · Tactician",cost=75,description="Abilities recharge 15% faster. One extra reroll. Once per world, an ability used just before a hit fires back.",trait="ABILITIES",stat="maxBeamsCancelled",target=5,unlock="Interrupt five beams in one run"},
     daredevil={id="daredevil",name="Kade · Daredevil",cost=90,buy_only=true,description="Below half hull: +25% gun damage and abilities recharge 20% faster.",trait="RISK",purchase=true,unlock="Purchase for 90 Cores"},
@@ -87,6 +87,7 @@ function Meta.pilotOwned(profile,id)
     if not spec then return false end
     if id=="rookie" then return true end
     if spec.purchase then return profile.purchasedPilots and profile.purchasedPilots[id]==true end
+    if id=="hunter" and profile.stats and (profile.stats.rivalsDefeated or 0)>0 then return true end
     return (profile.stats and profile.stats[spec.stat] or 0)>=spec.target
 end
 return Meta
