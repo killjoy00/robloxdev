@@ -5,7 +5,14 @@ R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab"
 R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
 R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones"}
 R.pods={"classic","bubble","rocket","teacup"}
-R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!"}
+R.emotes={"wave","dance","salute","facepalm","heart","cry","flex","yawn"}
+R.victories={"confetti","bubble","salute","glow","spotlight","carnival"}
+R.victoryNames={confetti="Confetti Splash",bubble="Bubble Burst",salute="Captain's Salute",glow="Abyssal Glow",spotlight="Last Aboard",carnival="Coral Carnival"}
+R.victoryRequirements={confetti="Available from the start",bubble="Complete one expedition",salute="Finish first or tied first",glow="Escape at 600m or deeper",spotlight="Escape as the final diver",carnival="Complete ten expeditions"}
+function R.earnedVictories(stats)
+ local u={confetti=true};if (stats.matches or 0)>=1 then u.bubble=true end;if (stats.wins or 0)>=1 then u.salute=true end;if (stats.deepest or 0)>=600 then u.glow=true end;if (stats.solos or 0)>=1 then u.spotlight=true end;if (stats.matches or 0)>=10 then u.carnival=true end;return u
+end
+R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!",wave="Wave",dance="Dance",salute="Salute",facepalm="Facepalm",heart="Heart",cry="Cry",flex="Flex",yawn="Yawn"}
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
 local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.rank=nil;p.previousRank=nil;p.dives={} end
 local function ranks(s)
@@ -13,10 +20,11 @@ local function ranks(s)
  table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
  local rank=0;local total=nil;for i,p in ipairs(a) do if p.total~=total then rank=i;total=p.total end;p.rank=rank end
 end
-function R.identity(s,id,animal,suit,accessory,pod)
+function R.identity(s,id,animal,suit,accessory,pod,victory)
  local p=s.players[id];if not p or (s.phase~="lobby" and s.phase~="finished") or not table.find(R.animals,animal) or not table.find(R.suits,suit) then return false end
  if accessory~=nil and not table.find(R.accessories,accessory) or pod~=nil and not table.find(R.pods,pod) then return false end
- p.animal=animal;p.suit=suit;p.accessory=accessory or "none";p.pod=pod or "classic";s.revision+=1;return true
+ if victory~=nil and not table.find(R.victories,victory) then return false end
+ p.animal=animal;p.suit=suit;p.accessory=accessory or "none";p.pod=pod or "classic";p.victory=victory or p.victory or "confetti";s.revision+=1;return true
 end
 function R.react(s,id,code,now)
  if not s.players[id] or type(code)~="string" or not R.reactions[code] or now-(s.lastReaction[id] or -math.huge)<1.6 then return false end
@@ -32,7 +40,7 @@ function R.add(s,id,name,bot)
  local count=0
  for _ in pairs(s.players) do count+=1 end
  if count>=s.capacity then return false end
- local p={id=id,name=name,bot=bot==true,connected=true};reset(p);if s.phase~="lobby" and s.phase~="finished" then p.status="spectator" end;s.players[id]=p
+ local p={id=id,name=name,bot=bot==true,connected=true};reset(p);if s.phase~="lobby" then p.status="spectator" end;s.players[id]=p
  if not s.host and not bot then s.host=id end
  s.revision+=1
  return true
@@ -65,7 +73,7 @@ local function begin(s,now)
   if s.random()<h then s.failure=i; break end
  end
  for _,p in pairs(s.players) do
-  if p.status~="spectator" then p.status="aboard";p.earned=0;p.previousRank=p.rank end
+  if p.status~="spectator" then p.status=p.connected==false and not p.bot and "away" or "aboard";p.earned=0;p.previousRank=p.rank end
  end
  open(s,now)
 end
@@ -82,7 +90,7 @@ function R.start(s,id,now)
 end
 function R.choose(s,id,match,round,turn,choice,seq,now)
  local p=s.players[id]
- if not p or p.status~="aboard" or s.phase~="dive" or now>=s.deadline or match~=s.match or round~=s.round or turn~=s.turn then return false end
+ if not p or p.connected==false or p.status~="aboard" or s.phase~="dive" or now>=s.deadline or match~=s.match or round~=s.round or turn~=s.turn then return false end
  if (choice~="stay" and choice~="escape") or type(seq)~="number" or seq~=math.floor(seq) or seq<1 or seq>1e9 then return false end
  local prev=s.choices[id]
  if prev and seq<=prev.seq then return seq==prev.seq and choice==prev.choice end

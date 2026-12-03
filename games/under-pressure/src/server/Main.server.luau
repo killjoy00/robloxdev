@@ -12,7 +12,7 @@ local HttpService=game:GetService("HttpService")
 local serverSession=HttpService:GenerateGUID(false)
 local profiles={};local profileLoaded={};local identityChanged={};local recorded={};local saveStatus={}
 local function personalSnapshot(id)
- local snap=Rules.snapshot(s,id);local data=profiles[id];if data then snap.logbook=Profiles.summary(data);snap.logbookSaved=saveStatus[id]==true end;return snap
+ local snap=Rules.snapshot(s,id);local data=profiles[id];if data then snap.logbook=Profiles.summary(data);snap.logbookSaved=saveStatus[id]==true end;snap.unlockedVictories=Profiles.unlocked(data);return snap
 end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
@@ -29,9 +29,9 @@ local function add(p)
  publish()
  if not profileLoaded[id] then profileLoaded[id]=true;task.spawn(function()
   local data,ok=Profiles.load(id)
-  if not profiles[id] then profiles[id]=data;saveStatus[id]=ok end
+  profiles[id]=Profiles.combine(profiles[id],data);saveStatus[id]=ok
   local q=s.players[id];local look=data.identity
-  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit,look.accessory,look.pod) then publish()
+  if q and look and not identityChanged[id] and (s.phase=="lobby" or s.phase=="finished") and Rules.identity(s,id,look.animal,look.suit,look.accessory,look.pod,Profiles.unlocked(profiles[id])[look.victory] and look.victory or "confetti") then publish()
   elseif p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end
  end)end
 end
@@ -64,10 +64,10 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
   if Rules.start(s,id,t) then publish();return true end
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then publish();return true end
- elseif action=="identity" then if Rules.identity(s,id,a,b,c,d) then
-  identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod};local stamp=DateTime.now().UnixTimestampMillis
+ elseif action=="identity" then if not Profiles.unlocked(profiles[id])[e or "confetti"] then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
+  identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory};local stamp=DateTime.now().UnixTimestampMillis
   profiles[id]=Profiles.apply(profiles[id] or {records={}},nil,look,stamp);publish()
-  task.spawn(function()local saved,ok=Profiles.save(id,nil,look,stamp);if ok then profiles[id]=saved end;saveStatus[id]=ok;if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end end)
+  task.spawn(function()local saved,ok=Profiles.save(id,nil,look,stamp);if ok then profiles[id]=Profiles.combine(profiles[id],saved) end;saveStatus[id]=ok;if p.Parent==Players then stateEvent:FireClient(p,personalSnapshot(id))end end)
   return true end end
  return false
 end
@@ -85,9 +85,9 @@ while true do
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
    for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
-    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots}
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,at=DateTime.now().UnixTimestampMillis}
     profiles[id]=Profiles.apply(profiles[id] or {records={}},record,nil,0)
-    task.spawn(function()local saved,ok=Profiles.save(id,record,nil,0);if ok then profiles[id]=saved end;saveStatus[id]=ok;local player=Players:GetPlayerByUserId(tonumber(id));if player then stateEvent:FireClient(player,personalSnapshot(id))end end)
+    task.spawn(function()local saved,ok=Profiles.save(id,record,nil,0);if ok then profiles[id]=Profiles.combine(profiles[id],saved) end;saveStatus[id]=ok;local player=Players:GetPlayerByUserId(tonumber(id));if player then stateEvent:FireClient(player,personalSnapshot(id))end end)
    end end
   end
   publish()

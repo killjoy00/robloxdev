@@ -21,3 +21,6 @@ Each resolved dive is recorded in the match's personal scorecard. The Rescue dra
 
 ## Cosmetic locker
 Twelve species, twelve suits, eight headgear choices and four pod designs are available immediately. The locker previews the actual selected character and pod, and the server validates all four selections. Saved profiles retain the complete look, including old profiles with default gear and pod. Escape cinematics instantiate each resolved diver's selected pod and suit; cosmetics never influence gameplay.
+
+## Emotes and victory collection
+Eight separate expressive emotes and six victory animations. Players earn the latter from server-owned match history, including practice, and can preview locked effects in the locker. The server validates selected victory effects and stores the selection with the rest of the cosmetic profile. A winner's chosen animation appears in the results viewport. Reduced motion freezes the celebration. Nothing changes score, hidden risk or timing.

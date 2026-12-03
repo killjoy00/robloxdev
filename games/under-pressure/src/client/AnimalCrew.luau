@@ -49,12 +49,12 @@ end
 function A.create(root,id,name,kind,colorIndex,own,accessory)
  local m=Instance.new("Model");m.Name="Animal_"..id;m:SetAttribute("PlayerId",id);m:SetAttribute("Species",kind);m.Parent=root
  local f=fur[kind];local suit=suits[colorIndex]
- local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
+ local paws={};local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
  if kind=="turtle" then ball(m,"Shell",0,1.05,-.42,2.15,1.83,1.13,C(97,139,111));for _,sgn in ipairs({-1,1}) do ball(m,"Shell rim",sgn*.79,1.04,-.29,.45,1.45,.72,C(151,187,132))end end
  ball(m,"Vest",0,1.05,0,1.58,1.55,1.06,suit)
  part(m,"Vest pocket",Vector3.new(0,1.13,.54),Vector3.new(.61,.42,.09),cream)
  for _,sign in ipairs({-1,1}) do
-  ball(m,"Paw",sign*.86,.95,.16,.45,.78,.47,f,CFrame.Angles(0,0,sign*.18))
+  local paw=ball(m,"Paw",sign*.86,.95,.16,.45,.78,.47,f,CFrame.Angles(0,0,sign*.18));table.insert(paws,{part=paw,sign=sign,offset=anchor.CFrame:ToObjectSpace(paw.CFrame)})
   if kind~="octopus" then ball(m,"Boot",sign*.49,.30,.22,.66,.45,.8,(kind=="seal" or kind=="turtle") and f or ink)end
  end
  if kind=="octopus" then for i=0,7 do local a=i*math.pi/4;local x=math.cos(a);local z=math.sin(a);limb(m,"Tentacle",Vector3.new(x*.45,.58,z*.32),Vector3.new(x*.95,.22,z*.72),.25,f);ball(m,"Tentacle tip",x*1.04,.22,z*.78,.36,.26,.38,f)end end
@@ -109,20 +109,21 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  decorate(m,accessory,suit)
  local tag=Instance.new("BillboardGui");tag.Name="PlayerName";tag.Size=UDim2.fromOffset(104,20);tag.StudsOffset=Vector3.new(0,4.1,0);tag.AlwaysOnTop=false;tag.MaxDistance=110;tag.Adornee=anchor;tag.Parent=anchor
  local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=own and C(251,224,155) or C(214,237,223);l.BackgroundTransparency=.12;l.Text=own and "YOU" or name;l.TextColor3=ink;l.TextSize=11;l.Font=Enum.Font.GothamBold;l.TextTruncate=Enum.TextTruncate.AtEnd;l.Parent=tag;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,6);c.Parent=l
- return {model=m,tag=tag,eyes=eyes,own=own}
+ return {model=m,tag=tag,eyes=eyes,own=own,paws=paws}
 end
 function A.pose(rig,seat,t,stress,reduced,count,emotion)
- local happy=emotion=="cheer" or emotion=="laugh" or emotion=="respect";local scared=stress>.68 or emotion=="panic"
+ local happy=emotion=="cheer" or emotion=="laugh" or emotion=="respect" or emotion=="dance" or emotion=="wave" or emotion=="heart";local scared=stress>.68 or emotion=="panic" or emotion=="cry"
  local phase=t*(happy and 9 or scared and 12 or 2)+seat.col*1.3+seat.row
  local bob=reduced and 0 or happy and math.abs(math.sin(phase))*.24 or math.sin(phase)*(scared and .12 or .06)
- local roll=reduced and 0 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
+ local roll=reduced and 0 or emotion=="dance" and math.sin(t*8)*.22 or emotion=="facepalm" and -.16 or emotion=="salute" and .06 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
  rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z)*CFrame.Angles(0,0,roll))
- rig.tag.Enabled=count<=12 or rig.own
- rig.tag.StudsOffset=Vector3.new(0,4.65*seat.scale,0)
+ if rig.tag.Parent then rig.tag.Enabled=count<=12 or rig.own
+ rig.tag.StudsOffset=Vector3.new(0,4.65*seat.scale,0) end
+ for _,paw in ipairs(rig.paws) do local arm=0;if emotion=="wave" and paw.sign==1 then arm=-2.2+(reduced and 0 or math.sin(t*14)*.3) elseif emotion=="salute" and paw.sign==1 then arm=-2.4 elseif emotion=="facepalm" and paw.sign==1 then arm=-2.65 elseif emotion=="flex" then arm=-1.55 elseif happy then arm=-.9 end;local offset=paw.offset.Position*seat.scale;paw.part.CFrame=rig.model:GetPivot()*CFrame.new(offset+Vector3.new(0,math.abs(arm)*.18*seat.scale,0))*CFrame.Angles(0,0,paw.sign*arm) end
  local blink=not reduced and ((t+seat.col*.41+seat.row*.19)%4.5)<.12
  for _,e in ipairs(rig.eyes) do
   local v=e.size*seat.scale
-  e.part.Size=Vector3.new(v.X,v.Y*(blink and .22 or happy and .5 or scared and 1.3 or 1),v.Z)
+  e.part.Size=Vector3.new(v.X,v.Y*((blink or emotion=="cry" or emotion=="yawn" or emotion=="facepalm") and .22 or happy and .5 or scared and 1.3 or 1),v.Z)
  end
 end
 return A

@@ -124,7 +124,7 @@ RunService.RenderStepped:Connect(function()
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.depth
- cinematic:frame(fx.reduced,liveDepth);Audio.frame(audio,s,remain);social:frame()
+ cinematic:frame(fx.reduced,liveDepth);Audio.frame(audio,s,remain);social:frame(fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
