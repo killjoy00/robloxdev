@@ -21,6 +21,8 @@ local function fire(s,id,rank)
     Run.step(s,.1)
 end
 local function seekerHit(s,target,power)
+    -- Bosses stop at z=-14; position the impact fixture at the legal boss location.
+    if Run.Campaign.isBoss(target.kind) then target.z=math.min(-14,target.z) end
     s.friendly={{id=100,kind="seeker",x=target.x,z=target.z,target=target.id,life=3,damage=power or 10}}
     Run.step(s,.1)
 end
