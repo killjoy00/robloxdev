@@ -128,3 +128,5 @@ assert(snap.synergies.fortress and snap.links.shield_cycle and snap.weaponRanks.
 print("12 fusion recipes and casts, 4 automatic weapons, 5 ability synergies, 8 passive pair recipes and rank/draft rules passed")
 
 require("./engines")
+
+require("./choices_pacing")

@@ -12,6 +12,7 @@ local Meta=Run.Meta
 local Arsenal=Run.Arsenal
 local Rival=Run.Rival
 local Engines=Run.Engines
+local Choices=Run.Choices
 local Art=require(script.Parent:WaitForChild("Art"))
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
@@ -180,23 +181,26 @@ local hangarTab="fleet"
 local fleetIndex=1
 local pilotIndex=1
 local rivalIndex=1
+local artifactIndex=1
+local merchantPage=1
 local groupIndex=1
 local upgradePage=1
 local removeMode=false
-local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.217,.06),"FLEET",function()
+local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.175,.06),"FLEET",function()
     hangarTab="fleet"
     if latest then draw(latest) end
 end,C.cyan)
-local pilotTab=button(root,UDim2.fromScale(.275,.137),UDim2.fromScale(.217,.06),"PILOTS",function()
+local pilotTab=button(root,UDim2.fromScale(.227,.137),UDim2.fromScale(.175,.06),"PILOTS",function()
     hangarTab="pilots"; if latest then draw(latest) end
 end,C.purple)
-local upgradeTab=button(root,UDim2.fromScale(.505,.137),UDim2.fromScale(.217,.06),"HANGAR",function()
+local upgradeTab=button(root,UDim2.fromScale(.409,.137),UDim2.fromScale(.175,.06),"HANGAR",function()
     hangarTab="upgrades"
     if latest then draw(latest) end
 end,C.amber)
 local activeButtons={}
-local rivalTab=button(root,UDim2.fromScale(.735,.137),UDim2.fromScale(.22,.06),"RIVALS",function() hangarTab="rivals"; rivalIndex=1; if latest then draw(latest) end end,C.red)
+local rivalTab=button(root,UDim2.fromScale(.591,.137),UDim2.fromScale(.175,.06),"RIVALS",function() hangarTab="rivals"; rivalIndex=1; if latest then draw(latest) end end,C.red)
 local cooldownBars={}
+local artifactTab=button(root,UDim2.fromScale(.773,.137),UDim2.fromScale(.182,.06),"ARTIFACT",function() hangarTab="artifacts"; if latest then draw(latest) end end,C.green)
 for i=1,4 do
     local slot=i
     local b=button(root,UDim2.fromScale(.045+(i-1)*.23,.85),UDim2.fromScale(.218,.115),"EMPTY",function()
@@ -288,6 +292,8 @@ local visualTime=0
 local lastWeaponEvent=0
 local engineCueUntil=0
 local engineCue=""
+local pressureCueUntil=0
+local pressureCue=""
 local weaponFx={}
 local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
@@ -370,7 +376,8 @@ draw=function(s)
     local previewing=not r and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
-    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r; rivalTab.Visible=not r
+    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r; rivalTab.Visible=not r; artifactTab.Visible=not r
+    artifactTab.TextColor3=hangarTab=="artifacts" and C.green or C.muted
     rivalTab.TextColor3=hangarTab=="rivals" and C.red or C.muted
     portrait.Visible=false
     pilotTab.TextColor3=hangarTab=="pilots" and C.purple or C.muted
@@ -406,7 +413,10 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then engineCueUntil=0; engineCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
+            pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
+        end
         if r.engineSerial>0 and (not oldRun or oldRun.engineSerial~=r.engineSerial) then
             local spec=Engines.Specs[r.lastEngine]
             if spec then
@@ -430,6 +440,7 @@ draw=function(s)
         end
         for _,spec in ipairs(Build.Synergies) do if r.synergies[spec.id] then table.insert(synergyNames,spec.name) end end
         for _,spec in ipairs(Build.Links) do if r.links[spec.id] then table.insert(linkNames,spec.name) end end
+        if r.artifactId=="drone_armada" then table.insert(weapons,"DRONE ARMADA") end
         buildText.Text=table.concat(weapons,"  /  ")..(#synergyNames>0 and ("   •   "..table.concat(synergyNames," + ")) or "")
         if r.mutation then linkText.Text=Arsenal.Mutations[r.mutation].name end
         local statuses={}
@@ -447,6 +458,7 @@ draw=function(s)
             linkText.Text=visualTime<engineCueUntil and engineCue or table.concat(engineNames," / ")
             if #r.allies>0 then linkText.Text..=" / FLEET "..#r.allies end
         end
+        if #statuses==0 and #engineNames==0 and r.artifactId~="standard" then linkText.Text=Choices.Artifacts[r.artifactId].name end
         linkText.TextColor3=#statuses>0 and C.red or C.green
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
@@ -522,6 +534,12 @@ draw=function(s)
         end
         reconcile(enemies,r.enemies,function(v)
             local m=ship(v.kind)
+            if v.pressure then
+                m:ScaleTo(.86)
+                local glow=part(m,Vector3.new(.22,.16,.9),C.amber,CFrame.new(0,.75,0),Enum.Material.Neon); glow.Name="ScoutBeacon"
+            elseif v.formation then
+                local glow=part(m,Vector3.new(.30,.14,1.1),C.red,CFrame.new(0,.8,0),Enum.Material.Neon); glow.Name="FormationBeacon"
+            end
             if v.rival then
                 m:ScaleTo(1.38)
                 for i=1,12 do
@@ -572,7 +590,45 @@ draw=function(s)
                 lastWeaponEvent=event.id
             end
         end
-        if r.phase=="rivalIntro" or r.phase=="rivalVictory" then
+        if r.phase=="combat" and cue.Text=="" and visualTime<pressureCueUntil then cue.Text=pressureCue; cue.TextColor3=C.amber end
+        if r.phase=="merchant" then
+            title.Text="BLACK MARKET"; title.TextColor3=C.amber
+            desc.Size=UDim2.fromScale(.90,.15)
+            if r.merchantStep=="signal" then
+                merchantPage=1; desc.Text="A trader is hailing your ship. Combat paused. Inspect the offers or fly on."
+                setChoice(1,"HAIL TRADER",function() action("merchant","hail") end)
+                for i=2,4 do setChoice(i,nil,nil) end
+                setPrimary("IGNORE SIGNAL",function() action("merchant","leave") end)
+            elseif r.merchantStep=="shop" then
+                desc.Text="One deal per visit. "..r.merchantFunds.." earned Cores available. Preview the exact cost before accepting."
+                local pages=math.max(1,math.ceil(#r.merchantOffers/3)); merchantPage=math.clamp(merchantPage,1,pages)
+                for i=1,3 do
+                    local offer=r.merchantOffers[(merchantPage-1)*3+i]
+                    choices[i].Position=UDim2.fromScale(.05,.30+(i-1)*.14); choices[i].Size=UDim2.fromScale(.90,.125)
+                    setChoice(i,offer and (offer.name.." / "..offer.tag.."\n"..offer.description) or nil,offer and function() action("merchantPreview",offer.id) end or nil)
+                    choices[i].TextColor3=C.white
+                end
+                setChoice(4,nil,nil)
+                setTool(1,"< PAGE",merchantPage>1 and function() merchantPage-=1; draw(latest) end or nil)
+                setTool(2,merchantPage.."/"..pages,nil)
+                setTool(3,"PAGE >",merchantPage<pages and function() merchantPage+=1; draw(latest) end or nil)
+                for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.735); b.Size=UDim2.fromScale(.29,.10) end
+                primary.Position=UDim2.fromScale(.05,.86); primary.Size=UDim2.fromScale(.90,.10)
+                setPrimary("LEAVE TRADER",function() action("merchant","leave") end)
+            elseif r.merchantStep=="confirm" then
+                local offer=nil; for _,v in ipairs(r.merchantOffers) do if v.id==r.merchantSelected then offer=v; break end end
+                desc.Text=offer and (offer.name.."\n"..offer.description) or "Offer unavailable"
+                setChoice(1,offer and ("PRICE: "..offer.cost) or nil,nil)
+                local affordable=offer and (offer.id~="repair" or r.merchantFunds>=8) and (offer.id~="sell_hull" or r.maxHull>35)
+                setChoice(2,affordable and "CONFIRM TRADE" or "CANNOT AFFORD",affordable and function() action("merchant","accept") end or nil)
+                setChoice(3,"BACK TO OFFERS",function() action("merchant","back") end)
+                setPrimary("LEAVE TRADER",function() action("merchant","leave") end)
+            else
+                desc.Text=r.merchantReceipt.."\nTrade complete. Changes apply only to this flight."
+                for i=1,4 do setChoice(i,nil,nil) end
+                setPrimary("CONTINUE FLIGHT",function() action("merchant","leave") end)
+            end
+        elseif r.phase=="rivalIntro" or r.phase=="rivalVictory" then
             local spec=Rival.Traits[r.rival.trait]
             title.Text=r.phase=="rivalIntro" and "RIVAL SIGHTED!" or "RIVAL DEFEATED!"; title.TextColor3=r.phase=="rivalIntro" and C.red or C.green
             showPortrait(r.rival)
@@ -620,6 +676,16 @@ draw=function(s)
                 choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.purple
             end
             setChoice(3,nil,nil); setChoice(4,nil,nil); setPrimary(nil,nil)
+        elseif r.phase=="intermission" and #r.prototypeOffers>0 then
+            title.Text="PROTOTYPE LAB"; title.TextColor3=C.purple
+            desc.Text="World "..r.stageClears.." cleared. Install one experimental upgrade for this flight, or take 10 Cores."
+            for i=1,3 do
+                local id=r.prototypeOffers[i]; local spec=id and Choices.Prototypes[id]
+                choices[i].Position=UDim2.fromScale(.05,.31+(i-1)*.14); choices[i].Size=UDim2.fromScale(.90,.13)
+                setChoice(i,spec and (spec.name.."\n"..spec.benefit.." / "..spec.cost) or nil,spec and function() action("prototype",id) end or nil)
+                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.purple
+            end
+            setPrimary("SKIP / +10 CORES",function() action("skipPrototype") end)
         elseif r.phase=="intermission" and #r.mutationOffers>0 then
             local nextStage=Campaign.Worlds[r.world+1]
             title.Text="MUTATION LAB"; title.TextColor3=C.amber
@@ -693,9 +759,25 @@ draw=function(s)
             for _,b in ipairs(choices) do b.TextColor3=C.white; b:FindFirstChildOfClass("UIStroke").Color=C.line end
             if s.loading or s.busy then setPrimary("LOADING...",nil)
             elseif s.pendingPurchase then setPrimary("RETRY PURCHASE SAVE",function() action("retryPurchase") end)
-            elseif owned and chosen then setPrimary("LAUNCH "..string.upper(spec.name),function() action("launch") end)
+            elseif owned and chosen then setPrimary("LAUNCH "..string.upper(spec.name).." / "..Choices.Artifacts[s.selectedArtifact or "standard"].name,function() action("launch") end)
             elseif owned then setPrimary("SELECT SHIP FIRST",nil)
             else setPrimary("SHIP LOCKED",nil) end
+        elseif hangarTab=="artifacts" then
+            local id=Choices.ArtifactOrder[artifactIndex]; local spec=Choices.Artifacts[id]
+            local owned=Choices.owned(s.profile,id); local selected=s.selectedArtifact==id
+            local busy=s.loading or s.busy or s.pendingPurchase
+            title.Text=spec.name; title.TextColor3=C.green
+            pilotTrait.Text="RUN MODIFIER"; pilotTrait.Visible=true
+            desc.Position=UDim2.fromScale(.05,.31); desc.Size=UDim2.fromScale(.9,.18)
+            desc.Text=spec.description.."\n"..(owned and "AVAILABLE" or "Clear all four worlds to unlock (Archive coming later).")
+            choices[1].Position=UDim2.fromScale(.05,.50); choices[1].Size=UDim2.fromScale(.43,.11)
+            choices[2].Position=UDim2.fromScale(.52,.50); choices[2].Size=UDim2.fromScale(.43,.11)
+            choices[3].Position=UDim2.fromScale(.05,.65); choices[3].Size=UDim2.fromScale(.90,.12)
+            setChoice(1,"< PREV",function() artifactIndex=(artifactIndex-2)%#Choices.ArtifactOrder+1; draw(latest) end)
+            setChoice(2,"NEXT >",function() artifactIndex=artifactIndex%#Choices.ArtifactOrder+1; draw(latest) end)
+            setChoice(3,owned and (selected and "SELECTED" or "SELECT ARTIFACT") or "LOCKED",owned and not selected and not busy and function() action("selectArtifact",id) end or nil)
+            for _,b in ipairs(choices) do b.TextColor3=C.white end
+            setPrimary("BACK TO FLEET",function() hangarTab="fleet"; draw(latest) end)
         elseif hangarTab=="rivals" then
             local list={}
             if s.profile.rivalActive then table.insert(list,s.profile.rivalActive) end
