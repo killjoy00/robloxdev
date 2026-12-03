@@ -188,3 +188,17 @@ assert(Career.level(480)==3 and Career.allowed(Career.Outfits,"neon",3) and not 
 assert(Career.level(Career.threshold(8))==8 and Career.title(8)=="Quiz Master")
 assert(Career.profile({xp=0,outfit="gold"}).outfit=="classic")
 print("Season events, 241 original flag rasters, answer privacy, AI choices, career and spectator admission passed")
+
+for _,v in ipairs({{1920,1080},{844,390},{360,780},{320,568}}) do
+    for _,mode in ipairs({"compact","expanded","collapsed"}) do
+        local g=L.compute(v[1],v[2],"question",mode,true)
+        if not g.collapsed then
+            local flag=g.rects.flag;local question=g.rects.question
+            assert(flag.w>0 and flag.h>0 and flag.x+flag.w<question.x)
+            for i=1,4 do
+                local a=g.rects["answer"..i];assert(flag.x+flag.w<a.x and a.x+a.w<=g.width and a.y+a.h<=g.rects.status.y)
+            end
+        end
+    end
+end
+print("Flag question HUD keeps image and answer cards disjoint")

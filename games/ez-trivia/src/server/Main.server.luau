@@ -138,7 +138,8 @@ local function record(p,s,won,id,wasSolo,flags)
                 old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and 1 or 0)
                 old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
                 old.receipts=receipts
-                return Career.award(old,s,won,wasSolo,flags)
+                local updated=Career.award(old,s,won,wasSolo,flags)
+                return updated
             end)
         end)
         if p.Parent==Players then
