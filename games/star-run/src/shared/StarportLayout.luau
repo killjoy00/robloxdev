@@ -1,7 +1,21 @@
 -- Pure lobby manifest: physical station IDs never authorize profile mutations.
 local L={}
-L.Spawn={0,4,43}
-L.Recovery={-25,4,42}
+L.Spawn={0,4,16}
+L.Recovery={-9,4,16}
+-- One shared physical launch pad; the selected hull is rendered per player.
+L.Bay={x=0,y=4.6,z=-25,promptZ=-2,gateZ=-57.5,scale=3.65}
+L.Zones={
+    {id="launch",tab="launch",name="START RUN",hint="Board your ship",x=0,z=-2,color={85,228,239}},
+    {id="hangar",tab="hangar",name="HANGAR",hint="Ships and upgrades",x=-43,z=1,color={255,196,111}},
+    {id="mission",tab="mission",name="MISSIONS",hint="Daily and co-op",x=43,z=1,color={132,213,248}},
+    {id="records",tab="records",name="RECORDS",hint="Career and rankings",x=-43,z=38,color={165,190,220}},
+    {id="lounge",tab="lounge",name="LOUNGE",hint="Practice and extras",x=43,z=38,color={129,218,183}},
+    {id="secret",tab="secret",name="MAINTENANCE",hint="Unidentified signal",x=-74,z=-42,color={120,190,190}},
+}
+local zoneById={}
+for _,zone in ipairs(L.Zones) do zoneById[zone.id]=zone end
+L.ZoneById=zoneById
+local zoneAliases={engineering="hangar",pilots="hangar",artifacts="hangar",styles="hangar",identity="hangar",daily="mission",coop="mission",rivals="records",boards="records",simulator="lounge",arcade="lounge",recovery="launch"}
 L.Floor={164,144}
 L.Lift={lower={39,3.5,54},upper={39,15,54}}
 function L.liftTarget(direction,x,y,z)
@@ -34,21 +48,38 @@ L.Stations={
     {id="boards",tab="boards",name="GLOBAL RECORDS",hint="Daily / campaign / Endless / Gravity Hop",x=28,z=23,color={255,212,119}},
     {id="identity",tab="identity",name="PILOT OUTFITTER",hint="Callsigns, uniforms and insignia",x=29,z=9,color={153,185,245}},
 }
+-- Legacy destinations still resolve to their own interfaces, but share the
+-- appropriate physical hub. No separate kiosk, prop or marker for each feature.
+for _,station in ipairs(L.Stations) do
+    local zone=zoneById[zoneAliases[station.id] or station.id]
+    station.zone=zone.id;station.x=zone.x;station.z=zone.z
+end
 function L.ship(index,id)
-    return {id="ship:"..id,tab="fleet",value=id,x=(index-4)*21,z=-36,promptX=(index-4)*21,promptZ=-23}
+    return {id="ship:"..id,tab="fleet",value=id,x=L.Bay.x,z=L.Bay.z,promptX=L.Bay.x,promptZ=L.Bay.promptZ}
+end
+function L.zone(id,Campaign)
+    if type(id)~="string" then return nil end
+    if zoneById[id] then return zoneById[id] end
+    if zoneAliases[id] then return zoneById[zoneAliases[id]] end
+    local ship=string.match(id,"^ship:([%w_]+)$")
+    if ship and Campaign.Ships[ship] then return zoneById.launch end
 end
 function L.destination(id,Campaign)
     if type(id)~="string" then return nil end
     if id=="liftUp" then return {id=id,name="OBSERVATION LIFT",x=L.Lift.lower[1],z=L.Lift.lower[3],color={100,220,244}} end
     if id=="course" then local p=L.Course[1];return {id=id,name="GRAVITY HOP",x=p.x,z=p.z,color={180,149,255}} end
-    for _,s in ipairs(L.Stations) do if s.id==id then return s end end
-    for i,key in ipairs(Campaign.ShipOrder) do
-        if id=="ship:"..key then
-            local b=L.ship(i,key);local spec=Campaign.Ships[key]
-            return {id=id,name=string.upper(spec.name),x=b.promptX,z=b.promptZ+3,color=spec.color}
-        end
-    end
-    return nil
+    local zone=L.zone(id,Campaign)
+    if not zone then return nil end
+    return {id=zone.id,name=zone.name,x=zone.x,z=zone.z+4,color=zone.color}
+end
+-- All launch affordances use this same state-aware intent. Server launch
+-- authorization and saved-flight checks remain authoritative.
+function L.launchIntent(s)
+    if not s or s.loading or s.busy or s.blocked or s.run or s.pendingPurchase then return nil end
+    if s.suspended then return "resumeFlight","RESUME RUN" end
+    if not s.profile then return nil end
+    if not s.profile.firstFlightSeen then return "firstFlight","START FIRST FLIGHT" end
+    return "launch","START RUN"
 end
 function L.mapPoint(x,z)
     return (x+L.Floor[1]/2)/L.Floor[1],(z+L.Floor[2]/2)/L.Floor[2]
@@ -59,10 +90,9 @@ end
 -- A simple accessible route down the clear cross-aisle, then to a berth.
 function L.route(x,z,d)
     if not d then return nil end
-    if d.z < -15 then
-        if math.abs(x-d.x)>4 and math.abs(z+11)>3.5 then return {x=x,z=-11} end
-        if math.abs(x-d.x)>4 then return {x=d.x,z=-11} end
-    end
+    -- Keep routes out of the protected launch apron and return to the
+    -- open concourse before walking across to another destination.
+    if z < -8 and math.abs(x)<17 and d.id~="launch" then return {x=x,z=8} end
     return {x=d.x,z=d.z}
 end
 -- Contact is local practice only. Require a grounded avatar over the actual platform.
@@ -88,6 +118,7 @@ function L.courseStep(state,pad,now,fell)
 end
 function L.resolve(id,ships,pilots,artifacts)
     if type(id)~="string" then return nil end
+    for _,s in ipairs(L.Zones) do if s.id==id then return s.tab,nil end end
     for _,s in ipairs(L.Stations) do if s.id==id then return s.tab,nil end end
     local kind,key=string.match(id,"^(%a+):([%w_]+)$")
     if kind=="ship" and ships[key] then return "fleet",key end
