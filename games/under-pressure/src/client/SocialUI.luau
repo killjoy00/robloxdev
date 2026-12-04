@@ -34,16 +34,23 @@ local function animalPortrait(parent,q)
 end
 function S.new(gui,command,id)
  local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,accessory=1,pod=1,victory=1,nextReaction=0,unlocked={confetti=true}}
- local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui
+ local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
  self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
  self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
  local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel
- local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-20,0,23),15);self.heading=heading
+ local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-58,0,23),15);self.heading=heading
+ btn(panel,"X",UDim2.new(1,-39,0,4),UDim2.fromOffset(34,25),function()panel.Visible=false end)
  self.pages={}
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
+ function self:station(key)
+  if key=="look" then if self.savedLook then for k,v in pairs(self.savedLook)do self[k]=v end end;self.refresh();panel.Visible=false;toggle("look","Your diver locker")
+  elseif key=="career" then panel.Visible=false;toggle("career","Your career & rivals")
+  elseif key=="crew" then panel.Visible=false;toggle("lounge","Crew office");if self.state then LobbyUI.update(self.lounge,self.state)end
+  elseif key=="help" then panel.Visible=false;toggle("help","How to play")end
+ end
  self.chatButton=btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
  self.scoresButton=btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
  self.lookButton=btn(strip,"Locker",UDim2.fromScale(.6075,0),UDim2.fromScale(.19,1),function()local opening=not panel.Visible or self.page~="look";if opening and self.savedLook then for k,v in pairs(self.savedLook) do self[k]=v end;self.refresh()end;toggle("look","Your diver locker")end)
@@ -89,7 +96,7 @@ function S.new(gui,command,id)
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
- self.state=s;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
+ self.state=s;self.strip.Visible=not s.harbor;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
  local buttons=ready and {self.loungeButton,self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.careerButton,self.helpButton} or {self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton};if not ready then buttons={self.chatButton,self.scoresButton,self.deckButton,self.helpButton}end
  for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
  if not ready and (self.page=="lounge" or self.page=="career")then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)

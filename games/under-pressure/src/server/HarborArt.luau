@@ -51,7 +51,7 @@ function H.build(activate,board)
   local x,z=v.x,-30
   part(root,"Pier",x,.88,z+11,24,.62,18,ink,true,nil,Enum.Material.WoodPlanks)
   part(root,"Boarding stripe",x,1.21,z+16,23,.08,1.4,cream,false)
-  orb(root,"Submarine hull",x,5.4,z,28,10,16,v.color);orb(root,"Keel",x,3.45,z,24,5.3,14,ink);orb(root,"Conning tower",x,11,z-1,9,8,8,v.color)
+  orb(root,"Submarine hull",x,5.4,z,28,10,16,v.color);part(root,"Hull collision",x,5,z-1,23,8,11,ink,true,nil,nil,1);orb(root,"Keel",x,3.45,z,24,5.3,14,ink);orb(root,"Conning tower",x,11,z-1,9,8,8,v.color)
   part(root,"Periscope",x,15,z-1,.85,4,.85,cream,false);orb(root,"Periscope head",x,17.1,z-.4,1.2,1.1,2.6,ink)
   for dx=-8,8,8 do orb(root,"Porthole rim",x+dx,6,z+7,4.9,4.9,1.2,cream);orb(root,"Porthole glass",x+dx,6,z+7.65,3.8,3.8,.6,C(93,180,204),Enum.Material.Glass);orb(root,"Porthole shine",x+dx-.6,6.8,z+8,1.1,1.5,.18,C(219,246,236))end
   orb(root,"Bow",x-13,5,z,5,7.5,13,v.color);orb(root,"Propeller hub",x+14,5,z,3,3,3,cream)
