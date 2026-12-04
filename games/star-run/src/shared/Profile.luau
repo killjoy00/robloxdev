@@ -4,6 +4,8 @@ local Run=if script then require(script.Parent.Run) else require("./Run")
 local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Rival=Run.Rival
+local Career=if script then require(script.Parent.Career) else require("./Career")
+Profile.Career=Career
 local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000,rivalsDefeated=1000000}
 local limits={maxWorld=4,maxEndless=100000,archiveCleared=1,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
 local function bounded(v,max)
@@ -14,7 +16,7 @@ function Profile.clean(v)
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)
-    if type(v)~="table" then return p end
+    if type(v)~="table" then Career.clean(p,nil);return p end
     if type(v.flightOwner)=="string" and #v.flightOwner>0 and #v.flightOwner<100 then
         p.flightOwner=v.flightOwner
         if bounded(v.flightClaimedAt,9999999999999) then p.flightClaimedAt=v.flightClaimedAt end
@@ -45,6 +47,7 @@ function Profile.clean(v)
         end
         while #p.receipts>48 do table.remove(p.receipts,1) end
     end
+    Career.clean(p,v)
     return p
 end
 function Profile.apply(old,operation,id,value)
@@ -58,6 +61,17 @@ function Profile.apply(old,operation,id,value)
     elseif operation=="firstFlightSkip" then
         if value~=true then return nil end
         p.firstFlightSeen=true
+    elseif operation=="preference" then
+        if not Career.preference(p,value) then return nil end
+    elseif operation=="style" then
+        if not Career.equip(p,value) then return nil end
+    elseif operation=="dailyReward" then
+        local pay=type(value)=="table" and Career.daily(p,value,id)
+        if type(pay)~="number" then return nil end
+        p.cores=math.min(10000000,p.cores+pay)
+    elseif operation=="hopRecord" then
+        if not bounded(value,60000) or value<1000 then return nil end
+        if p.bestHop==0 or value<p.bestHop then p.bestHop=value end
     elseif operation=="reward" then
         local cores=value
         if type(value)=="table" then
@@ -73,6 +87,7 @@ function Profile.apply(old,operation,id,value)
             p.stats.totalKills=math.min(cumulative.totalKills,p.stats.totalKills+kills)
             if value.maxWorld>=1 then p.stats.clearedRuns=math.min(cumulative.clearedRuns,p.stats.clearedRuns+1) end
             Rival.settle(p,id,value.rivalResult)
+            if value.record and not Career.record(p,value,id,cores) then return nil end
         end
         if not bounded(cores,10000) then return nil end
         p.cores=math.min(10000000,p.cores+cores)
@@ -80,12 +95,12 @@ function Profile.apply(old,operation,id,value)
         if type(value)~="string" then return nil end
         local ship=Campaign.Ships[value]
         if not ship or not ship.cost or Campaign.owned(p,value) or p.cores<ship.cost then return nil end
-        p.cores-=ship.cost; p.purchasedShips[value]=true
+        p.cores-=ship.cost; p.purchasedShips[value]=true;p.settings.ship=value
     elseif operation=="pilotPurchase" then
         if type(value)~="string" then return nil end
         local pilot=Meta.Pilots[value]
         if not pilot or not pilot.purchase or Meta.pilotOwned(p,value) or p.cores<pilot.cost then return nil end
-        p.cores-=pilot.cost; p.purchasedPilots[value]=true
+        p.cores-=pilot.cost; p.purchasedPilots[value]=true;p.settings.pilot=value
     elseif operation=="purchase" then
         if type(value)~="string" then return nil end
         local rank=p.hangar[value]

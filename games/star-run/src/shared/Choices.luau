@@ -52,6 +52,7 @@ function C.rotate(s,Arsenal)
     end
 end
 function C.merchantAt(s)
+    if s.dailyDay then return math.huge end
     if s.world~=2 and s.world~=3 then return math.huge end
     if (s.seed*13+s.world*47)%100>=62 then return math.huge end
     return 22+(s.seed+s.world*29)%10
