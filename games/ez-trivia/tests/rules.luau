@@ -307,7 +307,8 @@ do
     local scores={[1]={points=400,attempts=10},[2]={points=600,attempts=10},[3]={points=550,attempts=10}}
     local eligible={[1]=true,[2]=true,[3]=true}
     local totals=T.summary(roster,{2,1},scores,eligible)
-    assert(totals[1].average==500 and totals[2].average==550 and T.result(totals)==2)
+    assert(totals[1].average==500 and totals[2].average==550 and T.result(totals)==2 and T.leader(totals)==2)
+    scores[1].points=1000;assert(T.leader(T.summary(roster,{2,1},scores,eligible))==1);scores[1].points=400
     assert(#T.winners(roster,eligible,scores,2)==1)
     scores[3].points=500;assert(T.result(T.summary(roster,{2,1},scores,eligible))==0)
     eligible[2]=nil;assert(T.summary(roster,{2,1},scores,eligible)[1].size==2)

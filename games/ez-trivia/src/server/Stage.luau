@@ -249,9 +249,12 @@ function Stage:distribution(counts,skipped,correct)
     end
     self.title.Text="ANSWER REVEAL  /  "..counts[correct].." CORRECT"..(skipped>0 and "  •  "..skipped.." NO PICK" or "")
 end
-function Stage:teamScore(summary,phase,winner,result)
+function Stage:teamScore(summary,phase,winner,result,swing)
     local a,b=summary[1],summary[2]
     self.board.Text=string.format("TEAM SHOWDOWN\nRED  %.2f  /  %d seats\nBLUE  %.2f  /  %d seats\nPoints per starting teammate",a.average,a.size,b.average,b.size)
+    if swing then
+        self.board.Text=self.board.Text.."\n"..(swing==1 and "RED" or "BLUE").." TAKES THE LEAD!"
+    end
     if phase=="results" then
         self.prompt.Text=winner>0 and ((winner==1 and "RED" or "BLUE").." TEAM WINS!") or result=="incomplete" and "TEAM MATCH INCOMPLETE" or "TEAM DRAW!"
     end

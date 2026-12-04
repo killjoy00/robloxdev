@@ -71,9 +71,10 @@ local function station(parent,name,pos,color,size,caption,trigger)
     local billboard=Instance.new("BillboardGui");billboard.Size=UDim2.fromOffset(110,32);billboard.StudsOffset=Vector3.new(0,size.Y*.5+.5,0);billboard.MaxDistance=22;billboard.LightInfluence=0;billboard.Parent=anchor
     local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundTransparency=.2;label.BackgroundColor3=C(20,32,56);label.TextColor3=C(242,247,255);label.TextScaled=true;label.Font=Enum.Font.GothamBold;label.Text=name;label.Parent=billboard
     prompt.Triggered:Connect(function(p)
-        if not admitted(p) then return end
+        if not prompt.Enabled or not admitted(p) then return end
         local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        if not root or (root.Position-anchor.Position).Magnitude>9 then return end
+        local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+        if not root or not hum or hum.Health<=0 or (root.Position-anchor.Position).Magnitude>9 then return end
         trigger(p)
     end)
     return anchor

@@ -65,6 +65,7 @@ local profileStars={}
 local mode="classic"
 local teams,teamSlots={}, {0,0}
 local teamWinner,teamResult=0,"playing"
+local lastTeamLead=0
 local function unlocks(old) return type(old.club)=="table" and old.club.unlocks or {} end
 local function cosmetics(p,old)
     savedCosmetics[p]=savedCosmetics[p] or {}
@@ -75,7 +76,7 @@ local function cosmetics(p,old)
     end
 end
 local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
-Rooms.init(function(p) return not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
+Rooms.init(function(p) return not Daily.busy(p) and not Lobby.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
 Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
 
 local function currentTime() return WS:GetServerTimeNow() end
@@ -109,6 +110,13 @@ local function publish(phase,deadline,index,q,reveal,winners)
         local eligible={}
         for id,p in pairs(participants) do if p.Parent==Players then eligible[id]=true end end
         data.team=Team.summary(teams,teamSlots,scores,eligible);data.teamWinner=teamWinner;data.teamResult=teamResult
+        if phase=="reveal" then
+            local leader=Team.leader(data.team)
+            if leader~=0 then
+                if lastTeamLead~=0 and leader~=lastTeamLead then data.teamSwing=leader end
+                lastTeamLead=leader
+            end
+        end
     end
     if index and index>0 then data.spec=R.roundSpec(index) end
     if phase=="lobby" and not Rooms.private() then
@@ -128,9 +136,9 @@ local function publish(phase,deadline,index,q,reveal,winners)
     stage:phase(phase,q,index)
     if phase=="reveal" then stage:distribution(distribution,skipped,q.correct) end
     Lobby.phase(phase=="lobby" or phase=="waiting" or phase=="results")
-    host:act(phase,q,index,phase=="reveal" and distribution or nil,skipped,Rooms.private(),mode,teamWinner,teamResult)
+    host:act(phase,q,index,phase=="reveal" and distribution or nil,skipped,Rooms.private(),mode,teamWinner,teamResult,data.teamSwing)
     stage:standings(rows,phase=="results" and (winners or {}) or nil)
-    if mode=="team" and data.team then stage:teamScore(data.team,phase,teamWinner,teamResult) end
+    if mode=="team" and data.team then stage:teamScore(data.team,phase,teamWinner,teamResult,data.teamSwing) end
     snapshot.Value=Http:JSONEncode(data)
 end
 local function moveToCenter(p,index)
@@ -261,7 +269,8 @@ local function lobbyAdmission(p)
     return not closing and not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p)
 end
 local function prizeAward(p,kind,id,correct,attempts)
-    if not lobbyAdmission(p) or profileBusy[p] or not allowedRate(p,"prize",.6) then return end
+    if not lobbyAdmission(p) then return end
+    if profileBusy[p] or not allowedRate(p,"prize",.6) then Lobby.notice(p,"Another save is in progress. Try again.");return end
     local save=p:GetAttribute("TriviaSave")
     if save~="Ready" and save~="Saved" then Lobby.notice(p,"Profile not ready; try again.");return end
     if kind=="star" and not table.find(Prizes.Stars,id) then return end
@@ -424,7 +433,7 @@ while not closing do
     matchId=Http:GenerateGUID(false)
     matchNumber+=1;event=Season.event(matchNumber);solo=false
     categoryResults={}
-    mode="classic";teams={};teamSlots={0,0};teamWinner=0;teamResult="playing"
+    mode="classic";teams={};teamSlots={0,0};teamWinner=0;teamResult="playing";lastTeamLead=0
     local room=Rooms.config()
     if room then event=Season.Events[room.settings.event] end
     voteOptions=Season.voteOptions(matchNumber);votes={}

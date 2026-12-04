@@ -35,7 +35,7 @@ function H.new(parent)
     local edge=Instance.new("UICorner");edge.CornerRadius=UDim.new(0,9);edge.Parent=text
     return setmetatable({model=m,eyes=eye,mouth=mouth,arms={armL,armR},bases={armL.CFrame,armR.CFrame},label=text,antenna=antenna,mic=mic,micHead=micHead,micOffset=armR.CFrame:ToObjectSpace(mic.CFrame),micHeadOffset=armR.CFrame:ToObjectSpace(micHead.CFrame),tweens={},serial=0},{__index=H})
 end
-function H:act(phase,q,index,distribution,skipped,private,mode,winner,result)
+function H:act(phase,q,index,distribution,skipped,private,mode,winner,result,swing)
     self.serial+=1
     local serial=self.serial
     for _,t in ipairs(self.tweens) do t:Cancel() end;table.clear(self.tweens)
@@ -48,7 +48,7 @@ function H:act(phase,q,index,distribution,skipped,private,mode,winner,result)
         local right=distribution and distribution[q.correct] or 0
         local total=0;for _,n in ipairs(distribution or {}) do total+=n end
         caption=right==0 and "TOUGH ONE! RESET AND TRY THE NEXT." or right==total and (skipped or 0)==0 and "EVERYONE GOT IT! BRILLIANT!" or right==1 and "ONE SHARP CONTESTANT!" or ("NICE! "..right.." GOT IT!")
-        raised=right>0
+        if swing then caption=(swing==1 and "RED" or "BLUE").." TAKES THE LEAD!";raised=true else raised=right>0 end
     elseif phase=="results" then caption=mode=="team" and (winner==1 and "RED TEAM TAKES IT!" or winner==2 and "BLUE TEAM TAKES IT!" or result=="draw" and "A TEAM DRAW!" or "WHAT A SHOW!") or "A ROUND OF APPLAUSE!";raised=true
     elseif phase=="lobby" then caption=private and "WELCOME TO YOUR PRIVATE SHOW!" or "VOTE FOR OUR NEXT SHOW!" end
     self.label.Text=caption

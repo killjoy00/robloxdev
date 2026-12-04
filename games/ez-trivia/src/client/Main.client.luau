@@ -86,7 +86,7 @@ local statusBox=frame(panel,"AnswerStatus",UDim2.fromOffset(0,0),UDim2.fromOffse
 statusBox.BackgroundTransparency=1
 local status=text(statusBox,"Status",UDim2.fromScale(.025,.045),UDim2.fromScale(.95,.91),"Get ready!",ice,Enum.Font.GothamBold,15)
 local score=frame(gui,"Scoreboard",UDim2.new(.5,0,1,-6),UDim2.new(.43,0,0,32),dark,8)
-score.AnchorPoint=Vector2.new(.5,1);score.BackgroundTransparency=.22;capped(score,330,36);outline(score,C(80,100,142),1.2)
+score.AnchorPoint=Vector2.new(.5,1);score.BackgroundTransparency=.22;capped(score,390,36);outline(score,C(80,100,142),1.2)
 local points=text(score,"Points",UDim2.fromScale(.02,.02),UDim2.fromScale(.48,.96),"0 PTS",gold,Enum.Font.GothamBlack,19)
 local stats=text(score,"Stats",UDim2.fromScale(.52,.05),UDim2.fromScale(.46,.9),"0 CORRECT",ice,Enum.Font.GothamBold,12)
 local board=frame(gui,"Standings",UDim2.fromScale(.985,.51),UDim2.fromScale(.235,.27),dark,12)
@@ -317,6 +317,13 @@ local function geometry()
         local r=g.rects[key];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
     end
     panel.Size=UDim2.fromOffset(g.width,g.height)
+    if data.mode=="team" then
+        score.Size=UDim2.fromOffset(math.min(width-20,width<560 and math.floor(width*.76) or 390),36)
+        points.Size=UDim2.fromScale(.64,.96);stats.Position=UDim2.fromScale(.67,.05);stats.Size=UDim2.fromScale(.31,.9)
+    else
+        score.Size=UDim2.new(.43,0,0,32)
+        points.Size=UDim2.fromScale(.48,.96);stats.Position=UDim2.fromScale(.52,.05);stats.Size=UDim2.fromScale(.46,.9)
+    end
     place(eyebrow,"eyebrow");place(chip,"chip");place(timer,"timer")
     place(track,"track");place(category,"category");place(toggle,"toggle");place(expand,"expand")
     place(progress,"progress");place(statusBox,"status")
@@ -501,7 +508,7 @@ local function read()
         question.Text=q.prompt
         status.Text=s.competing and "Choose a colored platform" or "SPECTATOR • tap an answer"
     elseif isReveal and q then
-        eyebrow.Text="THE ANSWER IS"
+        eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
         category.Text=string.upper(q.category)
         question.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];question.TextColor3=green
         local picks=data.distribution or {0,0,0,0}

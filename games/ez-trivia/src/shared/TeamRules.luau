@@ -24,13 +24,20 @@ function T.summary(teams,slots,scores,eligible)
     for _,row in ipairs(out) do row.average=row.size>0 and row.points/row.size or 0 end
     return out
 end
+function T.leader(summary)
+    local a,b=summary[1],summary[2]
+    if a.size==0 or b.size==0 then return 0 end
+    local left,right=a.points*b.size,b.points*a.size
+    if left==right then return 0 end
+    return left>right and 1 or 2
+end
 function T.result(summary)
     local a,b=summary[1],summary[2]
     if a.size==0 or b.size==0 or a.finishers==0 or b.finishers==0 then return 0,"incomplete" end
     if a.points==0 and b.points==0 then return 0,"draw" end
-    local left,right=a.points*b.size,b.points*a.size
-    if left==right then return 0,"draw" end
-    return left>right and 1 or 2,"win"
+    local side=T.leader(summary)
+    if side==0 then return 0,"draw" end
+    return side,"win"
 end
 function T.winners(teams,eligible,scores,side)
     local out={}

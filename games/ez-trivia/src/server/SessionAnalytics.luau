@@ -6,11 +6,11 @@ local S=require(RS.Shared.SessionRules)
 local A={}
 local sessions={}
 local function send(p,s,e)
-    local fields={
-        [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]=s.cohort or "unknown",
-        [Enum.AnalyticsCustomFieldKeys.CustomField02.Name]=e.source or "arena",
-    }
     local ok=pcall(function()
+        local fields={
+            [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]=s.cohort or "unknown",
+            [Enum.AnalyticsCustomFieldKeys.CustomField02.Name]=e.source or "arena",
+        }
         if e.step then Analytics:LogFunnelStepEvent(p,"EZ Trivia session v1",s.id,e.step,e.name,fields)
         else Analytics:LogCustomEvent(p,e.name,e.value,fields) end
     end)
