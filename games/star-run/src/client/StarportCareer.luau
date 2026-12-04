@@ -103,7 +103,7 @@ function Panels.render(client,kind)
             local mode=row.day~="" and ("DAILY "..row.day) or string.upper(row.mode)
             if kind=="historyDetail" then
                 title="FLIGHT DETAIL / "..c.detailPage.."/3"
-                if c.detailPage==1 then body=mode.." / "..row.date..(row.role~="" and (" / "..row.role) or "").."\n"..row.reason.."\n"..row.world.."/4 worlds • "..row.kills.." kills • level "..row.level.."\n"..math.floor(row.seconds/60).."m "..row.seconds%60.."s • +"..row.cores.." Cores\nScore "..score(row.score)
+                if c.detailPage==1 then body=mode.." / "..row.date..(row.role~="" and (" / "..row.role) or "").."\n"..row.reason.."\n"..row.world.."/4 worlds • "..row.kills.." kills • level "..row.level.."\n"..math.floor(row.seconds/60).."m "..(row.seconds%60).."s • +"..row.cores.." Cores\nScore "..score(row.score)
                 elseif c.detailPage==2 then body=(row.mode=="coop" and "SHARED FLAGSHIP BUILD\n" or "BUILD\n")..Campaign.Ships[row.ship].name.." / "..Meta.Pilots[row.pilot].name.."\nWeapons: "..rankRows(row.weapons,4).."\nAbilities: "..rankRows(row.abilities,12).."\nSystems: "..rankRows(row.systems,12)
                 else body="DAMAGE\nDealt "..score(row.totalDealt).." / Taken "..score(row.totalTaken).."\n\nDealt: "..rows(row.dealt,8).."\n\nTaken: "..rows(row.taken,8) end
                 options={opt("NEXT DETAIL PAGE",function() c.detailPage=nextIndex(c.detailPage,3);Panels.render(client,kind) end),opt("RETURN TO RECORD",function() open("history") end)}
