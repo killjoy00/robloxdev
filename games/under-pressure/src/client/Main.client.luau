@@ -36,7 +36,7 @@ local fx=Effects.new()
 local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
 local cinematic=Cinematics.new(fx.root)
 local Exterior=require(script.Parent:WaitForChild("ExteriorCamera"));local outside=Exterior.new(gui)
-local Outcome=require(script.Parent:WaitForChild("OutcomeScreen"));local outcome=Outcome.new(gui)
+local Outcome=require(script.Parent:WaitForChild("OutcomeScreen"));local outcome=Outcome.new(gui,function(code)task.spawn(function()pcall(function()command:InvokeServer("react",code)end)end)end)
 local s=nil
 local seq=0
 local selected=nil

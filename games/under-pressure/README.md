@@ -68,3 +68,6 @@ Twenty seconds between dives so the entire crew can see the collapse, round winn
 
 ### Twenty-second results show
 Each intermission now stages the resolved collapse (when applicable), animated round champion, three-place podium with tie-aware ranks and personal score, then a next-destination and cumulative-leader preview. The countdown follows the authoritative server deadline. Final results transition from the last-dive champion to overall champion. No scoring or decision timing changes.
+
+### Sprint #32 — initial presentation/social slice
+Added richer recessed cabin instrument architecture, deck details, differentiated species animation tempo and fidgets, a larger separately framed rescue pontoon with live sub status, intermission reaction controls, last-aboard winner recognition, and verified public-record highlight selection. These are incremental improvements, not completion of the sixteen-item sprint. Live visual and multiplayer verification remain outstanding.

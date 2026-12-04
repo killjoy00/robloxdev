@@ -48,6 +48,9 @@ function I.build()
  box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,C(62,149,174))
  segment(model,"Window sill",Vector3.new(-32,4.9,-22.2),Vector3.new(32,4.9,-22.2),1.1,C(182,230,224))
  box(model,"Window upper wall",0,22,-23,68,5,1.1,cream)
+ -- Recessed navy panels and copper trim give the cabin architectural contrast.
+ for _,x in ipairs({-29,-15,15,29})do box(model,"Recessed instrument panel",x,2.45,-21.8,8.1,3.4,.45,C(20,65,94));box(model,"Panel inset",x,2.45,-21.53,7.3,2.6,.16,C(41,108,127));for j=1,5 do part(model,"Panel rivet",Vector3.one*.26,CFrame.new(x-3+j,1.15,-21.38),C(239,174,80),Enum.Material.Metal,Enum.PartType.Ball)end end
+ for _,z in ipairs({-18,-8,2,12,22})do box(model,"Golden deck edge",-31,.04,z,1.1,.10,7,C(223,148,54));box(model,"Golden deck edge",31,.04,z,1.1,.10,7,C(223,148,54))end
  for _,x in ipairs({-29,29})do part(model,"Rounded corner bolster",Vector3.new(3.2,19.3,1.8),CFrame.new(x,13,-21.9),C(189,224,209),nil,Enum.PartType.Ball)end
  for _,x in ipairs({-33,-12,12,33}) do box(model,"Window column",x,13,-23,3,18,1.2,cream)end
  for _,x in ipairs({-22,0,22}) do roundedWindow(model,x,12.6,-22.5,20,15.9,4.3)end

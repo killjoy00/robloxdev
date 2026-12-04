@@ -9,3 +9,6 @@ local rows=A.standings(s,true);assert(rows[1].player.id=="a" and rows[2].rank==2
 s.round=2;rows=A.standings(s,false);assert(rows[1].player.id=="b" and rows[2].rank==1 and rows[3].rank==3)
 assert(A.stage(0,true,false)=="collapse" and A.stage(2.6,true,false)=="round" and A.stage(7,false,false)=="podium" and A.stage(14,false,false)=="next" and A.stage(7,false,true)=="overall")
 print("Round podium ranks, ties and intermission presentation stages verified")
+
+local h=A.highlights({players={{id="a",dives={{depth=500,points=15,outcome="escaped",solo=true,closeCallBonus=2}}},{id="b",dives={{depth=600,outcome="lost",points=0}}}}});assert(h.deepest.value==500 and h.solo.value==15 and h.close.value==2 and h.gamble.value==15)
+print("Resolved match highlight selection verified")

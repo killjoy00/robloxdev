@@ -1,4 +1,5 @@
 name: Save Under Pressure to Studio
+# Sprint 32 presentation and social slice.
 # Interactive crew lounge and native invitation flow.
 # Six destination worlds and resolved cinematic polish; corrected curve timing check.
 # Guided first dive and individual animal art sprint.
@@ -34,6 +35,7 @@ jobs:
           luau tests/crew_layout.luau
           luau tests/destinations.luau
           luau tests/departure.luau
+          luau tests/round_awards.luau
           grep -q '96059799574874' src/client/AudioAssets.luau
           grep -q 'Sparse, monophonic phrases' src/client/DiveAudio.luau
       - uses: CompeyDev/setup-rokit@v0.2.1

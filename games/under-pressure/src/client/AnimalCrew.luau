@@ -128,13 +128,15 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
 end
 function A.pose(rig,seat,t,stress,reduced,count,emotion)
  local happy=emotion=="cheer" or emotion=="laugh" or emotion=="respect" or emotion=="dance" or emotion=="wave" or emotion=="heart";local scared=stress>.68 or emotion=="panic" or emotion=="cry"
- local phase=t*(happy and 9 or scared and 12 or 2)+seat.col*1.3+seat.row
+ local variant=(seat.player and seat.player.animal) or "";local tempo=({otter=2.4,axolotl=1.7,cat=2.9,frog=3.2,penguin=1.8,rabbit=3.7,pufferfish=2.2,crab=2.7,seal=1.9,shark=2.1,turtle=1.2,octopus=2.5})[variant] or 2
+ local phase=t*(happy and 9 or scared and 12 or tempo)+seat.col*1.3+seat.row
  local bob=reduced and 0 or happy and math.abs(math.sin(phase))*.24 or math.sin(phase)*(scared and .12 or .06)
+ if not reduced and not emotion and not scared then bob+=variant=="rabbit" and math.max(0,math.sin(phase*.7))*.09 or variant=="frog" and math.max(0,math.sin(phase*.5))*.12 or 0 end
  local roll=reduced and 0 or emotion=="dance" and math.sin(t*8)*.22 or emotion=="facepalm" and -.16 or emotion=="salute" and .06 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
  rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z)*CFrame.Angles(0,0,roll))
  if rig.tag.Parent then rig.tag.Enabled=count<=12 or rig.own
  rig.tag.StudsOffset=Vector3.new(0,4.65*seat.scale,0) end
- for _,paw in ipairs(rig.paws) do local arm=0;if emotion=="wave" and paw.sign==1 then arm=-2.2+(reduced and 0 or math.sin(t*14)*.3) elseif emotion=="salute" and paw.sign==1 then arm=-2.4 elseif emotion=="facepalm" and paw.sign==1 then arm=-2.65 elseif emotion=="flex" then arm=-1.55 elseif happy then arm=-.9 end;local offset=paw.offset.Position*seat.scale;paw.part.CFrame=rig.model:GetPivot()*CFrame.new(offset+Vector3.new(0,math.abs(arm)*.18*seat.scale,0))*CFrame.Angles(0,0,paw.sign*arm) end
+ for _,paw in ipairs(rig.paws) do local arm=0;if emotion=="wave" and paw.sign==1 then arm=-2.2+(reduced and 0 or math.sin(t*14)*.3) elseif emotion=="salute" and paw.sign==1 then arm=-2.4 elseif emotion=="facepalm" and paw.sign==1 then arm=-2.65 elseif emotion=="flex" then arm=-1.55 elseif happy then arm=-.9 elseif not reduced and scared then arm=-.25-math.abs(math.sin(phase+paw.sign))*.32 elseif not reduced and variant=="crab" then arm=-.15-math.abs(math.sin(phase+paw.sign))*.25 end;local offset=paw.offset.Position*seat.scale;paw.part.CFrame=rig.model:GetPivot()*CFrame.new(offset+Vector3.new(0,math.abs(arm)*.18*seat.scale,0))*CFrame.Angles(0,0,paw.sign*arm) end
  local blink=not reduced and ((t+seat.col*.41+seat.row*.19)%4.5)<.12
  for _,e in ipairs(rig.eyes) do
   local v=e.size*seat.scale

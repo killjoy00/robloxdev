@@ -11,14 +11,15 @@ local function button(parent,txt,pos,size,fn)
  local b=Instance.new("TextButton");b.Position=pos;b.Size=size;b.BackgroundColor3=C(236,208,151);b.TextColor3=C(60,83,85);b.Font=Enum.Font.GothamBold;b.TextSize=10;b.Text=txt;b.Parent=parent;rounded(b,7);b.Activated:Connect(fn);return b
 end
 function P.new(parent,id,react)
- local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,143);root.LayoutOrder=-100;root.BackgroundColor3=C(57,130,141);root.Parent=parent;root.Visible=false;rounded(root,10)
+ local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,214);root.LayoutOrder=-100;root.BackgroundColor3=C(57,130,141);root.Parent=parent;root.Visible=false;rounded(root,10)
  local caption=Instance.new("TextLabel");caption.Position=UDim2.fromOffset(5,1);caption.Size=UDim2.new(1,-78,0,20);caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,244,213);caption.BackgroundTransparency=1;caption.TextSize=11;caption.TextXAlignment=Enum.TextXAlignment.Left;caption.Text="RESCUE POD PARTY";caption.Parent=root
- local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,91);view.BackgroundColor3=C(153,220,215);view.Ambient=C(220,237,227);view.LightColor=C(255,240,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
+ local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,145);view.BackgroundColor3=C(43,162,188);view.Ambient=C(118,145,164);view.LightColor=C(255,240,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
  local world=Instance.new("WorldModel");world.Parent=view
  local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(0,4,16),Vector3.new(0,1,0));cam.FieldOfView=37;cam.Parent=view;view.CurrentCamera=cam
- local self={root=root,caption=caption,view=view,world=world,id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
+ local broadcast=Instance.new("TextLabel");broadcast.Position=UDim2.fromOffset(6,169);broadcast.Size=UDim2.new(1,-12,0,16);broadcast.BackgroundColor3=C(13,65,97);broadcast.TextColor3=C(255,240,186);broadcast.Font=Enum.Font.GothamBold;broadcast.TextSize=11;broadcast.Parent=root;rounded(broadcast,5)
+ local self={root=root,caption=caption,view=view,world=world,camera=cam,broadcast=broadcast,id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
  self.next=button(root,"Next ›",UDim2.new(1,-71,0,2),UDim2.fromOffset(67,18),function()self.page=self.page%math.max(1,math.ceil(#self.roster/6))+1;P.build(self)end)
- for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,116),UDim2.new(.25,-6,0,23),function()react(entry[2])end)end
+ for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,186),UDim2.new(.25,-6,0,23),function()react(entry[2])end)end
  return self
 end
 function P.build(self)
@@ -27,7 +28,9 @@ function P.build(self)
   local q=Instance.new("Part");q.Name=name;q.Size=size;q.Anchored=true;q.CanCollide=false;q.CanTouch=false;q.CanQuery=false;q.CastShadow=false;q.Shape=shape or Enum.PartType.Block;q.Material=Enum.Material.SmoothPlastic;q.Color=color;q.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,angle or 0);q.Parent=self.world;return q
  end
  -- Small painted pennants and a floating cushion under each real rescued crew member.
- local colors={C(248,210,134),C(233,158,170),C(178,222,158),C(193,178,225)}
+ local colors={C(255,184,58),C(236,91,121),C(111,210,137),C(157,112,227)}
+ decoration("Floating party pontoon",Vector3.new(24,1,5.2),Vector3.new(0,-1.85,0),C(23,100,145),Enum.PartType.Ball);decoration("Golden party deck",Vector3.new(23.5,.32,4.8),Vector3.new(0,-1.33,0),C(235,177,79),Enum.PartType.Ball)
+ for _,x in ipairs({-11,11})do decoration("Party lantern pole",Vector3.new(.22,6,.22),Vector3.new(x,1.25,-2.4),C(31,85,105));decoration("Party lantern",Vector3.one*.78,Vector3.new(x,4.35,-2.4),C(255,195,68),Enum.PartType.Ball)end
  for i=1,12 do local x=(i-6.5)*1.8;local y=4.5+.48*math.abs(x)/10;decoration("Party pennant",Vector3.new(.85,.72,.09),Vector3.new(x,y,-2.3),colors[(i-1)%4+1],nil,(i%2==0 and .10 or -.10))end
  local first=(self.page-1)*6+1;local count=math.min(6,#self.roster-first+1)
  if count<=0 then return end
@@ -51,6 +54,7 @@ function P.update(self,s,watching)
  local k=s.match..":"..s.round..":"..table.concat(keys,",");self.roster=roster
  if k~=self.key then self.key=k;self.page=1;P.build(self)end
  self.caption.Text=tostring(#roster).." rescued • "..aboard.." aboard"
+ self.broadcast.Text="LIVE SUB CAM  •  "..tostring(s.depth or 100).."m  •  "..aboard.." still aboard"
  self.emotion={};for _,m in ipairs(s.messages or {})do if Workspace:GetServerTimeNow()-m.at<5 then self.emotion[m.player]=m.code end end
  -- Lost/late spectators can watch the party; only escaped crew get its dedicated action row.
  for _,b in ipairs(self.root:GetChildren())do if b:IsA("TextButton") and b~=self.next then b.Visible=me~=nil and me.status=="escaped" end end
@@ -58,6 +62,7 @@ end
 function P.frame(self,reduced)
  if not self.root.Visible then return end
  local t=os.clock();if t-self.last<.045 then return end;self.last=t
+ local aspect=self.view.AbsoluteSize.X/math.max(1,self.view.AbsoluteSize.Y);local distance=math.max(13,12.5/(math.tan(math.rad(18.5))*math.max(.4,aspect)));self.camera.CFrame=CFrame.lookAt(Vector3.new(0,4,distance),Vector3.new(0,1,0))
  for _,a in ipairs(self.rigs)do
   local bob=reduced and 0 or math.sin(t*2+a.i)*.11
   a.cushion.Position=Vector3.new(a.x,-1.30+bob,0);a.pod:PivotTo(CFrame.new(a.x,-.7+bob,0)*CFrame.Angles(0,0,reduced and 0 or math.sin(t*1.7+a.i)*.06))
