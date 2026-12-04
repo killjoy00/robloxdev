@@ -93,6 +93,8 @@ local function addPrizes(folder,player,head,torso,char)
         local offset=CFrame.new(torso.Size.X*.5+1.02,torso.Size.Y*.4,.22)
         local color=pet=="pixelPup" and Color3.fromRGB(250,157,116) or Color3.fromRGB(96,195,244)
         local body=ornament(folder,torso,"Animated companion",Vector3.new(.78,.78,.67),offset,color);body.Shape=Enum.PartType.Ball
+        local original=body:FindFirstChildOfClass("WeldConstraint");if original then original:Destroy() end
+        local joint=Instance.new("Weld");joint.Part0=torso;joint.Part1=body;joint.C0=offset;joint.Parent=body
         local anim={}
         local function feature(name,size,cf,hue)
             local part=ornament(folder,body,name,size,cf,hue,Enum.Material.SmoothPlastic)
@@ -117,14 +119,8 @@ local function addPrizes(folder,player,head,torso,char)
                 task.wait(.13)
                 for _,eye in ipairs(anim) do if eye.Parent then eye.Size=Vector3.new(.10,.16,.08) end end
                 -- Rotate the entire welded companion about its torso attachment without changing collision.
-                local weld=body:FindFirstChildOfClass("WeldConstraint")
-                if weld then
-                    local joint=Instance.new("Weld");joint.Part0=torso;joint.Part1=body;joint.C0=offset;joint.Parent=body;weld:Destroy()
-                    local Tween=game:GetService("TweenService")
-                    Tween:Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,.22,0)}):Play()
-                else
-                    local joint=body:FindFirstChildOfClass("Weld")
-                    if joint then game:GetService("TweenService"):Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,-.22,0)}):Play() end
+                if joint.Parent then
+                    game:GetService("TweenService"):Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,pet=="pixelPup" and .22 or -.22,0)}):Play()
                 end
             end
         end)

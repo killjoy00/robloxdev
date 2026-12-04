@@ -11,7 +11,7 @@ p=$(jq -er '.place_id|select(.=="104059448588974")' "$manifest")
 jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="ez-trivia" and .universe_id==$u and .place_id==$p and .auto_publish==true)' games.json >/dev/null
 out=shop-activation-results
 mkdir -p "$out"
-gh() { curl -fsS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/$1"; }
+gh() { curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/$1"; }
 echo "Checking for a successful exact-commit Roblox publication before enabling sales."
 published=false
 for _ in $(seq 1 72); do
@@ -36,7 +36,8 @@ api() { curl -sS --max-time 40 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
 job=$(jq -er '[.jobs[]|select(.name|startswith("publish (ez-trivia,"))|select(.status=="completed" and .conclusion=="success")]|first|.id' "$out/build-jobs.json")
 gh "actions/jobs/$job/logs" > "$out/publication.log"
 rev=$(sed -nE 's/.*Published revision ([0-9]+).*/\1/p' "$out/publication.log" | tail -1)
-[[ "$rev" =~ ^[0-9]+$ ]]
+[[ "$rev" =~ ^[0-9]+$ ]] || { echo "::error::No exact published revision in job log";exit 1; }
+echo "EZ_SHOP_TARGET_REVISION $rev"
 jq -n --rawfile script games/ez-trivia/tests/engine-smoke.luau '{script:$script,timeout:"60s"}' > "$out/engine-request.json"
 ep="$base/cloud/v2/universes/$u/places/$p/versions/$rev/luau-execution-session-tasks"
 code=$(api -X POST -H 'Content-Type: application/json' --data-binary @"$out/engine-request.json" "$ep" -o "$out/task.json" -w '%{http_code}')
@@ -50,6 +51,7 @@ for _ in $(seq 1 40);do
   case "$state" in COMPLETE) break;;FAILED|CANCELLED) jq -c '{state,error}' "$out/engine.json";exit 1;;esac
   sleep 3
 done
+jq -c '{state,output,error}' "$out/engine.json"
 jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_SHOP_ENGINE_PASS"))' "$out/engine.json" >/dev/null
 echo "EZ_SHOP_ENGINE_VERIFIED $rev"
 # Preflight all four exact IDs and expected descriptions before changing any sale flag.

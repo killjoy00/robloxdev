@@ -1,0 +1,70 @@
+name: EZ Trivia remaining launch requirements
+on:
+  push:
+    branches: [main]
+    paths: [games/ez-trivia/listing/launch-retry-v1.json]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - games/ez-trivia/listing/launch-retry-v1.json
+      - games/ez-trivia/listing/provision-launch.sh
+      - games/ez-trivia/tests/content-rating-audit.luau
+      - .github/workflows/ez-trivia-launch-finish.yml
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-launch-finish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install 'Pillow==11.3.0'
+          python3 games/ez-trivia/listing/render-launch.py launch-art
+          bash -n games/ez-trivia/listing/provision-launch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez-launch-finish-art
+          path: launch-art/*.png
+  ratings-inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          bash games/ez-trivia/tools/prepare_flags.sh
+          mkdir -p rating-audit
+          (cd games/ez-trivia && /tmp/luau/luau tests/content-rating-audit.luau) > rating-audit/keyword-review.tsv
+          grep 'EZ_RATINGS_' rating-audit/keyword-review.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez-trivia-rating-review-leads
+          path: rating-audit/keyword-review.tsv
+  finish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: artwork
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [settings, home, badges, product]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ez-launch-finish-art
+          path: launch-art
+      - name: Apply exact approved launch configuration
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/listing/provision-launch.sh ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-launch-finish-${{ matrix.mode }}-receipts
+          path: launch-results/*.json
+          if-no-files-found: ignore
