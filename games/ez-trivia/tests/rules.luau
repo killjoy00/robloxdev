@@ -260,3 +260,32 @@ assert(Career.allowed(Career.Accessories,"halo",7,false) and not Career.allowed(
 assert(Career.profile({xp=0,outfit="velvet",accessory="starpack",victory="aurora"}).outfit=="velvet")
 assert(Career.profile({xp=0,accessory="halo"}).accessory=="none")
 print("Showtime daily seed, UTC periods, duplicate reservation, vote tally, reveal distribution, podium and cosmetic gates passed")
+
+local Club=require("../src/shared/Club")
+local Room=require("../src/shared/RoomRules")
+local old={xp=0}
+Club.login(old,20000);Club.login(old,20000);assert(old.xp==10 and old.club.loginStreak==1)
+Club.login(old,20001);Club.login(old,20002);assert(old.club.loginStreak==3 and old.club.unlocks.sunrise)
+Club.login(old,20004);assert(old.club.loginStreak==1 and old.club.longestLogin==3)
+local profile={xp=0}
+local day=20004
+local entry={score={points=1200,correct=6,attempts=10,bestStreak=5},categories={Science={attempted=5,correct=3},History={attempted=5,correct=3}},event="Science Lab",featured={"Science"},won=false,solo=true}
+Club.match(profile,day,entry)
+assert(profile.club.daily.claimed.play and profile.club.daily.claimed.accuracy and profile.club.daily.claimed.focus)
+assert(profile.club.categories.Science.correct==3 and profile.club.attempted==10 and profile.club.history[1].event=="Science Lab")
+local initial=profile.xp
+Club.match(profile,day,entry);assert(profile.xp==initial)
+for i=3,15 do Club.match(profile,day,entry) end
+assert(profile.club.unlocks.leagueMedal and profile.club.unlocks.seasonVisor and profile.club.unlocks.seasonJacket and profile.club.unlocks.seasonBurst)
+assert(profile.club.weekly.claimed.play and profile.club.weekly.claimed.accuracy and profile.club.weekly.claimed.streak)
+Club.profile(profile,day+1);assert(profile.club.daily.matches==0 and profile.club.unlocks.seasonBurst)
+for i=1,24 do Club.match(profile,day+1,entry) end
+assert(#profile.club.history==20)
+assert(Career.allowed(Career.Outfits,"sunrise",1,false,{sunrise=true}))
+assert(not Career.allowed(Career.Outfits,"sunrise",100,true,{}))
+assert(Career.profile({xp=0,outfit="sunrise",club={unlocks={sunrise=true}}}).outfit=="sunrise")
+assert(Career.profile({xp=0,outfit="sunrise"}).outfit=="classic")
+assert(Room.settings(1,"relaxed",false,#Season.Events).pace=="relaxed")
+assert(not Room.settings(999,"normal",true,#Season.Events) and not Room.settings(1,"exploit",true,#Season.Events) and not Room.settings(1,"normal","true",#Season.Events))
+assert(Room.member({members={["123"]=true}},123) and not Room.member({members={["123"]=true}},456) and not Room.member(nil,123))
+print("Clubhouse login idempotency, mission receipts, permanent season cosmetics, category history and private-room validation passed")

@@ -10,8 +10,8 @@ function L.compute(viewWidth,viewHeight,phase,mode,visual)
     local collapsed=live and mode=="collapsed"
     local width=math.min(w-12,wide and 900 or 560)
     local pad=6
-    local headerH=wide and 22 or 24
-    local statusH=16
+    local headerH=26
+    local statusH=15
     local cols=wide and 4 or 2
     local height
     if collapsed then
