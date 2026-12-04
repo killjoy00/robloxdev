@@ -111,6 +111,7 @@ local function updateCamera()
 end
 viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateCamera)
 updateCamera()
+local presentation=require(script.Parent:WaitForChild("FlightPresentation")).new(root,viewport,world,camera,C)
 local function part(parent,size,color,cf,material,kind)
     return new(kind or "Part",parent,{Size=size,Color=color,CFrame=cf,Anchored=true,CanCollide=false,CanTouch=false,CanQuery=false,
         Material=material or Enum.Material.Metal})
@@ -155,7 +156,7 @@ for i=1,14 do
 end
 local wreckage={}
 local function wreckBurst(x,z,big)
-    if reduced then return end
+    if reduced or presentation.low then return end
     for i=1,(big and 6 or 2) do
         if #wreckage>=48 then break end
         local a=rng:NextNumber(0,math.pi*2); local life=rng:NextNumber(.7,1.35)
@@ -176,7 +177,7 @@ local function environment(index,destination)
 end
 local sparks={}
 local function burst(x,z,color,big)
-    if reduced then return end
+    if reduced or presentation.low then return end
     local amount=big and 18 or 7
     for _=1,amount do
         if #sparks>=115 then break end
@@ -490,7 +491,7 @@ local pressureCue=""
 local weaponFx={}
 local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
-    if reduced then return end
+    if presentation.low and #weaponFx>=12 then return end
     if #weaponFx>=40 then return end
     local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
     local distance=(b-a).Magnitude
@@ -568,6 +569,7 @@ draw=function(s)
     latest=s
     local r=s.run
     reduced=s.profile.settings and s.profile.settings.reduced==true or false
+    presentation:observe(s,oldRun)
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
@@ -585,6 +587,7 @@ draw=function(s)
     local livery=r and r.paint or (s.profile.styles or {})[shipId] or "standard"
     if not (r and r.coop and r.paint) and not Career.styleOwned(s.profile,livery,s.premium) then livery="standard" end
     Art.style(own,livery)
+    Art.decal(own,((r and r.identity) or s.profile.identity or {}).decal or "none")
     local visibleWings={}
     for _,m in ipairs(r and r.convoy or {}) do
         if m.active and not m.captain then
@@ -592,13 +595,13 @@ draw=function(s)
             local model=convoyModels[m.id]
             if model and model:GetAttribute("Disabled")~=m.downed then model:Destroy();model=nil;convoyModels[m.id]=nil end
             if not model then
-                model=m.downed and Art.escapePod(world) or Art.ship(world,"player",m.shipId,r.world);model.Name="Convoy_"..m.role;model:ScaleTo(.86)
+                model=m.downed and Art.escapePod(world,(m.identity or {}).pod) or Art.ship(world,"player",m.shipId,r.world);model.Name="Convoy_"..m.role;model:ScaleTo(.86)
                 model:SetAttribute("Disabled",m.downed==true)
-                if not m.downed then Art.style(model,m.paint or "standard") end;convoyModels[m.id]=model
+                if not m.downed then Art.style(model,m.paint or "standard");Art.decal(model,(m.identity or {}).decal or "none") end;convoyModels[m.id]=model
                 local g=new("BillboardGui",model.PrimaryPart,{Size=UDim2.fromOffset(90,21),StudsOffset=Vector3.new(0,1.7,0),AlwaysOnTop=true})
                 local l=text(g,UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center
             end
-            model:PivotTo(CFrame.new(m.x,.15,m.z))
+            model:PivotTo(presentation.formation and hiddenPose or CFrame.new(m.x,.15,m.z))
         end
     end
     for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
@@ -667,7 +670,7 @@ draw=function(s)
         end
         if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
         if r.boss and oldRun and r.bossPhase~=oldRun.bossPhase and r.world==oldRun.world then
-            for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,C.amber,"phase"); break end end
+            if not presentation.low then for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,C.amber,"phase"); break end end end
         end
         hullFill.Size=UDim2.fromScale(math.clamp(r.hull/r.maxHull,0,1),1)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
@@ -759,13 +762,13 @@ draw=function(s)
             end
         end
         if r.shieldBreakId>lastShieldBreak then
-            lastShieldBreak=r.shieldBreakId; FX.emit(shockwaves,0,12,C.cyan,"shield")
+            lastShieldBreak=r.shieldBreakId; if not presentation.low then FX.emit(shockwaves,0,12,C.cyan,"shield") end
         end
         if r.hitId~=hitId then
             hitId=r.hitId
             hitFade=.30
-            if r.lastHit=="hull" then FX.emit(shockwaves,0,12,C.red,"impact")
-            elseif r.lastHit=="blocked" then FX.emit(shockwaves,0,12,C.green,"impact") end
+            if r.lastHit=="hull" and not presentation.low then FX.emit(shockwaves,0,12,C.red,"impact")
+            elseif r.lastHit=="blocked" and not presentation.low then FX.emit(shockwaves,0,12,C.green,"impact") end
             hitFlash.Color=r.lastHit=="hull" and C.red or (r.lastHit=="blocked" and C.green or C.cyan)
         end
         if r.phase=="combat" and (r.boss or r.rival) then
@@ -1290,6 +1293,15 @@ draw=function(s)
         for i=1,3 do setTool(i,nil,nil) end
         setPrimary("LEAVE CONVOY / NO PAYOUT",function() action("coopExit") end)
     end
+    if r and r.phase=="coopDeparture" then
+        overlay.Visible=not presentation.formation
+        title.Text="CONVOY DEPARTURE";title.TextColor3=C.green
+        desc.Text=string.format("Formation locked. Combat begins in %.1fs. Every pilot has an independent hull and one rescue charge.",r.coopDepartureRemaining or 0)
+        for i=1,4 do setChoice(i,nil,nil) end
+        for i=1,3 do setTool(i,nil,nil) end
+        setPrimary("LEAVE CONVOY",function() action("coopExit") end)
+    end
+    presentation:focus(r,choices,primary,activeButtons)
     oldRun=r
     if starport then starport:update(s) end
 end
@@ -1334,7 +1346,8 @@ end)
 UIS.InputBegan:Connect(function(input,processed)
     if processed or not latest or not latest.run then return end
     local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four}
-    local index=table.find(keys,input.KeyCode)
+    local index=table.find(keys,input.KeyCode) or table.find({Enum.KeyCode.ButtonX,Enum.KeyCode.ButtonY,Enum.KeyCode.ButtonL1,Enum.KeyCode.ButtonR1},input.KeyCode)
+    if input.KeyCode==Enum.KeyCode.ButtonR3 and latest.run.coop then require(script.Parent.ConvoyHUD).focus(convoyHUD);return end
     local id=index and latest.run.slots[index]
     if input.KeyCode==Enum.KeyCode.P and not latest.run.firstFlight and not latest.run.coop then
         if latest.run.phase=="combat" then action("pause",true) elseif latest.run.phase=="paused" then action("pause",false) end
@@ -1346,7 +1359,8 @@ RunService.RenderStepped:Connect(function(dt)
             if latest.profile.settings[key]==value then pendingAudio[key]=nil else audioRetryAt=os.clock();action("preference",{key=key,value=value});break end
         end
     end
-    if starport then starport:tick(dt) end
+    presentation:tick(dt)
+    if starport then starport.lowDetail=presentation.low;starport:tick(dt) end
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
@@ -1356,7 +1370,7 @@ RunService.RenderStepped:Connect(function(dt)
     UX.tickWarp(ux,dt)
     local r=latest and latest.run
     local combat=r and r.phase=="combat"
-    if combat then
+    if combat and not presentation.low then
         for _,v in ipairs(stars) do
             v.z+=v.speed*dt
             if v.z>30 then v.z=-43 end
@@ -1368,13 +1382,13 @@ RunService.RenderStepped:Connect(function(dt)
             v.part.CFrame=CFrame.new(v.x,-4,v.z)*CFrame.Angles(v.angle*.3,v.angle,v.angle*.4)
         end
     end
-    Art.animate(sceneItems,dt,visualTime,combat==true and not reduced)
+    Art.animate(sceneItems,dt,visualTime,combat==true and not presentation.low)
     for i,v in ipairs(backgroundBattle) do
         local t=visualTime*v.speed+v.offset
         local z=-36+((t*3.4)%70); local x=v.side*(18+5*math.sin(t*.47))
         local yaw=v.side*.6+math.sin(t*.5)*.35
         local cf=CFrame.new(x,-12-i%2,z)*CFrame.Angles(0,yaw,0)
-        if combat and not reduced then
+        if combat and not presentation.low then
             v.body.CFrame=cf;v.body.Transparency=.48;v.wing.CFrame=cf*CFrame.new(0,-.06,.35);v.wing.Transparency=.60
             v.trail.CFrame=cf*CFrame.new(0,0,-2.1); v.trail.Transparency=.83+.11*math.sin(t*5)
             -- Low-contrast volleys move across the distant opposing fleet, never the gameplay plane.
@@ -1403,9 +1417,10 @@ RunService.RenderStepped:Connect(function(dt)
         local f=ux.ejectProgress;ux.pod:PivotTo(CFrame.new(13*f,.5+f*1.4,12+5*f)*CFrame.Angles(0,-1.2,-.25*f))
     else
         ux.pod:PivotTo(hiddenPose)
-        own:PivotTo((r and r.firstFlight and r.phase=="ended") and hiddenPose or (previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035)))
+        own:PivotTo((presentation.formation or (r and r.firstFlight and r.phase=="ended")) and hiddenPose or (previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035)))
     end
     local function animateEngines(model,offset)
+        if presentation.low then return end
         for _,p in ipairs(model:GetChildren()) do
             if p.Name=="EngineFlame" then p.Transparency=.13+math.sin(visualTime*24+offset)*.10
             elseif p.Name=="EngineTrail" then p.Transparency=.66+.12*math.sin(visualTime*14+offset) end
@@ -1484,7 +1499,7 @@ RunService.RenderStepped:Connect(function(dt)
     if combat and bossIntro>0 then
         bossIntro=math.max(0,bossIntro-dt)
         if r.beam<=0 and r.mode~="archive" then warning.Text="WARNING / "..string.upper(Run.stage(r).bossName); warning.TextColor3=C.amber end
-    else warning.TextColor3=C.red end
+    else warning.TextColor3=presentation.highContrast and C.amber or C.red end
     if hitFade>0 then
         hitFade=math.max(0,hitFade-dt)
         hitFlash.Transparency=reduced and 1 or 1-.45*hitFade/.30

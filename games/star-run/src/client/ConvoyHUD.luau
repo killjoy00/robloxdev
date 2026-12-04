@@ -64,4 +64,17 @@ function H.draw(self,r,blocked)
         end
     end
 end
+function H.focus(self)
+    local gui=game:GetService("GuiService")
+    local buttons={}
+    if self.root.Visible then
+        for _,row in ipairs(self.rows) do if row.cell.Visible and row.rescue.Visible then table.insert(buttons,row.rescue) end end
+    end
+    if self.controls.Visible then
+        for _,b in ipairs(self.perks) do if b.Active then table.insert(buttons,b) end end
+    end
+    if #buttons==0 then gui.SelectedObject=nil;return end
+    local i=table.find(buttons,gui.SelectedObject) or 0
+    gui.SelectedObject=buttons[i%#buttons+1]
+end
 return H

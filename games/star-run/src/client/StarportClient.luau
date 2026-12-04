@@ -427,6 +427,16 @@ function Client:arrive(previous,s)
         t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
         if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
         t.model.Name="Local arrival";t.model:ScaleTo(2.1);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
+        if previous.coop and previous.win then
+            t.followers={}
+            for _,m in ipairs(previous.convoy or {}) do
+                if m.active and not m.downed and m.id~=previous.coopMember then
+                    local follower=Art.ship(workspace,"player",m.shipId,1);follower.Name="Local convoy arrival";follower:ScaleTo(1.7)
+                    Art.style(follower,m.paint or "standard");Art.decal(follower,(m.identity or {}).decal or "none")
+                    table.insert(t.followers,follower)
+                end
+            end
+        end
     end
 end
 function Client:update(s)
@@ -485,6 +495,10 @@ function Client:tick(dt)
             if t.model and camera then
                 local pos=t.base.Position+Vector3.new(0,11*(1-a)^2,-15*(1-a))
                 t.model:PivotTo(CFrame.new(pos))
+                for i,m in ipairs(t.followers or {}) do
+                    local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-a),i*3)
+                    m:PivotTo(CFrame.new(pos+offset))
+                end
                 camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(t.base.Position+Vector3.new(14,10,-15),pos)
             end
             self.cinema.BackgroundTransparency=t.model and math.clamp(a*3,0,1) or .14
