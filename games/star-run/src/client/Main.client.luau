@@ -26,6 +26,7 @@ local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local reduced=false
 local audioSettings={}
 local pendingAudio={}
+local audioRetryAt=0
 local convoyModels={}
 local leaveAt=0
 local C={
@@ -1321,14 +1322,7 @@ remote.OnClientEvent:Connect(function(s)
     musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects")
     Audio.observe(audio,s.run)
     draw(s)
-    if not s.run and not s.suspended and not s.busy and not s.loading and not s.blocked then
-        task.defer(function()
-            if latest~=s then return end
-            for key,value in pairs(pendingAudio) do
-                if s.profile.settings[key]==value then pendingAudio[key]=nil else action("preference",{key=key,value=value});break end
-            end
-        end)
-    end
+
 end)
 task.spawn(function()
     while not latest do action("ready"); task.wait(1) end
@@ -1343,6 +1337,11 @@ UIS.InputBegan:Connect(function(input,processed)
     elseif id and latest.run.phase=="combat" and latest.run.cooldowns[id]<=0 then action("cast",id) end
 end)
 RunService.RenderStepped:Connect(function(dt)
+    if latest and not latest.run and not latest.suspended and not latest.busy and not latest.loading and not latest.blocked and os.clock()-audioRetryAt>.8 then
+        for key,value in pairs(pendingAudio) do
+            if latest.profile.settings[key]==value then pendingAudio[key]=nil else audioRetryAt=os.clock();action("preference",{key=key,value=value});break end
+        end
+    end
     if starport then starport:tick(dt) end
     dt=math.min(dt,.05)
     visualTime+=dt

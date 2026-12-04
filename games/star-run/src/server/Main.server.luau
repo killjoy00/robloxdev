@@ -228,7 +228,9 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="preference" then selected(s) end
                 if operation=="hopRecord" and not s.practice then Boards.sync(player.UserId,s.profile) end
             end
-        elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase" or operation=="preference" or operation=="style" or operation=="hopRecord") then
+        elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="hopRecord") then
+            s.message=transportOK and "Selection unavailable." or "Setting not confirmed. Retry when ready."
+        elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
             if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
             else s.message="Purchase not confirmed. Retry the same receipt." end
         else failed(s,why) end
