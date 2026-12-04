@@ -27,5 +27,6 @@
       "name": "VIP Contestant Pack",
       "price": 149
     }
-  ]
+  ],
+  "activation_retry": 1
 }
