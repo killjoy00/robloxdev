@@ -39,7 +39,7 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  function self:board(p,key)
   if self.closed or self:busy(p) or not canBoard(p) then msg(p,"Wait for your profile or current transfer.");return end
   if not atBay(p,key)then msg(p,"Step onto the boarding pier.");return end
-  local ok,note=Queue.board(self.queue,tostring(p.UserId),key,workspace:GetServerTimeNow());msg(p,note);if ok then changed()end
+  local ok,note=Queue.board(self.queue,tostring(p.UserId),key,workspace:GetServerTimeNow());msg(p,note);if ok then if self.queue.byPlayer[tostring(p.UserId)]==key then activate(p,"boarded",Queue.specs[key].mode)end;changed()end
  end
  self.art=Art.build(function(p,key)
   if self.closed or self:busy(p)then return end

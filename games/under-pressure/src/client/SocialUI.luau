@@ -46,7 +46,7 @@ function S.new(gui,command,id)
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
- self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards")},command)
+ self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards"),events=page("events"),patron=page("patron")},command)
  function self:harborSize(enabled,height)
   local h=enabled and math.clamp(math.floor(height)-124,190,430) or 210
   local k=tostring(enabled)..":"..h;if self.harborSizeKey==k then return end;self.harborSizeKey=k
@@ -58,7 +58,7 @@ function S.new(gui,command,id)
   elseif key=="crew" then panel.Visible=false;toggle("lounge","Crew office");if self.state then LobbyUI.update(self.lounge,self.state)end
   elseif key=="help" then panel.Visible=false;toggle("help","How to play")
   elseif key=="social" then panel.Visible=false;toggle("chat","Bubble Cafe • wave to the crew")
-  elseif key=="journal" or key=="trophy" or key=="showroom" or key=="boards" then panel.Visible=false;toggle(key,({journal="Collector journal & challenges",trophy="Trophy hall",showroom="Submarine showroom",boards="Expedition record boards"})[key]);ProgressUI.open(self.progressUI,key,self.state)end
+  elseif key=="journal" or key=="trophy" or key=="showroom" or key=="boards" or key=="events" or key=="patron" then panel.Visible=false;toggle(key,({journal="Collector journal & challenges",trophy="Trophy hall",showroom="Submarine showroom",boards="Expedition record boards",events="Weekend Dive Cup",patron="Harbor Patron"})[key]);ProgressUI.open(self.progressUI,key,self.state)end
  end
  self.chatButton=btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
  self.scoresButton=btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)

@@ -19,6 +19,11 @@ local Cosmetics=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local ShipCatalog=require(ReplicatedStorage.Shared:WaitForChild("ShipCatalog"))
 local Progress=require(ReplicatedStorage.Shared:WaitForChild("Progression"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
+local Events=require(ReplicatedStorage.Shared:WaitForChild("Events"))
+local Telemetry=require(script.Parent:WaitForChild("Telemetry"))
+local Patron=require(script.Parent:WaitForChild("Patron"))
+local PatronCatalog=require(ReplicatedStorage.Shared:WaitForChild("PatronCatalog"))
+local patronActive={};local lessonStarted={};local lessonDone={};local firstChoice={};local lastOffer={};local matchStartedAt=0
 local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
 local travel
 local HttpService=game:GetService("HttpService")
@@ -27,7 +32,7 @@ local profiles={};local sessions={};local identityChanged={};local recorded={};l
 local function privateSnapshot(id)
  local data=profiles[id];local stats=data and Profiles.summary(data) or nil;local career=data and Career.summary(data.records) or nil
  if career and stats then career.online=stats.online;career.practice=stats.practice end
- return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic",homecoming=homecomings[id]}
+ return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic",homecoming=homecomings[id],patron=patronActive[id]==true,patronConfigured=PatronCatalog.configured()}
 end
 local function publicSnapshot()
  local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;snap.ship=expedition and expedition.ship or nil;return snap
@@ -36,6 +41,7 @@ local function pushPrivate(id)
  privateVersions[id]=(privateVersions[id] or 0)+1
  local p=Players:GetPlayerByUserId(tonumber(id));if p then stateEvent:FireClient(p,"private",privateSnapshot(id)) end
 end
+Patron.bind(function(p)local id=tostring(p.UserId);patronActive[id]=Patron.owns(p);pushPrivate(id);if patronActive[id] then Telemetry.event(p,"PatronAccessConfirmed",1)end end)
 local function refreshProfile(id)
  local session=sessions[id];local view=Profiles.copy(session.base)
  for _,item in ipairs(session.queue)do view=Profiles.apply(view,item.record,item.look,item.at)end
@@ -82,7 +88,7 @@ local function readyForTravel(p)
 end
 local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
 if harborMode then
- harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then if type(payload)=="table" then notify(p,payload.message);stateEvent:FireClient(p,"activity",payload.kind)else notify(p,payload)end elseif key=="passage" then stateEvent:FireClient(p,"passage",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
+ harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then if type(payload)=="table" then notify(p,payload.message);stateEvent:FireClient(p,"activity",payload.kind)else notify(p,payload)end elseif key=="passage" then stateEvent:FireClient(p,"passage",payload);Telemetry.event(p,"DepartureReady",1)elseif key=="boarded" then Telemetry.step(p,2);Telemetry.event(p,"SubmarineBoarded",1,payload)else stateEvent:FireClient(p,"station",key);if key=="events" then Telemetry.event(p,"CupBoardOpened",1)elseif key=="patron" then Telemetry.event(p,"PatronShopOpened",1)end end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress,key=="patron" and Patron.owns(Players:GetPlayerByUserId(tonumber(id)))) and key or "classic" end)
 end
 local function spawnHarbor(p)
  if not harborMode then return end
@@ -119,7 +125,8 @@ local function add(p)
  local id=tostring(p.UserId)
  if expedition and not table.find(expedition.ids,id) then p:Kick("This submarine has departed with its assigned crew. Rejoin the experience to visit the harbor.");return end
  if expedition then arrivalDeadline=arrivalDeadline or now()+35 end
- if harborMode then spawnHarbor(p)end
+ if harborMode then spawnHarbor(p);Telemetry.step(p,1);Telemetry.event(p,"HarborVisit",1)else Telemetry.step(p,3);Telemetry.event(p,"ExpeditionArrival",1,expedition and expedition.mode or "public")end
+task.spawn(function()local owned=Patron.owns(p);if p.Parent==Players then patronActive[id]=owned;pushPrivate(id)end end)
  if not s.players[id] then Rules.add(s,id,p.DisplayName,false);restoreLook(id) else s.players[id].connected=true end
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
@@ -144,7 +151,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;lastProgress[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
+ Telemetry.departed(p,s.phase,expedition and expedition.mode);patronActive[id]=nil;lessonStarted[id]=nil;lessonDone[id]=nil;firstChoice[id]=nil;lastOffer[id]=nil;lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;lastProgress[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -164,11 +171,16 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if harbor and harbor:busy(p) then return false end
- if action=="leaderboard" and harbor then
-  if lastBoard[id] and t-lastBoard[id]<2 then return {available=false,rows={},loading=true}end;lastBoard[id]=t;local day,week=Progress.keys(DateTime.now().UnixTimestampMillis);return Boards.read(a,b,a=="day" and day or week)
+ if action=="lessonStarted" and harbor then if not lessonStarted[id] then lessonStarted[id]=t;Telemetry.event(p,"GuidedLessonStarted",1)end;return true
+ elseif action=="lessonCompleted" and harbor then if lessonStarted[id] and t-lessonStarted[id]>=6 and not lessonDone[id]then lessonDone[id]=true;Telemetry.event(p,"GuidedLessonSelfReportedComplete",1)end;return true
+ elseif action=="lessonSkipped" and harbor then if not lessonStarted[id] and not lessonDone[id]then lessonDone[id]=true;Telemetry.event(p,"GuidedLessonSkipped",1)end;return true
+ elseif action=="patronOffer" and harbor then if lastOffer[id] and t-lastOffer[id]<2 then return {configured=PatronCatalog.configured(),available=false}end;lastOffer[id]=t;local offer=Patron.offer(p);patronActive[id]=offer.owned==true;pushPrivate(id);return offer
+ elseif action=="patronBuy" and harbor then return Patron.prompt(p)
+ elseif action=="leaderboard" and harbor then
+  if lastBoard[id] and t-lastBoard[id]<2 then return {available=false,rows={},loading=true}end;lastBoard[id]=t;local day,week=Progress.keys(DateTime.now().UnixTimestampMillis);local cup=Events.view(DateTime.now().UnixTimestampMillis);return Boards.read(a,b,a=="day" and day or a=="event" and cup.key or week)
  elseif action=="refreshProgress" and harbor then if lastProgress[id] and t-lastProgress[id]<5 then return false end;lastProgress[id]=t;pushPrivate(id);return true
  elseif action=="ship" and harbor and type(a)=="string" then
-  local session=sessions[id];local data=profiles[id];if not session or session.loading or not data or travel.busy[p.UserId] or not ShipCatalog.allowed(a,Profiles.summary(data),data.progress) then return false end
+  local session=sessions[id];local data=profiles[id];if not session or session.loading or not data or travel.busy[p.UserId] or not ShipCatalog.allowed(a,Profiles.summary(data),data.progress,a=="patron" and Patron.owns(p)) then return false end
   local q=s.players[id];if not q then return false end;local look={animal=q.animal,suit=q.suit,accessory=q.accessory,pod=q.pod,victory=q.victory or "confetti",ship=a};if data.identity then for k,v in pairs(data.identity)do if k~="ship" then look[k]=v end end end;enqueue(id,nil,look,DateTime.now().UnixTimestampMillis);return true
  elseif action=="leaveBay" and harbor then return harbor:leave(p)
  elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor then harbor:leave(p)end;return travel:request(p,action,a)
@@ -190,8 +202,8 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  elseif action=="holdDeparture" and not harborMode then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
  elseif action=="start" and not harborMode then
   if s.phase=="lobby" and expedition then return false end
-  if Rules.start(s,id,t) then Departure.release(s);publish();return true end
- elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
+  if Rules.start(s,id,t) then matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};for _,who in ipairs(Players:GetPlayers())do Telemetry.event(who,s.match>1 and "ExpeditionRematch" or "ExpeditionStarted",1,expedition and expedition.mode)end;Departure.release(s);publish();return true end
+ elseif action=="choose" then local accepted=Rules.choose(s,id,a,b,c,d,e,t);if accepted and not firstChoice[id]then firstChoice[id]=true;Telemetry.step(p,4);Telemetry.event(p,"FirstChoiceAccepted",1,expedition and expedition.mode)end;return accepted
  elseif action=="react" then if Rules.react(s,id,a,t) then reactionDirty=true;return true end
  elseif action=="identity" then if returning[p.UserId] or travel.busy[p.UserId] then return false end;local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
   identityChanged[id]=true;local data=profiles[id];local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory,ship=data and data.identity and data.identity.ship or "classic"};local stamp=DateTime.now().UnixTimestampMillis
@@ -220,7 +232,7 @@ while true do
   local minimum=expedition.mode=="practice" and 1 or 3
   if ready and humans>=minimum and (humans>=#expedition.ids or t>=arrivalDeadline) then
    if expedition.mode=="practice" then for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local q=s.players["bot-"..i];q.personality=Rules.bots[i][2];q.animal=Rules.animals[i];q.suit=Rules.suits[i];q.accessory=Rules.accessories[i%8+1];q.pod=Rules.pods[(i-1)%4+1]end end end
-   if s.host and Rules.start(s,s.host,t)then arrivalDeadline=nil;publish()end
+   if s.host and Rules.start(s,s.host,t)then matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};for _,who in ipairs(Players:GetPlayers())do Telemetry.event(who,"ExpeditionStarted",1,expedition.mode)end;arrivalDeadline=nil;publish()end
   elseif t>=arrivalDeadline and humans<minimum and not s.waitingNotice then s.waitingNotice=true;for _,p in ipairs(Players:GetPlayers())do notify(p,"Not enough divers arrived. Return to the harbor or wait for your crew.")end end
  end
  if not harborMode and Rules.advance(s,t) then
@@ -228,8 +240,8 @@ while true do
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
    for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
-    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,eligibleOnline=not hasBots and #q.dives==6 and (function()local n=0;for _,other in pairs(s.players)do if not other.bot and other.connected and #other.dives==6 then n+=1 end end;return n>=3 end)(),opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
-    enqueue(id,record,nil,0)
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,startedAt=matchStartedAt,eligibleOnline=not hasBots and #q.dives==6 and (function()local n=0;for _,other in pairs(s.players)do if not other.bot and other.connected and #other.dives==6 then n+=1 end end;return n>=3 end)(),opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
+    enqueue(id,record,nil,0);local who=Players:GetPlayerByUserId(tonumber(id));if who and #q.dives==6 then Telemetry.step(who,5);Telemetry.event(who,"ExpeditionCompleted",1,hasBots and "practice" or "online");Telemetry.event(who,"ExpeditionDurationSeconds",math.max(0,math.floor((record.at-matchStartedAt)/1000)),hasBots and "practice" or "online");if Events.admit(record.startedAt,record.at,record.eligibleOnline)then Telemetry.event(who,"CupExpeditionCompleted",1)end end
    end end
   end
   publish()

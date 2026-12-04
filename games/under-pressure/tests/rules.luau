@@ -163,3 +163,13 @@ assert(ShipCatalog.allowed("aurora",{},progress) and not ShipCatalog.allowed("go
 local practice=Progress.normalize(nil);Progress.add(practice,{at=t,practice=true,rank=1,total=999,dives=dives});assert(Progress.view(practice,{},t).dayScore==0)
 local later=Progress.view(progress,{},t+86400000*8);assert(later.weeklyDone==0 and later.weeklyReward and later.discoveries["1"])
 print("Progression: UTC windows, online-only boards, permanent journal and weekly unlock passed")
+
+local Events=require("../src/shared/Events");local dayMs=86400000;local monday=4*dayMs;local saturday=monday+5*dayMs+18*3600000
+assert(not Events.view(saturday-1).active and Events.view(saturday).active and not Events.view(monday+7*dayMs).active)
+assert(Events.admit(saturday,saturday+1000,true)==tostring(saturday) and not Events.admit(saturday,saturday+1000,false))
+assert(not Events.admit(saturday-1,saturday+1000,true) and not Events.admit(saturday,monday+7*dayMs+1800001,true))
+local cupP=Progress.normalize(nil);for i=1,3 do Progress.add(cupP,{id="cup"..i,at=saturday+10000+i,startedAt=saturday,rank=1,total=30+i,practice=false,eligibleOnline=true,dives=dives})end
+local cupV=Progress.view(cupP,{},saturday+20000).cup;assert(cupV.best==33 and cupV.completed==3 and ShipCatalog.allowed("cup",{},cupP))
+assert(not ShipCatalog.allowed("patron",{},cupP,false) and ShipCatalog.allowed("patron",{},cupP,true))
+assert(not require("../src/shared/PatronCatalog").configured())
+print("Weekend Cup boundaries, human-only admission, earned event paint and fail-closed patron pass passed")
