@@ -12,6 +12,7 @@ local Camera=require(script.Parent:WaitForChild("ArenaCamera"))
 local DailyUI=require(script.Parent:WaitForChild("DailyUI"))
 local ClubUI=require(script.Parent:WaitForChild("ClubUI"))
 local RoomUI=require(script.Parent:WaitForChild("RoomUI"))
+local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
@@ -85,7 +86,7 @@ local statusBox=frame(panel,"AnswerStatus",UDim2.fromOffset(0,0),UDim2.fromOffse
 statusBox.BackgroundTransparency=1
 local status=text(statusBox,"Status",UDim2.fromScale(.025,.045),UDim2.fromScale(.95,.91),"Get ready!",ice,Enum.Font.GothamBold,15)
 local score=frame(gui,"Scoreboard",UDim2.new(.5,0,1,-6),UDim2.new(.43,0,0,32),dark,8)
-score.AnchorPoint=Vector2.new(.5,1);score.BackgroundTransparency=.22;capped(score,330,36);outline(score,C(80,100,142),1.2)
+score.AnchorPoint=Vector2.new(.5,1);score.BackgroundTransparency=.22;capped(score,390,36);outline(score,C(80,100,142),1.2)
 local points=text(score,"Points",UDim2.fromScale(.02,.02),UDim2.fromScale(.48,.96),"0 PTS",gold,Enum.Font.GothamBlack,19)
 local stats=text(score,"Stats",UDim2.fromScale(.52,.05),UDim2.fromScale(.46,.9),"0 CORRECT",ice,Enum.Font.GothamBold,12)
 local board=frame(gui,"Standings",UDim2.fromScale(.985,.51),UDim2.fromScale(.235,.27),dark,12)
@@ -156,9 +157,11 @@ local club=ClubUI.mount(gui)
 local rooms=RoomUI.mount(gui)
 local clubBtn=control("Club","CLUB",quick)
 local roomBtn=control("Friends","FRIENDS",quick)
-clubBtn.Activated:Connect(function() rooms.hide();daily.hideIfIdle();club.open() end)
-roomBtn.Activated:Connect(function() club.hide();daily.hideIfIdle();rooms.open() end)
-dailyBtn.Activated:Connect(function() club.hide();rooms.hide();daily.open() end)
+local practiceBtn=control("Practice","PRACTICE",quick)
+local lobbyUI
+clubBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;rooms.hide();daily.hideIfIdle();club.open() end)
+roomBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();daily.hideIfIdle();rooms.open() end)
+dailyBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();rooms.hide();daily.open() end)
 camBtn.Activated:Connect(function() camBtn.Text=Camera.toggle() and "ARENA" or "FOLLOW" end)
 soundBtn.Activated:Connect(function() soundBtn.Text=Audio.toggle() and "SOUND ON" or "MUTED" end)
 local careerPanel=frame(gui,"CareerPanel",UDim2.fromScale(.5,.5),UDim2.fromScale(.86,.51),dark,13)
@@ -167,6 +170,8 @@ outline(careerPanel,gold,1.5)
 local title=left(text(careerPanel,"CareerTitle",UDim2.fromScale(.035,.025),UDim2.fromScale(.74,.12),"YOUR CAREER",gold,Enum.Font.GothamBlack,24));title.ZIndex=21
 local close=control("Close","CLOSE",careerPanel);close.Position=UDim2.fromScale(.79,.035);close.Size=UDim2.fromScale(.18,.10);close.ZIndex=22
 close.Activated:Connect(function() careerPanel.Visible=false end)
+lobbyUI=LobbyUI.mount(gui,function() careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.open("prizes") end,function() careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.hide() end)
+practiceBtn.Activated:Connect(function() lobbyUI.open() end)
 local careerSummary=left(text(careerPanel,"Summary",UDim2.fromScale(.035,.15),UDim2.fromScale(.93,.18),"Loading profile…",ice,Enum.Font.GothamBold,20));careerSummary.ZIndex=21
 local trophyText=left(text(careerPanel,"Trophies",UDim2.fromScale(.035,.34),UDim2.fromScale(.93,.17),"Trophies",muted,Enum.Font.GothamMedium,15));trophyText.ZIndex=21
 local scroller=Instance.new("ScrollingFrame");scroller.Name="Wardrobe";scroller.Position=UDim2.fromScale(.035,.52);scroller.Size=UDim2.fromScale(.93,.45)
@@ -190,11 +195,14 @@ local function addList(field,entries)
         table.insert(cosmeticButtons,{button=b,field=field,entry=entry,entries=entries})
         b.Activated:Connect(function()
             if field=="reaction" then action:FireServer("react",entry.id)
-            else action:FireServer("cosmetic",field,entry.id) end
+            else
+                if field=="buzzer" and b.Active then Audio.buzzer(entry.id) end
+                action:FireServer("cosmetic",field,entry.id)
+            end
         end)
     end
 end
-addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("reaction",Career.Reactions)
+addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("trail",Career.Trails);addList("pet",Career.Pets);addList("buzzer",Career.Buzzers);addList("entrance",Career.Entrances);addList("reaction",Career.Reactions)
 local passPrice=nil
 local seenPassId=0
 local lastPriceCheck=-math.huge
@@ -253,8 +261,8 @@ local function careerUpdate()
     shop.Active=id>0 and passPrice~=nil and not premium;shop.AutoButtonColor=shop.Active
     if id>0 and not premium then getPrice() end
 end
-careerBtn.Activated:Connect(function() club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
-for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
+careerBtn.Activated:Connect(function() lobbyUI.hide();club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
+for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,108);votePanel.Visible=false
 local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.22),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
@@ -309,6 +317,13 @@ local function geometry()
         local r=g.rects[key];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
     end
     panel.Size=UDim2.fromOffset(g.width,g.height)
+    if data.mode=="team" then
+        score.Size=UDim2.fromOffset(math.min(width-20,width<560 and math.floor(width*.76) or 390),36)
+        points.Size=UDim2.fromScale(.64,.96);stats.Position=UDim2.fromScale(.67,.05);stats.Size=UDim2.fromScale(.31,.9)
+    else
+        score.Size=UDim2.new(.43,0,0,32)
+        points.Size=UDim2.fromScale(.48,.96);stats.Position=UDim2.fromScale(.52,.05);stats.Size=UDim2.fromScale(.46,.9)
+    end
     place(eyebrow,"eyebrow");place(chip,"chip");place(timer,"timer")
     place(track,"track");place(category,"category");place(toggle,"toggle");place(expand,"expand")
     place(progress,"progress");place(statusBox,"status")
@@ -340,10 +355,14 @@ local function geometry()
     local dailyBusy=daily.isLocked() or player:GetAttribute("TriviaDailyBusy")==true
     careerBtn.Visible=lobby and not dailyBusy and not roomSetup;clubBtn.Visible=careerBtn.Visible;roomBtn.Visible=(lobby or roomSetup) and not dailyBusy
     dailyBtn.Visible=lobby and not data.private and not dailyBusy and not roomSetup
+    local active=false
+    for _,r in ipairs(data.standings or {}) do if r.id==player.UserId and r.active then active=true;break end end
+    practiceBtn.Visible=not data.private and not dailyBusy and not roomSetup and (lobby or not active)
     helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
+    lobbyUI.arena(active and not lobby)
     votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
     local buttons={camBtn,soundBtn}
-    for _,b in ipairs({careerBtn,clubBtn,roomBtn,dailyBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
+    for _,b in ipairs({careerBtn,clubBtn,roomBtn,dailyBtn,practiceBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
     local buttonW=width<560 and 46 or 64
     local barW=math.min(width-16,#buttons*(buttonW+4))
     quick.Size=UDim2.fromOffset(barW,34)
@@ -383,6 +402,14 @@ local function scoreUpdate()
     points.Text=string.format("%d PTS",s.points)
     if not s.active and (s.predictionCount or 0)>0 then points.Text=string.format("%d / %d PICKS",s.predictionCorrect or 0,s.predictionCount) end
     local best=player:GetAttribute("TriviaBest")
+    stats.TextColor3=ice
+    if data.mode=="team" and data.team then
+        points.Text=string.format("RED %.2f  /  BLUE %.2f",data.team[1].average,data.team[2].average)
+        points.TextScaled=true
+        stats.Text=s.team and ((s.team==1 and "RED" or "BLUE").."  •  "..s.points.." PTS") or "TEAM SHOWDOWN"
+        stats.TextColor3=s.team==1 and coral or s.team==2 and C(104,184,255) or ice
+        return
+    end
     stats.Text=string.format("%d CORRECT  /  %d STREAK%s",s.correct,s.streak,best and ("\nBEST "..best) or "")
     if not s.active and (s.predictionCount or 0)>0 then stats.Text="SPECTATOR PICKS" end
 end
@@ -481,7 +508,7 @@ local function read()
         question.Text=q.prompt
         status.Text=s.competing and "Choose a colored platform" or "SPECTATOR • tap an answer"
     elseif isReveal and q then
-        eyebrow.Text="THE ANSWER IS"
+        eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
         category.Text=string.upper(q.category)
         question.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];question.TextColor3=green
         local picks=data.distribution or {0,0,0,0}
@@ -508,6 +535,13 @@ local function read()
         for _,id in ipairs(data.winners or {}) do for _,r in ipairs(rows) do if r.id==id then table.insert(names,r.name) end end end
         category.Text=won and "YOU ARE THE CHAMPION" or "SHOWDOWN COMPLETE"
         question.Text=#names>0 and table.concat(names," & ") or "Great round!"
+        if data.mode=="team" then
+            local side=data.teamWinner or 0
+            local name=side==1 and "RED" or "BLUE"
+            question.Text=side>0 and (name.." TEAM WINS!") or data.teamResult=="incomplete" and "Team match incomplete" or "Team draw!"
+            category.Text=won and "YOUR TEAM WON" or "TEAM SHOWDOWN COMPLETE"
+            resultsTitle.Text=side>0 and (name.." TEAM  /  TOP SCORERS") or "TEAM SHOWDOWN  /  TOP SCORERS"
+        else resultsTitle.Text="FINAL STANDINGS" end
         question.TextColor3=gold
         info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,R.Rounds,s.streak) or "You're up in the next match."
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
@@ -521,8 +555,8 @@ local function read()
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
         category.Text="THE LIVE QUIZ SHOW"
-        question.Text=data.private and "Friends-only practice" or data.phase=="lobby" and "Choose the next show!" or "Ready to play?"
-        info.Text=data.private and "10 questions • private practice\nNo competitive scores or match rewards. Friends returns to public play." or "10 questions • run onto A, B, C or D\nDaily challenge and Club are available between matches."
+        question.Text=data.private and "Friends-only practice" or data.phase=="lobby" and (data.teamNext and "Next: Team Showdown!" or "Choose the next show!") or "Ready to play?"
+        info.Text=data.private and "10 questions • private practice\nNo competitive scores or match rewards. Friends returns to public play." or "10 questions • run onto A, B, C or D\nPractice, daily quiz, Club and hidden stars between matches."
         status.Text="NEXT MATCH STARTING"
     end
     scoreUpdate()
@@ -555,7 +589,7 @@ Run.RenderStepped:Connect(function()
         if zone~=currentZone then
             currentZone=zone
             if zone and tutorial and not tutorialZoneSeen then tutorialZoneSeen=true;tutorialText() end
-            if zone and os.clock()-lastChoiceAudio>.6 then Audio.play("choose");lastChoiceAudio=os.clock() end
+            if zone and os.clock()-lastChoiceAudio>.6 then Audio.buzzer(player:GetAttribute("TriviaBuzzer"));lastChoiceAudio=os.clock() end
             for i,s in ipairs(outlines) do
                 s.Thickness=i==zone and 3 or 1.4
                 cards[i].BackgroundColor3=i==zone and colors[i]:Lerp(navy,.55) or navy

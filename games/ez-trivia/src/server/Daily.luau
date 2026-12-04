@@ -4,6 +4,7 @@ local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local R=require(RS.Shared.Rules)
 local P=require(RS.Shared.Competition)
+local Analytics=require(script.Parent.SessionAnalytics)
 local D={}
 local store=DS:GetDataStore("EZTriviaCompetition_v1")
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaDaily";remote.Parent=RS
@@ -96,6 +97,7 @@ local function reveal(p,s,choice)
     if sessions[p]~=s or s.phase~="question" then return end
     s.phase="reveal"
     local q=s.questions[s.index]
+    if choice then Analytics.answer(p,"daily") end
     local earned=R.grade(s.score,choice,q.correct,s.index)
     tell(p,{phase="reveal",index=s.index,question=R.public(q,true),selected=choice or 0,earned=earned,score=s.score.points,deadline=now()+3.5})
 end

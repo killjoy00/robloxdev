@@ -64,6 +64,47 @@ local function apply(session)
     kit.sparkles.Enabled=kit.highlight.Enabled
     kit.crown.Visible=session.kind=="champion"
 end
+local function teamColor(team)
+    return team==1 and Color3.fromRGB(246,87,109) or team==2 and Color3.fromRGB(67,160,255) or nil
+end
+local function addPrizes(folder,player,head,torso,char)
+    local root=char:FindFirstChild("HumanoidRootPart")
+    local style=player:GetAttribute("TriviaTrail")
+    if root then
+        for _,n in ipairs({"TriviaTrailStart","TriviaTrailEnd"}) do
+            local old=root:FindFirstChild(n);if old then old:Destroy() end
+        end
+        if style=="starTrail" or style=="cometTrail" then
+            local a=Instance.new("Attachment");a.Name="TriviaTrailStart";a.Position=Vector3.new(0,-.55,.32);a.Parent=root
+            local b=Instance.new("Attachment");b.Name="TriviaTrailEnd";b.Position=Vector3.new(0,-1.05,.32);b.Parent=root
+            local trail=Instance.new("Trail");trail.Name="Prize trail";trail.Attachment0=a;trail.Attachment1=b
+            trail.Color=style=="starTrail" and ColorSequence.new(gold,Color3.fromRGB(189,135,255)) or ColorSequence.new(Color3.fromRGB(82,229,255),Color3.fromRGB(70,103,255))
+            trail.Lifetime=.30;trail.MinLength=.16;trail.LightEmission=.7;trail.FaceCamera=true
+            trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,1)})
+            trail.WidthScale=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,0)})
+            trail.Parent=folder
+        end
+    end
+    local pet=player:GetAttribute("TriviaPet")
+    if pet=="quizBot" or pet=="starPet" then
+        local x=torso.Size.X*.5+1.05
+        local bodyColor=pet=="quizBot" and Color3.fromRGB(122,83,177) or gold
+        local offset=CFrame.new(x,torso.Size.Y*.4,.25)
+        local p=ornament(folder,torso,"Prize companion",Vector3.new(.78,.78,.63),offset,bodyColor)
+        p.Shape=Enum.PartType.Ball
+        if pet=="quizBot" then
+            ornament(folder,torso,"Companion face",Vector3.new(.58,.42,.10),offset*CFrame.new(0,.035,-.31),Color3.fromRGB(23,37,63))
+            for _,dx in ipairs({-.15,.15}) do ornament(folder,torso,"Companion eye",Vector3.new(.10,.13,.06),offset*CFrame.new(dx,.08,-.38),Color3.fromRGB(107,239,210),Enum.Material.Neon) end
+            ornament(folder,torso,"Companion antenna",Vector3.new(.10,.29,.10),offset*CFrame.new(0,.48,0),gold)
+        else
+            for i=1,5 do
+                local a=i*math.pi*2/5
+                ornament(folder,torso,"Sprite ray",Vector3.new(.20,.40,.20),offset*CFrame.new(math.sin(a)*.42,math.cos(a)*.42,0)*CFrame.Angles(0,0,-a),gold,Enum.Material.Neon)
+            end
+            for _,dx in ipairs({-.14,.14}) do ornament(folder,torso,"Sprite eye",Vector3.new(.09,.13,.06),offset*CFrame.new(dx,.06,-.32),Color3.fromRGB(47,33,59)) end
+        end
+    end
+end
 local function attach(session,char)
     if session.player.Character~=char then return end
     local hum=char:FindFirstChildOfClass("Humanoid")
@@ -75,6 +116,9 @@ local function attach(session,char)
     local folder=Instance.new("Folder");folder.Name="EZTriviaContestant";folder.Parent=char
     local palette=Style.palette(session.player.UserId,session.player:GetAttribute("TriviaOutfit"))
     local base,accent=rgb(palette.base),rgb(palette.accent)
+    local team=session.player:GetAttribute("TriviaTeam")
+    local teamTint=teamColor(team)
+    if teamTint then accent=teamTint end
     -- The R6 and R15 torso panels scale to actual body geometry. No asset uploads.
     makeBib(folder,torso,true,base,accent)
     makeBib(folder,torso,false,base,accent)
@@ -103,6 +147,7 @@ local function attach(session,char)
             ornament(folder,arm,"Sleeve piping",Vector3.new(d.X+.13,d.Y*.065,d.Z+.13),CFrame.new(0,d.Y*.09,0),accent)
         end
     end
+    addPrizes(folder,session.player,head,torso,char)
     local nameplate=Instance.new("BillboardGui")
     nameplate.Name="Contestant nameplate";nameplate.Adornee=head
     nameplate.Size=UDim2.fromOffset(168,48);nameplate.StudsOffset=Vector3.new(0,head.Size.Y*.5+1.0,0)
@@ -112,7 +157,7 @@ local function attach(session,char)
     panel.BackgroundColor3=Color3.fromRGB(21,25,44);panel.BackgroundTransparency=.1
     panel.BorderSizePixel=0;panel.Parent=nameplate;corner(panel,10)
     local edge=Instance.new("UIStroke");edge.Color=accent;edge.Thickness=2;edge.Parent=panel
-    label(panel,"Player",session.player.DisplayName,UDim2.fromScale(.92,.48),UDim2.fromScale(.04,.03),Enum.Font.GothamBold,white)
+    label(panel,"Player",(teamTint and (team==1 and "RED  /  " or "BLUE  /  ") or "")..session.player.DisplayName,UDim2.fromScale(.92,.48),UDim2.fromScale(.04,.03),Enum.Font.GothamBold,white)
     local status=label(panel,"Status","CONTESTANT",UDim2.fromScale(.92,.39),UDim2.fromScale(.04,.53),Enum.Font.GothamBold,accent)
     local crownGui=Instance.new("BillboardGui")
     crownGui.Name="Champion crown";crownGui.Adornee=head;crownGui.Size=UDim2.fromOffset(54,44)
@@ -156,7 +201,9 @@ function C.bind(player)
     table.insert(session.connections,player:GetAttributeChangedSignal("TriviaOutfit"):Connect(function()
         if player.Character then attach(session,player.Character) end
     end))
-    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaAccessory"):Connect(function() if player.Character then attach(session,player.Character) end end))
+    for _,attr in ipairs({"TriviaAccessory","TriviaTeam","TriviaTrail","TriviaPet"}) do
+        table.insert(session.connections,player:GetAttributeChangedSignal(attr):Connect(function() if player.Character then attach(session,player.Character) end end))
+    end
     table.insert(session.connections,player:GetAttributeChangedSignal("TriviaLevel"):Connect(function() apply(session) end))
     table.insert(session.connections,player:GetAttributeChangedSignal("TriviaTitle"):Connect(function() apply(session) end))
     if player.Character then onCharacter(player.Character) end
@@ -205,12 +252,30 @@ function C.victory(player)
         emitter:Emit(45)
     elseif mode=="fountain" then emitter.Speed=NumberRange.new(7,12);emitter:Emit(40)
     elseif mode=="seasonBurst" then emitter.Color=ColorSequence.new(Color3.fromRGB(95,238,210),gold);emitter.Speed=NumberRange.new(5,9);emitter:Emit(55)
+    elseif mode=="crownPodium" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,245,190));emitter.Speed=NumberRange.new(6,10);emitter:Emit(80)
     elseif mode=="confetti" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,111,182));emitter:Emit(65)
     else emitter:Emit(20) end
     if mode=="cheer" or mode=="seasonBurst" then
         local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if hum then pcall(function() hum:PlayEmote("cheer") end) end
     end
+end
+function C.entrance(player)
+    local session=sessions[player];local kit=session and session.kit
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local effect=player:GetAttribute("TriviaEntrance")
+    if not kit or not root or (effect~="victoryArch" and effect~="spotlightEntry") then return end
+    local origin=root.Position
+    local folder=Instance.new("Folder");folder.Name="Contestant entrance effect";folder.Parent=workspace
+    local color=effect=="victoryArch" and gold or Color3.fromRGB(121,225,255)
+    for i=1,9 do
+        local a=i*math.pi*2/9
+        local p=Instance.new("Part");p.Name="Entrance spark";p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false
+        p.Material=Enum.Material.Neon;p.Color=color;p.Size=Vector3.new(.22,.8,.22);p.CFrame=CFrame.new(origin+Vector3.new(math.cos(a)*2.3,-1,math.sin(a)*2.3));p.Parent=folder
+        local tween=game:GetService("TweenService"):Create(p,TweenInfo.new(.9,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=p.Position+Vector3.new(0,effect=="victoryArch" and 3.8 or 5,0),Transparency=1})
+        tween:Play()
+    end
+    task.delay(1,function() if folder.Parent then folder:Destroy() end end)
 end
 function C.unbind(player)
     local session=sessions[player]
