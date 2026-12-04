@@ -74,3 +74,6 @@ Added richer recessed cabin instrument architecture, deck details, differentiate
 
 ### Sprint 32 career and highlights
 Career tab shows recent career stats and up to 20 human rivals derived from the last 100 completed records. Only bot-free matches where both players completed all six dives and remained connected count toward rivalries. Legacy records retain career totals without fabricated opponents. End-of-match highlights follow the champion display. DataStore and live visual verification remain required.
+
+### Lifetime career and shared transport
+Lifetime totals and personal bests migrate from the retained legacy ledger; records already discarded before migration cannot be recovered. New results are aggregated exactly once within a 1,024-receipt replay window, with older replays rejected using a persisted cutoff. The last 100 records remain available for recent history and human rivalries. Per-player writes are serialized and retried with backoff; pending results are visible but marked unsaved. Shared public state is broadcast once per meaningful update, private profile data is unicast only on load/write, and public reaction bursts are coalesced at four batches per second. Initial state retains the requesting player's private choice only. Actual 100-client load and DataStore persistence still require live validation.

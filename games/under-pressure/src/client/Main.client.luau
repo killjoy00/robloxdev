@@ -179,15 +179,43 @@ escape.Activated:Connect(function()
  if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
  if s and s.phase=="lobby" then task.spawn(function()pcall(function()command:InvokeServer("practice")end)end) else choose("escape") end
 end)
+local publicState=nil;local privateState=nil;local latestReactions=nil
 local function receiveLive(new)
  liveState=new
- if training then -- A real public match must take precedence over the local lesson.
+ if training then
   if new.phase=="dive" or new.phase=="break"then endTraining()end
  else update(new);lessonLabels()end
 end
-event.OnClientEvent:Connect(receiveLive)
+local function compose(ownChoice)
+ if not publicState then return end
+ local combined=table.clone(publicState)
+ if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
+ if privateState then
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories
+ end
+ combined.ownChoice=ownChoice
+ receiveLive(combined)
+end
+local function acceptPublic(new)
+ if not publicState or new.revision>=publicState.revision then publicState=new;return true end
+ return false
+end
+local function acceptPrivate(new)
+ if not privateState or new.version>=privateState.version then privateState=new;return true end
+ return false
+end
+event.OnClientEvent:Connect(function(kind,payload)
+ if kind=="shared" and acceptPublic(payload) then compose()
+ elseif kind=="private" and acceptPrivate(payload) then compose()
+ elseif kind=="reactions" and (not latestReactions or payload.revision>latestReactions.revision) and (not publicState or payload.revision>publicState.revision) then
+  latestReactions=payload;compose()
+ end
+end)
 local initial=command:InvokeServer("state")
-if initial then receiveLive(initial) end
+if initial then
+ local accepted=acceptPublic(initial.public);acceptPrivate(initial.private)
+ compose(accepted and initial.ownChoice or nil)
+end
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 RunService.RenderStepped:Connect(function(dt)
  if social.lounge then LobbyUI.frame(social.lounge)end
