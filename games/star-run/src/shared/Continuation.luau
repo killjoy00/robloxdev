@@ -15,7 +15,10 @@ function C.stage(s)
     local last=Campaign.Worlds[4]
     v.id="endless_"..depth;v.name="ENDLESS "..depth.." / "..base.name;v.subtitle="ESCALATION SECTOR";v.bossName=base.bossName.." Ascendant"
     v.bossHp=last.bossHp*1.55^d;v.damage=last.damage*1.35^d;v.spawn=math.min(4,last.spawn*1.08^d);v.moduleHp=last.moduleHp*1.48^d
-    v.enemyHealth=1.35^d*2;v.enemyFire=1.12^math.min(d,10)
+    -- Normalize each themed roster toward Citadel durability before scaling.
+    v.enemyHealth=({4,2.3,1.5,1})[s.world]*1.35^d
+    v.enemyDamage=({1.8,1.65,1.13,1})[s.world]
+    v.enemyFire=1.12^math.min(d,10)
     return v
 end
 function C.signalTime(s)

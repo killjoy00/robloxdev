@@ -15,7 +15,10 @@ function Profile.clean(v)
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)
     if type(v)~="table" then return p end
-    if type(v.flightOwner)=="string" and #v.flightOwner>0 and #v.flightOwner<100 then p.flightOwner=v.flightOwner end
+    if type(v.flightOwner)=="string" and #v.flightOwner>0 and #v.flightOwner<100 then
+        p.flightOwner=v.flightOwner
+        if bounded(v.flightClaimedAt,9999999999999) then p.flightClaimedAt=v.flightClaimedAt end
+    end
     -- Preserve an unreadable future-version checkpoint rather than deleting it.
     if v.flight~=nil then p.flight=v.flight end
     if type(v.cores)=="number" and v.cores==v.cores then p.cores=math.clamp(math.floor(v.cores),0,10000000) end

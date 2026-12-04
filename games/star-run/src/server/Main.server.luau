@@ -28,14 +28,14 @@ local function write(player,s,transform)
         local next,why=transform(old);reason=why
         return next
     end
-    if s.practice then local next=change(s.profile);return next~=nil,next,reason end
+    if s.practice then local next=change(s.profile);return next~=nil,next,reason,true end
     local ok,result
     for attempt=1,3 do
         ok,result=pcall(function() return store:UpdateAsync("p:"..player.UserId,change) end)
         if ok then break end
         if attempt<3 then task.wait(attempt) end
     end
-    return ok and result~=nil,result,reason
+    return ok and result~=nil,result,ok and reason or nil,ok
 end
 local function failed(s,reason)
     if reason=="stale" or reason=="another flight" or reason=="missing flight" or reason=="settled" then
@@ -48,7 +48,8 @@ local function load(player)
     sessions[player]=s
     task.spawn(function()
         -- Claim and read atomically. A departing server can no longer mutate this profile.
-        local ok,data=pcall(function() return store:UpdateAsync("p:"..player.UserId,function(old) return FlightStore.claim(old,s.owner) end) end)
+        local at=DateTime.now().UnixTimestampMillis
+        local ok,data=pcall(function() return store:UpdateAsync("p:"..player.UserId,function(old) return FlightStore.claim(old,s.owner,at) end) end)
         if sessions[player]~=s then return end
         s.loading=false
         if ok and data then
@@ -63,8 +64,9 @@ local function load(player)
                     s.blocked=true;s.message="Saved flight cannot be opened by this version. The checkpoint has been retained."
                 end
             end
+        elseif ok then s.blocked=true;s.message="A newer session has already opened your profile. Rejoin to resume."
         else
-            s.practice=true;s.profile=FlightStore.claim(s.profile,s.owner);s.message="Save unavailable. Practice only this session."
+            s.practice=true;s.profile=FlightStore.claim(s.profile,s.owner,at);s.message="Save unavailable. Practice only this session."
         end
         send(player,s)
     end)
@@ -74,7 +76,11 @@ for _,player in ipairs(Players:GetPlayers()) do load(player) end
 local function checkpoint(player,s,kind,synchronous)
     if s.busy or s.loading or s.blocked or not s.run or s.settled then return end
     local sequence=s.sequence+1
-    local encoded,record=pcall(Checkpoint.pack,s.runId,sequence,s.run,s.tickRemainder)
+    local encoded,record=pcall(function()
+        local data=Checkpoint.pack(s.runId,sequence,s.run,s.tickRemainder)
+        assert(#HttpService:JSONEncode(data)<=1500000,"checkpoint size budget")
+        return data
+    end)
     if not encoded then
         s.lastSave=os.clock();s.message="Checkpoint cannot be encoded. Last confirmed save retained."
         if kind=="start" then s.unsavedStart=true end
@@ -106,7 +112,7 @@ local function transact(player,s,operation,id,value,synchronous)
     s.busy=true;s.message="Saving..."
     send(player,s)
     local function perform()
-        local ok,result,why=write(player,s,function(old)
+        local ok,result,why,transportOK=write(player,s,function(old)
             if operation=="reward" or operation=="firstFlight" then return FlightStore.settle(old,s.owner,operation,id,value)
             elseif operation=="firstFlightSkip" and s.run then return FlightStore.clearTraining(old,s.owner,s.runId,not s.profile.firstFlightSeen)
             else return FlightStore.mutate(old,s.owner,operation,id,value) end
@@ -125,8 +131,8 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="pilotPurchase" and Meta.pilotOwned(s.profile,value) then s.selectedPilot=value end
             end
         elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
-            -- A transport failure may have committed; keep the same receipt for retry.
-            s.message="Purchase not confirmed. Retry the same receipt."
+            if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
+            else s.message="Purchase not confirmed. Retry the same receipt." end
         else failed(s,why) end
         send(player,s)
     end

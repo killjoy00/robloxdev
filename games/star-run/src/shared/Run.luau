@@ -63,7 +63,7 @@ local function spawn(s,kind,x,z,noPack)
     s.serial+=1
     local e={id=s.serial,kind=kind,x=x,z=z or -29,hp=a[1],maxHp=a[1],damage=a[2]*stage.damage,interval=a[3],speed=a[4],
         shotKind=a[5],status=a[6],xp=a[7],fire=1.6+rand(s)*1.8,blink=2.7,spawnClock=5.5}
-    if stage.enemyHealth and not isBoss then e.maxHp*=stage.enemyHealth;e.hp=e.maxHp;e.interval/=stage.enemyFire end
+    if stage.enemyHealth and not isBoss then e.maxHp*=stage.enemyHealth;e.hp=e.maxHp;e.damage*=stage.enemyDamage;e.interval/=stage.enemyFire end
     if s.mode=="archive" and not isBoss then e.noReward=true end
     if s.director.enabled and not isBoss and (z==nil or z<=-24) then
         e.z=-23; e.entryUntil=s.t+.85
@@ -558,7 +558,7 @@ local function draft(s,exclude,focus)
     end
     while #s.offers<count and #pool>0 do pick(pool) end
     if #s.offers==0 and exclude then return draft(s,nil,focus) end
-    if s.parityProgression and s.world>=2 then
+    if s.parityProgression and (s.world>=2 or s.mode=="endless") then
         if s.hull<s.maxHull*.4 and #s.offers>0 and not s.banished.repair and not (exclude and exclude.repair) and not table.find(s.offers,"repair") then
             local defensive=false
             for _,id in ipairs(s.offers) do if id=="armor" or id=="regen" or id=="hull" or id=="aegis" then defensive=true end end
@@ -643,7 +643,7 @@ local function collect(s)
         if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
         if s.mode=="endless" then
             s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Escalation sector secured";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)));s.endlessBank=s.cores
-            s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.effects={};s.statuses={};s.guard=0;s.beam=0;s.engine.allies={}
+            s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.effects={};s.statuses={};s.guard=0;s.beam=0
             return
         end
         s.stageClears=s.world
@@ -652,7 +652,7 @@ local function collect(s)
         s.effects={}; s.statuses={}; s.guard=0; s.beam=0
         if s.world==#Campaign.Worlds then
             if s.expeditions then
-                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout;s.engine.allies={}
+                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout
             else finish(s,true,"Void Regent defeated - campaign complete") end
         else
             s.phase="intermission"; s.reason=Campaign.Worlds[s.world].bossName.." defeated"
@@ -810,7 +810,7 @@ local function bonusWarp(s)
     s.destination=nil;s.pendingDestination=nil;s.routeOffers={};s.prototypeOffers={};s.mutationOffers={};s.routePicks=0
     s.signalStatus="";s.signalCourier=nil;s.signalUntil=0
     s.worldT=0;s.boss=false;s.spawnIn=.4;s.openerIndex=1;s.bossPattern=5;s.beamIn=7;s.beam=0;s.reason=""
-    s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.statuses={};s.effects={};s.guard=0;s.engine.allies={}
+    s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.statuses={};s.effects={};s.guard=0
     s.hull=math.min(s.maxHull,s.hull+s.maxHull*.30);s.shield=s.maxShield;s.regen=0
     s.firstCasts={};s.safeguardUsed=false;s.counterUsed=false;s.counterPending=false;s.counterUntil=-1;s.engineerService=false;s.engineerTurret=0
     s.merchantAt=math.huge;Pacing.reset(s);Bosses.reset(s);s.phase="combat";refreshBuild(s)
@@ -857,7 +857,7 @@ local function commitFusion(s,id)
     return true
 end
 local function queueFusion(s)
-    if not s.parityProgression or s.world<2 or s.artifactId=="drone_armada" then return false end
+    if not s.parityProgression or (s.world<2 and s.mode~="endless") or s.artifactId=="drone_armada" then return false end
     for _,id in ipairs(Catalog.FusionOrder) do
         if not s.fusionDeclined[id] and not s.banished[id] and Build.eligible(s,Catalog,id) then
             s.pendingFusion=id; s.phase="fusionChoice"; return true
@@ -1572,7 +1572,7 @@ function Run.step(s,dt)
         s.permanentFire-=dt*Campaign.Ships[s.shipId].fireRate*(1+.09*rankOf(s,"autoloader")+Passives.extra(s,"autoloader",.15,.25)+.06*meta(s,"fire_rate"))*Passives.rate(s)*(s.artifactId=="custodian_core" and .9 or 1)
         if s.permanentFire<=0 then
             s.permanentFire=s.artifactId=="drone_armada" and .48 or .72
-            local power=s.artifactId=="drone_armada" and (5+s.level*.8)*gunPower(s,"pulse")*(1+.4*(s.world-1)) or (4.5+s.level*.35)*(1+.10*meta(s,"damage"))*1.25
+            local power=s.artifactId=="drone_armada" and (5+s.level*.8)*gunPower(s,"pulse")*(1+.4*((s.mode=="endless" and 4 or s.world)-1)) or (4.5+s.level*.35)*(1+.10*meta(s,"damage"))*1.25
             for i=1,permanent do friendly(s,"drone",(i-(permanent+1)/2)*2.4,12,nearest(s,0,12),power) end
         end
     end

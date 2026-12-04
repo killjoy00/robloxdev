@@ -26,7 +26,9 @@ local xp,cores,kills=s.xp,s.salvageCores,s.kills
 for _,e in ipairs(s.enemies) do if e.id==s.signalCourier then e.hp=0 end end
 Run.step(s,.1);assert(s.signalCount==2 and s.signalStatus=="received" and s.xp==xp and s.salvageCores==cores and s.kills==kills)
 local v=victory();assert(not Run.continueCampaign(v,"archive"))
-local base=v.campaignPayout;assert(Run.continueCampaign(v,"endless") and v.mode=="endless" and v.endlessDepth==1 and v.world==1 and v.stageClears==4)
+local base=v.campaignPayout;v.weaponRanks.pulse=8;v.ranks.targeting=5;v.ranks.finisher=5
+assert(Run.continueCampaign(v,"endless") and v.mode=="endless" and v.endlessDepth==1 and v.world==1 and v.stageClears==4)
+assert(v.engine.tiers.execution_network==3 and Run.Passives.available(v,Run.Passives.Specs.finisher))
 eq(Run.stage(v).bossHp,Run.Campaign.Worlds[4].bossHp*1.55)
 v.boss=true;v.bossPhase=3;v.enemies={boss(v,"boss",0)};Run.step(v,.1)
 assert(v.phase=="endlessChoice" and v.endlessCleared==1 and v.cores>=base+75)
@@ -70,13 +72,14 @@ local resumed=Checkpoint.restore(Checkpoint.pack("deterministic",1,live,0))
 for _=1,20 do Run.step(live,.1);Run.step(resumed,.1) end
 eq(live.t,resumed.t);eq(live.hull,resumed.hull);eq(live.shield,resumed.shield);assert(live.rng==resumed.rng and live.critRng==resumed.critRng and live.serial==resumed.serial and live.phase==resumed.phase and #live.enemies==#resumed.enemies)
 -- Same profile key, lease fence, monotonic checkpoint, settlement and retry.
-local p=FlightStore.claim(nil,"server-a")
+local p=FlightStore.claim(nil,"server-a",100)
 p=assert(FlightStore.save(p,"server-a",record,true))
 assert(not FlightStore.mutate(p,"server-a","purchase","buy","hull"))
 assert(FlightStore.save(p,"server-a",record,true).flight.sequence==1)
 local second=Checkpoint.pack("run-1",2,restored,0);p=assert(FlightStore.save(p,"server-a",second,false))
 assert(not FlightStore.save(p,"server-a",record,false))
-p=FlightStore.claim(p,"server-b")
+p=FlightStore.claim(p,"server-b",101)
+assert(not FlightStore.claim(p,"server-a",100) and FlightStore.claim(p,"server-b",101).flightOwner=="server-b")
 assert(not FlightStore.save(p,"server-a",second,false) and not FlightStore.settle(p,"server-a","reward","run-1",Run.reward(a)))
 p=assert(FlightStore.settle(p,"server-b","reward","run-1",Run.reward(a)))
 assert(p.flight==nil and p.cores==protected and p.stats.archiveCleared==1 and p.stats.maxWorld==4 and p.stats.finishedRuns==1)

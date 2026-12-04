@@ -2,9 +2,12 @@
 -- are atomic with the checkpoint. No client-supplied state is ever admitted.
 local Profile=if script then require(script.Parent.Profile) else require("./Profile")
 local F={}
-function F.claim(old,owner)
-    assert(type(owner)=="string" and #owner>0 and #owner<100)
-    local p=Profile.clean(old);p.flightOwner=owner;return p
+function F.claim(old,owner,at)
+    assert(type(owner)=="string" and #owner>0 and #owner<100 and type(at)=="number" and at==at and at>=0 and at%1==0)
+    local p=Profile.clean(old)
+    if p.flightOwner==owner then return p end
+    if p.flightClaimedAt and (at<p.flightClaimedAt or (at==p.flightClaimedAt and owner<=p.flightOwner)) then return nil,"stale claim" end
+    p.flightOwner=owner;p.flightClaimedAt=at;return p
 end
 local function owned(old,owner)
     local p=Profile.clean(old)
