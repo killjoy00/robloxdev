@@ -1,0 +1,260 @@
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local RunService=game:GetService("RunService")
+local TweenService=game:GetService("TweenService")
+local Workspace=game:GetService("Workspace")
+local player=Players.LocalPlayer
+local remotes=RS:WaitForChild("UnderPressure")
+local command=remotes:WaitForChild("Command")
+local event=remotes:WaitForChild("State")
+local gui=Instance.new("ScreenGui");gui.Name="UnderPressureHUD";gui.ResetOnSpawn=false;gui.Parent=player:WaitForChild("PlayerGui")
+local panel=Instance.new("Frame");panel.Name="DiveConsole";panel.AnchorPoint=Vector2.new(.5,1);panel.Position=UDim2.fromScale(.5,.98);panel.Size=UDim2.new(.94,0,0,228);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panel.BackgroundTransparency=.025;panel.Parent=gui
+local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,22);corner.Parent=panel
+local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(700,228);limit.Parent=panel
+local panelStroke=Instance.new("UIStroke");panelStroke.Color=Color3.fromRGB(102,165,164);panelStroke.Thickness=2;panelStroke.Parent=panel
+local function label(name,pos,size,textSize)
+ local x=Instance.new("TextLabel");x.Name=name;x.Position=pos;x.Size=size;x.BackgroundTransparency=1;x.TextColor3=Color3.fromRGB(48,93,110);x.Font=Enum.Font.GothamBold;x.TextSize=textSize;x.TextWrapped=true;x.Parent=panel;return x
+end
+local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="under pressure.";title.TextColor3=Color3.fromRGB(46,104,119)
+local depth=label("Depth",UDim2.fromScale(0,.13),UDim2.fromScale(1,.17),30)
+local info=label("Info",UDim2.fromScale(0,.31),UDim2.fromScale(1,.15),17)
+local status=label("Status",UDim2.fromScale(0,.46),UDim2.fromScale(1,.16),16)
+depth.TextColor3=Color3.fromRGB(41,87,104)
+info.TextColor3=Color3.fromRGB(74,131,134)
+local track=Instance.new("Frame");track.Position=UDim2.fromScale(.05,.63);track.Size=UDim2.fromScale(.9,.035);track.BackgroundColor3=Color3.fromRGB(190,216,203);track.BorderSizePixel=0;track.Parent=panel
+local trackCorner=Instance.new("UICorner");trackCorner.CornerRadius=UDim.new(1,0);trackCorner.Parent=track
+local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(0,1);bar.BackgroundColor3=Color3.fromRGB(255,181,69);bar.BorderSizePixel=0;bar.Parent=track
+local barCorner=Instance.new("UICorner");barCorner.CornerRadius=UDim.new(1,0);barCorner.Parent=bar
+local function button(text,x,color)
+ local b=Instance.new("TextButton");b.Text=text;b.Position=UDim2.fromScale(x,.72);b.Size=UDim2.fromScale(.44,.22);b.BackgroundColor3=color;b.TextColor3=Color3.fromRGB(41,75,82);b.Font=Enum.Font.GothamBlack;b.TextScaled=true;b.AutoButtonColor=true;b.Parent=panel;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,18);c.Parent=b;local gradient=Instance.new("UIGradient");gradient.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(209,220,213));gradient.Rotation=90;gradient.Parent=b;local stroke=Instance.new("UIStroke");stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(186,225,225);stroke.Transparency=.4;stroke.Thickness=1.5;stroke.Parent=b;local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=23;limit.MinTextSize=11;limit.Parent=b;return b
+end
+local escape=button("ESCAPE",.05,Color3.fromRGB(44,170,116))
+local stay=button("STAY",.51,Color3.fromRGB(239,149,146))
+local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
+local Effects=require(script.Parent:WaitForChild("Effects"))
+local fx=Effects.new()
+local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
+local cinematic=Cinematics.new(fx.root)
+local Exterior=require(script.Parent:WaitForChild("ExteriorCamera"));local outside=Exterior.new(gui)
+local Outcome=require(script.Parent:WaitForChild("OutcomeScreen"));local outcome=Outcome.new(gui,function(code)task.spawn(function()pcall(function()command:InvokeServer("react",code)end)end)end)
+local s=nil
+local seq=0
+local selected=nil
+local confirmed=false
+local key=""
+local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.AnchorPoint=Vector2.new(1,0);reduced.Position=UDim2.new(1,-12,0,12);reduced.Size=UDim2.fromOffset(76,32);reduced.BackgroundColor3=Color3.fromRGB(18,48,64);reduced.TextColor3=Color3.fromRGB(220,246,247);reduced.Text="FX on";reduced.Font=Enum.Font.GothamBold;reduced.TextSize=13;reduced.Parent=gui;local rc=Instance.new("UICorner");rc.Parent=reduced
+reduced.Activated:Connect(function()Effects.setReduced(fx,not fx.reduced);reduced.Text=fx.reduced and "FX low" or "FX on" end)
+local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.new(.5,0,0,176);banner.Size=UDim2.new(.88,0,0,37);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,243,205);banner.TextStrokeTransparency=.48;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=26;bc.Parent=banner
+local bannerKey=""
+local zone=Instance.new("TextLabel");zone.Name="OceanZone";zone.Position=UDim2.fromOffset(12,12);zone.Size=UDim2.fromOffset(126,32);zone.BackgroundColor3=Color3.fromRGB(12,37,53);zone.BackgroundTransparency=.1;zone.TextColor3=Color3.fromRGB(155,235,220);zone.Font=Enum.Font.GothamBold;zone.TextSize=11;zone.Text="SUNLIT WATERS";zone.Parent=gui;local zc=Instance.new("UICorner");zc.CornerRadius=UDim.new(0,8);zc.Parent=zone
+local hullReadout=Instance.new("TextLabel");hullReadout.Name="HullCondition";hullReadout.AnchorPoint=Vector2.new(.5,0);hullReadout.Position=UDim2.new(.5,0,0,148);hullReadout.Size=UDim2.fromOffset(190,24);hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100);hullReadout.BackgroundTransparency=.1;hullReadout.TextColor3=Color3.fromRGB(240,243,219);hullReadout.Font=Enum.Font.GothamBold;hullReadout.TextSize=12;hullReadout.Parent=gui;local hc=Instance.new("UICorner");hc.CornerRadius=UDim.new(0,8);hc.Parent=hullReadout
+local summary=label("RoundResult",UDim2.fromScale(.05,.695),UDim2.fromScale(.9,.265),18);summary.TextColor3=Color3.fromRGB(48,119,94);summary.BackgroundColor3=Color3.fromRGB(225,240,206);summary.BackgroundTransparency=.04;summary.TextScaled=true;summary.Visible=false;local sr=Instance.new("UICorner");sr.CornerRadius=UDim.new(0,13);sr.Parent=summary;local sl=Instance.new("UITextSizeConstraint");sl.MaxTextSize=20;sl.MinTextSize=12;sl.Parent=summary;local ss=Instance.new("UIStroke");ss.Thickness=1.5;ss.Color=Color3.fromRGB(157,196,156);ss.Parent=summary
+local receiptKey="";local cameraPose=nil;local cameraDive=""
+local id=tostring(player.UserId)
+local Destinations=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"));local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
+local training=nil;local liveState=nil;local lessonId=0;local trainingRevision=-1;local completedLesson=false
+-- Every social action during a lesson is local. No profile writes or server reactions.
+local socialCommand={};function socialCommand:InvokeServer(action,...)
+ if training then if action=="react" then return Tutorial.react(training,(...),Workspace:GetServerTimeNow()) end;return false end
+ return command:InvokeServer(action,...)
+end
+local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social.new(gui,socialCommand,id)
+local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.new()
+local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
+local lessonButton=Instance.new("TextButton");lessonButton.Name="GuidedFirstDive";lessonButton.Position=UDim2.fromScale(.72,.015);lessonButton.Size=UDim2.fromScale(.25,.12);lessonButton.Text="First dive";lessonButton.TextColor3=Color3.fromRGB(78,104,79);lessonButton.BackgroundColor3=Color3.fromRGB(246,224,167);lessonButton.Font=Enum.Font.GothamBold;lessonButton.TextScaled=true;lessonButton.Visible=false;lessonButton.Parent=panel;local lc=Instance.new("UICorner");lc.CornerRadius=UDim.new(0,8);lc.Parent=lessonButton;local lt=Instance.new("UITextSizeConstraint");lt.MinTextSize=10;lt.MaxTextSize=14;lt.Parent=lessonButton
+local function me()
+ if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
+end
+local function active() local p=me();return s and s.phase=="dive" and p and p.status=="aboard" and Workspace:GetServerTimeNow()<s.deadline end
+local function update(new)
+ s=new
+ Effects.update(fx,s)
+ cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
+ if not s.tutorial and (s.phase=="break" or s.phase=="finished") then social.panel.Visible=false end
+ if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
+ local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
+ if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
+ local p=me()
+ zone.Text=s.phase=="lobby" and "READY ROOM" or Destinations.at(s.round).name
+ local resolved=p and (p.status=="escaped" or p.status=="lost") and (s.phase=="break" or s.phase=="dive")
+ summary.Visible=resolved==true
+ if resolved then
+  local lost=p.status=="lost";local diveRecord=nil;for _,d in ipairs(p.dives or {})do if d.round==s.round then diveRecord=d;break end end
+  local solo=(p.soloLaunchBonus or 0)>0;local close=(p.closeCallBonus or 0)>0
+  local heading=lost and "Soggy, but not out!  •  0 pts" or (close and "CLOSE CALL!" or solo and "SOLO LAUNCH!" or "SAFE AND SOUND!").."  •  +"..p.earned.." pts"
+  local detail=lost and "Earlier dives stay banked" or tostring(p.basePoints or p.earned).." base"..(solo and " +1 solo" or "")..(close and " +2 close call" or "").."  •  "..tostring(diveRecord and diveRecord.depth or s.depth).." m"
+  summary.Text=heading.."\n"..detail;summary.TextColor3=lost and Color3.fromRGB(143,90,86) or Color3.fromRGB(48,119,94);summary.BackgroundColor3=lost and Color3.fromRGB(246,221,206) or Color3.fromRGB(230,244,211);ss.Color=lost and Color3.fromRGB(213,164,148) or Color3.fromRGB(157,196,156)
+  local rk=s.match..":"..s.round..":"..p.status..":"..p.earned;if rk~=receiptKey then receiptKey=rk;if not fx.reduced then summary.BackgroundTransparency=.6;TweenService:Create(summary,TweenInfo.new(.30),{BackgroundTransparency=.04}):Play()end end
+ else receiptKey=""end
+ local aboard=0
+ local ready=#s.players
+ local eventKey=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.last and s.last.depth or 0)..":"..tostring(s.last and s.last.imploded or false)
+ if eventKey~=bannerKey then
+  bannerKey=eventKey;banner.Visible=false
+  if s.last and (s.last.imploded or #s.last.escaped>0) then
+   local byId={};for _,q in ipairs(s.players)do byId[q.id]=q end;local names={};for i,qid in ipairs(s.last.escaped)do if i<=2 then table.insert(names,byId[qid] and byId[qid].name or "Diver")end end
+   local launch=#names>0 and table.concat(names,", ")..(#s.last.escaped>#names and " +"..(#s.last.escaped-#names) or "").." escaped at "..s.last.depth.."m" or ""
+   banner.Text=s.last.imploded and (#s.last.lost.." aboard lost this dive"..(#names>0 and " • "..#s.last.escaped.." escaped" or "")) or launch;banner.TextTransparency=0;banner.Visible=true
+   task.delay(1.8,function()if bannerKey==eventKey then banner.Visible=false end end)
+  end
+ end
+ for _,other in ipairs(s.players) do if other.status=="aboard" then aboard+=1 end end
+ info.Text="DIVE "..s.round.."/6   |   "..(s.phase=="lobby" and ready or aboard).." crew   |   "..(p and p.total or 0).." pts"
+ if s.phase=="lobby" or s.phase=="finished" then
+  stay.Visible=s.host==id;escape.Visible=s.host==id and s.phase=="lobby"
+  title.Text=s.phase=="finished" and "expedition complete." or "under pressure."
+  stay.Text=s.phase=="finished" and "Play again" or "Start dive"
+  escape.Text="Add bot crew"
+  if s.phase=="finished" then
+   local best=-1
+   for _,other in ipairs(s.players) do if other.status~="spectator" then best=math.max(best,other.total) end end
+   local winners={}
+   for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
+   status.Text="Winners: "..table.concat(winners,", ")
+  else local humans,bots=0,0;for _,q in ipairs(s.players)do if q.connected~=false then if q.bot then bots+=1 else humans+=1 end end end;status.Text=s.holdUntil and "Waiting for friends • open Crew" or s.autoStartAt and "Crew ready • starting shortly" or (humans+bots<3 and "Invite friends or add bots • 3 crew required" or "Crew ready • open Crew to invite friends");stay.Text=humans+bots<3 and "Need "..(3-humans-bots).." more crew" or "Start dive" end
+ elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
+ else
+  title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
+  stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
+  stay.Text="STAY  ▼  "..s.nextPoints.." next\nRisk "..s.points.." → 0"
+  escape.Text="ESCAPE  ▲  bank "..s.points.."\n+ possible bonuses"
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (p and p.status=="escaped" and "Safe! Join the rescue pod party" or "Watching the remaining crew")
+ end
+end
+local function lessonLabels()
+ if not s then return end
+ lessonButton.Visible=training~=nil or s.phase=="lobby" or s.phase=="finished"
+ lessonButton.Text=training and "Exit lesson" or completedLesson and "Replay lesson" or "First dive"
+ title.Size=lessonButton.Visible and UDim2.fromScale(.70,.12) or UDim2.fromScale(1,.12)
+ if not training then return end
+ local p=me();local aboard=0;for _,q in ipairs(s.players)do if q.status=="aboard" then aboard+=1 end end
+ info.Text="GUIDED DIVE  •  "..aboard.." aboard  •  "..(p and p.total or 0).." pts"
+ if s.phase=="lobby" then
+  title.Text="Training • meet the crew";status.Text="One scripted dive with Pebble and Fin. No records or unlocks."
+  stay.Visible=true;escape.Visible=true;stay.Text="Start lesson";escape.Text="Back to crew"
+ elseif s.phase=="finished" then
+  completedLesson=true;title.Text="Training complete"
+  status.Text=p and p.status=="escaped" and ("You banked "..p.earned.." training points! Real matches have six dives.") or "Soggy lesson! Staying through a collapse earns zero."
+  stay.Visible=true;escape.Visible=true;stay.Text="Try again";escape.Text="Ready room"
+ elseif p and p.status=="escaped" then
+  title.Text="Safe in your pod";status.Text="Your points are safe. Cheer in the rescue party while others dive."
+ elseif s.turn==1 then
+  title.Text="Step 1 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Stay: 1 → 3 pts. First crossing is safe."
+ elseif s.turn==2 then
+  title.Text="Step 2 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Pebble escaped. Risk 3 to aim for 6; real risk varies secretly."
+ else
+  title.Text="Step 3 / 3 • Try ESCAPE";status.Text=selected and "Private selection • change before time ends" or "Bank 6. Solo +1, close call +2. This lesson's crossing is scripted."
+ end
+end
+local function endTraining()
+ training=nil;trainingRevision=-1;social.panel.Visible=false;social.wasWatching=false;social.focus=nil
+ if liveState then update(liveState) end
+ lessonLabels()
+end
+local function beginTraining()
+ if not liveState or (liveState.phase~="lobby" and liveState.phase~="finished") then return end
+ local look=nil;for _,q in ipairs(liveState.players)do if q.id==id then look=q;break end end
+ lessonId-=1;training=Tutorial.new(Rules,id,player.DisplayName,look,lessonId);trainingRevision=training.state.revision
+ social.panel.Visible=false;social.wasWatching=false;social.focus=nil
+ update(Tutorial.snapshot(training));lessonLabels()
+end
+lessonButton.Activated:Connect(function()if training then endTraining()else beginTraining()end end)
+local function choose(choice)
+ if not active() then return end
+ seq+=1
+ local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
+ selected=choice;confirmed=false;Audio.cue(audio,choice=="escape" and "escapeChoice" or "stayChoice")
+ if training then confirmed=Tutorial.choose(training,m,r,t,choice,n,Workspace:GetServerTimeNow());if not confirmed then selected=nil end;return end
+ task.spawn(function()
+  local ok,accepted=pcall(function()return command:InvokeServer("choose",m,r,t,choice,n)end)
+  if key==k and n==seq then if ok and accepted then confirmed=true else selected=nil;confirmed=false end end
+ end)
+end
+stay.Activated:Connect(function()
+ if not s then return end
+ if training then if s.phase=="lobby" then Tutorial.start(training,Workspace:GetServerTimeNow());update(Tutorial.snapshot(training));lessonLabels() elseif s.phase=="finished" then beginTraining()else choose("stay")end;return end
+ if s.phase=="lobby" or s.phase=="finished" then task.spawn(function()pcall(function()command:InvokeServer("start")end)end) else choose("stay") end
+end)
+escape.Activated:Connect(function()
+ if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
+ if s and s.phase=="lobby" then task.spawn(function()pcall(function()command:InvokeServer("practice")end)end) else choose("escape") end
+end)
+local publicState=nil;local privateState=nil;local latestReactions=nil
+local function receiveLive(new)
+ liveState=new
+ if training then
+  if new.phase=="dive" or new.phase=="break"then endTraining()end
+ else update(new);lessonLabels()end
+end
+local function compose(ownChoice)
+ if not publicState then return end
+ local combined=table.clone(publicState)
+ if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
+ if privateState then
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories
+ end
+ combined.ownChoice=ownChoice
+ receiveLive(combined)
+end
+local function acceptPublic(new)
+ if not publicState or new.revision>=publicState.revision then publicState=new;return true end
+ return false
+end
+local function acceptPrivate(new)
+ if not privateState or new.version>=privateState.version then privateState=new;return true end
+ return false
+end
+event.OnClientEvent:Connect(function(kind,payload)
+ if kind=="shared" and acceptPublic(payload) then compose()
+ elseif kind=="private" and acceptPrivate(payload) then compose()
+ elseif kind=="reactions" and (not latestReactions or payload.revision>latestReactions.revision) and (not publicState or payload.revision>publicState.revision) then
+  latestReactions=payload;compose()
+ end
+end)
+local initial=command:InvokeServer("state")
+if initial then
+ local accepted=acceptPublic(initial.public);acceptPrivate(initial.private)
+ compose(accepted and initial.ownChoice or nil)
+ if accepted and initial.ownChoice and not training and seq==0 then seq=initial.ownChoice.seq;selected=initial.ownChoice.choice;confirmed=true end
+end
+local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
+RunService.RenderStepped:Connect(function(dt)
+ if social.lounge then LobbyUI.frame(social.lounge)end
+ if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
+ if not s then return end
+ local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
+ local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
+ local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
+ Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
+ local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=s.phase=="dive" or s.phase=="break"
+ cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
+ local camera=Workspace.CurrentCamera;if camera then
+  local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
+  local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
+  local distance=math.max(48,37/(math.tan(math.rad(34))*aspect)+10)
+  local aim=Vector3.new(0,aspect<.85 and 5 or 8,-8)
+  if aspect<.85 and #cinematic.seats>4 then local span=0;local meanZ=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*1.8);meanZ+=seat.z end;distance=math.max(35,(span+3)/(math.tan(math.rad(34))*aspect)+8);aim=Vector3.new(0,3.6,meanZ/#cinematic.seats);end
+  local solo=s.phase=="dive" and #cinematic.seats==1
+  local few=s.phase=="dive" and #cinematic.seats>=2 and #cinematic.seats<=4
+  if few then aim=Vector3.new(0,4.3,9);local span=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*2)end;distance=math.max(18,(span+2)/(math.tan(math.rad(34))*aspect)+3)end
+  local focusSeat=solo and cinematic.seats[1] or nil
+  if not focusSeat and social.watching and social.focus then for _,seat in ipairs(cinematic.seats) do if seat.player.id==social.focus then focusSeat=seat;break end end end
+  if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
+  camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
+  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
+  local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
+ end
+ depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or s.phase=="finished" and "Six dives complete" or s.autoStartAt and string.format("Starting in %ds",math.max(0,math.ceil(s.autoStartAt-Workspace:GetServerTimeNow()))) or "Ready room"
+ bar.Size=UDim2.fromScale(fraction,1)
+ bar.BackgroundColor3=remain<1.7 and s.phase=="dive" and Color3.fromRGB(250,117,79) or Color3.fromRGB(255,190,75)
+ if s.phase=="dive" then local allowed=active()==true;stay.Active=allowed;escape.Active=allowed else stay.Active=true;escape.Active=true end
+ if s.phase=="dive" then
+  stay.BackgroundColor3=selected=="stay" and Color3.fromRGB(249,180,175) or Color3.fromRGB(221,87,99)
+  escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
+  panel.BackgroundColor3=Color3.fromRGB(244,244,226):Lerp(Color3.fromRGB(250,225,205),math.clamp((s.depth-300)/400,0,1))
+  panelStroke.Color=s.depth>=500 and Color3.fromRGB(223,146,116) or Color3.fromRGB(102,165,164)
+  if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (#cinematic.seats==1 and "You are last aboard. Your call." or #cinematic.seats<=4 and ("Final "..#cinematic.seats.." — who dares?") or "Stay or bank your points?") end
+ else panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
+ end
+ if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
+end)

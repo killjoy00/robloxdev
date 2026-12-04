@@ -44,6 +44,26 @@
         "tests/rules.luau",
         "tests/contestants.luau"
       ]
+    },
+    {
+      "id": "under-pressure",
+      "name": "Under Pressure",
+      "save_namespace": "UnderPressureProfiles_v1",
+      "place_id": "111700655370661",
+      "auto_publish": false,
+      "tests": [
+        "tests/rules.luau",
+        "tests/crew_layout.luau",
+        "tests/destinations.luau",
+        "tests/departure.luau",
+        "tests/round_awards.luau",
+        "tests/career.luau",
+        "tests/profile_ledger.luau",
+        "tests/transport.luau",
+        "tests/cabin_themes.luau"
+      ],
+      "universe_id": "10780662763",
+      "publish_mode": "assets"
     }
   ]
 }
