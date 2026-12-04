@@ -154,6 +154,20 @@ function D.build(parent)
         at(m,"Photo wall column",Vector3.new(.55,8,.55),x,4.2,146.9,gold)
         neon(m,"Photo wall light",Vector3.new(.18,6.5,.18),CFrame.new(x,4.6,146.55),pink)
     end
+    -- A sculptural mini Quizzy at the photo wall gives the lobby a recognizable mascot.
+    local robotX,robotZ=-12,141.3
+    disc(m,"Quizzy display plinth",5.4,.4,robotX,.25,robotZ,plum)
+    at(m,"Quizzy body",Vector3.new(2.5,2.15,1.55),robotX,1.75,robotZ,C(115,77,169))
+    at(m,"Quizzy head",Vector3.new(3,2.15,1.65),robotX,3.92,robotZ,gold)
+    at(m,"Quizzy face",Vector3.new(2.5,1.55,.13),robotX,3.97,robotZ-.87,ink)
+    for _,dx in ipairs({-.58,.58}) do neon(m,"Quizzy eye",Vector3.new(.36,.45,.12),CFrame.new(robotX+dx,4.16,robotZ-.96),mint) end
+    neon(m,"Quizzy smile",Vector3.new(.80,.12,.12),CFrame.new(robotX,3.62,robotZ-.96),mint)
+    for _,s in ipairs({-1,1}) do
+        p(m,"Quizzy arm",Vector3.new(.6,1.95,.65),CFrame.new(robotX+s*1.67,2.1,robotZ)*CFrame.Angles(0,0,s*.42),gold)
+        at(m,"Quizzy shoe",Vector3.new(.94,.51,1.2),robotX+s*.69,.72,robotZ-.15,ink)
+    end
+    at(m,"Quizzy antenna",Vector3.new(.14,.65,.14),robotX,5.28,robotZ,cream)
+    at(m,"Quizzy antenna bulb",Vector3.new(.5,.5,.5),robotX,5.67,robotZ,mint,Enum.Material.Neon,false,Enum.PartType.Ball)
     for _,s in ipairs(Layout.Stations) do kiosk(m,s) end
     -- Side alcoves, warm lighting, and a lounge outside the central walking route.
     for _,side in ipairs({-1,1}) do

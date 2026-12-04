@@ -11,6 +11,7 @@ local UserInput=game:GetService("UserInputService")
 local smoothTarget=nil
 local function isLive() return phase=="intro" or phase=="question" or phase=="reveal" end
 function C.enabled() return enabled end
+function C.setEnabled(value) enabled=value==true end
 function C.phase(value) phase=value end
 function C.toggle() enabled=not enabled;return enabled end
 player.CameraMinZoomDistance=7
@@ -26,7 +27,7 @@ Run:BindToRenderStep("EZTriviaArenaCamera",Enum.RenderPriority.Camera.Value+1,fu
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         local target=Vector3.new(0,0,0)
         local narrow=aspect<1.1
-        if narrow and root then target=Vector3.new(root.Position.X*.22,0,root.Position.Z*.22) end
+        if narrow and root and math.abs(root.Position.X)<45 and math.abs(root.Position.Z)<45 then target=Vector3.new(root.Position.X*.22,0,root.Position.Z*.22) end
         smoothTarget=smoothTarget and smoothTarget:Lerp(target,.13) or target
         target=smoothTarget
         local factor=narrow and math.clamp(1.1/math.max(.45,aspect),1,1.7) or 1
