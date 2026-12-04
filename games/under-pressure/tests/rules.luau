@@ -140,3 +140,11 @@ for i=1,100 do assert(HQ.board(hq,"p"..i,"kelp",20))end
 assert(not HQ.board(hq,"overflow","kelp",20));local group=HQ.begin(hq,"kelp",32,function()return true end);assert(#group==100)
 HQ.finish(hq,"kelp");assert(HQ.count(hq.bays.kelp)==0 and HQ.count(hq.bays.coral)==2)
 print("Harbor: independent queues, switching, cancellation, solo, capacity 100, no unboarded launch passed")
+
+-- The physical boundaries match the visible piers and leave the shoreline walkable.
+local HL=require("../src/shared/HarborLayout")
+assert(HL.inBay("kelp",-40,-25) and HL.inBay("coral",0,-14) and HL.inBay("practice",40,-25))
+assert(not HL.inBay("kelp",0,-25) and not HL.inBay("kelp",-40,18) and not HL.inBay("invalid",0,0))
+assert(HL.onDock(0,29) and HL.onDock(-40,-28) and not HL.onDock(-20,-29) and not HL.onDock(0,-45))
+local shellIds={};for _,shell in ipairs(HL.shells)do assert(not shellIds[shell.id] and HL.onDock(shell.x,shell.z));shellIds[shell.id]=true end;assert(#HL.shells==5)
+print("Harbor layout: visible boarding boundaries, safe dock and five distinct reachable shell locations passed")

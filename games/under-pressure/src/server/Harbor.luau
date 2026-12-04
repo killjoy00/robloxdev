@@ -5,6 +5,7 @@ local Memory=game:GetService("MemoryStoreService")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Queue=require(RS:WaitForChild("Shared"):WaitForChild("HarborQueue"))
+local Layout=require(RS:WaitForChild("Shared"):WaitForChild("HarborLayout"))
 local Art=require(script.Parent:WaitForChild("HarborArt"))
 local H={}
 local tickets=Memory:GetHashMap("DeepTroubleExpeditions_v1")
@@ -18,17 +19,37 @@ function H.ticket()
  return nil
 end
 function H.new(notify,activate,canBoard,changed,partyCode)
- local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},closed=false,lastTick=0}
+ local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},closed=false,lastTick=0}
  local function msg(p,t)if p and p.Parent==Players then notify(p,t)end end
- local function eligible(id)local p=Players:GetPlayerByUserId(tonumber(id));return p and p.Parent==Players and canBoard(p) and not self.pending[id]end
+ local function position(p)
+  local char=p and p.Character;local root=char and char:FindFirstChild("HumanoidRootPart");local hum=char and char:FindFirstChildOfClass("Humanoid")
+  if root and hum and hum.Health>0 then return root.Position,root end
+  return nil
+ end
+ local function atBay(p,key)
+  local pos=position(p);return pos~=nil and pos.Y>=-.7 and pos.Y<=14 and Layout.inBay(key,pos.X,pos.Z-Layout.originZ)
+ end
+ local function eligible(id)
+  local p=Players:GetPlayerByUserId(tonumber(id));local key=self.queue.byPlayer[id]
+  return p and p.Parent==Players and canBoard(p) and not self.pending[id] and (not key or atBay(p,key))
+ end
  function self:leave(p)local id=tostring(p.UserId);if Queue.leave(self.queue,id,workspace:GetServerTimeNow())then changed();msg(p,"Disembarked. Explore the harbor.");return true end;return false end
- function self:remove(p)local id=tostring(p.UserId);self.pending[id]=nil;if Queue.remove(self.queue,id,workspace:GetServerTimeNow())then changed()end end
- function self:busy(p)return self.pending[tostring(p.UserId)]~=nil end
+ function self:remove(p)local id=tostring(p.UserId);self.pending[id]=nil;self.shells[id]=nil;if Queue.remove(self.queue,id,workspace:GetServerTimeNow())then changed()end end
+ function self:busy(p)local id=tostring(p.UserId);local key=self.queue.byPlayer[id];return self.pending[id]~=nil or (key~=nil and self.queue.bays[key].launching) end
  function self:board(p,key)
-  if self.closed or not eligible(tostring(p.UserId))then msg(p,"Wait for your profile or current transfer.");return end
+  if self.closed or self:busy(p) or not canBoard(p) then msg(p,"Wait for your profile or current transfer.");return end
+  if not atBay(p,key)then msg(p,"Step onto the boarding pier.");return end
   local ok,note=Queue.board(self.queue,tostring(p.UserId),key,workspace:GetServerTimeNow());msg(p,note);if ok then changed()end
  end
- self.art=Art.build(function(p,key)if self.closed or self:busy(p)then return end;if key=="lesson" then self:leave(p)end;activate(p,key)end,function(p,key)self:board(p,key)end)
+ self.art=Art.build(function(p,key)
+  if self.closed or self:busy(p)then return end
+  self:leave(p)
+  if string.sub(key,1,6)=="shell:" then
+   local shell=string.sub(key,7);local known=false;for _,v in ipairs(Layout.shells)do if v.id==shell then known=true;break end end;if not known then return end
+   local id=tostring(p.UserId);local found=self.shells[id] or {};self.shells[id]=found
+   if not found[shell]then found[shell]=true;local count=0;for _ in pairs(found)do count+=1 end;activate(p,"shell",{id=shell,count=count,total=#Layout.shells})end
+  else activate(p,key)end
+ end,function(p,key)self:board(p,key)end)
  function self:snapshot()return Queue.snapshot(self.queue)end
  local function fail(p,reason)
   local id=tostring(p.UserId);if not self.pending[id]then return end
@@ -43,19 +64,36 @@ function H.new(notify,activate,canBoard,changed,partyCode)
   if #crew<Queue.specs[key].min then return abort("Not enough ready divers. Board again.")end
   local ok,access,privateId=pcall(function()return Teleport:ReserveServerAsync(game.PlaceId)end)
   if not ok or type(access)~="string" or type(privateId)~="string" then return abort("Submarine unavailable. Board again.")end
-  local memberIds,ready={},{};for _,p in ipairs(crew)do if p.Parent==Players and canBoard(p) and self.pending[tostring(p.UserId)]then table.insert(ready,p);table.insert(memberIds,tostring(p.UserId))end end
+  local memberIds,ready={},{};for _,p in ipairs(crew)do if p.Parent==Players and canBoard(p) and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(ready,p);table.insert(memberIds,tostring(p.UserId))else fail(p,"You left the boarding area. Board again when ready.")end end
   if #ready<Queue.specs[key].min then return abort("Crew changed before departure.")end
   local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode()}
-  local saved=pcall(function()tickets:SetAsync(privateId,t,1800)end)
-  if not saved then return abort("Departure service unavailable. Your profile is safe.")end
+  local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
+  if not saved or result==false then return abort("Departure service unavailable. Your profile is safe.")end
   for first=1,#ready,50 do
-   local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players then table.insert(batch,p)end end
+   local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(batch,p)else fail(p,"You left the boarding area.")end end
    if #batch>0 then local opt=Instance.new("TeleportOptions");opt.ReservedServerAccessCode=access;local sent=pcall(function()Teleport:TeleportAsync(game.PlaceId,batch,opt)end);opt:Destroy();if not sent then for _,p in ipairs(batch)do fail(p,"Transfer failed. Board again.")end end end
   end
   Queue.finish(self.queue,key);changed();task.delay(30,function()for _,p in ipairs(crew)do fail(p,"Departure did not complete. Board again.")end end)
  end
  function self:tick(now)
-  if now-self.lastTick<.25 then return end;self.lastTick=now;Art.update(self.art,self:snapshot(),now)
+  if now-self.lastTick<.25 then return end;self.lastTick=now
+  local disembark={}
+  for id,key in pairs(self.queue.byPlayer)do
+   local p=Players:GetPlayerByUserId(tonumber(id))
+   if not self.queue.bays[key].launching and (not p or not atBay(p,key))then table.insert(disembark,id)end
+  end
+  local dirty=false;for _,id in ipairs(disembark)do if Queue.leave(self.queue,id,now)then dirty=true;msg(Players:GetPlayerByUserId(tonumber(id)),"Left the pier; your boarding spot is released.")end end
+  if dirty then changed()end
+  -- Recover swimmers/fallen avatars, with no damage or score penalty in the hub.
+  for _,p in ipairs(Players:GetPlayers())do
+   local pos,root=position(p)
+   if pos and root and not self:busy(p) and (pos.Y< -3 or (pos.Y<.25 and not Layout.onDock(pos.X,pos.Z-Layout.originZ)))then
+    self:leave(p);root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+    p.Character:PivotTo(CFrame.new(self.art.spawn.Position+Vector3.new(math.random(-3,3),4,math.random(-2,2))))
+    msg(p,"Back on the boardwalk!")
+   end
+  end
+  Art.update(self.art,self:snapshot(),now)
   for _,key in ipairs(Queue.order)do
    local ids,dirty=Queue.begin(self.queue,key,now,eligible);if dirty then changed()end;if ids then task.spawn(launch,key,ids)end
   end
