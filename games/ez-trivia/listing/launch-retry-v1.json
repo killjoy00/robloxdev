@@ -1,0 +1,13 @@
+{
+  "universe": "10780773350",
+  "place": "104059448588974",
+  "scope": [
+    "settings",
+    "home",
+    "badges",
+    "product"
+  ],
+  "zero_badge_cost": true,
+  "visibility_change": false,
+  "source_run": 47432457710
+}

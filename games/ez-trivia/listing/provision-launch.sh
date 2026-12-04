@@ -3,7 +3,7 @@ set -euo pipefail
 : "${ROBLOX_API_KEY:?}"
 test "${GITHUB_REF:-}" = refs/heads/main
 test "${GITHUB_REPOSITORY:-}" = killjoy00/robloxdev
-test "${GITHUB_RUN_ATTEMPT:-}" = 1
+if [[ "${1:-}" == listing || "${1:-}" == passes ]]; then test "${GITHUB_RUN_ATTEMPT:-}" = 1;fi
 mode=${1:?mode}
 m=games/ez-trivia/listing/launch-release-v3.json
 u=$(jq -er '.universe_id|select(.=="10780773350")' "$m");p=$(jq -er '.place_id|select(.=="104059448588974")' "$m")
@@ -13,6 +13,29 @@ api(){ curl -sS --max-time 45 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
 check(){ if [[ "$1" != 2* ]];then echo "EZ_LAUNCH_BLOCKED $mode HTTP $1";jq -c '{code,message,error,errors}' "$2" || true;exit 1;fi; }
 readapi(){ local file=$1;shift;local code;code=$(api "$@" -o "$file" -w '%{http_code}');check "$code" "$file"; }
 case "$mode" in
+settings)
+  endpoint="$base/cloud/v2/universes/$u"
+  readapi "$out/universe-before.json" "$endpoint"
+  jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$out/universe-before.json" >/dev/null
+  echo "EZ_UNIVERSE_BEFORE $(jq -c '{displayName,description,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux,desktopEnabled,mobileEnabled,tabletEnabled,consoleEnabled,vrEnabled}' "$out/universe-before.json")"
+  desc=$(jq -r .description "$m")
+  # This updates description and disables optional voice; deliberately preserve visibility and device eligibility.
+  jq -n --arg desc "$desc" '{description:$desc,voiceChatEnabled:false}' > "$out/universe-request.json"
+  readapi "$out/universe-update.json" -X PATCH "$endpoint?updateMask=description,voiceChatEnabled" -H "Content-Type: application/json" --data-binary @"$out/universe-request.json"
+  readapi "$out/universe-after.json" "$endpoint"
+  jq -e --arg desc "$desc" --slurpfile old "$out/universe-before.json" '.description==$desc and .voiceChatEnabled==false and .visibility==$old[0].visibility' "$out/universe-after.json" >/dev/null
+  echo "EZ_UNIVERSE_DESCRIPTION_AND_VOICE_VERIFIED $(jq -c '{visibility,ageRating,voiceChatEnabled}' "$out/universe-after.json")"
+  # Never change a different existing price: Roblox would cancel existing subscribers.
+  price=$(jq -r '.private_server_price' "$m")
+  current=$(jq -r '.privateServerPriceRobux // "unset"' "$out/universe-after.json")
+  if [[ "$current" == unset ]];then
+    jq -n --argjson price "$price" '{privateServerPriceRobux:$price}' > "$out/private-server-request.json"
+    readapi "$out/private-server-update.json" -X PATCH "$endpoint?updateMask=privateServerPriceRobux" -H "Content-Type: application/json" --data-binary @"$out/private-server-request.json"
+  elif [[ "$current" != "$price" ]];then echo "EZ_PRIVATE_SERVER_BLOCKED existing subscription price $current differs; not changing";exit 1;fi
+  readapi "$out/private-server-after.json" "$endpoint"
+  jq -e --argjson price "$price" --slurpfile old "$out/universe-before.json" '.privateServerPriceRobux==$price and .visibility==$old[0].visibility' "$out/private-server-after.json" >/dev/null
+  echo "EZ_NATIVE_PRIVATE_SERVER_PRICE_VERIFIED $price"
+  ;;
 audit)
   for spec in "universe $base/cloud/v2/universes/$u" "home $base/thumbnail-personalization-api/v1/universes/$u/thumbnails" "home-active $base/thumbnail-personalization-api/v1/universes/$u/personalization?status=Active" "products $base/developer-products/v2/universes/$u/developer-products/creator" "passes $base/game-passes/v1/universes/$u/game-passes/creator";do
     name=${spec%% *};url=${spec#* };code=$(api "$url" -o "$out/$name.json" -w '%{http_code}')
@@ -84,13 +107,16 @@ badges)
   curl -fsS --max-time 25 "https://badges.roblox.com/v1/universes/$u/badges?limit=100" > "$out/badges-before.json"
   jq -e '.data|type=="array"' "$out/badges-before.json" >/dev/null
   jq -e '(.nextPageCursor // "")==""' "$out/badges-before.json" >/dev/null
-  creator=$(curl -fsS --max-time 25 "https://games.roblox.com/v1/games?universeIds=$u"|jq -er --arg p "$p" '.data[0]|select((.rootPlaceId|tostring)==$p)|.creator.type')
-  source=1;[[ "$creator" == Group ]] && source=2
+  readapi "$out/badge-universe.json" "$base/cloud/v2/universes/$u"
+  jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$out/badge-universe.json" >/dev/null
+  source=$(jq -er 'if (.user // ""|test("^users/[1-9][0-9]*$")) then 1 elif (.group // ""|test("^groups/[1-9][0-9]*$")) then 2 else error("unverified creator") end' "$out/badge-universe.json")
   while IFS= read -r row;do
     key=$(jq -r .key <<<"$row");name=$(jq -r .name <<<"$row");desc=$(jq -r .description <<<"$row")
     count=$(jq --arg n "$name" '[.data[]|select(.name==$n)]|length' "$out/badges-before.json")
     if [[ "$count" == 0 ]];then
-      quota=$(curl -fsS --max-time 25 "https://badges.roblox.com/v1/universes/$u/free-badges-quota"|jq -er 'if type=="number" then . else (.freeBadgesRemaining // .freeBadgesQuota // .quota // .count) end|numbers')
+      curl -fsS --max-time 25 "https://badges.roblox.com/v1/universes/$u/free-badges-quota" > "$out/$key-quota.json"
+      echo "EZ_BADGE_QUOTA $(cat "$out/$key-quota.json")"
+      quota=$(jq -er 'if type=="number" then . else (.freeBadgesRemaining // .freeBadgesQuota // .quota // .count) end|numbers' "$out/$key-quota.json")
       [[ "$quota" -ge 1 ]] || { echo "EZ_BADGE_BLOCKED free quota exhausted";exit 1; }
       readapi "$out/$key-create.json" -X POST "$base/legacy-badges/v1/universes/$u/badges" --form-string "name=$name" --form-string "description=$desc" --form-string "paymentSourceType=$source" --form-string "expectedCost=0" --form-string "isActive=true" --form "files=@launch-art/badge-$key.png;type=image/png"
       id=$(jq -er '.id|tostring|select(test("^[1-9][0-9]*$"))' "$out/$key-create.json")
@@ -106,7 +132,9 @@ home)
   readapi "$out/home-before.json" "$endpoint/thumbnails"
   readapi "$out/home-active-before.json" "$endpoint/personalization?status=Active"
   cat "$out/home-before.json";cat "$out/home-active-before.json"
-  # Upload four distinct art variants; retain the current active set until receipt-based verification.
+  # Fail closed on unrecognized response shapes; never reset existing personalization stats.
+  jq -e '(.personalizedConfigs // .configurations)|type=="array" and length<=1' "$out/home-active-before.json" >/dev/null
+  echo '[]' > "$out/home-ids.json"
   for key in $(jq -r '.home[]' "$m");do
     readapi "$out/$key-upload.json" -X POST "$endpoint/thumbnails/uploads" --form "files=@launch-art/$key.png"
     op=$(jq -er '.fileToOperationIdDict|to_entries|select(length==1)|.[0].value|tostring' "$out/$key-upload.json")
@@ -114,13 +142,25 @@ home)
     for _ in $(seq 1 35);do
       readapi "$out/$key-status.json" "$endpoint/thumbnails/uploads/status?operationIds=$op"
       id=$(jq -r --arg op "$op" '.uploadThumbnailStatusDict[$op].homepageThumbnailId // empty' "$out/$key-status.json")
-      [[ -n "$id" ]] && break;sleep 2
+      if [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished && -n "$id" ]];then break;fi
+      sleep 2
     done
     [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
     echo "EZ_HOME_UPLOADED $key $id"
+    jq --arg id "$id" '.+[$id]' "$out/home-ids.json" > "$out/temp.json";mv "$out/temp.json" "$out/home-ids.json"
   done
+  jq -e 'length==4 and (unique|length)==4' "$out/home-ids.json" >/dev/null
   readapi "$out/home-after.json" "$endpoint/thumbnails"
   cat "$out/home-after.json"
+  ids=$(cat "$out/home-ids.json")
+  # Only submit if each returned homepage ID is present in the list. Roblox performs moderation and activation validation.
+  jq -e --argjson ids "$ids" '[ .. | objects | .homepageThumbnailId? // empty | tostring ] as $present | all($ids[]; . as $id | ($present|index($id))!=null)' "$out/home-after.json" >/dev/null
+  active=$(jq -r '(.personalizedConfigs // .configurations)|first|.id // empty' "$out/home-active-before.json")
+  if [[ -n "$active" ]];then route=update;body=$(jq -cn --arg id "$active" --argjson ids "$ids" '{id:$id,homepageThumbnailIds:$ids}');else route=create;body=$(jq -cn --argjson ids "$ids" '{homepageThumbnailIds:$ids}');fi
+  readapi "$out/home-update.json" -X POST "$endpoint/personalization/$route" -H "Content-Type: application/json" --data-binary "$body"
+  readapi "$out/home-active-after.json" "$endpoint/personalization?status=Active"
+  jq -e --argjson ids "$ids" '(.personalizedConfigs // .configurations)|length==1 and ((.[0].homepageThumbnailIds|map(tostring)|sort)==($ids|sort))' "$out/home-active-after.json" >/dev/null
+  echo "EZ_HOME_ACTIVE_VERIFIED $ids"
   ;;
 *)exit 1;;
 esac
