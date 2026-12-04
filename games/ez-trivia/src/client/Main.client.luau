@@ -16,6 +16,7 @@ local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
+local ShopConfig=require(RS.Shared.ShopConfig)
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
 local action=RS:WaitForChild("EZTriviaAction")
@@ -203,6 +204,43 @@ local function rowButton(name,caption)
     return b
 end
 local shop=rowButton("ShowtimePack","STYLE PACK • Cosmetic only")
+local purchaseRows={}
+local function addPurchase(item,kind)
+    local button=rowButton("Shop"..(item.key or "Party"),item.name.." • Checking availability…")
+    local row={item=item,kind=kind,button=button,last=-math.huge,price=nil,busy=false}
+    table.insert(purchaseRows,row)
+    button.Activated:Connect(function()
+        if not button.Active or not row.price or item.id<=0 then return end
+        if kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))~=true then
+            pcall(function() Marketplace:PromptGamePassPurchase(player,item.id) end)
+        elseif kind=="product" then pcall(function() Marketplace:PromptProductPurchase(player,item.id) end) end
+    end)
+end
+for _,item in ipairs(ShopConfig.Passes) do addPurchase(item,"pass") end
+if ShopConfig.Product.id>0 then addPurchase(ShopConfig.Product,"product") end
+local redeem=rowButton("RedeemCelebration","REDEEM CELEBRATION")
+redeem.Visible=ShopConfig.Product.id>0
+redeem.Activated:Connect(function() if redeem.Active then action:FireServer("partyRedeem") end end)
+local function updatePurchases()
+    for _,row in ipairs(purchaseRows) do
+        local item=row.item;local owned=row.kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))==true
+        row.button.Text=item.name..(owned and " • OWNED" or row.price and (" • "..row.price.." ROBUX") or " • Not available")..(row.kind=="pass" and (" / "..item.description) or " / one celebration credit")
+        row.button.Active=not owned and row.price~=nil;row.button.AutoButtonColor=row.button.Active
+        if careerPanel.Visible and not owned and not row.busy and item.id>0 and os.clock()-row.last>=30 then
+            row.busy=true;row.last=os.clock()
+            task.spawn(function()
+                local ok,data=pcall(function() return Marketplace:GetProductInfo(item.id,row.kind=="pass" and Enum.InfoType.GamePass or Enum.InfoType.Product) end)
+                row.price=ok and type(data)=="table" and data.IsForSale==true and type(data.PriceInRobux)=="number" and data.PriceInRobux>0 and data.PriceInRobux or nil
+                row.busy=false
+                local nowOwned=row.kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))==true
+                row.button.Text=item.name..(nowOwned and " • OWNED" or row.price and (" • "..row.price.." ROBUX") or " • Not available")..(row.kind=="pass" and (" / "..item.description) or " / one celebration credit")
+                row.button.Active=not nowOwned and row.price~=nil;row.button.AutoButtonColor=row.button.Active
+            end)
+        end
+    end
+    local count=player:GetAttribute("TriviaPartyCredits") or 0
+    redeem.Text="REDEEM CELEBRATION  •  "..count.." credits";redeem.Active=count>0 and inLobby();redeem.AutoButtonColor=redeem.Active
+end
 local function addList(field,entries)
     order+=1
     local h=left(text(scroller,"Header"..field,UDim2.new(),UDim2.new(1,-8,0,20),string.upper(field),gold,Enum.Font.GothamBold,15))
@@ -256,6 +294,7 @@ local function careerUpdate()
     local xp=player:GetAttribute("TriviaXP") or 0
     local level=player:GetAttribute("TriviaLevel") or 1
     local premium=player:GetAttribute("TriviaPremium")==true
+    local passes={};for _,item in ipairs(ShopConfig.Passes) do passes[item.key]=player:GetAttribute(ShopConfig.attribute(item.key))==true end
     local ok,clubData=pcall(function() return Http:JSONDecode(player:GetAttribute("TriviaClub") or "{}") end)
     local unlockedCosmetics=ok and type(clubData)=="table" and clubData.unlocks or {}
     local save=player:GetAttribute("TriviaSave") or ""
@@ -269,14 +308,15 @@ local function careerUpdate()
         local b,entry=r.button,r.entry
         local spec=Career.CosmeticFields[r.field]
         local equipped=spec and player:GetAttribute(spec.attribute)==entry.id
-        local ready=Career.allowed(r.entries,entry.id,level,premium,unlockedCosmetics) and (r.field=="reaction" or save=="Ready" or save=="Saved")
-        b.Text=entry.name..(equipped and "  •  EQUIPPED" or ready and "  •  "..(r.field=="reaction" and "PLAY" or "EQUIP") or entry.premium and "  •  STYLE PACK" or entry.unlock and "  •  CLUB REWARD" or "  •  LV "..entry.level)
+        local ready=Career.allowed(r.entries,entry.id,level,premium,unlockedCosmetics,passes) and (r.field=="reaction" or save=="Ready" or save=="Saved")
+        b.Text=entry.name..(equipped and "  •  EQUIPPED" or ready and "  •  "..(r.field=="reaction" and "PLAY" or "EQUIP") or entry.premium and "  •  STYLE PACK" or entry.pass and "  •  "..ShopConfig.Keys[entry.pass].name or entry.unlock and "  •  CLUB REWARD" or "  •  LV "..entry.level)
         b.Active=ready;b.AutoButtonColor=ready;b.BackgroundColor3=equipped and C(93,74,39) or ready and C(50,67,99) or C(33,40,58)
     end
     local id=player:GetAttribute("TriviaPassId") or 0
     shop.Text=premium and "STYLE PACK • OWNED (cosmetics only)" or passPrice and ("STYLE PACK  •  "..passPrice.." ROBUX  /  cosmetic only") or "STYLE PACK • not available yet"
     shop.Active=id>0 and passPrice~=nil and not premium;shop.AutoButtonColor=shop.Active
-    if id>0 and not premium then getPrice() end
+    if id>0 and not premium and careerPanel.Visible then getPrice() end
+    updatePurchases()
 end
 careerBtn.Activated:Connect(function() lobbyUI.hide();club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
 openStation=function(id)
@@ -289,6 +329,8 @@ openStation=function(id)
     elseif id=="daily" then daily.open()
     elseif id=="friends" then rooms.open() end
 end
+for _,item in ipairs(ShopConfig.Passes) do player:GetAttributeChangedSignal(ShopConfig.attribute(item.key)):Connect(careerUpdate) end
+player:GetAttributeChangedSignal("TriviaPartyCredits"):Connect(careerUpdate)
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,150);votePanel.Visible=false

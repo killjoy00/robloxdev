@@ -1,32 +1,45 @@
 local Players=game:GetService("Players")
 local Marketplace=game:GetService("MarketplaceService")
-local Config=require(game:GetService("ReplicatedStorage").Shared.PassConfig)
+local RS=game:GetService("ReplicatedStorage")
+local Config=require(RS.Shared.PassConfig)
+local Shop=require(RS.Shared.ShopConfig)
 local P={}
-local owned={}
-local last={}
-function P.owns(p) return Config.id>0 and owned[p]==true end
-function P.refresh(p)
-    if p.Parent~=Players then return end
-    p:SetAttribute("TriviaPassId",Config.id)
-    if Config.id<=0 then p:SetAttribute("TriviaPremium",false);return end
-    local ok,value=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,Config.id) end)
-    if p.Parent~=Players then return end
-    if ok then owned[p]=value==true;p:SetAttribute("TriviaPremium",value==true) end
+local owned,last,busy={},{},{}
+local entries={{key="style",id=Config.id}}
+for _,item in ipairs(Shop.Passes) do table.insert(entries,item) end
+local function attr(key) return key=="style" and "TriviaPremium" or Shop.attribute(key) end
+function P.owns(p) return Config.id>0 and owned[p]~=nil and owned[p].style==true end
+function P.entitlements(p) return owned[p] or {} end
+local function refreshOne(p,item)
+    if p.Parent~=Players or item.id<=0 then return false end
+    local ok,value=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,item.id) end)
+    if p.Parent~=Players then return false end
+    if ok then
+        owned[p]=owned[p] or {};owned[p][item.key]=value==true
+        p:SetAttribute(attr(item.key),value==true)
+    end
     return ok and value==true
+end
+function P.refresh(p)
+    if p.Parent~=Players or busy[p] then return end
+    busy[p]=true;p:SetAttribute("TriviaPassId",Config.id)
+    for _,item in ipairs(entries) do refreshOne(p,item) end
+    busy[p]=nil
 end
 function P.init()
     Marketplace.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
-        if id~=Config.id or id<=0 or not purchased then return end
-        -- A successful platform prompt can precede ownership propagation.
-        -- Grant only after Roblox ownership verification succeeds.
+        if not purchased or p.Parent~=Players then return end
+        local item
+        for _,candidate in ipairs(entries) do if candidate.id==id and id>0 then item=candidate;break end end
+        if not item then return end
         task.spawn(function()
             for attempt=1,5 do
-                if p.Parent~=Players or P.refresh(p) then return end
+                if p.Parent~=Players or refreshOne(p,item) then return end
                 task.wait(attempt*2)
             end
         end)
     end)
-    Players.PlayerRemoving:Connect(function(p) owned[p]=nil;last[p]=nil end)
+    Players.PlayerRemoving:Connect(function(p) owned[p]=nil;last[p]=nil;busy[p]=nil end)
 end
 function P.requestRefresh(p)
     if os.clock()-(last[p] or -1e9)<10 then return end

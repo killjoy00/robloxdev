@@ -98,7 +98,7 @@ function R.init(admit)
         end
         if reserved then
             if kind=="leave" and admission(p) then
-                local options=Instance.new("TeleportOptions");options.ForcePublicServer=true
+                local options=Instance.new("TeleportOptions")
                 teleport({p},options)
             end
             return
@@ -136,14 +136,14 @@ function R.init(admit)
             if #group<2 then notice(p,"Invite at least one friend and have them accept.");return end
             local members={}
             for _,guest in ipairs(group) do departing[guest]=true;members[tostring(guest.UserId)]=true end
-            local id=Http:GenerateGUID(false)
+            local reservedOk,accessCode,serverId=pcall(function() return Teleport:ReserveServerAsync(game.PlaceId) end)
             local info={host=p.UserId,members=members,settings=party.settings}
-            local ok=pcall(function() map:SetAsync(id,info,21600) end)
+            local ok=reservedOk and type(accessCode)=="string" and type(serverId)=="string" and pcall(function() map:SetAsync(serverId,info,21600) end)
             if not ok then
                 for _,guest in ipairs(group) do departing[guest]=nil;notice(guest,"Private rooms unavailable. Try again.") end
                 return
             end
-            local options=Instance.new("TeleportOptions");options.ReservedServerId=id
+            local options=Instance.new("TeleportOptions");options.ReservedServerAccessCode=accessCode
             teleport(group,options)
         end
     end)
