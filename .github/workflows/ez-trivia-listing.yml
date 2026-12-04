@@ -1,5 +1,6 @@
 name: EZ Trivia listing and cosmetic pass provisioning
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -27,14 +28,14 @@ jobs:
           name: ez-trivia-listing-art
           path: listing-art/*.png
   provision:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.run_attempt == 1
     needs: artwork
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        mode: [listing, pass]
+        mode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["pass"]' || '["listing","pass"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
