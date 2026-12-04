@@ -83,10 +83,10 @@ function Client.new(root,openExisting,send,settings,cue)
     self.arcadeArea=new("Frame",self.modal,{Position=UDim2.fromOffset(18,124),Size=UDim2.new(1,-36,1,-144),BackgroundColor3=Color3.fromRGB(9,20,37),Visible=false,ClipsDescendants=true,BorderSizePixel=0});rounded(self.arcadeArea,cyan)
     self.target=button(self.arcadeArea,UDim2.fromScale(.2,.2),UDim2.fromScale(.22,.27),"TAP",function() self:hit() end,mint)
     self.cinema=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
-    self.cinemaTitle=text(self.cinema,UDim2.fromScale(.10,.065),UDim2.fromScale(.80,.10),"",cyan,28)
-    self.cinemaCaption=text(self.cinema,UDim2.fromScale(.08,.78),UDim2.fromScale(.84,.08),"",white,18)
-    self.skip=button(self.cinema,UDim2.fromScale(.72,.89),UDim2.fromScale(.25,.075),"SKIP",function() self:skipCinema() end,white)
-    self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.fromScale(.10,.865),Size=UDim2.fromScale(.80,.012),BackgroundColor3=dark,BorderSizePixel=0})
+    self.cinemaTitle=text(self.cinema,UDim2.new(.10,0,0,20),UDim2.new(.80,0,0,60),"",cyan,26)
+    self.cinemaCaption=text(self.cinema,UDim2.new(.08,0,1,-122),UDim2.new(.84,0,0,48),"",white,18)
+    self.skip=button(self.cinema,UDim2.new(1,-124,1,-64),UDim2.fromOffset(106,44),"SKIP",function() self:skipCinema() end,white)
+    self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.new(.10,0,1,-73),Size=UDim2.new(.80,0,0,4),BackgroundColor3=dark,BorderSizePixel=0})
     self.cinemaProgress=new("Frame",self.cinemaRail,{Size=UDim2.fromScale(0,1),BackgroundColor3=cyan,BorderSizePixel=0})
     task.spawn(function()
         local event=RS:WaitForChild("StarportTraffic",15)
@@ -145,6 +145,7 @@ function Client:track(id)
     self:leaveInspection();self:clearStylePreview()
     self.nav:select(id)
     self.custom=nil;self.panel=false;self.arcadeEnd=nil
+    self:scan()
     self:visibility()
     if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject=nil end
     if id then self.cue("card",.24,1.3) end
@@ -270,7 +271,7 @@ function Client:openCustom(kind)
     if not ready(self.state) or self.transition then return end
     self:leaveInspection()
     self:clearStylePreview()
-    self.modalTitle.TextColor3=cyan
+    self.modalTitle.TextColor3=white
     self.panel=false;self.custom=kind;self.arcadeEnd=nil
     if Panels.Kinds[kind] then Panels.open(self,kind);self:visibility();return end
     local s=self.state;local stats=s.profile.stats
@@ -367,7 +368,7 @@ function Client:scan()
     if q then
         local _,label=Layout.launchIntent(s)
         q.ActionText=label or "Preparing"
-        q.ObjectText=Campaign.Ships[self:currentShip()].name
+        q.ObjectText=(Campaign.Ships[self:currentShip()] or Campaign.Ships.vanguard).name
         q.Enabled=label~=nil
     end
 end
@@ -471,7 +472,7 @@ function Client:update(s)
         self.quick.Text=buttonLabel or "PREPARING..."
         self.quick.Active=intent~=nil;self.quick.AutoButtonColor=intent~=nil
         self.quick.BackgroundColor3=intent and cyan or Color3.fromRGB(92,115,132)
-        local ship=Campaign.Ships[self:currentShip()]
+        local ship=Campaign.Ships[self:currentShip()] or Campaign.Ships.vanguard
         self.status.Text=s.loading and "Connecting..." or s.suspended and "Saved flight ready" or s.busy and "Saving profile..." or (ship.name.."  •  "..(s.practice and "Practice" or not s.profile.firstFlightSeen and "First flight" or "Ready to fly"))
         if s.message and s.message~="" and (not previous or previous.message~=s.message) then self.tip.Text=s.message;self.tip.Visible=true;self.tipUntil=self.clock+5 end
         if not self.transition then self:scan() end
@@ -562,7 +563,7 @@ function Client:previewStyle(ship,id)
     if model and model:IsA("Model") then
         Art.style(model,id)
         -- Use the actual ship instead of a decorative product thumbnail.
-        if not self.inspection then self.inspection={tab="stylePreview",focus=model,start=self.clock} end
+        if not self.inspection or self.inspection.focus~=model then self.inspection={tab="stylePreview",focus=model,start=self.clock} end
     end
 end
 function Client:clearStylePreview()
