@@ -8,9 +8,11 @@ C.Outfits={
     {id="reef",name="Reef Explorer",level=12},
     {id="velvet",name="Velvet Champion",premium=true,level=1},
     {id="starlight",name="Starlight",premium=true,level=1},
+    {id="sunrise",name="Sunrise Jacket",unlock="sunrise",level=1},
+    {id="seasonJacket",name="Season Jacket",unlock="seasonJacket",level=1},
 }
-C.Accessories={{id="none",name="None",level=1},{id="medal",name="Medal",level=2},{id="antenna",name="Antenna",level=4},{id="halo",name="Halo",level=7},{id="crown",name="Crown",level=12},{id="starpack",name="Star Backpack",level=1,premium=true}}
-C.Victories={{id="sparkles",name="Sparkles",level=1},{id="cheer",name="Cheer",level=3},{id="fountain",name="Star Fountain",level=6},{id="confetti",name="Confetti Burst",level=10},{id="aurora",name="Aurora",level=1,premium=true}}
+C.Accessories={{id="none",name="None",level=1},{id="medal",name="Medal",level=2},{id="antenna",name="Antenna",level=4},{id="halo",name="Halo",level=7},{id="crown",name="Crown",level=12},{id="starpack",name="Star Backpack",level=1,premium=true},{id="leagueMedal",name="League Medal",level=1,unlock="leagueMedal"},{id="streakHalo",name="Streak Halo",level=1,unlock="streakHalo"},{id="seasonVisor",name="Season Visor",level=1,unlock="seasonVisor"}}
+C.Victories={{id="sparkles",name="Sparkles",level=1},{id="cheer",name="Cheer",level=3},{id="fountain",name="Star Fountain",level=6},{id="confetti",name="Confetti Burst",level=10},{id="aurora",name="Aurora",level=1,premium=true},{id="seasonBurst",name="Season Burst",level=1,unlock="seasonBurst"}}
 C.CosmeticFields={outfit={list=C.Outfits,default="classic",attribute="TriviaOutfit"},accessory={list=C.Accessories,default="none",attribute="TriviaAccessory"},victory={list=C.Victories,default="sparkles",attribute="TriviaVictory"}}
 C.Reactions={{id="wave",name="Wave",level=1},{id="cheer",name="Cheer",level=3},{id="star",name="Star",level=5}}
 C.Trophies={{id="first",name="First Show"},{id="streak",name="Five in a Row"},{id="perfect",name="Perfect 10"},{id="champion",name="Champion"},{id="robots",name="Bot Beater"},{id="veteran",name="Veteran"},{id="flags",name="Flag Expert"}}
@@ -22,8 +24,8 @@ function C.title(level)
     if level>=15 then return "Trivia Legend" elseif level>=8 then return "Quiz Master" elseif level>=5 then return "Quiz Ace" elseif level>=3 then return "Challenger" end
     return "Rookie"
 end
-function C.allowed(list,id,level,premium)
-    for _,entry in ipairs(list) do if entry.id==id and level>=entry.level and (not entry.premium or premium==true) then return true end end
+function C.allowed(list,id,level,premium,unlocks)
+    for _,entry in ipairs(list) do if entry.id==id and level>=entry.level and (not entry.premium or premium==true) and (not entry.unlock or (type(unlocks)=="table" and unlocks[entry.unlock]==true)) then return true end end
     return false
 end
 function C.profile(old)
@@ -33,7 +35,7 @@ function C.profile(old)
     old.flagsCorrect=math.max(0,math.floor(tonumber(old.flagsCorrect) or 0))
     old.trophies=type(old.trophies)=="table" and old.trophies or {}
     for field,spec in pairs(C.CosmeticFields) do
-        if not C.allowed(spec.list,old[field],C.level(old.xp),true) then old[field]=spec.default end
+        if not C.allowed(spec.list,old[field],C.level(old.xp),true,type(old.club)=="table" and old.club.unlocks) then old[field]=spec.default end
     end
     return old
 end

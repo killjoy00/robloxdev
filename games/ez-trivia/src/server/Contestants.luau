@@ -79,16 +79,18 @@ local function attach(session,char)
     makeBib(folder,torso,true,base,accent)
     makeBib(folder,torso,false,base,accent)
     local accessory=session.player:GetAttribute("TriviaAccessory")
-    if accessory=="medal" then
+    if accessory=="medal" or accessory=="leagueMedal" then
         ornament(folder,torso,"Medal",Vector3.new(.38,.44,.12),CFrame.new(0,torso.Size.Y*.25,-torso.Size.Z/2-.2),gold,Enum.Material.Metal)
     elseif accessory=="antenna" then
         ornament(folder,head,"Antenna",Vector3.new(.12,.65,.12),CFrame.new(0,head.Size.Y/2+.32,0),accent)
         ornament(folder,head,"Antenna light",Vector3.new(.3,.3,.3),CFrame.new(0,head.Size.Y/2+.72,0),accent,Enum.Material.Neon)
-    elseif accessory=="halo" or accessory=="crown" then
+    elseif accessory=="halo" or accessory=="crown" or accessory=="streakHalo" then
         for i=1,8 do
             local a=i*math.pi/4;local radius=head.Size.X*.58
             ornament(folder,head,"Crown trim",Vector3.new(.28,accessory=="crown" and .35 or .12,.28),CFrame.new(math.cos(a)*radius,head.Size.Y/2+.22,math.sin(a)*radius),gold,Enum.Material.Neon)
         end
+    elseif accessory=="seasonVisor" then
+        ornament(folder,head,"Season visor",Vector3.new(head.Size.X*.83,head.Size.Y*.30,.12),CFrame.new(0,head.Size.Y*.16,-head.Size.Z/2-.09),Color3.fromRGB(107,232,211),Enum.Material.Neon)
     elseif accessory=="starpack" then
         ornament(folder,torso,"Star pack",Vector3.new(torso.Size.X*.70,torso.Size.Y*.75,.45),CFrame.new(0,0,torso.Size.Z/2+.4),accent)
         ornament(folder,torso,"Star core",Vector3.new(.48,.48,.13),CFrame.new(0,0,torso.Size.Z/2+.68),gold,Enum.Material.Neon)
@@ -194,9 +196,10 @@ function C.victory(player)
         emitter.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(95,255,214)),ColorSequenceKeypoint.new(.5,Color3.fromRGB(152,133,255)),ColorSequenceKeypoint.new(1,gold)})
         emitter:Emit(45)
     elseif mode=="fountain" then emitter.Speed=NumberRange.new(7,12);emitter:Emit(40)
+    elseif mode=="seasonBurst" then emitter.Color=ColorSequence.new(Color3.fromRGB(95,238,210),gold);emitter.Speed=NumberRange.new(5,9);emitter:Emit(55)
     elseif mode=="confetti" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,111,182));emitter:Emit(65)
     else emitter:Emit(20) end
-    if mode=="cheer" then
+    if mode=="cheer" or mode=="seasonBurst" then
         local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if hum then pcall(function() hum:PlayEmote("cheer") end) end
     end
