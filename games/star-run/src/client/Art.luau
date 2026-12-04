@@ -2,6 +2,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Campaign=require(RS:WaitForChild("Shared"):WaitForChild("Campaign"))
 local Art={}
+local Expeditions=require(RS:WaitForChild("Shared"):WaitForChild("Expeditions"))
 local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
 local function make(parent,class,size,tint,cf,material,transparency)
     local p=Instance.new(class or "Part")
@@ -136,7 +137,12 @@ function Art.ship(parent,kind,shipId,worldIndex)
             barrel.Name="BossBarrel"; barrel:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(barrel.CFrame)); barrel:SetAttribute("Side",side)
             local charge=light(Vector3.new(.34,.24,.50),side*(width*.59),.80,-length*.98,accent)
             charge.Name="BossCharge"; charge:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(charge.CFrame)); charge:SetAttribute("Side",side)
-            for i=1,3 do piece(Vector3.new(.25,.10,.48),black,side*(width*.35),.73,.40+i*.45,0,metal) end
+            for i=1,3 do
+                piece(Vector3.new(.25,.10,.48),black,side*(width*.35),.73,.40+i*.45,0,metal)
+                piece(Vector3.new(.46,.19,.55),armor:Lerp(trim,.20),side*width*.47,.49,-length*.42+i*.56,side*.18,metal,"WedgePart")
+                light(Vector3.new(.08,.09,.24),side*width*.47,.62,-length*.42+i*.56,white)
+            end
+            piece(Vector3.new(.22,.18,length*.74),trim,side*width*.72,.22,0,side*.12,metal)
         end
         return m
     end
@@ -191,6 +197,10 @@ function Art.ship(parent,kind,shipId,worldIndex)
             light(Vector3.new(.14,.10,.45),side*width*.69,.32,-length*.70,white)
             for i=1,3 do piece(Vector3.new(.17,.08,.23),black,side*(width*.36),.35,-length*.44+i*.25,0,metal) end
             light(Vector3.new(.13,.10,.21),side*(offset+.18),.39,-.37,white)
+            for i=1,3 do
+                piece(Vector3.new(.29,.10,.36),armor:Lerp(trim,.26),side*(offset-.13),.29,-length*.30+i*.30,side*.13,metal,"WedgePart")
+                light(Vector3.new(.06,.07,.16),side*(offset-.13),.37,-length*.30+i*.30,accent)
+            end
         end
     end
     return m
@@ -225,12 +235,13 @@ Art.Palettes={
     {bg={33,12,13},ambient={183,111,72},light={255,204,142},star={255,178,102},debris={111,67,52},planet={116,51,25}},
     {bg={12,6,29},ambient={121,84,180},light={224,171,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
 }
-function Art.applyPalette(viewport,index)
+function Art.applyPalette(viewport,index,destination)
     local p=Art.Palettes[index]
-    viewport.BackgroundColor3=color(p.bg); viewport.Ambient=color(p.ambient); viewport.LightColor=color(p.light)
+    local route=Expeditions.Specs[destination]
+    viewport.BackgroundColor3=color(p.bg):Lerp(route and color(route.color) or color(p.bg),.09); viewport.Ambient=color(p.ambient); viewport.LightColor=color(p.light)
     return p
 end
-function Art.scene(parent,index)
+function Art.scene(parent,index,destination)
     local folder=Instance.new("Folder"); folder.Name="World environment"; folder.Parent=parent
     local p=Art.Palettes[index]
     local accent=color(Campaign.Worlds[index].color)
@@ -300,6 +311,34 @@ function Art.scene(parent,index)
             table.insert(items,{part=obelisk,x=x,y=-7,z=z,angle=i*.41,spin=.14,speed=2.8})
             local glow=prop(Vector3.new(.22,.18,3.8),accent,x,-5.5,z,i*.41,neon,.33)
             table.insert(items,{part=glow,x=x,y=-5.5,z=z,angle=i*.41,spin=.14,speed=2.8,pulse=true})
+        end
+    end
+    local route=Expeditions.Specs[destination]
+    if route then
+        local tint=color(route.color)
+        -- Bounded landmarks, kept below the combat plane.
+        for i=1,8 do
+            local side=i%2==0 and 1 or -1;local x=side*(19+i%3*3);local z=-36+i*9
+            if destination=="shipyard" then
+                prop(Vector3.new(6,1.2,9),color(p.debris),x,-11,z,.10,metal,.24)
+                prop(Vector3.new(.35,.28,7.5),tint,x,-9.9,z,.10,neon,.44)
+            elseif destination=="research" then
+                local dish=prop(Vector3.new(4.3,.65,4.3),tint,x,-12,z,.25,metal,.24);dish.Shape=Enum.PartType.Ball
+                prop(Vector3.new(.16,.3,4.4),tint,x,-11.6,z,.4,neon,.42)
+            elseif destination=="blockade" or destination=="pirates" then
+                prop(Vector3.new(4.4,.9,8.4),color(p.debris):Lerp(tint,.32),x,-12,z,side*.35,metal,.21,"WedgePart")
+                prop(Vector3.new(.24,.22,4.8),tint,x,-11.3,z,side*.35,neon,.48)
+            elseif destination=="rift" then
+                for j=1,3 do prop(Vector3.new(.38,.16,8.5),tint,x+j*.75,-10,z+j*1.2,side*(.55+j*.15),neon,.68) end
+            elseif destination=="graveyard" then
+                local rock=prop(Vector3.new(4.2+i%3,2.7,5.1),color(p.debris),x,-11,z,i*.55,Enum.Material.Slate,.12);rock.Shape=Enum.PartType.Ball
+            elseif destination=="smugglers" then
+                prop(Vector3.new(3.6,.9,6.1),color(p.debris):Lerp(tint,.18),x,-11,z,i*.18,metal,.16)
+                prop(Vector3.new(3.1,.12,.38),tint,x,-10.48,z,i*.18,neon,.42)
+            else
+                prop(Vector3.new(2.3,2.4,7.1),color(p.debris):Lerp(tint,.14),x,-12,z,i*.24,metal,.21,"WedgePart")
+                prop(Vector3.new(.18,.13,5.8),tint,x,-10.65,z,i*.24,neon,.45)
+            end
         end
     end
     return folder,items

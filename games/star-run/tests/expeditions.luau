@@ -43,4 +43,12 @@ local tutorial=Run.newFirstFlight(4,true);assert(not Run.enableExpeditions(tutor
 local s=Run.new(61,{},"vanguard","rookie",nil,"standard",true);s.destination="rift"
 assert(Run.cast(s,"aegis"));eq(s.cooldowns.aegis,Run.Abilities.cooldown("aegis",1)*.72)
 print("Expedition experience: eight destinations, deterministic offers, one-time selection, workshop, arrival, extra drafts and pause/speed passed")
+local Profile=require("../src/shared/Profile")
+local Progression=require("../src/shared/Progression")
+local p=Profile.clean({cores=100,stats={finishedRuns=1},hangar={hull=2}})
+local goal=Progression.recommendUpgrade(p,Run.Meta);assert(goal and goal.id and goal.group)
+local after=Profile.apply(p,"purchase","upgrade",goal.id)
+local changes=Progression.unlocks(p,after,Run.Campaign,Run.Meta)
+assert(#changes==1 and changes[1].kind=="HANGAR" and changes[1].id==goal.id)
+print("Progression: affordable upgrade recommendation and save-confirmed notification passed")
 return true
