@@ -242,6 +242,7 @@ local upgradePage=1
 local removeMode=false
 local resultPage="overview"
 local resultKey=nil
+local convoyHUD=require(script.Parent:WaitForChild("ConvoyHUD")).new(root,action,C)
 local ux=UX.new(root,C,button,box,text,outline,function()
     if not latest or latest.run or latest.loading or latest.busy or latest.pendingPurchase then return end
     local goal=Progression.next(latest.profile,Campaign,Meta)
@@ -569,6 +570,7 @@ draw=function(s)
     reduced=s.profile.settings and s.profile.settings.reduced==true or false
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
+    require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
     ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
@@ -588,9 +590,11 @@ draw=function(s)
         if m.active and not m.captain then
             visibleWings[m.id]=true
             local model=convoyModels[m.id]
+            if model and model:GetAttribute("Disabled")~=m.downed then model:Destroy();model=nil;convoyModels[m.id]=nil end
             if not model then
-                model=Art.ship(world,"player",m.shipId,r.world);model.Name="Convoy_"..m.role;model:ScaleTo(.86)
-                Art.style(model,m.paint or "standard");convoyModels[m.id]=model
+                model=m.downed and Art.escapePod(world) or Art.ship(world,"player",m.shipId,r.world);model.Name="Convoy_"..m.role;model:ScaleTo(.86)
+                model:SetAttribute("Disabled",m.downed==true)
+                if not m.downed then Art.style(model,m.paint or "standard") end;convoyModels[m.id]=model
                 local g=new("BillboardGui",model.PrimaryPart,{Size=UDim2.fromOffset(90,21),StudsOffset=Vector3.new(0,1.7,0),AlwaysOnTop=true})
                 local l=text(g,UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center
             end
@@ -635,10 +639,10 @@ draw=function(s)
     elseif r and r.difficulty~="normal" then header.Text=string.upper(r.difficulty).." / "..stage.name end
     detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
-    if r and r.coop then detail.Text=string.upper(r.coopRole).." / FLEET HULL  /  LV "..r.level.."  /  "..r.kills.." KILLS"
+    if r and r.coop then detail.Text=string.upper(r.coopRole).." / PERSONAL HULL  /  LV "..r.level.."  /  "..r.kills.." KILLS"
     elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
-    for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not s.blocked and not s.unsavedStart end
+    for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil
     buildText.Visible=r~=nil
     linkText.Visible=r~=nil
@@ -1281,7 +1285,7 @@ draw=function(s)
     end
     if r and r.coop and not r.coopCaptain and r.phase~="combat" and r.phase~="ended" then
         title.Text="CAPTAIN SELECTING";title.TextColor3=C.green
-        desc.Text="The captain is choosing the shared build or route. Your wing returns to action when the convoy advances."
+        desc.Text="The captain is choosing the command build or route. Your own wing hull and specialization remain separate."
         for i=1,4 do setChoice(i,nil,nil) end
         for i=1,3 do setTool(i,nil,nil) end
         setPrimary("LEAVE CONVOY / NO PAYOUT",function() action("coopExit") end)

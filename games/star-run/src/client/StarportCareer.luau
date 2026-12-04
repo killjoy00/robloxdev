@@ -159,7 +159,7 @@ function Panels.render(client,kind)
     elseif kind=="coop" then
         title="COOPERATIVE EXPEDITION"
         local q=s.squad or {count=0}
-        body="2–4 pilots in this server fly one shared expedition. The captain flies the flagship and selects drafts; wing pilots fire support weapons and cast their own support abilities. Shared fleet hull.\n\n"..q.count.."/4 pilots waiting"..(q.joined and "\nYou are in the departure queue." or "").."\nNo suspend/resume. Separate career records."
+        body="2–4 pilots in this server fly one shared expedition. The captain flies the command ship and selects shared drafts; wing pilots fire support weapons and cast their own support abilities. Independent hulls and shields. Rescue disabled teammates with one charge per pilot. Wing training points unlock complementary weapons, hull or support upgrades.\n\n"..q.count.."/4 pilots waiting"..(q.joined and "\nYou are in the departure queue." or "").."\nNo suspend/resume. Separate career records."
         options={}
         if q.joined then
             if q.captain and q.count>=2 then table.insert(options,opt("LAUNCH CONVOY",function() send("coopLaunch") end)) end

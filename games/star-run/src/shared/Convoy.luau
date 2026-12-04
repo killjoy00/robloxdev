@@ -109,7 +109,9 @@ function C.hit(s,m,d,kind)
     d*=1-.05*m.perks.shield
     local bypass=kind=="void" and d*.35 or 0
     local absorbed=math.min(m.shield,d-bypass)
+    local oldShield=m.shield
     m.shield-=absorbed;m.regen=4
+    if oldShield>0 and m.shield<=0 then m.shieldBreakId=(m.shieldBreakId or 0)+1 end
     local lost=math.min(m.hull,d-absorbed);m.hull-=lost
     m.lastHit=lost>0 and "hull" or "shield"
     if m.hull<=0 then
