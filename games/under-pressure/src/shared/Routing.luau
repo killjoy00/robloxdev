@@ -1,5 +1,28 @@
 -- Public-only server selection, no Roblox dependency.
 local R={}
+-- Roblox's current reserved-server route uses a server-generated GUID. The
+-- destination's game.PrivateServerId is that exact ID; no access code is needed.
+function R.reservedId(id)
+ if type(id)~="string" or #id~=36 then return nil end
+ local a,b,c,d,e=id:match("^(%x+)%-(%x+)%-(%x+)%-(%x+)%-(%x+)$")
+ return a and #a==8 and #b==4 and #c==4 and #d==4 and #e==12 and id or nil
+end
+function R.expeditionTicket(t,id,place,now)
+ if not R.reservedId(id) or type(t)~="table" or t.privateId~=id or t.place~=place or type(t.expires)~="number" or t.expires<=now or type(t.ids)~="table" or (t.mode~="practice" and t.mode~="public") then return nil end
+ local seen={};local count=#t.ids
+ if count>100 or (t.mode=="practice" and count~=1) or (t.mode=="public" and count<3) then return nil end
+ for _,member in ipairs(t.ids)do if type(member)~="string" or not member:match("^%d+$") or seen[member]then return nil end;seen[member]=true end
+ return t
+end
+function R.partyEntry(entry,place,now)
+ if type(entry)~="table" or entry.place~=place or type(entry.expires)~="number" or entry.expires<=now or not R.reservedId(entry.privateId) then return nil end
+ return entry
+end
+function R.retryDelay(attempt,reason)
+ if attempt>=3 then return nil end
+ if reason=="Unauthorized" or reason=="GameNotFound" or reason=="GameEnded" or reason=="GameFull" or reason=="IsTeleporting" then return nil end
+ return reason=="Flooded" and 5 or attempt==1 and 1.5 or 3
+end
 function R.code(raw)
  if type(raw)~="string" then return nil end
  local s=string.upper(raw):gsub("%s+",""):gsub("%-","")

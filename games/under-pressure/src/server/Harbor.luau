@@ -2,10 +2,12 @@
 local Players=game:GetService("Players")
 local Teleport=game:GetService("TeleportService")
 local Memory=game:GetService("MemoryStoreService")
+local Http=game:GetService("HttpService")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Queue=require(RS:WaitForChild("Shared"):WaitForChild("HarborQueue"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("HarborLayout"))
+local Routing=require(RS:WaitForChild("Shared"):WaitForChild("Routing"))
 local Art=require(script.Parent:WaitForChild("HarborArt"))
 local H={}
 local tickets=Memory:GetHashMap("DeepTroubleExpeditions_v1")
@@ -13,9 +15,10 @@ function H.ticket()
  if Run:IsStudio() or game.PrivateServerId=="" or game.PrivateServerOwnerId~=0 then return nil end
  for i=1,3 do
   local ok,t=pcall(function()return tickets:GetAsync(game.PrivateServerId)end)
-  if ok then if type(t)=="table" and t.place==game.PlaceId and t.privateId==game.PrivateServerId and type(t.expires)=="number" and t.expires>os.time() and type(t.ids)=="table" and (t.mode=="public" or t.mode=="practice") then return t end;return nil end
+  if ok then return Routing.expeditionTicket(t,game.PrivateServerId,game.PlaceId,os.time()) end
   task.wait(i)
  end
+ warn("[DeepTrouble] expedition ticket lookup unavailable after three attempts")
  return nil
 end
 function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
@@ -61,31 +64,78 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   local id=tostring(p.UserId);if not self.pending[id]then return end
   self.pending[id]=nil;Queue.remove(self.queue,id,workspace:GetServerTimeNow());msg(p,reason);changed()
  end
- Teleport.TeleportInitFailed:Connect(function(p,_,_,place)if place==game.PlaceId then fail(p,"Departure failed. Board again to retry.")end end)
+ -- Bounded retries preserve the original destination and roster. A stale
+ -- callback cannot redirect a player into another expedition.
+ local sendBatch
+ local function retry(p,pending,reason)
+  local id=tostring(p.UserId)
+  if self.pending[id]~=pending or pending.retryScheduled or p.Parent~=Players then return end
+  warn("[DeepTrouble] departure "..reason.." attempt "..pending.attempts)
+  local delay=Routing.retryDelay(pending.attempts,reason)
+  if not delay or self.closed or os.clock()+delay>=pending.deadline then
+   fail(p,"Departure failed ("..reason.."). Board again to retry.");return
+  end
+  pending.retryScheduled=true
+  msg(p,"Roblox transfer interrupted. Retrying your submarine...")
+  task.delay(delay,function()
+   if self.pending[id]~=pending then return end;pending.retryScheduled=false
+   if self.closed or p.Parent~=Players then return end
+   if not atBay(p,pending.key) then return fail(p,"You left the boarding area. Board again.")end
+   sendBatch({p},pending.serverId)
+  end)
+ end
+ sendBatch=function(players,serverId)
+  local batch,attempts={},{}
+  for _,p in ipairs(players)do
+   local id=tostring(p.UserId);local pending=self.pending[id]
+   if pending and pending.serverId==serverId and p.Parent==Players then
+    if not atBay(p,pending.key)then fail(p,"You left the boarding area. Board again.")
+    else pending.attempts+=1;pending.retryScheduled=false;table.insert(batch,p);attempts[id]=pending end
+   end
+  end
+  if #batch==0 then return end
+  local options=Instance.new("TeleportOptions")
+  local ok=pcall(function()
+   options.ReservedServerId=serverId
+   Teleport:TeleportAsync(game.PlaceId,batch,options)
+  end)
+  options:Destroy()
+  if not ok then for _,p in ipairs(batch)do retry(p,attempts[tostring(p.UserId)],"TransferError")end end
+ end
+ Teleport.TeleportInitFailed:Connect(function(p,result,_,place,options)
+  local pending=self.pending[tostring(p.UserId)];if place~=game.PlaceId or not pending or not pending.serverId then return end
+  local ok,destination=pcall(function()return options.ReservedServerId end)
+  if not ok or destination~=pending.serverId then return end
+  local reason=typeof(result)=="EnumItem" and result.Name or "TransferError"
+  retry(p,pending,reason)
+ end)
  local function launch(key,ids)
   if Run:IsStudio() then for _,id in ipairs(ids)do msg(Players:GetPlayerByUserId(tonumber(id)),"Server travel requires the published Roblox client.")end;Queue.finish(self.queue,key);changed();return end
   local crew={}
-  for _,id in ipairs(ids)do if eligible(id) then local p=Players:GetPlayerByUserId(tonumber(id));self.pending[id]=true;table.insert(crew,p);msg(p,"Preparing your submarine...")end end
+  for _,id in ipairs(ids)do if eligible(id) then local p=Players:GetPlayerByUserId(tonumber(id));self.pending[id]={key=key,attempts=0,deadline=os.clock()+65};table.insert(crew,p);msg(p,"Preparing your submarine...")end end
   local function abort(reason)for _,p in ipairs(crew)do fail(p,reason)end;Queue.finish(self.queue,key);changed()end
   if #crew<Queue.specs[key].min then return abort("Not enough ready divers. Board again.")end
-  local ok,access,privateId=pcall(function()return Teleport:ReserveServerAsync(game.PlaceId)end)
-  if not ok or type(access)~="string" or type(privateId)~="string" then return abort("Submarine unavailable. Board again.")end
+  local privateId=Http:GenerateGUID(false)
+  if not Routing.reservedId(privateId) then return abort("Submarine unavailable. Board again.")end
   local memberIds,ready={},{};for _,p in ipairs(crew)do if p.Parent==Players and canBoard(p) and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(ready,p);table.insert(memberIds,tostring(p.UserId))else fail(p,"You left the boarding area. Board again when ready.")end end
   if #ready<Queue.specs[key].min then return abort("Crew changed before departure.")end
   local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode(),ship=shipFor(memberIds[1]),originJob=game.PrivateServerId=="" and game.JobId or nil,bay=key}
+  if not Routing.expeditionTicket(t,privateId,game.PlaceId,os.time())then return abort("Submarine crew ticket invalid. Board again.")end
   local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
-  if not saved or result==false then return abort("Departure service unavailable. Your profile is safe.")end
+  if not saved or result==false then warn("[DeepTrouble] departure ticket write failed");return abort("Departure service unavailable. Your profile is safe.")end
   for _,p in ipairs(ready)do if p.Parent==Players then activate(p,"passage",{id=privateId,bay=key,ship=t.ship,count=#ready})end end
   task.wait(3.8)
   local remaining,remainingIds={},{};for _,p in ipairs(ready)do if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(remaining,p);table.insert(remainingIds,tostring(p.UserId))else fail(p,"You left the boarding area.")end end
   if #remaining<Queue.specs[key].min then pcall(function()tickets:RemoveAsync(privateId)end);return abort("Crew changed during departure.")end
   if #remaining<#ready then t.ids=remainingIds;local updated,res=pcall(function()return tickets:SetAsync(privateId,t,1800)end);if not updated or res==false then return abort("Departure service unavailable. Board again.")end end
   ready=remaining
+  for _,p in ipairs(ready)do local pending=self.pending[tostring(p.UserId)];pending.serverId=privateId;pending.deadline=os.clock()+45 end
   for first=1,#ready,50 do
    local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(batch,p)else fail(p,"You left the boarding area.")end end
-   if #batch>0 then local opt=Instance.new("TeleportOptions");opt.ReservedServerAccessCode=access;local sent=pcall(function()Teleport:TeleportAsync(game.PlaceId,batch,opt)end);opt:Destroy();if not sent then for _,p in ipairs(batch)do fail(p,"Transfer failed. Board again.")end end end
+   if #batch>0 then sendBatch(batch,privateId)end
   end
-  Queue.finish(self.queue,key);changed();task.delay(30,function()for _,p in ipairs(crew)do fail(p,"Departure did not complete. Board again.")end end)
+  Queue.finish(self.queue,key);changed();local sent={};for _,p in ipairs(crew)do sent[p]=self.pending[tostring(p.UserId)]end
+  task.delay(45,function()for p,pending in pairs(sent)do if self.pending[tostring(p.UserId)]==pending then fail(p,"Departure timed out. Board again.")end end end)
  end
  function self:tick(now)
   if now-self.lastTick<.25 then return end;self.lastTick=now
@@ -107,7 +157,9 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   end
   Art.update(self.art,self:snapshot(),now)
   for _,key in ipairs(Queue.order)do
-   local ids,dirty=Queue.begin(self.queue,key,now,eligible);if dirty then changed()end;if ids then task.spawn(launch,key,ids)end
+   local ids,dirty=Queue.begin(self.queue,key,now,eligible);if dirty then changed()end;if ids then task.spawn(function()
+   local ok=pcall(launch,key,ids);if not ok then warn("[DeepTrouble] unexpected departure setup failure");for _,id in ipairs(ids)do local who=Players:GetPlayerByUserId(tonumber(id));if who then if self.pending[id] then fail(who,"Departure failed (SetupError). Board again.")else msg(who,"Departure failed (SetupError). Board again.")end end end;Queue.finish(self.queue,key);changed()end
+  end)end
   end
  end
  return self
