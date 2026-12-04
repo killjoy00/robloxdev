@@ -27,4 +27,13 @@ function A.play(name)
     local s=sounds[name]
     if s then s:Stop();s:Play() end
 end
+function A.buzzer(style)
+    if not enabled then return end
+    local s=sounds.choose
+    if not s then return end
+    s:Stop();s.PlaybackSpeed=style=="practiceBuzzer" and 1.32 or style=="teamBuzzer" and .78 or 1;s:Play()
+    if style=="teamBuzzer" then
+        task.delay(.15,function() if enabled and sounds.tick then sounds.tick:Stop();sounds.tick:Play() end end)
+    end
+end
 return A

@@ -5,6 +5,7 @@ local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Club=require(RS.Shared.Club)
 local Career=require(RS.Shared.Career)
+local Prizes=require(RS.Shared.Prizes)
 local player=Players.LocalPlayer
 local C=Color3.fromRGB
 local dark=C(17,27,48);local panelColor=C(30,46,73);local gold=C(255,220,119);local ice=C(235,246,255);local mint=C(110,236,199)
@@ -95,6 +96,7 @@ function M.mount(gui)
             local total=x.attempted or 0
             row("TRACKED CAREER",tostring(x.matches or 0).." matches  •  "..(x.correct or 0).."/"..total.." correct  •  "..(total>0 and math.floor((x.correct or 0)/total*100+.5) or 0).."%")
             row("BEST STREAK",tostring(x.bestStreak or 0).." consecutive correct answers")
+            row("TEAM SHOWDOWN",tostring(x.teamWins or 0).." team wins  /  "..tostring(x.teamMatches or 0).." team matches")
             local cats={}
             for name,stat in pairs(x.categories or {}) do table.insert(cats,{name=name,attempted=stat.attempted,correct=stat.correct}) end
             table.sort(cats,function(a,b) return a.name<b.name end)
@@ -103,13 +105,21 @@ function M.mount(gui)
                 row(c.name,c.correct.." / "..c.attempted.." correct  •  "..math.floor(ratio*100+.5).."%",ratio)
             end
             row("RECENT ARENA MATCHES","Up to your last 20 completed public matches; tracking starts with this update.")
-            for _,r in ipairs(x.history or {}) do row(r.event or "Showdown",r.points.." points  •  "..r.correct.."/"..r.attempts.."  •  "..(r.won and "WIN" or "FINISHED").."  •  "..os.date("!%b %d",r.day*86400)) end
+            for _,r in ipairs(x.history or {}) do row((r.mode=="team" and "Team / " or "")..(r.event or "Showdown"),r.points.." points  •  "..r.correct.."/"..r.attempts.."  •  "..(r.won and "WIN" or "FINISHED").."  •  "..os.date("!%b %d",r.day*86400)) end
         elseif selected=="season" then
             row("FREE FOUR-WEEK REWARD TRACK","Complete public arena matches. Earned cosmetics stay unlocked after the season.")
             for _,reward in ipairs(Club.Track) do
                 local count=math.min(reward.target,x.season.matches or 0);local done=x.unlocks and x.unlocks[reward.id]==true
                 row(reward.name,count.." / "..reward.target.." matches"..(done and "  •  UNLOCKED" or ""),count/reward.target,done)
             end
+        elseif selected=="prizes" then
+            local count=Prizes.starCount(x.stars or {})
+            row("HIDDEN STARS",count.." / 5 discovered around the arena",count/5,count==5)
+            for _,prize in ipairs(Prizes.Items) do
+                local earned=x.unlocks and x.unlocks[prize.id]==true
+                row((earned and "UNLOCKED / " or "LOCKED / ")..prize.name,prize.description,nil,earned)
+            end
+            row("EQUIP YOUR PRIZES","Open Career between matches to equip an earned pet, trail, buzzer or entrance.")
         else
             showAvatar()
             local owned={}
@@ -122,8 +132,8 @@ function M.mount(gui)
             if x.unlocks and x.unlocks.streakHalo then row("Streak Halo","7-day login milestone",nil,true) end
         end
     end
-    for i,item in ipairs({{"missions","MISSIONS"},{"stats","STATS"},{"showroom","SHOWROOM"},{"season","SEASON"}}) do
-        local b=button(p,item[1],item[2],.04+(i-1)*.23,.125,.22,.087)
+    for i,item in ipairs({{"missions","MISSIONS"},{"stats","STATS"},{"showroom","SHOWROOM"},{"season","SEASON"},{"prizes","PRIZES"}}) do
+        local b=button(p,item[1],item[2],.04+(i-1)*.185,.125,.177,.087)
         tabs[item[1]]=b;b.Activated:Connect(function() selected=item[1];scroll.CanvasPosition=Vector2.zero;render() end)
     end
     local api={}
@@ -131,12 +141,12 @@ function M.mount(gui)
         p.Visible=false;preview:ClearAllChildren()
         if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(p) then GuiService.SelectedObject=nil end
     end
-    function api.open()
-        if p.Visible then api.hide();return end
+    function api.open(tab)
+        if tab and tabs[tab] then selected=tab;scroll.CanvasPosition=Vector2.zero elseif p.Visible then api.hide();return end
         p.Visible=true;render();if gamepad() then GuiService.SelectedObject=tabs[selected] end
     end
     close.Activated:Connect(api.hide)
-    for _,attr in ipairs({"TriviaClub","TriviaTrophies","TriviaOutfit","TriviaAccessory"}) do player:GetAttributeChangedSignal(attr):Connect(function() if p.Visible then render() end end) end
+    for _,attr in ipairs({"TriviaClub","TriviaTrophies","TriviaOutfit","TriviaAccessory","TriviaPet","TriviaTrail"}) do player:GetAttributeChangedSignal(attr):Connect(function() if p.Visible then render() end end) end
     return api
 end
 return M

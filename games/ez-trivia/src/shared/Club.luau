@@ -85,12 +85,12 @@ function C.match(old,day,entry)
     for _,r in ipairs(C.Track) do
         if x.season.matches>=r.target then x.unlocks[r.id]=true;x.season.claimed[r.id]=true end
     end
-    table.insert(x.history,1,{day=day,event=entry.event,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.bestStreak,won=entry.won==true,solo=entry.solo==true})
+    table.insert(x.history,1,{day=day,event=entry.event,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.bestStreak,won=entry.won==true,solo=entry.solo==true,mode=entry.mode or "classic"})
     while #x.history>20 do table.remove(x.history) end
     return old
 end
 function C.public(old,day)
     local x=C.profile(old,day)
-    return {daily=x.daily,weekly=x.weekly,season=x.season,loginStreak=x.loginStreak,longestLogin=x.longestLogin,unlocks=x.unlocks,categories=x.categories,history=x.history,matches=x.matches,attempted=x.attempted,correct=x.correct,bestStreak=x.bestStreak}
+    return {stars=x.stars or {},teamWins=x.teamWins or 0,teamMatches=x.teamMatches or 0,daily=x.daily,weekly=x.weekly,season=x.season,loginStreak=x.loginStreak,longestLogin=x.longestLogin,unlocks=x.unlocks,categories=x.categories,history=x.history,matches=x.matches,attempted=x.attempted,correct=x.correct,bestStreak=x.bestStreak}
 end
 return C

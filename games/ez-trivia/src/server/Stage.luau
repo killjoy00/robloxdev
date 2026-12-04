@@ -164,7 +164,10 @@ end
 function Stage:theme(key) Themes.apply(self,key) end
 function Stage:phase(phase,q,index)
     self:stopPulse()
-    if self.celebration and phase~="results" then self.celebration:Destroy();self.celebration=nil end
+    if self.celebration and phase~="results" then
+        for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
+        self.celebration:Destroy();self.celebration=nil
+    end
     local visual=q and (phase=="question" or phase=="reveal") and q.visual or nil
     FlagView.draw(self.flag,visual)
     if visual then
@@ -246,18 +249,38 @@ function Stage:distribution(counts,skipped,correct)
     end
     self.title.Text="ANSWER REVEAL  /  "..counts[correct].." CORRECT"..(skipped>0 and "  •  "..skipped.." NO PICK" or "")
 end
-function Stage:ceremony(won)
+function Stage:teamScore(summary,phase,winner,result,swing)
+    local a,b=summary[1],summary[2]
+    self.board.Text=string.format("TEAM SHOWDOWN\nRED  %.2f  /  %d seats\nBLUE  %.2f  /  %d seats\nPoints per starting teammate",a.average,a.size,b.average,b.size)
+    if swing then
+        self.board.Text=self.board.Text.."\n"..(swing==1 and "RED" or "BLUE").." TAKES THE LEAD!"
+    end
+    if phase=="results" then
+        self.prompt.Text=winner>0 and ((winner==1 and "RED" or "BLUE").." TEAM WINS!") or result=="incomplete" and "TEAM MATCH INCOMPLETE" or "TEAM DRAW!"
+    end
+end
+function Stage:ceremony(won,teamWinner,podiumStyle)
+    for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
     if self.celebration then self.celebration:Destroy() end
     if not won then self.celebration=nil;return end
     local folder=Instance.new("Folder");folder.Name="Podium celebration";folder.Parent=self.model;self.celebration=folder
+    local celebrationColor=teamWinner==1 and C(246,87,109) or teamWinner==2 and C(67,160,255) or gold
     for i,x in ipairs({-10,10}) do
         local p=part(folder,"Celebration fountain",Vector3.new(.2,.2,.2),Vector3.new(x,1,33),gold,nil,false)
         p.Transparency=1
-        local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(gold,ice);e.Lifetime=NumberRange.new(1.2,2.5);e.Speed=NumberRange.new(8,15)
+        local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(celebrationColor,ice);e.Lifetime=NumberRange.new(1.2,2.5);e.Speed=NumberRange.new(8,15)
         e.Rate=18;e.SpreadAngle=Vector2.new(24,24);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
         e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(1,0)})
         e.Parent=p;e:Emit(40)
-        local l=Instance.new("PointLight");l.Color=gold;l.Range=15;l.Brightness=2;l.Parent=p
+        local l=Instance.new("PointLight");l.Color=celebrationColor;l.Range=15;l.Brightness=2;l.Parent=p
+    end
+    if podiumStyle=="crownPodium" then
+        for i=1,12 do
+            local a=i*math.pi/6
+            local p=part(folder,"Golden podium halo",Vector3.new(.65,.65,.65),Vector3.new(math.cos(a)*3.1,6,33+math.sin(a)*3.1),gold,Enum.Material.Neon,false)
+            p.Shape=Enum.PartType.Ball
+            local t=Tween:Create(p,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=p.Position+Vector3.new(0,.7,0)});t:Play();table.insert(self.celebrationTweens,t)
+        end
     end
 end
 function Stage:clock(left)
