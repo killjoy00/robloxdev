@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${ROBLOX_API_KEY:?}" "${GH_TOKEN:?}"
+test "$GITHUB_REPOSITORY" = killjoy00/robloxdev
+test "$GITHUB_REF" = refs/heads/release/star-run-discovery-v2
+test "$GITHUB_RUN_ATTEMPT" = 1
+m=games/star-run/discovery/request.json
+o=discovery-output
+u=$(jq -er '.universe_id|select(.=="10780526228")' "$m");p=$(jq -er '.place_id|select(.=="94083437446941")' "$m")
+jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="star-run" and .universe_id==$u and .place_id==$p)' games.json >/dev/null
+base=https://apis.roblox.com
+api(){ curl -sS --max-time 45 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
+check(){ if [[ "$1" != 2* ]]; then echo "::error::Roblox HTTP $1 $(basename "$2")"; jq -c '{code,message,error,errors}' "$2" || true; exit 1; fi; }
+poll(){
+ local file=$1 op
+ op=$(jq -er '.path|select(test("^operations/[A-Za-z0-9_-]+$"))' "$file")
+ for i in $(seq 1 35); do
+   code=$(api "$base/assets/v1/$op" -o "$file" -w '%{http_code}');check "$code" "$file"
+   if jq -e '.done==true' "$file" >/dev/null; then jq -e '.error==null' "$file" >/dev/null; return; fi
+   sleep 2
+ done
+ exit 1
+}
+code=$(api "$base/assets/v1/assets/$p?readMask=icon,previews,description,creationContext" -o "$o/before.json" -w '%{http_code}');check "$code" "$o/before.json"
+creator=$(jq -c '(.creationContext.creator // .creator // {}) | if (.userId|tostring|test("^[1-9][0-9]*$")) then {userId:.userId} elif (.groupId|tostring|test("^[1-9][0-9]*$")) then {groupId:.groupId} else empty end' "$o/before.json")
+if [[ -z "$creator" ]]; then
+  data=$(curl -fsS --max-time 30 "https://games.roblox.com/v1/games?universeIds=$u")
+  creator=$(jq -ce --arg p "$p" '.data[0] | select((.rootPlaceId|tostring)==$p) | .creator | select(.id>0) | if .type=="User" then {userId:.id} elif .type=="Group" then {groupId:.id} else empty end' <<< "$data")
+fi
+test -n "$creator"
+mode=$(jq -er .mode "$m")
+if [[ "$mode" == provision ]]; then
+ echo '{}' > "$o/assets.json"
+ for type in Image Audio; do
+   if [[ "$type" == Image ]]; then key=images;ext=png;mime=image/png; else key=audio;ext=ogg;mime=audio/ogg;fi
+   while read -r name; do
+     [[ "$name" =~ ^[a-z]+$ ]]
+     req=$(jq -cn --arg name "Star Run V2 $name" --arg type "$type" --argjson creator "$creator" '{assetType:$type,displayName:$name,description:("Original Star Run "+($type|ascii_downcase)+" / "+$name),creationContext:({creator:$creator,expectedPrice:0}+(if $type=="Image" then {assetPrivacy:"OpenUse"} else {} end))}')
+     code=$(api "$base/assets/v1/assets" --form "request=$req;type=application/json" --form "fileContent=@$o/$name.$ext;type=$mime" -o "$o/$name.json" -w '%{http_code}')
+     check "$code" "$o/$name.json";poll "$o/$name.json"
+     id=$(jq -er '.response.assetId|tostring|select(test("^[1-9][0-9]*$"))' "$o/$name.json")
+     state=$(jq -r '.response.moderationResult.moderationState // "unknown"' "$o/$name.json")
+     jq --arg key "$name" --arg type "$type" --arg id "$id" --arg s "$state" '.+{($type+"_"+$key):{id:$id,state:$s,type:$type}}' "$o/assets.json" > "$o/tmp.json";mv "$o/tmp.json" "$o/assets.json"
+     echo "STAR_RUN_MEDIA $type $name $id $state"
+   done < <(jq -r --arg k "$key" '.[$k][]' "$m")
+ done
+ grant=$(jq -cn --arg u "$u" --argjson assets "$(jq '[.[]|select(.type=="Audio")|{assetId:(.id|tonumber)}]' "$o/assets.json")" '{subjectType:"Universe",subjectId:$u,action:"Use",requests:$assets}')
+ code=$(api -X PATCH -H 'Content-Type: application/json' --data "$grant" "$base/asset-permissions-api/v1/assets/permissions" -o "$o/grants.json" -w '%{http_code}')
+ check "$code" "$o/grants.json"
+ jq -e '(.errors // []|length)==0 and (.successAssetIds|length)==5' "$o/grants.json" >/dev/null
+ echo "STAR_RUN_SCORE_GRANTS 5"
+elif [[ "$mode" == verify || "$mode" == activate ]]; then
+ jq -e '(.assets|length)==9 and ([.assets[].id]|unique|length)==9' "$m" >/dev/null
+ while IFS=$'\t' read -r key id type; do
+   [[ "$id" =~ ^[1-9][0-9]*$ && "$key" =~ ^(Image|Audio)_[a-z]+$ ]]
+   code=$(api "$base/assets/v1/assets/$id" -o "$o/check-$key.json" -w '%{http_code}');check "$code" "$o/check-$key.json"
+   jq -e --arg id "$id" --arg type "$type" '(.assetId|tostring)==$id and .assetType==$type' "$o/check-$key.json" >/dev/null
+   echo "STAR_RUN_MEDIA_STATUS $key $id $(jq -r '.moderationResult.moderationState // "unknown"' "$o/check-$key.json")"
+ done < <(jq -r '.assets|to_entries[]|[.key,.value.id,.value.type]|@tsv' "$m")
+ if [[ "$mode" == activate ]]; then
+   sha=$(jq -er '.published_sha|select(test("^[a-f0-9]{40}$"))' "$m")
+   run=$(jq -er '.publication_run|numbers' "$m")
+   curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$run" -o "$o/publication.json"
+   jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .conclusion=="success"' "$o/publication.json" >/dev/null
+   icon=$(jq -er '.assets.Image_icon.id' "$m")
+   new=$(jq -c '[{asset:("assets/"+.assets.Image_convoy.id),altText:"Illustration of four cooperative Star/Run ships"},{asset:("assets/"+.assets.Image_boss.id),altText:"Illustration of a Star/Run boss battle"},{asset:("assets/"+.assets.Image_starport.id),altText:"Illustration of the Starport One flight deck"}]' "$m")
+   previews=$(jq -cn --argjson new "$new" --slurpfile old "$o/before.json" '$new + [($old[0].previews // [])[] | select(.asset as $a | all($new[];.asset!=$a))][0:7]')
+   request=$(jq -cn --arg id "$p" --arg icon "assets/$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$m")" '{assetId:$id,icon:$icon,previews:$previews,description:$desc}')
+   code=$(api -X PATCH "$base/assets/v1/assets/$p?updateMask=icon,previews,description" --form "request=$request;type=application/json" -o "$o/update.json" -w '%{http_code}');check "$code" "$o/update.json"
+   if jq -e '.path|strings|test("^operations/")' "$o/update.json" >/dev/null 2>&1;then poll "$o/update.json";fi
+   code=$(api "$base/assets/v1/assets/$p?readMask=icon,previews,description" -o "$o/after.json" -w '%{http_code}');check "$code" "$o/after.json"
+   jq -e --arg icon "assets/$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$m")" '.icon==$icon and .previews==$previews and .description==$desc' "$o/after.json" >/dev/null
+   echo "STAR_RUN_LISTING_VERIFIED icon 3 thumbnails description"
+ fi
+else exit 1;fi
