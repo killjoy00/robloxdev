@@ -411,3 +411,34 @@ do
     for _,a in ipairs(L.Arcades) do assert(L.contains(a.x,a.z) and math.abs(a.x)>=15) end
     print("Four mode voting, 300 short-question selections, life/elimination and tie logic, separate XP records, secret and arcade unlock gates passed")
 end
+
+do
+    local Shop=require("../src/shared/ShopConfig")
+    local Credits=require("../src/shared/PartyCredits")
+    local byId={}
+    assert(#Shop.Passes==4)
+    for _,p in ipairs(Shop.Passes) do assert(p.id>0 and not byId[p.id]);byId[p.id]=true end
+    for _,spec in pairs(Career.CosmeticFields) do
+        for _,item in ipairs(spec.list) do
+            if item.pass then
+                assert(Shop.Keys[item.pass])
+                assert(not Career.allowed(spec.list,item.id,100,true,{}))
+                assert(Career.allowed(spec.list,item.id,1,false,{},{[item.pass]=true}))
+            end
+        end
+    end
+    local old=Career.profile({xp=0,trail="pinkPulse",pet="orbitBot",outfit="vipGold",entrance="vipEntrance",victory="candyBurst"})
+    assert(old.trail=="pinkPulse" and old.pet=="orbitBot" and old.outfit=="vipGold" and old.entrance=="vipEntrance" and old.victory=="candyBurst")
+    local c,ok=Credits.grant(nil,"receipt-1");assert(ok and c.balance==1)
+    c,ok=Credits.grant(c,"receipt-1");assert(ok and c.balance==1)
+    c,ok=Credits.grant(c,"receipt-2");assert(ok and c.balance==2)
+    c,ok=Credits.redeem(c,"party-1");assert(ok and c.balance==1)
+    c,ok=Credits.redeem(c,"party-1");assert(ok and c.balance==1)
+    c,ok=Credits.redeem(c,"party-2");assert(ok and c.balance==0)
+    c,ok=Credits.redeem(c,"party-3");assert(not ok and c.balance==0)
+    c,ok=Credits.grant(c,"receipt-1");assert(ok and c.balance==0)
+    local a=Shop.badgeEligible({});for _,earned in pairs(a) do assert(not earned) end
+    a=Shop.badgeEligible({games=1,trophies={perfect=true},club={teamWins=1,stars={studio=true,spotlight=true,podium=true,seats=true,host=true},unlocks={arcadeHalo=true,flagMedal=true}}})
+    for _,earned in pairs(a) do assert(earned) end
+    print("Paid entitlements isolated by pass, purchased selections retained, durable celebration receipts, five badge criteria passed")
+end

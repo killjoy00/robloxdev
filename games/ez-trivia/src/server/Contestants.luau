@@ -52,6 +52,7 @@ local function apply(session)
     local text,tone=Style.badge(session.kind,session.score,session.earned)
     if session.kind=="idle" and (not session.score or session.score.streak<3) then
         text="LV "..tostring(session.player:GetAttribute("TriviaLevel") or 1).." / "..string.upper(session.player:GetAttribute("TriviaTitle") or "Rookie")
+        if session.player:GetAttribute("TriviaOwned_vip")==true then text="VIP  •  "..text end
     end
     local color=({gold=gold,green=green,muted=muted,accent=kit.accent})[tone]
     kit.status.Text=text;kit.status.TextColor3=color
@@ -74,11 +75,13 @@ local function addPrizes(folder,player,head,torso,char)
         for _,n in ipairs({"TriviaTrailStart","TriviaTrailEnd"}) do
             local old=root:FindFirstChild(n);if old then old:Destroy() end
         end
-        if style=="starTrail" or style=="cometTrail" then
+        if style=="starTrail" or style=="cometTrail" or style=="electricMint" or style=="pinkPulse" then
             local a=Instance.new("Attachment");a.Name="TriviaTrailStart";a.Position=Vector3.new(0,-.55,.32);a.Parent=root
             local b=Instance.new("Attachment");b.Name="TriviaTrailEnd";b.Position=Vector3.new(0,-1.05,.32);b.Parent=root
             local trail=Instance.new("Trail");trail.Name="Prize trail";trail.Attachment0=a;trail.Attachment1=b
             trail.Color=style=="starTrail" and ColorSequence.new(gold,Color3.fromRGB(189,135,255)) or ColorSequence.new(Color3.fromRGB(82,229,255),Color3.fromRGB(70,103,255))
+            if style=="electricMint" then trail.Color=ColorSequence.new(Color3.fromRGB(82,255,184),Color3.fromRGB(232,255,242))
+            elseif style=="pinkPulse" then trail.Color=ColorSequence.new(Color3.fromRGB(255,89,185),Color3.fromRGB(209,127,255)) end
             trail.Lifetime=.30;trail.MinLength=.16;trail.LightEmission=.7;trail.FaceCamera=true
             trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,1)})
             trail.WidthScale=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,0)})
@@ -86,7 +89,46 @@ local function addPrizes(folder,player,head,torso,char)
         end
     end
     local pet=player:GetAttribute("TriviaPet")
-    if pet=="quizBot" or pet=="starPet" then
+    if pet=="pixelPup" or pet=="orbitBot" then
+        local offset=CFrame.new(torso.Size.X*.5+1.02,torso.Size.Y*.4,.22)
+        local color=pet=="pixelPup" and Color3.fromRGB(250,157,116) or Color3.fromRGB(96,195,244)
+        local body=ornament(folder,torso,"Animated companion",Vector3.new(.78,.78,.67),offset,color);body.Shape=Enum.PartType.Ball
+        local anim={}
+        local function feature(name,size,cf,hue)
+            local part=ornament(folder,body,name,size,cf,hue,Enum.Material.SmoothPlastic)
+            return part
+        end
+        for _,dx in ipairs({-.16,.16}) do
+            local eye=feature("Companion eye",Vector3.new(.10,.16,.08),CFrame.new(dx,.06,-.33),Color3.fromRGB(24,30,52));table.insert(anim,eye)
+        end
+        if pet=="pixelPup" then
+            for _,dx in ipairs({-.30,.30}) do feature("Pup ear",Vector3.new(.25,.42,.22),CFrame.new(dx,.36,0)*CFrame.Angles(0,0,dx),Color3.fromRGB(135,73,67)) end
+            feature("Pup nose",Vector3.new(.17,.12,.13),CFrame.new(0,-.11,-.38),Color3.fromRGB(65,35,52))
+        else
+            feature("Orbit antenna",Vector3.new(.10,.28,.10),CFrame.new(0,.48,0),gold)
+            feature("Orbit signal",Vector3.new(.22,.22,.22),CFrame.new(0,.64,0),Color3.fromRGB(95,255,196))
+            for _,dx in ipairs({-.49,.49}) do feature("Orbit wing",Vector3.new(.35,.14,.35),CFrame.new(dx,-.05,0),gold) end
+        end
+        task.spawn(function()
+            while folder.Parent and body.Parent do
+                task.wait(3.1)
+                if not folder.Parent or not body.Parent then break end
+                for _,eye in ipairs(anim) do if eye.Parent then eye.Size=Vector3.new(.10,.025,.08) end end
+                task.wait(.13)
+                for _,eye in ipairs(anim) do if eye.Parent then eye.Size=Vector3.new(.10,.16,.08) end end
+                -- Rotate the entire welded companion about its torso attachment without changing collision.
+                local weld=body:FindFirstChildOfClass("WeldConstraint")
+                if weld then
+                    local joint=Instance.new("Weld");joint.Part0=torso;joint.Part1=body;joint.C0=offset;joint.Parent=body;weld:Destroy()
+                    local Tween=game:GetService("TweenService")
+                    Tween:Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,.22,0)}):Play()
+                else
+                    local joint=body:FindFirstChildOfClass("Weld")
+                    if joint then game:GetService("TweenService"):Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,-.22,0)}):Play() end
+                end
+            end
+        end)
+    elseif pet=="quizBot" or pet=="starPet" then
         local x=torso.Size.X*.5+1.05
         local bodyColor=pet=="quizBot" and Color3.fromRGB(122,83,177) or gold
         local offset=CFrame.new(x,torso.Size.Y*.4,.25)
@@ -206,6 +248,7 @@ function C.bind(player)
     end
     table.insert(session.connections,player:GetAttributeChangedSignal("TriviaLevel"):Connect(function() apply(session) end))
     table.insert(session.connections,player:GetAttributeChangedSignal("TriviaTitle"):Connect(function() apply(session) end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaOwned_vip"):Connect(function() apply(session) end))
     if player.Character then onCharacter(player.Character) end
 end
 function C.update(player,kind,score,earned)
@@ -257,6 +300,8 @@ function C.victory(player)
     elseif mode=="seasonBurst" then emitter.Color=ColorSequence.new(Color3.fromRGB(95,238,210),gold);emitter.Speed=NumberRange.new(5,9);emitter:Emit(55)
     elseif mode=="crownPodium" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,245,190));emitter.Speed=NumberRange.new(6,10);emitter:Emit(80)
     elseif mode=="confetti" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,111,182));emitter:Emit(65)
+    elseif mode=="starShower" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,249,205));emitter.Speed=NumberRange.new(6,12);emitter:Emit(72)
+    elseif mode=="candyBurst" then emitter.Color=ColorSequence.new(Color3.fromRGB(255,99,177),Color3.fromRGB(112,237,255));emitter.Speed=NumberRange.new(5,10);emitter:Emit(72)
     else emitter:Emit(20) end
     if mode=="cheer" or mode=="seasonBurst" then
         local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -267,12 +312,13 @@ function C.entrance(player)
     local session=sessions[player];local kit=session and session.kit
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     local effect=player:GetAttribute("TriviaEntrance")
-    if not kit or not root or (effect~="victoryArch" and effect~="spotlightEntry") then return end
+    if not kit or not root or (effect~="victoryArch" and effect~="spotlightEntry" and effect~="vipEntrance") then return end
     local origin=root.Position
     local folder=Instance.new("Folder");folder.Name="Contestant entrance effect";folder.Parent=workspace
-    local color=effect=="victoryArch" and gold or Color3.fromRGB(121,225,255)
-    for i=1,9 do
-        local a=i*math.pi*2/9
+    local color=(effect=="victoryArch" or effect=="vipEntrance") and gold or Color3.fromRGB(121,225,255)
+    local count=effect=="vipEntrance" and 16 or 9
+    for i=1,count do
+        local a=i*math.pi*2/count
         local p=Instance.new("Part");p.Name="Entrance spark";p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false
         p.Material=Enum.Material.Neon;p.Color=color;p.Size=Vector3.new(.22,.8,.22);p.CFrame=CFrame.new(origin+Vector3.new(math.cos(a)*2.3,-1,math.sin(a)*2.3));p.Parent=folder
         local tween=game:GetService("TweenService"):Create(p,TweenInfo.new(.9,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=p.Position+Vector3.new(0,effect=="victoryArch" and 3.8 or 5,0),Transparency=1})

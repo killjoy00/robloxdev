@@ -12,6 +12,9 @@ local Stage=require(script.Parent.Stage)
 local Bots=require(script.Parent.Bots)
 local Daily=require(script.Parent.Daily)
 local Premium=require(script.Parent.Premium)
+local ShopConfig=require(RS.Shared.ShopConfig)
+local Badges=require(script.Parent.TriviaBadges)
+local Party=require(script.Parent.PartyCredits)
 local Host=require(script.Parent.Host)
 local Club=require(RS.Shared.Club)
 local Team=require(RS.Shared.TeamRules)
@@ -39,7 +42,7 @@ local pending=0
 local closing=false
 local stage=Stage.new()
 local host=Host.new(stage.model)
-Premium.init()
+Premium.init();Party.init()
 pcall(function() Physics:RegisterCollisionGroup("TriviaContestants") end)
 Physics:CollisionGroupSetCollidable("TriviaContestants","TriviaContestants",false)
 local function noBodyBlock(char)
@@ -78,7 +81,7 @@ local function cosmetics(p,old)
     for field,spec in pairs(Career.CosmeticFields) do
         local value=old[field] or spec.default
         savedCosmetics[p][field]=value
-        p:SetAttribute(spec.attribute,Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p),unlocks(old)) and value or spec.default)
+        p:SetAttribute(spec.attribute,Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p),unlocks(old),Premium.entitlements(p)) and value or spec.default)
     end
 end
 local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
@@ -203,6 +206,7 @@ local function applyProfile(p,old)
     p:SetAttribute("TriviaXP",old.xp)
     p:SetAttribute("TriviaLevel",Career.level(old.xp))
     p:SetAttribute("TriviaTitle",Career.title(Career.level(old.xp)))
+    Badges.sync(p,old)
     cosmetics(p,old)
     p:SetAttribute("TriviaTutorialSeen",old.tutorialSeen==true or (tonumber(old.games) or 0)>0)
     local names={}
@@ -260,15 +264,17 @@ local function setupPlayer(p)
     p.CharacterAdded:Connect(onCharacter)
     if p.Character then onCharacter(p.Character) end
     p:SetAttribute("TriviaSave","Loading…")
-    p:GetAttributeChangedSignal("TriviaPremium"):Connect(function()
+    local function ownershipChanged()
         local saved=savedCosmetics[p]
         if saved then
             for field,spec in pairs(Career.CosmeticFields) do
-                p:SetAttribute(spec.attribute,Career.allowed(spec.list,saved[field],p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p]) and saved[field] or spec.default)
+                p:SetAttribute(spec.attribute,Career.allowed(spec.list,saved[field],p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p],Premium.entitlements(p)) and saved[field] or spec.default)
             end
         end
-    end)
-    task.spawn(Premium.refresh,p)
+    end
+    p:GetAttributeChangedSignal("TriviaPremium"):Connect(ownershipChanged)
+    for _,item in ipairs(ShopConfig.Passes) do p:GetAttributeChangedSignal(ShopConfig.attribute(item.key)):Connect(ownershipChanged) end
+    task.spawn(Premium.refresh,p);task.spawn(Party.refresh,p)
     task.spawn(function()
         pending+=1
         local ok,data=pcall(function()
@@ -360,6 +366,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
             modeVotes[p]=b;p:SetAttribute("TriviaModeVoteMatch",matchId);p:SetAttribute("TriviaModeVote",b)
         end
     elseif kind=="premiumRefresh" then Premium.requestRefresh(p)
+    elseif kind=="partyRedeem" and allowedRate(p,kind,2) then Party.redeem(p,stage.model,lobbyAdmission,Lobby.notice)
     elseif kind=="predict" then
         local live=participants[p.UserId]==p and competing[p.UserId]==true
         local token=matchId..":"..tostring(roundIndex)
@@ -376,20 +383,20 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
         local status=p:GetAttribute("TriviaSave")
         if not LobbyLayout.canQueue(currentPhase,activeParticipant(p)) or not spec or type(value)~="string" then return end
         if status~="Ready" and status~="Saved" then return end
-        if not Career.allowed(spec.list,value,p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p]) or profileBusy[p] or not allowedRate(p,kind,1) then return end
+        if not Career.allowed(spec.list,value,p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p],Premium.entitlements(p)) or profileBusy[p] or not allowedRate(p,kind,1) then return end
         profileBusy[p]=true;pending+=1
         task.spawn(function()
             local ok,result=pcall(function()
                 return store:UpdateAsync(tostring(p.UserId),function(old)
                     old=Career.profile(old)
-                    if Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p),unlocks(old)) then old[field]=value end
+                    if Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p),unlocks(old),Premium.entitlements(p)) then old[field]=value end
                     return old
                 end)
             end)
             if p.Parent==Players and ok and type(result)=="table" then
                 savedCosmetics[p]=savedCosmetics[p] or {}
                 savedCosmetics[p][field]=result[field]
-                p:SetAttribute(spec.attribute,Career.allowed(spec.list,result[field],Career.level(result.xp),Premium.owns(p),unlocks(result)) and result[field] or spec.default)
+                p:SetAttribute(spec.attribute,Career.allowed(spec.list,result[field],Career.level(result.xp),Premium.owns(p),unlocks(result),Premium.entitlements(p)) and result[field] or spec.default)
             end
             profileBusy[p]=nil;pending-=1
         end)
@@ -399,7 +406,7 @@ game:BindToClose(function()
     closing=true;Bots.clear()
     Daily.shutdown()
     local limit=os.clock()+25
-    while (pending>0 or Daily.pending()>0) and os.clock()<limit do task.wait(.1) end
+    while (pending>0 or Daily.pending()>0 or Party.pending()>0) and os.clock()<limit do task.wait(.1) end
 end)
 local function connectedIds(ids)
     local live={}

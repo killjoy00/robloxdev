@@ -1,0 +1,41 @@
+name: EZ Trivia activate verified shop passes
+on:
+  push:
+    branches: [main]
+    paths: [games/ez-trivia/listing/shop-activation-v1.json]
+  pull_request:
+    paths:
+      - games/ez-trivia/listing/shop-activation-v1.json
+      - games/ez-trivia/listing/activate-shop.sh
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ez-trivia-shop-activation
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash -n games/ez-trivia/listing/activate-shop.sh
+          jq -e '(.passes|length)==4 and ([.passes[].id]|unique|length)==4' games/ez-trivia/listing/shop-activation-v1.json
+  activate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm exact published build and engine, then enable only verified packs
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash games/ez-trivia/listing/activate-shop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-shop-activation-receipts
+          path: shop-activation-results/*.json
+          if-no-files-found: ignore

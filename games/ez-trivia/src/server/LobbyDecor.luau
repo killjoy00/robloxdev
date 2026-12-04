@@ -254,7 +254,7 @@ function D.build(parent)
         for _,dx in ipairs({-.28,.28}) do neon(m,"Display pet eye",Vector3.new(.18,.26,.12),CFrame.new(x+dx,1.77,z-.68),ink) end
         local float=Tween:Create(item,TweenInfo.new(1.6+i*.15,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Color=col:Lerp(cream,.25)});float:Play()
         local caption=at(m,"Collection display label",Vector3.new(2.6,.72,.12),x,.70,z-1.3,ink)
-        sign(caption,({"Pocket Quizzy","Star Sprite","Style Pack"})[i],({"EARN • EQUIP","EARN • EQUIP","COSMETICS ONLY"})[i],col,300,120)
+        sign(caption,({"Animated Pets","Neon Trails","VIP Styles"})[i],({"COSMETIC PACK","COSMETIC PACK","COSMETIC PACK"})[i],col,300,120)
     end
     -- Two hidden chambers beyond the concourse. Entry and exits use server prompts,
     -- while invisible perimeter walls prevent walking off the platform.
