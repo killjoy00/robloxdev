@@ -23,6 +23,7 @@ local Meta=Run.Meta
 local Rival=Run.Rival
 local Modes=Run.Modes
 local Career=Profile.Career
+local Identity=Career.Identity
 local Convoy=Run.Convoy
 local queue,groups={},{}
 local Product=require(shared:WaitForChild("CosmeticProduct"))
@@ -46,14 +47,16 @@ end
 local function send(player,s,sharedSnapshot)
     if player.Parent~=Players or s.closing then return end
     local member=s.coop and Convoy.member(s.run.convoy,player.UserId)
-    Port.sync(player,s.run~=nil,s.suspended~=nil,member and member.shipId or s.run and s.run.shipId)
+    local identity=Identity.effective(s.profile,s.premium)
+    Port.sync(player,s.run~=nil,s.suspended~=nil,member and member.shipId or s.run and s.run.shipId,identity)
     if not s.ready then return end
     local d=daily();s.lastDailyDay=d.day;local inLobby=not s.run or s.run.phase=="ended"
     local ownRecord=s.profile.dailyRecords[d.day]
-    local profile={settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
+    local profile={identity=identity,settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
     local snapshot=sharedSnapshot and table.clone(sharedSnapshot) or s.run and Run.snapshot(s.run) or nil
     if member and snapshot then
         local captain=Convoy.command(s.run)
+        snapshot.identity=captain and captain.identity or identity;snapshot.personalIdentity=member.identity or identity
         snapshot.paint=captain and captain.paint or s.run.paint or "standard"
         snapshot.shipId=captain and captain.shipId or s.run.shipId
         snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize;snapshot.coopMember=member.id
@@ -95,7 +98,7 @@ local function launchGroup(player,s)
         if not p or not eligible(q) then s.message="Wait until all queued pilots are ready, or rejoin the queue.";send(player,s);return false end
         local paint=q.profile.styles[q.selectedShip] or "standard"
         if not Career.styleOwned(q.profile,paint,q.premium) then paint="standard" end
-        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint})
+        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint,identity=Identity.effective(q.profile,q.premium)})
         members[p]=q
     end
     -- Standardized co-op Hangar. No paid or stored permanent upgrade power.
@@ -233,7 +236,7 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="preference" then selected(s) end
                 if operation=="hopRecord" and not s.practice then Boards.sync(player.UserId,s.profile) end
             end
-        elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="hopRecord") then
+        elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="identity" or operation=="hopRecord") then
             s.message=transportOK and "Selection unavailable." or "Setting not confirmed. Retry when ready."
         elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
             if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
@@ -318,6 +321,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if s.loading or s.busy or not s.ready or s.blocked or s.closing then return end
     if s.unsavedStart then if action=="retryCheckpoint" then checkpoint(player,s,"start") end;return end
     if action=="elevator" and not s.run then Port.elevator(player,value);return end
+    if action=="pilotEmote" and not s.run then Port.emote(player);return end
     if s.suspended then
         if action=="resumeFlight" then s.run=s.suspended;s.suspended=nil;s.message="Flight resumed.";settle(player,s);send(player,s) end
         return
@@ -359,6 +363,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="preference" and not s.run and not s.pendingPurchase and type(value)=="table" then
         local candidate=clean(s.profile)
         if Career.preference(candidate,value) then transact(player,s,"preference",HttpService:GenerateGUID(false),{key=value.key,value=value.value}) end
+    elseif action=="equipIdentity" and not s.run and not s.pendingPurchase and type(value)=="table" then
+        local candidate={slot=value.slot,id=value.id,verifiedPremium=s.premium==true}
+        if Identity.equip(clean(s.profile),candidate) then transact(player,s,"identity",HttpService:GenerateGUID(false),candidate) end
     elseif action=="equipStyle" and not s.run and not s.pendingPurchase and type(value)=="table" then
         local candidate={ship=value.ship,style=value.style,verifiedPremium=s.premium==true}
         if Career.equip(clean(s.profile),candidate) then transact(player,s,"style",HttpService:GenerateGUID(false),candidate) end

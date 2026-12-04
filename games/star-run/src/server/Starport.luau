@@ -9,6 +9,7 @@ local Meta=require(shared:WaitForChild("Meta"))
 local Choices=require(shared:WaitForChild("Choices"))
 local Art=require(shared:WaitForChild("ShipArt"))
 local Decor=require(script.Parent:WaitForChild("StarportDecor"))
+local Wardrobe=require(script.Parent:WaitForChild("PilotWardrobe"))
 local Port={}
 local sessions={}
 local root,traffic,trafficEvent
@@ -210,6 +211,7 @@ local function spawn(player,state)
         if ok and char then
             local dest=state.recovery and Layout.Recovery or Layout.Spawn
             char:PivotTo(CFrame.new(table.unpack(dest))*CFrame.Angles(0,math.pi,0))
+            Wardrobe.apply(player,state.identity)
             local hum=char:FindFirstChildOfClass("Humanoid")
             if hum then
                 hum.WalkSpeed=18
@@ -227,9 +229,10 @@ local function updateTraffic()
     local sub=gui and gui:FindFirstChild("Subtitle",true)
     if sub then sub.Text=string.format("%d docked  •  %d in flight",docked,active) end
 end
-function Port.sync(player,active,recovery,shipId)
+function Port.sync(player,active,recovery,shipId,identity)
     local state=sessions[player]
     if not state then state={active=false,recovery=false};sessions[player]=state;updateTraffic() end
+    if identity then state.identity=identity end
     local changed=state.active~=active
     if active then
         state.active=true;state.recovery=true
@@ -242,9 +245,15 @@ function Port.sync(player,active,recovery,shipId)
         if state.active then state.recovery=true elseif recovery then state.recovery=true end
         if changed and trafficEvent and Campaign.Ships[state.shipId] then trafficEvent:FireAllClients("arrive",state.shipId,player.UserId) end
         state.active=false
-        if not player.Character or not player.Character.Parent then spawn(player,state) end
+        if not player.Character or not player.Character.Parent then spawn(player,state)
+        else Wardrobe.apply(player,state.identity) end
     end
     if changed then updateTraffic() end
+end
+function Port.emote(player)
+    local state=sessions[player]
+    if not state or state.active or (state.emoteAt and os.clock()-state.emoteAt<3) then return false end
+    state.emoteAt=os.clock();return Wardrobe.emote(player,state.identity)
 end
 function Port.elevator(player,direction)
     local state=sessions[player];if not state or state.active or (state.liftAt and os.clock()-state.liftAt<1) then return false end
