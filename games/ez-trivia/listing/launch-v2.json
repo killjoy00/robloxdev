@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "universe_id": "10780773350",
+  "place_id": "104059448588974",
+  "description": "Think fast, move fast! Race to the A, B, C or D answer platform before time runs out. Vote for Classic Showdown, Red vs Blue Team Showdown, three-life Survival or five-question Rapid Fire. Explore the Showtime Studio, play arcade quizzes, discover hidden rooms and collect pets, outfits, trails and victory effects. Over 5,100 questions across 20 categories, including flags and visual puzzles. Try the daily quiz and climb global rankings. Play solo against robot rivals or compete with friends. Optional purchases are cosmetic only.",
+  "existing_pass": {
+    "id": "2110738456",
+    "name": "Showtime Style Pack",
+    "price": 99
+  },
+  "capture": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "format": "mp4",
+    "audio": "original in-game theme, no voice-over",
+    "source": "actual Studio or Roblox client gameplay",
+    "shots": [
+      {
+        "file": "01-arena.mp4",
+        "seconds": 5,
+        "thumbnail": "01-pick-a-platform.jpg",
+        "alt": "Contestants choose among four colored answer platforms during an active question."
+      },
+      {
+        "file": "02-team.mp4",
+        "seconds": 4,
+        "thumbnail": "02-team-showdown.jpg",
+        "alt": "Red and Blue teams compete in the answer arena."
+      },
+      {
+        "file": "03-survival.mp4",
+        "seconds": 4,
+        "thumbnail": "03-survival.jpg",
+        "alt": "Survival contestants with remaining lives displayed."
+      },
+      {
+        "file": "04-rapid.mp4",
+        "seconds": 4,
+        "thumbnail": "04-rapid-fire.jpg",
+        "alt": "Rapid Fire question and fast countdown."
+      },
+      {
+        "file": "05-lobby.mp4",
+        "seconds": 4,
+        "thumbnail": "05-showtime-studio.jpg",
+        "alt": "The Showtime Studio entrance, arcade kiosks and Quizzy mascot."
+      },
+      {
+        "file": "06-arcade.mp4",
+        "seconds": 3,
+        "thumbnail": null,
+        "alt": null
+      },
+      {
+        "file": "07-podium.mp4",
+        "seconds": 4,
+        "thumbnail": "06-winner-podium.jpg",
+        "alt": "Winning contestants celebrate on the game-show podium."
+      }
+    ]
+  },
+  "home_candidates": [
+    "01-pick-a-platform.jpg",
+    "02-team-showdown.jpg",
+    "03-survival.jpg",
+    "05-showtime-studio.jpg"
+  ],
+  "upload_policy": {
+    "authentic_capture_required": true,
+    "illustrations_not_screenshots": true,
+    "detail_page_max_total": 10,
+    "home_active_min": 2,
+    "home_active_max": 5,
+    "replace_only_known_old_art_after_review": true,
+    "visibility_changes": false,
+    "spending": false
+  }
+}
