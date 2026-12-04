@@ -97,8 +97,8 @@ def thumb(name,variant,kicker,title,subtitle,tint):
         robot(d,w*.28,h*.68,112,BLUE,False);robot(d,w*.70,h*.70,115,PINK,False)
     elif variant=="daily":
         rounded(d,(w*.065,h*.37,w*.57,h*.91),25,(31,48,79),GOLD,4)
-        label(d,(w*.09,h*.42),"DAILY  •  WEEK  •  SEASON",33,GOLD,"lm")
-        for i,(n,pts) in enumerate([("1   NOVA","2,350"),("2   BOLT","2,125"),("3   PIP","1,975")]):
+        label(d,(w*.09,h*.42),"DAILY  •  WEEK  •  SEASON  /  EXAMPLE",33,GOLD,"lm")
+        for i,(n,pts) in enumerate([("1   PLAYER 01","2,350"),("2   PLAYER 02","2,125"),("3   PLAYER 03","1,975")]):
             yy=h*(.51+i*.115)
             rounded(d,(w*.085,yy-h*.046,w*.55,yy+h*.046),14,(51,67,98))
             label(d,(w*.11,yy),n,40,WHITE,"lm");label(d,(w*.53,yy),pts,40,GOLD,"rm")

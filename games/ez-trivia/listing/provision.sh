@@ -56,7 +56,7 @@ if [[ "$mode" == listing ]]; then
     echo "SHOWTIME_IMAGE $name $id $state"
   done
   icon=$(jq -er .icon.id "$out/images.json")
-  previews=$(jq -cn --slurpfile m "$manifest" --slurpfile a "$out/images.json" --slurpfile old "$out/before.json" '[ $m[0].previews[] | {asset:("assets/"+$a[0][(.file|sub("\\.png$";""))].id),altText:.altText} ] + ($old[0].previews // []) | unique_by(.asset) as $unused | [ $m[0].previews[] | {asset:("assets/"+$a[0][(.file|sub("\\.png$";""))].id),altText:.altText} ] as $new | $new + [ ($old[0].previews // [])[] | select(.asset as $asset | all($new[];.asset!=$asset)) ]')
+  previews=$(jq -cn --slurpfile m "$manifest" --slurpfile a "$out/images.json" --slurpfile old "$out/before.json" '[ $m[0].previews[] | {asset:("assets/"+$a[0][(.file|sub("\\.png$";""))].id),altText:.altText} ] as $new | $new + [ ($old[0].previews // [])[] | select(.asset as $asset | all($new[];.asset!=$asset)) ]')
   request=$(jq -cn --arg id "$p" --arg icon "assets/$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$manifest")" '{assetId:$id,icon:$icon,previews:$previews,description:$desc}')
   code=$(api -X PATCH "$base/assets/v1/assets/$p?updateMask=icon,previews,description" --form "request=$request;type=application/json" -o "$out/update.json" -w '%{http_code}')
   check "$code" "$out/update.json";poll "$out/update.json"
