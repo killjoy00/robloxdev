@@ -215,6 +215,7 @@ local initial=command:InvokeServer("state")
 if initial then
  local accepted=acceptPublic(initial.public);acceptPrivate(initial.private)
  compose(accepted and initial.ownChoice or nil)
+ if accepted and initial.ownChoice and not training and seq==0 then seq=initial.ownChoice.seq;selected=initial.ownChoice.choice;confirmed=true end
 end
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 RunService.RenderStepped:Connect(function(dt)

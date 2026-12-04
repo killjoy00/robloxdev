@@ -32,7 +32,7 @@ local function clear(self)
  self.content:ClearAllChildren();self.art=nil;self.arts={};self.hull=nil;self.bubbles=nil;self.stageAt=os.clock()
 end
 local function collapse(self)
- clear(self);self.stage="collapse";self.heading.Text="HULL IMPLOSION!";self.detail.Text=tostring(#self.state.last.lost).." divers lost this dive's points"
+ clear(self);self.stage="collapse";self.heading.Text="HULL IMPLOSION!";self.detail.Text=tostring(#self.state.last.lost).." divers lost this dive's points • Banked scores safe"
  local v=Instance.new("ViewportFrame");v.Size=UDim2.fromScale(1,1);v.BackgroundColor3=C(14,75,119);v.Ambient=C(101,130,158);v.LightColor=C(255,221,165);v.LightDirection=Vector3.new(-1,-1,-1);v.ZIndex=14;v.Parent=self.content
  local world=Instance.new("WorldModel");world.Parent=v;local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(0,1,17),Vector3.zero);cam.FieldOfView=42;cam.Parent=v;v.CurrentCamera=cam
  local m=Instance.new("Model");m.Parent=world;local base=part(m,Vector3.new(8,3.6,3),Vector3.zero,C(245,166,48));m.PrimaryPart=base
@@ -49,7 +49,11 @@ local function awards(self,overall)
  local names={};for i=1,math.min(3,#winners)do table.insert(names,winners[i].name)end
  self.detail.Text=table.concat(names,", ")..(#winners>3 and " +"..(#winners-3) or "").."  •  "..points.." pts"..(overall and " total" or " this dive")
  local featured=winners[1];for _,q in ipairs(winners)do if q.id==self.id then featured=q;break end end;self.art=Victory.create(self.content,featured,featured.victory);self.art.view.ZIndex=14;self.art.view.BackgroundColor3=C(24,109,120)
- if not overall then for _,d in ipairs(featured.dives or {})do if d.round==self.state.round and d.solo and d.outcome=="escaped" then self.heading.Text="LAST ABOARD LEGEND!";break end end end
+ if not overall and self.state.soloOutcome and self.state.soloOutcome.escaped then
+  local solo=self.state.soloOutcome
+  local name="Diver";for _,q in ipairs(self.state.players)do if q.id==solo.id then name=q.name;break end end
+  self.detail.Text=self.detail.Text.."\nLAST ABOARD: "..name.." escaped • +"..solo.points.." pts"
+ end
 end
 local function podium(self)
  clear(self);self.stage="podium";self.heading.Text="DIVE "..self.state.round.." PODIUM"
@@ -67,9 +71,11 @@ local function podium(self)
   local score=label(slot,"Points",UDim2.fromScale(.03,.83),UDim2.fromScale(.94,.16),17);score.Text="+"..r.points.." pts";score.ZIndex=16
  end
  if #rows>shown and rows[shown+1].rank==rows[shown].rank then self.detail.Text=self.detail.Text.."  •  more tied divers in Scores"end
+ local solo=self.state.soloOutcome
+ if solo and solo.escaped then for _,q in ipairs(self.state.players)do if q.id==solo.id then self.detail.Text=self.detail.Text.."\nLast aboard: "..q.name.." • +"..solo.points;break end end end
 end
 local function highlights(self)
- clear(self);self.stage="highlights";self.heading.Text="EXPEDITION HIGHLIGHTS";local h=Awards.highlights(self.state);local items={{"DEEPEST ESCAPE",h.deepest,"m"},{"BIGGEST GAMBLE",h.gamble," pts risked"},{"CLOSE CALL",h.close," bonus pts"},{"LAST ABOARD",h.solo," pts"}};for i,item in ipairs(items)do local q=item[2];local l=label(self.content,"Highlight"..i,UDim2.fromScale(.02,(i-1)*.25),UDim2.fromScale(.96,.24),17);l.ZIndex=15;l.Text=item[1].."  •  "..(q and (q.player.name.." / "..q.value..item[3]) or "None this match")end;self.detail.Text="Your expedition is complete • scores remain available"
+ clear(self);self.stage="highlights";self.heading.Text="EXPEDITION HIGHLIGHTS";local h=Awards.highlights(self.state);local items={{"DEEPEST ESCAPE",h.deepest,"m"},{"BIGGEST GAMBLE",h.gamble," pts risked"},{"DEEPEST CLOSE CALL",h.close,"m • +2 bonus"},{"LAST ABOARD",h.solo," pts"}};for i,item in ipairs(items)do local q=item[2];local l=label(self.content,"Highlight"..i,UDim2.fromScale(.02,(i-1)*.25),UDim2.fromScale(.96,.24),17);l.ZIndex=15;l.Text=item[1].."  •  "..(q and (q.player.name.." / "..q.value..item[3]) or "None this match")end;self.detail.Text="Your expedition is complete • scores remain available"
 end
 local function nextDive(self)
  clear(self);self.stage="next";local destination=Destinations.at(self.state.round+1);self.heading.Text="NEXT EXPEDITION"

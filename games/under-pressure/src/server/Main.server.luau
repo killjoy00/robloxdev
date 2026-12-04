@@ -45,11 +45,16 @@ local function flush(id)
 end
 local function enqueue(id,record,look,at)
  local session=sessions[id];if not session then return end
- table.insert(session.queue,{record=record,look=look,at=at});refreshProfile(id);flush(id)
+ -- A user can change looks repeatedly while storage is throttled. Keep the
+ -- in-flight write and coalesce consecutive queued appearance-only updates.
+ local tail=session.queue[#session.queue]
+ if look and tail and tail.look and not tail.record and (#session.queue>1 or not session.running) then tail.look=look;tail.at=at
+ else table.insert(session.queue,{record=record,look=look,at=at})end
+ refreshProfile(id);flush(id)
 end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
-local lastRequest={}
+local lastRequest={};local lastStateRequest={}
 local function now() return Workspace:GetServerTimeNow() end
 local reactionDirty=false;local reactionAt=0
 local function publish()
@@ -79,7 +84,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil
+ lastRequest[id]=nil;lastStateRequest[id]=nil
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -95,7 +100,7 @@ end)
 for _,p in ipairs(Players:GetPlayers()) do add(p) end
 command.OnServerInvoke=function(p,action,a,b,c,d,e)
  local id=tostring(p.UserId);local t=now()
- if action=="state" then return {public=publicSnapshot(),private=privateSnapshot(id),ownChoice=s.choices[id]} end
+ if action=="state" then if lastStateRequest[id] and t-lastStateRequest[id]<.5 then return nil end;lastStateRequest[id]=t;return {public=publicSnapshot(),private=privateSnapshot(id),ownChoice=s.choices[id]} end
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if action=="holdDeparture" then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
@@ -112,6 +117,15 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
   return true end end
  return false
 end
+game:BindToClose(function()
+ local deadline=os.clock()+25
+ while os.clock()<deadline do
+  local pending=false
+  for id,session in pairs(sessions)do if #session.queue>0 then pending=true;flush(id)end end
+  if not pending then break end
+  task.wait(.2)
+ end
+end)
 while true do
  task.wait(.05);local t=now()
  if reactionDirty and t>=reactionAt then reactionDirty=false;reactionAt=t+.25;stateEvent:FireAllClients("reactions",{revision=s.revision,messages=s.messages}) end

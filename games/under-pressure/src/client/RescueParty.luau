@@ -11,15 +11,21 @@ local function button(parent,txt,pos,size,fn)
  local b=Instance.new("TextButton");b.Position=pos;b.Size=size;b.BackgroundColor3=C(236,208,151);b.TextColor3=C(60,83,85);b.Font=Enum.Font.GothamBold;b.TextSize=10;b.Text=txt;b.Parent=parent;rounded(b,7);b.Activated:Connect(fn);return b
 end
 function P.new(parent,id,react)
- local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,214);root.LayoutOrder=-100;root.BackgroundColor3=C(57,130,141);root.Parent=parent;root.Visible=false;rounded(root,10)
+ local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,322);root.LayoutOrder=-100;root.BackgroundColor3=C(22,93,117);root.Parent=parent;root.Visible=false;rounded(root,10)
  local caption=Instance.new("TextLabel");caption.Position=UDim2.fromOffset(5,1);caption.Size=UDim2.new(1,-78,0,20);caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,244,213);caption.BackgroundTransparency=1;caption.TextSize=11;caption.TextXAlignment=Enum.TextXAlignment.Left;caption.Text="RESCUE POD PARTY";caption.Parent=root
- local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,145);view.BackgroundColor3=C(43,162,188);view.Ambient=C(118,145,164);view.LightColor=C(255,240,203);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
+ local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,145);view.BackgroundColor3=C(39,150,190);view.Ambient=C(75,107,141);view.LightColor=C(255,226,180);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
  local world=Instance.new("WorldModel");world.Parent=view
  local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(0,4,16),Vector3.new(0,1,0));cam.FieldOfView=37;cam.Parent=view;view.CurrentCamera=cam
- local broadcast=Instance.new("TextLabel");broadcast.Position=UDim2.fromOffset(6,169);broadcast.Size=UDim2.new(1,-12,0,16);broadcast.BackgroundColor3=C(13,65,97);broadcast.TextColor3=C(255,240,186);broadcast.Font=Enum.Font.GothamBold;broadcast.TextSize=11;broadcast.Parent=root;rounded(broadcast,5)
- local self={root=root,caption=caption,view=view,world=world,camera=cam,broadcast=broadcast,id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
+ local broadcast=Instance.new("TextLabel");broadcast.Position=UDim2.fromOffset(6,169);broadcast.Size=UDim2.new(1,-12,0,23);broadcast.BackgroundColor3=C(13,65,97);broadcast.TextColor3=C(255,240,186);broadcast.Font=Enum.Font.GothamBold;broadcast.TextSize=11;broadcast.Parent=root;rounded(broadcast,5)
+ -- The broadcast is a second, isolated 3D reconstruction of actual remaining
+ -- divers. Nothing in it is an additional occupant of the submarine cabin.
+ local live=Instance.new("ViewportFrame");live.Name="LiveSurvivorBroadcast";live.Position=UDim2.fromOffset(6,196);live.Size=UDim2.new(.48,-8,0,88);live.BackgroundColor3=C(14,57,90);live.Ambient=C(86,115,146);live.LightColor=C(255,220,168);live.LightDirection=Vector3.new(-1,-1,-1);live.Parent=root;rounded(live,8)
+ local liveWorld=Instance.new("WorldModel");liveWorld.Parent=live
+ local liveCam=Instance.new("Camera");liveCam.FieldOfView=42;liveCam.CFrame=CFrame.lookAt(Vector3.new(0,3,15),Vector3.new(0,1.6,0));liveCam.Parent=live;live.CurrentCamera=liveCam
+ local liveText=Instance.new("TextLabel");liveText.Position=UDim2.new(.48,4,0,196);liveText.Size=UDim2.new(.52,-12,0,88);liveText.BackgroundColor3=C(14,57,90);liveText.TextColor3=C(255,237,190);liveText.TextWrapped=true;liveText.TextScaled=true;liveText.Font=Enum.Font.GothamBold;liveText.Parent=root;rounded(liveText,8);local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=15;cap.Parent=liveText
+ local self={root=root,caption=caption,view=view,world=world,camera=cam,broadcast=broadcast,live=live,liveWorld=liveWorld,liveCam=liveCam,liveText=liveText,liveRigs={},liveKey="",id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
  self.next=button(root,"Next ›",UDim2.new(1,-71,0,2),UDim2.fromOffset(67,18),function()self.page=self.page%math.max(1,math.ceil(#self.roster/6))+1;P.build(self)end)
- for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,186),UDim2.new(.25,-6,0,23),function()react(entry[2])end)end
+ for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,290),UDim2.new(.25,-6,0,26),function()react(entry[2])end)end
  return self
 end
 function P.build(self)
@@ -29,11 +35,18 @@ function P.build(self)
  end
  -- Small painted pennants and a floating cushion under each real rescued crew member.
  local colors={C(255,184,58),C(236,91,121),C(111,210,137),C(157,112,227)}
- decoration("Floating party pontoon",Vector3.new(24,1,5.2),Vector3.new(0,-1.85,0),C(23,100,145),Enum.PartType.Ball);decoration("Golden party deck",Vector3.new(23.5,.32,4.8),Vector3.new(0,-1.33,0),C(235,177,79),Enum.PartType.Ball)
+ decoration("Floating party pontoon",Vector3.new(24,1,5.2),Vector3.new(0,-1.85,0),C(23,100,145),Enum.PartType.Ball);decoration("Sunshine floating deck",Vector3.new(23.5,.32,4.8),Vector3.new(0,-1.33,0),C(235,177,79),Enum.PartType.Ball)
+ for _,side in ipairs({-1,1})do
+  decoration("Inflatable side bumper",Vector3.new(23,.66,.62),Vector3.new(0,-1.43,side*2.1),C(236,109,112),Enum.PartType.Ball)
+  if side==1 then for i=0,5 do decoration("Deck stripe",Vector3.new(.16,.04,3.8),Vector3.new(-10+i*4,-1.14,0),C(255,220,145))end end
+  decoration("Beach parasol pole",Vector3.new(.18,5,.18),Vector3.new(side*8,1.25,-1.6),C(23,92,116))
+  decoration("Beach parasol canopy",Vector3.new(4.4,.75,3.4),Vector3.new(side*8,3.8,-1.6),side==1 and C(237,107,128) or C(83,191,167),Enum.PartType.Ball)
+  decoration("Parasol cap",Vector3.new(.35,.42,.35),Vector3.new(side*8,4.2,-1.6),C(255,224,150),Enum.PartType.Ball)
+ end
  for _,x in ipairs({-11,11})do decoration("Party lantern pole",Vector3.new(.22,6,.22),Vector3.new(x,1.25,-2.4),C(31,85,105));decoration("Party lantern",Vector3.one*.78,Vector3.new(x,4.35,-2.4),C(255,195,68),Enum.PartType.Ball)end
  for i=1,12 do local x=(i-6.5)*1.8;local y=4.5+.48*math.abs(x)/10;decoration("Party pennant",Vector3.new(.85,.72,.09),Vector3.new(x,y,-2.3),colors[(i-1)%4+1],nil,(i%2==0 and .10 or -.10))end
  local first=(self.page-1)*6+1;local count=math.min(6,#self.roster-first+1)
- if count<=0 then return end
+ if count<=0 then self.next.Visible=false;return end
  local scale=count<=3 and 1.12 or .83
  for i=1,count do
   local q=self.roster[first+i-1];local kind,color=Layout.kind(q.id,q.animal,q.suit)
@@ -45,16 +58,32 @@ function P.build(self)
  self.next.Visible=#self.roster>6;self.next.Text=tostring(self.page).."/"..math.ceil(#self.roster/6).." ›"
 end
 function P.update(self,s,watching)
- local roster={};local aboard=0;local me=nil
- for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)elseif q.status=="aboard" then aboard+=1 end end
- self.root.Visible=watching and #roster>0
+ local roster={};local aboard=0;local survivors={};local me=nil
+ for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)elseif q.status=="aboard" then aboard+=1;table.insert(survivors,q) end end
+ self.root.Visible=watching==true or (watching and true) or false
  if not self.root.Visible then return end
  table.sort(roster,function(a,b)if a.id==self.id then return b.id~=self.id elseif b.id==self.id then return false end;return a.id<b.id end)
  local keys={};for _,q in ipairs(roster)do table.insert(keys,q.id)end
  local k=s.match..":"..s.round..":"..table.concat(keys,",");self.roster=roster
  if k~=self.key then self.key=k;self.page=1;P.build(self)end
  self.caption.Text=tostring(#roster).." rescued • "..aboard.." aboard"
- self.broadcast.Text="LIVE SUB CAM  •  "..tostring(s.depth or 100).."m  •  "..aboard.." still aboard"
+ self.broadcast.Text="LIVE FROM THE SUB  •  "..tostring(s.depth or 100).."m  •  "..aboard.." still aboard"
+ table.sort(survivors,function(a,b)return a.id<b.id end)
+ local ids={};for _,q in ipairs(survivors)do table.insert(ids,q.id)end
+ local lk=s.match..":"..s.round..":"..table.concat(ids,",")
+ if self.liveKey~=lk then
+  self.liveKey=lk;self.liveWorld:ClearAllChildren();self.liveRigs={}
+  if aboard>0 and aboard<=4 then
+   local scale=aboard==1 and 1 or .62
+   for i,q in ipairs(survivors)do local kind,color=Layout.kind(q.id,q.animal,q.suit);local rig=Animal.create(self.liveWorld,q.id,q.name,kind,color,false,q.accessory);rig.model:ScaleTo(scale);rig.tag.Enabled=false;table.insert(self.liveRigs,{rig=rig,x=(i-(aboard+1)/2)*2.4,scale=scale,index=i})end
+  else
+   local hull=Instance.new("Part");hull.Name="LiveSubmarine";hull.Shape=Enum.PartType.Ball;hull.Size=Vector3.new(8,3.2,3);hull.Position=Vector3.new(0,1.3,0);hull.Anchored=true;hull.Color=C(244,180,83);hull.Parent=self.liveWorld
+   for i=-1,1 do local window=Instance.new("Part");window.Shape=Enum.PartType.Ball;window.Size=Vector3.new(1.4,1.4,.35);window.Position=Vector3.new(i*2.2,1.5,1.45);window.Anchored=true;window.Color=C(39,130,162);window.Parent=self.liveWorld end
+  end
+ end
+ local title=aboard==1 and "LAST ABOARD" or aboard==2 and "HEAD TO HEAD" or aboard<=4 and "FINAL "..aboard or "CREW STILL DIVING"
+ local names={};if aboard<=4 then for _,q in ipairs(survivors)do table.insert(names,q.name)end end
+ self.liveText.Text=title.."\n"..(#names>0 and table.concat(names," / ") or tostring(aboard).." divers").."\n"..tostring(s.points or 0).." pts to bank"
  self.emotion={};for _,m in ipairs(s.messages or {})do if Workspace:GetServerTimeNow()-m.at<5 then self.emotion[m.player]=m.code end end
  -- Lost/late spectators can watch the party; only escaped crew get its dedicated action row.
  for _,b in ipairs(self.root:GetChildren())do if b:IsA("TextButton") and b~=self.next then b.Visible=me~=nil and me.status=="escaped" end end
@@ -63,6 +92,9 @@ function P.frame(self,reduced)
  if not self.root.Visible then return end
  local t=os.clock();if t-self.last<.045 then return end;self.last=t
  local aspect=self.view.AbsoluteSize.X/math.max(1,self.view.AbsoluteSize.Y);local distance=math.max(13,12.5/(math.tan(math.rad(18.5))*math.max(.4,aspect)));self.camera.CFrame=CFrame.lookAt(Vector3.new(0,4,distance),Vector3.new(0,1,0))
+ local liveAspect=self.live.AbsoluteSize.X/math.max(1,self.live.AbsoluteSize.Y);local liveDistance=math.max(12,6/(math.tan(math.rad(21))*math.max(.4,liveAspect)))
+ self.liveCam.CFrame=CFrame.lookAt(Vector3.new(0,2.8,liveDistance),Vector3.new(0,1.6,0))
+ for _,a in ipairs(self.liveRigs)do Animal.pose(a.rig,{x=a.x,y=0,z=0,scale=a.scale,col=a.index,row=0},t,.45,reduced,#self.liveRigs,nil);a.rig.tag.Enabled=false end
  for _,a in ipairs(self.rigs)do
   local bob=reduced and 0 or math.sin(t*2+a.i)*.11
   a.cushion.Position=Vector3.new(a.x,-1.30+bob,0);a.pod:PivotTo(CFrame.new(a.x,-.7+bob,0)*CFrame.Angles(0,0,reduced and 0 or math.sin(t*1.7+a.i)*.06))

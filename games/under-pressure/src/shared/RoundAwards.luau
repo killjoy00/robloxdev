@@ -43,7 +43,7 @@ function A.highlights(s)
   if not prior or value>prior.value or value==prior.value and q.id<prior.player.id then h[key]={player=q,record=d,value=value}end
  end
  for _,q in ipairs(s.players)do for _,d in ipairs(q.dives or {})do
-  if d.outcome=="escaped" then offer("deepest",q,d,d.depth or 0);offer("close",q,d,d.closeCallBonus or 0);if d.solo then offer("solo",q,d,d.points or 0)end
+  if d.outcome=="escaped" then offer("deepest",q,d,d.depth or 0);if (d.closeCallBonus or 0)>0 then offer("close",q,d,d.depth or 0)end;if d.solo then offer("solo",q,d,d.points or 0)end
   elseif d.outcome=="lost" then offer("gamble",q,d,math.max(0,((d.depth or 100)/100-1)*((d.depth or 100)/100)/2))end
  end end
  return h
