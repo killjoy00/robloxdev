@@ -78,6 +78,23 @@ function W.set(self,round)
   place(whale(self.root),1,10,-14,"giant",1)
   for i=1,15 do local q=model(self.root,"Abyss light",Vector3.zero);orb(q,"Glow",0,0,0,.38+i%4*.12,.38+i%4*.12,.38+i%4*.12,C(182,248,219),.16,Enum.Material.Neon);place(q,-33+i*4.4,5+i%5*3,-5-i%4*4,"mote",i)end
  end
+ -- One signature moving feature in each scene; additional layered detail is
+ -- bounded in the full cabin and omitted/reduced in the miniature viewpoint.
+ if round==1 then
+  for i=1,4 do local q=model(self.root,"Sea turtle",Vector3.zero);orb(q,"Shell",0,0,0,2.2,.9,2.8,C(95,165,130));orb(q,"Head",1.55,.02,0,.80,.68,.67,C(155,202,143));for _,side in ipairs({-1,1})do orb(q,"Flipper",.25,-.1,side*1.4,1.5,.18,1.30,C(146,196,140))end;place(q,-28+i*12,9+i%2*3,-11-i%2*4,"swim",i+3)end
+ elseif round==2 then
+  for i=1,5 do local q=model(self.root,"Sea fan garden",Vector3.zero);local col=palette[i%5+1];for j=-3,3 do local a=Vector3.new(0,0,0);local b=Vector3.new(j*.74,3.8-math.abs(j)*.42,0);seg(q,"Fan branch",a,b,.18,col);for k=1,3 do orb(q,"Fan bead",b.X*k/3,b.Y*k/3,0,.32,.32,.25,col)end end;place(q,-31+i*10,3,-15,"kelp",i)end
+ elseif round==3 then
+  local q=model(self.root,"Sunken delivery bicycle",Vector3.zero)
+  for _,x in ipairs({-2.2,2.2})do for i=0,11 do local a=i*math.pi/6;orb(q,"Wheel rim",x+math.cos(a)*1.4,math.sin(a)*1.4,0,.33,.33,.27,C(172,215,207))end end
+  seg(q,"Bicycle frame",Vector3.new(-2.2,0,0),Vector3.new(.1,2.4,0),.24,C(229,148,124));seg(q,"Bicycle frame",Vector3.new(.1,2.4,0),Vector3.new(2.2,0,0),.24,C(229,148,124));box(q,"Delivery basket",Vector3.new(1.4,.85,.78),Vector3.new(1.5,2.4,0),C(236,201,140));place(q,21,4,-5,"static",1)
+ elseif round==4 then
+  for i=1,3 do local q=model(self.root,"Jelly bloom arch",Vector3.zero);for j=0,7 do local a=j*math.pi/4;orb(q,"Glowing flower",math.cos(a)*1.5,math.sin(a)*1.4,0,.63,.63,.43,C(223,162,230),.15,Enum.Material.Neon)end;place(q,-27+i*13,10+i%2*4,-13,"jelly",i+9)end
+ elseif round==5 then
+  for i=1,4 do local q=model(self.root,"Glowing canyon lantern",Vector3.zero);orb(q,"Deep anemone",0,0,0,2.1,.8,2,C(78,124,157));for j=0,5 do local a=j*math.pi/3;seg(q,"Glowing frond",Vector3.new(math.cos(a)*.45,.25,math.sin(a)*.45),Vector3.new(math.cos(a)*1.05,2.5,math.sin(a)*1.05),.21,C(155,241,206));orb(q,"Glow bud",math.cos(a)*1.05,2.5,math.sin(a)*1.05,.48,.48,.48,C(170,245,225),.12,Enum.Material.Neon)end;place(q,-34+i*13,2,-13,"kelp",i)end
+ else
+  local q=whale(self.root);q:ScaleTo(.38);place(q,-21,6,-12,"giantCalf",2)
+ end
  if round==1 or round==2 or round==3 or round==5 then for i=1,7 do local q=fish(self.root,0,0,0,.6+i%3*.12,palette[i%5+1]);place(q,-32+i*9,6+i%3*3,-3-i%3*3,"fish",i)end end
 end
 function W.color(round,depth)local a=D.at(round);return rgb(a.water):Lerp(rgb(a.deep),math.clamp((depth-100)/850,0,1)*.90)end
@@ -86,6 +103,7 @@ function W.frame(self,depth,reduced,t)
  for _,o in ipairs(self.items)do local p=o.pos;local angle=0;local k=o.kind
   if k=="kelp" then angle=math.sin(t*.75+o.i)*.065
   elseif k=="fish" or k=="swim" then local bound=34*sc;local x=((p.X+bound+t*(k=="swim" and 3 or 5)*sc)%(bound*2))-bound;p=Vector3.new(x,p.Y+math.sin(t*.8+o.i)*.55*sc,p.Z);angle=math.sin(t+o.i)*.045
+  elseif k=="giantCalf" then p+=Vector3.new(math.sin(t*.21+.6)*13*sc,math.sin(t*.65+.6)*1.6*sc,0);angle=math.sin(t*.7)*.05
   elseif k=="giant" then p+=Vector3.new(math.sin(t*.21)*18*sc,math.sin(t*.65)*1.8*sc,0);angle=math.sin(t*.6)*.035
   elseif k=="jelly" then p+=Vector3.new(math.sin(t*.40+o.i)*1.7*sc,math.sin(t*.7+o.i)*1.4*sc,0)
   elseif k=="mote" then p+=Vector3.new(math.sin(t*.25+o.i)*1.2*sc,math.sin(t*.45+o.i)*1.1*sc,0)end

@@ -3,8 +3,8 @@ local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local V={}
 local C=Color3.fromRGB
-local backgrounds={confetti=C(28,119,115),bubble=C(32,126,175),salute=C(160,103,38),glow=C(36,60,125),spotlight=C(143,95,37),carnival=C(116,62,149)}
-local poses={confetti="cheer",bubble="wave",salute="salute",glow="heart",spotlight="flex",carnival="dance"}
+local backgrounds={confetti=C(28,119,115),bubble=C(32,126,175),salute=C(160,103,38),glow=C(36,60,125),spotlight=C(143,95,37),carnival=C(116,62,149),aurora=C(49,80,137)}
+local poses={confetti="cheer",bubble="wave",salute="salute",glow="heart",spotlight="flex",carnival="dance",aurora="dance"}
 function V.create(parent,q,style)
  style=backgrounds[style] and style or "confetti"
  local v=Instance.new("ViewportFrame");v.Name="VictoryAnimation";v.Size=UDim2.fromScale(1,1);v.BackgroundColor3=backgrounds[style];v.Ambient=C(72,101,133);v.LightColor=C(255,232,175);v.LightDirection=Vector3.new(-1,-1,-1);v.Parent=parent
@@ -24,6 +24,8 @@ function V.create(parent,q,style)
   prop("Trophy plinth",Vector3.new(1,.25,.72),Vector3.new(1.5,.45,.3),C(146,83,36),Enum.PartType.Block)
  elseif style=="spotlight" or style=="glow" then
   for i=1,3 do local q=prop("Celebration halo",Vector3.new(.07,2.6+i*.6,2.6+i*.6),Vector3.new(0,.08+i*.10,0),style=="glow" and C(112,230,223) or C(255,218,102),Enum.PartType.Cylinder);q.CFrame=CFrame.new(q.Position)*CFrame.Angles(0,0,math.pi/2);q.Transparency=.62;q.Material=Enum.Material.Neon;table.insert(props,q)end
+ elseif style=="aurora" then
+  for i=1,7 do local a=(i-4)*.52;local q=prop("Aurora ribbon",Vector3.new(.42,3.1,.23),Vector3.new(a*1.7,2.65+math.cos(a)*.5,-1.0),i%2==0 and C(139,231,208) or C(180,158,232));q.Material=Enum.Material.Neon;q.Transparency=.25;table.insert(props,q)end
  elseif style=="carnival" then
   for _,side in ipairs({-1,1})do for j=0,2 do local q=prop("Carnival balloon",Vector3.new(.55,.72,.55),Vector3.new(side*(1.4+j*.37),2.1+j*.32,-.7),({C(243,120,147),C(115,220,177),C(255,206,95)})[j+1]);table.insert(props,q)end end
  end

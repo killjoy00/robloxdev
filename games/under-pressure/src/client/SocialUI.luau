@@ -9,10 +9,11 @@ local VictoryArt=require(script.Parent:WaitForChild("VictoryArt"))
 local RescueParty=require(script.Parent:WaitForChild("RescueParty"))
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local Workspace=game:GetService("Workspace")
+local ProgressUI=require(script.Parent:WaitForChild("ProgressionUI"))
 local S={}
 local C=Color3.fromRGB
-local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS",golden_otter="GOLDEN OTTER",moon_axolotl="MOON AXOLOTL"}
-local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128)}
+local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS",golden_otter="GOLDEN OTTER",moon_axolotl="MOON AXOLOTL",coral_otter="CORAL OTTER"}
+local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128),C(119,150,211)}
 local function rounded(x,r)local c=x:FindFirstChildOfClass("UICorner") or Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
 local function label(parent,txt,pos,size,font)
  local n=Instance.new("TextLabel");n.BackgroundTransparency=1;n.Position=pos;n.Size=size;n.TextColor3=C(236,247,234);n.Text=txt;n.TextSize=font or 13;n.Font=Enum.Font.GothamBold;n.TextWrapped=true;n.Parent=parent;return n
@@ -45,6 +46,7 @@ function S.new(gui,command,id)
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
+ self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards")},command)
  function self:harborSize(enabled,height)
   local h=enabled and math.clamp(math.floor(height)-124,190,430) or 210
   local k=tostring(enabled)..":"..h;if self.harborSizeKey==k then return end;self.harborSizeKey=k
@@ -55,7 +57,8 @@ function S.new(gui,command,id)
   elseif key=="career" then panel.Visible=false;toggle("career","Your career & rivals")
   elseif key=="crew" then panel.Visible=false;toggle("lounge","Crew office");if self.state then LobbyUI.update(self.lounge,self.state)end
   elseif key=="help" then panel.Visible=false;toggle("help","How to play")
-  elseif key=="social" then panel.Visible=false;toggle("chat","Bubble Cafe • wave to the crew")end
+  elseif key=="social" then panel.Visible=false;toggle("chat","Bubble Cafe • wave to the crew")
+  elseif key=="journal" or key=="trophy" or key=="showroom" or key=="boards" then panel.Visible=false;toggle(key,({journal="Collector journal & challenges",trophy="Trophy hall",showroom="Submarine showroom",boards="Expedition record boards"})[key]);ProgressUI.open(self.progressUI,key,self.state)end
  end
  self.chatButton=btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
  self.scoresButton=btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
@@ -102,7 +105,7 @@ function S.new(gui,command,id)
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
- self.state=s;self.strip.Visible=not s.harbor;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
+ self.state=s;if self.panel.Visible then ProgressUI.update(self.progressUI,s,self.page)end;self.strip.Visible=not s.harbor;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
  local buttons=ready and {self.loungeButton,self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.careerButton,self.helpButton} or {self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton};if not ready then buttons={self.chatButton,self.scoresButton,self.deckButton,self.helpButton}end
  for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
  if not ready and (self.page=="lounge" or self.page=="career")then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)

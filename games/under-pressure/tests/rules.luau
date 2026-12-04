@@ -28,7 +28,7 @@ assert(s.phase=="finished")
 for _,p in pairs(s.players) do assert(p.total==6) end
 print("Under Pressure: privacy, solo escape, solo implosion, deadlines, 100-player rules and six dives passed")
 
-local earned=R.earnedVictories({matches=10,wins=1,deepest=600,solos=1});for _,id in ipairs(R.victories)do assert(earned[id])end
+local earned=R.earnedVictories({matches=10,wins=1,deepest=600,solos=1});for _,id in ipairs(R.victories)do if id=="aurora" then assert(not earned[id])else assert(earned[id])end end
 assert(not R.earnedVictories({matches=0}).bubble)
 s=R.new(12,function()return .99 end);for i=1,3 do assert(R.add(s,tostring(i),"Diver",false))end
 assert(R.identity(s,"1","octopus","plum","crown","teacup","spotlight"))
@@ -99,7 +99,12 @@ local Route=require("../src/shared/Routing")
 assert(C.allowed({},"animal","otter") and C.allowed({},"suit","ice") and C.allowed({},"pod","teacup"))
 assert(not C.allowed({},"animal","golden_otter") and not C.allowed({},"pod","jelly"))
 local owned=C.earn({wins=5,deepest=800,matches=5,online=10,closeCalls=5,solos=3,soloLaunches=5,dives=60},{confetti=true})
-for category,values in pairs(C.rewards)do for value in pairs(values)do assert(C.allowed(owned,category,value));assert(C.allowed(C.earn({},owned),category,value));assert(not C.allowed({},category,value))end end
+local expanded=C.earn({wins=5,deepest=800,matches=15,online=10,closeCalls=5,solos=5,soloLaunches=5,dives=90,weekly=1},owned)
+for category,values in pairs(C.rewards)do for value,rule in pairs(values)do
+ local expected=({wins=5,deepest=800,matches=5,online=10,closeCalls=5,solos=3,soloLaunches=5,dives=60})[rule.stat] or 0
+ assert(C.allowed(owned,category,value)==(expected>=rule.goal))
+ assert(C.allowed(expanded,category,value));assert(C.allowed(C.earn({},expanded),category,value));assert(not C.allowed({},category,value))
+end end
 assert(C.title({solos=3})=="Last Aboard Legend")
 assert(Route.code("0123-4567-abcd")=="01234567ABCD" and not Route.code("bad") and not Route.code({}))
 local function lobby(job,count,phase,at,depart)return {value={job=job,count=count,capacity=100,public=true,phase=phase,place=123,at=at,depart=depart}}end
@@ -148,3 +153,13 @@ assert(not HL.inBay("kelp",0,-25) and not HL.inBay("kelp",-40,18) and not HL.inB
 assert(HL.onDock(0,29) and HL.onDock(-40,-28) and not HL.onDock(-20,-29) and not HL.onDock(0,-45))
 local shellIds={};for _,shell in ipairs(HL.shells)do assert(not shellIds[shell.id] and HL.onDock(shell.x,shell.z));shellIds[shell.id]=true end;assert(#HL.shells==5)
 print("Harbor layout: visible boarding boundaries, safe dock and five distinct reachable shell locations passed")
+
+local Progress=require("../src/shared/Progression")
+local ShipCatalog=require("../src/shared/ShipCatalog")
+local t=86400000*21000;local progress=Progress.normalize(nil);local dives={};for i=1,6 do dives[i]={round=i,outcome="escaped",depth=400,closeCallBonus=2,solo=true}end
+for i=1,7 do Progress.add(progress,{id=tostring(i),at=t+i,rank=1,total=42,practice=i>3,eligibleOnline=i<=3,dives=dives})end
+local view=Progress.view(progress,{matches=7,dives=42},t);assert(view.weeklyDone==3 and view.weeklyReward and view.weekScore==42 and view.weekDepth==400 and view.discoveries["6"] and view.level.level>1)
+assert(ShipCatalog.allowed("aurora",{},progress) and not ShipCatalog.allowed("gold",{wins=4},progress) and not ShipCatalog.allowed("bad",{},progress))
+local practice=Progress.normalize(nil);Progress.add(practice,{at=t,practice=true,rank=1,total=999,dives=dives});assert(Progress.view(practice,{},t).dayScore==0)
+local later=Progress.view(progress,{},t+86400000*8);assert(later.weeklyDone==0 and later.weeklyReward and later.discoveries["1"])
+print("Progression: UTC windows, online-only boards, permanent journal and weekly unlock passed")

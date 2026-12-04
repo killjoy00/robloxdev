@@ -15,3 +15,12 @@ assert(L.summary(p).matches==1200 and L.summary(copy).matches==1201)
 L.apply(copy,nil,{animal="cat"},1000);assert(copy.identity.animal=="otter")
 assert(L.normalize(copy).lifetime.matches==1201)
 print("Lifetime migration, replay, bounded history and records passed")
+
+local Progress=require("../src/shared/Progression")
+local time=86400000*21000;local six={};for i=1,6 do six[i]={round=i,outcome="escaped",depth=400}end
+local a={id="new:1",at=time,rank=1,total=60,practice=false,eligibleOnline=true,dives=six}
+local pp=L.normalize({records={a,a}});assert(Progress.view(pp.progress,L.summary(pp),time).daily[1].value==1)
+L.apply(pp,a,nil,0);assert(pp.progress.days[tostring(Progress.keys(time))].matches==1)
+L.apply(pp,{id="new:2",at=time+1,rank=1,total=999,practice=false,eligibleOnline=true,dives={{round=1,outcome="escaped",depth=900}}},nil,0);assert(Progress.view(pp.progress,L.summary(pp),time).dayScore==60 and pp.progress.days[tostring(Progress.keys(time))].matches==1)
+local cp=L.copy(pp);L.apply(cp,{id="new:3",at=time+2,rank=1,total=80,practice=false,eligibleOnline=true,dives=six},nil,0);assert(Progress.view(cp.progress,L.summary(cp),time).dayScore==80 and Progress.view(pp.progress,L.summary(pp),time).dayScore==60)
+print("Progression migration, incomplete-match exclusion, duplicate receipt and copy isolation passed")

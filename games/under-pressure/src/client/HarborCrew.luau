@@ -56,9 +56,9 @@ end
 local function tag(v,info,bay)
  local label=v.label;if not label then return end
  local title=info.id==tostring(ME.UserId) and "YOU • "..info.name or info.name
- if bay then title=title.."\n"..bay.name end
+ if bay then title=title.."\n"..bay.name elseif info.welcomeRank==1 and (info.welcomeUntil or 0)>workspace:GetServerTimeNow()then title=title.."\n★ HARBOR CHAMPION" end
  if label.Text~=title then label.Text=title end
- label.BackgroundColor3=bay and Color3.fromRGB(246,218,152) or Color3.fromRGB(221,239,222)
+ label.BackgroundColor3=(bay or info.welcomeRank==1 and (info.welcomeUntil or 0)>workspace:GetServerTimeNow()) and Color3.fromRGB(246,218,152) or Color3.fromRGB(221,239,222)
 end
 local function make(self,q,p,char,root,hum,key,kind,color)
  if not self.folder then self.folder=Instance.new("Folder");self.folder.Name="LocalHarborAnimalCrew";self.folder.Parent=workspace end
@@ -111,16 +111,18 @@ function H.frame(self,dt)
   local velocity=root.AssemblyLinearVelocity;local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1.0 and not hum.Sit
   local emotion=self.emotions and self.emotions[id];local t=self.reduced and 0 or now
   local grounded=hum.FloorMaterial~=Enum.Material.Air
-  local bob=(not self.reduced and moving and grounded) and math.abs(math.sin(t*9))*.14 or (not self.reduced and emotion=="dance" and math.abs(math.sin(t*7))*.25 or 0)
+  local speed=Vector3.new(velocity.X,0,velocity.Z).Magnitude;local tempo=math.clamp(speed*.56,5,13);local phase=t*tempo;local bob=(not self.reduced and moving and grounded) and math.abs(math.sin(phase))*.20 or (not self.reduced and emotion=="dance" and math.abs(math.sin(t*7))*.30 or (not self.reduced and grounded and math.sin(t*2)*.035 or 0))
   local y=root.Position.Y-groundOffset(hum,root,char)+bob
   if hum.Sit then y=root.Position.Y-1.35 end
   local pos=Vector3.new(root.Position.X,y,root.Position.Z)
-  local pivot=CFrame.lookAt(pos,pos+flat)*CFrame.Angles(0,math.pi,not self.reduced and emotion=="dance" and math.sin(t*6)*.12 or 0)
+  local pitch=not self.reduced and (not grounded and math.clamp(-velocity.Y*.012,-.22,.22) or moving and -.08 or hum.Sit and .10 or 0) or 0;local roll=not self.reduced and (emotion=="dance" and math.sin(t*6)*.20 or moving and math.sin(phase)*.055 or 0) or 0
+  local pivot=CFrame.lookAt(pos,pos+flat)*CFrame.Angles(pitch,math.pi,roll)
   v.rig.model:PivotTo(pivot)
   for _,limb in ipairs(v.limbs)do
-   local swing=(not self.reduced and moving and math.sin(t*9)*limb.sign*.30) or 0
+   local swing=not self.reduced and (hum.Sit and -.65 or not grounded and -.30 or moving and math.sin(phase)*limb.sign*.52 or 0) or 0
    if limb.part.Name=="Paw" and emotion=="wave" and limb.sign==1 then swing=0;limb.part.CFrame=pivot*limb.offset*CFrame.Angles(0,0,-1.8+(self.reduced and 0 or math.sin(t*10)*.24))
-   else limb.part.CFrame=pivot*limb.offset*CFrame.Angles(swing,0,0)end
+   elseif limb.part.Name=="Paw" and (emotion=="salute" or emotion=="heart" or emotion=="cheer" or emotion=="dance")then limb.part.CFrame=pivot*limb.offset*CFrame.Angles(swing,0,limb.sign*(emotion=="salute" and -2.2 or -1.3+(self.reduced and 0 or math.sin(t*8)*.26)))
+   else local stride=limb.part.Name=="Boot" and moving and grounded and not self.reduced and math.max(0,math.sin(phase)*limb.sign)*.19 or 0;limb.part.CFrame=pivot*CFrame.new(0,stride,0)*limb.offset*CFrame.Angles(swing,0,0)end
   end
  end
 end

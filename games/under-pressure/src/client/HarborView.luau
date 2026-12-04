@@ -24,6 +24,7 @@ local function discover(self)
   if kind and (obj:IsA("Model") or obj:IsA("BasePart"))then table.insert(self.items,{obj=obj,kind=kind,index=obj:GetAttribute("MotionIndex") or 1,base=obj:IsA("Model") and obj:GetPivot() or obj.CFrame})end
  end
 end
+function H.feed(self)self.feedAt=os.clock()end
 function H.frame(self,reduced)
  if not self.active then return end;discover(self)
  local now=os.clock();if now-self.lastFrame<.05 then return end;self.lastFrame=now
@@ -36,6 +37,7 @@ function H.frame(self,reduced)
    elseif v.kind=="buoy" then cf=v.base*CFrame.new(0,math.sin(phase*1.6)*.32,0)*CFrame.Angles(0,0,math.sin(phase)*.12)
    elseif v.kind=="ripple" then cf=v.base*CFrame.new(math.sin(phase*.7)*2,0,math.cos(phase*.6)*1.1)
    elseif v.kind=="gull" then cf=v.base*CFrame.new(math.sin(phase*.45)*12,math.sin(phase*.91)*1.2,math.cos(phase*.45)*5)*CFrame.Angles(0,math.sin(phase*.45)*.4,0)
+   elseif v.kind=="tankfish" then local feed=self.feedAt and math.max(0,1-(now-self.feedAt)/3) or 0;cf=v.base*CFrame.new(math.sin(phase*1.2)*.55,math.sin(phase*.8)*.26+feed*1.05,feed*.45)
    elseif v.kind=="flag" then cf=v.base*CFrame.Angles(0,math.sin(phase*3)*.25,math.sin(phase*2)*.07)end
   end
   if v.obj:IsA("Model")then v.obj:PivotTo(cf)else v.obj.CFrame=cf end

@@ -2,6 +2,8 @@
 -- piers, distinct activity buildings and a spacious pedestrian promenade.
 local RS=game:GetService("ReplicatedStorage")
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("HarborLayout"))
+local ShipCatalog=require(RS.Shared:WaitForChild("ShipCatalog"))
+local ShipArt=require(RS.Shared:WaitForChild("ShipArt"))
 local H={}
 local C=Color3.fromRGB;local O=Vector3.new(0,0,Layout.originZ)
 local navy=C(27,66,82);local teal=C(52,129,137);local cream=C(255,234,189);local sand=C(226,190,140)
@@ -69,7 +71,9 @@ function H.build(activate,board)
   for z=-12,49,8 do box(root,"Quay post",x,1.65,z,.9,2.3,.9,navy,true);orb(root,"Bollard cap",x,2.91,z,1.3,.48,1.3,cream)end
   box(root,"Safe edge",x+math.sign(x)*.7,11,18.5,.6,22,67,navy,true,nil,1)
  end
- box(root,"Back rail",0,2.35,52,120,.65,.48,cream,true);box(root,"Back boundary",0,11,52.7,122,22,.5,navy,true,nil,1)
+ box(root,"Club annex quay",0,-.55,67.5,124,2,31,C(113,155,153),true);box(root,"Club annex deck",0,.35,67.5,120,.45,31,sand,true,nil,Enum.Material.WoodPlanks)
+ for _,x in ipairs({-60,60})do box(root,"Annex side rail",x,2.45,67.5,.45,.7,31,cream,true);box(root,"Annex boundary",x+math.sign(x)*.7,11,67.5,.6,22,31,navy,true,nil,1)end
+ box(root,"Back rail",0,2.35,83,120,.65,.48,cream,true);box(root,"Back boundary",0,11,83.7,122,22,.5,navy,true,nil,1)
  for _,span in ipairs({{-60,-53},{-27,-13},{13,27},{53,60}})do
   local x=(span[1]+span[2])/2;local w=span[2]-span[1]
   box(root,"Quay rail",x,2.4,-15,w,.7,.48,cream,true);box(root,"Quay rail lower",x,1.35,-15,w,.36,.44,navy,true)
@@ -207,9 +211,69 @@ function H.build(activate,board)
   for j=-1,1 do orb(root,"Shell ridge",v.x+j*.23,y+.22,v.z+.22,.18,.46,.45,cream)end
   local p=prompt(shell,"Little shell","Collect",function(player)activate(player,"shell:"..v.id)end,7);p:SetAttribute("ShellId",v.id)
  end
+ -- Harbor club extension: distinct real station buildings and recreation.
+ sign(root,"THE DIVE CLUB",0,11,54,32,3.6,"TROPHIES • JOURNAL • SHOWROOM • PLAY",navy)
+ for _,x in ipairs({-17,17})do cylinder(root,"Club arch",x,5.5,54,10,1.2,navy,true);orb(root,"Club arch lamp",x,10.8,54,1.8,1.8,1.8,gold,Enum.Material.Neon)end
+ -- The annex is approached through the gaps between original kiosks.
+ kiosk("trophy","TROPHY HALL","YOUR AWARDS AND RECORDS",-42,70,C(183,133,64),gold)
+ kiosk("journal","COLLECTOR'S JOURNAL","DAILY • WEEKLY • DISCOVERIES",-14,70,C(79,143,155),mint)
+ kiosk("showroom","SUBMARINE SHOWROOM","SELECT YOUR PAINT",14,70,C(105,132,177),C(142,168,210))
+ kiosk("boards","RECORD BOARD","DAILY & WEEKLY RANKINGS",42,70,C(67,146,130),mint)
+ for i,key in ipairs(ShipCatalog.order)do
+  local m=ShipArt.create(root,ShipCatalog.catalog[key]);m.Name="Showroom miniature "..key;m:ScaleTo(.30);m:PivotTo(CFrame.new(O+Vector3.new(14+(i-2.5)*2.75,4.10,68.2)))
+ end
+ for i=1,4 do
+  local x=-42+(i-2.5)*2.6;cylinder(root,"Trophy pedestal",x,3.52,68.1,.43,1.14,wood,false);orb(root,"Trophy display",x,4.35,68.1,1.26,1.3,1.05,gold)
+  local lab=sign(root,({"WINS","DEPTH","SOLO","BEST"})[i],x,5.3,68.5,2.4,1.0,"YOUR RECORD",teal);lab:SetAttribute("PersonalTrophy",({"wins","deepest","solos","best"})[i])
+ end
+ -- Aquarium wall and little hand-built fish; feeding is a personal activity.
+ local tankX,tankZ=-44,55.5
+ box(root,"Aquarium base",tankX,1.15,tankZ,13,1.3,5.8,navy,true)
+ box(root,"Aquarium glass",tankX,4.0,tankZ,12,4.6,5.2,C(122,211,214),false,Enum.Material.Glass,.53)
+ box(root,"Aquarium top",tankX,6.35,tankZ,13,.50,5.8,cream,false)
+ for i=1,6 do local x=tankX-4.7+i*1.55;local y=2.4+i%3*.85;local fish=orb(root,"Aquarium fish",x,y,tankZ,1.12,.60,.43,({coral,gold,mint})[i%3+1]);motion(fish,"tankfish",i);orb(root,"Aquarium coral",x,2.1,tankZ-.6,.65,1.1,.75,i%2==0 and coral or mint)end
+ sign(root,"AQUARIUM",tankX,7.4,tankZ,10,1.5,"FEED THE FISH",teal)
+ local ap=box(root,"Aquarium activity",tankX,.64,tankZ+3.7,6,.06,2,cream,false);prompt(ap,"Aquarium","Feed fish",function(p)activate(p,"activity:aquarium")end,7)
+ -- Sand playcourt. A server-owned ball is bounded and returned after rolling away.
+ local courtX,courtZ=44,55.5
+ box(root,"Play court",courtX,.60,courtZ,18,.10,10,C(247,218,161),false)
+ for _,dx in ipairs({-9,9})do box(root,"Court side",courtX+dx,1.65,courtZ,.45,2,10,cream,true)end
+ for _,dz in ipairs({-5,5})do box(root,"Court end",courtX,1.65,courtZ+dz,18,2,.45,cream,true)end
+ local ball=orb(root,"Beach ball",courtX,1.7,courtZ,2.1,2.1,2.1,coral);ball.Anchored=false;ball.CanCollide=true;ball.CanQuery=true;ball.CanTouch=true;pcall(function()ball:SetNetworkOwner(nil)end);self.ball=ball;self.ballOrigin=ball.Position
+ prompt(ball,"Beach ball","Bounce",function(p)activate(p,"activity:ball")end,7)
+ -- A short physical hop course with ordered personal checkpoints.
+ local cx,cz=0,57.8;self.hops={}
+ for i=1,4 do local x=cx+(i-2.5)*3.2;local y=.9+(i%2)*.75;local a=box(root,"Hop course "..i,x,y,cz,2.7,.65,3.1,({mint,coral,gold,C(153,163,208)})[i],true);self.hops[i]=a;prompt(a,"Hop checkpoint "..i,"Touch checkpoint",function(p)activate(p,"activity:hop:"..i)end,4)end
+ sign(root,"HOP COURSE",0,5.3,61,10,1.8,"CHECKPOINTS 1 → 4",teal)
+ -- A safe springboard into a shallow splash pad, never into the open sea.
+ box(root,"Splash pool",24,.62,54,9,.12,7,C(85,191,205),false)
+ box(root,"Springboard support",24,1.7,58,1.4,2.2,1.4,wood,true)
+ box(root,"Springboard step",24,1.08,60,3.5,1.0,2.4,wood,true);box(root,"Springboard upper step",24,1.88,58.8,3.0,1.1,1.8,cream,true)
+ local spring=box(root,"Springboard",24,2.9,56.7,2.4,.34,4.5,mint,true);self.spring=spring
+ prompt(spring,"Splash board","Jump!",function(p)activate(p,"activity:splash")end,5)
+ sign(root,"SPLASH!",24,5.4,59.2,7,1.6,"JUMP INTO THE POOL",teal)
+ for _,x in ipairs({-29,29})do lantern(root,x,7.4,78,gold);planter(root,x,80,coral)end
+ -- Personal frontage: roof vents, carved cornices, window displays and welcoming planters.
+ for _,v in ipairs({{-39,18,coral},{0,18,teal},{39,18,mint},{-39,39,C(134,150,198)},{0,38,coral},{39,39,gold},{-42,70,gold},{-14,70,mint},{14,70,C(134,150,198)},{42,70,teal}})do
+  local x,z,col=v[1],v[2],v[3]
+  box(root,"Carved cornice",x,8.58,z-4.2,13.5,.55,.70,cream,false)
+  box(root,"Roof ridge",x,9.31,z-3.7,13.1,.34,.55,col,false)
+  for _,dx in ipairs({-5.0,5.0})do
+   box(root,"Inset side window",x+dx,5.15,z-4.65,1.50,2.3,.16,navy,false)
+   box(root,"Window glass",x+dx,5.15,z-4.52,1.20,1.98,.09,C(159,223,218),false)
+   box(root,"Window muntin",x+dx,5.15,z-4.44,.10,2.0,.08,cream,false)
+   orb(root,"Porch sconce",x+dx,6.55,z-3.9,.52,.72,.52,gold,Enum.Material.Neon)
+  end
+ end
+ -- Front-facing welcome sign and a modest homecoming stage. The server only
+ -- fills it from a returning player's verified saved first-place record.
+ self.champion=sign(root,"HARBOR CHAMPION",24,8.15,6,16,2.4,"Awaiting the next crew",navy,gold)
+ box(root,"Homecoming stage",24,.83,8.5,10,.55,4.8,wood,true)
+ for _,dx in ipairs({-4.2,4.2})do cylinder(root,"Celebration post",24+dx,3.4,6.5,5.7,.5,navy,true);orb(root,"Celebration globe",24+dx,6.3,6.5,.95,.95,.95,gold,Enum.Material.Neon)end
  root:SetAttribute("ArtReady",true);return self
 end
 function H.update(self,summary,now)
+ local ball=self.ball;if ball and ((ball.Position-self.ballOrigin).Magnitude>13 or ball.Position.Y<.35)then ball.AssemblyLinearVelocity=Vector3.zero;ball.AssemblyAngularVelocity=Vector3.zero;ball.Position=self.ballOrigin end
  for _,b in ipairs(summary)do local a=self.bays[b.id];if a then
   local status=b.launching and "DEPARTING..." or b.due and ("SAILS IN "..math.max(0,math.ceil(b.due-now)).."s") or b.mode=="practice" and "SOLO + 7 BOTS" or ("NEED "..math.max(0,b.min-b.count).." MORE")
   local text=b.count.."/"..b.capacity.."  •  "..status
