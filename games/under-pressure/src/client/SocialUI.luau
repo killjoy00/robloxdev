@@ -1,6 +1,7 @@
 -- Public reactions, identity picker and live scorecards. No player-entered public chat text.
 local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
+local Cosmetics=require(RS:WaitForChild("Shared"):WaitForChild("CosmeticCatalog"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
@@ -10,8 +11,8 @@ local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local Workspace=game:GetService("Workspace")
 local S={}
 local C=Color3.fromRGB
-local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS"}
-local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225)}
+local icons={otter="OTTER",axolotl="AXOLOTL",cat="CAT",frog="FROG",penguin="PENGUIN",rabbit="RABBIT",pufferfish="PUFFER",crab="CRAB",seal="SEAL",shark="SHARK",turtle="TURTLE",octopus="OCTOPUS",golden_otter="GOLDEN OTTER",moon_axolotl="MOON AXOLOTL"}
+local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128)}
 local function rounded(x,r)local c=x:FindFirstChildOfClass("UICorner") or Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
 local function label(parent,txt,pos,size,font)
  local n=Instance.new("TextLabel");n.BackgroundTransparency=1;n.Position=pos;n.Size=size;n.TextColor3=C(236,247,234);n.Text=txt;n.TextSize=font or 13;n.Font=Enum.Font.GothamBold;n.TextWrapped=true;n.Parent=parent;return n
@@ -63,9 +64,13 @@ function S.new(gui,command,id)
  local category=1;local options={{key="animal",title="Animal",values=Rules.animals},{key="suit",title="Suit",values=Rules.suits},{key="accessory",title="Gear",values=Rules.accessories},{key="pod",title="Pod",values=Rules.pods},{key="victory",title="Win",values=Rules.victories}}
  local tabButtons={};local choice=label(look,"",UDim2.fromScale(.57,.29),UDim2.fromScale(.28,.23),14)
  local summary=label(look,"",UDim2.fromScale(.44,.54),UDim2.fromScale(.54,.22),11);local equip
+ local function canWear()
+  if not self.unlocked[Rules.victories[self.victory]] then return false end
+  for _,o in ipairs(options)do if o.key~="victory" and not Cosmetics.allowed(self.unlocked,o.key,o.values[self[o.key]]) then return false end end;return true
+ end
  local function refresh()
   local opt=options[category];choice.Text=category==5 and Rules.victoryNames[opt.values[self[opt.key]]] or string.upper(opt.values[self[opt.key]]);choice.BackgroundTransparency=0;choice.BackgroundColor3=category==2 and colors[self.suit] or C(222,235,218);choice.TextColor3=C(38,68,83);rounded(choice,8)
-  local v=Rules.victories[self.victory];local allowed=self.unlocked[v]==true;summary.Text=category==5 and ((allowed and "Unlocked • " or "Locked • ")..Rules.victoryRequirements[v]) or icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod];if equip then equip.Active=allowed;equip.Text=allowed and "Wear this look" or "Earn this animation";equip.BackgroundColor3=allowed and C(61,119,132) or C(111,130,134)end
+  local v=Rules.victories[self.victory];local allowed=canWear();local requirement=Cosmetics.requirement(opt.key,opt.values[self[opt.key]],self.state and self.state.logbook or {});summary.Text=requirement and ((Cosmetics.allowed(self.unlocked,opt.key,opt.values[self[opt.key]]) and "Unlocked • " or "Locked • ")..requirement) or category==5 and ((allowed and "Unlocked • " or "Locked • ")..Rules.victoryRequirements[v]) or icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod];if equip then equip.Active=allowed;equip.Text=allowed and "Wear this look" or "Locked look";equip.BackgroundColor3=allowed and C(61,119,132) or C(111,130,134)end
   for i,b in ipairs(tabButtons) do b.BackgroundColor3=i==category and C(172,143,78) or C(61,119,132)end
   preview:ClearAllChildren();self.victoryPreview=nil
   local q={id="preview",name="",animal=Rules.animals[self.animal],suit=Rules.suits[self.suit],accessory=Rules.accessories[self.accessory],pod=Rules.pods[self.pod]}
@@ -78,8 +83,8 @@ function S.new(gui,command,id)
  for i,opt in ipairs(options) do tabButtons[i]=btn(look,opt.title,UDim2.fromScale(.43+(i-1)*.112,.02),UDim2.fromScale(.108,.2),function()category=i;refresh()end)end
  local function move(delta)local o=options[category];self[o.key]=(self[o.key]-1+delta)%#o.values+1;refresh()end
  btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end)
- btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then self[o.key]=math.random(#o.values)end end;refresh()end)
- equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not self.unlocked[v] then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then panel.Visible=false end end);refresh()
+ btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then local available={};for j,value in ipairs(o.values)do if Cosmetics.allowed(self.unlocked,o.key,value) then table.insert(available,j)end end;self[o.key]=available[math.random(#available)]end end;refresh()end)
+ equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not canWear() then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then panel.Visible=false end end);refresh()
  local help=page("help");label(help,"Six dives. Risk varies secretly each dive. Escape to bank points: +1 for the only deliberate launch, +2 for escaping immediately before an implosion. Bonuses stack. Timeout = base escape. Stay risks everything. An implosion gives everyone aboard zero. Highest total wins. Join the rescue pod party when safe!",UDim2.fromScale(0,0),UDim2.fromScale(1,1),14)
  return setmetatable(self,{__index=S})
 end
@@ -93,11 +98,11 @@ function S:update(s)
   local data=s.career or {};local stats=s.logbook or {};local bits={tostring(stats.matches),tostring(s.logbookSaved),tostring(data.online),tostring(data.practice)};for _,r in ipairs(data.rivals or {})do table.insert(bits,r.id..":"..r.wins..":"..r.losses..":"..r.ties)end;local k=table.concat(bits,"|")
   if self.careerKey~=k then self.careerKey=k;for _,v in ipairs(self.careerScroll:GetChildren())do if v:IsA("GuiObject")then v:Destroy()end end
    local function line(t,col)local x=label(self.careerScroll,t,UDim2.new(),UDim2.new(1,-8,0,31),12);x.BackgroundTransparency=0;x.BackgroundColor3=col or C(47,101,117);rounded(x,7)end
-   line("CAREER • lifetime expeditions",C(36,84,105));line("Expeditions "..(stats.matches or 0).."  |  Wins / ties "..(stats.wins or 0));line("Best "..(stats.best or 0).." pts  |  Deepest "..(stats.deepest or 0).."m");line("Solo escapes "..(stats.solos or 0).."  |  Implosions "..(stats.implosions or 0));line("Online "..(data.online or 0).."  |  Practice "..(data.practice or 0));line(s.logbookSaved and "Career storage confirmed" or "Session data / storage not confirmed",C(36,84,105));line("HUMAN RIVALS • last 100 expeditions",C(36,84,105));if #(data.rivals or {})==0 then line("Complete a human-only expedition to start.")end;for _,r in ipairs(data.rivals or {})do line(r.name.."  •  "..r.wins.." W / "..r.losses.." L / "..r.ties.." T")end
+   line("CAREER • "..(s.careerTitle or "New Diver"),C(36,84,105));line("Expeditions "..(stats.matches or 0).."  |  Wins / ties "..(stats.wins or 0));line("Best "..(stats.best or 0).." pts  |  Deepest "..(stats.deepest or 0).."m");line("Solo escapes "..(stats.solos or 0).."  |  Implosions "..(stats.implosions or 0));line("Online "..(data.online or 0).."  |  Practice "..(data.practice or 0));line("Close calls "..(stats.closeCalls or 0).."  |  Solo launches "..(stats.soloLaunches or 0));line(s.logbookSaved and "Career storage confirmed" or "Session data / storage not confirmed",C(36,84,105));line("HUMAN RIVALS • last 100 expeditions",C(36,84,105));if #(data.rivals or {})==0 then line("Complete a human-only expedition to start.")end;for _,r in ipairs(data.rivals or {})do line(r.name.."  •  "..r.wins.." W / "..r.losses.." L / "..r.ties.." T")end
   end
  end
  for _,q in ipairs(s.players) do nameBy[q.id]=q.name;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q) end end
- self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";for _,v in ipairs(Rules.victories)do if self.unlocked[v] then unlockKey..=v..";" end end;local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=lobby
+ self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";local ownedKeys={};for v,owned in pairs(self.unlocked)do if owned then table.insert(ownedKeys,v)end end;table.sort(ownedKeys);unlockKey=table.concat(ownedKeys,";");local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=lobby
  if not lobby and self.page=="look" then self.panel.Visible=false end
  if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit)..":"..tostring(p.accessory)..":"..tostring(p.pod)..":"..tostring(p.victory);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.accessory=table.find(Rules.accessories,p.accessory) or 1;self.pod=table.find(Rules.pods,p.pod) or 1;self.victory=table.find(Rules.victories,p.victory) or 1;self.savedLook={animal=self.animal,suit=self.suit,accessory=self.accessory,pod=self.pod,victory=self.victory};self.refresh()elseif unlockChanged and self.panel.Visible and self.page=="look" then self.refresh()end end
  local ranks=sorted(s);local out=s.soloOutcome;local final=s.phase=="finished"

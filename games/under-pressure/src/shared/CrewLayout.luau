@@ -1,7 +1,7 @@
 -- Seat identity and layout are derived only from public match state.
 local L={}
-L.species={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus"}
-L.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
+L.species={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl"}
+L.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight"}
 function L.kind(id,animal,suit)
  -- FNV-1a with exact 32-bit arithmetic, matching the standalone renderer.
  local h=2166136261
@@ -11,7 +11,7 @@ function L.kind(id,animal,suit)
   local hi=bit32.rshift(h,16)*403+bit32.band(h,65535)*256+math.floor(lo/65536)
   h=bit32.bor(bit32.lshift(bit32.band(hi,65535),16),bit32.band(lo,65535))
  end
- return table.find(L.species,animal) and animal or L.species[(bit32.rshift(h,8)%#L.species)+1],table.find(L.suits,suit) or h%#L.suits+1
+ return table.find(L.species,animal) and animal or L.species[(bit32.rshift(h,8)%12)+1],table.find(L.suits,suit) or h%12+1
 end
 function L.roster(s)
  local r={}

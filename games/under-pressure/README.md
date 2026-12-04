@@ -83,3 +83,6 @@ Reworked color grading, matte cabin architecture and seat upholstery; benches fi
 
 ### Additional sprint completion: cabin themes and practice bots
 All six expedition destinations now recolor the real interior, seating and trim with distinct art motifs (kelp, coral, diner, jelly lanterns, crystals and whale). These are automatic expedition themes, not yet selectable earned submarine skins. Practice bots use distinct risk curves, score-aware behavior and solo preferences; they receive no hidden fragility or other choices. Human scoring, hazard probabilities and timers are unchanged.
+
+### Cross-server crews and cosmetic rewards
+Crew lounge now offers explicit public crew search and expiring private-party codes backed by a server-only MemoryStore directory and reserved Roblox servers. Discovery is best-effort: stale/full/starting rooms and cross-play restrictions may prevent joining. Active dives and unsaved queued results cannot be abandoned through the travel controls. All original looks remain free; eight earned additions (two animal variants, suits, accessories and pods) have real preview geometry and server-side unlock checks. Titles derive from lifetime statistics. See LIVE-QA.md; the cross-server code and real-device behavior still require published-client acceptance.

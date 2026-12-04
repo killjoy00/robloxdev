@@ -36,7 +36,18 @@ function L.new(parent,command,id,portrait,openLocker,react)
   if not self.state or self.state.host~=id or self.state.phase~="lobby"then return end
   task.spawn(function()local ok,accepted=pcall(function()return command:InvokeServer("holdDeparture")end);if not ok or not accepted then self.inviteNote="Departure hold is no longer available.";self.status.Text=self.inviteNote end end)
  end)
- self.scroll=Instance.new("ScrollingFrame");self.scroll.Position=UDim2.fromOffset(0,91);self.scroll.Size=UDim2.new(1,0,1,-91);self.scroll.BackgroundTransparency=1;self.scroll.ScrollBarThickness=4;self.scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;self.scroll.CanvasSize=UDim2.new();self.scroll.Parent=parent
+ local function travel(action,code)
+  if self.travelBusy then return end;self.travelBusy=true;task.spawn(function()
+   local ok,result=pcall(function()return command:InvokeServer(action,code)end)
+   self.inviteNote=ok and type(result)=="table" and result.message or "Crew travel unavailable. Try again.";self.travelBusy=ok and type(result)=="table" and result.ok==true;self.status.Text=self.inviteNote
+   task.delay(26,function()self.travelBusy=false end)
+  end)
+ end
+ self.find=button(parent,"Find crew",UDim2.new(0,2,0,90),UDim2.new(.5,-4,0,28),function()travel("findCrew")end)
+ self.party=button(parent,"Private party",UDim2.new(.5,2,0,90),UDim2.new(.5,-4,0,28),function()travel("createParty")end)
+ self.code=Instance.new("TextBox");self.code.PlaceholderText="12-character crew code";self.code.Text="";self.code.ClearTextOnFocus=false;self.code.TextSize=11;self.code.TextColor3=C(232,246,226);self.code.BackgroundColor3=C(48,96,110);self.code.Size=UDim2.new(.65,-4,0,27);self.code.Position=UDim2.fromOffset(2,121);self.code.Parent=parent;round(self.code,7)
+ self.join=button(parent,"Join",UDim2.new(.65,2,0,121),UDim2.new(.35,-4,0,27),function()travel("joinParty",self.code.Text)end)
+ self.scroll=Instance.new("ScrollingFrame");self.scroll.Position=UDim2.fromOffset(0,153);self.scroll.Size=UDim2.new(1,0,1,-91);self.scroll.BackgroundTransparency=1;self.scroll.ScrollBarThickness=4;self.scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;self.scroll.CanvasSize=UDim2.new();self.scroll.Parent=parent
  self.grid=Instance.new("UIGridLayout");self.grid.CellSize=UDim2.new(.333,-5,0,82);self.grid.CellPadding=UDim2.fromOffset(4,4);self.grid.SortOrder=Enum.SortOrder.LayoutOrder;self.grid.Parent=self.scroll
  return self
 end
@@ -47,12 +58,16 @@ function L.frame(self)
  local held=s.holdUntil and now<s.holdUntil
  self.hold.Visible=s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
  self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Hold departure for friends (90s)"
- self.scroll.Position=UDim2.fromOffset(0,self.hold.Visible and 91 or 60);self.scroll.Size=UDim2.new(1,0,1,-(self.hold.Visible and 91 or 60))
+ local y=self.hold.Visible and 91 or 59
+ self.find.Position=UDim2.new(0,2,0,y);self.party.Position=UDim2.new(.5,2,0,y)
+ self.code.Position=UDim2.fromOffset(2,y+31);self.join.Position=UDim2.new(.65,2,0,y+31)
+ self.scroll.Position=UDim2.fromOffset(0,y+62);self.scroll.Size=UDim2.new(1,0,1,-(y+62))
+ if s.partyCode and self.code.Text=="" and not self.code:IsFocused() then self.code.Text=s.partyCode end
  local text=humans.." human"..(humans==1 and "" or "s")..(bots>0 and " + "..bots.." bots" or "").." • "..(humans+bots).."/"..(s.capacity or 100)
  if held then text=text.." • waiting for friends"
  elseif s.autoStartAt then text=text.." • sails in "..math.max(0,math.ceil(s.autoStartAt-now)).."s"
  elseif humans+bots<3 then text=text.." • need "..(3-humans-bots).." more"end
- self.status.Text=self.inviteNote~="" and self.inviteNote or text
+ self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and ("Private crew • share "..s.partyCode) or text
 end
 function L.update(self,s)
  local was=self.state;self.state=s

@@ -4,9 +4,12 @@ local store=DS:GetDataStore("UnderPressureProfiles_v1")
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Rules=require(shared:WaitForChild("Rules"))
 local Ledger=require(shared:WaitForChild("ProfileLedger"))
+local Cosmetics=require(shared:WaitForChild("CosmeticCatalog"))
 local P={}
 local function unlock(p)
- for id in pairs(Rules.earnedVictories(Ledger.summary(p)))do p.unlocked[id]=true end
+ local stats=Ledger.summary(p)
+ for id in pairs(Rules.earnedVictories(stats))do p.unlocked[id]=true end
+ p.unlocked=Cosmetics.earn(stats,p.unlocked)
  return p
 end
 function P.load(id)

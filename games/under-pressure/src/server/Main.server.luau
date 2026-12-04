@@ -10,16 +10,19 @@ local command=Instance.new("RemoteFunction");command.Name="Command";command.Pare
 local s=Rules.new(100)
 local Profiles=require(script.Parent:WaitForChild("Profiles"))
 local Career=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Career"))
+local Cosmetics=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticCatalog"))
+local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
+local travel
 local HttpService=game:GetService("HttpService")
 local serverSession=HttpService:GenerateGUID(false)
 local profiles={};local sessions={};local identityChanged={};local recorded={};local saveStatus={};local privateVersions={}
 local function privateSnapshot(id)
  local data=profiles[id];local stats=data and Profiles.summary(data) or nil;local career=data and Career.summary(data.records) or nil
  if career and stats then career.online=stats.online;career.practice=stats.practice end
- return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data)}
+ return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {})}
 end
 local function publicSnapshot()
- local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;return snap
+ local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;return snap
 end
 local function pushPrivate(id)
  privateVersions[id]=(privateVersions[id] or 0)+1
@@ -61,6 +64,10 @@ local function publish()
  Interior.refresh(interior,s);reactionDirty=false
  stateEvent:FireAllClients("shared",publicSnapshot())
 end
+travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
+ local id=tostring(p.UserId);local session=sessions[id]
+ return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0
+end,publish)
 local function restoreLook(id)
  local q=s.players[id];local data=profiles[id];local look=data and data.identity
  if not q or not look or (s.phase~="lobby" and s.phase~="finished") then return false end
@@ -72,6 +79,7 @@ local function add(p)
  if not s.players[id] then Rules.add(s,id,p.DisplayName,false);restoreLook(id) else s.players[id].connected=true end
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
+ travel:arrive(p)
  if not sessions[id] then
   sessions[id]={base=Profiles.copy(nil),queue={},loading=true,loadedOK=false};local session=sessions[id]
   task.spawn(function()
@@ -103,7 +111,8 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if action=="state" then if lastStateRequest[id] and t-lastStateRequest[id]<.5 then return nil end;lastStateRequest[id]=t;return {public=publicSnapshot(),private=privateSnapshot(id),ownChoice=s.choices[id]} end
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
- if action=="holdDeparture" then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
+ if action=="findCrew" or action=="createParty" or action=="joinParty" then return travel:request(p,action,a)
+ elseif action=="holdDeparture" then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
  elseif action=="practice" and s.host==id and s.phase=="lobby" then
   Departure.release(s);s.autoStartAt=nil;for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local p=s.players["bot-"..i];p.personality=Rules.bots[i][2];p.animal=Rules.animals[i];p.suit=Rules.suits[i];p.accessory=Rules.accessories[i%#Rules.accessories+1];p.pod=Rules.pods[(i-1)%#Rules.pods+1] end end
   publish();return true
@@ -111,13 +120,14 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
   if Rules.start(s,id,t) then Departure.release(s);publish();return true end
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then reactionDirty=true;return true end
- elseif action=="identity" then if not Profiles.unlocked(profiles[id])[e or "confetti"] then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
+ elseif action=="identity" then local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
   identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory};local stamp=DateTime.now().UnixTimestampMillis
   enqueue(id,nil,look,stamp);publish()
   return true end end
  return false
 end
 game:BindToClose(function()
+ task.spawn(function()travel:close()end)
  local deadline=os.clock()+25
  while os.clock()<deadline do
   local pending=false
