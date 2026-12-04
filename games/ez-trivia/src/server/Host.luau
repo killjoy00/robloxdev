@@ -35,21 +35,21 @@ function H.new(parent)
     local edge=Instance.new("UICorner");edge.CornerRadius=UDim.new(0,9);edge.Parent=text
     return setmetatable({model=m,eyes=eye,mouth=mouth,arms={armL,armR},bases={armL.CFrame,armR.CFrame},label=text,antenna=antenna,mic=mic,micHead=micHead,micOffset=armR.CFrame:ToObjectSpace(mic.CFrame),micHeadOffset=armR.CFrame:ToObjectSpace(micHead.CFrame),tweens={},serial=0},{__index=H})
 end
-function H:act(phase,q,index,distribution,skipped,private)
+function H:act(phase,q,index,distribution,skipped,private,mode,winner,result)
     self.serial+=1
     local serial=self.serial
     for _,t in ipairs(self.tweens) do t:Cancel() end;table.clear(self.tweens)
     local caption="QUIZZY • LET'S PLAY!"
     local raised=false
     if phase=="intro" then
-        caption=(index==10 and "THE TRIPLE-POINT FINALE: " or index==9 and "DOUBLE POINTS: " or index>10 and "SUDDEN DEATH: " or ({"NEW ROUND: ","THINK FAST: ","SHOW YOUR SKILLS: "})[(index-1)%3+1])..string.upper(q.category);raised=true
+        caption=(mode=="team" and index==1 and "TEAM SHOWDOWN: " or index==10 and "THE TRIPLE-POINT FINALE: " or index==9 and "DOUBLE POINTS: " or index>10 and "SUDDEN DEATH: " or ({"NEW ROUND: ","THINK FAST: ","SHOW YOUR SKILLS: "})[(index-1)%3+1])..string.upper(q.category);raised=true
     elseif phase=="question" then caption=index==10 and "MAKE IT COUNT!" or ({"TRUST YOUR INSTINCTS!","FIND YOUR ANSWER!","THE CLOCK IS TICKING!"})[(index-1)%3+1]
     elseif phase=="reveal" then
         local right=distribution and distribution[q.correct] or 0
         local total=0;for _,n in ipairs(distribution or {}) do total+=n end
         caption=right==0 and "TOUGH ONE! RESET AND TRY THE NEXT." or right==total and (skipped or 0)==0 and "EVERYONE GOT IT! BRILLIANT!" or right==1 and "ONE SHARP CONTESTANT!" or ("NICE! "..right.." GOT IT!")
         raised=right>0
-    elseif phase=="results" then caption="A ROUND OF APPLAUSE!";raised=true
+    elseif phase=="results" then caption=mode=="team" and (winner==1 and "RED TEAM TAKES IT!" or winner==2 and "BLUE TEAM TAKES IT!" or result=="draw" and "A TEAM DRAW!" or "WHAT A SHOW!") or "A ROUND OF APPLAUSE!";raised=true
     elseif phase=="lobby" then caption=private and "WELCOME TO YOUR PRIVATE SHOW!" or "VOTE FOR OUR NEXT SHOW!" end
     self.label.Text=caption
     self.mouth.Size=Vector3.new(.76,raised and .32 or .15,.1)
