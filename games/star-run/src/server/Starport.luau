@@ -69,9 +69,11 @@ local function npc(x,z,c,id,name,hint)
         block("Crew sleeve",.55,1.5,.7,x+side*1.34,2.4,z,ivory)
         block("Boot",.72,.48,1.3,x+side*.49,.32,z+.12,dark)
     end
-    local head=part(root,"Helmet",Vector3.new(1.6,1.6,1.6),Vector3.new(x,4.1,z),ivory,nil,false,Enum.PartType.Ball)
-    block("Helmet visor",1.22,.64,.23,x,4.15,z+.71,dark)
-    block("Visor glow",.87,.11,.12,x,4.2,z+.86,c,N)
+    local helmet=Instance.new("Model");helmet.Name="Crew head";helmet.Parent=root
+    local head=part(helmet,"Helmet",Vector3.new(1.6,1.6,1.6),Vector3.new(x,4.1,z),ivory,nil,false,Enum.PartType.Ball);helmet.PrimaryPart=head
+    part(helmet,"Helmet visor",Vector3.new(1.22,.64,.23),Vector3.new(x,4.15,z+.71),dark)
+    part(helmet,"Visor glow",Vector3.new(.87,.11,.12),Vector3.new(x,4.2,z+.86),c,N)
+    helmet:SetAttribute("PortAnimation","crew");helmet:SetAttribute("Phase",x+z)
     if id then label(head,name,hint,c,24,155);prompt(head,id,name,"Meet pilot") end
 end
 local function droid(x,z,c,index)
@@ -105,8 +107,8 @@ function Port.build()
         for z=-52,52,13 do block("Wall rib",2.2,17,1.5,side*80,8.5,z,dark,nil,true) end
     end
     block("Arrival bulkhead",164,13,1.4,0,6.5,59,trim,nil,true)
-    block("Window sill",164,2.2,1.5,0,1.1,-59,trim,nil,true)
-    local glass=block("Panoramic observation window",164,16,.6,0,10,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.72
+    local safety=block("Invisible safety barrier",164,18,1.5,0,9,-59,trim,nil,true);safety.Transparency=1
+    local glass=block("Panoramic observation window",164,9,.6,0,13.5,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.72
     block("Window header",164,1.5,2,0,18.3,-59,dark,nil,true)
     for x=-80,80,20 do
         block("Window mullion",1.1,17,1.7,x,9,-59,trim,nil,true)
@@ -130,7 +132,12 @@ function Port.build()
             block("Berth rail",.38,.23,21,x+side*8.6,.85,z,color,N)
             for a=1,4 do block("Landing marker",2,.13,.48,x+side*6,.84,z-9+a*4,color,N) end
         end
-        local m=Art.ship(root,"player",id,1);m.Name="Berth_"..id;m:ScaleTo(2.35);m:PivotTo(CFrame.new(x,3.6,z)*CFrame.Angles(0,math.pi,0));m:SetAttribute("ShipId",id)
+        local m=Art.ship(root,"player",id,1);m.Name="Berth_"..id;m:ScaleTo(2.35);m:PivotTo(CFrame.new(x,3.6,z));m:SetAttribute("ShipId",id)
+        local gate=Instance.new("Model");gate.Name="Gate_"..id;gate.Parent=root
+        local slab=part(gate,"Launch shutter",Vector3.new(17.8,9,1.1),Vector3.new(x,4.5,-57.5),dark,Enum.Material.Metal,false);gate.PrimaryPart=slab
+        for j=1,5 do part(gate,"Shutter rib",Vector3.new(17.3,.12,.15),Vector3.new(x,j*1.4,-56.89),trim,Enum.Material.Metal,false) end
+        part(gate,"Gate indicator",Vector3.new(15,.22,.2),Vector3.new(x,8.7,-56.85),color,N)
+        for _,dx in ipairs({-9.25,9.25}) do block("Launch gate jamb",.75,10,2,x+dx,5,-57.5,trim,nil,true);block("Gate light",.17,8,.2,x+dx,5,-56.3,color,N) end
         for _,side in ipairs({-1,1}) do block("Landing support",1.1,2.1,1.6,x+side*2.1,1.8,z+1.4,trim) end
         local panel=block("Berth terminal",3.4,2.4,1.25,x,1.2,b.promptZ,dark,nil,true);block("Berth terminal light",3.1,.2,1.1,x,2.5,b.promptZ,color,N)
         label(panel,string.format("%02d  %s",i,string.upper(s.name)),s.role,color,43,172)
@@ -150,7 +157,16 @@ function Port.build()
             console(x,z,c);local p=beacon(s.name,x,4.6,z,c);label(p,s.name,s.hint,c,38,186);prompt(p,s.id,s.name,s.id=="arcade" and "Play" or "Open")
         end
     end
-    for i,id in ipairs(Meta.PilotOrder) do local p=Meta.Pilots[id];npc(43+(i%2)*5,-8+math.floor((i-1)/2)*6,purple,"pilot:"..id,p.name,p.trait) end
+    local crewColors={cyan,mint,amber,Color3.fromRGB(255,126,115),Color3.fromRGB(238,171,91),purple,Color3.fromRGB(255,130,214)}
+    for i,id in ipairs(Meta.PilotOrder) do local p=Meta.Pilots[id];npc(43+(i%2)*5,-8+math.floor((i-1)/2)*6,crewColors[i],"pilot:"..id,p.name,p.trait) end
+    local reactor=part(root,"Engineering reactor",Vector3.new(3.1,3.1,3.1),Vector3.new(-68,4,-5),amber,N,false,Enum.PartType.Ball);reactor:SetAttribute("PortAnimation","hologram")
+    block("Reactor base",5,1,5,-68,.5,-5,dark,nil,true);ring(-68,1.2,-5,2.6,amber,12)
+    for i=1,4 do block("Tool cabinet",2.2,3.4,1.8,-76,1.7,-6+i*3,ivory,nil,true);block("Tool light",.25,1.3,.15,-76,2,-5+i*3,amber,N) end
+    for _,x in ipairs({-23,23}) do
+        block("Lounge bench",11,.55,2.3,x,1.45,13,ivory,nil,true)
+        block("Lounge backrest",11,1.8,.45,x,2.3,14.1,trim,nil,true)
+        for _,dx in ipairs({-4,4}) do block("Bench support",.6,1.3,.7,x+dx,.65,13,dark,nil,true) end
+    end
     for i,id in ipairs(Choices.ArtifactOrder) do
         local x=38+(i-1)*6;local z=25
         block("Artifact pedestal",2.6,1.6,2.6,x,.8,z,dark,nil,true)
@@ -196,7 +212,7 @@ function Port.sync(player,active,recovery)
     if not state then state={active=false,recovery=false};sessions[player]=state end
     if active then
         state.active=true;state.recovery=true
-        if player.Character then player.Character:Destroy() end
+        if player.Character and player.Character.Parent then player.Character:Destroy() end
     else
         if state.active then state.recovery=true elseif recovery then state.recovery=true end
         state.active=false

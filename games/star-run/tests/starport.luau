@@ -17,5 +17,16 @@ for _,id in ipairs({"ship:invalid","pilot:invalid","artifact:invalid","launch","
 assert(L.available({}) and not L.available(nil))
 for _,key in ipairs({"loading","busy","blocked","run","suspended","pendingPurchase"}) do assert(not L.available({[key]=true})) end
 assert(not C.owned({stats={}},"lancer") and C.owned({stats={}},"vanguard"))
+local session={profile={stats={}},selectedShip="vanguard",selectedPilot="rookie"}
+assert(L.launchSelection(session,"launch",nil,C,M)=="vanguard")
+assert(L.launchSelection(session,"launchShip","vanguard",C,M)=="vanguard")
+assert(not L.launchSelection(session,"launchShip","lancer",C,M))
+assert(not L.launchSelection(session,"launchShip",{},C,M))
+session.profile.purchasedShips={lancer=true}
+assert(L.launchSelection(session,"launchShip","lancer",C,M)=="lancer")
+session.suspended={};assert(not L.launchSelection(session,"launch",nil,C,M));session.suspended=nil
+session.pendingPurchase={};assert(not L.launchSelection(session,"launch",nil,C,M));session.pendingPurchase=nil
+session.selectedPilot="daredevil";assert(not L.launchSelection(session,"launch",nil,C,M))
+assert(L.persistent(session));session.simulator=true;assert(not L.persistent(session))
 print("Starport: all seven ship berths, ten stations, pilot/artifact lookups and busy/ownership guards passed")
 return true

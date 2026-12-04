@@ -11,6 +11,7 @@ local FlightStore=require(shared:WaitForChild("FlightStore"))
 local store=DataStoreService:GetDataStore("StarRunProfiles_v1")
 Players.CharacterAutoLoads=false
 local Port=require(script.Parent:WaitForChild("Starport"))
+local Layout=require(shared:WaitForChild("StarportLayout"))
 Port.build()
 local channel=Instance.new("RemoteEvent")
 channel.Name="StarRunChannel"; channel.Parent=RS
@@ -79,7 +80,7 @@ end
 Players.PlayerAdded:Connect(load)
 for _,player in ipairs(Players:GetPlayers()) do load(player) end
 local function checkpoint(player,s,kind,synchronous)
-    if s.simulator or s.busy or s.loading or s.blocked or not s.run or s.settled then return end
+    if not Layout.persistent(s) or s.busy or s.loading or s.blocked or not s.run or s.settled then return end
     local sequence=s.sequence+1
     local encoded,record=pcall(function()
         local data=Checkpoint.pack(s.runId,sequence,s.run,s.tickRemainder)
@@ -144,7 +145,7 @@ local function transact(player,s,operation,id,value,synchronous)
     if synchronous then perform() else task.spawn(perform) end
 end
 local function settle(player,s,synchronous)
-    if s.simulator and s.run and s.run.phase=="ended" then
+    if not Layout.persistent(s) and s.run and s.run.phase=="ended" then
         s.run.cores=0;s.settled=true;s.message="Simulator flight complete. No Cores, statistics or unlocks saved."
         return
     end
@@ -230,9 +231,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
         s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
-    elseif (action=="launch" or action=="launchShip") and not s.run and not s.pendingPurchase and Meta.pilotOwned(s.profile,s.selectedPilot) then
-        local ship=action=="launchShip" and value or s.selectedShip
-        if type(ship)~="string" or not Campaign.owned(s.profile,ship) then return end
+    elseif (action=="launch" or action=="launchShip") then
+        local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
+        if not ship then return end
         s.selectedShip=ship
         local seed=Random.new():NextInteger(1,2147483645)
         local run
@@ -242,6 +243,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
         transact(player,s,"purchase",s.pendingPurchase.id,value)
+    elseif action=="simExit" and s.simulator and s.run then s.run=nil;s.simulator=false;s.settled=false;s.message="Simulator closed. No progress changed."
     elseif action=="pause" and s.run then Run.pause(s.run,value)
     elseif action=="speed" and s.run then Run.setSpeed(s.run,value)
     elseif action=="signal" and s.run then Run.signal(s.run,value)

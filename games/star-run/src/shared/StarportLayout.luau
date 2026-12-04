@@ -3,7 +3,6 @@ local L={}
 L.Spawn={0,4,43}
 L.Recovery={-25,4,42}
 L.Floor={164,120}
-L.Ships={}
 L.Stations={
     {id="engineering",tab="upgrades",name="ENGINEERING",hint="Permanent upgrades",x=-64,z=0,color={255,185,88}},
     {id="mission",tab="mission",name="MISSION CONTROL",hint="Campaign briefing",x=0,z=5,color={85,228,239}},
@@ -27,6 +26,16 @@ function L.resolve(id,ships,pilots,artifacts)
     if kind=="pilot" and pilots[key] then return "pilots",key end
     if kind=="artifact" and artifacts[key] then return "artifacts",key end
     return nil
+end
+-- Selection authorization is called by the server, not inferred from a prompt.
+function L.launchSelection(s,action,value,Campaign,Meta)
+    if not L.available(s) or not Meta.pilotOwned(s.profile,s.selectedPilot) then return nil end
+    local id=action=="launchShip" and value or action=="launch" and s.selectedShip or nil
+    if type(id)~="string" or not Campaign.owned(s.profile,id) then return nil end
+    return id
+end
+function L.persistent(s)
+    return s.simulator~=true
 end
 function L.available(s)
     return s and not s.loading and not s.busy and not s.blocked and not s.run and not s.suspended and not s.pendingPurchase

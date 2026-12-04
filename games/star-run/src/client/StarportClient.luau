@@ -204,6 +204,7 @@ function Client:cleanup()
     local t=self.transition
     if not t then return end
     if t.model then t.model:Destroy() end
+    if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase) end
     if t.source and t.source.Parent then for _,p in ipairs(t.source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     self.transition=nil;self:restoreCamera()
 end
@@ -211,17 +212,19 @@ function Client:depart(name,arg)
     local s=self.state
     if self.transition or not ready(s) or s.pendingPurchase or (s.suspended and name~="resumeFlight") then return false end
     if name=="resumeFlight" and not s.suspended then return false end
-    local id=name=="firstFlight" and "vanguard" or (name=="launchShip" or name=="simulate") and arg or s.selectedShip
+    local requested=(name=="launchShip" or name=="simulate") and arg or s.selectedShip
+    local id=(name=="firstFlight" or ((name=="launch" or name=="launchShip") and not s.profile.firstFlightSeen)) and "vanguard" or requested
     if not Campaign.Ships[id] then return false end
-    if name=="launchShip" and not Campaign.owned(s.profile,id) then return false end
+    if name=="launchShip" and not Campaign.owned(s.profile,requested) then return false end
     self.arcadeEnd=nil;self.panel=false;self.custom=nil
     local t={kind="depart",name=name,arg=arg,start=self.clock,id=id}
-    self.transition=t
+    self.transition=t;self.cinema.BackgroundTransparency=1
     self.cinemaTitle.Text=name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
     self.cinemaCaption.Text="Boarding "..Campaign.Ships[id].name.." · engines online"
     local port=workspace:FindFirstChild("StarportOne");local source=port and port:FindFirstChild("Berth_"..id)
     if source and source:IsA("Model") and workspace.CurrentCamera then
         t.source=source;t.base=source:GetPivot();t.model=source:Clone();t.model.Name="Local departure";t.model.Parent=workspace
+        t.gate=port:FindFirstChild("Gate_"..id);if t.gate then t.gateBase=t.gate:GetPivot() end
         for _,p in ipairs(source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
         workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
     end
@@ -242,7 +245,7 @@ function Client:arrive(previous,s)
     self.panel=false;self.custom=nil
     local dead=previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)
     local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
-    self.transition=t
+    self.transition=t;self.cinema.BackgroundTransparency=.12
     self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or "WELCOME BACK"
     self.cinemaCaption.Text=dead and "Recovery capsule safely docked." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
     if workspace.CurrentCamera then
@@ -281,7 +284,9 @@ function Client:tick(dt)
             if t.model and camera then
                 local base=t.base.Position;local lift=math.clamp((a-.12)/.88,0,1)
                 local pos=base+Vector3.new(0,6*lift,-63*lift*lift)
-                t.model:PivotTo(CFrame.new(pos)*CFrame.Angles(0,math.pi,0))
+                t.model:PivotTo(CFrame.new(pos))
+                if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase*CFrame.new(0,10*math.clamp(a*3,0,1),0)) end
+                for _,p in ipairs(t.model:GetDescendants()) do if p:IsA("BasePart") and p.Name=="EngineTrail" then p.Transparency=.7-.5*lift end end
                 camera.CameraType=Enum.CameraType.Scriptable
                 camera.CFrame=CFrame.lookAt(base+Vector3.new(17-5*a,10+3*a,22-10*a),pos)
             end
@@ -308,6 +313,7 @@ function Client:tick(dt)
         for o,v in pairs(self.animations) do
             if not o.Parent then self.animations[o]=nil
             elseif v.kind=="droid" then o:PivotTo(v.base*CFrame.new(math.sin(self.clock*.7+v.phase)*1.6,math.sin(self.clock*2+v.phase)*.30,math.cos(self.clock*.7+v.phase)*.9)*CFrame.Angles(0,math.sin(self.clock*.7+v.phase)*.4,0))
+            elseif v.kind=="crew" then o:PivotTo(v.base*CFrame.Angles(0,math.sin(self.clock*.6+v.phase)*.18,0))
             elseif v.kind=="fleet" then local p=v.base.Position;o:PivotTo(CFrame.new(-76+((self.clock*3+v.phase*26)%152),p.Y,p.Z)*CFrame.Angles(0,math.pi*.5,0))
             elseif v.kind=="gem" or v.kind=="hologram" then o:PivotTo(v.base*CFrame.new(0,math.sin(self.clock*1.5+v.phase)*.24,0)*CFrame.Angles(0,self.clock*.8,0)) end
         end

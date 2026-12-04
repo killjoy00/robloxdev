@@ -878,7 +878,7 @@ draw=function(s)
             tools[1].Position=UDim2.fromScale(.05,.835);tools[1].Size=UDim2.fromScale(.28,.12)
             tools[2].Position=UDim2.fromScale(.35,.835);tools[2].Size=UDim2.fromScale(.29,.12)
             setTool(1,"SPEED "..tostring(r.speed or 1).."x",not s.busy and function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end or nil)
-            setTool(2,(s.practice or s.simulator) and "NO SAVES" or "SUSPEND & EXIT",not s.practice and not s.simulator and not s.busy and function() action("suspend") end or nil)
+            setTool(2,s.simulator and "EXIT SIMULATOR" or s.practice and "NO SAVES" or "SUSPEND & EXIT",s.simulator and function() action("simExit") end or not s.practice and not s.busy and function() action("suspend") end or nil)
             setPrimary(s.busy and "SAVING..." or "RESUME",not s.busy and function() action("pause",false) end or nil)
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "INCOMING SNIPER" or "FIRST FLIGHT"; title.TextColor3=C.cyan
@@ -1279,10 +1279,10 @@ UIS.InputBegan:Connect(function(input,processed)
     elseif id and latest.run.phase=="combat" and latest.run.cooldowns[id]<=0 then action("cast",id) end
 end)
 RunService.RenderStepped:Connect(function(dt)
+    if starport then starport:tick(dt) end
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
-    if starport then starport:tick(dt) end
     if starport and not root.Visible then return end
     FX.tick(shockwaves,dt)
     UX.tick(ux,dt)
