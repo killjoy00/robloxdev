@@ -124,12 +124,19 @@ local function add(p)
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
  travel:arrive(p)
- if not sessions[id] then
-  sessions[id]={base=Profiles.copy(nil),queue={},loading=true,loadedOK=false};local session=sessions[id]
+ -- A returning crew can re-enter the very same harbor process. Its cached
+ -- pre-expedition profile must be refreshed from storage before showing rewards
+ -- or verifying the saved homecoming receipt. Never discard pending writes.
+ local session=sessions[id]
+ if not session or (harborMode and not session.loading and not session.running and #session.queue==0) then
+  if not session then session={base=Profiles.copy(nil),queue={},loading=true,loadedOK=false};sessions[id]=session end
+  session.loading=true;session.loadedOK=false;identityChanged[id]=nil
   task.spawn(function()
-   local data,ok=Profiles.load(id);session.base=data;session.loadedOK=ok;session.loading=false;refreshProfile(id)
+   local data,ok=Profiles.load(id)
+   if ok then session.base=data end
+   session.loadedOK=ok;session.loading=false;refreshProfile(id)
    if not identityChanged[id] and restoreLook(id) then publish() end
-   if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis));if p.Parent==Players then homecoming(p,id,data)end end
+   if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis));local current=Players:GetPlayerByUserId(p.UserId);if current then homecoming(current,id,data)end end
    flush(id)
   end)
  else pushPrivate(id) end
