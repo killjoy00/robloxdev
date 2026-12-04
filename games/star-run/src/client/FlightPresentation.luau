@@ -7,6 +7,7 @@ local shared=RS:WaitForChild("Shared")
 local Art=require(shared:WaitForChild("ShipArt"))
 local Quality=require(shared:WaitForChild("Quality"))
 local I=require(shared:WaitForChild("PilotIdentity"))
+local Campaign=require(shared:WaitForChild("Campaign"))
 local P={}
 P.__index=P
 local function new(class,parent,props)
@@ -68,7 +69,7 @@ function P:observe(s,old)
     elseif old and r.world~=old.world then
         self:begin("warp",1.5,"HYPERSPACE TRANSIT","Sector "..r.world.." / fleet arrived",self.C.cyan)
     elseif r.boss and (not old or not old.boss or old.world~=r.world) and r.phase=="combat" then
-        self:begin("boss",1.65,"HEAVY CONTACT","Boss entering combat range",self.C.amber)
+        self:begin("boss",1.65,"HEAVY CONTACT",r.mode=="archive" and "Archive guardian entering combat range" or ("Sector "..r.world.." / incoming boss"),self.C.amber)
     elseif r.phase=="ended" and r.win and (not old or old.phase~="ended") then
         local spec=I.BySlot.celebration[identity.celebration or "standard"] or I.BySlot.celebration.standard
         self:begin("victory",2.8,"MISSION COMPLETE",spec.name.." / return to Starport",Color3.fromRGB(table.unpack(spec.color)))

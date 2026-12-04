@@ -87,4 +87,5 @@ require("./expeditions")
 require("./continuation")
 require("./starport")
 require("./career")
+require("./convoy_ii")
 return true

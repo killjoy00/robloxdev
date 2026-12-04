@@ -513,7 +513,7 @@ function Client:tick(dt)
     if not self.gui.Enabled or (self.state and self.state.run) then return end
     if not self.lastScan or self.clock-self.lastScan>1.5 then self.lastScan=self.clock;self:scan() end
     if self.state and self.state.profile.settings.reduced then return end
-    if not self.lastAnim or self.clock-self.lastAnim>=.05 then
+    if not self.lastAnim or self.clock-self.lastAnim>=(self.lowDetail and .12 or .05) then
         self.lastAnim=self.clock
         for o,v in pairs(self.animations) do
             if not o.Parent then self.animations[o]=nil
