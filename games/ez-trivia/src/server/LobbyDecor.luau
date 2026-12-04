@@ -1,4 +1,5 @@
 -- Hand-built game-show concourse: no downloaded meshes or extra asset moderation.
+local Tween=game:GetService("TweenService")
 local Layout=require(game:GetService("ReplicatedStorage").Shared.LobbyLayout)
 local D={}
 local C=Color3.fromRGB
@@ -160,19 +161,36 @@ function D.build(parent)
     end
     -- A sculptural mini Quizzy at the photo wall gives the lobby a recognizable mascot.
     local robotX,robotZ=-12,141.3
+    local eyes,arms={},{}
     disc(m,"Quizzy display plinth",5.4,.4,robotX,.25,robotZ,plum)
     at(m,"Quizzy body",Vector3.new(2.5,2.15,1.55),robotX,1.75,robotZ,C(115,77,169))
     at(m,"Quizzy head",Vector3.new(3,2.15,1.65),robotX,3.92,robotZ,gold)
     at(m,"Quizzy face",Vector3.new(2.5,1.55,.13),robotX,3.97,robotZ-.87,ink)
-    for _,dx in ipairs({-.58,.58}) do neon(m,"Quizzy eye",Vector3.new(.36,.45,.12),CFrame.new(robotX+dx,4.16,robotZ-.96),mint) end
+    for _,dx in ipairs({-.58,.58}) do table.insert(eyes,neon(m,"Quizzy eye",Vector3.new(.36,.45,.12),CFrame.new(robotX+dx,4.16,robotZ-.96),mint)) end
     neon(m,"Quizzy smile",Vector3.new(.80,.12,.12),CFrame.new(robotX,3.62,robotZ-.96),mint)
     for _,s in ipairs({-1,1}) do
-        p(m,"Quizzy arm",Vector3.new(.6,1.95,.65),CFrame.new(robotX+s*1.67,2.1,robotZ)*CFrame.Angles(0,0,s*.42),gold)
+        table.insert(arms,p(m,"Quizzy arm",Vector3.new(.6,1.95,.65),CFrame.new(robotX+s*1.67,2.1,robotZ)*CFrame.Angles(0,0,s*.42),gold))
         at(m,"Quizzy shoe",Vector3.new(.94,.51,1.2),robotX+s*.69,.72,robotZ-.15,ink)
     end
     at(m,"Quizzy antenna",Vector3.new(.14,.65,.14),robotX,5.28,robotZ,cream)
     at(m,"Quizzy antenna bulb",Vector3.new(.5,.5,.5),robotX,5.67,robotZ,mint,Enum.Material.Neon,false,Enum.PartType.Ball)
     for _,s in ipairs(Layout.Stations) do kiosk(m,s) end
+    local mascotAnchor=at(m,"Quizzy greeting",Vector3.new(.2,.2,.2),robotX,6.6,robotZ,navy);mascotAnchor.Transparency=1
+    local bubble=Instance.new("BillboardGui");bubble.Size=UDim2.fromOffset(190,48);bubble.MaxDistance=30;bubble.LightInfluence=0;bubble.Parent=mascotAnchor
+    local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=ink;bg.BorderSizePixel=0;bg.Parent=bubble
+    local greeting=label(bg,"WELCOME, CONTESTANT!",.04,.07,.92,.86,cream,Enum.Font.GothamBlack)
+    local leftArm=arms[1];local baseArm=leftArm.CFrame
+    task.spawn(function()
+        local lines={"WELCOME, CONTESTANT!","TRY THE ARCADE!","FIND FIVE HIDDEN STARS","VOTE FOR THE NEXT SHOW!"};local i=0
+        while m.Parent do
+            i=i%#lines+1;greeting.Text=lines[i]
+            local t=Tween:Create(leftArm,TweenInfo.new(.45,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,3,true),{CFrame=baseArm*CFrame.Angles(0,0,-1.5)});t:Play()
+            for _,eye in ipairs(eyes) do eye.Size=Vector3.new(.36,.06,.12) end
+            task.wait(.14);if not m.Parent then break end
+            for _,eye in ipairs(eyes) do eye.Size=Vector3.new(.36,.45,.12) end
+            task.wait(6)
+        end
+    end)
     -- Side alcoves, warm lighting, and a lounge outside the central walking route.
     for _,side in ipairs({-1,1}) do
         seat(m,side*33,126,side)
@@ -191,6 +209,73 @@ function D.build(parent)
             end
         end
     end
-    return {model=m,title=gateTitle,subtitle=gateSubtitle,bulbs=bulbs}
+    -- Live broadcast wall faces the plaza; scores and questions use only public snapshots.
+    local boardCF=CFrame.lookAt(Vector3.new(36,7.5,118),Vector3.new(0,7.5,118))
+    local live=p(m,"Live show cinema",Vector3.new(22,10,.45),boardCF,ink)
+    neon(m,"Cinema marquee",Vector3.new(22.4,.25,.5),boardCF*CFrame.new(0,5.1,-.03),blue)
+    neon(m,"Cinema lower trim",Vector3.new(22.4,.2,.5),boardCF*CFrame.new(0,-5.1,-.03),gold)
+    local g2=Instance.new("SurfaceGui");g2.Face=Enum.NormalId.Front;g2.CanvasSize=Vector2.new(1000,470);g2.LightInfluence=0;g2.MaxDistance=80;g2.Parent=live
+    local panel=Instance.new("Frame");panel.Size=UDim2.fromScale(1,1);panel.BackgroundColor3=ink;panel.BorderSizePixel=0;panel.Parent=g2
+    local liveTitle=label(panel,"LIVE FROM THE ARENA",.035,.02,.77,.13,gold,Enum.Font.GothamBlack)
+    local liveClock=label(panel,"--",.83,.02,.13,.13,mint,Enum.Font.GothamBlack)
+    local liveBody=label(panel,"WELCOME TO SHOWTIME",.045,.19,.91,.58,cream,Enum.Font.GothamBold)
+    local liveScores=label(panel,"Take a seat or try the arcade!",.04,.80,.92,.17,blue)
+    local liveFlag=Instance.new("Frame");liveFlag.BackgroundColor3=ink;liveFlag.BorderSizePixel=0;liveFlag.Position=UDim2.fromScale(.035,.23);liveFlag.Size=UDim2.fromScale(.25,.48);liveFlag.Visible=false;liveFlag.Parent=panel
+    -- Two arcade cabinets, with individual touch/controller prompts in front.
+    for _,s in ipairs(Layout.Arcades) do
+        local hue=C(table.unpack(s.color));local cf=CFrame.lookAt(Vector3.new(s.x,0,s.z),Vector3.new(0,0,s.z))
+        p(m,"Arcade cabinet",Vector3.new(3.5,4.3,2.1),cf*CFrame.new(0,2.15,.3),plum)
+        p(m,"Cabinet top",Vector3.new(3.8,.65,2.4),cf*CFrame.new(0,4.5,.3),hue)
+        local screen=p(m,s.name,Vector3.new(3.25,1.65,.15),cf*CFrame.new(0,3.55,-.84),ink)
+        sign(screen,s.name,s.id=="flags" and "3 FLAGS • 4 CHOICES" or "5 QUESTIONS • 9 SEC",hue,400,220)
+        p(m,"Arcade controls",Vector3.new(3.7,.25,1.45),cf*CFrame.new(0,2.5,-1.0),cream)
+        for i,col in ipairs({blue,pink,mint,gold}) do neon(m,"Arcade key",Vector3.new(.42,.16,.42),cf*CFrame.new((i-2.5)*.61,2.71,-1.2),col) end
+        neon(m,"Cabinet lower light",Vector3.new(3.2,.2,.14),cf*CFrame.new(0,.55,-.84),hue)
+    end
+    -- Physical collection display, with decorative pet and outfit silhouettes.
+    for i,col in ipairs({mint,gold,pink}) do
+        local x=18+(i-2)*3.3;local z=139.5
+        disc(m,"Collection display plinth",2.8,.5,x,.32,z,plum)
+        local item=at(m,"Prize companion display",Vector3.new(1.6,1.6,1.3),x,1.65,z,col,Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
+        for _,dx in ipairs({-.28,.28}) do neon(m,"Display pet eye",Vector3.new(.18,.26,.12),CFrame.new(x+dx,1.77,z-.68),ink) end
+        local float=Tween:Create(item,TweenInfo.new(1.6+i*.15,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Color=col:Lerp(cream,.25)});float:Play()
+        local caption=at(m,"Collection display label",Vector3.new(2.6,.72,.12),x,.70,z-1.3,ink)
+        sign(caption,({"Pocket Quizzy","Star Sprite","Style Pack"})[i],({"EARN • EQUIP","EARN • EQUIP","COSMETICS ONLY"})[i],col,300,120)
+    end
+    -- Two hidden chambers beyond the concourse. Entry and exits use server prompts,
+    -- while invisible perimeter walls prevent walking off the platform.
+    for key,room in pairs(Layout.Secrets) do
+        local x,z=room.center.x,room.center.z
+        local hue=key=="vault" and gold or mint
+        at(m,key.." foundation",Vector3.new(24,1.5,24),x,-.8,z,plum,nil,true)
+        at(m,key.." floor",Vector3.new(22,.35,22),x,-.1,z,navy,nil,true)
+        for _,side in ipairs({-1,1}) do
+            at(m,key.." side wall",Vector3.new(.7,8,22),x+side*11,3.9,z,plum,nil,true)
+            at(m,key.." end wall",Vector3.new(22,8,.7),x,3.9,z+side*11,plum,nil,true)
+            neon(m,key.." side light",Vector3.new(.2,.2,21),CFrame.new(x+side*10.5,5.8,z),hue)
+        end
+        local signboard=at(m,key.." room title",Vector3.new(17,3,.25),x,5.5,z+10.5,ink)
+        sign(signboard,key=="vault" and "THE STAR VAULT" or "QUIZZY'S BACKSTAGE",key=="vault" and "YOU FOUND THE SECRET COLLECTION" or "THE CREW'S SECRET HIDEOUT",hue,720,180)
+        disc(m,key.." discovery platform",7.5,.2,x,.18,z+8,plum)
+        trophy(m,CFrame.new(x,.7,z+8),hue)
+        for _,dx in ipairs({-7,7}) do
+            local light=at(m,"Secret room globe",Vector3.new(1,1,1),x+dx,4.7,z,hue,Enum.Material.Neon,false,Enum.PartType.Ball)
+            local l=Instance.new("PointLight");l.Color=hue;l.Brightness=1.5;l.Range=19;l.Parent=light
+            at(m,"Backstage prop crate",Vector3.new(3,2,3),x+dx,1,z+5,plum)
+        end
+        local exit=at(m,"Exit sign",Vector3.new(8,2,.3),x,4.5,z-10.55,ink)
+        -- Face the room rather than the exterior wall.
+        exit.CFrame=CFrame.lookAt(exit.Position,exit.Position+Vector3.new(0,0,1));sign(exit,"BACK TO STUDIO","RETURN",hue,450,150)
+        local door=at(m,"Mystery door",Vector3.new(3.0,5,.45),room.door.x,2.5,room.door.z+.8,plum)
+        neon(m,"Mystery door edge",Vector3.new(.12,4.6,.13),CFrame.new(room.door.x+1.35,2.5,room.door.z+.53),hue)
+        at(m,"Mystery handle",Vector3.new(.22,.22,.22),room.door.x-.9,2.2,room.door.z+.48,gold)
+        sign(door,key=="vault" and "★ ★ ★ ★ ★" or "CREW ONLY","",hue,300,220)
+    end
+    -- High invisible boundaries over the low ornamental lobby rails.
+    for _,side in ipairs({-1,1}) do
+        local a=at(m,"Lobby safety side",Vector3.new(.6,12,60),side*39,8.5,118,navy,nil,true);a.Transparency=1
+        local b=at(m,"Lobby safety end",Vector3.new(78,12,.6),0,8.5,118+side*30,navy,nil,true);b.Transparency=1
+    end
+    return {model=m,title=gateTitle,subtitle=gateSubtitle,bulbs=bulbs,liveTitle=liveTitle,liveBody=liveBody,liveClock=liveClock,liveScores=liveScores,liveFlag=liveFlag,greeting=greeting}
 end
 return D

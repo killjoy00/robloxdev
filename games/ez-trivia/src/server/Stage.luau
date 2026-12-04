@@ -295,6 +295,14 @@ function Stage:showLobby(data)
     local q=data.question
     local content=data.phase=="question" and q and (q.prompt.."\nA  "..q.answers[1].."     B  "..q.answers[2].."\nC  "..q.answers[3].."     D  "..q.answers[4]) or data.phase=="reveal" and q and ("ANSWER: "..q.answers[q.correct]) or data.phase=="results" and "SHOW COMPLETE" or data.phase=="lobby" and "VOTE FOR THE NEXT SHOW" or "WELCOME TO SHOWTIME"
     self.lobby.liveBody.Text=content
+    local visual=q and q.visual
+    local flag=self.lobby.liveFlag
+    FlagView.draw(flag,visual)
+    if visual then
+        local scale=math.min(250/visual.w,225/visual.h);local w,h=visual.w*scale/1000,visual.h*scale/470
+        flag.Size=UDim2.fromScale(w,h);flag.Position=UDim2.fromScale(.035+(.25-w)/2,.23+(.48-h)/2)
+        self.lobby.liveBody.Position=UDim2.fromScale(.31,.19);self.lobby.liveBody.Size=UDim2.fromScale(.65,.58)
+    else self.lobby.liveBody.Position=UDim2.fromScale(.045,.19);self.lobby.liveBody.Size=UDim2.fromScale(.91,.58) end
     local lines={}
     for _,row in ipairs(data.standings or {}) do if row.active and #lines<3 then table.insert(lines,row.name.."  •  "..(data.mode=="survival" and ((row.lives or 0).." lives") or (row.points.." pts"))) end end
     self.lobby.liveScores.Text=#lines>0 and table.concat(lines,"  /  ") or "Take a seat or try the arcade!"

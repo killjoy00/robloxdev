@@ -118,7 +118,8 @@ function M.mount(gui)
             end
         elseif selected=="prizes" then
             local count=Prizes.starCount(x.stars or {})
-            row("HIDDEN STARS",count.." / 5 discovered around the arena",count/5,count==5)
+            row("HIDDEN STARS",count.." / 5 discovered around the studio",count/5,count==5)
+            local secrets=x.secrets or {};row("SECRET ROOMS",(secrets.backstage and "1" or "0").." backstage  /  "..(secrets.vault and "1" or "0").." vault",((secrets.backstage and 1 or 0)+(secrets.vault and 1 or 0))/2,secrets.backstage and secrets.vault)
             for _,prize in ipairs(Prizes.Items) do
                 local earned=x.unlocks and x.unlocks[prize.id]==true
                 row((earned and "UNLOCKED / " or "LOCKED / ")..prize.name,prize.description,nil,earned)
