@@ -14,7 +14,7 @@ end
 local function declined(s,id) return s.fusionDeclined and s.fusionDeclined[id] end
 function D.swapTargets(s,id,Catalog)
     local result={}
-    if not s.parityProgression or s.world<2 or s.artifactId=="drone_armada" or #s.slots~=4 or not Catalog.ById[id] or Catalog.Fusions[id] or s.abilityRanks[id] or (s.consumed and s.consumed[id]) or (s.consumedRanks[id] or 0)>0 then return result end
+    if not s.parityProgression or (s.world<2 and s.mode~="endless") or s.artifactId=="drone_armada" or #s.slots~=4 or not Catalog.ById[id] or Catalog.Fusions[id] or s.abilityRanks[id] or (s.consumed and s.consumed[id]) or (s.consumedRanks[id] or 0)>0 then return result end
     local partners={}
     for _,fid in ipairs(Catalog.FusionOrder) do
         local f=Catalog.Fusions[fid]
@@ -52,7 +52,7 @@ local function progress(s,spec,tier,rankAfter)
     return (a>=thresholds[1] and 1 or 0)+(b>=thresholds[2] and 1 or 0)+(c>=thresholds[3] and 1 or 0)
 end
 function D.relevance(s,id,Build,Catalog,Passives,Engines)
-    if not s.parityProgression or s.world<2 then return 0,nil end
+    if not s.parityProgression or (s.world<2 and s.mode~="endless") then return 0,nil end
     local score,hint=0,nil
     local nextRank=D.nextRank(s,id,Build,Catalog,Passives)
     local function consider(n,label)
@@ -104,7 +104,7 @@ function D.relevance(s,id,Build,Catalog,Passives,Engines)
     return score,hint
 end
 function D.curate(s,hand,pool,Build,Catalog,Passives,Engines,random)
-    if not s.parityProgression or s.world<2 or s.level%3==0 or #hand<2 then return nil end
+    if not s.parityProgression or (s.world<2 and s.mode~="endless") or s.level%3==0 or #hand<2 then return nil end
     local best,ties=0,{}
     for _,id in ipairs(pool) do
         if not table.find(hand,id) then

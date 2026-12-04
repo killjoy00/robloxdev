@@ -49,7 +49,7 @@ local charter=fixture(); install(charter,"salvage_charter"); charter.phase="inte
 local glass=Run.new(23,{},"vanguard","rookie",nil,"glass_fleet")
 eq(glass.maxHull,54); eq(glass.maxShield,65)
 local gf=fixture("glass_fleet"); eq(pulse(gf),base*1.5)
-assert(not C.owned({stats={maxWorld=3}},"custodian_core") and C.owned({stats={maxWorld=4}},"custodian_core"))
+assert(not C.owned({stats={maxWorld=3}},"custodian_core") and not C.owned({stats={maxWorld=4},legacyCustodian=false},"custodian_core") and C.owned({stats={archiveCleared=1}},"custodian_core") and C.owned({legacyCustodian=true},"custodian_core"))
 local cust=fixture("custodian_core"); cust.shield=1; assert(Run.cast(cust,"aegis")); eq(cust.shield,1+cust.maxShield*.08)
 local armada=fixture("drone_armada")
 assert(next(armada.weaponRanks)==nil and Run.snapshot(armada).escortCount==3)

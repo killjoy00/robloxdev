@@ -22,7 +22,7 @@ C.ArtifactOrder={"standard","glass_fleet","arsenal_roulette","drone_armada","cus
 function C.owned(profile,id)
     if not C.Artifacts[id] then return false end
     -- Archive does not exist in Roblox yet. Full campaign clear is the interim gate.
-    return id~="custodian_core" or (profile.stats and (profile.stats.maxWorld or 0)>=4)
+    return id~="custodian_core" or profile.legacyCustodian==true or (profile.stats and (profile.stats.archiveCleared or 0)>=1)
 end
 function C.prototypeOffers(s)
     local pool={}

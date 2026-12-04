@@ -35,9 +35,10 @@ Campaign.Enemies={
     ember_hunter={138,15,2.9,4.1,"chaff","heat",2},splitter={165,12,3.6,3.0,"chaff",nil,3},splitling={40,6,3,4.1,"chaff",nil,1},
     phase_stalker={210,18,3.3,3.8,"chaff","gravity",3},void_lancer={270,26,5.8,1.9,"ordnance","gravity",4},
     gravity_sentinel={290,22,4.7,1.5,"chaff","gravity",4},echo_carrier={330,23,5.8,1.3,"ordnance","disrupt",4},
+    archive_relay={360,16,5.8,1.3,"ordnance",nil,0},archive_shard={205,12,4,3,"chaff",nil,0},archive_courier={240,10,5.4,1.5,"chaff",nil,0},
 }
 function Campaign.isBoss(kind)
-    return kind=="boss" or kind=="boss2" or kind=="boss3" or kind=="boss4"
+    return kind=="boss" or kind=="boss2" or kind=="boss3" or kind=="boss4" or kind=="boss_warden"
 end
 function Campaign.isHeavy(kind)
     return kind=="ordnance" or kind=="mine" or kind=="slag"

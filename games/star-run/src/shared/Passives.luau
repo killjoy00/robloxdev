@@ -30,7 +30,7 @@ function P.rank(s,id)
     return (s.ranks or s.systemRanks or {})[id] or 0
 end
 function P.available(s,spec)
-    return not (spec.newOnly and not s.parityProgression) and (not spec.minWorld or s.world>=spec.minWorld)
+    return not (spec.newOnly and not s.parityProgression) and (not spec.minWorld or s.world>=spec.minWorld or s.mode=="endless")
 end
 function P.cap(s,spec)
     return s.parityProgression and P.Specs[spec.id] and 10 or (spec.max or 5)

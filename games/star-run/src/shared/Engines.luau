@@ -1,6 +1,7 @@
 -- Three-tier recipes from original StarRun/data/content.json.
 -- All state belongs to the current run; no persistent data or extra cast slot.
 local E={}
+local function buildWorld(s) return s.mode=="endless" and 4 or s.world end
 E.Order={"execution_network","missile_siege","storm_circuit","prism_hunter","fortress_reactor","salvage_carrier","hijacker"}
 E.Specs={
     execution_network={name="Execution Network",primary="pulse",secondary="targeting",third="finisher",description="Repeated Pulse hits unleash a precision volley."},
@@ -22,7 +23,7 @@ function E.rank(s,id)
     return math.max(s.ranks and s.ranks[id] or (s.systemRanks and s.systemRanks[id] or 0),s.weaponRanks[id] or 0,s.abilityRanks[id] or 0,s.consumedRanks[id] or 0)
 end
 function E.tier(s,id)
-    if s.world<2 or s.artifactId=="drone_armada" then return 0 end
+    if buildWorld(s)<2 or s.artifactId=="drone_armada" then return 0 end
     local spec=E.Specs[id]
     if not spec then return 0 end
     local a,b=E.rank(s,spec.primary),E.rank(s,spec.secondary)
@@ -52,7 +53,7 @@ function E.refresh(s)
     end
 end
 function E.hint(s,id)
-    if s.world<2 then return nil end
+    if buildWorld(s)<2 then return nil end
     for _,engine in ipairs(E.Order) do
         local spec=E.Specs[engine]
         if id==spec.primary or id==spec.secondary or id==spec.third or (spec.thirdAny and table.find(spec.thirdAny,id)) then
@@ -151,7 +152,7 @@ function E.tryCapture(s,manual,ops)
         if E.Roles[e.kind] and not e.rival and not e.rivalEscort and not e.pressure and not e.noReward and not e.pack and not e.captured and e.hp>0 and (e.entryUntil or 0)<=s.t and frac<=threshold and e.z>=-24 and e.z<11 and (frac<weakest or (frac==weakest and e.id<chosen.id)) then chosen,weakest=e,frac end
     end
     if not chosen then return false end
-    local hp=50+18*s.world+(cap==3 and 20 or 0)
+    local hp=50+18*buildWorld(s)+(cap==3 and 20 or 0)
     table.insert(t.allies,{id=chosen.id,kind=chosen.kind,role=E.Roles[chosen.kind],x=chosen.x,z=chosen.z,hp=hp,maxHp=hp,fire=.6})
     chosen.captured=true; chosen.hp=0
     t.captureReady=s.t+(cap==3 and 7 or 10); E.proc(s,"hijacker")
@@ -191,7 +192,7 @@ function E.update(s,dt,ops)
         a.fire=math.max(0,a.fire-dt)
         local target=ops.nearest(s,a.x,a.z)
         if a.fire<=0 and target then
-            local power=10*ops.power(s,"pulse")*(1+.30*(s.world-2))
+            local power=10*ops.power(s,"pulse")*(1+.30*(buildWorld(s)-2))
             a.fire=cap==3 and 1.30 or 1.65
             if a.role=="gunship" then
                 for n=-1,1 do ops.friendly(s,"captured",a.x+n*.45,a.z,target,power*.4) end
@@ -217,14 +218,14 @@ function E.update(s,dt,ops)
         local target=ops.nearest(s,0,12)
         if t.fortressCharge>=threshold and target then
             t.fortressCharge=0; E.proc(s,"fortress_reactor")
-            ops.strike(s,0,11,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(s.world-1))*(s.prototypes.bastion_lattice and 1.18 or 1),"fortress")
+            ops.strike(s,0,11,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(buildWorld(s)-1))*(s.prototypes.bastion_lattice and 1.18 or 1),"fortress")
         end
     else t.fortressCharge=0 end
     tier=E.tier(s,"salvage_carrier")
     local target=ops.nearest(s,0,12)
     if tier>=2 and t.salvageCharge>=6 and s.t>=t.salvageReady and target and #s.friendly<=94 then
         t.salvageCharge-=6; t.salvageReady=s.t+1.08; E.proc(s,"salvage_carrier")
-        for i=1,(tier==3 and 2 or 1) do ops.friendly(s,"salvage_sortie",i==1 and -3 or 3,10,target,12*ops.power(s,"pulse")*(1+.25*(s.world-1))) end
+        for i=1,(tier==3 and 2 or 1) do ops.friendly(s,"salvage_sortie",i==1 and -3 or 3,10,target,12*ops.power(s,"pulse")*(1+.25*(buildWorld(s)-1))) end
         ops.heal(s,(tier==3 and 4 or 2.5)+(s.pilotId=="engineer" and .5 or 0))
     end
 end

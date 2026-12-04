@@ -50,7 +50,7 @@ function A.events(state,r,now)
         cue("start","result",.62,1)
         return out
     end
-    if r.world~=old.world then
+    if r.world~=old.world or r.mode~=old.mode or r.endlessDepth~=old.endlessDepth then
         state.ready={}
         cue("card","result",.62,1.1)
     end
@@ -60,9 +60,9 @@ function A.events(state,r,now)
             cue("bossexplosion","result",.78,.77)
         elseif r.phase=="ended" then
             if priorPhase=="ejection" then cue("card","result",.68,1.08) else cue(r.win and "victory" or "defeat","result",.8,1) end
-        elseif r.phase=="intermission" or r.phase=="rivalVictory" then
+        elseif r.phase=="intermission" or r.phase=="rivalVictory" or r.phase=="campaignChoice" or r.phase=="endlessChoice" then
             cue("bossexplosion","result",.75,1); cue("card","result",.54,1.08)
-        elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" then
+        elseif r.phase=="draft" or r.phase=="evolution" or r.phase=="merchant" or r.phase=="fusionSwap" or r.phase=="fusionChoice" or r.phase=="signal" or r.phase=="archiveIntro" then
             cue("card","ui",.55,r.phase=="merchant" and .73 or 1.10)
         elseif r.phase=="rivalIntro" then
             cue("warning","alert",.86,.72)

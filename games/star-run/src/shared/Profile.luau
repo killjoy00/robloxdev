@@ -5,16 +5,22 @@ local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Rival=Run.Rival
 local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000,rivalsDefeated=1000000}
-local limits={maxWorld=4,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
+local limits={maxWorld=4,maxEndless=100000,archiveCleared=1,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
 local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
 end
 function Profile.clean(v)
-    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false}
+    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false,legacyCustodian=false}
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)
     if type(v)~="table" then return p end
+    if type(v.flightOwner)=="string" and #v.flightOwner>0 and #v.flightOwner<100 then
+        p.flightOwner=v.flightOwner
+        if bounded(v.flightClaimedAt,9999999999999) then p.flightClaimedAt=v.flightClaimedAt end
+    end
+    -- Preserve an unreadable future-version checkpoint rather than deleting it.
+    if v.flight~=nil then p.flight=v.flight end
     if type(v.cores)=="number" and v.cores==v.cores then p.cores=math.clamp(math.floor(v.cores),0,10000000) end
     p.hangar=Meta.cleanRanks(v.hangar)
     if type(v.stats)=="table" then
@@ -24,6 +30,8 @@ function Profile.clean(v)
     -- Existing campaign players are exempt; never retroactively grant tutorial money.
     local veteran=p.stats.finishedRuns>0
     p.firstFlightSeen=v.firstFlightSeen==true or veteran
+    -- Grandfather the prior Roblox unlock substitution, without granting it to future campaign clears.
+    p.legacyCustodian=v.legacyCustodian==true or (v.legacyCustodian==nil and type(v.stats)=="table" and (tonumber(v.stats.maxWorld) or 0)>=4)
     p.firstFlightRewarded=v.firstFlightRewarded==true or (v.firstFlightRewarded==nil and veteran)
     if p.firstFlightRewarded and type(v.firstFlightReceipt)=="string" and #v.firstFlightReceipt>0 and #v.firstFlightReceipt<100 then p.firstFlightReceipt=v.firstFlightReceipt end
     if type(v.purchasedPilots)=="table" and v.purchasedPilots.daredevil==true then p.purchasedPilots.daredevil=true end
@@ -55,7 +63,7 @@ function Profile.apply(old,operation,id,value)
         if type(value)=="table" then
             cores=value.cores
             for stat,max in pairs(limits) do
-                local v=stat=="maxBeamsCancelled" and (value.beamsCancelled or 0) or value[stat]
+                local v=stat=="maxBeamsCancelled" and (value.beamsCancelled or 0) or (stat=="maxEndless" and (value.endlessCleared or 0) or (stat=="archiveCleared" and (value.archiveWon==true and 1 or 0) or value[stat]))
                 if not bounded(v,max) then return nil end
                 p.stats[stat]=math.max(p.stats[stat],v)
             end

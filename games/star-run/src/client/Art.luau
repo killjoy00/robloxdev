@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Campaign=require(RS:WaitForChild("Shared"):WaitForChild("Campaign"))
 local Art={}
 local Expeditions=require(RS:WaitForChild("Shared"):WaitForChild("Expeditions"))
+local Continuation=require(RS:WaitForChild("Shared"):WaitForChild("Continuation"))
 local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
 local function make(parent,class,size,tint,cf,material,transparency)
     local p=Instance.new(class or "Part")
@@ -29,6 +30,7 @@ local enemyWorld={
     ion_frigate=2,corroder=2,disruptor=2,arc_spire=2,storm_weaver=2,boss2=2,
     forge_turret=3,slag_bomber=3,ember_hunter=3,splitter=3,splitling=3,boss3=3,
     phase_stalker=4,void_lancer=4,gravity_sentinel=4,echo_carrier=4,boss4=4,
+    archive_relay=5,archive_shard=5,archive_courier=5,boss_warden=5,
 }
 local heavy={gunship=true,carrier=true,shieldguard=true,station=true,arc_spire=true,forge_turret=true,slag_bomber=true,gravity_sentinel=true,echo_carrier=true}
 local fast={scout=true,drone=true,interceptor=true,rusher=true,storm_weaver=true,ember_hunter=true,phase_stalker=true,splitling=true}
@@ -60,6 +62,7 @@ local enemyForms={
     void_lancer={width=.88,length=2.04,wing=.83,style="lance"},
     gravity_sentinel={width=1.68,length=1.12,wing=1.50,style="shield"},
     echo_carrier={width=1.79,length=1.71,wing=1.61,style="carrier"},
+    archive_relay={width=1.70,length=1.45,wing=1.50,style="shield"},archive_shard={width=.68,length=1.85,wing=1.54,style="lance"},archive_courier={width=1.16,length=1.62,wing=1.18,style="swept"},
 }
 function Art.ship(parent,kind,shipId,worldIndex)
     local m=Instance.new("Model")
@@ -69,7 +72,7 @@ function Art.ship(parent,kind,shipId,worldIndex)
     local boss=Campaign.isBoss(kind)
     local spec=Campaign.Ships[shipId or "vanguard"] or Campaign.Ships.vanguard
     local stage=enemyWorld[kind] or worldIndex or 1
-    local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color(Campaign.Worlds[stage].color))
+    local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color((stage==5 and Continuation.Archive or Campaign.Worlds[stage]).color))
     local armor=friendly and Color3.fromRGB(103,130,169) or Color3.fromRGB(73,62,89):Lerp(accent,.14)
     local trim=friendly and white or Color3.fromRGB(177,154,175)
     local form=player and shapes[spec.id] or enemyForms[kind] or {width=heavy[kind] and 1.34 or .95,length=fast[kind] and 1.25 or 1,wing=fast[kind] and 1.42 or .95,pods=heavy[kind] and 4 or 2,style=heavy[kind] and "heavy" or "swept"}
@@ -94,6 +97,20 @@ function Art.ship(parent,kind,shipId,worldIndex)
         light(Vector3.new(.85,.15,1.1),0,.75,0)
         for _,side in ipairs({-1,1}) do
             piece(Vector3.new(.55,.34,1.85),trim,side*.98,0,0,side*.15)
+        end
+        return m
+    end
+    if kind=="boss_warden" then
+        m.PrimaryPart=piece(Vector3.new(2.4,.86,2.8),armor,0,0,0)
+        piece(Vector3.new(1.6,.52,2.0),black,0,.58,0)
+        local core=light(Vector3.new(.9,.24,1.6),0,.91,0,Color3.fromRGB(144,255,224));core.Name="ReactorCore"
+        for i=1,12 do local angle=i*math.pi/6
+            piece(Vector3.new(.72,.46,1.85),trim,math.cos(angle)*2.05,.15,math.sin(angle)*2.05,-angle,metal,"WedgePart")
+            light(Vector3.new(.15,.15,1.28),math.cos(angle)*2.05,.48,math.sin(angle)*2.05,accent)
+        end
+        for _,side in ipairs({-1,1}) do
+            local barrel=piece(Vector3.new(.52,.32,2.6),trim,side*1.35,.76,-1.6,0,metal);barrel.Name="BossBarrel";barrel:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(barrel.CFrame));barrel:SetAttribute("Side",side)
+            local charge=light(Vector3.new(.5,.28,.76),side*1.35,.88,-2.7,accent);charge.Name="BossCharge";charge:SetAttribute("Mount",m.PrimaryPart.CFrame:ToObjectSpace(charge.CFrame));charge:SetAttribute("Side",side)
         end
         return m
     end
@@ -234,6 +251,7 @@ Art.Palettes={
     {bg={10,11,42},ambient={128,128,211},light={196,212,255},star={159,178,255},debris={65,67,124},planet={58,47,125}},
     {bg={33,12,13},ambient={183,111,72},light={255,204,142},star={255,178,102},debris={111,67,52},planet={116,51,25}},
     {bg={12,6,29},ambient={121,84,180},light={224,171,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
+    {bg={15,18,22},ambient={151,142,122},light={242,212,155},star={224,208,171},debris={83,85,76},planet={42,65,65}},
 }
 function Art.applyPalette(viewport,index,destination)
     local p=Art.Palettes[index]
@@ -244,7 +262,7 @@ end
 function Art.scene(parent,index,destination)
     local folder=Instance.new("Folder"); folder.Name="World environment"; folder.Parent=parent
     local p=Art.Palettes[index]
-    local accent=color(Campaign.Worlds[index].color)
+    local accent=color((index==5 and Continuation.Archive or Campaign.Worlds[index]).color)
     local items={}
     local function prop(size,tint,x,y,z,angle,mat,alpha,class)
         return make(folder,class,size,tint,CFrame.new(x,y,z)*CFrame.Angles(0,angle or 0,0),mat,alpha)
@@ -312,6 +330,17 @@ function Art.scene(parent,index,destination)
             local glow=prop(Vector3.new(.22,.18,3.8),accent,x,-5.5,z,i*.41,neon,.33)
             table.insert(items,{part=glow,x=x,y=-5.5,z=z,angle=i*.41,spin=.14,speed=2.8,pulse=true})
         end
+    end
+    if index==5 then
+        -- Sepulchral relay station: alternating gold ribs and mint transmission lines.
+        for i=1,10 do
+            local z=-42+i*8
+            for _,side in ipairs({-1,1}) do
+                prop(Vector3.new(5.5,1.5,3.2),color(p.debris),side*22,-12,z,side*.22,metal,.13)
+                prop(Vector3.new(.18,.22,3.5),Color3.fromRGB(144,255,224),side*20,-10.9,z,side*.22,neon,.35)
+            end
+        end
+        for i=1,16 do local angle=i*math.pi/8;prop(Vector3.new(.38,.16,4.8),accent,math.cos(angle)*18,-14,-20+math.sin(angle)*18,-angle,neon,.45) end
     end
     local route=Expeditions.Specs[destination]
     if route then

@@ -326,6 +326,7 @@ local function showResults(r,page,profile,settled)
         resultRow("Mine damage intercepted",fmt(stats.projectileDamage),nil,C.green)
         resultRow("Flight time",string.format("%d:%02d",math.floor(r.t/60),math.floor(r.t%60)),nil,C.cyan)
         if #r.routeHistory>0 then for i,id in ipairs(r.routeHistory) do resultRow("World "..(i+1),Run.Expeditions.Specs[id].name,nil,C.cyan) end end
+        if r.mode=="endless" then resultRow("Bonus sectors",tostring(r.endlessCleared),nil,C.green) elseif r.mode=="archive" then resultRow("Archive",r.archiveWon and "CLEARED" or "NOT CLEARED",nil,C.amber);resultRow("Protected campaign payout",tostring(r.campaignPayout),nil,C.green) end
         local worst=Results.rows(stats.taken)[1]
         if worst and not r.win then
             resultNote("BIGGEST DAMAGE SOURCE: "..(Results.TakenNames[worst.id] or worst.id),fmt(worst.value/math.max(stats.totalTaken,.001)*100).."% of damage taken. "..(Results.Tips[worst.id] or Results.Tips.unknown),C.red)
@@ -546,23 +547,24 @@ end
 draw=function(s)
     latest=s
     local r=s.run
-    UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
+    UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
-    ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight
+    ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
     ux.pause.Text=r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
-    if r and oldRun and r.world~=oldRun.world then UX.beginWarp(ux,Run.Expeditions.Specs[r.destination] and Run.Expeditions.Specs[r.destination].name or Campaign.Worlds[r.world].name) end
-    local stage=Campaign.Worlds[r and r.world or 1]
+    local stage=r and Run.stage(r) or Campaign.Worlds[1]
+    if r and oldRun and (r.world~=oldRun.world or r.mode~=oldRun.mode or r.endlessDepth~=oldRun.endlessDepth) then UX.beginWarp(ux,Run.Expeditions.Specs[r.destination] and Run.Expeditions.Specs[r.destination].name or stage.name) end
     local preview=Campaign.ShipOrder[fleetIndex]
     if not r and hangarTab~="fleet" then preview=s.selectedShip or "vanguard" end
     local shipId=r and r.shipId or preview
-    environment(r and r.world or 1,r and r.destination)
+    environment(r and (r.mode=="archive" and 5 or r.world) or 1,r and r.destination)
     if displayedShip~=shipId then
         own:Destroy(); displayedShip=shipId; own=ship("player")
     end
-    local previewing=not r and hangarTab=="fleet"
+    local previewing=not r and not s.suspended and not s.blocked and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
-    fleetTab.Visible=not r; pilotTab.Visible=not r; upgradeTab.Visible=not r; rivalTab.Visible=not r; artifactTab.Visible=not r
+    local hangarVisible=not r and not s.suspended and not s.blocked
+    fleetTab.Visible=hangarVisible;pilotTab.Visible=hangarVisible;upgradeTab.Visible=hangarVisible;rivalTab.Visible=hangarVisible;artifactTab.Visible=hangarVisible
     artifactTab.TextColor3=hangarTab=="artifacts" and C.green or C.muted
     rivalTab.TextColor3=hangarTab=="rivals" and C.red or C.muted
     portrait.Visible=false
@@ -587,16 +589,16 @@ draw=function(s)
     core.Text=string.format("CORES %d",s.profile.cores)
     UX.tabs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab},hangarTab,C)
     overlay.BackgroundColor3=C.panel:Lerp(C.bg,.62)
-    header.Text=r and r.firstFlight and "FIRST FLIGHT / DEBRIS BELT" or r and (stage.name.." / "..string.format("%02d",r.world)) or "STAR / RUN"
+    header.Text=r and r.firstFlight and "FIRST FLIGHT / DEBRIS BELT" or r and (stage.name..(r.mode=="campaign" and (" / "..string.format("%02d",r.world)) or "")) or "STAR / RUN"
     header.TextColor3=r and Color3.fromRGB(stage.color[1],stage.color[2],stage.color[3]) or C.cyan
     detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
-    for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" end
+    for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil
     buildText.Visible=r~=nil
     linkText.Visible=r~=nil
-    overlay.Visible=not r or (r.phase~="combat" and r.phase~="ejection")
+    overlay.Visible=s.blocked or s.unsavedStart or not r or (r.phase~="combat" and r.phase~="ejection")
     warning.Text=""
     cue.Text=""
     bossTrack.Visible=false
@@ -623,7 +625,7 @@ draw=function(s)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
         shieldLabel.Text=string.format("SHIELD  %d / %d",math.ceil(r.shield),r.maxShield)
-        xp.Text=string.format("XP %d / %d%s",r.xp,r.need,r.boss and ("   /   "..string.upper(stage.bossName)) or ("   /   WORLD "..r.world.."/4"))
+        xp.Text=r.mode=="archive" and "ARCHIVE / NO XP OR CORES" or string.format("XP %d / %d%s",r.xp,r.need,r.boss and ("   /   "..string.upper(stage.bossName)) or (r.mode=="endless" and ("   /   ENDLESS "..r.endlessDepth) or ("   /   WORLD "..r.world.."/4")))
         if r.firstFlight then xp.Text="FIRST FLIGHT   •   TRAINING "..math.min(7,r.guideStage or 0).."/7" end
         local weapons,synergyNames,linkNames={},{},{}
         for _,id in ipairs(Build.WeaponOrder) do
@@ -682,16 +684,25 @@ draw=function(s)
         beam.Transparency=r.beam>0 and .80 or (beamFade>0 and .28 or 1)
         if r.phase=="combat" then
             warning.Text=r.beam>0 and string.format("BEAM CHARGING  %.1fs",r.beam) or (r.boss and string.upper(stage.bossName) or "")
-            if r.beam>0 then cue.Text=r.firstFlight and r.guideBeat=="harvester" and "MAIN GUN OVERLOAD / PREPARE TO EJECT" or "BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION"
+            if r.mode=="archive" and r.boss then
+                warning.Text=r.beam>0 and string.format("LOCK / CAST ANY ABILITY  %.1fs",r.beam) or (r.archiveExposed and "CORE EXPOSED / ATTACK" or "CORE SEALED")
+                cue.Text="PHASE "..r.bossPhase.." / "..(r.beam>0 and Run.Continuation.Attacks[r.bossPhase] or (r.archiveExposed and "ATTACK WINDOW" or ("NEXT LOCK "..string.format("%.1fs",r.archiveNext))))
+                cue.TextColor3=r.archiveExposed and C.green or C.amber
+            elseif r.beam>0 then cue.Text=r.firstFlight and r.guideBeat=="harvester" and "MAIN GUN OVERLOAD / PREPARE TO EJECT" or "BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION"
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and (string.upper(route.name).." / "..route.tag) or (stage.subtitle.." / "..stage.description)
-            elseif r.world==1 and r.worldT<24 then cue.Text="Auto-fire is active. Draft abilities and weapons."
+            elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then cue.Text="Auto-fire is active. Draft abilities and weapons."
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
             elseif r.boss and r.bossCue and r.bossCue~="" then
                 cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
             elseif r.boss and r.world>1 then
                 for _,e in ipairs(r.enemies) do if e.kind=="module" then cue.Text="Destroy boss components to weaken its defenses."; break end end
             end
+        end
+        if r.mode=="campaign" and r.world>=2 and r.signalStatus~="" then
+            if r.signalStatus=="cast" then linkText.Text=(r.signalWindow and "CAST NOW" or "WAIT FOR RECEIVER").." / "..math.ceil(r.signalRemaining).."s / "..r.signalCount.."/2";linkText.TextColor3=r.signalWindow and C.green or C.amber
+            elseif r.signalStatus=="courier" then linkText.Text="INTERCEPT MARKED COURIER / "..math.ceil(r.signalRemaining).."s";linkText.TextColor3=C.amber
+            elseif r.signalStatus=="received" then linkText.Text="COORDINATES RECOVERED / "..r.signalCount.."/2";linkText.TextColor3=C.green end
         end
         if r.phase=="ejection" then
             warning.Text="PILOT EJECTING";warning.TextColor3=C.amber;cue.Text="Recovery capsule launched. Signal acquired."
@@ -749,6 +760,9 @@ draw=function(s)
                     local ring=part(m,Vector3.new(.12,.12,1.05),v.phaseObjective and C.amber or C.red,CFrame.new(math.cos(a)*1.6,.25,math.sin(a)*1.6)*CFrame.Angles(0,-a,0),Enum.Material.Neon)
                     ring.Name="ObjectiveRing"
                 end
+            end
+            if v.courier then
+                for i=1,8 do local a=i*math.pi/4;local ring=part(m,Vector3.new(.13,.12,1.15),C.amber,CFrame.new(math.cos(a)*1.8,.30,math.sin(a)*1.8)*CFrame.Angles(0,-a,0),Enum.Material.Neon);ring.Name="SignalMarker" end
             end
             if v.pressure then
                 m:ScaleTo(.86)
@@ -818,9 +832,35 @@ draw=function(s)
             end
         end
         if r.phase=="combat" and cue.Text=="" and visualTime<pressureCueUntil then cue.Text=pressureCue; cue.TextColor3=C.amber end
-        if r.phase=="paused" then
+        if s.blocked or s.unsavedStart then
+            title.Text=s.blocked and "SAVE SESSION CLOSED" or "PREPARING CHECKPOINT";title.TextColor3=C.amber
+            desc.Size=UDim2.fromScale(.90,.32);desc.Text=s.message or "Saving flight..."
+            for i=1,4 do setChoice(i,nil,nil) end
+            setPrimary(s.blocked and "REJOIN TO RESUME" or (s.busy and "SAVING..." or "RETRY CHECKPOINT"),not s.blocked and not s.busy and function() action("retryCheckpoint") end or nil)
+        elseif r.phase=="campaignChoice" or r.phase=="endlessChoice" then
+            local endless=r.phase=="endlessChoice"
+            title.Text=endless and "ESCALATION SECTOR SECURED" or "CAMPAIGN VICTORY";title.TextColor3=C.green
+            desc.Size=UDim2.fromScale(.90,.17)
+            desc.Text=endless and (r.endlessCleared.." bonus sectors cleared / "..r.cores.." Cores bankable. Continue with your existing build.") or ("Void Regent defeated. "..r.campaignPayout.." Cores secured. Choose how the flight ends. Hidden coordinates: "..r.signalCount.."/2.")
+            setChoice(1,"PLAY ENDLESS / KEEP BUILD\nEscalating enemy fleets and boss rewards.",function() action("continueCampaign","endless") end)
+            setChoice(2,not endless and (r.signalCount>=2 and "ENTER THE SILENT ARCHIVE\nNo extra XP or Cores. The Custodian awaits." or "SILENT ARCHIVE LOCKED / "..r.signalCount.."/2 coordinates") or nil,not endless and r.signalCount>=2 and function() action("continueCampaign","archive") end or nil)
+            setChoice(3,nil,nil);setChoice(4,nil,nil)
+            setPrimary("BANK "..r.cores.." CORES / FINISH",function() action("continueCampaign","finish") end)
+        elseif r.phase=="signal" then
+            title.Text=r.signalName;title.TextColor3=C.amber
+            desc.Text="Unknown coordinates / "..r.signalCount.."/2. Collect two transmissions before the Citadel falls to reveal a hidden sector."
+            setChoice(1,"TUNE RECEIVER\nCast any ready ability when CAST NOW appears (52s).",function() action("signal","cast") end)
+            setChoice(2,"INTERCEPT COURIER\nDestroy the marked ship within 24 seconds.",function() action("signal","courier") end)
+            setChoice(3,nil,nil);setChoice(4,nil,nil)
+            setPrimary("IGNORE SIGNAL",function() action("signal","ignore") end)
+        elseif r.phase=="archiveIntro" then
+            title.Text="THE SILENT ARCHIVE";title.TextColor3=C.amber
+            desc.Size=UDim2.fromScale(.90,.43);desc.Text="The station beyond the Citadel. Your "..r.campaignPayout.." campaign Cores are protected. No XP or Cores are earned here. Break relay patrols, then interrupt each Custodian lock with any ready ability to expose its sealed core. Three phases. Victory unlocks the Custodian Core artifact."
+            for i=1,4 do setChoice(i,nil,nil) end
+            setPrimary("ENTER THE ARCHIVE",function() action("continueCampaign","enter") end)
+        elseif r.phase=="paused" then
             title.Text="FLIGHT PAUSED / BUILD";title.TextColor3=C.cyan
-            desc.Text=string.format("World %d / Level %d  •  %s\nCombat is stopped. Inspect your build or set speed.",r.world,r.level,Campaign.Ships[r.shipId].name)
+            desc.Text=string.format("%s / Level %d  •  %s\n%s",stage.name,r.level,Campaign.Ships[r.shipId].name,s.busy and "Saving flight..." or (s.message and s.message:find("failed",1,true) and s.message or "Combat stopped. Inspect, change speed or suspend."))
             resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false)
             for i=1,4 do setChoice(i,nil,nil) end
             for i,v in ipairs({{"build","BUILD"},{"dealt","DEALT"},{"taken","TAKEN"}}) do
@@ -828,10 +868,12 @@ draw=function(s)
                 setChoice(i,label,function() resultPage=key;draw(latest) end)
                 choices[i].TextColor3=(resultPage==key or (resultPage=="overview" and key=="build")) and C.cyan or C.muted
             end
-            primary.Position=UDim2.fromScale(.43,.835);primary.Size=UDim2.fromScale(.52,.12)
-            tools[1].Position=UDim2.fromScale(.05,.835);tools[1].Size=UDim2.fromScale(.35,.12)
-            setTool(1,"SPEED "..tostring(r.speed or 1).."x",function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end)
-            setPrimary("RESUME FLIGHT",function() action("pause",false) end)
+            primary.Position=UDim2.fromScale(.66,.835);primary.Size=UDim2.fromScale(.29,.12)
+            tools[1].Position=UDim2.fromScale(.05,.835);tools[1].Size=UDim2.fromScale(.28,.12)
+            tools[2].Position=UDim2.fromScale(.35,.835);tools[2].Size=UDim2.fromScale(.29,.12)
+            setTool(1,"SPEED "..tostring(r.speed or 1).."x",not s.busy and function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end or nil)
+            setTool(2,s.practice and "NO SAVES" or "SUSPEND & EXIT",not s.practice and not s.busy and function() action("suspend") end or nil)
+            setPrimary(s.busy and "SAVING..." or "RESUME",not s.busy and function() action("pause",false) end or nil)
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "INCOMING SNIPER" or "FIRST FLIGHT"; title.TextColor3=C.cyan
             desc.Size=UDim2.fromScale(.90,.23)
@@ -1021,10 +1063,10 @@ draw=function(s)
             for _,b in ipairs(choices) do b.TextColor3=C.white; b:FindFirstChildOfClass("UIStroke").Color=C.line end
             setPrimary("JUMP TO "..nextStage.name,function() action("advance") end)
         elseif r.phase=="ended" then
-            title.Text=r.firstFlight and "PILOT RECOVERED" or (r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE")
+            title.Text=r.firstFlight and "PILOT RECOVERED" or (r.mode=="archive" and (r.archiveWon and "ARCHIVE CONQUERED" or "ARCHIVE RETREAT") or (r.mode=="endless" and "ENDLESS COMPLETE" or (r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE")))
             title.TextColor3=r.win and C.green or C.cyan
             desc.Size=UDim2.fromScale(.90,.13)
-            desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.stageClears.."/4 worlds")).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
+            desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.mode=="endless" and (r.endlessCleared.." bonus sectors") or (r.stageClears.."/4 worlds"))).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
             resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled)
             local tabs={{"overview","SUMMARY"},{"dealt","DEALT"},{"taken","TAKEN"},{"build","BUILD"}}
@@ -1043,7 +1085,14 @@ draw=function(s)
         FX.clear(shockwaves)
         for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
         clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); clearObjects(capturedShips); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
-        if hangarTab=="fleet" then
+        if s.blocked or s.suspended then
+            title.Text=s.blocked and "SAVE SESSION CLOSED" or "SUSPENDED FLIGHT";title.TextColor3=s.blocked and C.amber or C.cyan
+            desc.Size=UDim2.fromScale(.90,.42)
+            local f=s.suspended
+            desc.Text=s.blocked and s.message or (f.stage.." / "..Campaign.Ships[f.shipId].name.."\nLevel "..f.level.." / "..string.format("%d:%02d",math.floor(f.t/60),math.floor(f.t%60)).." flight time\nYour build, RNG, route and combat state are preserved.\n"..(s.message or ""))
+            for i=1,4 do setChoice(i,nil,nil) end
+            setPrimary(s.blocked and "REJOIN TO RECOVER" or "RESUME SAVED FLIGHT",not s.blocked and not s.busy and function() action("resumeFlight") end or nil)
+        elseif hangarTab=="fleet" then
             local spec=Campaign.Ships[preview]
             local owned=Campaign.owned(s.profile,preview)
             local chosen=s.selectedShip==preview
@@ -1078,7 +1127,7 @@ draw=function(s)
             title.Text=spec.name; title.TextColor3=C.green
             pilotTrait.Text="RUN MODIFIER"; pilotTrait.Visible=true
             desc.Position=UDim2.fromScale(.05,.31); desc.Size=UDim2.fromScale(.9,.18)
-            desc.Text=spec.description.."\n"..(owned and "AVAILABLE" or "Clear all four worlds to unlock (Archive coming later).")
+            desc.Text=spec.description.."\n"..(owned and "AVAILABLE" or "Defeat the Last Custodian in the Silent Archive to unlock.")
             choices[1].Position=UDim2.fromScale(.05,.50); choices[1].Size=UDim2.fromScale(.43,.11)
             choices[2].Position=UDim2.fromScale(.52,.50); choices[2].Size=UDim2.fromScale(.43,.11)
             choices[3].Position=UDim2.fromScale(.05,.65); choices[3].Size=UDim2.fromScale(.90,.12)
@@ -1189,6 +1238,7 @@ setPrimary("CONNECTING...",nil)
 remote.OnClientEvent:Connect(function(s)
     if latest and not latest.loading and not s.loading then
         local unlocked=Progression.unlocks(latest.profile,s.profile,Campaign,Meta)
+        if not Choices.owned(latest.profile,"custodian_core") and Choices.owned(s.profile,"custodian_core") then table.insert(unlocked,{kind="ARTIFACT",name="Custodian Core",id="custodian_core"}) end
         UX.queueUnlocks(ux,unlocked)
         if #unlocked>0 then Audio.play(audio,{key="victory",group="result",gain=.45,pitch=1.15,priority=6}) end
     end
@@ -1343,7 +1393,7 @@ RunService.RenderStepped:Connect(function(dt)
     end
     if combat and bossIntro>0 then
         bossIntro=math.max(0,bossIntro-dt)
-        if r.beam<=0 then warning.Text="WARNING / "..string.upper(Campaign.Worlds[r.world].bossName); warning.TextColor3=C.amber end
+        if r.beam<=0 and r.mode~="archive" then warning.Text="WARNING / "..string.upper(Run.stage(r).bossName); warning.TextColor3=C.amber end
     else warning.TextColor3=C.red end
     if hitFade>0 then
         hitFade=math.max(0,hitFade-dt)
