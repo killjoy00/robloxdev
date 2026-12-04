@@ -1,2 +1,2 @@
--- Filled only after the cosmetic pass is created and read back from Roblox.
-return {id=0,name="Showtime Style Pack"}
+-- Verified off-sale pass from provisioning run 47259206228.
+return {id=2110738456,name="Showtime Style Pack"}
