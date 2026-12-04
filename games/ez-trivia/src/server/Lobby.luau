@@ -4,11 +4,12 @@ local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local R=require(RS.Shared.Rules)
 local Prizes=require(RS.Shared.Prizes)
+local Layout=require(RS.Shared.LobbyLayout)
 local Analytics=require(script.Parent.SessionAnalytics)
 local L={}
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaLobby";remote.Parent=RS
 local sessions,rate={},{}
-local catalog,canPlay,award,known
+local catalog,canPlay,award,known,canQueue,setQueue,openStation
 local C=Color3.fromRGB
 local function send(p,data) if p.Parent==Players then remote:FireClient(p,data) end end
 local function now() return workspace:GetServerTimeNow() end
@@ -64,14 +65,15 @@ local function start(p)
     local s={token=Http:GenerateGUID(false),questions=qs,index=0,correct=0}
     sessions[p]=s;question(p,s)
 end
-local function station(parent,name,pos,color,size,caption,trigger)
+local function station(parent,name,pos,color,size,caption,trigger,admit,quiet)
     local anchor=Instance.new("Part");anchor.Name=name;anchor.Anchored=true;anchor.CanCollide=false;anchor.CanTouch=false;anchor.CanQuery=false
     anchor.Size=size;anchor.Position=pos;anchor.Material=Enum.Material.Neon;anchor.Color=color;anchor.CastShadow=false;anchor.Parent=parent
+    if quiet then anchor.Transparency=1 end
     local prompt=Instance.new("ProximityPrompt");prompt.ActionText=caption;prompt.ObjectText=name;prompt.HoldDuration=.2;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false;prompt.Parent=anchor
-    local billboard=Instance.new("BillboardGui");billboard.Size=UDim2.fromOffset(110,32);billboard.StudsOffset=Vector3.new(0,size.Y*.5+.5,0);billboard.MaxDistance=22;billboard.LightInfluence=0;billboard.Parent=anchor
+    local billboard=Instance.new("BillboardGui");billboard.Size=UDim2.fromOffset(110,32);billboard.StudsOffset=Vector3.new(0,size.Y*.5+.5,0);billboard.MaxDistance=quiet and 0 or 10;billboard.LightInfluence=0;billboard.Parent=anchor
     local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundTransparency=.2;label.BackgroundColor3=C(20,32,56);label.TextColor3=C(242,247,255);label.TextScaled=true;label.Font=Enum.Font.GothamBold;label.Text=name;label.Parent=billboard
     prompt.Triggered:Connect(function(p)
-        if not prompt.Enabled or not admitted(p) then return end
+        if not prompt.Enabled or not (admit or admitted)(p) then return end
         local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
         local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
         if not root or not hum or hum.Health<=0 or (root.Position-anchor.Position).Magnitude>9 then return end
@@ -79,21 +81,39 @@ local function station(parent,name,pos,color,size,caption,trigger)
     end)
     return anchor
 end
-function L.init(stage,groups,admit,reward,isKnown)
-    catalog=groups;canPlay=admit;award=reward;known=isKnown
-    local folder=Instance.new("Folder");folder.Name="Lobby Activities";folder.Parent=stage.model
-    station(folder,"Warm-up quiz",Vector3.new(-32,1.4,0),C(101,231,197),Vector3.new(2.2,2.6,1.2),"Practice",start)
-    station(folder,"Prize collection",Vector3.new(32,1.4,0),C(255,201,95),Vector3.new(2.2,2.6,1.2),"View prizes",function(p) send(p,{phase="prizes"}) end)
-    local locations={studio=Vector3.new(-30,1.4,-34),spotlight=Vector3.new(33,1.4,-30),podium=Vector3.new(13,1.4,34),seats=Vector3.new(-33,1.4,27),host=Vector3.new(5,1.4,-34)}
+function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stationAllowed)
+    catalog=groups;canPlay=admit;award=reward;known=isKnown;canQueue=queueAllowed;setQueue=queueChanged;openStation=stationAllowed
+    local folder=Instance.new("Folder");folder.Name="Lobby Activities";folder.Parent=stage.lobby.model
+    for _,s in ipairs(Layout.Stations) do
+        local side=s.x>0 and 1 or -1
+        station(folder,s.name,Vector3.new(s.x-side*3.1,2.4,s.z),C(table.unpack(s.color)),Vector3.new(1,1,1),"Open",function(p)
+            if s.id=="practice" then start(p)
+            elseif s.id=="prizes" then send(p,{phase="prizes"})
+            else send(p,{phase="station",station=s.id}) end
+        end,function(p) return openStation(p,s.id) end,true)
+    end
+    station(folder,"Show entrance",Vector3.new(0,2.1,Layout.Gate.z+4),C(101,231,197),Vector3.new(1,1,1),"Join next show",function(p)
+        setQueue(p,true)
+    end,canQueue,true)
+    local opt=station(folder,"Explore the studio",Vector3.new(12.5,1.3,124),C(174,132,255),Vector3.new(1.3,1.5,1.3),"Stay in lobby",function(p)
+        setQueue(p,false)
+    end,canQueue,false)
+    opt.Shape=Enum.PartType.Ball
     for _,id in ipairs(Prizes.Stars) do
-        local star=station(folder,"Hidden star",locations[id],C(255,224,110),Vector3.new(.7,.7,.7),"Discover",function(p)
+        local loc=assert(Layout.Stars[id])
+        local star=station(folder,"Hidden star",Vector3.new(loc.x,1.4,loc.z),C(255,224,110),Vector3.new(.65,.65,.65),"Discover",function(p)
             if known(p,id) then send(p,{phase="notice",message="You already found this star."});return end
             award(p,"star",id)
         end)
         star.Shape=Enum.PartType.Ball;star:SetAttribute("TriviaStarId",id)
+        local spark=Instance.new("Sparkles");spark.SparkleColor=C(255,225,120);spark.Parent=star
     end
     remote.OnServerEvent:Connect(function(p,kind,a,b,c)
         if kind=="close" then if sessions[p] then close(p) end;return end
+        if kind=="queue" then
+            if type(a)=="boolean" and canQueue(p) then setQueue(p,a) end
+            return
+        end
         if not admitted(p) then return end
         if kind=="answer" then L.answer(p,a,b,c,false);return end
         if kind~="open" then return end
@@ -101,12 +121,9 @@ function L.init(stage,groups,admit,reward,isKnown)
     end)
     Players.PlayerRemoving:Connect(function(p) sessions[p]=nil;rate[p]=nil end)
 end
-function L.phase(lobby)
-    -- Physical interactions do not occupy answer lanes; prompts are disabled during
-    -- active arena play (spectators can still use their private warm-up button).
-    local stage=workspace:FindFirstChild("TriviaShowdown")
-    local f=stage and stage:FindFirstChild("Lobby Activities")
-    if f then for _,x in ipairs(f:GetDescendants()) do if x:IsA("ProximityPrompt") then x.Enabled=lobby end end end
+function L.phase(_)
+    -- The concourse remains available to waiting spectators while the arena is live.
+    -- Every prompt still verifies proximity, player state and the requested activity.
 end
 function L.notice(p,message) send(p,{phase="notice",message=message}) end
 return L

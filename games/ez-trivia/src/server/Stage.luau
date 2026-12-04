@@ -5,6 +5,8 @@ local Tween=game:GetService("TweenService")
 local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
 local FlagView=require(game:GetService("ReplicatedStorage").Shared.FlagView)
 local Themes=require(script.Parent.Themes)
+local LobbyDecor=require(script.Parent.LobbyDecor)
+local LobbyLayout=require(game:GetService("ReplicatedStorage").Shared.LobbyLayout)
 local C=Color3.fromRGB
 local dark=C(15,22,41)
 local navy=C(24,36,63)
@@ -152,8 +154,10 @@ function Stage.new()
         local b=Instance.new("BillboardGui");b.Adornee=m;b.Size=UDim2.fromScale(6,1.5);b.MaxDistance=65;b.LightInfluence=0;b.Parent=m
         self.podiums[i]=text(b,"Winner",UDim2.fromScale(0,0),UDim2.fromScale(1,1),"",gold)
     end
+    self.lobby=LobbyDecor.build(a)
     local spawn=Instance.new("SpawnLocation")
-    spawn.Name="Show entrance";spawn.Size=Vector3.new(6,.3,6);spawn.Position=Vector3.new(0,.18,0)
+    spawn.Name="Studio arrival";spawn.Size=Vector3.new(8,.3,6);spawn.Position=Vector3.new(LobbyLayout.Spawn.x,.18,LobbyLayout.Spawn.z)
+    spawn.CFrame=CFrame.lookAt(spawn.Position,spawn.Position+Vector3.new(0,0,-1));spawn.CanCollide=false
     spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=1;spawn.Parent=a
     return setmetatable(self,{__index=Stage})
 end
@@ -163,6 +167,7 @@ function Stage:stopPulse()
 end
 function Stage:theme(key) Themes.apply(self,key) end
 function Stage:phase(phase,q,index)
+    self.lobbyPhase=phase
     self:stopPulse()
     if self.celebration and phase~="results" then
         for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
@@ -284,6 +289,13 @@ function Stage:ceremony(won,teamWinner,podiumStyle)
     end
 end
 function Stage:clock(left)
+    if self.lobby then
+        local phase=self.lobbyPhase
+        if phase=="lobby" then self.lobby.subtitle.Text=left>0 and ("NEXT SHOW IN "..math.ceil(left).." SECONDS") or "CONTESTANTS TO THE STAGE"
+        elseif phase=="waiting" then self.lobby.subtitle.Text="THE STUDIO IS OPEN"
+        elseif phase=="results" then self.lobby.subtitle.Text="SHOW COMPLETE • NEXT MATCH SOON"
+        else self.lobby.subtitle.Text="LIVE SHOW • EXPLORE OR JOIN NEXT" end
+    end
     self.timer.Text=left>0 and string.format("%02d",math.ceil(left)) or ""
     self.timer.TextColor3=left<=3 and C(255,115,120) or ice
 end

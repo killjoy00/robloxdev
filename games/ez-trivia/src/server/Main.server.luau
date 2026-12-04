@@ -19,6 +19,7 @@ local Prizes=require(RS.Shared.Prizes)
 local SessionRules=require(RS.Shared.SessionRules)
 local Analytics=require(script.Parent.SessionAnalytics)
 local Lobby=require(script.Parent.Lobby)
+local LobbyLayout=require(RS.Shared.LobbyLayout)
 local Rooms=require(script.Parent.Rooms)
 local RoomRules=require(RS.Shared.RoomRules)
 local FlagPixels=require(script.Parent.FlagPixels)
@@ -142,6 +143,7 @@ local function publish(phase,deadline,index,q,reveal,winners)
     snapshot.Value=Http:JSONEncode(data)
 end
 local function moveToCenter(p,index)
+    p:SetAttribute("TriviaInLobby",false)
     local char=p.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
     if root then
@@ -149,6 +151,15 @@ local function moveToCenter(p,index)
         char:PivotTo(CFrame.lookAt(Vector3.new(x,4,z),Vector3.new(x,4,z-1)))
         root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
     end
+end
+local function moveToLobby(p,index)
+    p:SetAttribute("TriviaInLobby",true)
+    local char=p.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    if not root or LobbyLayout.contains(root.Position.X,root.Position.Z) and root.Position.Y>-2 then return end
+    local x,z=LobbyLayout.spawn(index or 1)
+    char:PivotTo(CFrame.lookAt(Vector3.new(x,3.5,z),Vector3.new(x,3.5,z-1)))
+    root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
 end
 local function activeChoice(p)
     local char=p.Character
@@ -220,10 +231,19 @@ end
 local function setupPlayer(p)
     if not Rooms.member(p) then return end
     local analyticsId=not Rooms.private() and Analytics.join(p) or nil
-    p:SetAttribute("TriviaTeam",0)
+    p:SetAttribute("TriviaTeam",0);p:SetAttribute("TriviaAutoJoin",true);p:SetAttribute("TriviaInLobby",true)
     Contestants.bind(p)
-    p.CharacterAdded:Connect(noBodyBlock)
-    if p.Character then noBodyBlock(p.Character) end
+    local function onCharacter(char)
+        noBodyBlock(char)
+        task.spawn(function()
+            local root=char:WaitForChild("HumanoidRootPart",8)
+            if not root or p.Character~=char or p.Parent~=Players then return end
+            if participants[p.UserId]==p and competing[p.UserId] and (currentPhase=="intro" or currentPhase=="question") then moveToCenter(p,1)
+            else moveToLobby(p,1) end
+        end)
+    end
+    p.CharacterAdded:Connect(onCharacter)
+    if p.Character then onCharacter(p.Character) end
     p:SetAttribute("TriviaSave","Loading…")
     p:GetAttributeChangedSignal("TriviaPremium"):Connect(function()
         local saved=savedCosmetics[p]
@@ -265,6 +285,14 @@ local function allowedRate(p,key,seconds)
     if now-(rate[p][key] or -1e9)<seconds then return false end
     rate[p][key]=now;return true
 end
+local function canQueue(p)
+    return not closing and p.Parent==Players and not Rooms.private() and not Rooms.departing(p) and LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p)
+end
+local function setQueue(p,value)
+    if not canQueue(p) or not allowedRate(p,"queue",.4) then return end
+    p:SetAttribute("TriviaAutoJoin",value)
+    Lobby.notice(p,value and "You are queued for the next show." or "Explore the studio. Join a show whenever you like.")
+end
 local function lobbyAdmission(p)
     return not closing and not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p)
 end
@@ -295,7 +323,11 @@ local function prizeAward(p,kind,id,correct,attempts)
         profileBusy[p]=nil;pending-=1
     end)
 end
-Lobby.init(stage,catalog,lobbyAdmission,prizeAward,function(p,id) return profileStars[p] and profileStars[p][id]==true end)
+Lobby.init(stage,catalog,lobbyAdmission,prizeAward,function(p,id) return profileStars[p] and profileStars[p][id]==true end,canQueue,setQueue,function(p,id)
+    if closing or p.Parent~=Players or Rooms.departing(p) or Rooms.holding(p) or Daily.busy(p) or not LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p) then return false end
+    if id=="daily" or id=="practice" or id=="prizes" then return lobbyAdmission(p) end
+    return id=="career" or id=="club" or id=="friends"
+end)
 action.OnServerEvent:Connect(function(p,kind,a,b)
     if closing or type(kind)~="string" then return end
     if kind=="vote" then
@@ -317,7 +349,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
         local value=kind=="equip" and a or b
         local spec=type(field)=="string" and Career.CosmeticFields[field]
         local status=p:GetAttribute("TriviaSave")
-        if not lobbyPhase() or not spec or type(value)~="string" then return end
+        if not LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p) or not spec or type(value)~="string" then return end
         if status~="Ready" and status~="Saved" then return end
         if not Career.allowed(spec.list,value,p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p]) or profileBusy[p] or not allowedRate(p,kind,1) then return end
         profileBusy[p]=true;pending+=1
@@ -438,7 +470,7 @@ while not closing do
     if room then event=Season.Events[room.settings.event] end
     voteOptions=Season.voteOptions(matchNumber);votes={}
     stage:theme(event.theme)
-    for _,p in ipairs(Players:GetPlayers()) do p:SetAttribute("TriviaTeam",0);Contestants.update(p,"idle") end
+    for i,p in ipairs(Players:GetPlayers()) do p:SetAttribute("TriviaTeam",0);Contestants.update(p,"idle");moveToLobby(p,i) end
     local deadline=currentTime()+R.Intermission
     publish("lobby",deadline);waitUntil(deadline)
     if #Players:GetPlayers()==0 or closing then continue end
@@ -446,9 +478,9 @@ while not closing do
     event=room and Season.Events[room.settings.event] or Season.Events[selection];stage:theme(event.theme)
     local ids={}
     for _,p in ipairs(Players:GetPlayers()) do
-        if Rooms.member(p) and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+        if Rooms.member(p) and LobbyLayout.eligible(p:GetAttribute("TriviaAutoJoin"),Rooms.departing(p),Rooms.holding(p),Daily.busy(p),Lobby.busy(p)) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
     end
-    if #ids==0 then continue end
+    if #ids==0 then matchNumber-=1;continue end
     table.sort(ids)
     solo=#ids==1
     mode=Team.mode(matchNumber,#ids,Rooms.private())

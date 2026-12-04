@@ -1,5 +1,4 @@
 -- Hand-built game-show concourse: no downloaded meshes or extra asset moderation.
-local Tween=game:GetService("TweenService")
 local Layout=require(game:GetService("ReplicatedStorage").Shared.LobbyLayout)
 local D={}
 local C=Color3.fromRGB
@@ -130,9 +129,9 @@ function D.build(parent)
     for _,x in ipairs({-8.8,8.8}) do
         at(m,"Entry pillar plinth",Vector3.new(2.8,.6,3.1),x,.35,gate,cream)
         at(m,"Entry pillar",Vector3.new(1.7,10.8,1.9),x,5.65,gate,plum)
-        neon(m,"Entry pillar light",Vector3.new(.27,9.2,.22),CFrame.new(x,5.7,gate+1.01),mint)
+        local strip=neon(m,"Entry pillar light",Vector3.new(.27,9.2,.22),CFrame.new(x,5.7,gate+1.01),mint)
         at(m,"Entry cap",Vector3.new(2.6,.55,2.5),x,11.12,gate,gold)
-        local light=Instance.new("PointLight");light.Color=mint;light.Range=15;light.Brightness=.8;light.Parent=m:FindFirstChild("Entry pillar light")
+        local light=Instance.new("PointLight");light.Color=mint;light.Range=15;light.Brightness=.8;light.Parent=strip
     end
     at(m,"Marquee crown",Vector3.new(21.4,3.6,2.1),0,13.1,gate,plum)
     local board=p(m,"Next show display",Vector3.new(19.7,3.0,.25),CFrame.lookAt(Vector3.new(0,13.1,gate+1.18),Vector3.new(0,13.1,gate+2)),ink)
