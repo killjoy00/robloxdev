@@ -11,16 +11,27 @@ local map=Memory:GetHashMap("EZTriviaFriendRooms_v1")
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaRooms";remote.Parent=RS
 local reserved=game.PrivateServerId~="" and game.PrivateServerOwnerId==0
 local config=nil
-local invitations,parties,departing,rate={},{},{},{}
+local invitations,parties,departing,rate,holds={},{},{},{},{}
 local canLeave
 local function send(p,s) if p.Parent==Players then remote:FireClient(p,s) end end
 local function notice(p,message) send(p,{kind="notice",message=message}) end
 function R.private() return reserved end
 function R.config() return config end
 function R.departing(p) return departing[p]==true end
+function R.holding(p) return (holds[p] or 0)>os.time() end
+local function release(p)
+    holds[p]=nil
+    if p.Parent==Players then p:SetAttribute("TriviaRoomSetup",false) end
+    for _,party in pairs(parties) do party.accepted[p]=nil end
+end
+local function hold(p)
+    if reserved then return end
+    local expires=os.time()+120;holds[p]=expires;p:SetAttribute("TriviaRoomSetup",true)
+    task.delay(121,function() if holds[p]==expires then release(p) end end)
+end
 function R.member(p) return not reserved or Rules.member(config,p.UserId) end
 local function remove(p)
-    invitations[p]=nil;departing[p]=nil;rate[p]=nil
+    invitations[p]=nil;departing[p]=nil;rate[p]=nil;holds[p]=nil
     parties[p]=nil
     for _,party in pairs(parties) do party.accepted[p]=nil end
     for guest,invite in pairs(invitations) do if invite.host==p then invitations[guest]=nil end end
@@ -76,7 +87,15 @@ function R.init(admit)
         if t-(rate[p][kind] or -1e9)<1 then return end
         rate[p][kind]=t
         if not R.member(p) then return end
-        if kind=="open" then refresh(p);return end
+        if kind=="open" then
+            if reserved or admission(p) then hold(p);refresh(p) else notice(p,"Open Friends between matches.") end
+            return
+        end
+        if kind=="close" then
+            release(p);parties[p]=nil
+            for guest,invite in pairs(invitations) do if invite.host==p then invitations[guest]=nil end end
+            return
+        end
         if reserved then
             if kind=="leave" and admission(p) then
                 local options=Instance.new("TeleportOptions");options.ForcePublicServer=true
@@ -87,7 +106,7 @@ function R.init(admit)
         if kind=="configure" and admission(p) then
             local s=Rules.settings(a,b,c,#Season.Events)
             if not s then return end
-            parties[p]=parties[p] or {accepted={}};parties[p].settings=s;refresh(p)
+            hold(p);parties[p]=parties[p] or {accepted={}};parties[p].settings=s;refresh(p)
         elseif kind=="invite" and admission(p) and type(a)=="number" then
             local other=Players:GetPlayerByUserId(a)
             local party=parties[p]
@@ -95,7 +114,7 @@ function R.init(admit)
             local ok,friend=pcall(function() return p:IsFriendsWithAsync(other.UserId) end)
             if not ok or not friend then notice(p,"Only Roblox friends can be invited.");return end
             if not admission(p) or not admission(other) then return end
-            invitations[other]={host=p,expires=os.time()+45}
+            hold(p);invitations[other]={host=p,expires=os.time()+45}
             send(other,{kind="invite",host=p.DisplayName,id=p.UserId,message="A friend invited you to a private match."})
             notice(p,"Invitation sent to "..other.DisplayName)
         elseif kind=="accept" and admission(p) then
@@ -103,16 +122,16 @@ function R.init(admit)
             if not invite or invite.expires<os.time() or invite.host.UserId~=a or not admission(invite.host) then notice(p,"Invitation expired.");return end
             local party=parties[invite.host]
             if not party then return end
-            party.accepted[p]=true;notice(p,"Accepted. Your friend can start the room.");refresh(invite.host)
+            hold(p);party.accepted[p]=true;notice(p,"Accepted. Your friend can start the room.");refresh(invite.host)
         elseif kind=="decline" then
             invitations[p]=nil
         elseif kind=="start" and admission(p) then
             local party=parties[p]
-            if not party or not party.settings then return end
+            if not party or not party.settings or not R.holding(p) then notice(p,"Set your room options first.");return end
             local group={p}
             for guest in pairs(party.accepted) do
                 if #group>=Rules.MaxPlayers then break end
-                if admission(guest) then table.insert(group,guest) end
+                if admission(guest) and R.holding(guest) then table.insert(group,guest) end
             end
             if #group<2 then notice(p,"Invite at least one friend and have them accept.");return end
             local members={}

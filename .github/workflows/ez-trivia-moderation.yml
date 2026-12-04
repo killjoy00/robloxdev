@@ -1,0 +1,26 @@
+name: Verify EZ Trivia audio and listing moderation
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/listing/asset-verification-v1.json
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read only exact uploaded audio, images and listing metadata
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/listing/verify-assets.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-moderation-readback
+          path: asset-verification/*.json
+          if-no-files-found: ignore

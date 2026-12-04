@@ -54,6 +54,7 @@ function M.mount(gui)
     decline.Activated:Connect(function() remote:FireServer("decline");toast.Visible=false;inviteId=nil end)
     local api={}
     function api.hide()
+        if panel.Visible then remote:FireServer("close") end
         panel.Visible=false
         if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then GuiService.SelectedObject=nil end
     end

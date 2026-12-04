@@ -67,7 +67,7 @@ local function cosmetics(p,old)
 end
 local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
 Rooms.init(function(p) return not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
-Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
+Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
 
 local function currentTime() return WS:GetServerTimeNow() end
 local function standings()
@@ -175,8 +175,9 @@ local function record(p,s,won,id,wasSolo,flags,categories,matchEvent)
                 old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and 1 or 0)
                 old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
                 old.receipts=receipts;old.tutorialSeen=true
-                local updated=Career.award(old,s,won,wasSolo,flags)
-                return Club.match(updated,Club.day(os.time()),{score=s,categories=categories,event=matchEvent.name,featured=matchEvent.categories,won=won,solo=wasSolo})
+                local day=Club.day(os.time())
+                local updated=Career.award(Club.login(old,day),s,won,wasSolo,flags)
+                return Club.match(updated,day,{score=s,categories=categories,event=matchEvent.name,featured=matchEvent.categories,won=won,solo=wasSolo})
             end)
         end)
         if p.Parent==Players then
@@ -371,7 +372,7 @@ while not closing do
     event=room and Season.Events[room.settings.event] or Season.Events[selection];stage:theme(event.theme)
     local ids={}
     for _,p in ipairs(Players:GetPlayers()) do
-        if Rooms.member(p) and not Rooms.departing(p) and not Daily.busy(p) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+        if Rooms.member(p) and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
     end
     if #ids==0 then continue end
     table.sort(ids)

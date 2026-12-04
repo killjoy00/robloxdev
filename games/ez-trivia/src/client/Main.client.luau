@@ -336,18 +336,20 @@ local function geometry()
     expand.Text=g.expanded and "SMALL" or "LARGE"
     board.Visible=(phase=="lobby" or phase=="waiting") and width>=850
     local lobby=phase=="lobby" or phase=="waiting" or phase=="results"
-    careerBtn.Visible=lobby;clubBtn.Visible=lobby;roomBtn.Visible=lobby
-    dailyBtn.Visible=lobby and not data.private and not daily.isLocked()
-    helpBtn.Visible=not lobby
+    local roomSetup=player:GetAttribute("TriviaRoomSetup")==true
+    local dailyBusy=daily.isLocked() or player:GetAttribute("TriviaDailyBusy")==true
+    careerBtn.Visible=lobby and not dailyBusy and not roomSetup;clubBtn.Visible=careerBtn.Visible;roomBtn.Visible=(lobby or roomSetup) and not dailyBusy
+    dailyBtn.Visible=lobby and not data.private and not dailyBusy and not roomSetup
+    helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
     votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not daily.isLocked()
-    local buttons=lobby and {camBtn,soundBtn,careerBtn,clubBtn,roomBtn} or {camBtn,soundBtn,helpBtn}
-    if dailyBtn.Visible then table.insert(buttons,dailyBtn) end
+    local buttons={camBtn,soundBtn}
+    for _,b in ipairs({careerBtn,clubBtn,roomBtn,dailyBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
     local buttonW=width<560 and 46 or 64
     local barW=math.min(width-16,#buttons*(buttonW+4))
     quick.Size=UDim2.fromOffset(barW,34)
     for i,b in ipairs(buttons) do b.Position=UDim2.fromScale((i-1)/#buttons+.006,0);b.Size=UDim2.fromScale(1/#buttons-.012,1) end
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
-    rooms.phase(not lobby)
+    rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
     eventLabel.Visible=width>=850 and not live
     -- The viewport center and native touch-control corners remain unoccupied
@@ -363,6 +365,10 @@ expand.Activated:Connect(function()
 end)
 Input.InputBegan:Connect(function(input,processed)
     if processed or daily.isLocked() then return end
+    if input.KeyCode==Enum.KeyCode.ButtonR1 and (data.phase=="lobby" or data.phase=="waiting" or data.phase=="results") then
+        GuiService.SelectedObject=careerBtn.Visible and careerBtn or roomBtn.Visible and roomBtn or camBtn
+        return
+    end
     if data.phase=="question" or data.phase=="intro" then
         if input.KeyCode==Enum.KeyCode.ButtonY then viewMode=viewMode=="collapsed" and "compact" or "collapsed";geometry()
         elseif input.KeyCode==Enum.KeyCode.ButtonX then viewMode=viewMode=="expanded" and "compact" or "expanded";geometry() end
@@ -530,6 +536,7 @@ player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
 end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(geometry)
 player:GetAttributeChangedSignal("TriviaDailyBusy"):Connect(function() Camera.phase(player:GetAttribute("TriviaDailyBusy") and "waiting" or data.phase);geometry() end)
+player:GetAttributeChangedSignal("TriviaRoomSetup"):Connect(geometry)
 geometry()
 read()
 Run.RenderStepped:Connect(function()

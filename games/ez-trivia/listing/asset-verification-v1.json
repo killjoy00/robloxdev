@@ -1,0 +1,68 @@
+{
+  "universe_id": "10780773350",
+  "place_id": "104059448588974",
+  "listing_run": 47257922592,
+  "audio_run": 47210015411,
+  "assets": [
+    {
+      "name": "audio_theme",
+      "id": "86535509282503",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_intro",
+      "id": "118456953290091",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_tick",
+      "id": "111852638749662",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_correct",
+      "id": "127065095362150",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_wrong",
+      "id": "139629836844043",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_victory",
+      "id": "115406741581367",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_choose",
+      "id": "96091914601841",
+      "type": "Audio"
+    },
+    {
+      "name": "audio_crowd",
+      "id": "95893820673778",
+      "type": "Audio"
+    },
+    {
+      "name": "listing_icon",
+      "id": "91220630771732",
+      "type": "Image"
+    },
+    {
+      "name": "listing_showdown",
+      "id": "124998583933075",
+      "type": "Image"
+    },
+    {
+      "name": "listing_daily",
+      "id": "118956034932453",
+      "type": "Image"
+    },
+    {
+      "name": "listing_champions",
+      "id": "74301908504837",
+      "type": "Image"
+    }
+  ]
+}
