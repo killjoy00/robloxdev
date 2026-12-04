@@ -4,5 +4,8 @@
   "name": "Starport Paint Collection",
   "description": "Royal and Neon ship finishes and matching engine trails. Cosmetic only.",
   "price": 99,
-  "mode": "provision"
+  "mode": "activate",
+  "pass_id": "2108293053",
+  "published_sha": "303dc9a63319ef8b3ee949b097e413399202c833",
+  "publication_run": 47388443919
 }
