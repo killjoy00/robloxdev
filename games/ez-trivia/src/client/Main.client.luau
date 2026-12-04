@@ -253,11 +253,13 @@ local helpBtn=control("Help","?",quick)
 helpBtn.Position=UDim2.fromScale(.82,0);helpBtn.Size=UDim2.fromScale(.18,1)
 -- During gameplay replace the hidden career/daily slots with a tutorial toggle.
 local tutorial=player:GetAttribute("TriviaTutorialSeen")~=true
+local tutorialZoneSeen=false
 local hint=text(gui,"FirstMatchHint",UDim2.new(.5,0,1,-72),UDim2.new(.75,0,0,20),"",gold,Enum.Font.GothamBold,14)
 hint.AnchorPoint=Vector2.new(.5,1);hint.Visible=false
 helpBtn.Activated:Connect(function() tutorial=not tutorial;hint.Visible=tutorial end)
 local function tutorialText()
     local tip=({lobby="Vote for a category or start your daily challenge.",intro="Read the category. Get ready to move!",question="Walk onto A, B, C or D. Stay there when the timer hits zero.",reveal="Green is correct. Keep a streak to earn bonus points.",results="Visit Career for XP, outfits and accessories."})[data.phase]
+    if data.phase=="question" and tutorialZoneSeen then tip="Good! You can change your answer until the timer ends." end
     hint.Text=tip or "";hint.Visible=tutorial and tip~=nil and not daily.isLocked()
 end
 player:GetAttributeChangedSignal("TriviaTutorialSeen"):Connect(function()
@@ -504,6 +506,7 @@ Run.RenderStepped:Connect(function()
         if root then local p=root.Position;zone=R.zone(p.X,p.Y,p.Z) end
         if zone~=currentZone then
             currentZone=zone
+            if zone and tutorial and not tutorialZoneSeen then tutorialZoneSeen=true;tutorialText() end
             if zone and os.clock()-lastChoiceAudio>.6 then Audio.play("choose");lastChoiceAudio=os.clock() end
             for i,s in ipairs(outlines) do
                 s.Thickness=i==zone and 3 or 1.4

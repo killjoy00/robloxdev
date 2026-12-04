@@ -237,7 +237,7 @@ function Stage:ceremony(won)
         local p=part(folder,"Celebration fountain",Vector3.new(.2,.2,.2),Vector3.new(x,1,33),gold,nil,false)
         p.Transparency=1
         local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(gold,ice);e.Lifetime=NumberRange.new(1.2,2.5);e.Speed=NumberRange.new(8,15)
-        e.Rate=32;e.SpreadAngle=Vector2.new(24,24);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
+        e.Rate=18;e.SpreadAngle=Vector2.new(24,24);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
         e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(1,0)})
         e.Parent=p;e:Emit(40)
         local l=Instance.new("PointLight");l.Color=gold;l.Range=15;l.Brightness=2;l.Parent=p

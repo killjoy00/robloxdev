@@ -38,8 +38,10 @@ function D.mount(gui)
         local b=make(panel,"TextButton","Board"..kind,.035+(i-1)*.31,.50,.30,.09,string.upper(kind).." RANKS")
         tabs[i]=b;b.Activated:Connect(function() remote:FireServer("board",kind) end)
     end
-    local leaders=make(panel,"TextLabel","Leaders",.04,.61,.92,.25,"")
-    leaders.Font=Enum.Font.GothamMedium
+    local scroll=make(panel,"ScrollingFrame","RankScroll",.04,.61,.92,.25,nil,navy)
+    scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.CanvasSize=UDim2.fromOffset(0,0);scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+    local leaders=make(scroll,"TextLabel","Leaders",0,0,1,0,"")
+    leaders.Font=Enum.Font.GothamMedium;leaders.TextScaled=false;leaders.TextSize=16;leaders.AutomaticSize=Enum.AutomaticSize.Y;leaders.TextYAlignment=Enum.TextYAlignment.Top
     local buttons={}
     local state={phase="home"}
     local function locked() return state.phase=="question" or state.phase=="reveal" or state.phase=="saving" or state.phase=="starting" end
@@ -65,7 +67,7 @@ function D.mount(gui)
             end
         end
         question.Visible=s.phase=="question" or s.phase=="reveal"
-        flag.Visible=false;leaders.Visible=not active;leaders.Text=""
+        flag.Visible=false;scroll.Visible=not active;leaders.Text=""
         score.Text=""
         if s.phase=="home" then
             header.Text="DAILY SHOWDOWN"
@@ -113,6 +115,7 @@ function D.mount(gui)
         if type(s)~="table" or not s.phase then return end
         if s.phase=="board" then
             if locked() then return end
+            scroll.CanvasPosition=Vector2.zero
             local rows={}
             for i,row in ipairs(s.rows or {}) do table.insert(rows,string.format("%d  %s  %d",i,row.name,row.score)) end
             leaders.Text=not s.available and "Rankings unavailable. Try again." or #rows==0 and "No official scores yet." or table.concat(rows,"\n")

@@ -139,9 +139,14 @@ function D.init(groups,resolve,admission)
             if s and s.phase=="question" and now()<s.deadline and a==s.nonce and b==s.index and type(c)=="number" and c%1==0 and c>=1 and c<=4 then reveal(p,s,c) end
             return
         end
+        if kind~="open" and kind~="start" and kind~="board" then return end
         local current=now()
-        if current-(limits[p] or -1e9)<1.1 then return end
-        limits[p]=current
+        limits[p]=limits[p] or {}
+        if current-(limits[p][kind] or -1e9)<1.1 then
+            if kind=="start" and not busy[p] then tell(p,{phase="notice",message="Please reopen Daily and try again."}) end
+            return
+        end
+        limits[p][kind]=current
         if kind=="open" and not busy[p] and canStart(p) then readStatus(p)
         elseif kind=="start" then start(p)
         elseif kind=="board" and (a=="day" or a=="week" or a=="season") then
@@ -156,10 +161,9 @@ function D.init(groups,resolve,admission)
         if s then finish(p,s) end
     end)
 end
+function D.pending() return writes end
 function D.shutdown()
     closing=true
     for p,s in pairs(sessions) do finish(p,s) end
-    local limit=os.clock()+23
-    while writes>0 and os.clock()<limit do task.wait(.15) end
 end
 return D

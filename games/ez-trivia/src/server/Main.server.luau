@@ -254,9 +254,9 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
 end)
 game:BindToClose(function()
     closing=true;Bots.clear()
-    task.spawn(Daily.shutdown)
+    Daily.shutdown()
     local limit=os.clock()+25
-    while pending>0 and os.clock()<limit do task.wait(.1) end
+    while (pending>0 or Daily.pending()>0) and os.clock()<limit do task.wait(.1) end
 end)
 local function connectedIds(ids)
     local live={}

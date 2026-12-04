@@ -60,6 +60,7 @@ local function apply(session)
     kit.highlight.FillColor=color;kit.highlight.OutlineColor=color
     kit.highlight.FillTransparency=session.kind=="champion" and .8 or .91
     kit.sparkles.Color=ColorSequence.new(color)
+    kit.sparkles.Speed=NumberRange.new(2,5)
     kit.sparkles.Enabled=kit.highlight.Enabled
     kit.crown.Visible=session.kind=="champion"
 end
