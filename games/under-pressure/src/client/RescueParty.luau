@@ -24,12 +24,13 @@ function P.new(parent,id,react)
  local liveCam=Instance.new("Camera");liveCam.FieldOfView=42;liveCam.CFrame=CFrame.lookAt(Vector3.new(0,3,15),Vector3.new(0,1.6,0));liveCam.Parent=live;live.CurrentCamera=liveCam
  local liveText=Instance.new("TextLabel");liveText.Position=UDim2.new(.48,4,0,196);liveText.Size=UDim2.new(.52,-12,0,88);liveText.BackgroundColor3=C(14,57,90);liveText.TextColor3=C(255,237,190);liveText.TextWrapped=true;liveText.TextScaled=true;liveText.Font=Enum.Font.GothamBold;liveText.Parent=root;rounded(liveText,8);local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=15;cap.Parent=liveText
  local self={root=root,caption=caption,view=view,world=world,camera=cam,broadcast=broadcast,live=live,liveWorld=liveWorld,liveCam=liveCam,liveText=liveText,liveRigs={},liveKey="",id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
+ self.cheer=button(root,"Cheer crew",UDim2.new(.54,0,0,252),UDim2.new(.43,-5,0,28),function()react("cheer");self.celebrate=os.clock()end);self.cheer.ZIndex=3
  self.next=button(root,"Next ›",UDim2.new(1,-71,0,2),UDim2.fromOffset(67,18),function()self.page=self.page%math.max(1,math.ceil(#self.roster/6))+1;P.build(self)end)
- for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,290),UDim2.new(.25,-6,0,26),function()react(entry[2])end)end
+ for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,290),UDim2.new(.25,-6,0,26),function()react(entry[2]);self.celebrate=os.clock()end)end
  return self
 end
 function P.build(self)
- self.world:ClearAllChildren();self.rigs={}
+ self.world:ClearAllChildren();self.rigs={};self.balloons={}
  local function decoration(name,size,pos,color,shape,angle)
   local q=Instance.new("Part");q.Name=name;q.Size=size;q.Anchored=true;q.CanCollide=false;q.CanTouch=false;q.CanQuery=false;q.CastShadow=false;q.Shape=shape or Enum.PartType.Block;q.Material=Enum.Material.SmoothPlastic;q.Color=color;q.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,angle or 0);q.Parent=self.world;return q
  end
@@ -45,6 +46,7 @@ function P.build(self)
  end
  for _,x in ipairs({-11,11})do decoration("Party lantern pole",Vector3.new(.22,6,.22),Vector3.new(x,1.25,-2.4),C(31,85,105));decoration("Party lantern",Vector3.one*.78,Vector3.new(x,4.35,-2.4),C(255,195,68),Enum.PartType.Ball)end
  for i=1,12 do local x=(i-6.5)*1.8;local y=4.5+.48*math.abs(x)/10;decoration("Party pennant",Vector3.new(.85,.72,.09),Vector3.new(x,y,-2.3),colors[(i-1)%4+1],nil,(i%2==0 and .10 or -.10))end
+ for i=1,9 do local q=decoration("Rescue party bubble",Vector3.one*(.16+i%3*.10),Vector3.new(-10+i*2.1,2.8,-1),colors[i%4+1],Enum.PartType.Ball);q.Transparency=.2;table.insert(self.balloons,{part=q,base=q.Position,i=i})end
  local first=(self.page-1)*6+1;local count=math.min(6,#self.roster-first+1)
  if count<=0 then self.next.Visible=false;return end
  local scale=count<=3 and 1.12 or .83
@@ -94,11 +96,13 @@ function P.frame(self,reduced)
  local aspect=self.view.AbsoluteSize.X/math.max(1,self.view.AbsoluteSize.Y);local distance=math.max(13,12.5/(math.tan(math.rad(18.5))*math.max(.4,aspect)));self.camera.CFrame=CFrame.lookAt(Vector3.new(0,4,distance),Vector3.new(0,1,0))
  local liveAspect=self.live.AbsoluteSize.X/math.max(1,self.live.AbsoluteSize.Y);local liveDistance=math.max(12,6/(math.tan(math.rad(21))*math.max(.4,liveAspect)))
  self.liveCam.CFrame=CFrame.lookAt(Vector3.new(0,2.8,liveDistance),Vector3.new(0,1.6,0))
- for _,a in ipairs(self.liveRigs)do Animal.pose(a.rig,{x=a.x,y=0,z=0,scale=a.scale,col=a.index,row=0},t,.45,reduced,#self.liveRigs,nil);a.rig.tag.Enabled=false end
+ for _,a in ipairs(self.liveRigs)do local feeling=#self.liveRigs==1 and "salute" or math.floor(t*.65+a.index)%4==0 and "panic" or nil;Animal.pose(a.rig,{x=a.x,y=0,z=0,scale=a.scale,col=a.index,row=0},t,.45,reduced,#self.liveRigs,feeling);a.rig.tag.Enabled=false end
+ local celebrating=self.celebrate and t-self.celebrate<2.4
+ for _,b in ipairs(self.balloons or {})do local f=not reduced and (math.sin(t*1.8+b.i)*.25+(celebrating and (t-self.celebrate)*1.2 or 0)) or 0;b.part.Position=b.base+Vector3.new(0,f,0)end
  for _,a in ipairs(self.rigs)do
   local bob=reduced and 0 or math.sin(t*2+a.i)*.11
   a.cushion.Position=Vector3.new(a.x,-1.30+bob,0);a.pod:PivotTo(CFrame.new(a.x,-.7+bob,0)*CFrame.Angles(0,0,reduced and 0 or math.sin(t*1.7+a.i)*.06))
-  Animal.pose(a.rig,{x=a.x,y=.6+bob,z=.13,scale=a.scale,col=a.i,row=0},t,0,reduced,#self.rigs,self.emotion[a.q.id] or (not reduced and math.floor(t*.45+a.i)%5==0 and "wave" or nil))
+  Animal.pose(a.rig,{x=a.x,y=.6+bob,z=.13,scale=a.scale,col=a.i,row=0},t,0,reduced,#self.rigs,self.emotion[a.q.id] or (celebrating and a.q.id==self.id and "dance") or (not reduced and math.floor(t*.45+a.i)%5==0 and "wave" or nil))
   if a.rig.tag.Parent then a.rig.tag.Enabled=false end
  end
 end

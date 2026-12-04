@@ -23,11 +23,11 @@ local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
 local travel
 local HttpService=game:GetService("HttpService")
 local serverSession=HttpService:GenerateGUID(false)
-local profiles={};local sessions={};local identityChanged={};local recorded={};local saveStatus={};local privateVersions={}
+local profiles={};local sessions={};local identityChanged={};local recorded={};local saveStatus={};local privateVersions={};local homecomings={}
 local function privateSnapshot(id)
  local data=profiles[id];local stats=data and Profiles.summary(data) or nil;local career=data and Career.summary(data.records) or nil
  if career and stats then career.online=stats.online;career.practice=stats.practice end
- return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic"}
+ return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic",homecoming=homecomings[id]}
 end
 local function publicSnapshot()
  local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;snap.ship=expedition and expedition.ship or nil;return snap
@@ -82,7 +82,7 @@ local function readyForTravel(p)
 end
 local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
 if harborMode then
- harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then notify(p,payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
+ harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then notify(p,payload)elseif key=="passage" then stateEvent:FireClient(p,"passage",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
 end
 local function spawnHarbor(p)
  if not harborMode then return end
@@ -96,7 +96,18 @@ local function spawnHarbor(p)
  p.CharacterAdded:Connect(onCharacter)
  if p.Character then task.spawn(onCharacter,p.Character)else task.spawn(function()pcall(function()p:LoadCharacterAsync()end)end)end
 end
-local arrivalDeadline=nil;local returning={};local attemptedParty={}
+local arrivalDeadline=nil;local returning={};local attemptedParty={};local attemptedOrigin={}
+local function homecoming(p,id,data)
+ if not harborMode or homecomings[id] then return end
+ local join=p:GetJoinData();local td=join.TeleportData
+ if join.SourceGameId~=game.GameId or join.SourcePlaceId~=game.PlaceId or type(td)~="table" or type(td.finishedExpedition)~="string" then return end
+ local rec=data.records and data.records[1];if not rec or rec.id~=td.finishedExpedition or #rec.dives~=6 or DateTime.now().UnixTimestampMillis-(rec.at or 0)>1200000 then return end
+ local ship=type(td.ship)=="string" and ShipCatalog.catalog[td.ship] and td.ship or "classic"
+ local welcome={id=rec.id,rank=rec.rank,total=rec.total,ship=ship};homecomings[id]=welcome
+ local q=s.players[id];if q then q.welcomeUntil=now()+20;q.welcomeRank=rec.rank;s.revision+=1;publish()end
+ if rec.rank==1 then if harbor.art.champion then harbor.art.champion.Text=p.DisplayName.." • "..rec.total.." pts" end;stateEvent:FireAllClients("champion",{name=p.DisplayName,total=rec.total})end
+ pushPrivate(id)
+end
 Teleport.TeleportInitFailed:Connect(function(p,_,_,place)if place==game.PlaceId and returning[p.UserId] then returning[p.UserId]=nil;notify(p,"Return to harbor failed. Try again.")end end)
 local function restoreLook(id)
  local q=s.players[id];local data=profiles[id];local look=data and data.identity
@@ -118,7 +129,7 @@ local function add(p)
   task.spawn(function()
    local data,ok=Profiles.load(id);session.base=data;session.loadedOK=ok;session.loading=false;refreshProfile(id)
    if not identityChanged[id] and restoreLook(id) then publish() end
-   if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis))end
+   if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis));if p.Parent==Players then homecoming(p,id,data)end end
    flush(id)
   end)
  else pushPrivate(id) end
@@ -126,7 +137,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;if harbor then harbor:remove(p)end
+ lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -156,8 +167,19 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor then harbor:leave(p)end;return travel:request(p,action,a)
  elseif action=="returnHarbor" and not harborMode and (s.phase=="lobby" or s.phase=="finished") then
   if not readyForTravel(p) or returning[p.UserId] then return false end
-  if expedition and expedition.partyCode and not attemptedParty[p.UserId] then attemptedParty[p.UserId]=true;local result=travel:request(p,"joinParty",expedition.partyCode);if result.ok then return true end end
-  returning[p.UserId]=true;task.spawn(function()local opt=Instance.new("TeleportOptions");opt.ForcePublicServer=true;local ok=pcall(function()Teleport:TeleportAsync(game.PlaceId,{p},opt)end);opt:Destroy();if not ok then returning[p.UserId]=nil;notify(p,"Return failed. Try again.")else task.delay(25,function()returning[p.UserId]=nil end)end end);return true
+  local receipt=s.phase=="finished" and recorded[id] or nil;local paint=expedition and expedition.ship or "classic"
+  if expedition and expedition.partyCode and not attemptedParty[p.UserId] then attemptedParty[p.UserId]=true;local result=travel:request(p,"joinParty",expedition.partyCode,receipt,paint);if result.ok then return true end end
+  -- Return to the original public harbor if it still exists. On a failed attempt,
+  -- the next explicit return uses public matchmaking; private party fallback remains.
+  local origin=expedition and expedition.originJob;local target=type(origin)=="string" and origin~="" and not attemptedOrigin[p.UserId] and origin or nil
+  if target then attemptedOrigin[p.UserId]=true end
+  returning[p.UserId]=true;task.spawn(function()
+   local opt=Instance.new("TeleportOptions");local ok=pcall(function()
+    if target then opt.ServerInstanceId=target else opt.ForcePublicServer=true end
+    if receipt then opt:SetTeleportData({finishedExpedition=receipt,ship=paint})end
+    Teleport:TeleportAsync(game.PlaceId,{p},opt)
+   end);opt:Destroy();if not ok then returning[p.UserId]=nil;notify(p,"Harbor return failed. Try again for a public harbor.")else task.delay(25,function()returning[p.UserId]=nil end)end
+  end);return true
  elseif action=="holdDeparture" and not harborMode then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
  elseif action=="start" and not harborMode then
   if s.phase=="lobby" and expedition then return false end
@@ -180,8 +202,10 @@ game:BindToClose(function()
   task.wait(.2)
  end
 end)
+local currentDay=Progress.keys(DateTime.now().UnixTimestampMillis);local clockCheck=0
 while true do
  task.wait(.05);local t=now()
+ if t>=clockCheck then clockCheck=t+10;local day=Progress.keys(DateTime.now().UnixTimestampMillis);if day~=currentDay then currentDay=day;for _,player in ipairs(Players:GetPlayers())do pushPrivate(tostring(player.UserId))end end end
  if reactionDirty and t>=reactionAt then reactionDirty=false;reactionAt=t+.25;stateEvent:FireAllClients("reactions",{revision=s.revision,messages=s.messages}) end
  if harborMode then harbor:tick(t)
  elseif s.phase=="lobby" and expedition and arrivalDeadline then

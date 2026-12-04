@@ -35,7 +35,7 @@ function M.new(state,notify,canLeave,onParty)
    if ok and type(entry)=="table" and entry.privateId==game.PrivateServerId and entry.place==game.PlaceId and entry.expires>os.time() then self.partyCode=code;onParty()end
   end)
  end
- function self:request(p,action,raw)
+ function self:request(p,action,raw,receipt,paint)
   if Run:IsStudio() then return {ok=false,message="Server travel requires the published Roblox client."}end
   if self.closing or not canLeave(p)then return {ok=false,message="Finish this expedition and wait for career storage."}end
   local id=p.UserId;local t=os.time()
@@ -60,7 +60,7 @@ function M.new(state,notify,canLeave,onParty)
     local code=Routing.code(raw);local ok,entry=pcall(function()return parties:GetAsync(code)end)
     if not ok or type(entry)~="table" or entry.place~=game.PlaceId or type(entry.access)~="string" or type(entry.expires)~="number" or entry.expires<=os.time() then return finish(p,"Crew code expired or not found. Ask your host for a new one.")end
     if entry.privateId==game.PrivateServerId then return finish(p,"You are already in that crew.")end
-    local options=Instance.new("TeleportOptions");options.ReservedServerAccessCode=entry.access;options:SetTeleportData({party=code});return send(p,options)
+    local options=Instance.new("TeleportOptions");options.ReservedServerAccessCode=entry.access;options:SetTeleportData({party=code,finishedExpedition=receipt,ship=paint});return send(p,options)
    end
    finish(p,"Unknown crew action.")
   end)

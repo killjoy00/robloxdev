@@ -19,7 +19,7 @@ function P.add(p,r)
  if #(r.dives or {})~=6 then return end
  for _,pair in ipairs({{p.days,d},{p.weeks,w}})do
   local map,key=pair[1],pair[2];local b=map[key] or blank();map[key]=b;b.matches+=1;if r.rank==1 then b.wins+=1 end
-  local online=r.practice==false and r.eligibleOnline~=false;if online then b.online+=1;b.score=math.max(b.score,math.max(0,math.floor(r.total or 0)))end
+  local online=r.practice==false and (r.eligibleOnline==true or (r.eligibleOnline==nil and #(r.opponents or {})>=2));if online then b.online+=1;b.score=math.max(b.score,math.max(0,math.floor(r.total or 0)))end
   for _,v in ipairs(r.dives)do if v.outcome=="escaped" then b.escapes+=1;local depth=v.depth or 0;if depth>=400 then b.deep+=1 end;if (v.closeCallBonus or 0)>0 then b.close+=1 end;if v.solo then b.solo+=1 end;if online then b.bestDepth=math.max(b.bestDepth,math.max(0,math.floor(depth)))end end end
  end
  local _,n=rows(p.weeks[w],weekly);if n==3 then p.weeklyReward=true end

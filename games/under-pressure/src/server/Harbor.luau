@@ -75,6 +75,7 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode(),ship=shipFor(memberIds[1]),originJob=game.PrivateServerId=="" and game.JobId or nil,bay=key}
   local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
   if not saved or result==false then return abort("Departure service unavailable. Your profile is safe.")end
+  for _,p in ipairs(ready)do if p.Parent==Players then activate(p,"passage",{id=privateId,bay=key,ship=t.ship,count=#ready})end end
   for first=1,#ready,50 do
    local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(batch,p)else fail(p,"You left the boarding area.")end end
    if #batch>0 then local opt=Instance.new("TeleportOptions");opt.ReservedServerAccessCode=access;local sent=pcall(function()Teleport:TeleportAsync(game.PlaceId,batch,opt)end);opt:Destroy();if not sent then for _,p in ipairs(batch)do fail(p,"Transfer failed. Board again.")end end end

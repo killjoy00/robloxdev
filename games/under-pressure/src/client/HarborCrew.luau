@@ -56,9 +56,9 @@ end
 local function tag(v,info,bay)
  local label=v.label;if not label then return end
  local title=info.id==tostring(ME.UserId) and "YOU • "..info.name or info.name
- if bay then title=title.."\n"..bay.name end
+ if bay then title=title.."\n"..bay.name elseif info.welcomeRank==1 and (info.welcomeUntil or 0)>workspace:GetServerTimeNow()then title=title.."\n★ HARBOR CHAMPION" end
  if label.Text~=title then label.Text=title end
- label.BackgroundColor3=bay and Color3.fromRGB(246,218,152) or Color3.fromRGB(221,239,222)
+ label.BackgroundColor3=(bay or info.welcomeRank==1 and (info.welcomeUntil or 0)>workspace:GetServerTimeNow()) and Color3.fromRGB(246,218,152) or Color3.fromRGB(221,239,222)
 end
 local function make(self,q,p,char,root,hum,key,kind,color)
  if not self.folder then self.folder=Instance.new("Folder");self.folder.Name="LocalHarborAnimalCrew";self.folder.Parent=workspace end

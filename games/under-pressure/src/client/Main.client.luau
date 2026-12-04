@@ -15,7 +15,7 @@ local panelStroke=Instance.new("UIStroke");panelStroke.Color=Color3.fromRGB(102,
 local function label(name,pos,size,textSize)
  local x=Instance.new("TextLabel");x.Name=name;x.Position=pos;x.Size=size;x.BackgroundTransparency=1;x.TextColor3=Color3.fromRGB(48,93,110);x.Font=Enum.Font.GothamBold;x.TextSize=textSize;x.TextWrapped=true;x.Parent=panel;return x
 end
-local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="under pressure.";title.TextColor3=Color3.fromRGB(46,104,119)
+local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="deep trouble.";title.TextColor3=Color3.fromRGB(46,104,119)
 local depth=label("Depth",UDim2.fromScale(0,.13),UDim2.fromScale(1,.17),30)
 local info=label("Info",UDim2.fromScale(0,.31),UDim2.fromScale(1,.15),17)
 local status=label("Status",UDim2.fromScale(0,.46),UDim2.fromScale(1,.16),16)
@@ -63,6 +63,7 @@ local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.n
 local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
 local lessonButton=Instance.new("TextButton");lessonButton.Name="GuidedFirstDive";lessonButton.Position=UDim2.fromScale(.72,.015);lessonButton.Size=UDim2.fromScale(.25,.12);lessonButton.Text="First dive";lessonButton.TextColor3=Color3.fromRGB(78,104,79);lessonButton.BackgroundColor3=Color3.fromRGB(246,224,167);lessonButton.Font=Enum.Font.GothamBold;lessonButton.TextScaled=true;lessonButton.Visible=false;lessonButton.Parent=panel;local lc=Instance.new("UICorner");lc.CornerRadius=UDim.new(0,8);lc.Parent=lessonButton;local lt=Instance.new("UITextSizeConstraint");lt.MinTextSize=10;lt.MaxTextSize=14;lt.Parent=lessonButton
 local HarborUI=require(script.Parent:WaitForChild("HarborUI"))
+local Passage=require(script.Parent:WaitForChild("Passage"));local passage=Passage.new(gui)
 local HarborView=require(script.Parent:WaitForChild("HarborView"));local harborView=HarborView.new()
 local HarborCrew=require(script.Parent:WaitForChild("HarborCrew"));local harborCrew=HarborCrew.new()
 local PromptService=game:GetService("ProximityPromptService")
@@ -80,13 +81,13 @@ local function update(new)
  local hub=s.harbor==true and not training
  if hub then
   if not inHarbor then HarborView.enter(harborView);HarborCrew.setActive(harborCrew,true);social.panel.Visible=false;port.options.Visible=false;cameraPose=nil;fx.grade.TintColor=Color3.fromRGB(255,250,236);fx.grade.Contrast=.16;fx.grade.Saturation=.22 end
-  inHarbor=true;HarborCrew.update(harborCrew,s);PromptService.Enabled=not social.panel.Visible and not port.options.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
+  inHarbor=true;HarborCrew.update(harborCrew,s);if s.homecoming then Passage.play(passage,"homecoming",s.homecoming)end;PromptService.Enabled=not social.panel.Visible and not port.options.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
   social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root and s.logbook and port.trophyVersion~=s.privateVersion then port.trophyVersion=s.privateVersion;for _,v in ipairs(root:GetDescendants())do local k=v:GetAttribute("PersonalTrophy");if k and v:IsA("TextLabel")then v.Text=tostring(s.logbook[k] or 0)..(k=="deepest" and "m" or "")end end end;return
  end
- if inHarbor then HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
+ if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
- cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
+ if s.phase=="dive" or training then Passage.hide(passage)end;cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
  if not s.tutorial and (s.phase=="break" or s.phase=="finished") then social.panel.Visible=false end
  if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
@@ -211,7 +212,7 @@ local function compose(ownChoice)
  local combined=table.clone(publicState)
  if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
  if privateState then
-  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version;combined.homecoming=privateState.homecoming
  end
  combined.ownChoice=ownChoice
  receiveLive(combined)
@@ -225,6 +226,8 @@ local function acceptPrivate(new)
  return false
 end
 event.OnClientEvent:Connect(function(kind,payload)
+ if kind=="passage" then if inHarbor then Passage.play(passage,"departure",payload)end;return end
+ if kind=="champion" then if inHarbor and type(payload)=="table" then HarborUI.note(port,"★ "..tostring(payload.name).." returned in first place • "..tostring(payload.total).." pts!",6)end;return end
  if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;HarborUI.note(port,payload,string.find(payload,"Preparing your submarine",1,true) and 30 or 5);if not inHarbor and s and (s.phase=="lobby" or s.phase=="finished")then status.Text=payload end;return end
  if kind=="shell" then HarborUI.collect(port,payload);local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root then for _,v in ipairs(root:GetDescendants())do if v:IsA("ProximityPrompt") and v:GetAttribute("ShellId")==payload.id then v.Enabled=false end end end;return end
  if kind=="station" and inHarbor then
@@ -254,7 +257,7 @@ RunService.RenderStepped:Connect(function(dt)
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  if inHarbor then
-  HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
+  Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
   harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible
   local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
@@ -275,10 +278,12 @@ RunService.RenderStepped:Connect(function(dt)
   local few=s.phase=="dive" and #cinematic.seats>=2 and #cinematic.seats<=4
   if few then aim=Vector3.new(0,4.3,9);local span=0;for _,seat in ipairs(cinematic.seats)do span=math.max(span,math.abs(seat.x)+seat.scale*2)end;distance=math.max(18,(span+2)/(math.tan(math.rad(34))*aspect)+3)end
   local focusSeat=solo and cinematic.seats[1] or nil
+  -- Public final-four portraits: a brief angled group shot, never hide a decision.
+  local finalAngle=0;if few and not fx.reduced then finalAngle=math.sin(math.max(0,Workspace:GetServerTimeNow()-s.started)*.42)*2.1 end
   if not focusSeat and social.watching and social.focus then for _,seat in ipairs(cinematic.seats) do if seat.player.id==social.focus then focusSeat=seat;break end end end
   if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
-  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(0,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
+  local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(finalAngle,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
   local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
  end
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or s.phase=="finished" and "Six dives complete" or s.autoStartAt and string.format("Starting in %ds",math.max(0,math.ceil(s.autoStartAt-Workspace:GetServerTimeNow()))) or "Ready room"

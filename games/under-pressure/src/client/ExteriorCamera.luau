@@ -1,6 +1,7 @@
 -- Second, non-blocking viewpoint of the authoritative expedition.
 -- No hidden failure or choice data enters this view.
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
+local RS=game:GetService("ReplicatedStorage");local Ship=require(RS.Shared:WaitForChild("ShipCatalog"));local ShipArt=require(RS.Shared:WaitForChild("ShipArt"))
 local D=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Destinations"))
 local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
 local Players=game:GetService("Players")
@@ -29,6 +30,7 @@ function E.new(gui)
 end
 function E.update(self,s)
  self.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true);Worlds.set(self.worldArt,s.round)
+ local paint=Ship.catalog[s.ship] and s.ship or "classic";if self.paint~=paint then self.paint=paint;self.sub:Destroy();self.sub=ShipArt.create(self.world,Ship.catalog[paint])end
  local dive=s.match..":"..s.round;local key=dive..":"..tostring(s.last and s.last.depth)..":"..tostring(s.last and s.last.imploded)
  if key==self.key then return end;self.key=key
  if dive~=self.dive then self.dive=dive;self.failed=false;self.sub:ScaleTo(1)end

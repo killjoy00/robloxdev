@@ -252,6 +252,23 @@ function H.build(activate,board)
  prompt(spring,"Splash board","Jump!",function(p)activate(p,"activity:splash")end,5)
  sign(root,"SPLASH!",24,5.4,59.2,7,1.6,"JUMP INTO THE POOL",teal)
  for _,x in ipairs({-29,29})do lantern(root,x,7.4,78,gold);planter(root,x,80,coral)end
+ -- Personal frontage: roof vents, carved cornices, window displays and welcoming planters.
+ for _,v in ipairs({{-39,18,coral},{0,18,teal},{39,18,mint},{-39,39,C(134,150,198)},{0,38,coral},{39,39,gold},{-42,70,gold},{-14,70,mint},{14,70,C(134,150,198)},{42,70,teal}})do
+  local x,z,col=v[1],v[2],v[3]
+  box(root,"Carved cornice",x,8.58,z-4.2,13.5,.55,.70,cream,false)
+  box(root,"Roof ridge",x,9.31,z-3.7,13.1,.34,.55,col,false)
+  for _,dx in ipairs({-5.0,5.0})do
+   box(root,"Inset side window",x+dx,5.15,z-4.65,1.50,2.3,.16,navy,false)
+   box(root,"Window glass",x+dx,5.15,z-4.52,1.20,1.98,.09,C(159,223,218),false)
+   box(root,"Window muntin",x+dx,5.15,z-4.44,.10,2.0,.08,cream,false)
+   orb(root,"Porch sconce",x+dx,6.55,z-3.9,.52,.72,.52,gold,Enum.Material.Neon)
+  end
+ end
+ -- Front-facing welcome sign and a modest homecoming stage. The server only
+ -- fills it from a returning player's verified saved first-place record.
+ self.champion=sign(root,"HARBOR CHAMPION",24,8.15,6,16,2.4,"Awaiting the next crew",navy,gold)
+ box(root,"Homecoming stage",24,.83,8.5,10,.55,4.8,wood,true)
+ for _,dx in ipairs({-4.2,4.2})do cylinder(root,"Celebration post",24+dx,3.4,6.5,5.7,.5,navy,true);orb(root,"Celebration globe",24+dx,6.3,6.5,.95,.95,.95,gold,Enum.Material.Neon)end
  root:SetAttribute("ArtReady",true);return self
 end
 function H.update(self,summary,now)

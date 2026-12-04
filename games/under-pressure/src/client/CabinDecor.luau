@@ -8,8 +8,9 @@ end
 function M.set(self,root,round)
  local theme=T.at(round);if self.theme==theme then return end;self.theme=theme
  if self.model then self.model:Destroy()end
- local m=Instance.new("Model");m.Name="ExpeditionCabinArt";m.Parent=root;self.model=m
+ local m=Instance.new("Model");m.Name="ExpeditionCabinArt";m.Parent=root;self.model=m;self.swingItems={};self.trimItems={}
  local accent=C(table.unpack(theme.accent));local trim=C(table.unpack(theme.trim))
+ for _,x in ipairs({-25,-18,18,25})do local lamp=p(m,"Animated cabin lantern",Vector3.new(x,20.3,-19.7),Vector3.new(.80,1.35,.80),accent);lamp.Material=Enum.Material.Neon;local base=lamp.CFrame;table.insert(self.swingItems,{part=lamp,base=base,phase=x});local bracket=p(m,"Lantern bracket",Vector3.new(x,21.1,-19.7),Vector3.new(1.02,.26,1.02),trim);table.insert(self.trimItems,bracket)end
  for _,side in ipairs({-1,1})do
   local x=side*11
   local function shape(name,dx,dy,sx,sy,sz,color,rot,kind)return p(m,name,Vector3.new(x+dx,21.3+dy,-20.95),Vector3.new(sx,sy,sz),color,kind,rot)end
@@ -29,5 +30,10 @@ function M.set(self,root,round)
    shape("Friendly whale emblem",0,.10,3.0,1.72,.5,trim);shape("Whale tail",1.52,.56,1.24,.5,.38,trim,.65);shape("Whale belly",-.30,-.36,1.9,.65,.35,accent);shape("Whale eye",-.83,.32,.18,.18,.60,C(23,77,110))
   end
  end
+end
+function M.frame(self,depth,reduced,t,paint)
+ if not self.swingItems then return end;local stress=math.clamp(((depth or 100)-100)/650,0,1)
+ for _,v in ipairs(self.swingItems)do v.part.CFrame=v.base*CFrame.Angles(0,0,reduced and 0 or math.sin(t*2+v.phase)*(.025+stress*.15));v.part.Transparency=reduced and .04 or .05+stress*.13*(1+math.sin(t*5+v.phase)) end
+ local key=tostring(paint);if self.trimKey~=key..tostring(self.theme)then self.trimKey=key..tostring(self.theme);local catalog=require(game:GetService("ReplicatedStorage").Shared:WaitForChild("ShipCatalog"));local skin=catalog.catalog[key] or catalog.catalog.classic;for _,v in ipairs(self.trimItems)do v.Color=C(table.unpack(skin.trim))end end
 end
 return M

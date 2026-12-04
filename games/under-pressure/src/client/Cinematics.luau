@@ -7,6 +7,7 @@ local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
 local Themes=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CabinThemes"))
 local Decor=require(script.Parent:WaitForChild("CabinDecor"))
+local Ship=require(game:GetService("ReplicatedStorage").Shared:WaitForChild("ShipCatalog"))
 local C=Color3.fromRGB
 local F={}
 local palette={C(244,181,82),C(70,205,186),C(229,107,104),C(163,144,225),C(107,184,237),C(198,219,103),C(228,137,193)}
@@ -114,6 +115,7 @@ function F.update(self,s)
  end
  self.root:SetAttribute("RenderedCrewCount",#seats)
  local few=s.phase=="dive" and #seats>=1 and #seats<=4
+ self.finalFew=few;self.paint=s.ship or "classic"
  for _,seat in ipairs(seats) do local rig=self.crew[seat.player.id];local light=rig.model.PrimaryPart:FindFirstChild("FinalSurvivorSpotlight");if few then if not light then light=Instance.new("PointLight");light.Name="FinalSurvivorSpotlight";light.Color=C(255,222,152);light.Parent=rig.model.PrimaryPart end;light.Brightness=#seats==1 and 2.1 or 1.25;light.Range=#seats==1 and 21 or 14 elseif light then light:Destroy()end end
 end
 function F.frame(self,reduced,depth)
@@ -121,13 +123,16 @@ function F.frame(self,reduced,depth)
  if t-self.lastFrame<(#self.seats>32 and .12 or #self.seats>12 and .075 or .05) then return end
  self.lastFrame=t
  local clock=reduced and 0 or t
+ Decor.frame(self,depth,reduced,clock,self.paint)
  Worlds.frame(self.world,depth,reduced,t);if self.sea then self.sea.Color=Worlds.color(self.round,depth)end
  for _,seat in ipairs(self.seats) do
   local rig=self.crew[seat.player.id];if rig then
    local q=seat
    if not reduced and #self.seats<=12 and rig.fromSeat and rig.seatChanged then local a=math.clamp((t-rig.seatChanged)/.48,0,1);local ease=1-(1-a)^3;local old=rig.fromSeat;q={player=seat.player,x=old.x+(seat.x-old.x)*ease,y=old.y+(seat.y-old.y)*ease,z=old.z+(seat.z-old.z)*ease,scale=old.scale+(seat.scale-old.scale)*ease,row=seat.row,col=seat.col};if a>=1 then rig.fromSeat=nil end else rig.fromSeat=nil end
    if math.abs((rig.scale or 0)-q.scale)>.0001 then rig.model:ScaleTo(q.scale);rig.scale=q.scale end;rig.drawSeat=q
-   local em=self.emotions[seat.player.id];Animal.pose(rig,q,clock,self.stress,reduced,#self.seats,em and em.untilAt>t and em.code or nil)
+   local em=self.emotions[seat.player.id];local expression=em and em.untilAt>t and em.code or nil
+   if self.finalFew and not expression then local beat=math.floor(clock*.65+seat.col*1.7)%5;expression=beat==0 and "salute" or beat==2 and "panic" or nil end
+   Animal.pose(rig,q,clock,self.stress,reduced,#self.seats,expression)
   end
  end
  if self.needle then

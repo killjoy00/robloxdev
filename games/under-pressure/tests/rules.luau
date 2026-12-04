@@ -152,7 +152,7 @@ print("Harbor layout: visible boarding boundaries, safe dock and five distinct r
 local Progress=require("../src/shared/Progression")
 local ShipCatalog=require("../src/shared/ShipCatalog")
 local t=86400000*21000;local progress=Progress.normalize(nil);local dives={};for i=1,6 do dives[i]={round=i,outcome="escaped",depth=400,closeCallBonus=2,solo=true}end
-for i=1,7 do Progress.add(progress,{id=tostring(i),at=t+i,rank=1,total=42,practice=i>3,dives=dives})end
+for i=1,7 do Progress.add(progress,{id=tostring(i),at=t+i,rank=1,total=42,practice=i>3,eligibleOnline=i<=3,dives=dives})end
 local view=Progress.view(progress,{matches=7,dives=42},t);assert(view.weeklyDone==3 and view.weeklyReward and view.weekScore==42 and view.weekDepth==400 and view.discoveries["6"] and view.level.level>1)
 assert(ShipCatalog.allowed("aurora",{},progress) and not ShipCatalog.allowed("gold",{wins=4},progress) and not ShipCatalog.allowed("bad",{},progress))
 local practice=Progress.normalize(nil);Progress.add(practice,{at=t,practice=true,rank=1,total=999,dives=dives});assert(Progress.view(practice,{},t).dayScore==0)
