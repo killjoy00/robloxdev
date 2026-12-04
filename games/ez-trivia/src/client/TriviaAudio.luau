@@ -4,7 +4,6 @@ local A={}
 local enabled=true
 local inLobby=false
 local currentMusic=nil
-local ambienceSerial=0
 local sounds={}
 local volumes={theme=.12,intro=.23,tick=.16,correct=.30,wrong=.21,victory=.33,choose=.12,crowd=.18}
 local group=Instance.new("SoundGroup");group.Name="EZTriviaAudio";group.Volume=1;group.Parent=SoundService
@@ -16,16 +15,24 @@ for name,id in pairs(Assets) do
 end
 function A.enabled() return enabled end
 local function music()
-    return inLobby and (sounds.lounge or sounds.theme) or sounds.theme
+    return inLobby and sounds.lounge and sounds.lounge.IsLoaded and sounds.lounge or sounds.theme
 end
 local function updateMusic()
     local desired=music()
     if currentMusic~=desired then if currentMusic then currentMusic:Stop() end;currentMusic=desired end
     if desired then
-        desired.PlaybackSpeed=inLobby and not sounds.lounge and .82 or 1
+        desired.PlaybackSpeed=inLobby and desired==sounds.theme and .82 or 1
         desired.Volume=inLobby and .085 or .12
         if enabled and not desired.IsPlaying then desired:Play() elseif not enabled and desired.IsPlaying then desired:Stop() end
     end
+end
+if sounds.lounge then
+    local lounge=sounds.lounge
+    lounge.Loaded:Connect(function() if inLobby then updateMusic() end end)
+    task.spawn(function()
+        pcall(function() game:GetService("ContentProvider"):PreloadAsync({lounge}) end)
+        if inLobby then updateMusic() end
+    end)
 end
 function A.setLobby(value)
     if inLobby~=(value==true) then inLobby=value==true;updateMusic() end
@@ -34,7 +41,6 @@ end
 -- A local, short cue shares the mute group and never cuts off match sounds.
 function A.ambient(name)
     if not enabled or not inLobby or not sounds[name] then return end
-    ambienceSerial+=1
     local cue=sounds[name]:Clone();cue.Name="StudioAmbience";cue.Looped=false;cue.Volume=name=="crowd" and .055 or .045
     cue.PlaybackSpeed=name=="choose" and .87 or 1;cue.Parent=SoundService;cue:Play()
     game:GetService("Debris"):AddItem(cue,4)
