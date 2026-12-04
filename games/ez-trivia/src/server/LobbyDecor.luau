@@ -1,0 +1,179 @@
+-- Hand-built game-show concourse: no downloaded meshes or extra asset moderation.
+local Tween=game:GetService("TweenService")
+local Layout=require(game:GetService("ReplicatedStorage").Shared.LobbyLayout)
+local D={}
+local C=Color3.fromRGB
+local navy=C(24,31,62);local plum=C(48,43,87);local ink=C(17,24,48)
+local gold=C(255,211,108);local cream=C(255,242,212);local mint=C(95,230,197)
+local pink=C(245,113,166);local blue=C(95,164,248)
+local function p(parent,name,size,cf,col,mat,collide,shape)
+    local a=Instance.new("Part");a.Name=name;a.Anchored=true;a.CanCollide=collide==true;a.CanTouch=false;a.CanQuery=collide==true;a.Size=size;a.CFrame=cf
+    a.Color=col;a.Material=mat or Enum.Material.SmoothPlastic;a.CastShadow=collide==true
+    a.TopSurface=Enum.SurfaceType.Smooth;a.BottomSurface=Enum.SurfaceType.Smooth
+    if shape then a.Shape=shape end
+    a.Parent=parent;return a
+end
+local function at(parent,name,size,x,y,z,col,mat,collide,shape)
+    return p(parent,name,size,CFrame.new(x,y,z),col,mat,collide,shape)
+end
+local function neon(parent,name,size,cf,col)
+    return p(parent,name,size,cf,col,Enum.Material.Neon,false)
+end
+local function disc(parent,name,diameter,height,x,y,z,col,mat)
+    return p(parent,name,Vector3.new(height,diameter,diameter),CFrame.new(x,y,z)*CFrame.Angles(0,0,math.pi/2),col,mat,false,Enum.PartType.Cylinder)
+end
+local function label(parent,content,x,y,w,h,color,font)
+    local t=Instance.new("TextLabel");t.BackgroundTransparency=1;t.Position=UDim2.fromScale(x,y);t.Size=UDim2.fromScale(w,h)
+    t.Text=content;t.TextColor3=color;t.TextScaled=true;t.TextWrapped=true;t.Font=font or Enum.Font.GothamBold;t.Parent=parent
+    return t
+end
+local function sign(part,title,sub,color,w,h)
+    local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Front;g.CanvasSize=Vector2.new(w or 500,h or 180);g.LightInfluence=0;g.MaxDistance=85;g.Parent=part
+    local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=ink;bg.BorderSizePixel=0;bg.Parent=g
+    local stroke=Instance.new("UIStroke");stroke.Color=color;stroke.Thickness=3;stroke.Parent=bg
+    local titleLabel=label(bg,title,.045,.065,.91,.57,color,Enum.Font.GothamBlack)
+    local subLabel=label(bg,sub,.05,.66,.9,.26,cream)
+    return titleLabel,subLabel
+end
+local function front(cf,x,y,z) return cf*CFrame.new(x,y,z) end
+local function seat(m,x,z,side)
+    local cf=CFrame.lookAt(Vector3.new(x,.65,z),Vector3.new(x-side,.65,z))
+    p(m,"Lounge bench base",Vector3.new(5.6,.65,2.4),cf,plum)
+    p(m,"Lounge cushion",Vector3.new(5.6,.5,2.35),cf*CFrame.new(0,.56,0),C(155,104,176))
+    p(m,"Lounge back",Vector3.new(5.6,1.1,.45),cf*CFrame.new(0,1,.95),C(108,78,153))
+    for _,dx in ipairs({-2.65,2.65}) do p(m,"Bench arm",Vector3.new(.25,.75,2.3),cf*CFrame.new(dx,.7,0),gold) end
+end
+local function trophy(m,cf,col)
+    p(m,"Trophy foot",Vector3.new(2.5,.35,2.1),cf,ink)
+    p(m,"Trophy stem",Vector3.new(.45,1,.45),front(cf,0,.65,0),gold,Enum.Material.Metal)
+    local cup=p(m,"Trophy cup",Vector3.new(1.8,1.5,1.5),front(cf,0,1.7,0),col,Enum.Material.Metal,false,Enum.PartType.Ball)
+    for _,s in ipairs({-1,1}) do
+        p(m,"Cup handle",Vector3.new(.40,1.05,.28),front(cf,s*.95,1.73,0)*CFrame.Angles(0,0,s*.32),gold,Enum.Material.Metal)
+    end
+    p(m,"Cup crown",Vector3.new(1.65,.18,1.4),front(cf,0,2.31,0),gold,Enum.Material.Neon)
+    return cup
+end
+local function kiosk(m,s)
+    local hue=C(table.unpack(s.color));local side=s.x>0 and 1 or -1
+    local cf=CFrame.lookAt(Vector3.new(s.x,0,s.z),Vector3.new(0,0,s.z))
+    -- Raised colored display pad is ornamental and does not affect movement.
+    disc(m,s.name.." floor medallion",12,.10,s.x,.07,s.z,hue:Lerp(navy,.77))
+    disc(m,"Inset brass ring",10.9,.12,s.x,.11,s.z,hue:Lerp(navy,.35))
+    disc(m,"Kiosk inner floor",10.5,.14,s.x,.15,s.z,navy)
+    p(m,s.name.." body",Vector3.new(7.5,3.3,2.9),front(cf,0,1.65,.75),plum)
+    p(m,"Kiosk countertop",Vector3.new(8.2,.32,3.2),front(cf,0,3.45,.75),cream)
+    neon(m,"Kiosk trim",Vector3.new(7.55,.16,.16),front(cf,0,2.96,-.75),hue)
+    for _,dx in ipairs({-3.55,3.55}) do
+        p(m,"Marquee post",Vector3.new(.25,4.0,.28),front(cf,dx,5.4,1.3),plum)
+        neon(m,"Marquee edge",Vector3.new(.10,3.4,.10),front(cf,dx,5.45,1.10),hue)
+    end
+    local screen=p(m,s.name.." marquee",Vector3.new(7.7,2.35,.3),front(cf,0,7.0,1.1),ink)
+    sign(screen,s.name,s.sub,hue,640,200)
+    for i=1,5 do
+        neon(m,"Marquee bulb",Vector3.new(.20,.20,.20),front(cf,(i-3)*1.45,8.28,.92),hue)
+    end
+    if s.id=="practice" then
+        local screen2=p(m,"Arcade quiz screen",Vector3.new(3.75,1.6,.28),front(cf,0,4.68,.64),ink)
+        sign(screen2,"A  B  C  D","QUICK QUIZ",mint,440,170)
+        for i,col in ipairs({blue,pink,mint,gold}) do
+            neon(m,"Arcade button",Vector3.new(.60,.22,.60),front(cf,(i-2.5)*.80,3.74,-.40),col)
+        end
+    elseif s.id=="prizes" then
+        trophy(m,front(cf,-1.8,3.81,.70),gold);trophy(m,front(cf,1.7,3.81,.70),hue:Lerp(cream,.35))
+        p(m,"Display glass",Vector3.new(6.8,2.8,.13),front(cf,0,5.0,-.57),C(159,225,243),Enum.Material.Glass).Transparency=.83
+    elseif s.id=="daily" then
+        local clock=p(m,"Daily challenge clock",Vector3.new(2.9,2.9,.27),front(cf,0,5.05,.64),ink)
+        sign(clock,"24H","DAILY QUIZ",blue,320,320)
+        for _,x in ipairs({-2.5,2.5}) do neon(m,"Daily clock light",Vector3.new(.25,1.2,.25),front(cf,x,4.25,.3),blue) end
+    elseif s.id=="career" then
+        for i,col in ipairs({pink,blue,gold}) do
+            local x=(i-2)*2.15
+            p(m,"Wardrobe display",Vector3.new(1.5,1.5,.6),front(cf,x,4.65,.45),col)
+            for _,sx in ipairs({-1,1}) do p(m,"Jacket sleeve",Vector3.new(.5,.92,.55),front(cf,x+sx*.9,4.6,.45),col) end
+            neon(m,"Jersey trim",Vector3.new(.9,.12,.12),front(cf,x,4.33,.08),cream)
+        end
+    elseif s.id=="club" then
+        local card=p(m,"Club mission board",Vector3.new(4,2.2,.2),front(cf,0,4.9,.6),ink)
+        sign(card,"★  CLUB","YOUR NEXT REWARD",hue,420,230)
+    else
+        for i,col in ipairs({mint,pink}) do
+            local x=(i-1.5)*2.4
+            p(m,"Friend figure",Vector3.new(1.35,1.25,.8),front(cf,x,4.27,.5),col)
+            p(m,"Friend head",Vector3.new(.95,.95,.9),front(cf,x,5.4,.5),cream,nil,false,Enum.PartType.Ball)
+        end
+    end
+end
+function D.build(parent)
+    local m=Instance.new("Model");m.Name="Showtime Studio Lobby";m.Parent=parent
+    at(m,"Lobby foundation",Vector3.new(82,1.7,64),0,-1,118,ink,Enum.Material.SmoothPlastic,true)
+    at(m,"Lobby terrazzo",Vector3.new(78,.4,60),0,-.15,118,navy,nil,true)
+    -- Low solid perimeter guards: the front gate is theatrical, not a fall hazard.
+    for _,x in ipairs({-39,39}) do
+        at(m,"Side guard",Vector3.new(.8,2.5,60),x,1.15,118,plum,nil,true)
+        neon(m,"Side gold ribbon",Vector3.new(.20,.17,60),CFrame.new(x,2.5,118),gold)
+    end
+    for _,z in ipairs({88,148}) do
+        at(m,"End guard",Vector3.new(78,2.5,.8),0,1.15,z,plum,nil,true)
+        neon(m,"End ribbon",Vector3.new(78,.17,.20),CFrame.new(0,2.5,z),gold)
+    end
+    at(m,"Carpet runner",Vector3.new(13,.055,46),0,.08,118,C(77,43,108))
+    for _,x in ipairs({-6.7,6.7}) do neon(m,"Carpet piping",Vector3.new(.11,.035,46),CFrame.new(x,.13,118),gold) end
+    for _,z in ipairs({105,119,133}) do
+        for _,x in ipairs({-10,10}) do
+            local arrow=at(m,"Wayfinding inlay",Vector3.new(2.2,.035,1.2),x,.11,z,cream,Enum.Material.SmoothPlastic)
+            local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Top;g.CanvasSize=Vector2.new(200,110);g.LightInfluence=0;g.Parent=arrow
+            label(g,x<0 and "◀" or "▶",0,0,1,1,plum,Enum.Font.GothamBlack)
+        end
+    end
+    -- Central open arch and countdown marquee, visible from spawn.
+    local gate=Layout.Gate.z
+    for _,x in ipairs({-8.8,8.8}) do
+        at(m,"Entry pillar plinth",Vector3.new(2.8,.6,3.1),x,.35,gate,cream)
+        at(m,"Entry pillar",Vector3.new(1.7,10.8,1.9),x,5.65,gate,plum)
+        neon(m,"Entry pillar light",Vector3.new(.27,9.2,.22),CFrame.new(x,5.7,gate+1.01),mint)
+        at(m,"Entry cap",Vector3.new(2.6,.55,2.5),x,11.12,gate,gold)
+        local light=Instance.new("PointLight");light.Color=mint;light.Range=15;light.Brightness=.8;light.Parent=m:FindFirstChild("Entry pillar light")
+    end
+    at(m,"Marquee crown",Vector3.new(21.4,3.6,2.1),0,13.1,gate,plum)
+    local board=p(m,"Next show display",Vector3.new(19.7,3.0,.25),CFrame.lookAt(Vector3.new(0,13.1,gate+1.18),Vector3.new(0,13.1,gate+2)),ink)
+    local gateTitle,gateSubtitle=sign(board,"EZ TRIVIA  •  SHOWTIME","JOIN THE NEXT SHOW",gold,1000,200)
+    for i=1,13 do
+        neon(m,"Theater marquee bulb",Vector3.new(.36,.36,.36),CFrame.new((i-7)*1.55,15.16,gate+1.20),i%2==0 and gold or mint)
+    end
+    disc(m,"Show entry ring",12,.12,0,.12,gate+4,C(52,107,112))
+    disc(m,"Show entry center",10.7,.15,0,.17,gate+4,navy)
+    local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Top;g.CanvasSize=Vector2.new(600,600);g.LightInfluence=0
+    -- The entry decal is a flat horizontal inlay, separate from the cylinder.
+    local decal=at(m,"Entry floor graphic",Vector3.new(8,.025,8),0,.27,gate+4,navy)
+    g.Parent=decal;label(g,"▶",.20,.13,.60,.59,mint,Enum.Font.GothamBlack);label(g,"NEXT SHOW",.05,.73,.9,.20,cream)
+    -- Welcome medallion and photo wall at the far end.
+    disc(m,"Welcome medallion",15,.08,0,.11,136,gold:Lerp(plum,.32))
+    disc(m,"Welcome inset",13.7,.12,0,.16,136,plum)
+    local welcome=p(m,"Welcome wall",Vector3.new(18,5,.3),CFrame.new(0,5.4,146.8),ink)
+    sign(welcome,"WELCOME TO EZ TRIVIA","EXPLORE THE STUDIO • PLAY THE SHOW",mint,900,240)
+    for _,x in ipairs({-12,12}) do
+        at(m,"Photo wall column",Vector3.new(.55,8,.55),x,4.2,146.9,gold)
+        neon(m,"Photo wall light",Vector3.new(.18,6.5,.18),CFrame.new(x,4.6,146.55),pink)
+    end
+    for _,s in ipairs(Layout.Stations) do kiosk(m,s) end
+    -- Side alcoves, warm lighting, and a lounge outside the central walking route.
+    for _,side in ipairs({-1,1}) do
+        seat(m,side*33,126,side)
+        seat(m,side*33,137,side)
+        for _,z in ipairs({96,112,128,144}) do
+            at(m,"Lamp base",Vector3.new(1.15,.30,1.15),side*37,.22,z,cream)
+            at(m,"Lamp stalk",Vector3.new(.20,3.7,.20),side*37,2.2,z,plum)
+            local ball=at(m,"Globe lamp",Vector3.new(1.15,1.15,1.15),side*37,4.4,z,cream,Enum.Material.Neon,false,Enum.PartType.Ball)
+            local l=Instance.new("PointLight");l.Color=cream;l.Range=13;l.Brightness=.72;l.Parent=ball
+        end
+        for _,z in ipairs({108,124,141}) do
+            local planter=at(m,"Planter",Vector3.new(2.2,1.45,2.2),side*35,.80,z,plum)
+            for i=1,5 do
+                local a=i*math.pi*2/5
+                p(m,"Decorative leaf",Vector3.new(.6,1.9,.33),CFrame.new(side*35+math.cos(a)*.5,2.12,z+math.sin(a)*.5)*CFrame.Angles(.35,a,.25),C(76,173,146))
+            end
+        end
+    end
+    return {model=m,title=gateTitle,subtitle=gateSubtitle}
+end
+return D
