@@ -3,9 +3,9 @@ local Lighting=game:GetService("Lighting")
 local Workspace=game:GetService("Workspace")
 local I={}
 local C=Color3.fromRGB
-local rim=C(22,95,124)
-local mint=C(49,158,157)
-local cream=C(255,230,190)
+local rim=C(24,76,104)
+local mint=C(44,138,140)
+local cream=C(250,221,176)
 local function part(root,name,size,cf,color,mat,shape,alpha)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=mat or Enum.Material.SmoothPlastic;p.Shape=shape or Enum.PartType.Block;p.Transparency=alpha or 0;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=root;return p
 end
@@ -39,15 +39,34 @@ local function display(root)
 end
 function I.build()
  local model=Instance.new("Model");model.Name="UnderPressureInterior";model.Parent=Workspace
- Lighting.ClockTime=13;Lighting.Brightness=1.65;Lighting.Ambient=C(77,91,113);Lighting.OutdoorAmbient=C(85,119,142);Lighting.EnvironmentDiffuseScale=.35;Lighting.EnvironmentSpecularScale=.15;Lighting.ExposureCompensation=-.15;Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
- local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.19;grade.Saturation=.24;grade.TintColor=C(255,255,255);grade.Parent=Lighting
- box(model,"Cabin deck",0,-.55,0,68,1,48,C(37,116,145))
+ Lighting.ClockTime=14;Lighting.Brightness=1.85;Lighting.GlobalShadows=true;Lighting.ShadowSoftness=.45;Lighting.Ambient=C(48,64,85);Lighting.OutdoorAmbient=C(57,87,113);Lighting.EnvironmentDiffuseScale=.48;Lighting.EnvironmentSpecularScale=.12;Lighting.ExposureCompensation=-.20;Lighting.FogColor=C(39,108,147);Lighting.FogStart=180;Lighting.FogEnd=290
+ local grade=Instance.new("ColorCorrectionEffect");grade.Name="UnderPressureGrade";grade.Contrast=.26;grade.Saturation=.29;grade.TintColor=C(255,255,255);grade.Parent=Lighting
+ local floor=box(model,"Deep teal rubber deck",0,-.55,0,68,1,48,C(25,87,107));floor.CastShadow=true
+ box(model,"Cream central aisle",0,.005,0,5.2,.04,44,C(237,197,126))
+ for _,side in ipairs({-1,1})do
+  box(model,"Coral aisle piping",side*2.8,.04,0,.28,.08,44,C(215,118,104))
+  for z=-18,18,6 do box(model,"Aisle stepping stripe",side*1.35,.045,z,1.6,.04,.35,C(249,221,160))end
+ end
  for z=-20,20,5 do box(model,"Deck seam",0,-.035,z,64,.035,.07,C(126,190,196))end
  box(model,"Ceiling",0,25,0,68,1,48,C(53,147,154))
  for _,z in ipairs({-18,-5,8,21}) do segment(model,"Rounded overhead rib",Vector3.new(-32,23.7,z),Vector3.new(32,23.7,z),1.18,C(132,205,211))end
  box(model,"Window lower wall",0,2.4,-23,68,4.8,1.1,C(62,149,174))
  segment(model,"Window sill",Vector3.new(-32,4.9,-22.2),Vector3.new(32,4.9,-22.2),1.1,C(182,230,224))
- box(model,"Window upper wall",0,22,-23,68,5,1.1,cream)
+ local topWall=box(model,"Window upper wall",0,22,-23,68,5,1.1,cream);topWall.CastShadow=true
+ -- Soft enamel panels and painted signage establish the toy-submarine silhouette.
+ for _,side in ipairs({-1,1})do
+  local x=side*31.9
+  for _,z in ipairs({-13,0,13})do
+   local bolster=part(model,"Padded side-wall inset",Vector3.new(1.8,9.5,8.8),CFrame.new(x,13.5,z),C(25,94,113),nil,Enum.PartType.Ball);bolster.CastShadow=true
+   part(model,"Rounded seafoam panel",Vector3.new(1.55,8.6,7.8),CFrame.new(x-side*.36,13.5,z),C(76,172,160),nil,Enum.PartType.Ball)
+   part(model,"Warm panel inset",Vector3.new(.32,5.5,4.2),CFrame.new(x-side*1.05,13.5,z),C(238,206,153),nil,Enum.PartType.Ball)
+  end
+ end
+ for _,x in ipairs({-17,17})do
+  local plaque=box(model,"Expedition enamel sign",x,21.7,-21.95,8.6,2.0,.48,C(27,85,105))
+  local surface=Instance.new("SurfaceGui");surface.Face=Enum.NormalId.Back;surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surface.PixelsPerStud=45;surface.LightInfluence=0;surface.Parent=plaque
+  local title=Instance.new("TextLabel");title.Size=UDim2.fromScale(1,1);title.BackgroundTransparency=1;title.Font=Enum.Font.GothamBold;title.TextScaled=true;title.TextColor3=C(255,225,161);title.Text=x<0 and "DIVE CLUB" or "ALL ABOARD";title.Parent=surface
+ end
  -- Recessed navy panels and copper trim give the cabin architectural contrast.
  for _,x in ipairs({-29,-15,15,29})do box(model,"Recessed instrument panel",x,2.45,-21.8,8.1,3.4,.45,C(20,65,94));box(model,"Panel inset",x,2.45,-21.53,7.3,2.6,.16,C(41,108,127));for j=1,5 do part(model,"Panel rivet",Vector3.one*.26,CFrame.new(x-3+j,1.15,-21.38),C(239,174,80),Enum.Material.Metal,Enum.PartType.Ball)end end
  for _,z in ipairs({-18,-8,2,12,22})do box(model,"Golden deck edge",-31,.04,z,1.1,.10,7,C(223,148,54));box(model,"Golden deck edge",31,.04,z,1.1,.10,7,C(223,148,54))end
@@ -60,7 +79,14 @@ function I.build()
  end
  -- Cutaway front: the camera must see the whole cabin without looking through a wall.
  box(model,"Front lip",0,-.15,23.9,68,.55,1,mint)
- for _,x in ipairs({-23,0,23}) do lamp(model,"Overhead lamp",x,23,-2,C(255,216,157),1.25)end
+ for _,x in ipairs({-23,0,23}) do
+  local l=lamp(model,"Overhead lamp",x,23,-2,C(255,208,144),1.45)
+  local light=l:FindFirstChildOfClass("PointLight");if light then light.Shadows=x==0;light.Range=30 end
+ end
+ for _,x in ipairs({-13,13})do
+  segment(model,"Ceiling rope",Vector3.new(x,24,-18),Vector3.new(x,24,16),.22,C(27,98,115))
+  for j=0,5 do part(model,"Warm ceiling globe",Vector3.new(.62,.62,.62),CFrame.new(x,23.65,-17+j*6),j%2==0 and C(255,211,151) or C(164,220,202),nil,Enum.PartType.Ball)end
+ end
  -- Small plant pots, circular speaker grilles and warm reading lights are objects, never extra crew.
  for _,side in ipairs({-1,1})do local x=side*29;local z=12
   part(model,"Clay plant pot",Vector3.new(3.0,2.4,3.0),CFrame.new(x,1.2,z),C(239,184,137),nil,Enum.PartType.Ball)

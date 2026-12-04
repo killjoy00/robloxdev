@@ -66,6 +66,8 @@ function F.update(self,s)
  for _,m in ipairs(s.messages or {}) do if m.id>self.reactionId then self.reactionId=m.id;self.emotions[m.player]={code=m.code,untilAt=os.clock()+1.5}end end
  Worlds.set(self.world,s.round);if self.sea then self.sea.Color=Worlds.color(s.round,depth)end
  self.stress=math.clamp((depth-100)/600,0,1)
+ local revision=tostring(s.match)..":"..tostring(s.revision)
+ if revision==self.renderRevision then return end;self.renderRevision=revision
  local roster=Layout.roster(s)
  local seats=Layout.seats(roster);self.seats=seats
  local active={}
@@ -79,23 +81,31 @@ function F.update(self,s)
   local rig=self.crew[p.id];local k=seat.x..":"..seat.y..":"..seat.z..":"..seat.scale
   if not rig.drawSeat then rig.drawSeat=seat;rig.targetKey=k;rig.model:ScaleTo(seat.scale);rig.scale=seat.scale;Animal.pose(rig,seat,0,self.stress,true,#seats)
   elseif rig.targetKey~=k then rig.fromSeat=rig.drawSeat;rig.targetKey=k;rig.seatChanged=os.clock()end
-  if not rowData[seat.row] then rowData[seat.row]=seat end
+  local row=rowData[seat.row]
+  if not row then rowData[seat.row]={seat=seat,min=seat.x,max=seat.x} else row.min=math.min(row.min,seat.x);row.max=math.max(row.max,seat.x)end
  end
  for key,rig in pairs(self.crew) do if not active[key] then rig.model:Destroy();self.crew[key]=nil end end
  local layoutKey=tostring(#seats)
  if self.layoutKey~=layoutKey then self.layoutKey=layoutKey
  for _,bench in pairs(self.benches) do bench:Destroy() end;self.benches={}
  -- Lightweight tiered benches, each row derived from the actual seated roster.
- for row,seat in pairs(rowData) do
-  local bench=model(self.root,"Crew bench "..row)
-  local y=seat.y-.12;local z=seat.z
-  local width=55;local cushion=C(84,181,193);local rail=C(176,232,224)
-  part(bench,"Seat base",Vector3.new(width,.55,2.7),CFrame.new(0,y-.26,z),C(65,139,160),Enum.Material.SmoothPlastic)
-  part(bench,"Seat cushion",Vector3.new(width,.67,2.8),CFrame.new(0,y+.08,z),cushion,Enum.Material.SmoothPlastic)
-  segment(bench,"Padded front lip",Vector3.new(-width/2,y+.19,z+1.34),Vector3.new(width/2,y+.19,z+1.34),.66,rail)
-  part(bench,"Backrest",Vector3.new(width,1.72,.60),CFrame.new(0,y+.86,z-1.35),C(74,162,181),Enum.Material.SmoothPlastic)
-  segment(bench,"Rounded backrest cap",Vector3.new(-width/2,y+1.72,z-1.35),Vector3.new(width/2,y+1.72,z-1.35),.65,rail)
-  if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then orb(bench,"Seat upholstery",Vector3.new(q.x,y+.82,z-1.02),Vector3.new(3.6*q.scale,1.6,.75),C(113,199,203));orb(bench,"Upholstery top",Vector3.new(q.x,y+1.58,z-1.04),Vector3.new(3.4*q.scale,.36,.72),C(169,227,218))end end end
+ for row,data in pairs(rowData) do
+  local seat=data.seat;local bench=model(self.root,"Crew bench "..row)
+  local y=seat.y-.12;local z=seat.z;local scale=seat.scale;local center=(data.min+data.max)/2
+  local width=math.min(56,data.max-data.min+4.5*scale);local depth=math.min(3.6,2.7*scale)
+  local cushion=C(29,123,137);local rail=C(151,221,201);local baseColor=C(18,77,101)
+  part(bench,"Seat plinth",Vector3.new(width,.55*scale,depth),CFrame.new(center,y-.28*scale,z),baseColor,Enum.Material.SmoothPlastic)
+  part(bench,"Upholstered seat",Vector3.new(width,.50*scale,depth),CFrame.new(center,y,z),cushion,Enum.Material.Fabric)
+  segment(bench,"Round cream piping",Vector3.new(center-width/2,y+.19*scale,z+depth/2),Vector3.new(center+width/2,y+.19*scale,z+depth/2),.34*scale,rail)
+  part(bench,"Backrest",Vector3.new(width,1.25*scale,.55*scale),CFrame.new(center,y+.64*scale,z-depth/2),C(40,143,151),Enum.Material.Fabric)
+  segment(bench,"Rounded backrest cap",Vector3.new(center-width/2,y+1.26*scale,z-depth/2),Vector3.new(center+width/2,y+1.26*scale,z-depth/2),.39*scale,rail)
+  for _,side in ipairs({-1,1})do
+   orb(bench,"Rounded armrest",Vector3.new(center+side*(width/2-.15*scale),y+.45*scale,z),Vector3.new(.48*scale,.68*scale,depth),baseColor)
+  end
+  if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then
+   orb(bench,"Tufted seat back",Vector3.new(q.x,y+.65*scale,z-depth/2+.20*scale),Vector3.new(2.95*q.scale,1.26*scale,.48*scale),C(68,166,169),Enum.Material.Fabric)
+   orb(bench,"Seat button",Vector3.new(q.x,y+.65*scale,z-depth/2+.49*scale),Vector3.one*.15*scale,rail)
+  end end end
   table.insert(self.benches,bench)
  end
  end
@@ -105,7 +115,7 @@ function F.update(self,s)
 end
 function F.frame(self,reduced,depth)
  local t=os.clock()
- if t-self.lastFrame<.05 then return end
+ if t-self.lastFrame<(#self.seats>32 and .12 or #self.seats>12 and .075 or .05) then return end
  self.lastFrame=t
  local clock=reduced and 0 or t
  Worlds.frame(self.world,depth,reduced,t);if self.sea then self.sea.Color=Worlds.color(self.round,depth)end

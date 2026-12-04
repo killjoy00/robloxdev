@@ -53,7 +53,9 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  local f=fur[kind];local suit=suits[colorIndex]
  local paws={};local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
  if kind=="turtle" then ball(m,"Shell",0,1.05,-.42,2.15,1.83,1.13,C(97,139,111));for _,sgn in ipairs({-1,1}) do ball(m,"Shell rim",sgn*.79,1.04,-.29,.45,1.45,.72,C(151,187,132))end end
- ball(m,"Vest",0,1.05,0,1.76,1.66,1.19,suit:Lerp(cream,.07))
+ local broad=({penguin=1.08,seal=1.18,pufferfish=1.20,crab=1.16,rabbit=.91,cat=.94,shark=1.04,turtle=1.12,octopus=1.12})[kind] or 1
+ local vest=ball(m,"Vest",0,1.05,0,1.76*broad,1.66,1.19,suit:Lerp(cream,.07));vest.Material=Enum.Material.Fabric
+ ball(m,"Vest piping",0,.69,.43,1.25*broad,.15,.38,suit:Lerp(ink,.17))
  ball(m,"Soft vest collar",0,1.72,.18,1.28,.27,.92,suit:Lerp(cream,.40))
  ball(m,"Vest pocket",0,1.13,.60,.72,.50,.17,cream);ball(m,"Submarine badge",0,1.13,.71,.31,.22,.065,C(84,164,182))
  for _,sgn in ipairs({-1,1})do ball(m,"Stitched vest button",sgn*.36,.72,.56,.13,.13,.08,suit:Lerp(cream,.6))end
@@ -122,18 +124,32 @@ function A.create(root,id,name,kind,colorIndex,own,accessory)
  elseif kind=="pufferfish" then for _,sgn in ipairs({-1,1})do for j=0,2 do ball(m,"Sunspot",sgn*(.69+j*.09),2.62-j*.18,.64-j*.025,.13,.12,.10,f:Lerp(ink,.18))end end
  end
  decorate(m,accessory,suit)
+ local headParts={}
+ for _,piece in ipairs(m:GetChildren())do
+  if piece:IsA("BasePart") and piece.Position.Y>=1.84 then table.insert(headParts,{part=piece,offset=anchor.CFrame:ToObjectSpace(piece.CFrame)})end
+ end
  local tag=Instance.new("BillboardGui");tag.Name="PlayerName";tag.Size=UDim2.fromOffset(104,20);tag.StudsOffset=Vector3.new(0,4.1,0);tag.AlwaysOnTop=false;tag.MaxDistance=110;tag.Adornee=anchor;tag.Parent=anchor
  local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=own and C(251,224,155) or C(214,237,223);l.BackgroundTransparency=.12;l.Text=own and "YOU" or name;l.TextColor3=ink;l.TextSize=11;l.Font=Enum.Font.GothamBold;l.TextTruncate=Enum.TextTruncate.AtEnd;l.Parent=tag;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,6);c.Parent=l
- return {model=m,tag=tag,eyes=eyes,own=own,paws=paws}
+ return {model=m,tag=tag,eyes=eyes,own=own,paws=paws,headParts=headParts,kind=kind}
 end
 function A.pose(rig,seat,t,stress,reduced,count,emotion)
  local happy=emotion=="cheer" or emotion=="laugh" or emotion=="respect" or emotion=="dance" or emotion=="wave" or emotion=="heart";local scared=stress>.68 or emotion=="panic" or emotion=="cry"
- local variant=(seat.player and seat.player.animal) or "";local tempo=({otter=2.4,axolotl=1.7,cat=2.9,frog=3.2,penguin=1.8,rabbit=3.7,pufferfish=2.2,crab=2.7,seal=1.9,shark=2.1,turtle=1.2,octopus=2.5})[variant] or 2
+ local variant=rig.kind or (seat.player and seat.player.animal) or "";local tempo=({otter=2.4,axolotl=1.7,cat=2.9,frog=3.2,penguin=1.8,rabbit=3.7,pufferfish=2.2,crab=2.7,seal=1.9,shark=2.1,turtle=1.2,octopus=2.5})[variant] or 2
  local phase=t*(happy and 9 or scared and 12 or tempo)+seat.col*1.3+seat.row
  local bob=reduced and 0 or happy and math.abs(math.sin(phase))*.24 or math.sin(phase)*(scared and .12 or .06)
  if not reduced and not emotion and not scared then bob+=variant=="rabbit" and math.max(0,math.sin(phase*.7))*.09 or variant=="frog" and math.max(0,math.sin(phase*.5))*.12 or 0 end
  local roll=reduced and 0 or emotion=="dance" and math.sin(t*8)*.22 or emotion=="facepalm" and -.16 or emotion=="salute" and .06 or math.sin(phase)*(happy and .075 or scared and .045 or .008)
  rig.model:PivotTo(CFrame.new(seat.x,seat.y+bob,seat.z)*CFrame.Angles(0,0,roll))
+ -- Acting beats: curious head turns, worried recoil and happy nods. Only the
+ -- closest actors use the articulated pose; crowd rigs keep their silhouettes.
+ local detailed=count<=12
+ if detailed or rig.headArticulated then
+  local yaw=not reduced and detailed and (scared and math.sin(phase*.52)*.14 or happy and math.sin(phase*.34)*.12 or math.sin(t*.8+seat.col)*.18) or 0
+  local pitch=not reduced and detailed and (scared and -.09 or happy and math.sin(phase*.55)*.10 or math.sin(phase*.33)*.025) or 0
+  local pivot=rig.model:GetPivot()*CFrame.new(0,2.12*seat.scale,0)*CFrame.Angles(pitch,yaw,0)*CFrame.new(0,-2.12*seat.scale,0)
+  for _,part in ipairs(rig.headParts)do part.part.CFrame=pivot*CFrame.new(part.offset.Position*seat.scale)*part.offset.Rotation end
+  rig.headArticulated=detailed
+ end
  if rig.tag.Parent then rig.tag.Enabled=count<=12 or rig.own
  rig.tag.StudsOffset=Vector3.new(0,4.65*seat.scale,0) end
  for _,paw in ipairs(rig.paws) do local arm=0;if emotion=="wave" and paw.sign==1 then arm=-2.2+(reduced and 0 or math.sin(t*14)*.3) elseif emotion=="salute" and paw.sign==1 then arm=-2.4 elseif emotion=="facepalm" and paw.sign==1 then arm=-2.65 elseif emotion=="flex" then arm=-1.55 elseif happy then arm=-.9 elseif not reduced and scared then arm=-.25-math.abs(math.sin(phase+paw.sign))*.32 elseif not reduced and variant=="crab" then arm=-.15-math.abs(math.sin(phase+paw.sign))*.25 end;local offset=paw.offset.Position*seat.scale;paw.part.CFrame=rig.model:GetPivot()*CFrame.new(offset+Vector3.new(0,math.abs(arm)*.18*seat.scale,0))*CFrame.Angles(0,0,paw.sign*arm) end
