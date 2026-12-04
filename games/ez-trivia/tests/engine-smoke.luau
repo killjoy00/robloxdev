@@ -25,10 +25,19 @@ assert(stage.lobby.model:FindFirstChild("backstage foundation") and stage.lobby.
 local spawn=stage.model:FindFirstChild("Studio arrival")
 assert(spawn and spawn:IsA("SpawnLocation") and L.contains(spawn.Position.X,spawn.Position.Z))
 for i,zone in ipairs(R.Zones) do
-    assert(R.zone(zone[1],4,zone[2])==i and stage.pads[i].CanCollide)
+    local pad=stage.pads[i]
+    assert(R.zone(zone[1],4,zone[2])==i and pad.CanCollide)
+    assert((pad.Position-Vector3.new(zone[1],.57,zone[2])).Magnitude<.001 and pad.Size==Vector3.new(24,.16,24),"answer footprint changed")
+    assert(pad.CFrame.LookVector:Dot(Vector3.xAxis)>.9999 and pad.CFrame.RightVector:Dot(Vector3.zAxis)>.9999 and pad.CFrame.UpVector:Dot(Vector3.yAxis)>.9999,"answer canvas orientation incorrect")
+    local surface=pad:FindFirstChildOfClass("SurfaceGui")
+    assert(surface and surface.Face==Enum.NormalId.Top,"answers no longer flat on platform")
 end
 local q={id="smoke",tier="easy",category="Test",prompt="Two plus two?",answers={"One","Two","Three","Four"},correct=4,explanation="Four."}
 stage:phase("question",q,1,"rapid")
+for i,answer in ipairs(q.answers) do
+    assert(stage.captions[i].Text==R.Letters[i].."  /  "..answer,"floor answer mapping changed")
+end
+print("EZ_ANSWER_ORIENTATION_PASS",#stage.pads)
 stage:showLobby({mode="rapid",phase="question",question=R.public(q,false),standings={}})
 assert(stage.lobby.liveBody.Text:find("Two plus two?",1,true))
 assert(not stage.lobby.liveBody.Text:find("ANSWER:",1,true))

@@ -60,6 +60,11 @@ function Stage.new()
         local x,z=c[1],c[2];local hue=palette[i]
         part(a,"Answer deck "..i,Vector3.new(24.8,.44,24.8),Vector3.new(x,.27,z),steel)
         local pad=part(a,"Answer "..R.Letters[i],Vector3.new(24,.16,24),Vector3.new(x,.57,z),hue:Lerp(navy,.62))
+        -- Roblox Top SurfaceGui canvas right is local -Z and canvas down is
+        -- local +X. Rotate the square pad -90 degrees around Y so text is
+        -- upright to the default camera on the +Z side. The pad footprint,
+        -- world-space answer zones, runway and collision remain unchanged.
+        pad.CFrame=CFrame.new(x,.57,z)*CFrame.Angles(0,-math.pi/2,0)
         self.pads[i]=pad;self.rails[i]={}
         for _,dz in ipairs({-12.15,12.15}) do
             table.insert(self.rails[i],strip(a,"Answer edge",Vector3.new(24.5,.14,.24),Vector3.new(x,.7,z+dz),hue))
