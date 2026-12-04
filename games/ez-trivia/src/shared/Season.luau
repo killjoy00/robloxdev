@@ -9,12 +9,48 @@ S.Events={
     {name="Legends & Lore",theme="castle",categories={"Mythology & Legends","History","Art & Architecture"}},
 }
 S.Bots={
-    {id=-1,name="Bolt",skill={easy=.85,medium=.63,hard=.37},color={85,166,255}},
-    {id=-2,name="Pip",skill={easy=.72,medium=.50,hard=.30},color={255,170,88}},
-    {id=-3,name="Nova",skill={easy=.90,medium=.69,hard=.44},color={169,125,255}},
+    {id=-1,name="Bolt",personality="Fast & fearless",pace=.21,skill={easy=.85,medium=.58,hard=.29},color={85,166,255}},
+    {id=-2,name="Pip",personality="Cheerful wildcard",pace=.48,skill={easy=.70,medium=.50,hard=.32},color={255,170,88}},
+    {id=-3,name="Nova",personality="Patient strategist",pace=.69,skill={easy=.91,medium=.71,hard=.48},color={169,125,255}},
 }
 function S.event(matchNumber)
     return S.Events[(math.max(1,matchNumber)-1)%#S.Events+1]
+end
+function S.voteOptions(matchNumber)
+    local out={}
+    for offset=0,2 do
+        local n=(math.max(1,matchNumber)-1+offset*2)%#S.Events+1
+        table.insert(out,n)
+    end
+    return out
+end
+function S.voteWinner(options,votes)
+    local counts={}
+    for _,id in ipairs(options) do counts[id]=0 end
+    for _,id in pairs(votes) do if counts[id]~=nil then counts[id]+=1 end end
+    local best=options[1]
+    for _,id in ipairs(options) do if counts[id]>counts[best] then best=id end end
+    return best,counts
+end
+function S.distribution(choices,eligible)
+    local counts={0,0,0,0}
+    local skipped=0
+    for _,id in ipairs(eligible) do
+        local a=choices[id]
+        if type(a)=="number" and counts[a]~=nil then counts[a]+=1 else skipped+=1 end
+    end
+    return counts,skipped
+end
+function S.podium(rows,winners)
+    local out={}
+    for _,row in ipairs(rows) do if row.active and row.attempts==10 then table.insert(out,row) end end
+    table.sort(out,function(a,b)
+        local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
+        if aw~=bw then return aw end
+        if a.points~=b.points then return a.points>b.points end
+        return a.id<b.id
+    end)
+    return out
 end
 function S.botChoice(bot,tier,correct,rng)
     if rng:NextNumber() < (bot.skill[tier] or .5) then return correct end

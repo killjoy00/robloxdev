@@ -26,7 +26,12 @@ function T.apply(stage,key)
         end
     end
     local lighting=game:GetService("Lighting");lighting.ClockTime=theme.time;lighting.Ambient=rgb(theme.sky);lighting.OutdoorAmbient=rgb(theme.sky)
+    -- Distinct scenic silhouettes, all beyond the playable 80x80 floor.
     if key=="space" then
+        for _,side in ipairs({-1,1}) do
+            p(m,"Station wing",Vector3.new(8,6,40),CFrame.new(side*49,6,0),C(72,89,137),Enum.Material.Metal)
+            for j=-3,3 do p(m,"Station window",Vector3.new(.4,2.8,4),CFrame.new(side*44.8,7,j*5),C(95,205,246),Enum.Material.Neon) end
+        end
         for i=1,6 do
             local x=(i-3.5)*16;local z=-54-(i%2)*6
             p(m,"Planet",Vector3.new(7+i%3*3,7+i%3*3,7+i%3*3),CFrame.new(x,19+i%3*4,z),C(78+i*23,91+i*12,176+i*8),Enum.Material.Neon,Enum.PartType.Ball)
@@ -35,6 +40,13 @@ function T.apply(stage,key)
             p(m,"Star",Vector3.new(.5,.5,.5),CFrame.new((i*37%110)-55,18+i*13%24,-62),C(223,235,255),Enum.Material.Neon,Enum.PartType.Ball)
         end
     elseif key=="island" then
+        for _,side in ipairs({-1,1}) do
+            p(m,"Sand shore",Vector3.new(11,1,84),CFrame.new(side*46,-.5,0),C(232,205,146),Enum.Material.Sand)
+            for j=-2,2 do
+                p(m,"Beach umbrella pole",Vector3.new(.18,5,.18),CFrame.new(side*47,2,j*14),C(235,226,188))
+                p(m,"Beach umbrella",Vector3.new(4,.65,4),CFrame.new(side*47,4.6,j*14),j%2==0 and C(251,146,117) or C(73,189,191),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+            end
+        end
         for _,x in ipairs({-46,-35,35,46}) do
             local z=-46
             p(m,"Palm trunk",Vector3.new(1.3,12,1.3),CFrame.new(x,5,z)*CFrame.Angles(0,0,math.rad(x>0 and 8 or -8)),C(137,92,57))
@@ -45,6 +57,10 @@ function T.apply(stage,key)
         end
         p(m,"Ocean",Vector3.new(136,.4,136),CFrame.new(0,-1.7,0),C(38,148,178),Enum.Material.SmoothPlastic)
     elseif key=="castle" then
+        for _,side in ipairs({-1,1}) do
+            p(m,"Outer rampart",Vector3.new(4,8,70),CFrame.new(side*48,3.5,0),C(107,95,117),Enum.Material.Slate)
+            for j=-5,5 do p(m,"Rampart crenel",Vector3.new(4,2,3),CFrame.new(side*48,8,j*6),C(130,118,140),Enum.Material.Slate) end
+        end
         for _,x in ipairs({-46,46}) do
             for _,z in ipairs({-46,46}) do
                 p(m,"Castle tower",Vector3.new(8,17,8),CFrame.new(x,8,z),C(112,101,126),Enum.Material.Slate)

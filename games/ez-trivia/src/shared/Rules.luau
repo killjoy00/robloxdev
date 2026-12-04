@@ -1,9 +1,9 @@
 local R = {}
 R.Rounds = 10
-R.Intermission = 5
+R.Intermission = 12
 R.IntroSeconds = 1.4
 R.RevealSeconds = 3.5
-R.ResultsSeconds = 9
+R.ResultsSeconds = 12
 R.MaxTiebreaks = 3
 R.ScoreFormat = 2
 R.BasePoints = 100

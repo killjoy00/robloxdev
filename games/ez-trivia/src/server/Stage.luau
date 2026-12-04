@@ -150,6 +150,7 @@ end
 function Stage:theme(key) Themes.apply(self,key) end
 function Stage:phase(phase,q,index)
     self:stopPulse()
+    if self.celebration and phase~="results" then self.celebration:Destroy();self.celebration=nil end
     local visual=q and (phase=="question" or phase=="reveal") and q.visual or nil
     FlagView.draw(self.flag,visual)
     if visual then
@@ -213,6 +214,33 @@ function Stage:standings(rows,winners)
             return a.id<b.id
         end)
         for i=1,3 do self.podiums[i].Text=ranked[i] and ranked[i].name or "" end
+    end
+end
+function Stage:distribution(counts,skipped,correct)
+    for i,count in ipairs(counts) do
+        local label=self.captions[i]
+        label.Text=label.Text.."  •  "..count.." PICK"..(count==1 and "" or "S")
+        for _,caption in ipairs(self.edgeCaptions[i]) do caption.Text=label.Text end
+        local pad=self.pads[i]
+        if i==correct then
+            local t=Tween:Create(pad,TweenInfo.new(.35,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,4,true),{Color=Color3.fromRGB(93,242,160)})
+            t:Play();table.insert(self.tweens,t)
+        end
+    end
+    self.title.Text="ANSWER REVEAL  /  "..counts[correct].." CORRECT"..(skipped>0 and "  •  "..skipped.." NO PICK" or "")
+end
+function Stage:ceremony(won)
+    if self.celebration then self.celebration:Destroy() end
+    if not won then self.celebration=nil;return end
+    local folder=Instance.new("Folder");folder.Name="Podium celebration";folder.Parent=self.model;self.celebration=folder
+    for i,x in ipairs({-10,10}) do
+        local p=part(folder,"Celebration fountain",Vector3.new(.2,.2,.2),Vector3.new(x,1,33),gold,nil,false)
+        p.Transparency=1
+        local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(gold,ice);e.Lifetime=NumberRange.new(1.2,2.5);e.Speed=NumberRange.new(8,15)
+        e.Rate=18;e.SpreadAngle=Vector2.new(24,24);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
+        e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(1,0)})
+        e.Parent=p;e:Emit(40)
+        local l=Instance.new("PointLight");l.Color=gold;l.Range=15;l.Brightness=2;l.Parent=p
     end
 end
 function Stage:clock(left)

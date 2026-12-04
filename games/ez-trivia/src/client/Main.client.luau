@@ -9,6 +9,8 @@ local Career=require(RS.Shared:WaitForChild("Career"))
 local FlagView=require(RS.Shared:WaitForChild("FlagView"))
 local Audio=require(script.Parent:WaitForChild("TriviaAudio"))
 local Camera=require(script.Parent:WaitForChild("ArenaCamera"))
+local DailyUI=require(script.Parent:WaitForChild("DailyUI"))
+local Marketplace=game:GetService("MarketplaceService")
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
 local action=RS:WaitForChild("EZTriviaAction")
@@ -139,11 +141,14 @@ local function control(name,caption,parent)
 end
 local toggle=control("ToggleQuestionBoard","HIDE")
 local expand=control("ExpandQuestionBoard","LARGE")
-local quick=frame(gui,"QuickControls",UDim2.new(.5,0,1,-42),UDim2.fromOffset(188,22),dark,5)
+local quick=frame(gui,"QuickControls",UDim2.new(.5,0,1,-42),UDim2.fromOffset(240,24),dark,5)
 quick.AnchorPoint=Vector2.new(.5,1);quick.BackgroundTransparency=.25
-local camBtn=control("Camera","ARENA",quick);camBtn.Size=UDim2.fromScale(.31,1)
-local soundBtn=control("Sound","SOUND ON",quick);soundBtn.Position=UDim2.fromScale(.335,0);soundBtn.Size=UDim2.fromScale(.33,1)
-local careerBtn=control("Career","CAREER",quick);careerBtn.Position=UDim2.fromScale(.69,0);careerBtn.Size=UDim2.fromScale(.31,1)
+local camBtn=control("Camera","ARENA",quick);camBtn.Size=UDim2.fromScale(.235,1)
+local soundBtn=control("Sound","SOUND ON",quick);soundBtn.Position=UDim2.fromScale(.255,0);soundBtn.Size=UDim2.fromScale(.235,1)
+local careerBtn=control("Career","CAREER",quick);careerBtn.Position=UDim2.fromScale(.51,0);careerBtn.Size=UDim2.fromScale(.235,1)
+local dailyBtn=control("Daily","DAILY",quick);dailyBtn.Position=UDim2.fromScale(.765,0);dailyBtn.Size=UDim2.fromScale(.235,1)
+local daily=DailyUI.mount(gui)
+dailyBtn.Activated:Connect(function() daily.open() end)
 camBtn.Activated:Connect(function() camBtn.Text=Camera.toggle() and "ARENA" or "FOLLOW" end)
 soundBtn.Activated:Connect(function() soundBtn.Text=Audio.toggle() and "SOUND ON" or "MUTED" end)
 local careerPanel=frame(gui,"CareerPanel",UDim2.fromScale(.5,.5),UDim2.fromScale(.86,.51),dark,13)
@@ -154,24 +159,54 @@ local close=control("Close","CLOSE",careerPanel);close.Position=UDim2.fromScale(
 close.Activated:Connect(function() careerPanel.Visible=false end)
 local careerSummary=left(text(careerPanel,"Summary",UDim2.fromScale(.035,.15),UDim2.fromScale(.93,.18),"Loading profile…",ice,Enum.Font.GothamBold,20));careerSummary.ZIndex=21
 local trophyText=left(text(careerPanel,"Trophies",UDim2.fromScale(.035,.34),UDim2.fromScale(.93,.17),"Trophies",muted,Enum.Font.GothamMedium,15));trophyText.ZIndex=21
-local outfitHeader=left(text(careerPanel,"OutfitHeader",UDim2.fromScale(.035,.52),UDim2.fromScale(.93,.07),"UNLOCKABLE OUTFITS",gold,Enum.Font.GothamBold,15));outfitHeader.ZIndex=21
-local outfitButtons={}
-for i,entry in ipairs(Career.Outfits) do
-    local b=control("Outfit"..i,entry.name,careerPanel);b.Position=UDim2.fromScale(.035+(i-1)*.235,.6);b.Size=UDim2.fromScale(.225,.14);b.ZIndex=22
-    outfitButtons[i]=b
-    b.Activated:Connect(function() action:FireServer("equip",entry.id) end)
+local scroller=Instance.new("ScrollingFrame");scroller.Name="Wardrobe";scroller.Position=UDim2.fromScale(.035,.52);scroller.Size=UDim2.fromScale(.93,.45)
+scroller.BackgroundTransparency=1;scroller.BorderSizePixel=0;scroller.ScrollBarThickness=5;scroller.CanvasSize=UDim2.fromOffset(0,0)
+scroller.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroller.ZIndex=21;scroller.Parent=careerPanel
+local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,5);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Parent=scroller
+local cosmeticButtons={}
+local order=0
+local function rowButton(name,caption)
+    order+=1
+    local b=control(name,caption,scroller);b.Size=UDim2.new(1,-8,0,36);b.LayoutOrder=order;b.ZIndex=22
+    return b
 end
-local reactHeader=left(text(careerPanel,"ReactionHeader",UDim2.fromScale(.035,.755),UDim2.fromScale(.93,.07),"REACTIONS",gold,Enum.Font.GothamBold,15));reactHeader.ZIndex=21
-local reactButtons={}
-for i,entry in ipairs(Career.Reactions) do
-    local b=control("Reaction"..i,entry.name,careerPanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.83);b.Size=UDim2.fromScale(.30,.12);b.ZIndex=22
-    reactButtons[i]=b
-    b.Activated:Connect(function() action:FireServer("react",entry.id) end)
+local shop=rowButton("ShowtimePack","STYLE PACK • Cosmetic only")
+local function addList(field,entries)
+    order+=1
+    local h=left(text(scroller,"Header"..field,UDim2.new(),UDim2.new(1,-8,0,20),string.upper(field),gold,Enum.Font.GothamBold,15))
+    h.LayoutOrder=order;h.ZIndex=22
+    for _,entry in ipairs(entries) do
+        local b=rowButton(field..entry.id,entry.name)
+        table.insert(cosmeticButtons,{button=b,field=field,entry=entry,entries=entries})
+        b.Activated:Connect(function()
+            if field=="reaction" then action:FireServer("react",entry.id)
+            else action:FireServer("cosmetic",field,entry.id) end
+        end)
+    end
 end
+addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("reaction",Career.Reactions)
+local passPrice=nil
+local seenPassId=0
+local function getPrice()
+    local id=player:GetAttribute("TriviaPassId") or 0
+    if id<=0 or id==seenPassId then return end
+    seenPassId=id
+    task.spawn(function()
+        local ok,result=pcall(function() return Marketplace:GetProductInfo(id,Enum.InfoType.GamePass) end)
+        if ok and type(result)=="table" and result.IsForSale==true and type(result.PriceInRobux)=="number" then
+            passPrice=result.PriceInRobux
+            if not player:GetAttribute("TriviaPremium") then shop.Text="STYLE PACK  •  "..passPrice.." ROBUX  /  cosmetic only";shop.Active=true;shop.AutoButtonColor=true end
+        else shop.Text="STYLE PACK • not available for purchase";shop.Active=false;shop.AutoButtonColor=false end
+    end)
+end
+shop.Activated:Connect(function()
+    local id=player:GetAttribute("TriviaPassId") or 0
+    if id>0 and passPrice and not player:GetAttribute("TriviaPremium") then Marketplace:PromptGamePassPurchase(player,id) end
+end)
 local function careerUpdate()
     local xp=player:GetAttribute("TriviaXP") or 0
     local level=player:GetAttribute("TriviaLevel") or 1
-    local equipped=player:GetAttribute("TriviaOutfit") or "classic"
+    local premium=player:GetAttribute("TriviaPremium")==true
     local save=player:GetAttribute("TriviaSave") or ""
     careerSummary.Text=string.format("LV %d • %s\n%d XP / %d next  |  %d PvP wins  •  %d AI wins",level,Career.title(level),xp,Career.threshold(math.min(100,level+1)),player:GetAttribute("TriviaWins") or 0,player:GetAttribute("TriviaBotWins") or 0)
     local unlocked={}
@@ -179,18 +214,57 @@ local function careerUpdate()
     local trophies={}
     for _,t in ipairs(Career.Trophies) do if unlocked[t.id] then table.insert(trophies,t.name) end end
     trophyText.Text="TROPHIES "..#trophies.."/"..#Career.Trophies.."  •  "..(#trophies>0 and table.concat(trophies," / ") or "Play a full round to earn your first!").."\n"..save
-    for i,entry in ipairs(Career.Outfits) do
-        local b=outfitButtons[i];local ready=Career.allowed(Career.Outfits,entry.id,level) and (save=="Ready" or save=="Saved")
-        b.Text=entry.name..(equipped==entry.id and "\nEQUIPPED" or ready and "\nEQUIP" or "\nLV "..entry.level)
-        b.Active=ready;b.AutoButtonColor=ready;b.BackgroundColor3=equipped==entry.id and C(93,74,39) or ready and C(50,67,99) or C(33,40,58)
+    for _,r in ipairs(cosmeticButtons) do
+        local b,entry=r.button,r.entry
+        local spec=Career.CosmeticFields[r.field]
+        local equipped=spec and player:GetAttribute(spec.attribute)==entry.id
+        local ready=Career.allowed(r.entries,entry.id,level,premium) and (r.field=="reaction" or save=="Ready" or save=="Saved")
+        b.Text=entry.name..(equipped and "  •  EQUIPPED" or ready and "  •  "..(r.field=="reaction" and "PLAY" or "EQUIP") or entry.premium and "  •  STYLE PACK" or "  •  LV "..entry.level)
+        b.Active=ready;b.AutoButtonColor=ready;b.BackgroundColor3=equipped and C(93,74,39) or ready and C(50,67,99) or C(33,40,58)
     end
-    for i,entry in ipairs(Career.Reactions) do
-        local b=reactButtons[i];local ready=Career.allowed(Career.Reactions,entry.id,level)
-        b.Text=entry.name..(ready and "" or " / LV "..entry.level);b.Active=ready;b.AutoButtonColor=ready
+    local id=player:GetAttribute("TriviaPassId") or 0
+    shop.Text=premium and "STYLE PACK • OWNED (cosmetics only)" or passPrice and ("STYLE PACK  •  "..passPrice.." ROBUX  /  cosmetic only") or "STYLE PACK • not available yet"
+    shop.Active=id>0 and passPrice~=nil and not premium;shop.AutoButtonColor=shop.Active
+    if id>0 and not premium then getPrice() end
+end
+careerBtn.Activated:Connect(function() careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh") end)
+for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
+local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
+votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,108);votePanel.Visible=false
+local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.22),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
+local voteButtons={}
+for i=1,3 do
+    local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.31);b.Size=UDim2.fromScale(.30,.62)
+    voteButtons[i]=b
+    b.Activated:Connect(function()
+        local item=data.voteOptions and data.voteOptions[i]
+        if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id) end
+    end)
+end
+local function updateVote()
+    local selected=player:GetAttribute("TriviaVoteMatch")==data.matchId and player:GetAttribute("TriviaVote") or nil
+    for i,b in ipairs(voteButtons) do
+        local item=data.voteOptions and data.voteOptions[i];b.Visible=item~=nil
+        if item then b.Text=item.name..(selected==item.id and "\nYOUR VOTE" or "");b.BackgroundColor3=selected==item.id and C(98,76,37) or C(50,67,99) end
     end
 end
-careerBtn.Activated:Connect(function() careerPanel.Visible=not careerPanel.Visible;careerUpdate() end)
-for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
+player:GetAttributeChangedSignal("TriviaVote"):Connect(updateVote)
+local helpBtn=control("Help","?",quick)
+helpBtn.Position=UDim2.fromScale(.82,0);helpBtn.Size=UDim2.fromScale(.18,1)
+-- During gameplay replace the hidden career/daily slots with a tutorial toggle.
+local tutorial=player:GetAttribute("TriviaTutorialSeen")~=true
+local tutorialZoneSeen=false
+local hint=text(gui,"FirstMatchHint",UDim2.new(.5,0,1,-72),UDim2.new(.75,0,0,20),"",gold,Enum.Font.GothamBold,14)
+hint.AnchorPoint=Vector2.new(.5,1);hint.Visible=false
+helpBtn.Activated:Connect(function() tutorial=not tutorial;hint.Visible=tutorial end)
+local function tutorialText()
+    local tip=({lobby="Vote for a category or start your daily challenge.",intro="Read the category. Get ready to move!",question="Walk onto A, B, C or D. Stay there when the timer hits zero.",reveal="Green is correct. Keep a streak to earn bonus points.",results="Visit Career for XP, outfits and accessories."})[data.phase]
+    if data.phase=="question" and tutorialZoneSeen then tip="Good! You can change your answer until the timer ends." end
+    hint.Text=tip or "";hint.Visible=tutorial and tip~=nil and not daily.isLocked()
+end
+player:GetAttributeChangedSignal("TriviaTutorialSeen"):Connect(function()
+    if player:GetAttribute("TriviaTutorialSeen") then tutorial=false;tutorialText() end
+end)
 local predictor={}
 for i,card in ipairs(cards) do
     local b=Instance.new("TextButton");b.Name="Predict";b.Text="";b.BackgroundTransparency=1;b.Size=UDim2.fromScale(1,1);b.Visible=false;b.Parent=card
@@ -236,7 +310,11 @@ local function geometry()
     expand.Text=g.expanded and "SMALL" or "LARGE"
     board.Visible=(phase=="lobby" or phase=="waiting") and width>=850
     careerBtn.Visible=phase=="lobby" or phase=="waiting" or phase=="results"
-    if not careerBtn.Visible then careerPanel.Visible=false end
+    dailyBtn.Visible=careerBtn.Visible and not daily.isLocked()
+    helpBtn.Visible=not careerBtn.Visible
+    votePanel.Visible=phase=="lobby" and #(data.voteOptions or {})>0 and not daily.isLocked()
+    if not careerBtn.Visible then careerPanel.Visible=false;daily.hideIfIdle() end
+    updateVote();tutorialText()
     eventLabel.Visible=width>=850 and not live
     -- The viewport center and native touch-control corners remain unoccupied
     -- throughout all active question, intro and reveal phases.
@@ -317,7 +395,7 @@ local function read()
     local key=tostring(data.matchId)..":"..data.phase..":"..tostring(data.number)
     local changed=key~=prevKey
     if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1 end
-    Camera.phase(data.phase)
+    Camera.phase(daily.isLocked() and "waiting" or data.phase)
     Audio.start()
     eventLabel.Text=string.upper(data.event or "Classic Showdown")
     local q=data.question
@@ -359,6 +437,8 @@ local function read()
         eyebrow.Text="THE ANSWER IS"
         category.Text=string.upper(q.category)
         question.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];question.TextColor3=green
+        local picks=data.distribution or {0,0,0,0}
+        category.Text=string.format("PICKS  A %d  •  B %d  •  C %d  •  D %d%s",picks[1],picks[2],picks[3],picks[4],(data.skipped or 0)>0 and ("  •  "..data.skipped.." skipped") or "")
         info.Text=q.explanation
         local r=(data.results or {})[tostring(player.UserId)]
         if r and r.selection==q.correct then
@@ -394,8 +474,8 @@ local function read()
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
         category.Text="THE LIVE QUIZ SHOW"
-        question.Text=data.event or "Ready to play?"
-        info.Text="10 questions • run onto A, B, C or D\nSolo vs AI or compete with friends. Earn XP and outfits."
+        question.Text=data.phase=="lobby" and "Choose the next show!" or "Ready to play?"
+        info.Text="10 questions • run onto A, B, C or D\nDaily challenge and career are available between matches."
         status.Text="NEXT MATCH STARTING"
     end
     scoreUpdate()
@@ -408,6 +488,7 @@ player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
     if data.phase=="results" then status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "") end
 end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(geometry)
+player:GetAttributeChangedSignal("TriviaDailyBusy"):Connect(function() Camera.phase(player:GetAttribute("TriviaDailyBusy") and "waiting" or data.phase);geometry() end)
 geometry()
 read()
 Run.RenderStepped:Connect(function()
@@ -425,6 +506,7 @@ Run.RenderStepped:Connect(function()
         if root then local p=root.Position;zone=R.zone(p.X,p.Y,p.Z) end
         if zone~=currentZone then
             currentZone=zone
+            if zone and tutorial and not tutorialZoneSeen then tutorialZoneSeen=true;tutorialText() end
             if zone and os.clock()-lastChoiceAudio>.6 then Audio.play("choose");lastChoiceAudio=os.clock() end
             for i,s in ipairs(outlines) do
                 s.Thickness=i==zone and 3 or 1.4
