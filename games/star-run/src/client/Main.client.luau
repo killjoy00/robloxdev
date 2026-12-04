@@ -507,7 +507,9 @@ local function weaponFlash(event)
         p.Transparency=alpha
         table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
     end
-    if event.kind=="arc" or event.kind=="storm" then
+    if reduced then
+        segment(a,b,width,color,.5)
+    elseif event.kind=="arc" or event.kind=="storm" then
         local dir=(b-a).Unit
         local normal=Vector3.new(dir.Z,0,-dir.X)
         local p=a
@@ -573,6 +575,11 @@ draw=function(s)
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
+    -- Keep essential warnings separate from the four-pilot team strip.
+    local convoyActive=r and r.coop and r.phase=="combat"
+    warning.Position=UDim2.fromScale(.12,convoyActive and .301 or .215)
+    bossTrack.Position=UDim2.fromScale(.18,convoyActive and .357 or .276)
+    cue.Position=UDim2.fromScale(.10,convoyHUD.controls.Visible and .653 or .716)
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
     ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
@@ -853,11 +860,11 @@ draw=function(s)
         reconcile(bullets,r.bullets,function(v)
             local heavy=Campaign.isHeavy(v.kind)
             local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
-            local tint=v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red))
+            local tint=presentation.highContrast and (heavy and Color3.fromRGB(255,230,40) or Color3.fromRGB(255,85,210)) or (v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red)))
             if v.rivalMine then
                 local mine=part(world,Vector3.new(1.05,.64,1.05),C.amber,CFrame.new(v.x,.4,v.z),Enum.Material.Neon); mine.Shape=Enum.PartType.Ball; return mine
             end
-            return part(world,heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
+            return part(world,(heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78))*(presentation.highContrast and 1.25 or 1),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
         end)
         reconcile(friendlyShots,r.friendly,function(v)
             local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard" or v.kind=="captured_missile"
@@ -1517,7 +1524,8 @@ RunService.RenderStepped:Connect(function(dt)
     for _,lane in ipairs(beamLanes) do lane.Transparency=1 end
     if r and r.beam>0 then
         beam.Size=Vector3.new(.45+2.1*(1-math.min(1,r.beam/2.6)),.25,38)
-        beam.Transparency=.62+.10*math.sin(visualTime*20)
+        beam.Color=presentation.highContrast and Color3.fromRGB(255,230,40) or C.red
+        beam.Transparency=reduced and .50 or .62+.10*math.sin(visualTime*20)
         if r.rivalBeam and r.rivalBeamSource and #r.rivalBeamLanes>0 then
             beam.Transparency=1
             local emitter=enemies[r.rivalBeamSource]
@@ -1526,7 +1534,7 @@ RunService.RenderStepped:Connect(function(dt)
                 if lane and emitter then
                     local from=Vector3.new(emitter.x+x,-.58,emitter.z); local to=Vector3.new(x,-.58,12)
                     lane.Size=Vector3.new(.48+1.2*(1-math.min(1,r.beam/1.9)),.22,(to-from).Magnitude)
-                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Transparency=.54+.12*math.sin(visualTime*24)
+                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Color=beam.Color;lane.Transparency=reduced and .50 or .54+.12*math.sin(visualTime*24)
                 end
             end
         elseif r.bossEmitters and #r.bossEmitters>0 then
@@ -1536,7 +1544,7 @@ RunService.RenderStepped:Connect(function(dt)
                 if lane and emitter then
                     local from=Vector3.new(emitter.x,-.6,emitter.z); local to=Vector3.new(0,-.6,12)
                     lane.Size=Vector3.new(.45+1.8*(1-math.min(1,r.beam/1.8)),.20,(to-from).Magnitude)
-                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Transparency=.57+.10*math.sin(visualTime*20)
+                    lane.CFrame=CFrame.lookAt((from+to)*.5,to); lane.Color=beam.Color;lane.Transparency=reduced and .50 or .57+.10*math.sin(visualTime*20)
                 end
             end
         end
