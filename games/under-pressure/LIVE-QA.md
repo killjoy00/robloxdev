@@ -20,3 +20,6 @@ Inspect shoreline/sky, signage legibility at spawn, kiosk props, animated boats,
 
 ### Launch acceptance
 Verify first-time welcome, skip, guided lesson, boarding, returning player behavior; Creator Hub analytics event delivery and funnel attribution across teleports. Verify UTC cup rollover, qualification, ranked score, prior board and reward after three eligible matches; no bots or incomplete expeditions qualify. Test patron offer unavailable while unconfigured, confirmed pass ID/price, purchase cancellation/ownership, trial expiry, refund/rejoin, no unauthorized paint or points. No live client assertions from CI.
+
+### Departure hotfix acceptance
+Exit and rejoin a fresh published server. Board Little Dipper and verify the five-second countdown, cinematic, reserved-instance transfer and solo match starting with seven bots. Also test public crews and newly created private parties, with same reserved ID and correct roster. Verify retry on transient transfer failure and reboarding after a terminal failure; never show a successful launch on a failing transfer. Check server output for [DeepTrouble] departure categories, without logging private server IDs. Verify return to harbor. Engine teleport success requires a real Roblox client.

@@ -32,7 +32,7 @@ function M.new(state,notify,canLeave,onParty)
   if data.SourceGameId~=game.GameId or not code then return end
   task.spawn(function()
    local ok,entry=pcall(function()return parties:GetAsync(code)end)
-   if ok and type(entry)=="table" and entry.privateId==game.PrivateServerId and entry.place==game.PlaceId and entry.expires>os.time() then self.partyCode=code;onParty()end
+   if ok and Routing.partyEntry(entry,game.PlaceId,os.time()) and entry.privateId==game.PrivateServerId then self.partyCode=code;onParty()end
   end)
  end
  function self:request(p,action,raw,receipt,paint)
@@ -49,18 +49,18 @@ function M.new(state,notify,canLeave,onParty)
     if not target then return finish(p,ok and "No other ready crew right now. Stay here or invite friends." or "Crew discovery unavailable. Your current room is safe.")end
     local options=Instance.new("TeleportOptions");options.ServerInstanceId=target.job;return send(p,options)
    elseif action=="createParty" then
-    local ok,access,privateId=pcall(function()return Teleport:ReserveServerAsync(game.PlaceId)end)
-    if not ok or type(access)~="string" or type(privateId)~="string" then return finish(p,"Private room unavailable. Try again.")end
+    local privateId=Http:GenerateGUID(false)
+    if not Routing.reservedId(privateId)then return finish(p,"Private room unavailable. Try again.")end
     local code=string.upper(Http:GenerateGUID(false):gsub("%-",""):sub(1,12))
-    local entry={access=access,privateId=privateId,place=game.PlaceId,expires=os.time()+partyTTL}
+    local entry={privateId=privateId,place=game.PlaceId,expires=os.time()+partyTTL}
     local stored,result=pcall(function()return parties:SetAsync(code,entry,partyTTL)end)
     if not stored or result==false then return finish(p,"Could not create a crew invitation. Try again.")end
-    local options=Instance.new("TeleportOptions");options.ReservedServerAccessCode=access;options:SetTeleportData({party=code});return send(p,options)
+    local options=Instance.new("TeleportOptions");options.ReservedServerId=privateId;options:SetTeleportData({party=code});return send(p,options)
    elseif action=="joinParty" then
     local code=Routing.code(raw);local ok,entry=pcall(function()return parties:GetAsync(code)end)
-    if not ok or type(entry)~="table" or entry.place~=game.PlaceId or type(entry.access)~="string" or type(entry.expires)~="number" or entry.expires<=os.time() then return finish(p,"Crew code expired or not found. Ask your host for a new one.")end
+    if not ok or not Routing.partyEntry(entry,game.PlaceId,os.time()) then return finish(p,"Crew code expired or not found. Ask your host for a new one.")end
     if entry.privateId==game.PrivateServerId then return finish(p,"You are already in that crew.")end
-    local options=Instance.new("TeleportOptions");options.ReservedServerAccessCode=entry.access;options:SetTeleportData({party=code,finishedExpedition=receipt,ship=paint});return send(p,options)
+    local options=Instance.new("TeleportOptions");options.ReservedServerId=entry.privateId;options:SetTeleportData({party=code,finishedExpedition=receipt,ship=paint});return send(p,options)
    end
    finish(p,"Unknown crew action.")
   end)
