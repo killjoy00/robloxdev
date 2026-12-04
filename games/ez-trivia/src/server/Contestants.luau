@@ -123,15 +123,15 @@ local function attach(session,char)
     makeBib(folder,torso,true,base,accent)
     makeBib(folder,torso,false,base,accent)
     local accessory=session.player:GetAttribute("TriviaAccessory")
-    if accessory=="medal" or accessory=="leagueMedal" then
-        ornament(folder,torso,"Medal",Vector3.new(.38,.44,.12),CFrame.new(0,torso.Size.Y*.25,-torso.Size.Z/2-.2),gold,Enum.Material.Metal)
+    if accessory=="medal" or accessory=="leagueMedal" or accessory=="backstagePass" or accessory=="flagMedal" then
+        ornament(folder,torso,"Medal",Vector3.new(.38,accessory=="backstagePass" and .64 or .44,.12),CFrame.new(0,torso.Size.Y*.25,-torso.Size.Z/2-.2),accessory=="backstagePass" and Color3.fromRGB(95,230,197) or accessory=="flagMedal" and Color3.fromRGB(100,165,255) or gold,Enum.Material.Metal)
     elseif accessory=="antenna" then
         ornament(folder,head,"Antenna",Vector3.new(.12,.65,.12),CFrame.new(0,head.Size.Y/2+.32,0),accent)
         ornament(folder,head,"Antenna light",Vector3.new(.3,.3,.3),CFrame.new(0,head.Size.Y/2+.72,0),accent,Enum.Material.Neon)
-    elseif accessory=="halo" or accessory=="crown" or accessory=="streakHalo" then
+    elseif accessory=="halo" or accessory=="crown" or accessory=="streakHalo" or accessory=="vaultHalo" or accessory=="arcadeHalo" then
         for i=1,8 do
             local a=i*math.pi/4;local radius=head.Size.X*.58
-            ornament(folder,head,"Crown trim",Vector3.new(.28,accessory=="crown" and .35 or .12,.28),CFrame.new(math.cos(a)*radius,head.Size.Y/2+.22,math.sin(a)*radius),gold,Enum.Material.Neon)
+            ornament(folder,head,"Crown trim",Vector3.new(.28,accessory=="crown" and .35 or .12,.28),CFrame.new(math.cos(a)*radius,head.Size.Y/2+.22,math.sin(a)*radius),accessory=="arcadeHalo" and (i%2==0 and Color3.fromRGB(101,169,255) or Color3.fromRGB(245,113,166)) or gold,Enum.Material.Neon)
         end
     elseif accessory=="seasonVisor" then
         ornament(folder,head,"Season visor",Vector3.new(head.Size.X*.83,head.Size.Y*.30,.12),CFrame.new(0,head.Size.Y*.16,-head.Size.Z/2-.09),Color3.fromRGB(107,232,211),Enum.Material.Neon)
@@ -220,6 +220,9 @@ function C.update(player,kind,score,earned)
             local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
             if hum then task.spawn(function() pcall(function() hum:PlayEmote("cheer") end) end) end
         end
+    elseif kind=="miss" and session.kit then
+        local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum then task.spawn(function() pcall(function() hum:PlayEmote("shrug") end) end) end
     end
 end
 function C.react(player,id)

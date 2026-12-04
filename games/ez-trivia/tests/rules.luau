@@ -355,3 +355,59 @@ do
     assert(not L.eligible(true,false,true,false,false) and not L.eligible(true,false,false,true,false) and not L.eligible(true,false,false,false,true))
     print("Studio lobby bounds, six accessible stations, discovery placement, safe spawns and optional enrollment passed")
 end
+
+do
+    local M=require("../src/shared/Modes")
+    local P=require("../src/shared/Prizes")
+    local L=require("../src/shared/LobbyLayout")
+    assert(#M.options(1)==4 and M.options(2)[1]=="team" and M.options(3)[1]=="survival" and M.options(4)[1]=="rapid")
+    assert(M.choose(M.options(2),{[1]="team"},1,false)~="team")
+    assert(M.choose(M.options(2),{[1]="team"},2,false)=="team")
+    assert(M.choose(M.options(3),{[1]="rapid",[2]="rapid",[3]="classic"},2,false)=="rapid")
+    assert(M.choose(M.options(1),{[1]="rapid"},2,true)=="classic")
+    for n=1,60 do
+        local qs=assert(M.rapidQuestions(categories,Comp.rng(24000+n),Season.Events[n%#Season.Events+1]),"short-question catalog exhausted")
+        assert(#qs==5)
+        local used={}
+        for i,q in ipairs(qs) do
+            assert(not q.visualKey and not used[q.category] and #q.answers==4 and q.correct>=1 and q.correct<=4)
+            used[q.category]=true
+            local chars=utf8.len(q.prompt) or #q.prompt
+            for _,a in ipairs(q.answers) do local len=utf8.len(a) or #a;assert(len<=38);chars+=len end
+            assert(chars<=130 and not R.public(q,false).correct)
+            local source
+            for _,group in ipairs(categories) do if group.name==q.category then for _,entry in ipairs(group.questions) do if entry[1]==q.id then source=entry;break end end end end
+            assert(source and q.answers[q.correct]==source[4][source[5]])
+        end
+    end
+    local lives=M.initLives({1,2,3})
+    assert(M.lose(lives,1,1,1)==3)
+    for i=1,3 do M.lose(lives,2,nil,1) end
+    assert(lives[2]==0 and #M.survivors({1,2,3},lives)==2)
+    assert(M.lose(lives,2,1,1)==0)
+    local scores={[1]={attempts=3,points=200,correct=2},[2]={attempts=3,points=300,correct=3},[3]={attempts=3,points=200,correct=2}}
+    local wins=M.survivalWinners({1,3},lives,scores,3);assert(#wins==2)
+    M.lose(lives,3,2,1);wins=M.survivalWinners({1,3},lives,scores,3);assert(#wins==1 and wins[1]==1)
+    assert(M.finish("survival",scores[2],lives,2,6) and not M.finish("rapid",scores[1],{},1,3))
+    assert(#M.survivalWinners({1},lives,scores,1)==0)
+    assert(#M.rapidWinners({[1]={attempts=5,points=500},[2]={attempts=4,points=800}})==0)
+    local rapid=M.rapidWinners({[1]={attempts=5,points=500},[2]={attempts=5,points=600}})
+    assert(#rapid==1 and rapid[1]==2)
+    local old={xp=0,games=8,bestShowdown2=1200}
+    M.record(old,"rapid",{attempts=5,points=300,correct=3},true)
+    assert(old.games==8 and old.bestShowdown2==1200 and old.club.modes.rapid.wins==1 and old.xp==40)
+    assert(P.secret(old,"backstage") and old.club.unlocks.backstagePass)
+    assert(not P.secret(old,"vault"))
+    for _,id in ipairs(P.Stars) do P.discover(old,id) end
+    assert(P.secret(old,"vault") and old.club.unlocks.vaultHalo and old.club.secrets.vault)
+    assert(not P.arcade(old,"lightning",4,5) and not P.arcade(old,"unknown",5,5))
+    assert(P.arcade(old,"lightning",5,5) and P.arcade(old,"flags",3,3))
+    assert(Career.allowed(Career.Accessories,"arcadeHalo",1,false,old.club.unlocks))
+    assert(not Career.allowed(Career.Accessories,"vaultHalo",100,true,{}))
+    for _,room in pairs(L.Secrets) do
+        assert(L.contains(room.door.x,room.door.z) and L.contains(room.center.x,room.center.z) and L.contains(room.exit.x,room.exit.z) and L.contains(room.reward.x,room.reward.z))
+        assert(room.center.z>150 and L.contains(room.returnTo.x,room.returnTo.z))
+    end
+    for _,a in ipairs(L.Arcades) do assert(L.contains(a.x,a.z) and math.abs(a.x)>=15) end
+    print("Four mode voting, 300 short-question selections, life/elimination and tie logic, separate XP records, secret and arcade unlock gates passed")
+end

@@ -291,18 +291,32 @@ openStation=function(id)
 end
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
-votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,108);votePanel.Visible=false
-local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.22),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
+votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,150);votePanel.Visible=false
+local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.15),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
 local voteButtons={}
+local modeButtons={}
+local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,13)
 for i=1,3 do
-    local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.31);b.Size=UDim2.fromScale(.30,.62)
+    local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
     voteButtons[i]=b
     b.Activated:Connect(function()
         local item=data.voteOptions and data.voteOptions[i]
         if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id) end
     end)
 end
+for i=1,4 do
+    local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b
+    b.Activated:Connect(function()
+        local item=data.modeOptions and data.modeOptions[i]
+        if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id) end
+    end)
+end
 local function updateVote()
+    local selectedMode=player:GetAttribute("TriviaModeVoteMatch")==data.matchId and player:GetAttribute("TriviaModeVote") or nil
+    for i,b in ipairs(modeButtons) do
+        local item=data.modeOptions and data.modeOptions[i];b.Visible=item~=nil
+        if item then b.Text=item.name..(selectedMode==item.id and " ✓" or "");b.BackgroundColor3=selectedMode==item.id and C(38,119,102) or C(50,67,99) end
+    end
     local selected=player:GetAttribute("TriviaVoteMatch")==data.matchId and player:GetAttribute("TriviaVote") or nil
     for i,b in ipairs(voteButtons) do
         local item=data.voteOptions and data.voteOptions[i];b.Visible=item~=nil
@@ -310,6 +324,7 @@ local function updateVote()
     end
 end
 player:GetAttributeChangedSignal("TriviaVote"):Connect(updateVote)
+player:GetAttributeChangedSignal("TriviaModeVote"):Connect(updateVote)
 local helpBtn=control("Help","?",quick)
 helpBtn.Position=UDim2.fromScale(.82,0);helpBtn.Size=UDim2.fromScale(.18,1)
 -- During gameplay replace the hidden career/daily slots with a tutorial toggle.
@@ -387,7 +402,7 @@ local function geometry()
     careerBtn.Visible=lobby and not dailyBusy and not roomSetup;clubBtn.Visible=careerBtn.Visible;roomBtn.Visible=(lobby or roomSetup) and not dailyBusy
     dailyBtn.Visible=lobby and not data.private and not dailyBusy and not roomSetup
     local active=false
-    for _,r in ipairs(data.standings or {}) do if r.id==player.UserId and r.active then active=true;break end end
+    for _,r in ipairs(data.standings or {}) do if r.id==player.UserId and r.active and not r.eliminated then active=true;break end end
     practiceBtn.Visible=not data.private and not dailyBusy and not roomSetup and (lobby or not active)
     queueBtn.Visible=inLobby() and not data.private and not dailyBusy and not roomSetup and (not active or phase=="results" or phase=="lobby")
     queueBtn.Text=player:GetAttribute("TriviaAutoJoin")==false and "JOIN SHOW" or "AUTO JOIN ON"
@@ -409,7 +424,7 @@ local function geometry()
         b.Position=UDim2.fromScale(col/cols+.006,row/rows+.025/rows);b.Size=UDim2.fromScale(1/cols-.012,.94/rows)
     end
     votePanel.Position=studio and UDim2.new(.5,0,0,70) or UDim2.fromScale(.5,.31)
-    votePanel.Size=studio and UDim2.new(.86,0,0,72) or UDim2.fromScale(.86,.17)
+    votePanel.Size=studio and UDim2.new(.90,0,0,math.min(142,math.floor(height*.30))) or UDim2.fromScale(.90,.25)
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
     rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
@@ -447,6 +462,11 @@ local function scoreUpdate()
     if not s.active and (s.predictionCount or 0)>0 then points.Text=string.format("%d / %d PICKS",s.predictionCorrect or 0,s.predictionCount) end
     local best=player:GetAttribute("TriviaBest")
     stats.TextColor3=ice
+    if data.mode=="survival" then
+        stats.Text=s.active and ((s.lives or 0).." LIVES  /  "..s.correct.." CORRECT") or "SURVIVAL SHOWDOWN"
+        stats.TextColor3=(s.lives or 0)<=1 and coral or green
+        return
+    elseif data.mode=="rapid" then stats.Text=s.correct.." / 5  •  "..s.streak.." STREAK";return end
     if data.mode=="team" and data.team then
         points.Text=string.format("RED %.2f  /  BLUE %.2f",data.team[1].average,data.team[2].average)
         points.TextScaled=true
@@ -475,7 +495,7 @@ local function showPodium(rows)
     local winnerSet={}
     for _,id in ipairs(data.winners or {}) do winnerSet[id]=true end
     local ranked={}
-    for _,row in ipairs(rows) do if row.attempts==R.Rounds then table.insert(ranked,row) end end
+    for _,row in ipairs(rows) do if winnerSet[row.id] or row.attempts==(data.mode=="survival" and data.played or data.total or R.Rounds) then table.insert(ranked,row) end end
     table.sort(ranked,function(a,b)
         local aw,bw=winnerSet[a.id]==true,winnerSet[b.id]==true
         if aw~=bw then return aw end
@@ -514,8 +534,9 @@ local function read()
     local changed=key~=prevKey
     if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1 end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
-    Audio.start()
-    eventLabel.Text=string.upper(data.event or "Classic Showdown")
+    Audio.setLobby(freeLobby());Audio.start()
+    if changed and freeLobby() and data.phase=="results" then Audio.ambient("crowd") end
+    eventLabel.Text=string.upper((data.mode=="survival" and "Survival Showdown" or data.mode=="rapid" and "Rapid Fire" or data.mode=="team" and "Team Showdown" or "Classic").." / "..(data.event or "Mixed"))
     local q=data.question
     local s=own()
     local isQuestion=data.phase=="question"
@@ -537,13 +558,14 @@ local function read()
     applySpec()
     for i,seg in ipairs(segments) do
         local n=data.number or 0
+        seg.Visible=i<=(data.total or R.Rounds)
         seg.BackgroundColor3=i<n and C(70,174,146) or i==n and gold or C(54,69,99)
     end
     if isIntro and q then
         eyebrow.Text=data.spec.tiebreak and "SUDDEN DEATH" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.tier).."  /  "..(data.spec.tiebreak and "TIED LEADERS" or tostring(data.spec.multiplier).."× POINTS")
         question.Text=string.upper(q.category)
-        info.Text=data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
+        info.Text=data.mode=="survival" and "Three lives. A wrong or skipped answer costs one." or data.mode=="rapid" and "Nine seconds to pick. Five questions." or data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
         status.Text=s.competing and "GET READY" or "SPECTATOR • predict the answer"
         if changed and not freeLobby() then Audio.play("intro") end
     elseif isQuestion and q then
@@ -559,7 +581,9 @@ local function read()
         category.Text=string.format("PICKS  A %d  •  B %d  •  C %d  •  D %d%s",picks[1],picks[2],picks[3],picks[4],(data.skipped or 0)>0 and ("  •  "..data.skipped.." skipped") or "")
         info.Text=q.explanation
         local r=(data.results or {})[tostring(player.UserId)]
-        if r and r.selection==q.correct then
+        if data.mode=="survival" and s.active and s.lives==0 then
+            status.Text="OUT OF LIVES • WATCH OR EXPLORE";status.TextColor3=coral
+        elseif r and r.selection==q.correct then
             status.Text=data.spec.tiebreak and "CORRECT • still in contention" or ("CORRECT!  +"..r.earned.." PTS  /  "..s.streak.." STREAK")
             status.TextColor3=green
         elseif r then status.Text=r.selection==0 and "NO ANSWER LOCKED" or "KEEP GOING • NEXT QUESTION";status.TextColor3=coral
@@ -570,7 +594,7 @@ local function read()
         end
         if changed then
             local prediction=(data.predictions or {})[tostring(player.UserId)]
-            if r or prediction then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
+            if (r or prediction) and not freeLobby() then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
         end
     elseif isResults then
         eyebrow.Text="FINAL RESULTS"
@@ -585,9 +609,9 @@ local function read()
             question.Text=side>0 and (name.." TEAM WINS!") or data.teamResult=="incomplete" and "Team match incomplete" or "Team draw!"
             category.Text=won and "YOUR TEAM WON" or "TEAM SHOWDOWN COMPLETE"
             resultsTitle.Text=side>0 and (name.." TEAM  /  TOP SCORERS") or "TEAM SHOWDOWN  /  TOP SCORERS"
-        else resultsTitle.Text="FINAL STANDINGS" end
+        else resultsTitle.Text=data.mode=="survival" and "SURVIVAL RESULTS" or data.mode=="rapid" and "RAPID FIRE RESULTS" or "FINAL STANDINGS" end
         question.TextColor3=gold
-        info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,R.Rounds,s.streak) or "You're up in the next match."
+        info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,data.mode=="survival" and s.attempts or data.total or R.Rounds,s.streak) or "You're up in the next match."
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
         if changed then
             showPodium(rows)

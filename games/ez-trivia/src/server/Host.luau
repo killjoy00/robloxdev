@@ -42,8 +42,8 @@ function H:act(phase,q,index,distribution,skipped,private,mode,winner,result,swi
     local caption="QUIZZY • LET'S PLAY!"
     local raised=false
     if phase=="intro" then
-        caption=(mode=="team" and index==1 and "TEAM SHOWDOWN: " or index==10 and "THE TRIPLE-POINT FINALE: " or index==9 and "DOUBLE POINTS: " or index>10 and "SUDDEN DEATH: " or ({"NEW ROUND: ","THINK FAST: ","SHOW YOUR SKILLS: "})[(index-1)%3+1])..string.upper(q.category);raised=true
-    elseif phase=="question" then caption=index==10 and "MAKE IT COUNT!" or ({"TRUST YOUR INSTINCTS!","FIND YOUR ANSWER!","THE CLOCK IS TICKING!"})[(index-1)%3+1]
+        caption=(mode=="rapid" and "RAPID FIRE: " or mode=="survival" and "KEEP YOUR LIVES: " or mode=="team" and index==1 and "TEAM SHOWDOWN: " or index==10 and "THE TRIPLE-POINT FINALE: " or index==9 and "DOUBLE POINTS: " or index>10 and "SUDDEN DEATH: " or ({"NEW ROUND: ","THINK FAST: ","SHOW YOUR SKILLS: "})[(index-1)%3+1])..string.upper(q.category);raised=true
+    elseif phase=="question" then caption=mode=="rapid" and "QUICK! NINE SECONDS!" or mode=="survival" and "PROTECT YOUR LAST LIFE!" or index==10 and "MAKE IT COUNT!" or ({"TRUST YOUR INSTINCTS!","FIND YOUR ANSWER!","THE CLOCK IS TICKING!"})[(index-1)%3+1]
     elseif phase=="reveal" then
         local right=distribution and distribution[q.correct] or 0
         local total=0;for _,n in ipairs(distribution or {}) do total+=n end

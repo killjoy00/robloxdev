@@ -5,6 +5,7 @@ local Input=game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local remote=RS:WaitForChild("EZTriviaLobby")
 local Audio=require(script.Parent.TriviaAudio)
+local FlagView=require(RS.Shared.FlagView)
 local C=Color3.fromRGB
 local dark=C(17,27,48);local blue=C(44,65,101);local gold=C(255,220,119);local ice=C(235,246,255);local mint=C(110,236,199)
 local M={}
@@ -25,6 +26,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
     local close=control(panel,"TextButton","Close","CLOSE",.78,.025,.18,.09)
     local subtitle=control(panel,"TextLabel","Subtitle","Three questions. No ranked points.",.035,.14,.93,.11)
     local question=control(panel,"TextLabel","Question","",.035,.26,.93,.20)
+    local visual=Instance.new("Frame");visual.Name="Arcade Flag";visual.Position=UDim2.fromScale(.06,.26);visual.Size=UDim2.fromScale(.25,.20);visual.BackgroundTransparency=1;visual.ZIndex=82;visual.Visible=false;visual.Parent=panel
     local score=control(panel,"TextLabel","Result","",.035,.87,.93,.10);score.TextColor3=gold
     local retry=control(panel,"TextButton","Retry","PLAY AGAIN",.18,.58,.64,.13);retry.Visible=false
     local prizes=control(panel,"TextButton","Prizes","VIEW PRIZES",.18,.73,.64,.12);prizes.Visible=false
@@ -61,7 +63,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
     end
     function api.arena(active) if active and panel.Visible then api.hide() end end
     close.Activated:Connect(api.hide)
-    retry.Activated:Connect(function() if state.phase=="complete" then remote:FireServer("open") end end)
+    retry.Activated:Connect(function() if state.phase=="complete" then remote:FireServer("open",state.game) end end)
     prizes.Activated:Connect(function() hide(true);openPrizes() end)
     remote.OnClientEvent:Connect(function(s)
         if type(s)~="table" then return end
@@ -74,11 +76,23 @@ function M.mount(gui,openPrizes,onOpen,onStation)
         panel.Visible=true;state=s;clicked=false
         local done=s.phase=="complete"
         retry.Visible=done;prizes.Visible=done
-        title.Text=done and "WARM-UP COMPLETE" or "WARM-UP  /  "..s.index.." OF 3"
+        local gameName=s.game=="lightning" and "LIGHTNING QUIZ" or s.game=="flags" and "FLAG QUEST" or "WARM-UP"
+        local total=s.total or 3
+        title.Text=done and gameName.." COMPLETE" or gameName.."  /  "..s.index.." OF "..total
         subtitle.Text=done and "No ranked points or XP. Play the main arena to progress." or s.question.category.."  •  PRACTICE"
-        question.Text=done and (s.correct==3 and "Perfect! Practice Chime reward." or (s.correct.." / 3 correct — try again!")) or (s.phase=="reveal" and s.question.explanation or s.question.prompt)
-        question.TextColor3=done and s.correct==3 and mint or ice
-        score.Text=done and "Discover five hidden stars around the arena for another prize." or s.phase=="reveal" and (s.selected==s.question.correct and "CORRECT!" or "ANSWER: "..s.question.answers[s.question.correct]) or ""
+        question.Text=done and (s.correct==total and "Perfect! Check your prize collection." or (s.correct.." / "..total.." correct — try again!")) or (s.phase=="reveal" and s.question.explanation or s.question.prompt)
+        local art=not done and s.question.visual or nil
+        local previous=visual:FindFirstChildOfClass("UIAspectRatioConstraint");if previous then previous:Destroy() end
+        FlagView.draw(visual,art)
+        for _,pixel in ipairs(visual:GetChildren()) do if pixel.Name=="FlagPixel" then pixel.ZIndex=83 end end
+        if art then
+            local ratio=art.w/art.h
+            local fit=Instance.new("UIAspectRatioConstraint");fit.AspectRatio=ratio;fit.Parent=visual
+            visual.Position=UDim2.fromScale(.06,.26);visual.Size=UDim2.fromScale(.25,.20)
+            question.Position=UDim2.fromScale(.34,.26);question.Size=UDim2.fromScale(.62,.20)
+        else question.Position=UDim2.fromScale(.035,.26);question.Size=UDim2.fromScale(.93,.20) end
+        question.TextColor3=done and s.correct==total and mint or ice
+        score.Text=done and "Explore the studio to discover more prizes." or s.phase=="reveal" and (s.selected==s.question.correct and "CORRECT!" or "ANSWER: "..s.question.answers[s.question.correct]) or ""
         for i,b in ipairs(buttons) do
             b.Visible=not done;b.Active=s.phase=="question";b.AutoButtonColor=b.Active;b.Selectable=b.Active
             if not done then
@@ -89,7 +103,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
         if tostring(Input:GetLastInputType()):find("Gamepad") then Gui.SelectedObject=s.phase=="question" and buttons[1] or close end
     end)
     Run.RenderStepped:Connect(function()
-        if panel.Visible and state.phase=="question" then score.Text=clicked and "ANSWER SENT" or math.ceil(math.max(0,state.deadline-workspace:GetServerTimeNow())).."s  •  3 correct earns a prize" end
+        if panel.Visible and state.phase=="question" then score.Text=clicked and "ANSWER SENT" or math.ceil(math.max(0,state.deadline-workspace:GetServerTimeNow())).."s  •  Perfect score earns a prize" end
     end)
     return api
 end

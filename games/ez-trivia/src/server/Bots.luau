@@ -120,6 +120,9 @@ function B.reveal(choices,correct)
         end
     end
 end
+function B.eliminate(id)
+    local m=active[id];if m then m:PivotTo(CFrame.new(36,3,34));m.Reveal.Enabled=false end
+end
 function B.podium(id,pos,won)
     local m=active[id]
     if m then

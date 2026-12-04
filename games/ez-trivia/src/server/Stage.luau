@@ -3,6 +3,7 @@ local Stage={}
 local Lighting=game:GetService("Lighting")
 local Tween=game:GetService("TweenService")
 local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
+local Modes=require(game:GetService("ReplicatedStorage").Shared.Modes)
 local FlagView=require(game:GetService("ReplicatedStorage").Shared.FlagView)
 local Themes=require(script.Parent.Themes)
 local LobbyDecor=require(script.Parent.LobbyDecor)
@@ -166,7 +167,7 @@ function Stage:stopPulse()
     table.clear(self.tweens)
 end
 function Stage:theme(key) Themes.apply(self,key) end
-function Stage:phase(phase,q,index)
+function Stage:phase(phase,q,index,mode)
     self.lobbyPhase=phase
     self:stopPulse()
     if self.celebration and phase~="results" then
@@ -201,7 +202,7 @@ function Stage:phase(phase,q,index)
             end
         end
     end
-    local spec=R.roundSpec(index or 1)
+    local spec=Modes.spec(mode,index or 1,R.roundSpec(index or 1))
     self.title.Text="EZ TRIVIA / "..((index or 0)>0 and spec.name or "SHOWDOWN")
     if phase~="results" then for _,p in ipairs(self.podiums) do p.Text="" end end
     for _,l in ipairs(self.lights) do
@@ -217,11 +218,11 @@ function Stage:phase(phase,q,index)
     elseif phase=="results" then self.prompt.Text="SHOWDOWN COMPLETE";self.subtitle.Text="NEXT MATCH SOON"
     else self.prompt.Text="THE QUIZ IS ABOUT TO BEGIN";self.subtitle.Text="10 QUESTIONS • FOUR ANSWERS • ONE SHOWDOWN" end
 end
-function Stage:standings(rows,winners)
+function Stage:standings(rows,winners,mode,played)
     local lines={}
     for i,row in ipairs(rows) do
         if i>5 then break end
-        table.insert(lines,string.format("%d   %s   %d",i,row.name,row.points))
+        table.insert(lines,mode=="survival" and string.format("%s   %d lives / %d",row.name,row.lives or 0,row.points) or string.format("%d   %s   %d",i,row.name,row.points))
     end
     self.board.Text=#lines>0 and table.concat(lines,"\n") or "GET READY"
     if winners then
@@ -231,7 +232,7 @@ function Stage:standings(rows,winners)
         end
         self.prompt.Text=#places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
         local ranked={}
-        for _,r in ipairs(rows) do if r.active and r.attempts==R.Rounds then table.insert(ranked,r) end end
+        for _,r in ipairs(rows) do if r.active and (table.find(winners,r.id) or r.attempts==(mode=="rapid" and 5 or mode=="survival" and played or R.Rounds)) then table.insert(ranked,r) end end
         table.sort(ranked,function(a,b)
             local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
             if aw~=bw then return aw end
@@ -288,9 +289,29 @@ function Stage:ceremony(won,teamWinner,podiumStyle)
         end
     end
 end
+function Stage:showLobby(data)
+    if not self.lobby.liveTitle then return end
+    local mode=({classic="CLASSIC SHOWDOWN",team="TEAM SHOWDOWN",survival="SURVIVAL SHOWDOWN",rapid="RAPID FIRE"})[data.mode] or "SHOWTIME"
+    self.lobby.liveTitle.Text=mode
+    local q=data.question
+    local content=data.phase=="question" and q and (q.prompt.."\nA  "..q.answers[1].."     B  "..q.answers[2].."\nC  "..q.answers[3].."     D  "..q.answers[4]) or data.phase=="reveal" and q and ("ANSWER: "..q.answers[q.correct]) or data.phase=="results" and "SHOW COMPLETE" or data.phase=="lobby" and "VOTE FOR THE NEXT SHOW" or "WELCOME TO SHOWTIME"
+    self.lobby.liveBody.Text=content
+    local visual=q and q.visual
+    local flag=self.lobby.liveFlag
+    FlagView.draw(flag,visual)
+    if visual then
+        local scale=math.min(250/visual.w,225/visual.h);local w,h=visual.w*scale/1000,visual.h*scale/470
+        flag.Size=UDim2.fromScale(w,h);flag.Position=UDim2.fromScale(.035+(.25-w)/2,.23+(.48-h)/2)
+        self.lobby.liveBody.Position=UDim2.fromScale(.31,.19);self.lobby.liveBody.Size=UDim2.fromScale(.65,.58)
+    else self.lobby.liveBody.Position=UDim2.fromScale(.045,.19);self.lobby.liveBody.Size=UDim2.fromScale(.91,.58) end
+    local lines={}
+    for _,row in ipairs(data.standings or {}) do if row.active and #lines<3 then table.insert(lines,row.name.."  •  "..(data.mode=="survival" and ((row.lives or 0).." lives") or (row.points.." pts"))) end end
+    self.lobby.liveScores.Text=#lines>0 and table.concat(lines,"  /  ") or "Take a seat or try the arcade!"
+end
 function Stage:clock(left)
     if self.lobby then
         local phase=self.lobbyPhase
+        if self.lobby.liveClock then self.lobby.liveClock.Text=left>0 and string.format("%02d",math.ceil(left)) or "--" end
         local n=math.ceil(left)
         for i,bulb in ipairs(self.lobby.bulbs) do bulb.Color=(i+n)%2==0 and gold or C(95,230,197) end
         if phase=="lobby" then self.lobby.subtitle.Text=left>0 and ("NEXT SHOW IN "..math.ceil(left).." SECONDS") or "CONTESTANTS TO THE STAGE"

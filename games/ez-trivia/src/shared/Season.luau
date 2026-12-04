@@ -41,9 +41,10 @@ function S.distribution(choices,eligible)
     end
     return counts,skipped
 end
-function S.podium(rows,winners)
+function S.podium(rows,winners,mode,played)
     local out={}
-    for _,row in ipairs(rows) do if row.active and row.attempts==10 then table.insert(out,row) end end
+    local total=mode=="rapid" and 5 or mode=="survival" and played or 10
+    for _,row in ipairs(rows) do if row.active and (table.find(winners,row.id) or row.attempts==total) then table.insert(out,row) end end
     table.sort(out,function(a,b)
         local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
         if aw~=bw then return aw end

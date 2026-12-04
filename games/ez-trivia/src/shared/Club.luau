@@ -91,6 +91,6 @@ function C.match(old,day,entry)
 end
 function C.public(old,day)
     local x=C.profile(old,day)
-    return {stars=x.stars or {},teamWins=x.teamWins or 0,teamMatches=x.teamMatches or 0,daily=x.daily,weekly=x.weekly,season=x.season,loginStreak=x.loginStreak,longestLogin=x.longestLogin,unlocks=x.unlocks,categories=x.categories,history=x.history,matches=x.matches,attempted=x.attempted,correct=x.correct,bestStreak=x.bestStreak}
+    return {modes=x.modes or {},secrets=x.secrets or {},stars=x.stars or {},teamWins=x.teamWins or 0,teamMatches=x.teamMatches or 0,daily=x.daily,weekly=x.weekly,season=x.season,loginStreak=x.loginStreak,longestLogin=x.longestLogin,unlocks=x.unlocks,categories=x.categories,history=x.history,matches=x.matches,attempted=x.attempted,correct=x.correct,bestStreak=x.bestStreak}
 end
 return C
