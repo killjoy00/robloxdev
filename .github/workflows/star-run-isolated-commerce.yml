@@ -1,0 +1,33 @@
+name: Star Run isolated cosmetic pass release
+on:
+  push:
+    branches: [release/star-run-paint-pass]
+    paths: [games/star-run/commerce/request.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: star-run-paint-pass-release
+  cancel-in-progress: false
+jobs:
+  commerce:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/release/star-run-paint-pass' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare cosmetic pass illustration
+        run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 games/star-run/commerce/render.py
+      - name: Provision off sale or verify published entitlement and activate
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash games/star-run/commerce/release.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-run-pass-receipts
+          path: commerce-results/
+          if-no-files-found: ignore
