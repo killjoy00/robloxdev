@@ -228,7 +228,7 @@ print("Flag question HUD keeps image and answer cards disjoint")
 
 local audio=require("../src/shared/TriviaAudioAssets")
 local assetCount,assetIds=0,{}
-for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd"}) do
+for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd","lounge"}) do
     local id=audio[key];assert(type(id)=="string" and id:match("^%d+$") and not assetIds[id])
     assetIds[id]=true;assetCount+=1
 end
