@@ -5,12 +5,12 @@ local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Rival=Run.Rival
 local cumulative={finishedRuns=1000000,totalKills=100000000,clearedRuns=1000000,rivalsDefeated=1000000}
-local limits={maxWorld=4,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
+local limits={maxWorld=4,maxEndless=100000,archiveCleared=1,maxPrevented=10000000,maxSeeker=10,maxArc=10,swarm=1,maxBeamsCancelled=100000}
 local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
 end
 function Profile.clean(v)
-    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false}
+    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false,legacyCustodian=false}
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)
@@ -24,6 +24,8 @@ function Profile.clean(v)
     -- Existing campaign players are exempt; never retroactively grant tutorial money.
     local veteran=p.stats.finishedRuns>0
     p.firstFlightSeen=v.firstFlightSeen==true or veteran
+    -- Grandfather the prior Roblox unlock substitution, without granting it to future campaign clears.
+    p.legacyCustodian=v.legacyCustodian==true or (v.legacyCustodian==nil and type(v.stats)=="table" and (tonumber(v.stats.maxWorld) or 0)>=4)
     p.firstFlightRewarded=v.firstFlightRewarded==true or (v.firstFlightRewarded==nil and veteran)
     if p.firstFlightRewarded and type(v.firstFlightReceipt)=="string" and #v.firstFlightReceipt>0 and #v.firstFlightReceipt<100 then p.firstFlightReceipt=v.firstFlightReceipt end
     if type(v.purchasedPilots)=="table" and v.purchasedPilots.daredevil==true then p.purchasedPilots.daredevil=true end
@@ -55,7 +57,7 @@ function Profile.apply(old,operation,id,value)
         if type(value)=="table" then
             cores=value.cores
             for stat,max in pairs(limits) do
-                local v=stat=="maxBeamsCancelled" and (value.beamsCancelled or 0) or value[stat]
+                local v=stat=="maxBeamsCancelled" and (value.beamsCancelled or 0) or (stat=="maxEndless" and (value.endlessCleared or 0) or (stat=="archiveCleared" and (value.archiveWon==true and 1 or 0) or value[stat]))
                 if not bounded(v,max) then return nil end
                 p.stats[stat]=math.max(p.stats[stat],v)
             end

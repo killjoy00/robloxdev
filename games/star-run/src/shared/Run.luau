@@ -27,6 +27,9 @@ local Results=if script then require(script.Parent.Results) else require("./Resu
 Run.Results=Results
 local Expeditions=if script then require(script.Parent.Expeditions) else require("./Expeditions")
 Run.Expeditions=Expeditions
+local Continuation=if script then require(script.Parent.Continuation) else require("./Continuation")
+Run.Continuation=Continuation
+Run.stage=Continuation.stage
 Run.Upgrades = {
     {id="damage", name="Pulse amplifier", description="+6 automatic weapon damage"},
     {id="rate", name="Rapid fire", description="Fire 14% faster"},
@@ -51,7 +54,7 @@ local function rand(s)
     return s.rng / 2147483647
 end
 local function spawn(s,kind,x,z,noPack)
-    local stage=Campaign.Worlds[s.world]
+    local stage=Continuation.stage(s)
     local a=Campaign.Enemies[kind]
     local isBoss=Campaign.isBoss(kind)
     if isBoss then a={stage.bossHp,16,2.0,1.2,"ordnance",nil,5} end
@@ -60,6 +63,8 @@ local function spawn(s,kind,x,z,noPack)
     s.serial+=1
     local e={id=s.serial,kind=kind,x=x,z=z or -29,hp=a[1],maxHp=a[1],damage=a[2]*stage.damage,interval=a[3],speed=a[4],
         shotKind=a[5],status=a[6],xp=a[7],fire=1.6+rand(s)*1.8,blink=2.7,spawnClock=5.5}
+    if stage.enemyHealth and not isBoss then e.maxHp*=stage.enemyHealth;e.hp=e.maxHp;e.interval/=stage.enemyFire end
+    if s.mode=="archive" and not isBoss then e.noReward=true end
     if s.director.enabled and not isBoss and (z==nil or z<=-24) then
         e.z=-23; e.entryUntil=s.t+.85
     end
@@ -88,7 +93,7 @@ local function spawn(s,kind,x,z,noPack)
     return e
 end
 local function newBossPart(s,core,offset,index)
-    local stage=Campaign.Worlds[s.world]
+    local stage=Continuation.stage(s)
     if #s.enemies>=Pacing.PhysicalCap then error("boss objective capacity invariant") end
     s.serial+=1
     local name=s.world==3 and (index==3 and "Final cooling vent" or (index==1 and "Reconfigured port vent" or "Reconfigured starboard vent")) or (index==1 and "Reconfigured left pylon" or "Reconfigured right pylon")
@@ -126,7 +131,7 @@ function Run.new(seed,hangar,shipId,pilotId,rival,artifactId,enhancedPacing)
     if hangar.lance_start>0 then weapons.lance=math.max(1,weapons.lance or 0) end
     artifactId=Choices.Artifacts[artifactId] and artifactId or "standard"
     if artifactId=="glass_fleet" then h*=.50; sh*=1.25 elseif artifactId=="drone_armada" then weapons={} end
-    return {results=Results.new(),speed=1,expeditions=false,routeOffers={},routeHistory={},routePicks=0,artifactId=artifactId,parityProgression=enhancedPacing==true,fusionDeclined={},pendingSwap=nil,pendingFusion=nil,curatedOffer=nil,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,rivalBeamLanes={},rivalBeamSource=nil,rivalMinesDestroyed=0,rivalCue="",rivalEncounterWorld=nil,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
+    return {results=Results.new(),mode="campaign",endlessDepth=0,endlessCleared=0,signalCount=0,signalStatus="",signalUntil=0,speed=1,expeditions=false,routeOffers={},routeHistory={},routePicks=0,artifactId=artifactId,parityProgression=enhancedPacing==true,fusionDeclined={},pendingSwap=nil,pendingFusion=nil,curatedOffer=nil,critRng=(math.floor(seed)%2147483646+137)%2147483646+1,critCount=0,director=Pacing.new(enhancedPacing),prototypes={},prototypeOffers={},pendingEvolutions={},safeguardUsed=false,merchantPact=false,merchantSeen={},merchantOffers={},merchantStep="",merchantSelected=nil,merchantTrades={},merchantReceipt="",merchantAt=math.huge,seed=math.floor(seed)%2147483646+1,rival=Rival.clean(rival),rivalSpawned=false,rivalOutcome=nil,rivalBeam=false,rivalBeamDamage=0,rivalBeamLanes={},rivalBeamSource=nil,rivalMinesDestroyed=0,rivalCue="",rivalEncounterWorld=nil,lastKillingSource=nil,deathWorld=nil,rng=math.floor(seed)%2147483646+1,phase="combat",t=0,worldT=0,world=1,stageClears=0,worldBonus=0,shipId=spec.id,pilotId=pilot.id,meta=hangar,serial=0,kills=0,level=1,xp=0,need=3,hull=h,maxHull=h,shield=sh,maxShield=sh,
         damage=12,hangarDamage=0,interval=.48,fire=.15,aegis=0,nova=0,guard=0,regen=0,spawnIn=.1,openerIndex=1,boss=false,
         enemies={},bullets={},friendly={},mines={},offers={},ranks={},slots={spec.signature},abilityRanks={[spec.signature]=1+hangar.signature_rank},cooldowns={[spec.signature]=0},
         consumed={},consumedRanks={},engine=Engines.new(),weaponRanks=weapons,evolutions={},evolutionWeapon=nil,mutation=nil,mutationOffers={},labSeen=false,arsenalProc=0,lastArsenalProc="",weaponTimers={seeker=0,arc=0,lance=0},weaponEvents={},weaponSerial=0,xpRemainder=0,synergyFlags={},linkFlags={},
@@ -217,14 +222,17 @@ local function cancelBeam(s)
     end
     return false
 end
-local function finish(s,win,reason)
-    if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
-    s.phase="ended"
-    s.win=win
-    s.reason=reason
+local function payout(s,win)
     local base=math.floor(s.kills/2)+math.floor(s.t/15)+(win and 24 or 5)+s.salvageCores+s.worldBonus
     base=base+2*meta(s,"stipend")
-    s.cores=math.floor(base*(1+.08*meta(s,"cores"))*(s.synergyFlags.salvager and 1.25 or 1)*(s.pilotId=="scavenger" and 1.15 or 1)*(s.prototypes.salvage_charter and 1.75 or 1)+.5)
+    return math.min(10000,math.floor(base*(1+.08*meta(s,"cores"))*(s.synergyFlags.salvager and 1.25 or 1)*(s.pilotId=="scavenger" and 1.15 or 1)*(s.prototypes.salvage_charter and 1.75 or 1)+.5))
+end
+local function finish(s,win,reason)
+    if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
+    s.phase="ended";s.win=win;s.reason=reason
+    s.cores=payout(s,win)
+    if s.mode=="endless" then s.win=true;s.cores=math.min(10000,math.max(s.campaignPayout or 0,payout(s,true)+Continuation.endlessBonus(s.endlessCleared))) end
+    if s.mode=="archive" then s.archiveWon=win;s.win=true;s.cores=s.campaignPayout end
     if s.firstFlight then s.win=false; s.stageClears=0; s.cores=s.firstFlightRecovery and 15 or 0 end
     s.bullets={}; s.friendly={}; s.mines={}; s.engine.allies={}
     s.beam=0; s.rivalBeam=false; s.rivalBeamLanes={}; s.rivalBeamSource=nil; s.guard=0; s.effects={}; s.statuses={}
@@ -297,7 +305,13 @@ end
 local function targetable(s,e)
     return e.hp>0 and (e.entryUntil or 0)<=s.t
 end
+local function courier(s)
+    if s.signalStatus~="courier" or s.t>=s.signalUntil then return nil end
+    for _,e in ipairs(s.enemies) do if e.id==s.signalCourier and targetable(s,e) then return e end end
+    return nil
+end
 local function nearest(s,x,z)
+    local marked=courier(s);if marked then return marked end
     local module=Bosses.target(s)
     if module then return module end
     local target,dist=nil,math.huge
@@ -310,6 +324,7 @@ local function nearest(s,x,z)
     return target
 end
 local function toughest(s)
+    local marked=courier(s);if marked then return marked end
     if s.beam<=0 then local module=Bosses.target(s); if module then return module end end
     local target=nil
     for _,e in ipairs(s.enemies) do
@@ -324,11 +339,12 @@ local function damage(s,e,n,source)
         if (e.rivalShield or 0)>0 then n*=.5
         elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5; s.rivalCue="REACTIVE SHIELD / WAIT FOR OPENING" end
     end
-    if s.director.enabled and Campaign.isBoss(e.kind) then n*=Bosses.protection(s,e)
+    if e.kind=="boss_warden" then n*=s.t<(s.archiveExposedUntil or 0) and 1 or .18
+    elseif s.director.enabled and Campaign.isBoss(e.kind) then n*=Bosses.protection(s,e)
     elseif e.moduleShield then n*=.40 elseif e.ventArmor then n*=.70 end
     n*=e.moduleBonus or 1
     if s.prototypes.breach_optics then n*=e.kind=="module" and 2.40 or .90 end
-    local floor=Campaign.isBoss(e.kind) and Bosses.floor(s,e) or 0
+    local floor=e.kind=="boss_warden" and e.maxHp*Continuation.Floors[s.bossPhase] or (Campaign.isBoss(e.kind) and Bosses.floor(s,e) or 0)
     if s.firstFlight and (Campaign.isBoss(e.kind) or e.id==s.guideSniper) then floor=math.max(floor,1) end
     local actual=math.min(math.max(0,e.hp-floor),n)
     e.hp-=actual
@@ -446,6 +462,7 @@ local function gunDamage(s,e,n,id)
     return dealt
 end
 local function pulseTarget(s)
+    local marked=courier(s);if marked then return marked end
     local module=Bosses.target(s)
     if module then return module end
     local target,best=nil,math.huge
@@ -594,6 +611,8 @@ local function collect(s)
                 if #s.destroyEvents>24 then table.remove(s.destroyEvents,1) end
             end
             Bosses.moduleDestroyed(s,e)
+            if e.id==s.signalCourier and s.signalStatus=="courier" and s.t<s.signalUntil then Continuation.receive(s) end
+            if e.kind=="boss_warden" then finish(s,true,"The Last Custodian defeated / archive unlocked");return end
             if e.pressure or e.noReward or e.packFollower then continue end
             if e.captured then awardXP(s,e); continue end
             if e.rival or e.rivalEscort then
@@ -622,11 +641,19 @@ local function collect(s)
     end
     if deadBoss then
         if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
+        if s.mode=="endless" then
+            s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Escalation sector secured";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)))
+            s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.effects={};s.statuses={};s.guard=0;s.beam=0;s.engine.allies={}
+            return
+        end
         s.stageClears=s.world
         s.worldBonus+=12+8*s.world+5*meta(s,"bounty")+(s.hull>s.maxHull*.6 and 3*meta(s,"clean_clear") or 0)+s.world*Expeditions.factor(s,"bounty",0)
         s.enemies={}; s.bullets={}; s.friendly={}; s.mines={}; s.offers={}
         s.effects={}; s.statuses={}; s.guard=0; s.beam=0
-        if s.world==#Campaign.Worlds then finish(s,true,"Void Regent defeated - campaign complete")
+        if s.world==#Campaign.Worlds then
+            if s.expeditions then
+                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout
+            else finish(s,true,"Void Regent defeated - campaign complete") end
         else
             s.phase="intermission"; s.reason=Campaign.Worlds[s.world].bossName.." defeated"
             s.prototypeOffers=Choices.prototypeOffers(s)
@@ -644,7 +671,13 @@ local function collect(s)
     end
     for _,c in ipairs(children) do spawn(s,"splitling",c.x,c.z) end
     if shockwaves>0 then damageAll(s,20*shockwaves,"scavenger") end
-    Bosses.advance(s,function(core,offset,index) newBossPart(s,core,offset,index) end)
+    if s.mode=="archive" then
+        for _,e in ipairs(s.enemies) do
+            if e.kind=="boss_warden" and s.bossPhase<3 and e.hp<=e.maxHp*Continuation.Floors[s.bossPhase]+.001 then
+                s.bossPhase+=1;s.beam=0;s.archiveExposedUntil=0;s.archiveNext=s.t+.85;s.archiveSurge=true;s.bossCue="PHASE "..s.bossPhase.." / RECONFIGURING"
+            end
+        end
+    else Bosses.advance(s,function(core,offset,index) newBossPart(s,core,offset,index) end) end
     local modules=0
     for _,e in ipairs(s.enemies) do if e.kind=="module" and e.hp>0 then modules+=1 end end
     for _,e in ipairs(s.enemies) do
@@ -655,6 +688,7 @@ local function collect(s)
         for i=#s.bullets,1,-1 do if s.bullets[i].source=="rival" then table.remove(s.bullets,i) end end
         s.phase="rivalVictory"; return
     end
+    if s.mode=="archive" then return end
     if s.phase=="combat" and s.routePicks>0 then
         s.routePicks-=1;s.level+=1;draft(s)
     elseif not s.firstFlight and s.phase=="combat" and s.xp>=s.need then
@@ -748,7 +782,7 @@ function Run.advance(s)
         s.rerolls+=Expeditions.factor(s,"rerolls",0)
     end
     s.mutationOffers={}; s.prototypeOffers={}
-    s.world+=1; s.worldT=0; s.boss=false; s.spawnIn=.4; s.openerIndex=1; s.bossPattern=5; s.beamIn=7; s.reason=""
+    s.world+=1;s.signalStatus="";s.signalUntil=0;s.signalCourier=nil; s.worldT=0; s.boss=false; s.spawnIn=.4; s.openerIndex=1; s.bossPattern=5; s.beamIn=7; s.reason=""
     s.hull=math.min(s.maxHull,s.hull+s.maxHull*(Expeditions.factor(s,"repair",.30)+.04*meta(s,"warp_repairs"))); s.shield=s.maxShield*Expeditions.factor(s,"shield"); s.regen=0
     s.banishes+=meta(s,"banish_relay"); s.firstCasts={}; s.counterUsed=false; s.counterPending=false; s.counterUntil=-1; s.engineerService=false; s.engineerTurret=0; s.hunterMark=0; s.hunterMarkTime=0; s.hunterNext=0
     s.safeguardUsed=false; s.merchantAt=Choices.merchantAt(s); Pacing.reset(s); Bosses.reset(s)
@@ -759,6 +793,41 @@ function Run.advance(s)
     collect(s)
     return true
 end
+function Run.signal(s,choice)
+    if s.mode~="campaign" or s.phase~="signal" or s.signalStatus~="offer" or s.signalCount>=2 then return false end
+    if choice=="cast" then s.signalStatus="cast";s.signalUntil=s.t+52
+    elseif choice=="courier" then
+        local old=s.rng
+        local e=spawn(s,"archive_courier",((s.seed+s.world*73)%19)-9,-21,true)
+        s.rng=old
+        if not e then return false end
+        e.noReward=true;e.maxHp*=1+s.world*.55;e.hp=e.maxHp;s.signalCourier=e.id;s.signalStatus="courier";s.signalUntil=s.t+24
+    elseif choice=="ignore" then s.signalStatus="missed"
+    else return false end
+    s.phase="combat";return true
+end
+local function bonusWarp(s)
+    s.destination=nil;s.pendingDestination=nil;s.routeOffers={};s.prototypeOffers={};s.mutationOffers={};s.routePicks=0
+    s.signalStatus="";s.signalCourier=nil;s.signalUntil=0
+    s.worldT=0;s.boss=false;s.spawnIn=.4;s.openerIndex=1;s.bossPattern=5;s.beamIn=7;s.beam=0;s.reason=""
+    s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.statuses={};s.effects={};s.guard=0;s.engine.allies={}
+    s.hull=math.min(s.maxHull,s.hull+s.maxHull*.30);s.shield=s.maxShield;s.regen=0
+    s.firstCasts={};s.safeguardUsed=false;s.counterUsed=false;s.counterPending=false;s.counterUntil=-1;s.engineerService=false;s.engineerTurret=0
+    s.merchantAt=math.huge;s.rivalSpawned=true;Pacing.reset(s);Bosses.reset(s);s.phase="combat";refreshBuild(s)
+end
+function Run.continueCampaign(s,choice)
+    if s.phase=="campaignChoice" then
+        if choice=="finish" then finish(s,true,"Void Regent defeated - campaign complete");return true end
+        if choice=="archive" and s.signalCount>=2 then
+            s.mode="archive";s.archiveWon=false;bonusWarp(s);s.archiveNext=0;s.archiveExposedUntil=0;s.archiveSurge=false;s.phase="archiveIntro"
+            return true
+        elseif choice=="endless" then s.mode="endless";s.endlessDepth=1;s.world=1;bonusWarp(s);return true end
+    elseif s.phase=="endlessChoice" then
+        if choice=="finish" then finish(s,true,"Endless victory banked / "..s.endlessCleared.." bonus sectors");return true end
+        if choice=="endless" then s.endlessDepth+=1;s.world=(s.endlessDepth-1)%4+1;bonusWarp(s);return true end
+    elseif s.phase=="archiveIntro" and choice=="enter" then s.phase="combat";return true end
+    return false
+end
 function Run.retreat(s)
     if s.phase~="intermission" then return false end
     finish(s,false,"Returned to Hangar after clearing World "..s.stageClears)
@@ -767,7 +836,7 @@ end
 function Run.reward(s)
     if s.phase~="ended" then return nil end
     if s.firstFlight then return {firstFlight=true,cores=s.cores} end
-    return {cores=s.cores,maxWorld=s.stageClears,maxPrevented=math.floor(s.prevented),maxSeeker=s.weaponRanks.seeker or 0,maxArc=s.weaponRanks.arc or 0,swarm=s.swarmSeen and 1 or 0,kills=s.kills,beamsCancelled=s.beamsCancelled,rivalResult={seed=s.seed,world=s.rivalEncounterWorld or s.deathWorld or s.world,source=s.lastKillingSource,id=s.rival and s.rival.id or nil,outcome=s.rivalOutcome}}
+    return {cores=s.cores,maxWorld=math.min(4,s.stageClears),endlessCleared=math.min(100000,s.endlessCleared or 0),archiveWon=s.archiveWon==true,maxPrevented=math.min(10000000,math.floor(s.prevented)),maxSeeker=s.weaponRanks.seeker or 0,maxArc=s.weaponRanks.arc or 0,swarm=s.swarmSeen and 1 or 0,kills=math.min(100000,s.kills),beamsCancelled=math.min(100000,s.beamsCancelled),rivalResult={seed=s.seed,world=s.rivalEncounterWorld or s.deathWorld or s.world,source=s.lastKillingSource,id=s.rival and s.rival.id or nil,outcome=s.rivalOutcome}}
 end
 local function commitFusion(s,id)
     if s.fusionDeclined[id] or s.banished[id] or not Build.eligible(s,Catalog,id) then return false end
@@ -954,6 +1023,10 @@ function Run.cast(s,id)
     local rank=s.abilityRanks[id]
     if not rank or (s.cooldowns[id] or 0)>0 then return false end
     refreshBuild(s)
+    if Continuation.castWindow(s) then Continuation.receive(s) end
+    if s.mode=="archive" and s.boss and s.beam>0 then
+        s.beam=0;s.archiveExposedUntil=s.t+4.2;s.archiveNext=s.t+6.5;s.beamEvent+=1;s.lastBeam="cancelled";s.beamsCancelled+=1;s.bossCue="LOCK INTERRUPTED / CORE EXPOSED"
+    end
     local p=Catalog.power(rank)*(1+.06*rankOf(s,"amplifier")+Passives.extra(s,"amplifier",.15,.25)+.08*meta(s,"ability_power"))
     if s.synergyFlags.assault then p*=1.20 end
     if s.prototypes.echo_coil then p*=1.70 end
@@ -1228,7 +1301,7 @@ function Run.step(s,dt)
     refreshBuild(s)
     s.t+=dt; s.worldT+=dt
     if s.firstFlight and guideTick(s) then return end
-    local stage=Campaign.Worlds[s.world]
+    local stage=Continuation.stage(s)
     s.guard=math.max(0,s.guard-dt)
     for _,id in ipairs(s.slots) do s.cooldowns[id]=math.max(0,s.cooldowns[id]-dt*((s.statuses.disrupt or 0)>0 and .45 or 1)) end
     syncStarter(s)
@@ -1251,7 +1324,11 @@ function Run.step(s,dt)
     local slow=active(s,"chrono") and .42 or 1
     local bulletSlow=active(s,"stasis") and 0 or slow*(s.synergyFlags.control and .88 or 1)
     local jammed=active(s,"emp") or active(s,"jammer")
-    local waveDt=Pacing.step(s,dt,spawn)
+    if s.expeditions and s.mode=="campaign" and s.world>=2 and s.signalCount<2 then
+        if s.signalStatus=="" and not s.boss and s.worldT>=Continuation.signalTime(s) then s.signalStatus="offer";s.phase="signal";return
+        elseif (s.signalStatus=="cast" or s.signalStatus=="courier") and s.t>=s.signalUntil then s.signalStatus="missed" end
+    end
+    local waveDt=s.mode=="archive" and dt or Pacing.step(s,dt,spawn)
     if not s.firstFlight and s.worldT>=stage.bossAt and not s.boss then
         if s.rivalSpawned and not s.rivalOutcome then
             s.rivalOutcome="escaped"
@@ -1260,7 +1337,16 @@ function Run.step(s,dt)
             if s.rivalBeam then cancelBeam(s) end
         end
         s.boss=true; Bosses.reset(s); spawn(s,stage.boss,0,nil,true)
-    elseif s.world==1 and not s.boss and s.worldT<24 then
+        if s.mode=="archive" then s.archiveNext=s.t+4;s.archiveExposedUntil=0 end
+    elseif s.mode=="archive" and not s.boss then
+        s.spawnIn-=dt
+        if s.spawnIn<=0 and #s.enemies<14 then
+            local x=(rand(s)*2-1)*8
+            local relay=spawn(s,"archive_relay",x,-23,true)
+            if relay then for _,side in ipairs({-1,1}) do local e=spawn(s,"archive_shard",x+side*4,-23,true);if e then e.relay=relay.id;e.fire=relay.fire end end end
+            s.spawnIn=3.8
+        end
+    elseif s.mode=="campaign" and s.world==1 and not s.boss and s.worldT<24 then
         local wave=opener[s.openerIndex]
         while wave and s.worldT>=wave.t and (s.director.enabled and Pacing.count(s) or #s.enemies)+#wave.ships<=14 and #s.enemies<=Pacing.PhysicalCap-12 do
             for _,spec in ipairs(wave.ships) do spawn(s,spec[1],spec[2]) end
@@ -1361,6 +1447,10 @@ function Run.step(s,dt)
                 else e.rivalTimer=8 end
             end
         end
+        if e.relay and not parentMap[e.relay] then
+            local alive=false;for _,other in ipairs(s.enemies) do if other.id==e.relay and other.hp>0 then alive=true;break end end
+            if not alive then e.relay=nil;e.interval*=1.6;e.fire=math.max(e.fire,1.5) end
+        end
         if e.z>=-21 and targetable(s,e) and not jammed and (e.jammedUntil or 0)<=s.t and e.interval>0 and not (s.director.enabled and (Campaign.isBoss(e.kind) or e.kind=="module")) then
             if Pacing.packFire(s,e,dt*slow) then
                 local kind=e.shotKind or ((e.kind=="gunship" or Campaign.isBoss(e.kind)) and "ordnance" or "chaff")
@@ -1417,7 +1507,27 @@ function Run.step(s,dt)
             end
         end
     end
-    if s.boss and s.director.enabled and not s.firstFlight then
+    if s.boss and s.mode=="archive" then
+        local core=nil;for _,e in ipairs(s.enemies) do if e.kind=="boss_warden" and e.hp>0 then core=e;break end end
+        if core then
+            if s.archiveSurge then
+                s.archiveSurge=false;for i=1,(s.bossPhase==2 and 9 or 13) do emit(core,"void",nil,core.x,5,(i-5)*.11) end
+            end
+            if s.beam>0 then
+                s.beam=math.max(0,s.beam-dt)
+                if s.beam<=0 then
+                    s.beamEvent+=1;s.lastBeam="fired";s.archiveExposedUntil=s.t+1.8;s.archiveNext=s.t+5.8;s.bossCue="UNANSWERED LOCK / BRIEF EXPOSURE"
+                    if s.bossPhase~=2 then hurt(s,s.bossPhase==3 and 82 or 66,"beam",nil,true,"boss_warden") end
+                    if s.phase=="ended" then return end
+                    if s.bossPhase>=2 then for i=1,(s.bossPhase==2 and 15 or 9) do emit(core,"void",nil,core.x,6,(i-5)*.12) end end
+                end
+            elseif s.t>=s.archiveNext then
+                s.beam=2.4;s.bossCue=Continuation.Attacks[s.bossPhase].." / CAST ANY READY ABILITY"
+            end
+            core.fire-=dt
+            if core.fire<=0 then core.fire=({2.6,2.2,1.85})[s.bossPhase];for i=1,4+s.bossPhase do emit(core,"chaff",nil,core.x,4.5,(i-3)*.13) end end
+        end
+    elseif s.boss and s.director.enabled and not s.firstFlight then
         Bosses.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancelBeam,function(core)
             if s.guard>0 and ((s.abilityRanks.aegis or 0)>=5 or s.consumed.aegis) then damage(s,core,37,"reflection") end
         end)
@@ -1524,11 +1634,11 @@ end
 function Run.snapshot(s)
     local enemies,bullets,shots,mines,allies={},{},{},{},{}
     for _,a in ipairs(s.engine.allies) do table.insert(allies,{id=a.id,kind=a.kind,role=a.role,x=a.x,z=a.z,hp=a.hp,maxHp=a.maxHp}) end
-    for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,formationName=e.formationName,pack=e.pack and e.pack.id or nil,packSize=e.pack and e.pack.size or nil,phaseObjective=e.phaseObjective,incoming=not targetable(s,e) and e.hp>0,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0}) end
+    for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,formationName=e.formationName,pack=e.pack and e.pack.id or nil,packSize=e.pack and e.pack.size or nil,phaseObjective=e.phaseObjective,incoming=not targetable(s,e) and e.hp>0,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0 or (e.kind=="boss_warden" and s.t>=(s.archiveExposedUntil or 0)),courier=e.id==s.signalCourier}) end
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status,rivalMine=b.rivalMine,hp=b.hp,maxHp=b.maxHp,fuse=b.fuse}) end
     for _,b in ipairs(s.friendly) do table.insert(shots,{id=b.id,kind=b.kind,x=b.x,z=b.z}) end
     for _,m in ipairs(s.mines) do table.insert(mines,{id=m.id,x=m.x,z=m.z,fuse=m.fuse}) end
-    return {speed=s.speed,expeditions=s.expeditions,destination=s.destination,pendingDestination=s.pendingDestination,routeOffers=table.clone(s.routeOffers),routeHistory=table.clone(s.routeHistory),firstFlight=s.firstFlight==true,guideBeat=s.guideBeat,guideStage=s.guideStage,guideWing=s.guideWing,ejectionRemaining=s.guideEjectTime,results=(s.phase=="ended" or s.phase=="paused") and Results.snapshot(s) or nil,prevented=s.prevented,beamsCancelled=s.beamsCancelled,phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,rivalBeamLanes=table.clone(s.rivalBeamLanes),rivalBeamSource=s.rivalBeamSource,rivalCue=s.rivalCue,rivalMinesDestroyed=s.rivalMinesDestroyed,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
+    return {mode=s.mode,endlessDepth=s.endlessDepth,endlessCleared=s.endlessCleared,signalCount=s.signalCount,signalStatus=s.signalStatus,signalRemaining=math.max(0,s.signalUntil-s.t),signalWindow=Continuation.castWindow(s),signalName=Continuation.SignalNames[(s.seed+s.world)%3+1],archiveExposed=s.t<(s.archiveExposedUntil or 0),archiveNext=math.max(0,(s.archiveNext or 0)-s.t),archiveWon=s.archiveWon,campaignPayout=s.campaignPayout,speed=s.speed,expeditions=s.expeditions,destination=s.destination,pendingDestination=s.pendingDestination,routeOffers=table.clone(s.routeOffers),routeHistory=table.clone(s.routeHistory),firstFlight=s.firstFlight==true,guideBeat=s.guideBeat,guideStage=s.guideStage,guideWing=s.guideWing,ejectionRemaining=s.guideEjectTime,results=(s.phase=="ended" or s.phase=="paused") and Results.snapshot(s) or nil,prevented=s.prevented,beamsCancelled=s.beamsCancelled,phase=s.phase,parityProgression=s.parityProgression,banished=table.clone(s.banished),fusionDeclined=table.clone(s.fusionDeclined),pendingSwap=s.pendingSwap,pendingFusion=s.pendingFusion,curatedOffer=s.curatedOffer,critCount=s.critCount,artifactId=s.artifactId,prototypes=table.clone(s.prototypes),prototypeOffers=table.clone(s.prototypeOffers),merchantStep=s.merchantStep,merchantOffers=table.clone(s.merchantOffers),merchantSelected=s.merchantSelected,merchantReceipt=s.merchantReceipt,merchantTrades=table.clone(s.merchantTrades),merchantFunds=s.worldBonus+s.salvageCores,merchantPact=s.merchantPact,directorSerial=s.director.serial,directorLast=s.director.last,directorFlow=s.director.flow,pressureCount=s.director.pressureCount,formationCount=s.director.formation,emptyTime=s.director.emptyTime,maxEmpty=s.director.maxEmpty,rival=s.rival,rivalOutcome=s.rivalOutcome,rivalBeam=s.rivalBeam,rivalBeamLanes=table.clone(s.rivalBeamLanes),rivalBeamSource=s.rivalBeamSource,rivalCue=s.rivalCue,rivalMinesDestroyed=s.rivalMinesDestroyed,t=s.t,worldT=s.worldT,world=s.world,stageClears=s.stageClears,shipId=s.shipId,pilotId=s.pilotId,rerolls=s.rerolls,banishes=s.banishes,skips=s.skips,warpRepair=.30+.04*meta(s,"warp_repairs"),pilotProc=s.pilotProc,lastPilotProc=s.lastPilotProc,engineerTurret=s.engineerTurret,hunterMark=s.hunterMark,hunterMarkTime=s.hunterMarkTime,statuses=table.clone(s.statuses),worldBonus=s.worldBonus,kills=s.kills,level=s.level,xp=s.xp,need=s.need,hull=s.hull,maxHull=s.maxHull,shield=s.shield,maxShield=s.maxShield,
         aegis=s.aegis,nova=s.nova,guard=s.guard,beam=s.beam,boss=s.boss,bossPhase=s.bossPhase,bossCue=s.bossCue,bossEmitters=table.clone(s.bossEmitters),enemies=enemies,bullets=bullets,friendly=shots,mines=mines,offers=table.clone(s.offers),
         slots=table.clone(s.slots),abilityRanks=table.clone(s.abilityRanks),cooldowns=table.clone(s.cooldowns),effects=table.clone(s.effects),
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),

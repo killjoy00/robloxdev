@@ -8,7 +8,7 @@ P.Formations=Formations
 P.PhysicalCap=32
 P.PackSizes={scout=4,drone=4,rusher=3,interceptor=3}
 function P.packSize(s,kind)
-    return s.director.enabled and s.world==1 and (P.PackSizes[kind] or 1) or 1
+    return s.director.enabled and s.world==1 and s.mode~="endless" and (P.PackSizes[kind] or 1) or 1
 end
 function P.packMembers(s,pack)
     local n=0
@@ -57,7 +57,7 @@ function P.step(s,dt,spawn)
     -- Never slow down the schedule to rescue an overwhelmed player.
     local target=s.world==1 and 3.3 or 4.2
     d.flow=s.boss and 1 or (1+.6*math.clamp((target-n)/(target*.65),0,1))
-    if s.world==1 and s.worldT<10 then d.flow=1 end
+    if s.mode~="endless" and s.world==1 and s.worldT<10 then d.flow=1 end
     d.wave+=dt*d.flow
     if s.worldT>=d.nextPressure and not s.boss and s.beam<=0 and n<12 and visible<2 and pressure<2 then
         d.nextPressure=s.worldT+(visible==0 and 1.25 or 2.0)
