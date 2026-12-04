@@ -110,7 +110,7 @@ function Audio.tick(self,dt)
     if self.clock<(self.duckUntil or 0) then cruise*=.74;boss*=.74 end
     local engine=self.engine
     if engine then
-        local target=self.effectsLevel>0 and Plan.engineGain(self.run) or 0
+        local target=self.effectsLevel>0 and (self.portAmbient and .012 or Plan.engineGain(self.run)) or 0
         if self.clock<(self.duckUntil or 0) then target*=.45 end
         if target>0 and engine.IsLoaded and not engine.IsPlaying then engine:Play() end
         engine.Volume+=(target-engine.Volume)*(1-math.exp(-dt*4))

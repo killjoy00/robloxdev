@@ -1253,7 +1253,7 @@ starport=StarportClient.new(root,function(tab,key)
 end,function(name,arg) remote:FireServer(name,arg) end,function(group,cycle)
     if cycle then Audio.cycle(audio,group);musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects") end
     return Audio.label(audio,group)
-end)
+end,function(key,gain,pitch) Audio.play(audio,{key=key,group="ui",gain=gain,pitch=pitch,priority=3}) end)
 for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("CONNECTING...",nil)
 remote.OnClientEvent:Connect(function(s)
@@ -1263,6 +1263,7 @@ remote.OnClientEvent:Connect(function(s)
         UX.queueUnlocks(ux,unlocked)
         if #unlocked>0 then Audio.play(audio,{key="victory",group="result",gain=.45,pitch=1.15,priority=6}) end
     end
+    audio.portAmbient=not s.run and not s.loading and not s.blocked
     Audio.observe(audio,s.run)
     draw(s)
 end)

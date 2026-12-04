@@ -38,8 +38,8 @@ end
 local function ready(s)
     return s and not s.loading and not s.busy and not s.blocked and not s.run
 end
-function Client.new(root,openExisting,send,settings)
-    local self=setmetatable({root=root,openExisting=openExisting,send=send,settings=settings,panel=false,clock=0,animations={},simIndex=1,best=0},Client)
+function Client.new(root,openExisting,send,settings,cue)
+    local self=setmetatable({root=root,openExisting=openExisting,send=send,settings=settings,cue=cue,panel=false,clock=0,animations={},simIndex=1,best=0},Client)
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
@@ -116,6 +116,7 @@ function Client:open(id)
     if not self.state or self.state.run or self.state.loading or self.state.blocked or self.transition then return end
     local tab,key=Layout.resolve(id,Campaign.Ships,Meta.Pilots,Choices.Artifacts)
     if not tab then return end
+    self.cue("card",.3,1.18)
     if self.state.suspended and tab~="records" and tab~="arcade" and tab~="secret" then tab="recovery";key=nil end
     if tab=="fleet" or tab=="pilots" or tab=="upgrades" or tab=="rivals" or tab=="artifacts" or (tab=="recovery" and self.state.suspended) then
         self.custom=nil;self.panel=true
@@ -165,6 +166,7 @@ end
 function Client:hit()
     if not self.arcadeEnd or self.clock>=self.arcadeEnd then return end
     self.arcadeScore+=1
+    self.cue("pulse",.20,1.5)
     self.body.Text="Signals intercepted: "..self.arcadeScore
     self.target.Position=UDim2.fromScale(self.arcadeRandom:NextNumber(.03,.75),self.arcadeRandom:NextNumber(.04,.69))
 end
@@ -217,6 +219,7 @@ function Client:depart(name,arg)
     if not Campaign.Ships[id] then return false end
     if name=="launchShip" and not Campaign.owned(s.profile,requested) then return false end
     self.arcadeEnd=nil;self.panel=false;self.custom=nil
+    self.cue("start",.43,.91)
     local t={kind="depart",name=name,arg=arg,start=self.clock,id=id}
     self.transition=t;self.cinema.BackgroundTransparency=1
     self.cinemaTitle.Text=name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
@@ -243,6 +246,7 @@ function Client:skipCinema()
 end
 function Client:arrive(previous,s)
     self.panel=false;self.custom=nil
+    self.cue("card",.32,.86)
     local dead=previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)
     local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
     self.transition=t;self.cinema.BackgroundTransparency=.12
