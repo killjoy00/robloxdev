@@ -3,6 +3,12 @@ local L={}
 L.Spawn={0,4,43}
 L.Recovery={-25,4,42}
 L.Floor={164,144}
+L.Lift={lower={39,3.5,54},upper={39,15,54}}
+function L.liftTarget(direction,x,y,z)
+    local from=direction=="liftUp" and L.Lift.lower or direction=="liftDown" and L.Lift.upper
+    if not from or (x-from[1])^2+(z-from[3])^2>8^2 or math.abs(y-from[2])>5 then return nil end
+    return direction=="liftUp" and L.Lift.upper or L.Lift.lower
+end
 -- Public navigation coordinates are presentation only; never authorize an action.
 L.Course={}
 for i=1,9 do
@@ -22,12 +28,17 @@ L.Stations={
     {id="recovery",tab="recovery",name="RECOVERY BAY",hint="Resume saved flight",x=-25,z=43,color={129,230,192}},
     {id="arcade",tab="arcade",name="SIGNAL ARCADE",hint="Reflex challenge",x=62,z=44,color={255,143,221}},
     {id="secret",tab="secret",name="MAINTENANCE TERMINAL",hint="Unidentified signal",x=-75,z=-19,color={120,190,190}},
+    {id="daily",tab="daily",name="DAILY CHALLENGE",hint="Shared UTC mission",x=-29,z=-4,color={255,190,89}},
+    {id="coop",tab="coop",name="CONVOY DEPARTURES",hint="2–4 pilots / shared expedition",x=29,z=-4,color={99,235,182}},
+    {id="styles",tab="styles",name="LIVERY WORKSHOP",hint="Customize your ship",x=-37,z=23,color={187,147,249}},
+    {id="boards",tab="boards",name="GLOBAL RECORDS",hint="Daily / campaign / Endless / Gravity Hop",x=28,z=23,color={255,212,119}},
 }
 function L.ship(index,id)
     return {id="ship:"..id,tab="fleet",value=id,x=(index-4)*21,z=-36,promptX=(index-4)*21,promptZ=-23}
 end
 function L.destination(id,Campaign)
     if type(id)~="string" then return nil end
+    if id=="liftUp" then return {id=id,name="OBSERVATION LIFT",x=L.Lift.lower[1],z=L.Lift.lower[3],color={100,220,244}} end
     if id=="course" then local p=L.Course[1];return {id=id,name="GRAVITY HOP",x=p.x,z=p.z,color={180,149,255}} end
     for _,s in ipairs(L.Stations) do if s.id==id then return s end end
     for i,key in ipairs(Campaign.ShipOrder) do
@@ -91,7 +102,7 @@ function L.launchSelection(s,action,value,Campaign,Meta)
     return id
 end
 function L.persistent(s)
-    return s.simulator~=true
+    return s.simulator~=true and not s.coop
 end
 function L.available(s)
     return s and not s.loading and not s.busy and not s.blocked and not s.run and not s.suspended and not s.pendingPurchase

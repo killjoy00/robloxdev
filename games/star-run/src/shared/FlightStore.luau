@@ -14,7 +14,7 @@ local function owned(old,owner)
     if p.flightOwner~=owner then return nil,"stale" end
     return p
 end
-function F.save(old,owner,record,start)
+function F.save(old,owner,record,start,selection)
     local p,err=owned(old,owner);if not p then return nil,err end
     if type(record)~="table" or type(record.id)~="string" or type(record.sequence)~="number" then return nil,"invalid" end
     if table.find(p.receipts,record.id) then return nil,"settled" end
@@ -26,6 +26,10 @@ function F.save(old,owner,record,start)
         end
         if start then return nil,"already started" end
     elseif not start then return nil,"missing flight" end
+    if start and selection then
+        local Career=Profile.Career
+        for _,key in ipairs({"ship","pilot","artifact"}) do Career.preference(p,{key=key,value=selection[key]}) end
+    end
     p.flight=record;return p
 end
 function F.mutate(old,owner,operation,id,value)

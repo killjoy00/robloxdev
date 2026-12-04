@@ -180,6 +180,11 @@ function Port.build()
     for i,p in ipairs({{-53,-18},{-47,9},{22,12},{43,-17},{-15,39},{57,36}}) do droid(p[1],p[2],i%2==0 and amber or cyan,i) end
     Decor.shell(root,Layout)
     Decor.course(root,Layout)
+    Decor.upper(root,Layout)
+    local lower=block("Observation lift terminal",1,2,1,39,3,54,cyan,N,false);label(lower,"OBSERVATION LIFT","Upper deck",cyan,24,170);prompt(lower,"liftUp","Observation lift","Ascend")
+    local upper=block("Concourse lift terminal",1,2,1,39,14.5,54,cyan,N,false);label(upper,"CONCOURSE LIFT","Lower deck",cyan,24,170);prompt(upper,"liftDown","Concourse lift","Descend")
+    local obs=block("Observatory terminal",.6,1.5,.6,5,14.8,56.5,mint,N,false);label(obs,"OBSERVATORY","Traffic and records",mint,23,175);prompt(obs,"observatory","Observation deck","Explore")
+    local hidden=block("Hidden observation signal",.6,.6,.6,-24,14.1,65,purple,N,false);prompt(hidden,"observatorySecret","Uncharted beacon","Decode")
     traffic=root:FindFirstChild("TrafficBoard")
     trafficEvent=Instance.new("RemoteEvent");trafficEvent.Name="StarportTraffic";trafficEvent.Parent=RS
     -- Ceiling above the tallest avatar/camera; open center skylight strips and warm panels.
@@ -240,6 +245,27 @@ function Port.sync(player,active,recovery,shipId)
         if not player.Character or not player.Character.Parent then spawn(player,state) end
     end
     if changed then updateTraffic() end
+end
+function Port.elevator(player,direction)
+    local state=sessions[player];if not state or state.active or (state.liftAt and os.clock()-state.liftAt<1) then return false end
+    local char=player.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart")
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health<=0 then return false end
+    local p=hrp.Position;local target=Layout.liftTarget(direction,p.X,p.Y,p.Z)
+    if not target then return false end
+    state.liftAt=os.clock();hrp.AssemblyLinearVelocity=Vector3.zero;hrp.AssemblyAngularVelocity=Vector3.zero
+    char:PivotTo(CFrame.new(table.unpack(target))*CFrame.Angles(0,math.pi,0))
+    return true
+end
+function Port.setBoard(kind,day,rows,err)
+    local panel=root and root:FindFirstChild("Ranking_"..kind)
+    local gui=panel and panel:FindFirstChildOfClass("SurfaceGui")
+    local sub=gui and gui:FindFirstChild("Subtitle",true)
+    if not sub then return end
+    if err then sub.Text="Records temporarily unavailable";return end
+    local lines={}
+    for i=1,math.min(3,#(rows or {})) do local r=rows[i];local value=kind=="hop" and string.format("%.2fs",r.value/1000) or tostring(r.value);table.insert(lines,i.."  "..r.name.."  "..value) end
+    sub.Text=(day and day.." UTC\n" or "")..(#lines>0 and table.concat(lines,"\n") or "No global records yet")
 end
 function Port.remove(player) sessions[player]=nil;updateTraffic() end
 return Port

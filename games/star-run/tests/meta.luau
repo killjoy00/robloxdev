@@ -32,7 +32,13 @@ for i=1,5 do
     local dup=Profile.apply(p,"reward","run-"..i,reward)
     assert(dup.stats.finishedRuns==i and dup.stats.totalKills==200*i)
 end
-for _,id in ipairs(M.PilotOrder) do if id~="daredevil" then assert(M.pilotOwned(p,id),id.." not unlocked") end end
+for _,id in ipairs(M.PilotOrder) do
+    if id~="daredevil" and id~="scavenger" then assert(M.pilotOwned(p,id),id.." not unlocked") end
+end
+-- New accounts unlock Scrap via three Daily dates, while pre-Daily owners keep it.
+assert(not M.pilotOwned(p,"scavenger"))
+assert(M.pilotOwned(Profile.clean({stats={clearedRuns=3}}),"scavenger"))
+assert(M.pilotOwned(Profile.clean({dailyDays=3,dailyRecords={["2026-12-01"]=1,["2026-12-02"]=1,["2026-12-03"]=1}}),"scavenger"))
 assert(not M.pilotOwned(p,"daredevil"))
 local before=p.cores
 local paid=Profile.apply(p,"pilotPurchase","buy-kade","daredevil")

@@ -46,6 +46,11 @@ function Audio.new()
 end
 local volumes={0,.32,.65,1}
 local names={"OFF","LOW","MED","HIGH"}
+function Audio.setLevel(self,channel,level)
+    if type(level)~="number" or level<0 or level>3 or level%1~=0 then return end
+    if channel=="music" then self.musicLevel=level;self.musicGroup.Volume=volumes[level+1]
+    elseif channel=="effects" then self.effectsLevel=level;self.effectsGroup.Volume=volumes[level+1] end
+end
 function Audio.cycle(self,channel)
     if channel=="music" then self.musicLevel=(self.musicLevel+1)%4; self.musicGroup.Volume=volumes[self.musicLevel+1]
     else

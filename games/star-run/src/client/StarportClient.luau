@@ -5,6 +5,8 @@ local Prompts=game:GetService("ProximityPromptService")
 local UIS=game:GetService("UserInputService")
 local GuiService=game:GetService("GuiService")
 local Nav=require(script.Parent:WaitForChild("StarportNav"))
+local Panels=require(script.Parent:WaitForChild("StarportCareer"))
+local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
 local Campaign=require(shared:WaitForChild("Campaign"))
@@ -57,13 +59,14 @@ function Client.new(root,openExisting,send,settings,cue)
     self.cores=text(self.hud,UDim2.fromScale(.68,.025),UDim2.fromScale(.30,.055),"CORES 0",amber,21)
     self.quick=button(self.hud,UDim2.fromScale(.70,.10),UDim2.fromScale(.28,.065),"QUICK LAUNCH",function() self:open(self.state and self.state.suspended and "recovery" or "ship:"..(self.state and self.state.selectedShip or "vanguard")) end,cyan)
     self.mapButton=button(self.hud,UDim2.fromScale(.70,.175),UDim2.fromScale(.28,.055),"STATION MAP",function() self:openCustom("map") end,white)
-    button(self.hud,UDim2.fromScale(.82,.238),UDim2.fromScale(.16,.052),"SOUND",function() self:openCustom("sound") end,muted)
+    button(self.hud,UDim2.fromScale(.82,.238),UDim2.fromScale(.16,.052),"SETTINGS",function() self:openCustom("preferences") end,muted)
     self.tip=text(self.hud,UDim2.fromScale(.25,.87),UDim2.fromScale(.50,.065),"Explore the station • approach a terminal to interact",white,15)
     self.courseHud=new("Frame",self.hud,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.fromScale(.5,.765),Size=UDim2.fromScale(.47,.096),BackgroundColor3=dark,BackgroundTransparency=.12,BorderSizePixel=0,Visible=false})
     new("UISizeConstraint",self.courseHud,{MaxSize=Vector2.new(420,70)});rounded(self.courseHud,Color3.fromRGB(180,149,255))
     self.courseTitle=text(self.courseHud,UDim2.fromScale(.03,.03),UDim2.fromScale(.94,.45),"GRAVITY HOP",Color3.fromRGB(180,149,255),19)
     self.courseStatus=text(self.courseHud,UDim2.fromScale(.03,.51),UDim2.fromScale(.94,.42),"",white,15)
     self.nav=Nav.new(gui,self.hud,function(id) self:track(id) end,function() self:close() end)
+    Panels.attach(self)
     self.back=button(gui,UDim2.fromScale(.018,.951),UDim2.fromScale(.27,.046),"← STARPORT",function() self:close() end,cyan)
     self.back.Visible=false
     self.modal=new("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.50),Size=UDim2.fromScale(.84,.72),BackgroundColor3=dark,BorderSizePixel=0,Visible=false})
@@ -131,12 +134,13 @@ end
 function Client:close()
     if self.transition then return end
     self:leaveInspection()
+    self:clearStylePreview()
     self.panel=false;self.custom=nil;self.arcadeEnd=nil;self.arcadeArea.Visible=false
     self:visibility()
     if UIS.GamepadEnabled and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject=nil end
 end
 function Client:track(id)
-    self:leaveInspection()
+    self:leaveInspection();self:clearStylePreview()
     self.nav:select(id)
     self.custom=nil;self.panel=false;self.arcadeEnd=nil
     self:visibility()
@@ -146,10 +150,14 @@ end
 function Client:open(id)
     if not self.state or self.state.run or self.state.loading or self.state.blocked or self.transition then return end
     local tab,key=Layout.resolve(id,Campaign.Ships,Meta.Pilots,Choices.Artifacts)
+    if id=="liftUp" or id=="liftDown" then self.send("elevator",id);return end
+    if id=="observatory" then self:openCustom("observatory");return end
+    if id=="observatorySecret" then self:openCustom("observatorySecret");return end
     if not tab then return end
+    if tab=="rivals" and not key then tab="intelligence" end
     self.cue("card",.3,1.18)
     if self.nav.dest and self.nav.dest.id==id then self.nav:select(nil) end
-    if self.state.suspended and tab~="records" and tab~="arcade" and tab~="secret" then tab="recovery";key=nil end
+    if self.state.suspended and not Panels.Kinds[tab] and tab~="records" and tab~="arcade" and tab~="secret" then tab="recovery";key=nil end
     if (tab=="fleet" or tab=="pilots" or tab=="artifacts") and key then
         self:inspect(tab,key)
     elseif tab=="fleet" or tab=="pilots" or tab=="upgrades" or tab=="rivals" or tab=="artifacts" or (tab=="recovery" and self.state.suspended) then
@@ -162,6 +170,7 @@ function Client:content(title,body,options)
     for i,b in ipairs(self.buttons) do local o=options and options[i];b.Visible=o~=nil;b.Text=o and o[1] or "";self.handlers[i]=o and o[2] end
 end
 function Client:catalog(tab,key)
+    self:clearStylePreview()
     self:leaveInspection()
     self.custom=nil;self.panel=true
     self.openExisting(tab,key)
@@ -175,6 +184,7 @@ function Client:leaveInspection()
     end
 end
 function Client:inspect(tab,key)
+    self:clearStylePreview()
     if self.transition or not self.state or self.state.suspended or self.state.run then return end
     self:leaveInspection()
     self.panel=false;self.custom="inspect";self.arcadeEnd=nil
@@ -251,16 +261,18 @@ end
 function Client:openCustom(kind)
     if not ready(self.state) or self.transition then return end
     self:leaveInspection()
+    self:clearStylePreview()
     self.modalTitle.TextColor3=cyan
     self.panel=false;self.custom=kind;self.arcadeEnd=nil
+    if Panels.Kinds[kind] then Panels.open(self,kind);self:visibility();return end
     local s=self.state;local stats=s.profile.stats
     if kind=="mission" then
         local lines={}
         for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i.." · "..w.name.." — "..w.bossName) end
-        self:content("MISSION CONTROL","Four sectors. Your build carries between worlds. Choose expedition routes, survive the Citadel, then bank rewards or continue into Endless.\n\n"..table.concat(lines,"\n"),{{"INSPECT SELECTED SHIP",function() self:open("ship:"..s.selectedShip) end},{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end}})
+        self:content("MISSION CONTROL","Four sectors. Your build carries between worlds. Choose expedition routes, survive the Citadel, then bank rewards or continue into Endless.\n\n"..table.concat(lines,"\n"),{{"DAILY CHALLENGE",function() self:openCustom("daily") end},{"DIFFICULTY / "..string.upper(s.profile.settings.difficulty),function() self:openCustom("difficulty") end},{"COOPERATIVE EXPEDITIONS",function() self:openCustom("coop") end}})
     elseif kind=="records" then
         local p=s.profile
-        self:content("FLIGHT RECORDS",string.format("Cores  %d\nFurthest world  %d/4\nBest Endless depth  %d\nArchive clears  %d\nRivals defeated  %d\nMost damage prevented  %d\nBest Seeker / Arc  %d / %d",p.cores,stats.maxWorld or 0,stats.maxEndless or 0,stats.archiveCleared or 0,stats.rivalsDefeated or 0,math.floor(stats.maxPrevented or 0),stats.maxSeeker or 0,stats.maxArc or 0),{{"RIVAL INTELLIGENCE",function() self:open("rivals") end}})
+        self:content("FLIGHT RECORDS",string.format("Cores  %d\nFurthest world  %d/4\nBest Endless depth  %d\nArchive clears  %d\nRivals defeated  %d\nMost damage prevented  %d\nBest Seeker / Arc  %d / %d",p.cores,stats.maxWorld or 0,stats.maxEndless or 0,stats.archiveCleared or 0,stats.rivalsDefeated or 0,math.floor(stats.maxPrevented or 0),stats.maxSeeker or 0,stats.maxArc or 0),{{"RECENT RUN HISTORY",function() self:openCustom("history") end},{"GLOBAL LEADERBOARDS",function() self:openCustom("boards") end},{"RIVAL INTELLIGENCE",function() self:openCustom("intelligence") end}})
     elseif kind=="simulator" then
         local id=Campaign.ShipOrder[self.simIndex];local ship=Campaign.Ships[id]
         self:content("FLIGHT SIMULATOR","Test any of the seven chassis, including locked ships. Your current Hangar upgrades apply. Simulator flights never grant Cores, unlocks, rival changes, or saved checkpoints.\n\n"..ship.name.." / "..ship.role.."\n"..ship.description,{{"TEST "..string.upper(ship.name),function() self:depart("simulate",id) end},{"NEXT SHIP  ›",function() self.simIndex=self.simIndex%#Campaign.ShipOrder+1;self:openCustom("simulator") end},{s.profile.firstFlightSeen and "REPLAY FIRST FLIGHT" or "BEGIN FIRST FLIGHT",function() self:depart("firstFlight") end}})
@@ -272,6 +284,8 @@ function Client:openCustom(kind)
         return
     elseif kind=="sound" then
         self:content("STATION AUDIO","Choose a comfortable mix for flight and the station.",{{"MUSIC / "..self.settings("music",false),function() self.settings("music",true);self:openCustom("sound") end},{"SFX / "..self.settings("effects",false),function() self.settings("effects",true);self:openCustom("sound") end}})
+    elseif kind=="observatorySecret" then
+        self:content("THE UNCHARTED BEACON","...we charted four sectors...\n...the fifth does not appear on the maps...\n...the signal still carries beyond the Citadel.\n\nAn abandoned observation log. No rewards or unlocks.",{{"BACK TO OBSERVATORY",function() self:openCustom("observatory") end}})
     elseif kind=="secret" then
         self:content("UNIDENTIFIED TRANSMISSION","...carrier frequency 17...\n...two coordinates...\n...the Custodian remembers...\n\nA curious transmission from beyond the Citadel. Keep an eye out for signals on your expeditions.",{{"RETURN TO STATION",function() self:close() end}})
     elseif kind=="arcade" then
@@ -328,6 +342,14 @@ function Client:scan()
             end
         end
     end
+    for _,id in ipairs(Campaign.ShipOrder) do
+        local m=port:FindFirstChild("Berth_"..id)
+        if m and m:IsA("Model") then
+            local selected=(s.profile.styles or {})[id] or "standard"
+            if self.stylePreview and self.stylePreview.ship==id then selected=self.stylePreview.id elseif not Career.styleOwned(s.profile,selected,s.premium) then selected="standard" end
+            Art.style(m,selected)
+        end
+    end
     self.population.Text=string.format("%d DOCKED  /  %d IN FLIGHT",port:GetAttribute("DockedPilots") or 0,port:GetAttribute("FlyingPilots") or 0)
 end
 function Client:restoreCamera()
@@ -350,27 +372,30 @@ function Client:depart(name,arg)
     local s=self.state
     if self.transition or not ready(s) or s.pendingPurchase or (s.suspended and name~="resumeFlight") then return false end
     if name=="resumeFlight" and not s.suspended then return false end
-    local requested=(name=="launchShip" or name=="simulate") and arg or s.selectedShip
+    local requested=name=="daily" and s.daily and s.daily.ship or name=="resumeFlight" and s.suspended and s.suspended.shipId or (name=="launchShip" or name=="simulate") and arg or s.selectedShip
     local id=(name=="firstFlight" or ((name=="launch" or name=="launchShip") and not s.profile.firstFlightSeen)) and "vanguard" or requested
     if not Campaign.Ships[id] then return false end
     if name=="launchShip" and not Campaign.owned(s.profile,requested) then return false end
     self:leaveInspection()
+    self:clearStylePreview()
     self.arcadeEnd=nil;self.panel=false;self.custom=nil;self.course=nil
     self.nav:select(nil)
     self.cue("start",.43,.91)
     local t={kind="depart",name=name,arg=arg,start=self.clock,id=id}
     self.transition=t;self.cinema.BackgroundTransparency=1
-    self.cinemaTitle.Text=name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
+    self.cinemaTitle.Text=name=="daily" and "DAILY CHALLENGE / "..s.daily.day or name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
     self.cinemaCaption.Text="Boarding "..Campaign.Ships[id].name.." · engines online"
     local port=workspace:FindFirstChild("StarportOne");local source=port and port:FindFirstChild("Berth_"..id)
-    if source and source:IsA("Model") and workspace.CurrentCamera then
+    if source and source:IsA("Model") and workspace.CurrentCamera and not s.profile.settings.reduced then
         t.source=source;t.base=source:GetPivot();t.model=source:Clone();t.model.Name="Local departure";t.model.Parent=workspace
         t.trails={};for _,p in ipairs(t.model:GetDescendants()) do if p:IsA("BasePart") and p.Name=="EngineTrail" then table.insert(t.trails,p) end end
         t.gate=port:FindFirstChild("Gate_"..id);if t.gate then t.gateBase=t.gate:GetPivot() end
         for _,p in ipairs(source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
         workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
     end
-    self:visibility();return true
+    self:visibility()
+    if s.profile.settings.reduced then self:commitDeparture() end
+    return true
 end
 function Client:commitDeparture()
     local t=self.transition
@@ -385,6 +410,7 @@ function Client:skipCinema()
 end
 function Client:arrive(previous,s)
     self.panel=false;self.custom=nil
+    if s.profile.settings.reduced then return end
     self.cue("card",.32,.86)
     local dead=previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)
     local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
@@ -400,7 +426,7 @@ function Client:update(s)
     local previous=self.state
     self.state=s
     if s.run and self.transition then self:cleanup() end
-    if s.run then self:leaveInspection();self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
+    if s.run then self:leaveInspection();self:clearStylePreview();self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
     elseif previous and previous.run and not s.blocked then self:cleanup();self:arrive(previous.run,s)
     elseif s.blocked then self:cleanup();self:leaveInspection();self.panel=false;self.custom=nil
     end
@@ -412,7 +438,8 @@ function Client:update(s)
         self.status.Text=s.loading and "Connecting..." or s.practice and "Practice session / saves off" or s.suspended and "Saved flight awaits in Recovery Bay" or s.busy and "Saving profile..." or not s.profile.firstFlightSeen and "Visit Vanguard for your First Flight" or ("Pilot: "..Meta.Pilots[s.selectedPilot].name)
         if s.message and s.message~="" then self.tip.Text=s.message else self.tip.Text="Explore the station • approach a terminal to interact" end
     end
-    if self.inspection and not s.run and not s.blocked then self:renderInspection() end
+    if self.inspection and self.inspection.tab~="stylePreview" and not s.run and not s.blocked then self:renderInspection()
+    elseif self.custom and Panels.Kinds[self.custom] and not s.run and not s.blocked then Panels.render(self,self.custom) end
     self:visibility()
 end
 function Client:tick(dt)
@@ -463,6 +490,7 @@ function Client:tick(dt)
     self:trafficTick()
     if not self.gui.Enabled or (self.state and self.state.run) then return end
     if not self.lastScan or self.clock-self.lastScan>1.5 then self.lastScan=self.clock;self:scan() end
+    if self.state and self.state.profile.settings.reduced then return end
     if not self.lastAnim or self.clock-self.lastAnim>=.05 then
         self.lastAnim=self.clock
         for o,v in pairs(self.animations) do
@@ -474,6 +502,21 @@ function Client:tick(dt)
             elseif v.kind=="gem" or v.kind=="hologram" then o:PivotTo(v.base*CFrame.new(0,math.sin(self.clock*1.5+v.phase)*.24,0)*CFrame.Angles(0,self.clock*.8,0)) end
         end
     end
+end
+function Client:previewStyle(ship,id)
+    self.stylePreview={ship=ship,id=id}
+    local port=workspace:FindFirstChild("StarportOne");local model=port and port:FindFirstChild("Berth_"..ship)
+    if model and model:IsA("Model") then
+        Art.style(model,id)
+        -- Use the actual ship instead of a decorative product thumbnail.
+        if not self.inspection then self.inspection={tab="stylePreview",focus=model,start=self.clock} end
+    end
+end
+function Client:clearStylePreview()
+    if not self.stylePreview then return end
+    local ship=self.stylePreview.ship;self.stylePreview=nil
+    local port=workspace:FindFirstChild("StarportOne");local model=port and port:FindFirstChild("Berth_"..ship)
+    if model and self.state then local id=(self.state.profile.styles or {})[ship] or "standard";Art.style(model,Career.styleOwned(self.state.profile,id,self.state.premium) and id or "standard") end
 end
 function Client:courseTick()
     if not self.hud.Visible then

@@ -86,4 +86,5 @@ print("Player experience: "..total.." first-flight paths, real opener, one-time 
 require("./expeditions")
 require("./continuation")
 require("./starport")
+require("./career")
 return true

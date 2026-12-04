@@ -52,6 +52,10 @@ function C.decode(data)
     local s=tables[data.root]
     assert(phases[s.phase] and integer(s.world,1,4) and integer(s.stageClears,0,4) and integer(s.rng,1,2147483646) and integer(s.seed,1,2147483646) and finite(s.t) and s.t>=0 and finite(s.worldT) and s.worldT>=0,"invalid flight checkpoint")
     assert(s.mode=="campaign" or s.mode=="endless" or s.mode=="archive","invalid checkpoint mode")
+    local Modes=if script then require(script.Parent.FlightModes) else require("./FlightModes")
+    s.difficulty=s.difficulty or "normal";assert(Modes.Difficulties[s.difficulty],"invalid difficulty")
+    if s.dailyDay~=nil then assert(Modes.validDay(s.dailyDay) and s.dailyVersion==Modes.Version and s.difficulty=="normal" and s.mode=="campaign" and not s.expeditions and not s.firstFlight,"invalid daily checkpoint") end
+    s.seenEnemies=s.seenEnemies or {}
     assert(type(s.shipId)=="string" and type(s.pilotId)=="string" and finite(s.hull) and finite(s.maxHull) and s.maxHull>0 and finite(s.shield) and finite(s.maxShield) and s.maxShield>0,"invalid flight loadout")
     for _,k in ipairs({"meta","director","engine","results","weaponRanks","abilityRanks","cooldowns","slots","enemies","bullets","friendly","mines","offers","routeHistory","routeOffers","prototypes","statuses","effects"}) do assert(type(s[k])=="table","missing checkpoint field "..k) end
     return s

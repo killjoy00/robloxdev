@@ -36,7 +36,7 @@ end
 local function mapPos(x,z)
     local a,b=Layout.mapPoint(x,z);return UDim2.fromScale(a,b)
 end
-local short={engineering="ENGINEERING",mission="MISSION",pilots="PILOTS",artifacts="ARTIFACTS",rivals="INTEL",simulator="SIMULATOR",records="RECORDS",recovery="RECOVERY",arcade="ARCADE",course="HOP"}
+local short={engineering="ENGINEERING",mission="MISSION",pilots="PILOTS",artifacts="ARTIFACTS",rivals="INTEL",simulator="SIMULATOR",records="RECORDS",recovery="RECOVERY",arcade="ARCADE",course="HOP",daily="DAILY",coop="CONVOY",styles="LIVERY",boards="GLOBAL"}
 function Nav.new(parent,hud,track,close)
     local self=setmetatable({track=track,close=close,markers={},time=0},Nav)
     local map=new("Frame",parent,{Name="StationDirectory",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.93,.82),BackgroundColor3=ink,BorderSizePixel=0,Visible=false})
@@ -68,6 +68,7 @@ function Nav.new(parent,hud,track,close)
     for _,s in ipairs(Layout.Stations) do
         if s.id~="secret" then mark(s.id,s.x,s.z,s.color,short[s.id] or s.name,.145,.11) end
     end
+    mark("liftUp",Layout.Lift.lower[1],Layout.Lift.lower[3]+3,{100,220,244},"UPPER LIFT",.15,.095)
     local c=Layout.Course[1];mark("course",c.x+25,c.z,{180,149,255},"GRAVITY HOP",.32,.10)
     self.dot=new("Frame",floor,{AnchorPoint=Vector2.new(.5,.5),Position=mapPos(Layout.Spawn[1],Layout.Spawn[3]),Size=UDim2.fromOffset(13,13),BackgroundColor3=cream,BorderSizePixel=0,ZIndex=5})
     corner(self.dot,cyan)
