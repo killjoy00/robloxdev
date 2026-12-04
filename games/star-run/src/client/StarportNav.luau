@@ -36,7 +36,7 @@ end
 local function mapPos(x,z)
     local a,b=Layout.mapPoint(x,z);return UDim2.fromScale(a,b)
 end
-local short={engineering="ENGINEERING",mission="MISSION",pilots="PILOTS",artifacts="ARTIFACTS",rivals="INTEL",simulator="SIMULATOR",records="RECORDS",recovery="RECOVERY",arcade="ARCADE",course="HOP"}
+local short={engineering="ENGINEERING",mission="MISSION",pilots="PILOTS",artifacts="ARTIFACTS",rivals="INTEL",simulator="SIMULATOR",records="RECORDS",recovery="RECOVERY",arcade="ARCADE",course="HOP",daily="DAILY",coop="CONVOY",styles="LIVERY",boards="GLOBAL"}
 function Nav.new(parent,hud,track,close)
     local self=setmetatable({track=track,close=close,markers={},time=0},Nav)
     local map=new("Frame",parent,{Name="StationDirectory",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.93,.82),BackgroundColor3=ink,BorderSizePixel=0,Visible=false})

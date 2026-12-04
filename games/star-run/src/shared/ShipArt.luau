@@ -2,6 +2,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Campaign=require(RS:WaitForChild("Shared"):WaitForChild("Campaign"))
 local Art={}
+local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local Expeditions=require(RS:WaitForChild("Shared"):WaitForChild("Expeditions"))
 local Continuation=require(RS:WaitForChild("Shared"):WaitForChild("Continuation"))
 local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
@@ -220,7 +221,42 @@ function Art.ship(parent,kind,shipId,worldIndex)
             end
         end
     end
+    if player then
+        for _,p in ipairs(m:GetDescendants()) do
+            if p:IsA("BasePart") then
+                p:SetAttribute("FactoryColor",p.Color)
+                if p.Name=="EngineFlame" or p.Name=="EngineTrail" then p:SetAttribute("PaintZone","trail")
+                elseif p.Material==neon and p.Color==accent then p:SetAttribute("PaintZone","accent")
+                elseif p.Color==armor or (p.Material==metal and p.Color~=black and p.Color~=trim) then p:SetAttribute("PaintZone","hull") end
+            end
+        end
+    end
     return m
+end
+function Art.style(model,id)
+    if not model or not Career.Styles[id] or model:GetAttribute("AppliedLivery")==id then return end
+    model:SetAttribute("AppliedLivery",id)
+    local style=Career.Styles[id]
+    local old=model:FindFirstChild("LiveryDetail");if old then old:Destroy() end
+    for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") then
+            local original=p:GetAttribute("FactoryColor");local zone=p:GetAttribute("PaintZone")
+            if original then
+                if style.color and zone=="hull" then p.Color=original:Lerp(color(style.color),.85)
+                elseif style.color and zone=="accent" then p.Color=color(style.color)
+                elseif style.trail and zone=="trail" then p.Color=color(style.trail)
+                else p.Color=original end
+            end
+        end
+    end
+    if id~="standard" and model.PrimaryPart then
+        local accents=Instance.new("Folder");accents.Name="LiveryDetail";accents.Parent=model
+        local core=model.PrimaryPart;local scale=model:GetScale()
+        for _,side in ipairs({-1,1}) do
+            local cf=core.CFrame*CFrame.new(side*core.Size.X*.62,core.Size.Y*.58,core.Size.Z*.22)*CFrame.Angles(0,side*.24,0)
+            make(accents,"WedgePart",Vector3.new(.28,.20,.95)*scale,color(style.color),cf,metal)
+        end
+    end
 end
 function Art.escapePod(parent)
     local m=Instance.new("Model");m.Name="Vanguard escape capsule";m.Parent=parent

@@ -154,7 +154,7 @@ function Panels.render(client,kind)
         body="Saved to your profile when confirmed.\n\nMusic: "..names[p.settings.music+1].."\nEffects: "..names[p.settings.effects+1].."\nReduced effects: "..(p.settings.reduced and "ON" or "OFF").."\n\nShip, pilot, artifact and difficulty selections are also saved."
         options={}
         for _,key in ipairs(keys) do local k=key;table.insert(options,opt(k=="reduced" and "TOGGLE REDUCED EFFECTS" or ("CHANGE "..string.upper(k)),function()
-            if can and not s.suspended then pref(k,k=="reduced" and not p.settings.reduced or (p.settings[k]+1)%4) end
+            if can and not s.suspended then if k=="reduced" then pref(k,not p.settings.reduced) else pref(k,(p.settings[k]+1)%4) end end
         end)) end
     elseif kind=="coop" then
         title="COOPERATIVE EXPEDITION"

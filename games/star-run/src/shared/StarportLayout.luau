@@ -22,6 +22,10 @@ L.Stations={
     {id="recovery",tab="recovery",name="RECOVERY BAY",hint="Resume saved flight",x=-25,z=43,color={129,230,192}},
     {id="arcade",tab="arcade",name="SIGNAL ARCADE",hint="Reflex challenge",x=62,z=44,color={255,143,221}},
     {id="secret",tab="secret",name="MAINTENANCE TERMINAL",hint="Unidentified signal",x=-75,z=-19,color={120,190,190}},
+    {id="daily",tab="daily",name="DAILY CHALLENGE",hint="Shared UTC mission",x=-29,z=-4,color={255,190,89}},
+    {id="coop",tab="coop",name="CONVOY DEPARTURES",hint="2–4 pilots / shared expedition",x=29,z=-4,color={99,235,182}},
+    {id="styles",tab="styles",name="LIVERY WORKSHOP",hint="Customize your ship",x=-37,z=23,color={187,147,249}},
+    {id="boards",tab="boards",name="GLOBAL RECORDS",hint="Daily / campaign / Endless / Gravity Hop",x=28,z=23,color={255,212,119}},
 }
 function L.ship(index,id)
     return {id="ship:"..id,tab="fleet",value=id,x=(index-4)*21,z=-36,promptX=(index-4)*21,promptZ=-23}
