@@ -113,11 +113,15 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) and Meta.pilotOwned(s.profile,s.selectedPilot) then
         local seed=Random.new():NextInteger(1,2147483645)
         if not s.profile.firstFlightSeen then s.run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
-        else s.run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true) end
-        s.runId=HttpService:GenerateGUID(false); s.settled=false; s.message=""
+        else s.run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.enableExpeditions(s.run) end
+        s.runId=HttpService:GenerateGUID(false);s.tickRemainder=0; s.settled=false; s.message=""
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
         transact(player,s,"purchase",s.pendingPurchase.id,value)
+    elseif action=="pause" and s.run then Run.pause(s.run,value)
+    elseif action=="speed" and s.run then Run.setSpeed(s.run,value)
+    elseif action=="destination" and s.run then Run.chooseDestination(s.run,value)
+    elseif action=="skipMutation" and s.run then Run.skipMutation(s.run)
     elseif action=="cast" and s.run and type(value)=="string" and #value<=32 then
         Run.cast(s.run,value); settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
@@ -148,7 +152,12 @@ RunService.Heartbeat:Connect(function(dt)
     local ticks=math.floor(acc/.1); acc-=ticks*.1
     for player,s in pairs(sessions) do
         if s.run and (s.run.phase=="combat" or s.run.phase=="ejection") then
-            for _=1,ticks do Run.step(s.run,.1) end
+            local budget=(s.tickRemainder or 0)+ticks*(s.run.speed or 1)
+            local steps=math.floor(budget);s.tickRemainder=budget-steps
+            for _=1,steps do
+                if s.run.phase~="combat" and s.run.phase~="ejection" then break end
+                Run.step(s.run,.1)
+            end
             settle(player,s)
             send(player,s)
         end
