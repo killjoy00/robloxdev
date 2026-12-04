@@ -68,6 +68,9 @@ local function podium(self)
  end
  if #rows>shown and rows[shown+1].rank==rows[shown].rank then self.detail.Text=self.detail.Text.."  •  more tied divers in Scores"end
 end
+local function highlights(self)
+ clear(self);self.stage="highlights";self.heading.Text="EXPEDITION HIGHLIGHTS";local h=Awards.highlights(self.state);local items={{"DEEPEST ESCAPE",h.deepest,"m"},{"BIGGEST GAMBLE",h.gamble," pts risked"},{"CLOSE CALL",h.close," bonus pts"},{"LAST ABOARD",h.solo," pts"}};for i,item in ipairs(items)do local q=item[2];local l=label(self.content,"Highlight"..i,UDim2.fromScale(.02,(i-1)*.25),UDim2.fromScale(.96,.24),17);l.ZIndex=15;l.Text=item[1].."  •  "..(q and (q.player.name.." / "..q.value..item[3]) or "None this match")end;self.detail.Text="Your expedition is complete • scores remain available"
+end
 local function nextDive(self)
  clear(self);self.stage="next";local destination=Destinations.at(self.state.round+1);self.heading.Text="NEXT EXPEDITION"
  local title=label(self.content,"Destination",UDim2.fromScale(.04,.06),UDim2.fromScale(.92,.38),32);title.Text=destination.name;title.ZIndex=14
@@ -88,9 +91,9 @@ function O.frame(self,reduced)
  local s=self.state
  local age=s.phase=="break" and math.max(0,20-(s.deadline-Workspace:GetServerTimeNow())) or os.clock()-self.at
  self.clock.Text=s.phase=="break" and ("NEXT DIVE IN "..math.max(0,math.ceil(s.deadline-Workspace:GetServerTimeNow())).."s") or "EXPEDITION COMPLETE"
- local stage=Awards.stage(age,s.last and s.last.imploded,s.phase=="finished")
+ local stage=s.phase=="finished" and age>=13 and "highlights" or Awards.stage(age,s.last and s.last.imploded,s.phase=="finished")
  if stage~=self.stage then
-  if stage=="round" then awards(self,false)elseif stage=="overall" then awards(self,true)elseif stage=="podium" then podium(self)elseif stage=="next" then nextDive(self)end
+  if stage=="round" then awards(self,false)elseif stage=="overall" then awards(self,true)elseif stage=="podium" then podium(self)elseif stage=="next" then nextDive(self)elseif stage=="highlights" then highlights(self)end
  end
  if self.stage=="collapse" then
   local t=os.clock()-self.stageAt;local a=reduced and 1 or math.clamp(t/2.3,0,1);local squeeze=math.clamp(a/.40,0,1)

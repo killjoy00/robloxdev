@@ -9,11 +9,12 @@ local stateEvent=Instance.new("RemoteEvent");stateEvent.Name="State";stateEvent.
 local command=Instance.new("RemoteFunction");command.Name="Command";command.Parent=remotes
 local s=Rules.new(100)
 local Profiles=require(script.Parent:WaitForChild("Profiles"))
+local Career=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Career"))
 local HttpService=game:GetService("HttpService")
 local serverSession=HttpService:GenerateGUID(false)
 local profiles={};local profileLoaded={};local identityChanged={};local recorded={};local saveStatus={}
 local function personalSnapshot(id)
- local snap=Rules.snapshot(s,id);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;local data=profiles[id];if data then snap.logbook=Profiles.summary(data);snap.logbookSaved=saveStatus[id]==true end;snap.unlockedVictories=Profiles.unlocked(data);return snap
+ local snap=Rules.snapshot(s,id);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;local data=profiles[id];if data then snap.logbook=Profiles.summary(data);snap.career=Career.summary(data.records);snap.logbookSaved=saveStatus[id]==true end;snap.unlockedVictories=Profiles.unlocked(data);return snap
 end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
@@ -90,7 +91,7 @@ while true do
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
    for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
-    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,at=DateTime.now().UnixTimestampMillis}
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
     profiles[id]=Profiles.apply(profiles[id] or {records={}},record,nil,0)
     task.spawn(function()local saved,ok=Profiles.save(id,record,nil,0);if ok then profiles[id]=Profiles.combine(profiles[id],saved) end;saveStatus[id]=ok;local player=Players:GetPlayerByUserId(tonumber(id));if player then stateEvent:FireClient(player,personalSnapshot(id))end end)
    end end

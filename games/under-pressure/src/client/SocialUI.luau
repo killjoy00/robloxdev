@@ -50,6 +50,8 @@ function S.new(gui,command,id)
  self.deckButton=btn(strip,"Dive log",UDim2.fromScale(.405,0),UDim2.fromScale(.19,1),function()toggle("deck",self.watching and "Rescue pod party" or "Your dive log")end)
  local lounge=page("lounge");self.loungeButton=btn(strip,"Crew",UDim2.fromScale(0,0),UDim2.fromScale(.15,1),function()toggle("lounge","Crew lounge");if self.state then LobbyUI.update(self.lounge,self.state)end end)
  self.lounge=LobbyUI.new(lounge,command,id,animalPortrait,function()if self.savedLook then for k,v in pairs(self.savedLook)do self[k]=v end;self.refresh()end;toggle("look","Your diver locker")end,function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react","wave")end end)
+ local career=page("career");local careerScroll=Instance.new("ScrollingFrame");careerScroll.Size=UDim2.fromScale(1,1);careerScroll.BackgroundTransparency=1;careerScroll.ScrollBarThickness=4;careerScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;careerScroll.CanvasSize=UDim2.new();careerScroll.Parent=career;local cl=Instance.new("UIListLayout");cl.Padding=UDim.new(0,4);cl.Parent=careerScroll;self.careerScroll=careerScroll
+ self.careerButton=btn(strip,"Profile",UDim2.fromScale(0,0),UDim2.fromScale(.14,1),function()toggle("career","Your career & rivals")end)
  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
  self.party=RescueParty.new(deckScroll,id,function(code)if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)
  local chat=page("chat");local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
@@ -82,11 +84,18 @@ function S.new(gui,command,id)
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
- self.state=s;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready
- local buttons=ready and {self.loungeButton,self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton} or {self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton};if not ready then buttons={self.chatButton,self.scoresButton,self.deckButton,self.helpButton}end
+ self.state=s;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
+ local buttons=ready and {self.loungeButton,self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.careerButton,self.helpButton} or {self.chatButton,self.scoresButton,self.deckButton,self.lookButton,self.helpButton};if not ready then buttons={self.chatButton,self.scoresButton,self.deckButton,self.helpButton}end
  for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
- if not ready and self.page=="lounge"then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)
+ if not ready and (self.page=="lounge" or self.page=="career")then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)
  local p=nil;local nameBy={};local aboard={}
+ if ready then
+  local data=s.career or {};local stats=s.logbook or {};local bits={tostring(stats.matches),tostring(s.logbookSaved),tostring(data.online),tostring(data.practice)};for _,r in ipairs(data.rivals or {})do table.insert(bits,r.id..":"..r.wins..":"..r.losses..":"..r.ties)end;local k=table.concat(bits,"|")
+  if self.careerKey~=k then self.careerKey=k;for _,v in ipairs(self.careerScroll:GetChildren())do if v:IsA("GuiObject")then v:Destroy()end end
+   local function line(t,col)local x=label(self.careerScroll,t,UDim2.new(),UDim2.new(1,-8,0,31),12);x.BackgroundTransparency=0;x.BackgroundColor3=col or C(47,101,117);rounded(x,7)end
+   line("CAREER • last 100 completed expeditions",C(36,84,105));line("Expeditions "..(stats.matches or 0).."  |  Wins / ties "..(stats.wins or 0));line("Best "..(stats.best or 0).." pts  |  Deepest "..(stats.deepest or 0).."m");line("Solo escapes "..(stats.solos or 0).."  |  Implosions "..(stats.implosions or 0));line("Online "..(data.online or 0).."  |  Practice "..(data.practice or 0));line(s.logbookSaved and "Career storage confirmed" or "Session data / storage not confirmed",C(36,84,105));line("HUMAN RIVALS • wins / losses / ties",C(36,84,105));if #(data.rivals or {})==0 then line("Complete a human-only expedition to start.")end;for _,r in ipairs(data.rivals or {})do line(r.name.."  •  "..r.wins.." W / "..r.losses.." L / "..r.ties.." T")end
+  end
+ end
  for _,q in ipairs(s.players) do nameBy[q.id]=q.name;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q) end end
  self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";for _,v in ipairs(Rules.victories)do if self.unlocked[v] then unlockKey..=v..";" end end;local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=lobby
  if not lobby and self.page=="look" then self.panel.Visible=false end

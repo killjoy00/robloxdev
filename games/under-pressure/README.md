@@ -71,3 +71,6 @@ Each intermission now stages the resolved collapse (when applicable), animated r
 
 ### Sprint #32 — initial presentation/social slice
 Added richer recessed cabin instrument architecture, deck details, differentiated species animation tempo and fidgets, a larger separately framed rescue pontoon with live sub status, intermission reaction controls, last-aboard winner recognition, and verified public-record highlight selection. These are incremental improvements, not completion of the sixteen-item sprint. Live visual and multiplayer verification remain outstanding.
+
+### Sprint 32 career and highlights
+Career tab shows recent career stats and up to 20 human rivals derived from the last 100 completed records. Only bot-free matches where both players completed all six dives and remained connected count toward rivalries. Legacy records retain career totals without fabricated opponents. End-of-match highlights follow the champion display. DataStore and live visual verification remain required.
