@@ -3,6 +3,12 @@ local L={}
 L.Spawn={0,4,43}
 L.Recovery={-25,4,42}
 L.Floor={164,144}
+L.Lift={lower={39,3.5,54},upper={39,15,54}}
+function L.liftTarget(direction,x,y,z)
+    local from=direction=="liftUp" and L.Lift.lower or direction=="liftDown" and L.Lift.upper
+    if not from or (x-from[1])^2+(z-from[3])^2>8^2 or math.abs(y-from[2])>5 then return nil end
+    return direction=="liftUp" and L.Lift.upper or L.Lift.lower
+end
 -- Public navigation coordinates are presentation only; never authorize an action.
 L.Course={}
 for i=1,9 do
@@ -32,6 +38,7 @@ function L.ship(index,id)
 end
 function L.destination(id,Campaign)
     if type(id)~="string" then return nil end
+    if id=="liftUp" then return {id=id,name="OBSERVATION LIFT",x=L.Lift.lower[1],z=L.Lift.lower[3],color={100,220,244}} end
     if id=="course" then local p=L.Course[1];return {id=id,name="GRAVITY HOP",x=p.x,z=p.z,color={180,149,255}} end
     for _,s in ipairs(L.Stations) do if s.id==id then return s end end
     for i,key in ipairs(Campaign.ShipOrder) do

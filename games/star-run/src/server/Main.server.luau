@@ -305,6 +305,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if action=="ready" then s.ready=true; send(player,s); return end
     if s.loading or s.busy or not s.ready or s.blocked or s.closing then return end
     if s.unsavedStart then if action=="retryCheckpoint" then checkpoint(player,s,"start") end;return end
+    if action=="elevator" and not s.run then Port.elevator(player,value);return end
     if s.suspended then
         if action=="resumeFlight" then s.run=s.suspended;s.suspended=nil;s.message="Flight resumed.";settle(player,s);send(player,s) end
         return
@@ -425,6 +426,16 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,passId
     local s=sessions[player]
     if not s or not purchased or Product.passId<=0 or passId~=Product.passId then return end
     task.spawn(function() verifyPass(player,s);send(player,s) end)
+end)
+task.spawn(function()
+    while true do
+        for _,kind in ipairs({"daily","campaign","endless","hop"}) do
+            local day=kind=="daily" and daily().day or nil
+            local rows,err=Boards.read(kind,day);Port.setBoard(kind,day,rows,err)
+            task.wait(1)
+        end
+        task.wait(100)
+    end
 end)
 local acc=0
 RunService.Heartbeat:Connect(function(dt)

@@ -162,4 +162,53 @@ function D.course(root,L)
         sign.CanCollide=false
     end
 end
+function D.upper(root,L)
+    local y=11.5
+    b(root,"Observation mezzanine",76,1.1,20,8,y,60,palette.navy,MET,true)
+    b(root,"Observation inset",74,.12,18,8,y+.61,60,palette.silver,MET,false)
+    for _,z in ipairs({50.4,69.6}) do
+        b(root,"Mezzanine guard rail",74,.24,.3,8,y+3.35,z,palette.cream,MET,true)
+        local glass=b(root,"Mezzanine safety glass",74,2.9,.28,8,y+1.95,z,palette.blue,Enum.Material.Glass,true);glass.Transparency=.72
+        for x=-28,44,8 do b(root,"Glass stanchion",.30,3.1,.30,x,y+2,z,palette.silver,MET,true) end
+    end
+    for _,x in ipairs({-29.8,45.8}) do b(root,"Mezzanine side guard",.4,3.3,19,x,y+2,60,palette.silver,MET,true) end
+    for _,x in ipairs({-24,20}) do
+        b(root,"Mezzanine support",1.8,11.2,1.8,x,5.6,68,palette.silver,MET,true)
+        b(root,"Support light",.4,10,.4,x,5.7,67,palette.cyan,N)
+    end
+    local lift=L.Lift
+    -- Two accessible stop platforms. The server checks avatar proximity and
+    -- moves only between these fixed, physically safe destinations.
+    for _,level in ipairs({lift.lower,lift.upper}) do
+        local floor=level[2]-3.5
+        b(root,"Lift landing",7.4,.30,7.4,level[1],floor+.15,level[3],palette.ink,MET,true)
+        for _,dx in ipairs({-3.45,3.45}) do b(root,"Lift rim",.22,.15,7.3,level[1]+dx,floor+.34,level[3],palette.cyan,N) end
+        b(root,"Lift threshold",7.2,.15,.22,level[1],floor+.34,level[3]+3.5,palette.cyan,N)
+    end
+    for _,dx in ipairs({-3.7,3.7}) do
+        b(root,"Lift shaft column",.65,16,.65,39+dx,8,50.5,palette.silver,MET)
+        b(root,"Lift guide",.20,15,.22,39+dx,8,50.9,palette.cyan,N)
+    end
+    panel(root,"Observation sign",21,2.8,4,y+5,69,"OBSERVATION DECK","STARPORT TRAFFIC / PILOT LOUNGE",palette.cyan,Enum.NormalId.Front)
+    for _,x in ipairs({-20,12}) do
+        b(root,"Upper lounge seat",11,.55,2.4,x,y+1.7,56,palette.cream,nil,true)
+        b(root,"Upper seat back",11,1.65,.5,x,y+2.4,57.1,palette.navy,MET,true)
+        for _,dx in ipairs({-4,4}) do b(root,"Seat foot",.65,1.1,.7,x+dx,y+1.1,56,palette.silver,MET,true) end
+    end
+    local scope=Instance.new("Model");scope.Name="Observation telescope";scope.Parent=root
+    local core=p(scope,"Telescope pivot",V(1.3,1.3,1.3),V(5,y+2.6,53.8),palette.silver,MET,false,Enum.PartType.Ball);scope.PrimaryPart=core
+    p(scope,"Telescope barrel",V(1.6,1.6,4.3),CF(5,y+3.15,52.8)*CFrame.Angles(-.3,0,0),palette.cream,MET)
+    p(scope,"Objective lens",V(1.35,1.35,.19),CF(5,y+3.8,50.7)*CFrame.Angles(-.3,0,0),palette.cyan,N)
+    scope:SetAttribute("PortAnimation","crane");scope:SetAttribute("Phase",5)
+    b(root,"Telescope stand",.7,1.9,.7,5,y+1.55,53.8,palette.navy,MET,true)
+    local secret=p(root,"Uncharted beacon",V(1.2,1.2,1.2),V(-24,y+2.6,65),palette.pink,N,false,Enum.PartType.Ball);secret:SetAttribute("PortAnimation","gem")
+    b(root,"Beacon housing",2.8,1.2,2.8,-24,y+1.2,65,palette.ink,MET,true)
+    local keys={"daily","campaign","endless","hop"}
+    local names={"DAILY CHALLENGE","CAMPAIGN SCORE","ENDLESS DEPTH","GRAVITY HOP"}
+    local colors={palette.amber,palette.cyan,palette.purple,palette.mint}
+    for i,key in ipairs(keys) do
+        local x=-21+(i-1)*14.8
+        panel(root,"Ranking_"..key,14.1,4.3,x,y+4.9,67.5,names[i],"Awaiting global records",colors[i],Enum.NormalId.Front)
+    end
+end
 return D

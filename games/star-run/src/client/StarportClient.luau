@@ -140,7 +140,7 @@ function Client:close()
     if UIS.GamepadEnabled and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject=nil end
 end
 function Client:track(id)
-    self:leaveInspection()
+    self:leaveInspection();self:clearStylePreview()
     self.nav:select(id)
     self.custom=nil;self.panel=false;self.arcadeEnd=nil
     self:visibility()
@@ -152,6 +152,7 @@ function Client:open(id)
     local tab,key=Layout.resolve(id,Campaign.Ships,Meta.Pilots,Choices.Artifacts)
     if id=="liftUp" or id=="liftDown" then self.send("elevator",id);return end
     if id=="observatory" then self:openCustom("observatory");return end
+    if id=="observatorySecret" then self:openCustom("observatorySecret");return end
     if not tab then return end
     if tab=="rivals" and not key then tab="intelligence" end
     self.cue("card",.3,1.18)
@@ -283,6 +284,8 @@ function Client:openCustom(kind)
         return
     elseif kind=="sound" then
         self:content("STATION AUDIO","Choose a comfortable mix for flight and the station.",{{"MUSIC / "..self.settings("music",false),function() self.settings("music",true);self:openCustom("sound") end},{"SFX / "..self.settings("effects",false),function() self.settings("effects",true);self:openCustom("sound") end}})
+    elseif kind=="observatorySecret" then
+        self:content("THE UNCHARTED BEACON","...we charted four sectors...\n...the fifth does not appear on the maps...\n...the signal still carries beyond the Citadel.\n\nAn abandoned observation log. No rewards or unlocks.",{{"BACK TO OBSERVATORY",function() self:openCustom("observatory") end}})
     elseif kind=="secret" then
         self:content("UNIDENTIFIED TRANSMISSION","...carrier frequency 17...\n...two coordinates...\n...the Custodian remembers...\n\nA curious transmission from beyond the Citadel. Keep an eye out for signals on your expeditions.",{{"RETURN TO STATION",function() self:close() end}})
     elseif kind=="arcade" then
@@ -423,7 +426,7 @@ function Client:update(s)
     local previous=self.state
     self.state=s
     if s.run and self.transition then self:cleanup() end
-    if s.run then self:leaveInspection();self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
+    if s.run then self:leaveInspection();self:clearStylePreview();self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
     elseif previous and previous.run and not s.blocked then self:cleanup();self:arrive(previous.run,s)
     elseif s.blocked then self:cleanup();self:leaveInspection();self.panel=false;self.custom=nil
     end
