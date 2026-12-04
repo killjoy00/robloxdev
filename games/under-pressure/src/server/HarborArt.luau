@@ -1,79 +1,222 @@
--- A sunny, original storybook harbor, physically separate from the dive cabin.
+-- A handcrafted, sunny harbor: actual shoreline, three individual submarine
+-- piers, distinct activity buildings and a spacious pedestrian promenade.
+local RS=game:GetService("ReplicatedStorage")
+local Layout=require(RS:WaitForChild("Shared"):WaitForChild("HarborLayout"))
 local H={}
-local C=Color3.fromRGB;local O=Vector3.new(0,0,460)
-local ink=C(28,70,91);local cream=C(255,230,176);local mint=C(101,199,174);local coral=C(231,115,106)
+local C=Color3.fromRGB;local O=Vector3.new(0,0,Layout.originZ)
+local navy=C(27,66,82);local teal=C(52,129,137);local cream=C(255,234,189);local sand=C(226,190,140)
+local wood=C(170,119,86);local coral=C(223,105,97);local mint=C(104,188,158);local gold=C(237,183,87)
 local function part(root,name,x,y,z,a,b,c,col,solid,shape,mat,alpha)
- local p=Instance.new("Part");p.Name=name;p.Size=Vector3.new(a,b,c);p.Position=O+Vector3.new(x,y,z);p.Anchored=true;p.Shape=shape or Enum.PartType.Block;p.Material=mat or Enum.Material.SmoothPlastic;p.Color=col;p.CanCollide=solid==true;p.CanTouch=solid==true;p.CanQuery=solid==true;p.CastShadow=solid==true;p.Transparency=alpha or 0;p.Parent=root;return p
+ local p=Instance.new("Part");p.Name=name;p.Size=Vector3.new(a,b,c);p.CFrame=CFrame.new(O+Vector3.new(x,y,z));p.Anchored=true;p.Shape=shape or Enum.PartType.Block;p.Material=mat or Enum.Material.SmoothPlastic;p.Color=col;p.CanCollide=solid==true;p.CanTouch=false;p.CanQuery=solid==true;p.CastShadow=solid==true;p.Transparency=alpha or 0;p.Parent=root;return p
 end
-local function orb(root,name,x,y,z,a,b,c,col,mat)return part(root,name,x,y,z,a,b,c,col,false,Enum.PartType.Ball,mat)end
-local function sign(root,name,x,y,z,w,h,sub)
- local p=part(root,name.." sign",x,y,z,w,h,.45,ink,false);local surf=Instance.new("SurfaceGui");surf.Face=Enum.NormalId.Back;surf.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surf.PixelsPerStud=36;surf.LightInfluence=0;surf.Parent=p
- local title=Instance.new("TextLabel");title.Size=UDim2.fromScale(1,.56);title.BackgroundTransparency=1;title.Font=Enum.Font.GothamBlack;title.TextScaled=true;title.TextColor3=cream;title.Text=name;title.Parent=surf
- local d=Instance.new("TextLabel");d.Position=UDim2.fromScale(.03,.56);d.Size=UDim2.fromScale(.94,.40);d.BackgroundTransparency=1;d.Font=Enum.Font.GothamBold;d.TextScaled=true;d.TextColor3=C(212,241,222);d.Text=sub;d.Parent=surf;return d
+local function orb(root,n,x,y,z,a,b,c,col,mat,alpha)return part(root,n,x,y,z,a,b,c,col,false,Enum.PartType.Ball,mat,alpha)end
+local function box(root,n,x,y,z,a,b,c,col,solid,mat,alpha)return part(root,n,x,y,z,a,b,c,col,solid,nil,mat,alpha)end
+local function cylinder(root,n,x,y,z,height,diam,col,solid,mat)
+ local p=part(root,n,x,y,z,height,diam,diam,col,solid,Enum.PartType.Cylinder,mat);p.CFrame*=CFrame.Angles(0,0,math.pi/2);return p
 end
-local function prompt(parent,label,action,cb)
- local p=Instance.new("ProximityPrompt");p.Name="HarborPrompt";p.ActionText=action;p.ObjectText=label;p.MaxActivationDistance=12;p.HoldDuration=.15;p.RequiresLineOfSight=false;p.Exclusivity=Enum.ProximityPromptExclusivity.OnePerButton;p.Parent=parent
- p.Triggered:Connect(function(player)local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart");if r and (r.Position-parent.Position).Magnitude<=15 then cb(player)end end);return p
+local function beam(root,n,a,b,r,col,mat,solid)
+ local d=b-a;local mid=(a+b)/2;local p=part(root,n,mid.X,mid.Y,mid.Z,d.Magnitude,r,r,col,solid,Enum.PartType.Cylinder,mat);p.CFrame=CFrame.lookAt(O+mid,O+b)*CFrame.Angles(0,math.pi/2,0);return p
+end
+local function sign(root,name,x,y,z,w,h,sub,color,headingColor)
+ local p=box(root,name.." frame",x,y,z,w+.55,h+.55,.62,wood,false)
+ local board=box(root,name.." board",x,y,z+.35,w,h,.22,color or navy,false)
+ local surf=Instance.new("SurfaceGui");surf.Face=Enum.NormalId.Back;surf.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surf.PixelsPerStud=38;surf.LightInfluence=0;surf.Parent=board
+ local title=Instance.new("TextLabel");title.Size=UDim2.fromScale(.96,.57);title.Position=UDim2.fromScale(.02,0);title.BackgroundTransparency=1;title.Font=Enum.Font.GothamBlack;title.TextScaled=true;title.TextColor3=headingColor or cream;title.Text=name;title.Parent=surf
+ local d=Instance.new("TextLabel");d.Position=UDim2.fromScale(.035,.57);d.Size=UDim2.fromScale(.93,.38);d.BackgroundTransparency=1;d.Font=Enum.Font.GothamBold;d.TextScaled=true;d.TextColor3=C(225,244,223);d.Text=sub;d.Parent=surf
+ return d,board
+end
+local function floorMark(root,text,x,z,w,h,col)
+ local p=box(root,"Deck direction • "..text,x,.61,z,w,.035,h,col,false)
+ local surf=Instance.new("SurfaceGui");surf.Face=Enum.NormalId.Top;surf.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surf.PixelsPerStud=38;surf.LightInfluence=0;surf.Parent=p
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=text;l.TextColor3=navy;l.Font=Enum.Font.GothamBlack;l.TextScaled=true;l.Parent=surf
+end
+local function prompt(parent,label,action,cb,distance)
+ local p=Instance.new("ProximityPrompt");p.Name="HarborPrompt";p.ActionText=action;p.ObjectText=label;p.MaxActivationDistance=distance or 11;p.HoldDuration=.14;p.RequiresLineOfSight=false;p.Exclusivity=Enum.ProximityPromptExclusivity.OnePerButton;p.Parent=parent
+ p.Triggered:Connect(function(player)
+  local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart");local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+  if p.Enabled and r and hum and hum.Health>0 and (r.Position-parent.Position).Magnitude<=p.MaxActivationDistance+3 then cb(player)end
+ end);return p
+end
+local function lantern(root,x,y,z,accent)
+ cylinder(root,"Lantern post",x,y/2,z,y,.7,navy,true);orb(root,"Lantern cap",x,y+.65,z,1.65,.52,1.65,accent or navy)
+ orb(root,"Warm globe",x,y-.03,z,1.30,1.18,1.30,C(255,224,150),Enum.Material.Neon);cylinder(root,"Lantern base",x,.79,z,.42,1.5,wood,true)
+end
+local function lifeRing(root,x,y,z,scale)
+ local r=scale or 1;for j=0,11 do local a=j*math.pi/6;orb(root,"Life ring",x+math.cos(a)*r,y+math.sin(a)*r,z,.60*r,.60*r,.40*r,j%3==0 and coral or cream)end
+end
+local function seat(root,x,z,col,angle)
+ local s=Instance.new("Seat");s.Name="Harbor bench seat";s.Size=Vector3.new(4.2,.65,2.1);s.CFrame=CFrame.new(O+Vector3.new(x,1.85,z))*CFrame.Angles(0,angle or 0,0);s.Anchored=true;s.Color=col;s.Material=Enum.Material.WoodPlanks;s.Parent=root
+ box(root,"Bench legs",x,1.1,z,3.6,1.0,1.6,wood,true)
+end
+local function planter(root,x,z,col)
+ cylinder(root,"Terracotta planter",x,.94,z,1.1,2.65,C(188,122,93),true)
+ orb(root,"Green leaves",x,2.12,z,2.45,2.3,2.45,mint)
+ for i=1,4 do local a=i*math.pi/2;orb(root,"Flower",x+math.cos(a)*.72,2.83+(i%2)*.19,z+math.sin(a)*.72,.65,.57,.65,col)end
+end
+local function motion(p,kind,index)
+ p:SetAttribute("HarborMotion",kind);p:SetAttribute("MotionIndex",index or 1);return p
 end
 function H.build(activate,board)
- local root=Instance.new("Model");root.Name="DeepTroubleHarbor";root.Parent=workspace;local self={model=root,bays={}}
- part(root,"Ocean",0,-1.6,0,220,1,200,C(36,132,176),false,nil,Enum.Material.Glass)
- part(root,"Island platform",0,-.9,3,124,2.2,100,C(37,105,116),true)
- part(root,"Boardwalk",0,.35,3,120,.45,96,C(219,180,124),true,nil,Enum.Material.WoodPlanks)
- for x=-58,58,8 do part(root,"Deck seam",x,.60,3,.10,.025,94,C(190,146,102),false)end
- part(root,"Promenade",0,.64,4,114,.07,14,C(246,214,157),false)
+ local root=Instance.new("Model");root.Name="DeepTroubleHarbor";root.Parent=workspace;local self={model=root,bays={},boards={}}
+ -- The ocean is visibly beyond the quay. Decorative props never obstruct paths.
+ box(root,"Turquoise sea",0,-1.35,0,350,.65,300,C(55,162,187),false,Enum.Material.SmoothPlastic)
+ box(root,"Shallow water",0,-.94,-17,136,.10,49,C(101,200,199),false)
+ box(root,"Stone quay",0,-.55,18.5,124,2,67,C(113,155,153),true)
+ box(root,"Boardwalk",0,.35,18.5,120,.45,67,sand,true,Enum.Material.WoodPlanks)
+ for x=-59,59,4 do box(root,"Plank seam",x,.583,18.5,.065,.012,66,C(190,150,105),false)end
  for _,x in ipairs({-60,60})do
-  part(root,"Rail",x,2.5,3,.65,1.1,98,cream,true)
-  for z=-42,48,9 do part(root,"Bollard",x,1.65,z,1.2,2.4,1.2,ink,true);orb(root,"Bollard cap",x,2.92,z,1.55,.62,1.55,mint)end
-  part(root,"Boundary",x+math.sign(x)*.8,15,3,.6,30,103,ink,true,nil,nil,1)
+  box(root,"Side guardrail",x,2.45,18.5,.45,.7,67,cream,true);box(root,"Low side rail",x,1.45,18.5,.40,.35,67,wood,true)
+  for z=-12,49,8 do box(root,"Quay post",x,1.65,z,.9,2.3,.9,navy,true);orb(root,"Bollard cap",x,2.91,z,1.3,.48,1.3,cream)end
+  box(root,"Safe edge",x+math.sign(x)*.7,11,18.5,.6,22,67,navy,true,nil,1)
  end
- for _,z in ipairs({-46,52})do part(root,"End rail",0,2.5,z,121,1.1,.6,cream,true);part(root,"Boundary",0,15,z+math.sign(z)*.8,122,30,.6,ink,true,nil,nil,1)end
- local spawn=Instance.new("SpawnLocation");spawn.Name="HarborSpawn";spawn.Size=Vector3.new(12,.25,9);spawn.Position=O+Vector3.new(0,.76,37);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=.55;spawn.Color=mint;spawn.Parent=root;self.spawn=spawn
- sign(root,"DIVE CLUB HARBOR",0,11,-2,36,4.4,"DRESS UP • MEET YOUR CREW • BOARD A SUB")
- for _,x in ipairs({-19,19})do part(root,"Arch pillar",x,5.5,-2,1.8,10,1.8,ink,true);orb(root,"Lighthouse globe",x,11,-2,2.2,2.2,2.2,C(255,221,117),Enum.Material.Neon)end
- local function kiosk(key,name,desc,x,z,col)
-  part(root,name.." base",x,.85,z,16,.6,12,ink,true)
-  part(root,name.." counter",x,2.1,z-3,12,2.1,3.8,col,true);part(root,"Counter top",x,3.25,z-3,12.8,.3,4.4,cream,false)
-  part(root,"Backboard",x,5,z-5.6,13,8,.7,col,true)
-  for _,dx in ipairs({-6,6})do part(root,"Awning post",x+dx,5.1,z-1,1,8.8,1,cream,true)end
-  for i=-3,3 do part(root,"Striped awning",x+i*1.92,9.2,z-2,1.92,.65,8,i%2==0 and col or cream,false)end
-  sign(root,name,x,7.2,z-4.9,11.8,2.65,desc)
-  local pad=part(root,"Station pad",x,.68,z+3,8,.08,5,mint,false);prompt(pad,name,"Open",function(p)activate(p,key)end)
-  for _,dx in ipairs({-5.5,5.5})do orb(root,"Counter lantern",x+dx,4.1,z-2.5,.8,1.0,.8,C(255,227,145),Enum.Material.Neon)end
+ box(root,"Back rail",0,2.35,52,120,.65,.48,cream,true);box(root,"Back boundary",0,11,52.7,122,22,.5,navy,true,nil,1)
+ for _,span in ipairs({{-60,-53},{-27,-13},{13,27},{53,60}})do
+  local x=(span[1]+span[2])/2;local w=span[2]-span[1]
+  box(root,"Quay rail",x,2.4,-15,w,.7,.48,cream,true);box(root,"Quay rail lower",x,1.35,-15,w,.36,.44,navy,true)
  end
- kiosk("look","DIVER LOCKER","Animals • suits • pods",-39,18,C(192,93,109))
- kiosk("career","CAPTAIN'S LOG","Achievements • rivals",0,18,C(56,129,149))
- kiosk("crew","CREW OFFICE","Friends • private parties",39,18,C(55,155,132))
- kiosk("lesson","DIVE SCHOOL","First dive • learn to play",-39,38,C(111,128,183))
- kiosk("settings","WORKSHOP","Sound • motion • help",39,38,C(192,139,76))
- local ships={{key="kelp",name="KELP CRUISER",x=-40,color=C(75,170,151),label="PUBLIC EXPEDITION"},{key="coral",name="CORAL COMET",x=0,color=coral,label="PUBLIC EXPEDITION"},{key="practice",name="LITTLE DIPPER",x=40,color=C(237,184,86),label="SOLO BOT PRACTICE"}}
- for _,v in ipairs(ships)do
-  local x,z=v.x,-30
-  part(root,"Pier",x,.88,z+11,24,.62,18,ink,true,nil,Enum.Material.WoodPlanks)
-  part(root,"Boarding stripe",x,1.21,z+16,23,.08,1.4,cream,false)
-  orb(root,"Submarine hull",x,5.4,z,28,10,16,v.color);part(root,"Hull collision",x,5,z-1,23,8,11,ink,true,nil,nil,1);orb(root,"Keel",x,3.45,z,24,5.3,14,ink);orb(root,"Conning tower",x,11,z-1,9,8,8,v.color)
-  part(root,"Periscope",x,15,z-1,.85,4,.85,cream,false);orb(root,"Periscope head",x,17.1,z-.4,1.2,1.1,2.6,ink)
-  for dx=-8,8,8 do orb(root,"Porthole rim",x+dx,6,z+7,4.9,4.9,1.2,cream);orb(root,"Porthole glass",x+dx,6,z+7.65,3.8,3.8,.6,C(93,180,204),Enum.Material.Glass);orb(root,"Porthole shine",x+dx-.6,6.8,z+8,1.1,1.5,.18,C(219,246,236))end
-  orb(root,"Bow",x-13,5,z,5,7.5,13,v.color);orb(root,"Propeller hub",x+14,5,z,3,3,3,cream)
-  for _,dy in ipairs({-1,1})do orb(root,"Propeller blade",x+15,5+dy*2.6,z,.6,4.4,2.6,cream)end
-  part(root,"Walkway",x,1.1,z+8.5,10,1,7,cream,true)
-  local pad=part(root,"Boarding hatch",x,1.75,z+6.1,8,.5,4,v.color,true)
-  local status=sign(root,v.name,x,15.5,z+4,26,4.2,v.label)
-  local p=prompt(pad,v.name,"Board / leave",function(player)board(player,v.key)end);self.bays[v.key]={status=status,prompt=p,label=v.label}
-  for _,dx in ipairs({-10,10})do part(root,"Boarding bollard",x+dx,2,z+12,1.2,2.4,1.2,cream,true);orb(root,"Bollard light",x+dx,3.4,z+12,1.6,.8,1.6,C(255,223,141),Enum.Material.Neon)end
+ -- Landmark lighthouse, rocky islands, buoy markers, and low-cost local motion.
+ for _,v in ipairs({{-75,-9,10,5,13},{-68,17,8,4,10},{71,-5,9,5,13},{80,13,13,5,12},{-82,-70,25,12,17},{69,-84,29,14,21}})do
+  orb(root,"Coastal rock",v[1],.4,v[2],v[3],v[4],v[5],C(114,162,151));orb(root,"Sea grass",v[1],v[4]*.45,v[2],v[3]*.81,1.6,v[5]*.8,C(131,192,147))
  end
- for _,x in ipairs({-22,22})do
-  orb(root,"Shell seat",x,1.8,30,8,2.7,4.6,C(203,119,117));part(root,"Bench base",x,1,30,6,1.1,3.5,ink,true)
-  part(root,"Lantern mast",x,5,36,.7,9,.7,ink,true);orb(root,"Round lantern",x,9.5,36,2.5,2.5,2.5,C(255,225,151),Enum.Material.Neon)
-  for i=1,5 do orb(root,"Flowering coral",x+(i-3)*1.3,1.1+i*.15,45,.7,1.8+i*.18,.8,i%2==0 and coral or mint)end
+ cylinder(root,"Lighthouse foundation",-72,2.1,-10,4.2,10,C(119,151,153),false)
+ for i=0,5 do cylinder(root,"Lighthouse stripe",-72,4.5+i*2.4,-10,2.45,7.6-i*.32,i%2==0 and cream or coral,false)end
+ cylinder(root,"Lighthouse balcony",-72,17.5,-10,.75,9.3,navy,false)
+ cylinder(root,"Glass lantern",-72,19.1,-10,2.7,5.9,C(250,215,125),false,Enum.Material.Neon)
+ orb(root,"Lighthouse roof",-72,21.1,-10,7.0,3.1,7.0,coral)
+ orb(root,"Lighthouse finial",-72,22.9,-10,.85,1,.85,gold)
+ for i=1,9 do local x=-82+(i-1)*20;local z=-48-math.sin(i)*9
+  motion(orb(root,"Bobbing buoy",x,-.3,z,2.3,2.7,2.3,i%2==0 and coral or cream),"buoy",i)
+  motion(orb(root,"Foam ripple",x+3,-.97,z+5,7,.045,1.25,C(173,226,220),nil,.25),"ripple",i)
  end
- for i=1,7 do orb(root,"Bunting float",-45+(i-1)*15,13+math.sin(i)*1.2,5,1.35,1.35,1.35,i%2==0 and coral or mint,Enum.Material.Neon)end
+ for i=1,6 do local x=-66+i*19;local z=-52-(i%3)*9;local y=12+(i%2)*3
+  local bird=orb(root,"Gull silhouette",x,y,z,3.7,.25,.72,cream);motion(bird,"gull",i)
+ end
+ local spawn=Instance.new("SpawnLocation");spawn.Name="HarborSpawn";spawn.Size=Vector3.new(12,.22,9);spawn.Position=O+Vector3.new(0,.70,38);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=.68;spawn.Color=mint;spawn.Parent=root;self.spawn=spawn
+ floorMark(root,"WELCOME ABOARD",0,44,19,3.0,cream)
+ floorMark(root,"DEPARTURE DOCKS  ↑",0,9,24,3.2,C(237,213,161))
+ floorMark(root,"← LOCKER & SCHOOL",-28,8,20,2.65,C(246,218,177));floorMark(root,"CREW & WORKSHOP →",28,8,20,2.65,C(246,218,177))
+ -- Port arch and departure board: view all ships from the central promenade.
+ for _,x in ipairs({-19,19})do cylinder(root,"Arch pillar",x,5.5,-1,10,1.8,navy,true);orb(root,"Arch finial",x,10.7,-1,2.5,2.5,2.5,gold)end
+ sign(root,"DIVE CLUB HARBOR",0,11.6,-1,36,4.2,"SIX DIVES • ONE CREW • A LOT OF TROUBLE",navy)
+ for i,key in ipairs(Layout.order)do local d=sign(root,({"KELP CRUISER","CORAL COMET","LITTLE DIPPER"})[i],(i-2)*11.7,7.8,-.5,10.7,2.7,"READY",navy);self.boards[key]=d end
+ -- Distinct stalls rather than identical menu booths. Warm wood frames and props.
+ local function kiosk(key,name,desc,x,z,col,roof)
+  box(root,name.." foundation",x,.84,z,16,.52,10.8,wood,true)
+  box(root,name.." rear",x,4.85,z-4.8,13,7.4,.75,col,true)
+  for _,dx in ipairs({-6.2,6.2})do box(root,"Wall end",x+dx,4.7,z-3.4,.65,7.0,3.2,col,true);box(root,"Rounded pillar",x+dx,4.9,z+1.2,.78,8.0,.78,cream,true)end
+  box(root,"Serving counter",x,2.12,z-2.1,12,2.1,3.0,col,true);box(root,"Counter ledge",x,3.26,z-2.1,12.8,.32,3.65,cream,false)
+  for i=-3,3 do local slab=box(root,"Fabric awning",x+i*1.93,8.83,z-.8,1.94,.48,6.7,i%2==0 and roof or cream,false,Enum.Material.Fabric);slab.CFrame*=CFrame.Angles(math.rad(-8),0,0)end
+  sign(root,name,x,7.15,z-3.9,12.0,2.45,desc,navy)
+  local pad=box(root,name.." entrance",x,1.16,z+3.2,8,.06,3.1,cream,false)
+  local p=prompt(pad,name,"Visit",function(player)activate(player,key)end);p:SetAttribute("StationId",key)
+  for _,dx in ipairs({-5,5})do orb(root,"Warm counter light",x+dx,4.05,z-1.4,.75,.82,.75,C(255,223,150),Enum.Material.Neon)end
+  if key=="look" then
+   for j=-1,1 do
+    orb(root,"Display dive helmet",x+j*2.6,4.0,z-2.15,1.5,1.4,1.36,({gold,mint,coral})[j+2]);orb(root,"Helmet faceplate",x+j*2.6,4.05,z-1.43,1.06,.81,.22,C(132,212,218))
+   end
+  elseif key=="career" then
+   for j=-1,1 do
+    cylinder(root,"Trophy foot",x+j*2.3,3.55,z-2,.20,.9,navy,false)
+    cylinder(root,"Trophy stem",x+j*2.3,3.9,z-2,.56,.33,gold,false);orb(root,"Trophy cup",x+j*2.3,4.46+math.abs(j)*-.2,z-2,1.40,1.35,1.2,gold)
+   end
+  elseif key=="crew" then
+   box(root,"Radio base",x-2.2,3.9,z-2.1,2.8,1.15,1.55,navy,false);box(root,"Radio dial",x-2.2,3.95,z-1.28,1.86,.58,.16,mint,false)
+   beam(root,"Radio antenna",Vector3.new(x-3,4.5,z-2),Vector3.new(x-3,5.75,z-2),.13,cream)
+   lifeRing(root,x+3,4.24,z-1.9,.66)
+  elseif key=="lesson" then
+   for j=1,3 do box(root,"Practice books",x-2.7,3.35+j*.24,z-2.05,2.5-j*.16,.23,1.6,({coral,mint,gold})[j],false)end
+   orb(root,"Training depth globe",x+2.5,4.17,z-2.1,2.0,1.7,1.65,C(97,172,195));cylinder(root,"Globe stand",x+2.5,3.54,z-2.1,.43,.65,navy,false)
+  elseif key=="settings" then
+   for j=-1,1 do cylinder(root,"Workshop dial",x+j*1.65,3.73,z-2,.45,.85,gold,false)end
+   box(root,"Tool case",x+3.9,3.9,z-2.1,2.1,1.0,1.4,navy,false)
+  elseif key=="social" then
+   for j=-1,1 do cylinder(root,"Cocoa mug",x+j*1.8,3.7,z-1.9,.65,.65,({cream,coral,mint})[j+2],false);orb(root,"Cocoa foam",x+j*1.8,4.04,z-1.9,.6,.14,.6,cream)end
+  end
+ end
+ kiosk("look","DIVER LOCKER","ANIMALS • SUITS • PODS",-39,18,C(188,100,117),coral)
+ kiosk("career","CAPTAIN'S LOG","CAREER • RIVALS • AWARDS",0,18,C(64,136,157),C(85,156,186))
+ kiosk("crew","CREW OFFICE","FRIENDS • PRIVATE PARTIES",39,18,C(74,155,131),mint)
+ kiosk("lesson","DIVE SCHOOL","LEARN YOUR FIRST DIVE",-39,39,C(109,125,176),C(137,148,202))
+ kiosk("settings","WORKSHOP","SOUND • MOTION • AVATARS",39,39,C(176,126,75),gold)
+ -- A small cafe on the east-west promenade, with open seating and a photo spot.
+ kiosk("social","BUBBLE CAFE","CHAT • WAVE • MEET THE CREW",0,38,C(183,116,97),C(232,157,118))
+ -- Keep spawn in front of the central plaza rather than inside the cafe counter.
+ spawn.Position=O+Vector3.new(0,.70,29.2)
+ floorMark(root,"MEET THE CREW",0,27,17,2.0,cream)
+ for _,x in ipairs({-20,20})do
+  planter(root,x,16,coral);planter(root,x,45,gold);lantern(root,x,7.5,36,coral)
+  seat(root,x,30,C(204,147,99),0);seat(root,x,33,C(204,147,99),math.pi)
+  cylinder(root,"Cafe table",x,1.82,31.5,2.2,.7,navy,true);cylinder(root,"Cafe table top",x,3.0,31.5,.28,3.2,cream,true)
+ end
+ local photoX=22;box(root,"Postcard deck",photoX,.72,47,12,.24,7,C(227,182,134),true)
+ for _,dx in ipairs({-5.4,5.4})do box(root,"Postcard pole",photoX+dx,4.15,50,.68,7.0,.68,navy,true);orb(root,"Photo float",photoX+dx,7.8,50,1.2,1.2,1.2,mint)end
+ sign(root,"WISH YOU WERE HERE",photoX,7.0,50,10.1,1.9,"POSTCARD SPOT",teal)
+ lifeRing(root,photoX,4.45,50,.9)
+ for i=1,7 do local x=-45+(i-1)*15;local y=13+math.sin(i)*1.2
+  local flag=box(root,"Pennant",x,y,6,2.0,1.5,.10,i%2==0 and coral or mint,false,Enum.Material.Fabric);motion(flag,"flag",i)
+  if i<7 then beam(root,"Bunting rope",Vector3.new(x,y+.6,6),Vector3.new(x+15,13+math.sin(i+1)*1.2+.6,6),.085,wood)end
+ end
+ local ships={{key="kelp",name="KELP CRUISER",color=C(72,164,149),stripe=C(188,227,195),label="PUBLIC"},{key="coral",name="CORAL COMET",color=coral,stripe=C(248,188,138),label="PUBLIC"},{key="practice",name="LITTLE DIPPER",color=gold,stripe=C(253,224,150),label="SOLO PRACTICE"}}
+ for i,v in ipairs(ships)do
+  local b=Layout.bays[v.key];local x,z=b.x,-35
+  box(root,"Pier foundation",x,.43,-21,24,.68,20,navy,true)
+  box(root,"Pier timber",x,.92,-21,24,.38,20,wood,true,Enum.Material.WoodPlanks)
+  for _,dx in ipairs({-11.8,11.8})do
+   for zz=-28,-12,5 do cylinder(root,"Pier post",x+dx,1.64,zz,2.45,.85,navy,true);orb(root,"Pier cap",x+dx,2.94,zz,1.3,.52,1.3,cream)end
+   box(root,"Pier handrail",x+dx,2.24,-21,.42,.55,19,cream,true)
+  end
+  floorMark(root,"BERTH 0"..i,x,-8,13,2.3,v.stripe)
+  local hull=Instance.new("Model");hull.Name="Submarine "..v.key;hull.Parent=root
+  local pivot=box(hull,"Hull pivot",x,4.8,z,.1,.1,.1,navy,false,nil,1);hull.PrimaryPart=pivot
+  orb(hull,"Sculpted hull",x,5.3,z,27,10.4,16.8,v.color)
+  orb(hull,"Ivory belly",x,3.44,z,24.4,5.3,14.4,cream)
+  orb(hull,"Keel shadow",x,2.25,z,22.5,2.5,12.4,navy)
+  orb(hull,"Color stripe",x,5.9,z,25.7,1.0,16.92,v.stripe)
+  orb(hull,"Rounded conning tower",x,10.2,z-.4,9.3,8.4,8.2,v.color)
+  orb(hull,"Tower brim",x,13.28,z-.4,10.3,1.03,9.0,cream)
+  cylinder(hull,"Periscope",x,15.2,z-.4,4,.80,navy,false)
+  orb(hull,"Periscope head",x,17.15,z+.45,1.45,1.13,2.8,cream)
+  orb(hull,"Periscope glass",x,17.15,z+1.88,.82,.79,.13,C(110,206,217))
+  for dx=-8,8,8 do
+   orb(hull,"Porthole gasket",x+dx,6.25,z+7.55,5.04,5.04,1.03,navy)
+   orb(hull,"Porthole brass rim",x+dx,6.25,z+8.05,4.55,4.55,.73,cream)
+   orb(hull,"Porthole glass",x+dx,6.25,z+8.48,3.64,3.64,.40,C(88,181,205),Enum.Material.Glass)
+   orb(hull,"Glass reflection",x+dx-.60,7.10,z+8.74,1.04,1.46,.12,C(219,246,236))
+   for j=0,7 do local a=j*math.pi/4;orb(hull,"Porthole rivet",x+dx+math.cos(a)*2.1,6.25+math.sin(a)*2.1,z+8.44,.24,.24,.14,gold)end
+  end
+  orb(hull,"Nose cap",x-13,5.2,z,4.7,7.4,12.0,v.color);orb(hull,"Tail hub",x+13.5,4.8,z,3.3,3.3,3.3,navy)
+  for _,dy in ipairs({-1,1})do orb(hull,"Propeller fin",x+15,4.8+dy*2.5,z,.63,4.45,2.65,gold)end
+  lifeRing(hull,x+10.7,4.4,z+7.65,.74)
+  -- Only the decorative hull bobs; boarding deck, collisions and prompts are fixed.
+  hull:SetAttribute("HarborMotion","sub");hull:SetAttribute("MotionIndex",i)
+  box(root,"Hull stop",x,5,z-4,24,8,10,navy,true,nil,1)
+  box(root,"Boarding ramp",x,1.36,-26,10,1.04,6.5,cream,true)
+  local pad=box(root,"Boarding hatch",x,1.94,-25,8,.30,3.3,v.color,true)
+  local strip=box(root,"Berth light",x,1.13,-17.4,18,.12,1.15,v.color,false,Enum.Material.Neon)
+  local status=sign(root,v.name,x,15.6,z+6.2,27,3.85,"READY TO BOARD",navy)
+  local p=prompt(pad,v.name,"Board submarine",function(player)board(player,v.key)end,11);p:SetAttribute("BayId",v.key)
+  self.bays[v.key]={status=status,prompt=p,pad=pad,light=strip,label=v.label,color=v.color}
+  for _,dx in ipairs({-8.4,8.4})do
+   cylinder(root,"Safety bollard",x+dx,1.97,-16.2,2.2,1.0,navy,true);orb(root,"Pier lantern",x+dx,3.2,-16.2,1.5,.86,1.5,C(255,225,151),Enum.Material.Neon)
+  end
+ end
+ sign(root,"SHELL HUNT",-51,4.8,2,7.2,2.05,"FIND FIVE LITTLE SHELLS",teal)
+ for i,v in ipairs(Layout.shells)do
+  local y=v.id=="pier" and 1.53 or 1.05
+  local shell=orb(root,"Harbor shell "..v.id,v.x,y,v.z,1.12,.78,.75,({coral,cream,gold,C(166,144,203),mint})[i])
+  for j=-1,1 do orb(root,"Shell ridge",v.x+j*.23,y+.22,v.z+.22,.18,.46,.45,cream)end
+  local p=prompt(shell,"Little shell","Collect",function(player)activate(player,"shell:"..v.id)end,7);p:SetAttribute("ShellId",v.id)
+ end
  root:SetAttribute("ArtReady",true);return self
 end
 function H.update(self,summary,now)
  for _,b in ipairs(summary)do local a=self.bays[b.id];if a then
   local status=b.launching and "DEPARTING..." or b.due and ("SAILS IN "..math.max(0,math.ceil(b.due-now)).."s") or b.mode=="practice" and "SOLO + 7 BOTS" or ("NEED "..math.max(0,b.min-b.count).." MORE")
-  local text=a.label.." | "..b.count.."/"..b.capacity.." | "..status;if a.status.Text~=text then a.status.Text=text end;a.prompt.Enabled=not b.launching
+  local text=b.count.."/"..b.capacity.."  •  "..status
+  if a.status.Text~=a.label.." | "..text then a.status.Text=a.label.." | "..text end
+  if self.boards[b.id].Text~=text then self.boards[b.id].Text=text end
+  a.prompt.Enabled=not b.launching;local c=b.launching and gold or b.due and C(123,230,155) or a.color
+  if a.light.Color~=c then a.light.Color=c end
  end end
 end
 return H
