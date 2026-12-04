@@ -46,6 +46,118 @@ end
 function C.captain(roster,id)
     local m=C.member(roster,id);return m~=nil and m.captain==true
 end
+-- The command ship uses the original Run health pipeline; the wings have
+-- independent hulls, shields and regeneration. A new commander inherits the
+-- shared command build, never the previous commander's health.
+C.Perks={weapons="Wing weapons",shield="Reinforced hull",support="Support training"}
+function C.command(s)
+    for _,m in ipairs(s.convoy or {}) do if m.active and m.captain and not m.downed then return m end end
+end
+function C.sync(s)
+    local m=C.command(s)
+    if m then m.hull=s.hull;m.shield=s.shield;m.maxHull=s.maxHull;m.maxShield=s.maxShield;m.regen=s.regen end
+end
+function C.init(s,Campaign,Meta)
+    for _,m in ipairs(s.convoy) do
+        local ship=Campaign.Ships[m.shipId]
+        m.maxHull=ship.hull+12*s.meta.hull
+        m.maxShield=ship.shield+10*s.meta.shield+(m.pilotId=="engineer" and 20 or 0)
+        m.hull=m.maxHull;m.shield=m.maxShield;m.regen=0;m.guard=0;m.downed=false;m.rescues=1
+        m.points=0;m.earned=0;m.perks={weapons=0,shield=0,support=0};m.hitId=0;m.lastHit="";m.rescued=0
+        m.originalRole=m.role;m.originalAbility=m.ability or "aegis";m.originalCooldown=m.maxCooldown>0 and m.maxCooldown or 13
+        m.homeX=m.x;m.homeZ=m.z
+    end
+    C.sync(s)
+end
+function C.target(s,serial)
+    local alive={}
+    for _,m in ipairs(s.convoy or {}) do if m.active and not m.downed then table.insert(alive,m) end end
+    return #alive>0 and alive[(serial-1)%#alive+1] or nil
+end
+function C.promote(s)
+    for _,m in ipairs(s.convoy) do
+        if m.active and not m.downed then
+            m.captain=true;m.role="Captain";m.ability=nil;m.x=0;m.z=12
+            s.hull=m.hull;s.maxHull=m.maxHull;s.shield=m.shield;s.maxShield=m.maxShield;s.regen=m.regen
+            s.guard=0;s.effects={};s.statuses={};s.paint=m.paint;s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." has command."
+            return true
+        end
+    end
+    return false
+end
+function C.downCommand(s)
+    local m=C.command(s);if not m then return false end
+    C.sync(s);m.hull=0;m.shield=0;m.downed=true;m.captain=false;m.role=m.originalRole=="Captain" and "Navigator" or m.originalRole
+    m.ability=m.originalAbility;m.maxCooldown=m.originalCooldown;m.x=m.homeX==0 and -8.2 or m.homeX;m.z=m.homeZ==12 and 17.5 or m.homeZ
+    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled."
+    return C.promote(s)
+end
+function C.leaveFlight(s,id)
+    local m=C.member(s.convoy,id)
+    if not m then return false,false end
+    local captain=m.captain
+    if captain then C.sync(s) end
+    m.active=false;m.captain=false
+    if captain then return true,C.promote(s) end
+    return true,C.command(s)~=nil
+end
+function C.hit(s,m,d,kind)
+    if not m or not m.active or m.downed or m.captain then return 0,0 end
+    m.hitId+=1
+    if m.guard>0 then m.lastHit="blocked";return 0,0 end
+    if m.shipId=="bulwark" and kind=="beam" then d*=.5 end
+    d*=1-.05*m.perks.shield
+    local bypass=kind=="void" and d*.35 or 0
+    local absorbed=math.min(m.shield,d-bypass)
+    m.shield-=absorbed;m.regen=4
+    local lost=math.min(m.hull,d-absorbed);m.hull-=lost
+    m.lastHit=lost>0 and "hull" or "shield"
+    if m.hull<=0 then
+        m.hull=0;m.shield=0;m.downed=true;m.lastHit="disabled"
+        s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled. Rescue available."
+    end
+    return lost,absorbed
+end
+function C.rescue(s,id,target)
+    if s.phase~="combat" or type(target)~="number" then return false end
+    local m=C.member(s.convoy,id);local ally=C.member(s.convoy,target)
+    if not m or m.downed or m.rescues<=0 or not ally or not ally.downed or m==ally then return false end
+    m.rescues-=1;m.rescued+=1;ally.downed=false;ally.hull=ally.maxHull*.35;ally.shield=ally.maxShield*.15;ally.guard=2;ally.regen=3
+    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=ally.name.." rescued by "..m.name.."."
+    return true
+end
+function C.upgrade(s,id,perk)
+    if s.phase~="combat" and s.phase~="draft" and s.phase~="intermission" then return false end
+    local m=C.member(s.convoy,id)
+    if not m or m.downed or m.captain or not C.Perks[perk] or m.points<=0 or m.perks[perk]>=4 then return false end
+    m.points-=1;m.perks[perk]+=1
+    if perk=="shield" then m.maxHull+=12;m.hull+=12;m.maxShield+=8;m.shield+=8 end
+    return true
+end
+function C.tick(s,dt)
+    for _,m in ipairs(s.convoy) do
+        if m.active and not m.downed and not m.captain then
+            local earned=math.min(8,math.floor(s.level/3))
+            if earned>m.earned then m.points+=earned-m.earned;m.earned=earned end
+            m.cooldown=math.max(0,m.cooldown-dt);m.guard=math.max(0,m.guard-dt);m.regen=math.max(0,m.regen-dt)
+            if m.regen<=0 then m.shield=math.min(m.maxShield,m.shield+dt*(3+.6*m.perks.shield)) end
+            if m.shipId=="haven" then m.hull=math.min(m.maxHull,m.hull+dt*.25) end
+        end
+    end
+end
+function C.warp(s)
+    for _,m in ipairs(s.convoy) do
+        if m.active and not m.downed and not m.captain then
+            m.hull=math.min(m.maxHull,m.hull+m.maxHull*.30);m.shield=m.maxShield;m.regen=0
+        end
+    end
+end
+function C.snapshot(s)
+    C.sync(s)
+    local list={}
+    for _,m in ipairs(s.convoy or {}) do local row=table.clone(m);row.perks=table.clone(m.perks);table.insert(list,row) end
+    return list
+end
 function C.reward(s)
     -- No early-failure farming, no solo or Daily credit. Fixed team payout.
     return math.max(0,15*(s.stageClears or 0)+(s.win and 20 or 0))
