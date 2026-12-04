@@ -76,7 +76,7 @@ local function cosmetics(p,old)
 end
 local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
 Rooms.init(function(p) return not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
-Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
+Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
 
 local function currentTime() return WS:GetServerTimeNow() end
 local function standings()
@@ -296,7 +296,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
     elseif kind=="predict" then
         local live=participants[p.UserId]==p and competing[p.UserId]==true
         local token=matchId..":"..tostring(roundIndex)
-        if not Daily.busy(p) and a==token and Season.validPrediction(currentPhase,live,currentTime(),currentDeadline,a,token,b) and allowedRate(p,kind,.22) then
+        if not Daily.busy(p) and not Lobby.busy(p) and a==token and Season.validPrediction(currentPhase,live,currentTime(),currentDeadline,a,token,b) and allowedRate(p,kind,.22) then
             predictions[p]=b;Analytics.answer(p,"spectator")
             p:SetAttribute("TriviaPredictionRound",token);p:SetAttribute("TriviaPrediction",b)
         end
@@ -359,7 +359,10 @@ local function runQuestion(q,index,ids)
     for n,id in ipairs(ids) do
         local p=participants[id]
         if botIds[id] or (p and p.Parent==Players) then competing[id]=true end
-        if p and p.Parent==Players then Contestants.update(p,"idle",scores[id]);moveToCenter(p,n) end
+        if p and p.Parent==Players then
+            Contestants.update(p,"idle",scores[id]);moveToCenter(p,n)
+            if index==1 then Contestants.entrance(p) end
+        end
     end
     Bots.reset(ids)
     local deadline=currentTime()+R.IntroSeconds
@@ -444,7 +447,6 @@ while not closing do
         local p=participants[id]
         Lobby.cancel(p);p:SetAttribute("TriviaTeam",teams[id] or 0)
         if not Rooms.private() then Analytics.start(p,matchId,mode) end
-        Contestants.entrance(p)
     end
     if solo and (not room or room.settings.bots) then
         Bots.spawn()

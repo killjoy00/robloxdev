@@ -164,7 +164,10 @@ end
 function Stage:theme(key) Themes.apply(self,key) end
 function Stage:phase(phase,q,index)
     self:stopPulse()
-    if self.celebration and phase~="results" then self.celebration:Destroy();self.celebration=nil end
+    if self.celebration and phase~="results" then
+        for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
+        self.celebration:Destroy();self.celebration=nil
+    end
     local visual=q and (phase=="question" or phase=="reveal") and q.visual or nil
     FlagView.draw(self.flag,visual)
     if visual then
@@ -248,12 +251,13 @@ function Stage:distribution(counts,skipped,correct)
 end
 function Stage:teamScore(summary,phase,winner,result)
     local a,b=summary[1],summary[2]
-    self.board.Text=string.format("TEAM SHOWDOWN\nRED  %d  /  %d seats\nBLUE  %d  /  %d seats\nPoints per starting teammate",a.average,a.size,b.average,b.size)
+    self.board.Text=string.format("TEAM SHOWDOWN\nRED  %.2f  /  %d seats\nBLUE  %.2f  /  %d seats\nPoints per starting teammate",a.average,a.size,b.average,b.size)
     if phase=="results" then
         self.prompt.Text=winner>0 and ((winner==1 and "RED" or "BLUE").." TEAM WINS!") or result=="incomplete" and "TEAM MATCH INCOMPLETE" or "TEAM DRAW!"
     end
 end
 function Stage:ceremony(won,teamWinner,podiumStyle)
+    for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
     if self.celebration then self.celebration:Destroy() end
     if not won then self.celebration=nil;return end
     local folder=Instance.new("Folder");folder.Name="Podium celebration";folder.Parent=self.model;self.celebration=folder
@@ -272,7 +276,7 @@ function Stage:ceremony(won,teamWinner,podiumStyle)
             local a=i*math.pi/6
             local p=part(folder,"Golden podium halo",Vector3.new(.65,.65,.65),Vector3.new(math.cos(a)*3.1,6,33+math.sin(a)*3.1),gold,Enum.Material.Neon,false)
             p.Shape=Enum.PartType.Ball
-            local t=Tween:Create(p,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=p.Position+Vector3.new(0,.7,0)});t:Play();table.insert(self.tweens,t)
+            local t=Tween:Create(p,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=p.Position+Vector3.new(0,.7,0)});t:Play();table.insert(self.celebrationTweens,t)
         end
     end
 end

@@ -21,7 +21,7 @@ function T.summary(teams,slots,scores,eligible)
             if eligible[id] and s.attempts==10 then out[side].finishers+=1 end
         end
     end
-    for _,row in ipairs(out) do row.average=row.size>0 and math.floor(row.points/row.size+.5) or 0 end
+    for _,row in ipairs(out) do row.average=row.size>0 and row.points/row.size or 0 end
     return out
 end
 function T.result(summary)

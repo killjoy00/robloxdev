@@ -16,6 +16,7 @@ local function close(p,reason)
     sessions[p]=nil
     send(p,{phase="closed",message=reason})
 end
+function L.busy(p) return sessions[p]~=nil end
 function L.cancel(p) if sessions[p] then close(p,"The arena match is starting.") end end
 local function admitted(p)
     return p.Parent==Players and canPlay(p)
@@ -55,7 +56,7 @@ local function start(p)
     local old=sessions[p]
     if old then return end
     local qs={}
-    -- The warm-up uses only text questions, distinct from the next official match.
+    -- The warm-up samples three text questions independently of the official match.
     for _,q in ipairs(R.match(catalog,Random.new())) do
         if not q.visualKey and #qs<3 then table.insert(qs,q) end
     end
