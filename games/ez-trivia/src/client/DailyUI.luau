@@ -1,5 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
+local GuiService=game:GetService("GuiService")
+local Input=game:GetService("UserInputService")
 local Flags=require(RS.Shared.FlagView)
 local remote=RS:WaitForChild("EZTriviaDaily")
 local D={}
@@ -18,7 +20,7 @@ local function make(parent,class,name,x,y,w,h,text,color)
     if o:IsA("TextLabel") or o:IsA("TextButton") then
         o.Text=text or "";o.TextColor3=ice;o.TextScaled=true;o.TextWrapped=true;o.Font=Enum.Font.GothamBold
         local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=9;limit.MaxTextSize=20;limit.Parent=o
-        if o:IsA("TextLabel") then o.BackgroundTransparency=1 else round(o,7) end
+        if o:IsA("TextLabel") then o.BackgroundTransparency=1 else o.Selectable=true;round(o,7) end
     end
     return o
 end
@@ -69,6 +71,10 @@ function D.mount(gui)
         question.Visible=s.phase=="question" or s.phase=="reveal"
         flag.Visible=false;scroll.Visible=not active;leaders.Text=""
         score.Text=""
+        if tostring(Input:GetLastInputType()):find("Gamepad") and panel.Visible then
+            if s.phase=="question" then GuiService.SelectedObject=buttons[1]
+            elseif not active then GuiService.SelectedObject=close end
+        end
         if s.phase=="home" then
             header.Text="DAILY SHOWDOWN"
             desc.Text=(s.date or "UTC DAILY").."  •  One official 10-question attempt\nSame questions on every server. Leaving ends your attempt."

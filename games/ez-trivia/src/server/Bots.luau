@@ -4,6 +4,20 @@ local B={}
 local active={}
 local generation=0
 local C=Color3.fromRGB
+local poses={}
+local function rest(m)
+    local offsets=poses[m]
+    if not offsets then return end
+    for n,cf in pairs(offsets) do m[n].CFrame=m:GetPivot()*cf end
+end
+local function gesture(m,success,amount)
+    local offsets=poses[m];if not offsets then return end
+    rest(m)
+    for i=1,2 do
+        local name="Arm"..i
+        m[name].CFrame=m:GetPivot()*offsets[name]*CFrame.Angles(success and -.75*amount or .28*amount,0,(i==1 and 1 or -1)*(success and 1.25 or .35)*amount)
+    end
+end
 local function block(m,name,size,offset,color)
     local p=Instance.new("Part")
     p.Name=name;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false
@@ -13,7 +27,7 @@ end
 function B.clear()
     generation+=1
     for _,m in pairs(active) do m:Destroy() end
-    table.clear(active)
+    table.clear(active);table.clear(poses)
 end
 function B.spawn()
     B.clear()
@@ -33,6 +47,8 @@ function B.spawn()
         local t=Instance.new("TextLabel");t.Size=UDim2.fromScale(1,1);t.BackgroundTransparency=.22;t.BackgroundColor3=C(20,27,43);t.TextColor3=Color3.new(1,1,1);t.TextScaled=true;t.Font=Enum.Font.GothamBold;t.Text=bot.name.." • AI\n"..bot.personality;t.Parent=label
         local h=Instance.new("Highlight");h.Name="Reveal";h.Adornee=m;h.FillTransparency=.85;h.OutlineTransparency=.25;h.Enabled=false;h.Parent=m
         m.Parent=workspace;active[bot.id]=m
+        poses[m]={}
+        for _,n in ipairs({"Arm1","Arm2","Boot1","Boot2"}) do poses[m][n]=m:GetPivot():ToObjectSpace(m[n].CFrame) end
         m:PivotTo(CFrame.new((i-2)*2.6,2.6,3))
     end
 end
@@ -42,7 +58,7 @@ function B.reset(ids)
     for _,id in ipairs(ids) do
         local m=active[id]
         if m then
-            slot+=1;m.Reveal.Enabled=false
+            slot+=1;m.Reveal.Enabled=false;rest(m)
             m:PivotTo(CFrame.new((slot-2)*2.5,2.6,3))
         end
     end
@@ -90,16 +106,17 @@ function B.reveal(choices,correct)
         local m=active[id]
         if m then
             m.Reveal.Enabled=true;m.Reveal.FillColor=choice==correct and C(86,244,159) or C(255,119,130);m.Reveal.OutlineColor=m.Reveal.FillColor
-            if choice==correct then
-                task.spawn(function()
-                    local origin=m:GetPivot()
-                    for t=1,12 do
-                        if generation~=serial or not m.Parent then return end
-                        m:PivotTo(origin+Vector3.new(0,math.abs(math.sin(t/12*math.pi*2))*.65,0));task.wait(.05)
-                    end
-                    if generation==serial and m.Parent then m:PivotTo(origin) end
-                end)
-            end
+            task.spawn(function()
+                local origin=m:GetPivot()
+                local good=choice==correct
+                for t=1,18 do
+                    if generation~=serial or not m.Parent then return end
+                    local a=math.sin(t/18*math.pi)
+                    m:PivotTo(origin+Vector3.new(0,good and math.abs(math.sin(t/18*math.pi*3))*.65 or 0,0))
+                    gesture(m,good,a);task.wait(.055)
+                end
+                if generation==serial and m.Parent then m:PivotTo(origin);rest(m) end
+            end)
         end
     end
 end
@@ -108,6 +125,7 @@ function B.podium(id,pos,won)
     if m then
         m:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)))
         m.Reveal.Enabled=won;m.Reveal.FillColor=C(255,220,110);m.Reveal.OutlineColor=C(255,220,110)
+        gesture(m,won,won and 1 or .35)
     end
 end
 return B

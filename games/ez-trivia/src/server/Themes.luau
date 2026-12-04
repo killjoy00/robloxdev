@@ -26,8 +26,17 @@ function T.apply(stage,key)
         end
     end
     local lighting=game:GetService("Lighting");lighting.ClockTime=theme.time;lighting.Ambient=rgb(theme.sky);lighting.OutdoorAmbient=rgb(theme.sky)
+    lighting.Brightness=key=="space" and 2.2 or key=="island" and 3.0 or 2.7
+    for _,light in ipairs(stage.lights) do light.Color=rgb(theme.accent):Lerp(C(240,246,255),.72) end
     -- Distinct scenic silhouettes, all beyond the playable 80x80 floor.
     if key=="space" then
+        for _,side in ipairs({-1,1}) do
+            for j=-2,2 do
+                local z=j*13
+                p(m,"Hull rib",Vector3.new(.4,10,1.2),CFrame.new(side*48,8,z),C(105,115,155),Enum.Material.Metal)
+                p(m,"Docking beacon",Vector3.new(.65,.65,.65),CFrame.new(side*48,13.2,z),C(95,244,210),Enum.Material.Neon,Enum.PartType.Ball)
+            end
+        end
         for _,side in ipairs({-1,1}) do
             p(m,"Station wing",Vector3.new(8,6,40),CFrame.new(side*49,6,0),C(72,89,137),Enum.Material.Metal)
             for j=-3,3 do p(m,"Station window",Vector3.new(.4,2.8,4),CFrame.new(side*44.8,7,j*5),C(95,205,246),Enum.Material.Neon) end
@@ -55,11 +64,20 @@ function T.apply(stage,key)
                 p(m,"Palm leaf",Vector3.new(2,.5,8),CFrame.new(x+math.sin(a)*3.3,11,z+math.cos(a)*3.3)*CFrame.Angles(.22,a,0),C(58,161,101))
             end
         end
+        for i=1,9 do
+            local x=(i-5)*11;local z=48+(i%3)*5
+            p(m,"Sea foam",Vector3.new(6,.11,1.2),CFrame.new(x,-1.42,z),C(187,234,228))
+        end
         p(m,"Ocean",Vector3.new(136,.4,136),CFrame.new(0,-1.7,0),C(38,148,178),Enum.Material.SmoothPlastic)
     elseif key=="castle" then
         for _,side in ipairs({-1,1}) do
             p(m,"Outer rampart",Vector3.new(4,8,70),CFrame.new(side*48,3.5,0),C(107,95,117),Enum.Material.Slate)
             for j=-5,5 do p(m,"Rampart crenel",Vector3.new(4,2,3),CFrame.new(side*48,8,j*6),C(130,118,140),Enum.Material.Slate) end
+        end
+        for i=1,5 do
+            local x=(i-3)*15
+            p(m,"Castle arch pier",Vector3.new(2.5,9,2),CFrame.new(x,4,-48),C(127,114,138),Enum.Material.Slate)
+            p(m,"Torch",Vector3.new(.65,1.2,.65),CFrame.new(x,6.4,-46.6),C(255,177,81),Enum.Material.Neon)
         end
         for _,x in ipairs({-46,46}) do
             for _,z in ipairs({-46,46}) do

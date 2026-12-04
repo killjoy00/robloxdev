@@ -42,7 +42,7 @@ end
 function Stage.new()
     local self={pads={},rails={},letters={},captions={},lights={},tweens={}}
     local a=Instance.new("Model");a.Name="TriviaShowdown";a.Parent=workspace;self.model=a
-    Lighting.ClockTime=19;Lighting.Brightness=2.7;Lighting.Ambient=C(105,123,158)
+    Lighting.ClockTime=19;Lighting.Brightness=2.7;Lighting.ShadowSoftness=.35;Lighting.Ambient=C(105,123,158)
     Lighting.OutdoorAmbient=C(105,123,158);Lighting.EnvironmentDiffuseScale=.4
     local bloom=Instance.new("BloomEffect");bloom.Intensity=.22;bloom.Size=28;bloom.Threshold=1.35;bloom.Parent=Lighting
     local grade=Instance.new("ColorCorrectionEffect");grade.Contrast=.08;grade.Saturation=.08;grade.Parent=Lighting
@@ -108,6 +108,20 @@ function Stage.new()
             local l=Instance.new("SurfaceLight");l.Face=Enum.NormalId.Bottom;l.Angle=115;l.Range=38;l.Brightness=1.6;l.Color=ice;l.Parent=light
             table.insert(self.lights,l)
         end
+    end
+    -- Lightweight broadcast architecture and audience silhouettes outside the lanes.
+    for _,side in ipairs({-1,1}) do
+        for i=1,7 do
+            local z=(i-4)*9
+            local back=part(a,"Audience accent",Vector3.new(.25,.34,5.5),Vector3.new(side*38,3.4,z),i%2==0 and C(78,148,242) or C(167,104,235),Enum.Material.Neon,false);back.CastShadow=false
+            local body=part(a,"Audience silhouette",Vector3.new(1.0,1.1,1.0),Vector3.new(side*38,4.05,z),C(62+i*7,72+i*5,112+i*5),nil,false);body.CastShadow=false
+            local head=part(a,"Audience head",Vector3.new(.85,.85,.85),Vector3.new(side*38,5.0,z),C(150+i*8,149+i*5,183+i*3),nil,false);head.Shape=Enum.PartType.Ball;head.CastShadow=false
+        end
+    end
+    for _,x in ipairs({-21,21}) do
+        local base=part(a,"Screen frame pillar",Vector3.new(.7,9,.7),Vector3.new(x,7.6,-40.6),steel,nil,false)
+        base.CastShadow=false
+        strip(a,"Screen frame neon",Vector3.new(.22,8,.22),Vector3.new(x,7.6,-40.14),gold)
     end
     -- A high, shallow, non-colliding perimeter display keeps eye-level sightlines clear.
     local screen=part(a,"Main broadcast screen",Vector3.new(38,8,.45),Vector3.new(0,15,-40.5),dark,nil,false)
@@ -182,7 +196,10 @@ function Stage:phase(phase,q,index)
     local spec=R.roundSpec(index or 1)
     self.title.Text="EZ TRIVIA / "..((index or 0)>0 and spec.name or "SHOWDOWN")
     if phase~="results" then for _,p in ipairs(self.podiums) do p.Text="" end end
-    for _,l in ipairs(self.lights) do l.Color=phase=="results" and gold or (phase=="reveal" and green or ice) end
+    for _,l in ipairs(self.lights) do
+        l.Color=phase=="results" and gold or (phase=="reveal" and green or ice)
+        local tween=Tween:Create(l,TweenInfo.new(.45,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=phase=="results" and 2.8 or phase=="reveal" and 2.2 or 1.6});tween:Play();table.insert(self.tweens,tween)
+    end
     if phase=="intro" then
         self.prompt.Text=string.upper(q.category);self.subtitle.Text=spec.name.."  •  "..string.upper(q.tier)
     elseif phase=="question" then

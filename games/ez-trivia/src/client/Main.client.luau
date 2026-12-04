@@ -10,6 +10,10 @@ local FlagView=require(RS.Shared:WaitForChild("FlagView"))
 local Audio=require(script.Parent:WaitForChild("TriviaAudio"))
 local Camera=require(script.Parent:WaitForChild("ArenaCamera"))
 local DailyUI=require(script.Parent:WaitForChild("DailyUI"))
+local ClubUI=require(script.Parent:WaitForChild("ClubUI"))
+local RoomUI=require(script.Parent:WaitForChild("RoomUI"))
+local GuiService=game:GetService("GuiService")
+local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
@@ -134,21 +138,27 @@ local function control(name,caption,parent)
     local b=Instance.new("TextButton")
     b.Name=name;b.Text=caption;b.BackgroundColor3=C(50,67,99)
     b.TextColor3=ice;b.Font=Enum.Font.GothamBold;b.TextScaled=true
-    b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=parent or panel
+    b.AutoButtonColor=true;b.Selectable=true;b.BorderSizePixel=0;b.Parent=parent or panel
     local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,5);corner.Parent=b
     local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=8;limit.MaxTextSize=13;limit.Parent=b
     return b
 end
 local toggle=control("ToggleQuestionBoard","HIDE")
 local expand=control("ExpandQuestionBoard","LARGE")
-local quick=frame(gui,"QuickControls",UDim2.new(.5,0,1,-42),UDim2.fromOffset(240,24),dark,5)
+local quick=frame(gui,"QuickControls",UDim2.new(.5,0,1,-42),UDim2.fromOffset(310,38),dark,5)
 quick.AnchorPoint=Vector2.new(.5,1);quick.BackgroundTransparency=.25
 local camBtn=control("Camera","ARENA",quick);camBtn.Size=UDim2.fromScale(.235,1)
 local soundBtn=control("Sound","SOUND ON",quick);soundBtn.Position=UDim2.fromScale(.255,0);soundBtn.Size=UDim2.fromScale(.235,1)
 local careerBtn=control("Career","CAREER",quick);careerBtn.Position=UDim2.fromScale(.51,0);careerBtn.Size=UDim2.fromScale(.235,1)
 local dailyBtn=control("Daily","DAILY",quick);dailyBtn.Position=UDim2.fromScale(.765,0);dailyBtn.Size=UDim2.fromScale(.235,1)
 local daily=DailyUI.mount(gui)
-dailyBtn.Activated:Connect(function() daily.open() end)
+local club=ClubUI.mount(gui)
+local rooms=RoomUI.mount(gui)
+local clubBtn=control("Club","CLUB",quick)
+local roomBtn=control("Friends","FRIENDS",quick)
+clubBtn.Activated:Connect(function() rooms.hide();daily.hideIfIdle();club.open() end)
+roomBtn.Activated:Connect(function() club.hide();daily.hideIfIdle();rooms.open() end)
+dailyBtn.Activated:Connect(function() club.hide();rooms.hide();daily.open() end)
 camBtn.Activated:Connect(function() camBtn.Text=Camera.toggle() and "ARENA" or "FOLLOW" end)
 soundBtn.Activated:Connect(function() soundBtn.Text=Audio.toggle() and "SOUND ON" or "MUTED" end)
 local careerPanel=frame(gui,"CareerPanel",UDim2.fromScale(.5,.5),UDim2.fromScale(.86,.51),dark,13)
@@ -221,6 +231,8 @@ local function careerUpdate()
     local xp=player:GetAttribute("TriviaXP") or 0
     local level=player:GetAttribute("TriviaLevel") or 1
     local premium=player:GetAttribute("TriviaPremium")==true
+    local ok,clubData=pcall(function() return Http:JSONDecode(player:GetAttribute("TriviaClub") or "{}") end)
+    local unlockedCosmetics=ok and type(clubData)=="table" and clubData.unlocks or {}
     local save=player:GetAttribute("TriviaSave") or ""
     careerSummary.Text=string.format("LV %d • %s\n%d XP / %d next  |  %d PvP wins  •  %d AI wins",level,Career.title(level),xp,Career.threshold(math.min(100,level+1)),player:GetAttribute("TriviaWins") or 0,player:GetAttribute("TriviaBotWins") or 0)
     local unlocked={}
@@ -232,8 +244,8 @@ local function careerUpdate()
         local b,entry=r.button,r.entry
         local spec=Career.CosmeticFields[r.field]
         local equipped=spec and player:GetAttribute(spec.attribute)==entry.id
-        local ready=Career.allowed(r.entries,entry.id,level,premium) and (r.field=="reaction" or save=="Ready" or save=="Saved")
-        b.Text=entry.name..(equipped and "  •  EQUIPPED" or ready and "  •  "..(r.field=="reaction" and "PLAY" or "EQUIP") or entry.premium and "  •  STYLE PACK" or "  •  LV "..entry.level)
+        local ready=Career.allowed(r.entries,entry.id,level,premium,unlockedCosmetics) and (r.field=="reaction" or save=="Ready" or save=="Saved")
+        b.Text=entry.name..(equipped and "  •  EQUIPPED" or ready and "  •  "..(r.field=="reaction" and "PLAY" or "EQUIP") or entry.premium and "  •  STYLE PACK" or entry.unlock and "  •  CLUB REWARD" or "  •  LV "..entry.level)
         b.Active=ready;b.AutoButtonColor=ready;b.BackgroundColor3=equipped and C(93,74,39) or ready and C(50,67,99) or C(33,40,58)
     end
     local id=player:GetAttribute("TriviaPassId") or 0
@@ -241,8 +253,8 @@ local function careerUpdate()
     shop.Active=id>0 and passPrice~=nil and not premium;shop.AutoButtonColor=shop.Active
     if id>0 and not premium then getPrice() end
 end
-careerBtn.Activated:Connect(function() careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh") end)
-for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
+careerBtn.Activated:Connect(function() club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
+for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,108);votePanel.Visible=false
 local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.22),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
@@ -272,7 +284,7 @@ local hint=text(gui,"FirstMatchHint",UDim2.new(.5,0,1,-72),UDim2.new(.75,0,0,20)
 hint.AnchorPoint=Vector2.new(.5,1);hint.Visible=false
 helpBtn.Activated:Connect(function() tutorial=not tutorial;hint.Visible=tutorial end)
 local function tutorialText()
-    local tip=({lobby="Vote for a category or start your daily challenge.",intro="Read the category. Get ready to move!",question="Walk onto A, B, C or D. Stay there when the timer hits zero.",reveal="Green is correct. Keep a streak to earn bonus points.",results="Visit Career for XP, outfits and accessories."})[data.phase]
+    local tip=({lobby=data.private and "Private practice • no competitive rewards." or "Vote for a category or start your daily challenge.",intro="Read the category. Get ready to move!",question="Walk onto A, B, C or D. Stay there when the timer hits zero.",reveal="Green is correct. Keep a streak to earn bonus points.",results="Visit Career for XP, outfits and accessories."})[data.phase]
     if data.phase=="question" and tutorialZoneSeen then tip="Good! You can change your answer until the timer ends." end
     hint.Text=tip or "";hint.Visible=tutorial and tip~=nil and not daily.isLocked()
 end
@@ -323,11 +335,21 @@ local function geometry()
     toggle.Text=g.collapsed and "SHOW" or "HIDE"
     expand.Text=g.expanded and "SMALL" or "LARGE"
     board.Visible=(phase=="lobby" or phase=="waiting") and width>=850
-    careerBtn.Visible=phase=="lobby" or phase=="waiting" or phase=="results"
-    dailyBtn.Visible=careerBtn.Visible and not daily.isLocked()
-    helpBtn.Visible=not careerBtn.Visible
-    votePanel.Visible=phase=="lobby" and #(data.voteOptions or {})>0 and not daily.isLocked()
-    if not careerBtn.Visible then careerPanel.Visible=false;daily.hideIfIdle() end
+    local lobby=phase=="lobby" or phase=="waiting" or phase=="results"
+    local roomSetup=player:GetAttribute("TriviaRoomSetup")==true
+    local dailyBusy=daily.isLocked() or player:GetAttribute("TriviaDailyBusy")==true
+    careerBtn.Visible=lobby and not dailyBusy and not roomSetup;clubBtn.Visible=careerBtn.Visible;roomBtn.Visible=(lobby or roomSetup) and not dailyBusy
+    dailyBtn.Visible=lobby and not data.private and not dailyBusy and not roomSetup
+    helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
+    votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
+    local buttons={camBtn,soundBtn}
+    for _,b in ipairs({careerBtn,clubBtn,roomBtn,dailyBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
+    local buttonW=width<560 and 46 or 64
+    local barW=math.min(width-16,#buttons*(buttonW+4))
+    quick.Size=UDim2.fromOffset(barW,34)
+    for i,b in ipairs(buttons) do b.Position=UDim2.fromScale((i-1)/#buttons+.006,0);b.Size=UDim2.fromScale(1/#buttons-.012,1) end
+    if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
+    rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
     eventLabel.Visible=width>=850 and not live
     -- The viewport center and native touch-control corners remain unoccupied
@@ -340,6 +362,17 @@ end)
 expand.Activated:Connect(function()
     viewMode=viewMode=="expanded" and "compact" or "expanded"
     geometry()
+end)
+Input.InputBegan:Connect(function(input,processed)
+    if processed or daily.isLocked() then return end
+    if input.KeyCode==Enum.KeyCode.ButtonR1 and (data.phase=="lobby" or data.phase=="waiting" or data.phase=="results") then
+        GuiService.SelectedObject=careerBtn.Visible and careerBtn or roomBtn.Visible and roomBtn or camBtn
+        return
+    end
+    if data.phase=="question" or data.phase=="intro" then
+        if input.KeyCode==Enum.KeyCode.ButtonY then viewMode=viewMode=="collapsed" and "compact" or "collapsed";geometry()
+        elseif input.KeyCode==Enum.KeyCode.ButtonX then viewMode=viewMode=="expanded" and "compact" or "expanded";geometry() end
+    end
 end)
 local function own()
     for _,row in ipairs(data.standings or {}) do if row.id==player.UserId then return row end end
@@ -488,8 +521,8 @@ local function read()
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
         category.Text="THE LIVE QUIZ SHOW"
-        question.Text=data.phase=="lobby" and "Choose the next show!" or "Ready to play?"
-        info.Text="10 questions • run onto A, B, C or D\nDaily challenge and career are available between matches."
+        question.Text=data.private and "Friends-only practice" or data.phase=="lobby" and "Choose the next show!" or "Ready to play?"
+        info.Text=data.private and "10 questions • private practice\nNo competitive scores or match rewards. Friends returns to public play." or "10 questions • run onto A, B, C or D\nDaily challenge and Club are available between matches."
         status.Text="NEXT MATCH STARTING"
     end
     scoreUpdate()
@@ -503,6 +536,7 @@ player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
 end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(geometry)
 player:GetAttributeChangedSignal("TriviaDailyBusy"):Connect(function() Camera.phase(player:GetAttribute("TriviaDailyBusy") and "waiting" or data.phase);geometry() end)
+player:GetAttributeChangedSignal("TriviaRoomSetup"):Connect(geometry)
 geometry()
 read()
 Run.RenderStepped:Connect(function()

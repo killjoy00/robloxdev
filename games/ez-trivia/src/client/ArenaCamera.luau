@@ -7,6 +7,8 @@ local enabled=true
 local phase="waiting"
 local active=false
 local originalFov=70
+local UserInput=game:GetService("UserInputService")
+local smoothTarget=nil
 local function isLive() return phase=="intro" or phase=="question" or phase=="reveal" end
 function C.enabled() return enabled end
 function C.phase(value) phase=value end
@@ -17,16 +19,18 @@ Run:BindToRenderStep("EZTriviaArenaCamera",Enum.RenderPriority.Camera.Value+1,fu
     local camera=workspace.CurrentCamera
     if not camera then return end
     if enabled and isLive() then
-        if not active then originalFov=camera.FieldOfView;active=true end
+        if not active then originalFov=camera.FieldOfView;active=true;smoothTarget=nil end
         camera.CameraType=Enum.CameraType.Scriptable
         local viewport=camera.ViewportSize
         local aspect=viewport.X/math.max(1,viewport.Y)
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         local target=Vector3.new(0,0,0)
         local narrow=aspect<1.1
-        if narrow and root then target=Vector3.new(root.Position.X*.32,0,root.Position.Z*.32) end
+        if narrow and root then target=Vector3.new(root.Position.X*.22,0,root.Position.Z*.22) end
+        smoothTarget=smoothTarget and smoothTarget:Lerp(target,.13) or target
+        target=smoothTarget
         local factor=narrow and math.clamp(1.1/math.max(.45,aspect),1,1.7) or 1
-        camera.FieldOfView=60
+        camera.FieldOfView=narrow and 64 or 60
         camera.CFrame=CFrame.lookAt(target+Vector3.new(0,68,49)*factor,target)
         camera.Focus=CFrame.new(target)
     elseif active then
