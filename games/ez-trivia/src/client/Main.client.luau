@@ -341,7 +341,7 @@ local function geometry()
     careerBtn.Visible=lobby and not dailyBusy and not roomSetup;clubBtn.Visible=careerBtn.Visible;roomBtn.Visible=(lobby or roomSetup) and not dailyBusy
     dailyBtn.Visible=lobby and not data.private and not dailyBusy and not roomSetup
     helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
-    votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not daily.isLocked()
+    votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
     local buttons={camBtn,soundBtn}
     for _,b in ipairs({careerBtn,clubBtn,roomBtn,dailyBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
     local buttonW=width<560 and 46 or 64

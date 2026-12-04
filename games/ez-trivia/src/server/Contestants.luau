@@ -166,6 +166,14 @@ function C.update(player,kind,score,earned)
     if not session then return end
     session.kind=kind;session.score=score;session.earned=earned
     apply(session)
+    -- Emotes occur after server answer lock, never during active movement/scoring.
+    if (kind=="correct" or kind=="tieCorrect") and session.kit then
+        session.kit.sparkles:Emit(kind=="tieCorrect" and 16 or 9)
+        if kind=="tieCorrect" or (score and score.streak>=3) then
+            local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if hum then task.spawn(function() pcall(function() hum:PlayEmote("cheer") end) end) end
+        end
+    end
 end
 function C.react(player,id)
     local char=player.Character
