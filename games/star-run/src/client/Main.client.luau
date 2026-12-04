@@ -22,6 +22,12 @@ local UX=require(script.Parent:WaitForChild("UX"))
 local Progression=require(RS:WaitForChild("Shared"):WaitForChild("Progression"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
+local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
+local reduced=false
+local audioSettings={}
+local pendingAudio={}
+local convoyModels={}
+local leaveAt=0
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
     white=Color3.fromRGB(232,244,255),muted=Color3.fromRGB(146,174,205),cyan=Color3.fromRGB(79,229,255),
@@ -72,10 +78,10 @@ core.TextXAlignment=Enum.TextXAlignment.Right
 local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.60,.047),"CONNECTING TO HANGAR",16,C.muted)
 local musicButton,fxButton
 musicButton=button(root,UDim2.fromScale(.65,.084),UDim2.fromScale(.15,.04),"MUSIC: MED",function()
-    Audio.cycle(audio,"music"); musicButton.Text="MUSIC: "..Audio.label(audio,"music")
+    Audio.cycle(audio,"music");pendingAudio.music=audio.musicLevel;musicButton.Text="MUSIC: "..Audio.label(audio,"music")
 end,C.purple)
 fxButton=button(root,UDim2.fromScale(.81,.084),UDim2.fromScale(.145,.04),"SFX: HIGH",function()
-    Audio.cycle(audio,"effects"); fxButton.Text="SFX: "..Audio.label(audio,"effects")
+    Audio.cycle(audio,"effects");pendingAudio.effects=audio.effectsLevel;fxButton.Text="SFX: "..Audio.label(audio,"effects")
 end,C.cyan)
 for _,b in ipairs({musicButton,fxButton}) do local size=b:FindFirstChildOfClass("UITextSizeConstraint"); size.MinTextSize=7; size.MaxTextSize=12 end
 local function meter(y,color)
@@ -148,6 +154,7 @@ for i=1,14 do
 end
 local wreckage={}
 local function wreckBurst(x,z,big)
+    if reduced then return end
     for i=1,(big and 6 or 2) do
         if #wreckage>=48 then break end
         local a=rng:NextNumber(0,math.pi*2); local life=rng:NextNumber(.7,1.35)
@@ -168,6 +175,7 @@ local function environment(index,destination)
 end
 local sparks={}
 local function burst(x,z,color,big)
+    if reduced then return end
     local amount=big and 18 or 7
     for _=1,amount do
         if #sparks>=115 then break end
@@ -250,7 +258,11 @@ end,function()
     action(latest.profile.firstFlightSeen and "firstFlight" or "skipFirstFlight")
 end)
 ux.pod=Art.escapePod(world);ux.pod:PivotTo(hiddenPose)
-ux.pause=button(root,UDim2.fromScale(.76,.795),UDim2.fromScale(.195,.047),"BUILD / PAUSE",function() action("pause",true) end,C.cyan);ux.pause.Visible=false;ux.pause.ZIndex=4;ux.pause:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=13
+ux.pause=button(root,UDim2.fromScale(.76,.795),UDim2.fromScale(.195,.047),"BUILD / PAUSE",function()
+    if latest and latest.run and latest.run.coop then
+        if os.clock()-leaveAt<3 and leaveAt>0 then action("coopExit");leaveAt=0 else leaveAt=os.clock();ux.pause.Text="LEAVE? TAP AGAIN" end
+    else action("pause",true) end
+end,C.cyan);ux.pause.Visible=false;ux.pause.ZIndex=4;ux.pause:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=13
 ux.warp=UX.warpBanner(root,C,box,text,outline)
 local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.175,.06),"FLEET",function()
     hangarTab="fleet"
@@ -476,6 +488,7 @@ local pressureCue=""
 local weaponFx={}
 local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
+    if reduced then return end
     if #weaponFx>=40 then return end
     local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
     local distance=(b-a).Magnitude
@@ -552,10 +565,11 @@ end
 draw=function(s)
     latest=s
     local r=s.run
+    reduced=s.profile.settings and s.profile.settings.reduced==true or false
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
-    ux.pause.Text=r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
+    ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
     if r and oldRun and (r.world~=oldRun.world or r.mode~=oldRun.mode or r.endlessDepth~=oldRun.endlessDepth) then UX.beginWarp(ux,Run.Expeditions.Specs[r.destination] and Run.Expeditions.Specs[r.destination].name or stage.name) end
     local preview=Campaign.ShipOrder[fleetIndex]
@@ -565,6 +579,24 @@ draw=function(s)
     if displayedShip~=shipId then
         own:Destroy(); displayedShip=shipId; own=ship("player")
     end
+    local livery=r and r.paint or (s.profile.styles or {})[shipId] or "standard"
+    if not (r and r.coop and r.paint) and not Career.styleOwned(s.profile,livery,s.premium) then livery="standard" end
+    Art.style(own,livery)
+    local visibleWings={}
+    for _,m in ipairs(r and r.convoy or {}) do
+        if m.active and not m.captain then
+            visibleWings[m.id]=true
+            local model=convoyModels[m.id]
+            if not model then
+                model=Art.ship(world,"player",m.shipId,r.world);model.Name="Convoy_"..m.role;model:ScaleTo(.86)
+                Art.style(model,m.paint or "standard");convoyModels[m.id]=model
+                local g=new("BillboardGui",model.PrimaryPart,{Size=UDim2.fromOffset(90,21),StudsOffset=Vector3.new(0,1.7,0),AlwaysOnTop=true})
+                local l=text(g,UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center
+            end
+            model:PivotTo(CFrame.new(m.x,.15,m.z))
+        end
+    end
+    for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
     local previewing=not r and not s.suspended and not s.blocked and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
@@ -596,9 +628,14 @@ draw=function(s)
     overlay.BackgroundColor3=C.panel:Lerp(C.bg,.62)
     header.Text=r and r.firstFlight and "FIRST FLIGHT / DEBRIS BELT" or r and (stage.name..(r.mode=="campaign" and (" / "..string.format("%02d",r.world)) or "")) or "STAR / RUN"
     header.TextColor3=r and Color3.fromRGB(stage.color[1],stage.color[2],stage.color[3]) or C.cyan
-    if r and s.simulator then header.Text="SIMULATOR / "..stage.name;header.TextColor3=C.purple end
+    if r and s.simulator then header.Text="SIMULATOR / "..stage.name;header.TextColor3=C.purple
+    elseif r and r.dailyDay then header.Text="DAILY / "..stage.name;header.TextColor3=C.amber
+    elseif r and r.coop then header.Text="CONVOY / "..stage.name;header.TextColor3=C.green
+    elseif r and r.difficulty~="normal" then header.Text=string.upper(r.difficulty).." / "..stage.name end
     detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
+    if r and r.coop then detail.Text=string.upper(r.coopRole).." / FLEET HULL  /  LV "..r.level.."  /  "..r.kills.." KILLS"
+    elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil
@@ -676,7 +713,7 @@ draw=function(s)
                 b:FindFirstChildOfClass("UIStroke").Color=cd<=0 and color or C.line
                 b.Active=cd<=0
             else
-                b.Text="EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
+                b.Text=r.coop and not r.coopCaptain and "WING\nSupport role" or "EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=C.line
                 b.Active=false
                 cooldownBars[i].Size=UDim2.fromScale(0,1)
@@ -1071,7 +1108,9 @@ draw=function(s)
         elseif r.phase=="ended" then
             title.Text=r.firstFlight and "PILOT RECOVERED" or (r.mode=="archive" and (r.archiveWon and "ARCHIVE CONQUERED" or "ARCHIVE RETREAT") or (r.mode=="endless" and "ENDLESS COMPLETE" or (r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE")))
             title.TextColor3=r.win and C.green or C.cyan
-            if s.simulator then title.Text="SIMULATOR COMPLETE";title.TextColor3=C.purple end
+            if s.simulator then title.Text="SIMULATOR COMPLETE";title.TextColor3=C.purple
+            elseif r.dailyDay then title.Text="DAILY / "..r.dailyScore.." POINTS";title.TextColor3=C.amber
+            elseif r.coop then title.Text="CONVOY / "..(r.win and "VICTORY" or "FLIGHT COMPLETE");title.TextColor3=C.green end
             desc.Size=UDim2.fromScale(.90,.13)
             desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.mode=="endless" and (r.endlessCleared.." bonus sectors") or (r.stageClears.."/4 worlds"))).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
@@ -1239,6 +1278,13 @@ draw=function(s)
         title.TextColor3=C.cyan
         for _,b in ipairs(choices) do b.TextColor3=C.white end
     end
+    if r and r.coop and not r.coopCaptain and r.phase~="combat" and r.phase~="ended" then
+        title.Text="CAPTAIN SELECTING";title.TextColor3=C.green
+        desc.Text="The captain is choosing the shared build or route. Your wing returns to action when the convoy advances."
+        for i=1,4 do setChoice(i,nil,nil) end
+        for i=1,3 do setTool(i,nil,nil) end
+        setPrimary("LEAVE CONVOY / NO PAYOUT",function() action("coopExit") end)
+    end
     oldRun=r
     if starport then starport:update(s) end
 end
@@ -1264,8 +1310,25 @@ remote.OnClientEvent:Connect(function(s)
         if #unlocked>0 then Audio.play(audio,{key="victory",group="result",gain=.45,pitch=1.15,priority=6}) end
     end
     audio.portAmbient=not s.run and not s.loading and not s.blocked
+    for _,key in ipairs({"music","effects"}) do
+        local value=s.profile.settings and s.profile.settings[key]
+        if value~=nil and audioSettings[key]~=value then
+            audioSettings[key]=value
+            if pendingAudio[key]==value then pendingAudio[key]=nil end
+            if pendingAudio[key]==nil then Audio.setLevel(audio,key,value) end
+        end
+    end
+    musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects")
     Audio.observe(audio,s.run)
     draw(s)
+    if not s.run and not s.suspended and not s.busy and not s.loading and not s.blocked then
+        task.defer(function()
+            if latest~=s then return end
+            for key,value in pairs(pendingAudio) do
+                if s.profile.settings[key]==value then pendingAudio[key]=nil else action("preference",{key=key,value=value});break end
+            end
+        end)
+    end
 end)
 task.spawn(function()
     while not latest do action("ready"); task.wait(1) end
@@ -1275,7 +1338,7 @@ UIS.InputBegan:Connect(function(input,processed)
     local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four}
     local index=table.find(keys,input.KeyCode)
     local id=index and latest.run.slots[index]
-    if input.KeyCode==Enum.KeyCode.P and not latest.run.firstFlight then
+    if input.KeyCode==Enum.KeyCode.P and not latest.run.firstFlight and not latest.run.coop then
         if latest.run.phase=="combat" then action("pause",true) elseif latest.run.phase=="paused" then action("pause",false) end
     elseif id and latest.run.phase=="combat" and latest.run.cooldowns[id]<=0 then action("cast",id) end
 end)
@@ -1302,13 +1365,13 @@ RunService.RenderStepped:Connect(function(dt)
             v.part.CFrame=CFrame.new(v.x,-4,v.z)*CFrame.Angles(v.angle*.3,v.angle,v.angle*.4)
         end
     end
-    Art.animate(sceneItems,dt,visualTime,combat==true)
+    Art.animate(sceneItems,dt,visualTime,combat==true and not reduced)
     for i,v in ipairs(backgroundBattle) do
         local t=visualTime*v.speed+v.offset
         local z=-36+((t*3.4)%70); local x=v.side*(18+5*math.sin(t*.47))
         local yaw=v.side*.6+math.sin(t*.5)*.35
         local cf=CFrame.new(x,-12-i%2,z)*CFrame.Angles(0,yaw,0)
-        if combat then
+        if combat and not reduced then
             v.body.CFrame=cf;v.body.Transparency=.48;v.wing.CFrame=cf*CFrame.new(0,-.06,.35);v.wing.Transparency=.60
             v.trail.CFrame=cf*CFrame.new(0,0,-2.1); v.trail.Transparency=.83+.11*math.sin(t*5)
             -- Low-contrast volleys move across the distant opposing fleet, never the gameplay plane.
@@ -1421,13 +1484,13 @@ RunService.RenderStepped:Connect(function(dt)
     else warning.TextColor3=C.red end
     if hitFade>0 then
         hitFade=math.max(0,hitFade-dt)
-        hitFlash.Transparency=1-.45*hitFade/.30
+        hitFlash.Transparency=reduced and 1 or 1-.45*hitFade/.30
     else hitFlash.Transparency=1 end
     if novaFade>0 then
         novaFade=math.max(0,novaFade-dt)
         local radius=2+novaRadius*(1-novaFade/novaDuration)
         novaFlash.Size=Vector3.new(.15,radius,radius)
-        novaFlash.Transparency=1-.34*novaFade/novaDuration
+        novaFlash.Transparency=reduced and 1 or 1-.34*novaFade/novaDuration
     else novaFlash.Transparency=1 end
     if castFade>0 then
         castFade=math.max(0,castFade-dt)

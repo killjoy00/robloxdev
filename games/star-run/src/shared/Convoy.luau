@@ -24,7 +24,7 @@ function C.new(roster)
         if type(member.id)~="number" or seen[member.id] or type(member.shipId)~="string" then return nil end
         seen[member.id]=true
         local role=C.Roles[i]
-        out[i]={id=member.id,shipId=member.shipId,pilotId=member.pilotId,name=member.name or "",role=role.name,ability=role.ability,cooldown=0,maxCooldown=role.cooldown or 0,x=role.x,z=role.z,fire=.35*i,active=true,captain=i==1}
+        out[i]={id=member.id,shipId=member.shipId,pilotId=member.pilotId,name=member.name or "",paint=member.paint or "standard",role=role.name,ability=role.ability,cooldown=0,maxCooldown=role.cooldown or 0,x=role.x,z=role.z,fire=.35*i,active=true,captain=i==1}
     end
     return out
 end

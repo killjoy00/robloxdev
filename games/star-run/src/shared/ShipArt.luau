@@ -222,6 +222,13 @@ function Art.ship(parent,kind,shipId,worldIndex)
         end
     end
     if player then
+        -- Additional silhouette detail: segmented fuselage panels, vents and wing navigation lights.
+        for _,side in ipairs({-1,1}) do
+            for j=1,4 do piece(Vector3.new(.15,.08,.24),black,side*width*.49,.44,-length*.52+j*.26,0,metal) end
+            piece(Vector3.new(.24,.12,.80),trim,side*width*.60,.46,-length*.12,side*.14,metal,"WedgePart")
+            light(Vector3.new(.12,.10,.22),side*(width*.62+wing*.74),.20,.22,side==-1 and Color3.fromRGB(255,105,108) or Color3.fromRGB(92,255,174))
+        end
+        piece(Vector3.new(width*.30,.13,.64),trim,0,.63,length*.22,0,metal,"WedgePart")
         for _,p in ipairs(m:GetDescendants()) do
             if p:IsA("BasePart") then
                 p:SetAttribute("FactoryColor",p.Color)
@@ -377,6 +384,24 @@ function Art.scene(parent,index,destination)
             end
         end
         for i=1,16 do local angle=i*math.pi/8;prop(Vector3.new(.38,.16,4.8),accent,math.cos(angle)*18,-14,-20+math.sin(angle)*18,-angle,neon,.45) end
+    end
+    -- Deeper, biome-specific environmental silhouettes add parallax without covering the combat plane.
+    for i=1,8 do
+        local side=i%2==0 and 1 or -1
+        local x=side*(25+i%3*4);local z=-39+i*10
+        if index==1 then
+            prop(Vector3.new(6,.8,2.1),color(p.debris),x,-17,z,side*.68,metal,.40,"WedgePart")
+            prop(Vector3.new(.18,.13,5.5),accent,x,-16.4,z,side*.68,neon,.76)
+        elseif index==2 then
+            prop(Vector3.new(.48,1.8,10.4),accent,x,-18,z,side*.83,neon,.68,"WedgePart")
+            prop(Vector3.new(5.2,.25,2.4),color(p.planet),x,-20,z,side*.48,metal,.40)
+        elseif index==3 then
+            prop(Vector3.new(5.8,3.1,6.5),color(p.debris),x,-18,z,side*.10,metal,.28)
+            for j=1,3 do prop(Vector3.new(4.8,.17,.38),accent,x,-16.3,z-2+j*1.1,side*.10,neon,.52) end
+        else
+            local spire=prop(Vector3.new(2.4,3.2,7.1),color(p.debris),x,-18,z,side*.25,metal,.24,"WedgePart")
+            prop(Vector3.new(.19,.22,5.9),accent,x,-16.2,z,side*.25,neon,.54)
+        end
     end
     local route=Expeditions.Specs[destination]
     if route then

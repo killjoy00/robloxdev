@@ -53,6 +53,7 @@ local function send(player,s)
     local profile={settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
     local snapshot=s.run and Run.snapshot(s.run) or nil
     if member and snapshot then
+        snapshot.paint=s.run.paint or "standard"
         snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize
         snapshot.cores=s.run.phase=="ended" and Convoy.reward(s.run) or 0
         if not member.captain and s.run.phase=="combat" then
@@ -87,13 +88,16 @@ local function launchGroup(player,s)
     for _,id in ipairs(queue) do
         local p=Players:GetPlayerByUserId(id);local q=p and sessions[p]
         if not p or not eligible(q) then s.message="Wait until all queued pilots are ready, or rejoin the queue.";send(player,s);return false end
-        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name})
+        local paint=q.profile.styles[q.selectedShip] or "standard"
+        if not Career.styleOwned(q.profile,paint,q.premium) then paint="standard" end
+        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint})
         members[p]=q
     end
     -- Standardized co-op Hangar. No paid or stored permanent upgrade power.
     local hangar=Meta.defaults();hangar.hull=4;hangar.shield=4;hangar.damage=4;hangar.fire_rate=3;hangar.ability_power=3;hangar.rerolls=2
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
+    run.paint=roster[1].paint
     local g={id=HttpService:GenerateGUID(false),run=run,members=members}
     groups[g.id]=g
     table.clear(queue)
