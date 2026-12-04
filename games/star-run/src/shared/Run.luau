@@ -1684,7 +1684,7 @@ function Run.step(s,dt)
             end
         end
     end
-    if s.coopSize then convoyTick(s,dt) end
+    if s.coopSize and s.phase=="combat" then convoyTick(s,dt) end
     collect(s)
     if s.phase=="combat" and s.worldT>=stage.timeout then finish(s,false,"Retreat: world time limit") end
 end
