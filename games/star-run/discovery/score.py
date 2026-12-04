@@ -1,6 +1,6 @@
 """Original loopable electronic score; deterministic additive synthesis, no third-party samples."""
 from pathlib import Path
-import numpy as np, math, subprocess, wave
+import numpy as np, math, soundfile as sf
 out=Path("discovery-output");out.mkdir(exist_ok=True)
 rate=32000
 def synth(name,bpm,roots,mode,palette,seed):
@@ -47,11 +47,7 @@ def synth(name,bpm,roots,mode,palette,seed):
     mix+=np.roll(mix,round(beat*.75*rate),axis=0)*.095
     mix=np.tanh(mix*1.45)
     peak=np.max(np.abs(mix));mix*=.76/max(peak,.01)
-    wav=out/f"{name}.wav"
-    with wave.open(str(wav),"wb") as w:
-        w.setnchannels(2);w.setsampwidth(2);w.setframerate(rate);w.writeframes((mix*32767).astype("<i2").tobytes())
-    subprocess.run(["ffmpeg","-loglevel","error","-y","-i",str(wav),"-c:a","libvorbis","-q:a","4",str(out/f"{name}.ogg")],check=True)
-    wav.unlink()
+    sf.write(out/f"{name}.ogg",mix,rate,format="OGG",subtype="VORBIS")
 synth("starport",78,[45,41,48,43],4,(2,0,0),17)
 synth("ion",112,[45,48,41,43],3,(1,1,1),33)
 synth("foundry",124,[38,38,41,36],3,(0,1,1),55)

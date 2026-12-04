@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate original art and music
         run: |
-          python3 -m pip install Pillow==11.3.0 numpy==2.2.6
+          python3 -m pip install Pillow==11.3.0 numpy==2.2.6 soundfile==0.13.1
           python3 games/star-run/discovery/render.py
           python3 games/star-run/discovery/score.py
       - name: Upload or verify only approved Star/Run assets

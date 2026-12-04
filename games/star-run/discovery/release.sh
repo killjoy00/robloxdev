@@ -55,7 +55,8 @@ elif [[ "$mode" == verify || "$mode" == activate ]]; then
    [[ "$id" =~ ^[1-9][0-9]*$ && "$key" =~ ^(Image|Audio)_[a-z]+$ ]]
    code=$(api "$base/assets/v1/assets/$id" -o "$o/check-$key.json" -w '%{http_code}');check "$code" "$o/check-$key.json"
    jq -e --arg id "$id" --arg type "$type" '(.assetId|tostring)==$id and .assetType==$type' "$o/check-$key.json" >/dev/null
-   echo "STAR_RUN_MEDIA_STATUS $key $id $(jq -r '.moderationResult.moderationState // "unknown"' "$o/check-$key.json")"
+   state=$(jq -r '.moderationResult.moderationState // "unknown"' "$o/check-$key.json");echo "STAR_RUN_MEDIA_STATUS $key $id $state"
+   if [[ "$mode" == activate && "$type" == Image && "$state" != "Approved" ]]; then echo "::error::Image not approved";exit 1;fi
  done < <(jq -r '.assets|to_entries[]|[.key,.value.id,.value.type]|@tsv' "$m")
  if [[ "$mode" == activate ]]; then
    sha=$(jq -er '.published_sha|select(test("^[a-f0-9]{40}$"))' "$m")
