@@ -1,0 +1,44 @@
+name: Activate verified EZ Trivia cosmetic pass
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/listing/pass-activation-v1.json
+  pull_request:
+    paths:
+      - games/ez-trivia/listing/pass-activation-v1.json
+      - games/ez-trivia/listing/activate-pass.sh
+      - .github/workflows/ez-trivia-pass-activation.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ez-trivia-pass-activation
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate explicit activation target
+        run: |
+          bash -n games/ez-trivia/listing/activate-pass.sh
+          jq -e '.universe_id=="10780773350" and .place_id=="104059448588974" and .name=="Showtime Style Pack" and .price==99 and (.pass_id|test("^[1-9][0-9]*$"))' games/ez-trivia/listing/pass-activation-v1.json
+  activate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for verified publication and activate only the approved pass
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash games/ez-trivia/listing/activate-pass.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-pass-activation-receipts
+          path: pass-activation-results/*.json
+          if-no-files-found: ignore

@@ -246,7 +246,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
             if p.Parent==Players and ok and type(result)=="table" then
                 savedCosmetics[p]=savedCosmetics[p] or {}
                 savedCosmetics[p][field]=result[field]
-                p:SetAttribute(spec.attribute,result[field])
+                p:SetAttribute(spec.attribute,Career.allowed(spec.list,result[field],Career.level(result.xp),Premium.owns(p)) and result[field] or spec.default)
             end
             profileBusy[p]=nil;pending-=1
         end)

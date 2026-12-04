@@ -187,21 +187,35 @@ end
 addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("reaction",Career.Reactions)
 local passPrice=nil
 local seenPassId=0
+local lastPriceCheck=-math.huge
+local checkingPrice=false
 local function getPrice()
     local id=player:GetAttribute("TriviaPassId") or 0
-    if id<=0 or id==seenPassId then return end
-    seenPassId=id
+    if id<=0 or checkingPrice then return end
+    if id~=seenPassId then
+        seenPassId=id;lastPriceCheck=-math.huge;passPrice=nil
+    end
+    if os.clock()-lastPriceCheck<20 then return end
+    lastPriceCheck=os.clock();checkingPrice=true
     task.spawn(function()
         local ok,result=pcall(function() return Marketplace:GetProductInfo(id,Enum.InfoType.GamePass) end)
-        if ok and type(result)=="table" and result.IsForSale==true and type(result.PriceInRobux)=="number" then
+        checkingPrice=false
+        if player:GetAttribute("TriviaPassId")~=id then return end
+        if ok and type(result)=="table" and result.IsForSale==true and type(result.PriceInRobux)=="number" and result.PriceInRobux>0 then
             passPrice=result.PriceInRobux
             if not player:GetAttribute("TriviaPremium") then shop.Text="STYLE PACK  •  "..passPrice.." ROBUX  /  cosmetic only";shop.Active=true;shop.AutoButtonColor=true end
-        else shop.Text="STYLE PACK • not available for purchase";shop.Active=false;shop.AutoButtonColor=false end
+        else
+            passPrice=nil
+            if not player:GetAttribute("TriviaPremium") then shop.Text="STYLE PACK • not available for purchase";shop.Active=false;shop.AutoButtonColor=false end
+        end
     end)
 end
 shop.Activated:Connect(function()
     local id=player:GetAttribute("TriviaPassId") or 0
-    if id>0 and passPrice and not player:GetAttribute("TriviaPremium") then Marketplace:PromptGamePassPurchase(player,id) end
+    if id>0 and seenPassId==id and passPrice and not player:GetAttribute("TriviaPremium") then
+        local ok=pcall(function() Marketplace:PromptGamePassPurchase(player,id) end)
+        if not ok then lastPriceCheck=-math.huge;getPrice() end
+    end
 end)
 local function careerUpdate()
     local xp=player:GetAttribute("TriviaXP") or 0

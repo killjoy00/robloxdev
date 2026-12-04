@@ -1,5 +1,5 @@
 name: Publish Under Pressure
-# Expanded twenty-second results show.
+# Lifetime career, shared transport, and phase 1 presentation release.
 # Owner-requested twenty-second intermission.
 # Live feedback: contrast, separated pods and prominent round celebrations.
 # Interactive crew lounge and native invitation flow.
@@ -33,11 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           find src tests -name '*.luau' -print0 | xargs -0 -r -n 1 luau-compile >/dev/null
-          luau tests/rules.luau
-          luau tests/crew_layout.luau
-          luau tests/destinations.luau
-          luau tests/departure.luau
-          luau tests/round_awards.luau
+          tests=$(jq -er '.games[] | select(.id == "under-pressure") | .tests[]' ../../games.json)
+          while IFS= read -r test; do luau "$test"; done <<< "$tests"
           grep -q '96059799574874' src/client/AudioAssets.luau
           grep -q 'Sparse, monophonic phrases' src/client/DiveAudio.luau
       - uses: CompeyDev/setup-rokit@v0.2.1

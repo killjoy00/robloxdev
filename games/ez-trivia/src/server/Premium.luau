@@ -12,10 +12,19 @@ function P.refresh(p)
     local ok,value=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,Config.id) end)
     if p.Parent~=Players then return end
     if ok then owned[p]=value==true;p:SetAttribute("TriviaPremium",value==true) end
+    return ok and value==true
 end
 function P.init()
     Marketplace.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
-        if id==Config.id and purchased then task.spawn(P.refresh,p) end
+        if id~=Config.id or id<=0 or not purchased then return end
+        -- A successful platform prompt can precede ownership propagation.
+        -- Grant only after Roblox ownership verification succeeds.
+        task.spawn(function()
+            for attempt=1,5 do
+                if p.Parent~=Players or P.refresh(p) then return end
+                task.wait(attempt*2)
+            end
+        end)
     end)
     Players.PlayerRemoving:Connect(function(p) owned[p]=nil;last[p]=nil end)
 end
