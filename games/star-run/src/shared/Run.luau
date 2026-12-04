@@ -215,7 +215,7 @@ local function active(s,key)
 end
 local function cancelBeam(s)
     if s.beam>0 then
-        s.prevented+=s.rivalBeam and s.rivalBeamDamage or (s.bossBeamDamage>0 and Bosses.beamDamage(s) or 37*Campaign.Worlds[s.world].damage)
+        s.prevented+=s.rivalBeam and s.rivalBeamDamage or (s.bossBeamDamage>0 and Bosses.beamDamage(s) or 37*Continuation.stage(s).damage)
         s.bossBeamDamage=0; s.bossEmitters={}; s.rivalBeamLanes={}; s.rivalBeamSource=nil
         s.beam=0; s.rivalBeam=false; s.beamIn=7; s.beamEvent+=1; s.lastBeam="cancelled"; s.beamsCancelled+=1
         return true
@@ -231,7 +231,7 @@ local function finish(s,win,reason)
     if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
     s.phase="ended";s.win=win;s.reason=reason
     s.cores=payout(s,win)
-    if s.mode=="endless" then s.win=true;s.cores=math.min(10000,math.max(s.campaignPayout or 0,payout(s,true)+Continuation.endlessBonus(s.endlessCleared))) end
+    if s.mode=="endless" then s.win=true;s.cores=math.max(s.campaignPayout or 0,s.endlessBank or 0) end
     if s.mode=="archive" then s.archiveWon=win;s.win=true;s.cores=s.campaignPayout end
     if s.firstFlight then s.win=false; s.stageClears=0; s.cores=s.firstFlightRecovery and 15 or 0 end
     s.bullets={}; s.friendly={}; s.mines={}; s.engine.allies={}
@@ -298,8 +298,8 @@ local function hurt(s,d,kind,status,bossShot,source)
     end
     lifeCheck(s,"Ship destroyed")
     if s.phase=="ended" then
-        s.lastKillingSource=source; s.deathWorld=s.world
-        if source=="rival" and s.rivalSpawned and s.rivalOutcome~="retired" then s.rivalOutcome="defeated" end
+        if s.mode=="campaign" then s.lastKillingSource=source; s.deathWorld=s.world end
+        if s.mode=="campaign" and source=="rival" and s.rivalSpawned and s.rivalOutcome~="retired" then s.rivalOutcome="defeated" end
     end
 end
 local function targetable(s,e)
@@ -642,7 +642,7 @@ local function collect(s)
     if deadBoss then
         if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
         if s.mode=="endless" then
-            s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Escalation sector secured";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)))
+            s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Escalation sector secured";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)));s.endlessBank=s.cores
             s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.effects={};s.statuses={};s.guard=0;s.beam=0;s.engine.allies={}
             return
         end
@@ -652,7 +652,7 @@ local function collect(s)
         s.effects={}; s.statuses={}; s.guard=0; s.beam=0
         if s.world==#Campaign.Worlds then
             if s.expeditions then
-                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout
+                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout;s.engine.allies={}
             else finish(s,true,"Void Regent defeated - campaign complete") end
         else
             s.phase="intermission"; s.reason=Campaign.Worlds[s.world].bossName.." defeated"
@@ -813,7 +813,7 @@ local function bonusWarp(s)
     s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.statuses={};s.effects={};s.guard=0;s.engine.allies={}
     s.hull=math.min(s.maxHull,s.hull+s.maxHull*.30);s.shield=s.maxShield;s.regen=0
     s.firstCasts={};s.safeguardUsed=false;s.counterUsed=false;s.counterPending=false;s.counterUntil=-1;s.engineerService=false;s.engineerTurret=0
-    s.merchantAt=math.huge;s.rivalSpawned=true;Pacing.reset(s);Bosses.reset(s);s.phase="combat";refreshBuild(s)
+    s.merchantAt=math.huge;Pacing.reset(s);Bosses.reset(s);s.phase="combat";refreshBuild(s)
 end
 function Run.continueCampaign(s,choice)
     if s.phase=="campaignChoice" then
@@ -821,7 +821,7 @@ function Run.continueCampaign(s,choice)
         if choice=="archive" and s.signalCount>=2 then
             s.mode="archive";s.archiveWon=false;bonusWarp(s);s.archiveNext=0;s.archiveExposedUntil=0;s.archiveSurge=false;s.phase="archiveIntro"
             return true
-        elseif choice=="endless" then s.mode="endless";s.endlessDepth=1;s.world=1;bonusWarp(s);return true end
+        elseif choice=="endless" then s.mode="endless";s.endlessDepth=1;s.endlessBank=s.campaignPayout;s.world=1;bonusWarp(s);return true end
     elseif s.phase=="endlessChoice" then
         if choice=="finish" then finish(s,true,"Endless victory banked / "..s.endlessCleared.." bonus sectors");return true end
         if choice=="endless" then s.endlessDepth+=1;s.world=(s.endlessDepth-1)%4+1;bonusWarp(s);return true end
@@ -1373,7 +1373,7 @@ function Run.step(s,dt)
             s.merchantSeen[s.world]=true; s.merchantAt=math.huge; s.merchantOffers=Choices.merchantOffers(s,Arsenal,Catalog,Campaign); s.merchantStep="signal"; s.phase="merchant"; return
         end
     end
-    if s.rival and not s.rivalSpawned and not s.boss and s.world==math.min(3,s.rival.world) and s.worldT>=(s.world==1 and 30 or 25) and #s.enemies<=11 then
+    if s.mode=="campaign" and s.rival and not s.rivalSpawned and not s.boss and s.world==math.min(3,s.rival.world) and s.worldT>=(s.world==1 and 30 or 25) and #s.enemies<=11 then
         local kind=s.parityProgression and Rival.combatKind(s.rival) or "gunship"
         local e=spawn(s,kind,0,-19,true)
         if e then

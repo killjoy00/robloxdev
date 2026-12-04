@@ -1,0 +1,67 @@
+-- Versioned graph codec: DataStore-safe, preserving pack identity, sparse maps,
+-- exact RNG, drafts and timers, and the infinity sentinel used by disabled events.
+local C={}
+C.Version=1
+local phases={combat=true,paused=true,draft=true,evolution=true,intermission=true,merchant=true,rivalIntro=true,rivalVictory=true,fusionChoice=true,fusionSwap=true,guide=true,ejection=true,ended=true,signal=true,campaignChoice=true,endlessChoice=true,archiveIntro=true}
+local function integer(n,min,max) return type(n)=="number" and n==n and n%1==0 and n>=min and n<=max end
+local function finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
+local function scalar(v)
+    local t=type(v)
+    return t=="boolean" or (t=="string" and #v<=4096) or finite(v)
+end
+function C.encode(root)
+    local nodes,seen={},{}
+    local entries=0
+    local function visit(v)
+        if scalar(v) then return v end
+        if v==math.huge then return {inf=1} elseif v==-math.huge then return {inf=-1} end
+        assert(type(v)=="table","unsupported checkpoint value")
+        if seen[v] then return {ref=seen[v]} end
+        local id=#nodes+1;assert(id<=8192,"checkpoint node budget")
+        local node={};nodes[id]=node;seen[v]=id
+        for k,x in pairs(v) do
+            assert(scalar(k),"unsupported checkpoint key")
+            entries+=1;assert(entries<=30000,"checkpoint entry budget")
+            table.insert(node,{k,visit(x)})
+        end
+        return {ref=id}
+    end
+    local r=visit(root)
+    return {version=C.Version,nodes=nodes,root=r.ref}
+end
+function C.decode(data)
+    assert(type(data)=="table" and data.version==C.Version and type(data.nodes)=="table","unsupported checkpoint version")
+    local n=#data.nodes;assert(integer(n,1,8192) and integer(data.root,1,n),"invalid checkpoint graph")
+    local tables={};for i=1,n do tables[i]={} end
+    local count=0
+    local function value(v)
+        if scalar(v) then return v end
+        assert(type(v)=="table","invalid checkpoint value")
+        if v.inf==1 or v.inf==-1 then return v.inf*math.huge end
+        assert(integer(v.ref,1,n),"invalid checkpoint reference");return tables[v.ref]
+    end
+    for i,node in ipairs(data.nodes) do
+        assert(type(node)=="table","invalid checkpoint node")
+        for _,entry in ipairs(node) do
+            count+=1;assert(count<=30000,"checkpoint entry budget")
+            assert(type(entry)=="table" and #entry==2 and scalar(entry[1]),"invalid checkpoint entry")
+            assert(tables[i][entry[1]]==nil,"duplicate checkpoint key")
+            tables[i][entry[1]]=value(entry[2])
+        end
+    end
+    local s=tables[data.root]
+    assert(phases[s.phase] and integer(s.world,1,4) and integer(s.stageClears,0,4) and integer(s.rng,1,2147483646) and integer(s.seed,1,2147483646) and finite(s.t) and s.t>=0 and finite(s.worldT) and s.worldT>=0,"invalid flight checkpoint")
+    assert(s.mode=="campaign" or s.mode=="endless" or s.mode=="archive","invalid checkpoint mode")
+    assert(type(s.shipId)=="string" and type(s.pilotId)=="string" and finite(s.hull) and finite(s.maxHull) and s.maxHull>0 and finite(s.shield) and finite(s.maxShield) and s.maxShield>0,"invalid flight loadout")
+    for _,k in ipairs({"meta","director","engine","results","weaponRanks","abilityRanks","cooldowns","slots","enemies","bullets","friendly","mines","offers","routeHistory","routeOffers","prototypes","statuses","effects"}) do assert(type(s[k])=="table","missing checkpoint field "..k) end
+    return s
+end
+function C.pack(id,sequence,run,tick)
+    assert(type(id)=="string" and #id>0 and #id<100 and integer(sequence,1,10000000),"invalid checkpoint identity")
+    return {id=id,sequence=sequence,tick=math.clamp(tick or 0,0,.999999),data=C.encode(run)}
+end
+function C.restore(record)
+    assert(type(record)=="table" and type(record.id)=="string" and #record.id>0 and #record.id<100 and integer(record.sequence,1,10000000),"invalid checkpoint envelope")
+    return C.decode(record.data),record.id,record.sequence,math.clamp(tonumber(record.tick) or 0,0,.999999)
+end
+return C
