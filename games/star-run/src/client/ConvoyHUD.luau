@@ -29,7 +29,7 @@ function H.new(root,action,C)
     for i,key in ipairs({"weapons","shield","support"}) do
         self.perks[i]=button(controls,key,UDim2.fromScale((i-1)/3+.006,.06),UDim2.fromScale(.32,.88),C.green,function() action("coopUpgrade",key) end)
     end
-    self.notice=label(root,"ConvoyNotice",UDim2.fromScale(.08,.302),UDim2.fromScale(.84,.038),C.amber,13);self.notice.ZIndex=5;self.notice.Visible=false
+    self.notice=label(root,"ConvoyNotice",UDim2.fromScale(.08,.379),UDim2.fromScale(.84,.036),C.amber,13);self.notice.ZIndex=5;self.notice.Visible=false
     return self
 end
 function H.draw(self,r,blocked)
@@ -53,7 +53,7 @@ function H.draw(self,r,blocked)
             row.rescue.Text="RESCUE PILOT"
         end
     end
-    self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE — NO ATTACKS" or (r.coopMessage or "")
+    self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE — NO ATTACKS" or ("RESCUES "..me.rescues.."  •  "..(r.coopMessage or ""))
     self.notice.Visible=true
     if not me.downed and not me.captain and me.points>0 then
         self.controls.Visible=true

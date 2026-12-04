@@ -61,7 +61,7 @@ local function send(player,s,sharedSnapshot)
         snapshot.shipId=captain and captain.shipId or s.run.shipId
         snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize;snapshot.coopMember=member.id
         snapshot.coopDepartureRemaining=s.run.departureRemaining;snapshot.coopDowned=member.downed;snapshot.hull=member.hull;snapshot.maxHull=member.maxHull;snapshot.shield=member.shield;snapshot.maxShield=member.maxShield
-        if not member.captain then snapshot.hitId=member.hitId;snapshot.lastHit=member.lastHit;snapshot.shieldBreakId=member.shieldBreakId or 0;snapshot.guard=member.guard;snapshot.statuses={} end
+        if not member.captain then snapshot.hitId=member.hitId;snapshot.lastHit=member.lastHit;snapshot.shieldBreakId=member.shieldBreakId or 0;snapshot.guard=member.guard;snapshot.statuses=table.clone(member.statuses) end
         snapshot.cores=s.run.phase=="ended" and Convoy.reward(s.run) or 0
         if not member.captain and s.run.phase=="combat" then
             snapshot.slots=not member.downed and {member.ability} or {};snapshot.abilityRanks=not member.downed and {[member.ability]=1} or {};snapshot.cooldowns=not member.downed and {[member.ability]=member.cooldown} or {}

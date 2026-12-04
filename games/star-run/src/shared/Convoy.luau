@@ -55,14 +55,14 @@ function C.command(s)
 end
 function C.sync(s)
     local m=C.command(s)
-    if m then m.hull=s.hull;m.shield=s.shield;m.maxHull=s.maxHull;m.maxShield=s.maxShield;m.regen=s.regen end
+    if m then m.hull=s.hull;m.shield=s.shield;m.maxHull=s.maxHull;m.maxShield=s.maxShield;m.regen=s.regen;m.guard=s.guard;m.statuses=table.clone(s.statuses) end
 end
 function C.init(s,Campaign,Meta)
     for _,m in ipairs(s.convoy) do
         local ship=Campaign.Ships[m.shipId]
         m.maxHull=ship.hull+12*s.meta.hull
         m.maxShield=ship.shield+10*s.meta.shield+(m.pilotId=="engineer" and 20 or 0)
-        m.hull=m.maxHull;m.shield=m.maxShield;m.regen=0;m.guard=0;m.downed=false;m.rescues=1
+        m.hull=m.maxHull;m.shield=m.maxShield;m.regen=0;m.guard=0;m.statuses={};m.downed=false;m.rescues=1
         m.points=0;m.earned=0;m.perks={weapons=0,shield=0,support=0};m.hitId=0;m.lastHit="";m.rescued=0
         m.originalRole=m.role;m.originalAbility=m.ability or "aegis";m.originalCooldown=m.maxCooldown>0 and m.maxCooldown or 13
         m.homeX=m.x;m.homeZ=m.z
@@ -79,7 +79,7 @@ function C.promote(s)
         if m.active and not m.downed then
             m.captain=true;m.role="Captain";m.ability=nil;m.x=0;m.z=12
             s.hull=m.hull;s.maxHull=m.maxHull;s.shield=m.shield;s.maxShield=m.maxShield;s.regen=m.regen
-            s.guard=0;s.effects={};s.statuses={};s.paint=m.paint;s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." has command."
+            s.guard=m.guard;s.effects={};s.statuses=table.clone(m.statuses);s.paint=m.paint;s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." has command."
             return true
         end
     end
@@ -102,7 +102,7 @@ function C.leaveFlight(s,id)
     if captain then return true,C.promote(s) end
     return true,C.command(s)~=nil
 end
-function C.hit(s,m,d,kind)
+function C.hit(s,m,d,kind,status)
     if not m or not m.active or m.downed or m.captain then return 0,0 end
     m.hitId+=1
     if m.guard>0 then m.lastHit="blocked";return 0,0 end
@@ -115,6 +115,7 @@ function C.hit(s,m,d,kind)
     if oldShield>0 and m.shield<=0 then m.shieldBreakId=(m.shieldBreakId or 0)+1 end
     local lost=math.min(m.hull,d-absorbed);m.hull-=lost
     m.lastHit=lost>0 and "hull" or "shield"
+    if s.world>1 and status then m.statuses[status]=math.max(m.statuses[status] or 0,status=="corrosion" and 5 or 4) end
     if m.hull<=0 then
         m.hull=0;m.shield=0;m.downed=true;m.lastHit="disabled"
         s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled. Rescue available."
@@ -125,7 +126,7 @@ function C.rescue(s,id,target)
     if s.phase~="combat" or type(target)~="number" then return false end
     local m=C.member(s.convoy,id);local ally=C.member(s.convoy,target)
     if not m or m.downed or m.rescues<=0 or not ally or not ally.downed or m==ally then return false end
-    m.rescues-=1;m.rescued+=1;ally.downed=false;ally.hull=ally.maxHull*.35;ally.shield=ally.maxShield*.15;ally.guard=2;ally.regen=3
+    m.rescues-=1;m.rescued+=1;ally.downed=false;ally.hull=ally.maxHull*.35;ally.shield=ally.maxShield*.15;ally.guard=2;ally.regen=3;ally.statuses={}
     s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=ally.name.." rescued by "..m.name.."."
     return true
 end
@@ -138,27 +139,36 @@ function C.upgrade(s,id,perk)
     return true
 end
 function C.tick(s,dt)
+    local corrosion=0
     for _,m in ipairs(s.convoy) do
         if m.active and not m.downed and not m.captain then
             local earned=math.min(8,math.floor(s.level/3))
             if earned>m.earned then m.points+=earned-m.earned;m.earned=earned end
-            m.cooldown=math.max(0,m.cooldown-dt);m.guard=math.max(0,m.guard-dt);m.regen=math.max(0,m.regen-dt)
-            if m.regen<=0 then m.shield=math.min(m.maxShield,m.shield+dt*(3+.6*m.perks.shield)) end
-            if m.shipId=="haven" then m.hull=math.min(m.maxHull,m.hull+dt*.25) end
+            m.cooldown=math.max(0,m.cooldown-dt*((m.statuses.disrupt or 0)>0 and .45 or 1));m.guard=math.max(0,m.guard-dt);m.regen=math.max(0,m.regen-dt)
+            for key,v in pairs(m.statuses) do m.statuses[key]=math.max(0,v-dt) end
+            if (m.statuses.corrosion or 0)>0 and m.guard<=0 then
+                local lost=math.min(m.hull,dt*2.8);m.hull-=lost;corrosion+=lost
+                if m.hull<=0 then m.hull=0;m.shield=0;m.downed=true;m.hitId+=1;m.lastHit="disabled";s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled by corrosion. Rescue available." end
+            end
+            if not m.downed then
+                if m.regen<=0 and (m.statuses.ion or 0)<=0 then m.shield=math.min(m.maxShield,m.shield+dt*(3+.6*m.perks.shield)) end
+                if m.shipId=="haven" then m.hull=math.min(m.maxHull,m.hull+dt*.25) end
+            end
         end
     end
+    return corrosion
 end
 function C.warp(s)
     for _,m in ipairs(s.convoy) do
         if m.active and not m.downed and not m.captain then
-            m.hull=math.min(m.maxHull,m.hull+m.maxHull*.30);m.shield=m.maxShield;m.regen=0
+            m.hull=math.min(m.maxHull,m.hull+m.maxHull*.30);m.shield=m.maxShield;m.regen=0;m.statuses={}
         end
     end
 end
 function C.snapshot(s)
     C.sync(s)
     local list={}
-    for _,m in ipairs(s.convoy or {}) do local row=table.clone(m);row.perks=table.clone(m.perks);table.insert(list,row) end
+    for _,m in ipairs(s.convoy or {}) do local row=table.clone(m);row.perks=table.clone(m.perks);row.statuses=table.clone(m.statuses);table.insert(list,row) end
     return list
 end
 function C.reward(s)
