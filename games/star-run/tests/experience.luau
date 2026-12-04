@@ -83,4 +83,5 @@ local r={phase="combat",world=2,beam=0,boss=false,rival={},enemies={{rival=true}
 local a,b=A.mix(r);assert(b>a and a>0)
 local normal=A.engineGain({phase="combat"});assert(normal<.03 and A.engineGain({phase="combat",beam=1})<normal)
 print("Player experience: "..total.." first-flight paths, real opener, one-time recovery and migration, unlock deltas, encounter mix and quiet engine passed")
+require("./expeditions")
 return true

@@ -27,3 +27,7 @@ Native reference: [1.5 TestFlight source](https://github.com/killjoy00/StarRun/t
 ## Player experience milestone (#25)
 
 Owner approved six further packages. This first pass implements richer hulls, moving boss weapons, layered impact effects and distant fleet volleys; clearer charge/XP indicators, structured cards, ability countdowns, selectable next goals, recovery and unlock notices; scripted First Flight; and priority audio ducking plus rival/boss soundtrack/phase cues. Device visuals, usability and listening still need verification. Exclusions unchanged.
+
+## Expedition and player-experience II
+
+Owner approved destinations, graphics, combat feel, interface, pause/build inspection/speed, and progression. Eight seeded native destination cards; route effects are run-local and expire on the next warp, with no save-schema change. Workshop after W2 or earlier through eligible discovery/opportunity destinations; one mutation remains the cap. Server-side pause stops simulation time and accepts only 0.5/1/2/3x rates (tutorial unchanged). Build inspection shows actual ranks, engine recipes and damage. Route landmarks, warp banners, bounded background fleets, hull details, selected-tab styling, and save-confirmed upgrade feedback. Actual Roblox rendering, listening and device usability need separate human verification. No excluded features, modes, or broad balance pass.

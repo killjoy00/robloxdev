@@ -3,6 +3,7 @@
 local P={}
 local Formations=if script then require(script.Parent.Formations) else require("./Formations")
 local Campaign=if script then require(script.Parent.Campaign) else require("./Campaign")
+local Expeditions=if script then require(script.Parent.Expeditions) else require("./Expeditions")
 P.Formations=Formations
 P.PhysicalCap=32
 P.PackSizes={scout=4,drone=4,rusher=3,interceptor=3}
@@ -85,7 +86,8 @@ function P.wave(s,spawn,kind,x,pace)
     d.slot+=1
     -- Group three normal spawn opportunities into one readable formation.
     local crowd=P.count(s)
-    if d.slot%5~=0 or crowd>10 or #s.enemies>P.PhysicalCap-12 then return false end
+    local elite=Expeditions.Specs[s.destination] and Expeditions.Specs[s.destination].elite
+    if d.slot%(elite and 3 or 5)~=0 or crowd>10 or #s.enemies>P.PhysicalCap-12 then return false end
     local spec=Formations.pick(s.world,s.seed,d.formation,s.worldT,Campaign.Worlds[s.world].bossAt)
     local shape=Formations.Shapes[spec.shape]
     d.formation+=1; d.serial+=1; d.last=string.upper(spec.name)

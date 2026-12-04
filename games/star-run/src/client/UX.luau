@@ -38,7 +38,7 @@ function UX.combat(u,r)
 end
 function UX.queueUnlocks(u,unlocks)
     for _,entry in ipairs(unlocks) do
-        if #u.queue<8 then table.insert(u.queue,entry.kind.." UNLOCKED  •  "..entry.name) end
+        if #u.queue<8 then table.insert(u.queue,(entry.kind=="HANGAR" and "UPGRADE INSTALLED" or entry.kind.." UNLOCKED").."  •  "..entry.name) end
     end
 end
 function UX.tick(u,dt)
@@ -48,6 +48,31 @@ function UX.tick(u,dt)
             u.toastText.Text=table.remove(u.queue,1);u.toast.Visible=true;u.untilTime=u.clock+3.2
         else u.toast.Visible=false end
     end
+end
+function UX.tabs(buttons,tab,C)
+    local keys={"fleet","pilots","upgrades","rivals","artifacts"}
+    for i,b in ipairs(buttons) do
+        local selected=keys[i]==tab
+        b.BackgroundColor3=selected and C.panel:Lerp(C.cyan,.15) or C.panel
+        b:FindFirstChildOfClass("UIStroke").Color=selected and C.cyan or C.line
+    end
+end
+function UX.warpBanner(root,C,box,text,outline)
+    local panel=box(root,UDim2.fromScale(.10,.39),UDim2.fromScale(.80,.15),C.bg)
+    panel.ZIndex=9;outline(panel,C.cyan);panel.Visible=false
+    local label=text(panel,UDim2.fromScale(.05,.09),UDim2.fromScale(.90,.82),"",24,C.cyan)
+    label.ZIndex=10;label.TextXAlignment=Enum.TextXAlignment.Center;label.Font=Enum.Font.GothamBold
+    return {panel=panel,label=label,left=0}
+end
+function UX.beginWarp(u,name)
+    u.warp.left=1.7;u.warp.panel.Visible=true;u.warp.label.Text="HYPERSPACE EXIT / "..string.upper(name)
+end
+function UX.tickWarp(u,dt)
+    if not u.warp or u.warp.left<=0 then return end
+    u.warp.left=math.max(0,u.warp.left-dt)
+    u.warp.panel.BackgroundTransparency=1-math.min(1,u.warp.left*3)
+    u.warp.label.TextTransparency=1-math.min(1,u.warp.left*3)
+    u.warp.panel.Visible=u.warp.left>0
 end
 function UX.card(b,label)
     local pad=b:FindFirstChildOfClass("UIPadding")
