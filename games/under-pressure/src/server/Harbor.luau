@@ -18,7 +18,7 @@ function H.ticket()
  end
  return nil
 end
-function H.new(notify,activate,canBoard,changed,partyCode)
+function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},closed=false,lastTick=0}
  local function msg(p,t)if p and p.Parent==Players then notify(p,t)end end
  local function position(p)
@@ -66,7 +66,7 @@ function H.new(notify,activate,canBoard,changed,partyCode)
   if not ok or type(access)~="string" or type(privateId)~="string" then return abort("Submarine unavailable. Board again.")end
   local memberIds,ready={},{};for _,p in ipairs(crew)do if p.Parent==Players and canBoard(p) and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(ready,p);table.insert(memberIds,tostring(p.UserId))else fail(p,"You left the boarding area. Board again when ready.")end end
   if #ready<Queue.specs[key].min then return abort("Crew changed before departure.")end
-  local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode()}
+  local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode(),ship=shipFor(memberIds[1]),originJob=game.PrivateServerId=="" and game.JobId or nil,bay=key}
   local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
   if not saved or result==false then return abort("Departure service unavailable. Your profile is safe.")end
   for first=1,#ready,50 do

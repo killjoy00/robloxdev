@@ -1,6 +1,8 @@
 -- Durable lifetime totals, recent history and bounded replay receipts.
 -- No Roblox dependencies: tested against migration, pruning and duplicate delivery.
 local L={}
+local Progress
+if script then Progress=require(script.Parent:WaitForChild("Progression"))else Progress=require("./Progression")end
 L.historyLimit=100
 L.receiptLimit=1024
 local function blankStats()
@@ -47,11 +49,11 @@ function L.normalize(value)
  end
  if type(p.receipts)~="table" then p.receipts={} end
  for k,v in pairs(blankStats())do if type(p.lifetime[k])~="number" then p.lifetime[k]=v end end
- trim(p);return p
+ p.progress=Progress.normalize(p.progress,p.records);trim(p);return p
 end
 function L.copy(value)
  local p=L.normalize(value)
- return {schema=2,lifetime=table.clone(p.lifetime),records=table.clone(p.records),receipts=table.clone(p.receipts),receiptFloor=p.receiptFloor,identity=p.identity and table.clone(p.identity),identityAt=p.identityAt,unlocked=table.clone(p.unlocked)}
+ return {schema=2,progress=Progress.copy(p.progress),lifetime=table.clone(p.lifetime),records=table.clone(p.records),receipts=table.clone(p.receipts),receiptFloor=p.receiptFloor,identity=p.identity and table.clone(p.identity),identityAt=p.identityAt,unlocked=table.clone(p.unlocked)}
 end
 function L.apply(value,record,look,at)
  local p=L.normalize(value)
@@ -62,7 +64,7 @@ function L.apply(value,record,look,at)
   -- Receipts older than the retained window cannot be replayed. A delayed old
   -- submission below the watermark is rejected rather than double-counted.
   if not seen and (not p.receiptFloor or newer(record,p.receiptFloor)) then
-   count(p.lifetime,record);table.insert(p.records,record);table.insert(p.receipts,{id=record.id,at=record.at or 0});trim(p)
+   count(p.lifetime,record);Progress.add(p.progress,record);table.insert(p.records,record);table.insert(p.receipts,{id=record.id,at=record.at or 0});trim(p)
   end
  end
  return p

@@ -16,6 +16,9 @@ local s=Rules.new(math.min(100,Players.MaxPlayers))
 local Profiles=require(script.Parent:WaitForChild("Profiles"))
 local Career=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Career"))
 local Cosmetics=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticCatalog"))
+local ShipCatalog=require(ReplicatedStorage.Shared:WaitForChild("ShipCatalog"))
+local Progress=require(ReplicatedStorage.Shared:WaitForChild("Progression"))
+local Boards=require(script.Parent:WaitForChild("Leaderboards"))
 local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
 local travel
 local HttpService=game:GetService("HttpService")
@@ -24,10 +27,10 @@ local profiles={};local sessions={};local identityChanged={};local recorded={};l
 local function privateSnapshot(id)
  local data=profiles[id];local stats=data and Profiles.summary(data) or nil;local career=data and Career.summary(data.records) or nil
  if career and stats then career.online=stats.online;career.practice=stats.practice end
- return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {})}
+ return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic"}
 end
 local function publicSnapshot()
- local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;return snap
+ local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;snap.ship=expedition and expedition.ship or nil;return snap
 end
 local function pushPrivate(id)
  privateVersions[id]=(privateVersions[id] or 0)+1
@@ -45,7 +48,7 @@ local function flush(id)
   local retry=1
   while #session.queue>0 do
    local item=session.queue[1];local saved,ok=Profiles.save(id,item.record,item.look,item.at)
-   if ok then session.base=saved;session.loadedOK=true;table.remove(session.queue,1);retry=1;refreshProfile(id)
+   if ok then session.base=saved;session.loadedOK=true;table.remove(session.queue,1);retry=1;refreshProfile(id);if item.record then Boards.enqueue(id,Profiles.progress(saved,DateTime.now().UnixTimestampMillis))end
    else session.loadedOK=false;refreshProfile(id);task.wait(retry);retry=math.min(30,retry*2) end
   end
   session.running=false
@@ -62,7 +65,7 @@ local function enqueue(id,record,look,at)
 end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
-local lastRequest={};local lastStateRequest={}
+local lastRequest={};local lastStateRequest={};local lastBoard={};local lastReturn={}
 local function now() return Workspace:GetServerTimeNow() end
 local reactionDirty=false;local reactionAt=0
 local function publish()
@@ -79,7 +82,7 @@ local function readyForTravel(p)
 end
 local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
 if harborMode then
- harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end)
+ harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
 end
 local function spawnHarbor(p)
  if not harborMode then return end
@@ -115,6 +118,7 @@ local function add(p)
   task.spawn(function()
    local data,ok=Profiles.load(id);session.base=data;session.loadedOK=ok;session.loading=false;refreshProfile(id)
    if not identityChanged[id] and restoreLook(id) then publish() end
+   if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis))end
    flush(id)
   end)
  else pushPrivate(id) end
@@ -122,7 +126,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil;lastStateRequest[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;if harbor then harbor:remove(p)end
+ lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;if harbor then harbor:remove(p)end
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -142,7 +146,13 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if harbor and harbor:busy(p) then return false end
- if action=="leaveBay" and harbor then return harbor:leave(p)
+ if action=="leaderboard" and harbor then
+  if lastBoard[id] and t-lastBoard[id]<2 then return {available=false,rows={},loading=true}end;lastBoard[id]=t;local day,week=Progress.keys(DateTime.now().UnixTimestampMillis);return Boards.read(a,b,a=="day" and day or week)
+ elseif action=="refreshProgress" and harbor then pushPrivate(id);return true
+ elseif action=="ship" and harbor and type(a)=="string" then
+  local session=sessions[id];local data=profiles[id];if not session or session.loading or not data or travel.busy[p.UserId] or not ShipCatalog.allowed(a,Profiles.summary(data),data.progress) then return false end
+  local q=s.players[id];if not q then return false end;local look={animal=q.animal,suit=q.suit,accessory=q.accessory,pod=q.pod,victory=q.victory or "confetti",ship=a};if data.identity then for k,v in pairs(data.identity)do if k~="ship" then look[k]=v end end end;enqueue(id,nil,look,DateTime.now().UnixTimestampMillis);return true
+ elseif action=="leaveBay" and harbor then return harbor:leave(p)
  elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor then harbor:leave(p)end;return travel:request(p,action,a)
  elseif action=="returnHarbor" and not harborMode and (s.phase=="lobby" or s.phase=="finished") then
   if not readyForTravel(p) or returning[p.UserId] then return false end
@@ -155,7 +165,7 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then reactionDirty=true;return true end
  elseif action=="identity" then if returning[p.UserId] or travel.busy[p.UserId] then return false end;local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
-  identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory};local stamp=DateTime.now().UnixTimestampMillis
+  identityChanged[id]=true;local data=profiles[id];local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory,ship=data and data.identity and data.identity.ship or "classic"};local stamp=DateTime.now().UnixTimestampMillis
   enqueue(id,nil,look,stamp);publish()
   return true end end
  return false
@@ -187,7 +197,7 @@ while true do
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
    for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
-    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,eligibleOnline=not hasBots and #q.dives==6 and (function()local n=0;for _,other in pairs(s.players)do if not other.bot and other.connected and #other.dives==6 then n+=1 end end;return n>=3 end)(),opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
     enqueue(id,record,nil,0)
    end end
   end

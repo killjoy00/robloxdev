@@ -5,14 +5,14 @@ R.hazards = {0, .05, .10, .25, .40, .60, .60}
 function R.pointsAt(turn)return turn*(turn+1)/2 end
 function R.hazardAt(turn,fragility)return R.hazards[math.min(turn,#R.hazards)]*(fragility or 1) end
 R.escapeBonuses={closeCall=2,soloLaunch=1}
-R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl"}
-R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight"}
-R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones","pearl","lantern"}
-R.pods={"classic","bubble","rocket","teacup","shell","jelly"}
+R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl","coral_otter"}
+R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight","aurora"}
+R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones","pearl","lantern","star"}
+R.pods={"classic","bubble","rocket","teacup","shell","jelly","lantern"}
 R.emotes={"wave","dance","salute","facepalm","heart","cry","flex","yawn"}
-R.victories={"confetti","bubble","salute","glow","spotlight","carnival"}
-R.victoryNames={confetti="Confetti Splash",bubble="Bubble Burst",salute="Captain's Salute",glow="Abyssal Glow",spotlight="Last Aboard",carnival="Coral Carnival"}
-R.victoryRequirements={confetti="Available from the start",bubble="Complete one expedition",salute="Finish first or tied first",glow="Escape at 600m or deeper",spotlight="Escape as the final diver",carnival="Complete ten expeditions"}
+R.victories={"confetti","bubble","salute","glow","spotlight","carnival","aurora"}
+R.victoryNames={confetti="Confetti Splash",bubble="Bubble Burst",salute="Captain's Salute",glow="Abyssal Glow",spotlight="Last Aboard",carnival="Coral Carnival",aurora="Aurora Parade"}
+R.victoryRequirements={confetti="Available from the start",bubble="Complete one expedition",salute="Finish first or tied first",glow="Escape at 600m or deeper",spotlight="Escape as the final diver",carnival="Complete ten expeditions",aurora="Complete all three weekly challenges"}
 function R.earnedVictories(stats)
  local u={confetti=true};if (stats.matches or 0)>=1 then u.bubble=true end;if (stats.wins or 0)>=1 then u.salute=true end;if (stats.deepest or 0)>=600 then u.glow=true end;if (stats.solos or 0)>=1 then u.spotlight=true end;if (stats.matches or 0)>=10 then u.carnival=true end;return u
 end

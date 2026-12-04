@@ -148,3 +148,13 @@ assert(not HL.inBay("kelp",0,-25) and not HL.inBay("kelp",-40,18) and not HL.inB
 assert(HL.onDock(0,29) and HL.onDock(-40,-28) and not HL.onDock(-20,-29) and not HL.onDock(0,-45))
 local shellIds={};for _,shell in ipairs(HL.shells)do assert(not shellIds[shell.id] and HL.onDock(shell.x,shell.z));shellIds[shell.id]=true end;assert(#HL.shells==5)
 print("Harbor layout: visible boarding boundaries, safe dock and five distinct reachable shell locations passed")
+
+local Progress=require("../src/shared/Progression")
+local ShipCatalog=require("../src/shared/ShipCatalog")
+local t=86400000*21000;local progress=Progress.normalize(nil);local dives={};for i=1,6 do dives[i]={round=i,outcome="escaped",depth=400,closeCallBonus=2,solo=true}end
+for i=1,7 do Progress.add(progress,{id=tostring(i),at=t+i,rank=1,total=42,practice=i>3,dives=dives})end
+local view=Progress.view(progress,{matches=7,dives=42},t);assert(view.weeklyDone==3 and view.weeklyReward and view.weekScore==42 and view.weekDepth==400 and view.discoveries["6"] and view.level.level>1)
+assert(ShipCatalog.allowed("aurora",{},progress) and not ShipCatalog.allowed("gold",{wins=4},progress) and not ShipCatalog.allowed("bad",{},progress))
+local practice=Progress.normalize(nil);Progress.add(practice,{at=t,practice=true,rank=1,total=999,dives=dives});assert(Progress.view(practice,{},t).dayScore==0)
+local later=Progress.view(progress,{},t+86400000*8);assert(later.weeklyDone==0 and later.weeklyReward and later.discoveries["1"])
+print("Progression: UTC windows, online-only boards, permanent journal and weekly unlock passed")

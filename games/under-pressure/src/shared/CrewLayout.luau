@@ -1,7 +1,7 @@
 -- Seat identity and layout are derived only from public match state.
 local L={}
-L.species={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl"}
-L.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight"}
+L.species={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl","coral_otter"}
+L.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight","aurora"}
 function L.kind(id,animal,suit)
  -- FNV-1a with exact 32-bit arithmetic, matching the standalone renderer.
  local h=2166136261
