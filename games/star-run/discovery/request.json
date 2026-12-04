@@ -23,22 +23,22 @@
     "Image_icon": {
       "id": "119420837449273",
       "type": "Image",
-      "state": "Reviewing"
+      "state": "Approved"
     },
     "Image_convoy": {
       "id": "88325035051373",
       "type": "Image",
-      "state": "Reviewing"
+      "state": "Approved"
     },
     "Image_boss": {
       "id": "118110037561147",
       "type": "Image",
-      "state": "Reviewing"
+      "state": "Approved"
     },
     "Image_starport": {
       "id": "86283862286134",
       "type": "Image",
-      "state": "Reviewing"
+      "state": "Approved"
     },
     "Audio_starport": {
       "id": "123528156324412",
@@ -65,5 +65,6 @@
       "type": "Audio",
       "state": "Reviewing"
     }
-  }
+  },
+  "activation_attempt": 2
 }

@@ -70,7 +70,8 @@ elif [[ "$mode" == verify || "$mode" == activate ]]; then
    new=$(jq -c '[{asset:("assets/"+.assets.Image_convoy.id),altText:"Illustration of four cooperative Star/Run ships"},{asset:("assets/"+.assets.Image_boss.id),altText:"Illustration of a Star/Run boss battle"},{asset:("assets/"+.assets.Image_starport.id),altText:"Illustration of the Starport One flight deck"}]' "$m")
    previews=$(jq -cn --argjson new "$new" --slurpfile old "$o/before.json" '$new + [($old[0].previews // [])[] | select(.asset as $a | all($new[];.asset!=$a))][0:7]')
    request=$(jq -cn --arg id "$p" --arg icon "assets/$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$m")" '{assetId:$id,icon:$icon,previews:$previews,description:$desc}')
-   code=$(api -X PATCH "$base/assets/v1/assets/$p?updateMask=icon,previews,description" --form "request=$request;type=application/json" -o "$o/update.json" -w '%{http_code}');check "$code" "$o/update.json"
+   printf "%s" "$request" > "$o/update-request.json"
+   code=$(api -X PATCH "$base/assets/v1/assets/$p?updateMask=icon,previews,description" --form "request=<$o/update-request.json;type=application/json" -o "$o/update.json" -w '%{http_code}');check "$code" "$o/update.json"
    if jq -e '.path|strings|test("^operations/")' "$o/update.json" >/dev/null 2>&1;then poll "$o/update.json";fi
    code=$(api "$base/assets/v1/assets/$p?readMask=icon,previews,description" -o "$o/after.json" -w '%{http_code}');check "$code" "$o/after.json"
    jq -e --arg icon "assets/$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$m")" '.icon==$icon and .previews==$previews and .description==$desc' "$o/after.json" >/dev/null
