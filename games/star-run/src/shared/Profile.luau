@@ -69,6 +69,9 @@ function Profile.apply(old,operation,id,value)
         local pay=type(value)=="table" and Career.daily(p,value,id)
         if type(pay)~="number" then return nil end
         p.cores=math.min(10000000,p.cores+pay)
+    elseif operation=="coopReward" then
+        if type(value)~="table" or not bounded(value.cores,80) or not value.record or value.record.mode~="coop" or not Career.record(p,value,id,value.cores) then return nil end
+        p.cores=math.min(10000000,p.cores+value.cores)
     elseif operation=="hopRecord" then
         if not bounded(value,60000) or value<1000 then return nil end
         if p.bestHop==0 or value<p.bestHop then p.bestHop=value end

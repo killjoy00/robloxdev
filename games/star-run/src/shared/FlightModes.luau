@@ -63,13 +63,14 @@ end
 function F.score(s)
     return math.floor(math.clamp((s.stageClears or 0)*10000+(s.kills or 0)*3+(s.level or 1)*50+(s.win and 5000 or 0)+math.max(0,math.floor((s.hull or 0)+.5)),0,1000000000))
 end
-function F.stage(base,difficulty)
+function F.stage(base,difficulty,coopSize)
     local d=F.Difficulties[difficulty] or F.Difficulties.normal
-    if d==F.Difficulties.normal then return base end
+    local wing=math.max(0,(coopSize or 1)-1)
+    if d==F.Difficulties.normal and wing==0 then return base end
     local v=table.clone(base)
-    v.bossHp=base.bossHp*d.boss;v.damage=base.damage*d.damage
-    if base.moduleHp then v.moduleHp=base.moduleHp*d.modules end
-    v.enemyHealth=(base.enemyHealth or 1)*d.health
+    v.bossHp=base.bossHp*d.boss*(1+.34*wing);v.damage=base.damage*d.damage*(1+.08*wing)
+    if base.moduleHp then v.moduleHp=base.moduleHp*d.modules*(1+.24*wing) end
+    v.enemyHealth=(base.enemyHealth or 1)*d.health*(1+.22*wing)
     v.enemyDamage=base.enemyDamage or 1;v.enemyFire=(base.enemyFire or 1)*d.fire
     -- Same ordinary spawn and XP budgets. No extra enemies from difficulty.
     return v

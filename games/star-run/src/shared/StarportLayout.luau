@@ -95,7 +95,7 @@ function L.launchSelection(s,action,value,Campaign,Meta)
     return id
 end
 function L.persistent(s)
-    return s.simulator~=true
+    return s.simulator~=true and not s.coop
 end
 function L.available(s)
     return s and not s.loading and not s.busy and not s.blocked and not s.run and not s.suspended and not s.pendingPurchase

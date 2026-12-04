@@ -7,9 +7,9 @@ C.SignalNames={"WRECK TRANSMISSION","UNLISTED DISTRESS CALL","RETURNING ECHO"}
 C.Attacks={"LOCK","LATTICE","COLLAPSE"}
 C.Floors={.68,.34,0}
 function C.stage(s)
-    if s.mode=="archive" then return Modes.stage(C.Archive,s.difficulty) end
+    if s.mode=="archive" then return Modes.stage(C.Archive,s.difficulty,s.coopSize) end
     local base=Campaign.Worlds[s.world]
-    if s.mode~="endless" then return Modes.stage(base,s.difficulty) end
+    if s.mode~="endless" then return Modes.stage(base,s.difficulty,s.coopSize) end
     local depth=math.max(1,s.endlessDepth or 1)
     local d=math.min(depth,24)
     local v=table.clone(base)
@@ -20,7 +20,7 @@ function C.stage(s)
     v.enemyHealth=({4,2.3,1.5,1})[s.world]*1.35^d
     v.enemyDamage=({1.8,1.65,1.13,1})[s.world]
     v.enemyFire=1.12^math.min(d,10)
-    return Modes.stage(v,s.difficulty)
+    return Modes.stage(v,s.difficulty,s.coopSize)
 end
 function C.signalTime(s)
     -- Same seeded opportunity as native, compressed for the shorter Roblox waves.
