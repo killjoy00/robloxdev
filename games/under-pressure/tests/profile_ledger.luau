@@ -1,0 +1,17 @@
+local L=require("../src/shared/ProfileLedger")
+local function record(i,practice)
+ return {id="game:"..i,at=i,rank=i==1 and 1 or 2,total=i==1 and 999 or i,practice=practice,dives={{outcome="escaped",depth=i==1 and 1500 or 100,solo=i==1,closeCallBonus=2,soloLaunchBonus=1}}}
+end
+local p=L.normalize({records={record(1,false),record(1,false)},unlocked={spotlight=true}})
+assert(p.lifetime.matches==1 and p.lifetime.best==999 and p.unlocked.spotlight)
+for i=2,1200 do p=L.apply(p,record(i,i%2==0),nil,0)end
+local s=L.summary(p)
+assert(#p.records==100 and #p.receipts==1024 and s.matches==1200 and s.wins==1 and s.deepest==1500 and s.solos==1)
+assert(s.online==600 and s.practice==600 and s.closeCalls==1200 and s.soloLaunches==1200 and s.best==1200)
+L.apply(p,record(1200,true),nil,0);L.apply(p,record(1,false),nil,0)
+assert(L.summary(p).matches==1200)
+local copy=L.copy(p);L.apply(copy,record(1201,false),{animal="otter"},1201)
+assert(L.summary(p).matches==1200 and L.summary(copy).matches==1201)
+L.apply(copy,nil,{animal="cat"},1000);assert(copy.identity.animal=="otter")
+assert(L.normalize(copy).lifetime.matches==1201)
+print("Lifetime migration, replay, bounded history and records passed")

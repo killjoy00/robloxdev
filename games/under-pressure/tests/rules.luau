@@ -1,0 +1,94 @@
+local R=require("../src/shared/Rules")
+local function setup(rng,n)
+ local s=R.new(100,rng or function() return .99 end,function()return .5 end)
+ for i=1,n or 3 do assert(R.add(s,tostring(i),"Diver "..i,false)) end
+ assert(R.start(s,"1",0));return s
+end
+local function choose(s,id,c,seq)
+ return R.choose(s,id,s.match,s.round,s.turn,c,seq or 1,s.started)
+end
+local s=setup()
+assert(choose(s,"1","stay"));assert(R.snapshot(s,"2").ownChoice==nil);assert(R.snapshot(s,"2").failure==nil)
+assert(R.advance(s,s.deadline));assert(s.phase=="dive" and s.players["2"].total==1 and s.players["1"].status=="aboard")
+assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==4)
+local draws=0
+s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
+for _=1,8 do assert(choose(s,"1","stay"));R.advance(s,s.deadline) end
+assert(s.last.depth==800)
+assert(s.players["1"].total==0 and s.players["1"].status=="lost" and s.last.imploded)
+s=setup(function()return .01 end)
+assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline)
+assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));R.advance(s,s.deadline)
+assert(s.players["1"].total==6 and s.players["2"].total==0)
+s=setup()
+assert(choose(s,"1","stay",2));assert(not choose(s,"1","escape",1));assert(not R.choose(s,"2",s.match,s.round,s.turn,"stay",1,s.deadline))
+s=setup(nil,100)
+for round=1,6 do R.advance(s,s.deadline);if round<6 then R.advance(s,s.deadline) end end
+assert(s.phase=="finished")
+for _,p in pairs(s.players) do assert(p.total==6) end
+print("Under Pressure: privacy, solo escape, solo implosion, deadlines, 100-player rules and six dives passed")
+
+local earned=R.earnedVictories({matches=10,wins=1,deepest=600,solos=1});for _,id in ipairs(R.victories)do assert(earned[id])end
+assert(not R.earnedVictories({matches=0}).bubble)
+s=R.new(12,function()return .99 end);for i=1,3 do assert(R.add(s,tostring(i),"Diver",false))end
+assert(R.identity(s,"1","octopus","plum","crown","teacup","spotlight"))
+assert(not R.identity(s,"1","octopus","plum","crown","teacup","invalid"))
+assert(R.start(s,"1",0));assert(not R.identity(s,"1","seal","mint","none","classic","confetti"))
+assert(choose(s,"1","stay"));assert(R.react(s,"1","dance",0));assert(not R.react(s,"1","wave",.1));assert(R.snapshot(s,"2").ownChoice==nil)
+R.advance(s,s.deadline);assert(s.solo=="1");assert(R.react(s,"2","heart",s.started));assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.soloOutcome.escaped and s.players["1"].soloEscapes==1)
+for round=2,6 do R.advance(s,s.deadline);R.advance(s,s.deadline)end
+assert(s.phase=="finished" and #s.players["1"].dives==6 and s.players["1"].total==9)
+assert(R.add(s,"late","Late",false));assert(s.players.late.status=="spectator");assert(R.start(s,"1",s.started+1));assert(s.match==2 and s.players["1"].total==0 and s.players["1"].victory=="spotlight" and s.players.late.status=="aboard")
+print("Cosmetic identity, unlock conditions, emote throttling, spectator interaction, full expedition and rematch passed")
+
+-- The final diver can pass 800m and continue far beyond the old limit.
+s=setup()
+for i=1,10 do assert(choose(s,"1","stay"));assert(R.advance(s,s.deadline));assert(s.phase=="dive");local snap=R.snapshot(s,"1");assert(snap.points==R.pointsAt(s.turn) and snap.nextPoints==R.pointsAt(s.turn+1));assert(snap.failure==nil and R.hazardAt(s.turn)<1);if snap.depth==800 then assert(snap.points==36 and snap.nextPoints==45)end;if snap.depth==900 then assert(snap.points==45 and snap.nextPoints==55)end end
+assert(R.snapshot(s,"1").depth==1100);assert(choose(s,"1","escape"));R.advance(s,s.deadline);assert(s.players["1"].total==67 and s.soloOutcome.depth==1100 and s.soloOutcome.escaped);assert(R.hazardAt(10000)==.60)
+-- A single roll applies to every remaining diver; escapes are resolved first.
+draws=0;s=setup(function()draws+=1;return draws==7 and .01 or .99 end)
+for i=1,7 do for id in pairs(s.players) do assert(choose(s,id,"stay"))end;assert(R.advance(s,s.deadline))end
+assert(R.snapshot(s,"1").depth==800);assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(draws==7 and s.last.imploded and #s.last.lost==2 and s.players["1"].total==39 and s.players["2"].total==0 and s.players["3"].total==0)
+print("Unbounded descent, shared deep-water implosion and deep cash-out passed")
+
+-- Escape incentives are batch-resolved, deliberate-only, and never retroactive.
+s=setup();assert(choose(s,"1","escape"));assert(choose(s,"2","stay"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].earned==2 and s.players["1"].soloLaunchBonus==1 and #s.last.bonuses==1)
+s=setup();assert(choose(s,"1","stay"));assert(choose(s,"2","stay"));R.advance(s,s.deadline);assert(s.players["3"].earned==1 and #s.last.bonuses==0)
+s=setup(function()return .01 end,4);for i=1,3 do assert(choose(s,tostring(i),"stay"))end;assert(choose(s,"4","escape"));R.advance(s,s.deadline);assert(choose(s,"1","escape"));assert(choose(s,"2","escape"));assert(choose(s,"3","stay"));R.advance(s,s.deadline);assert(s.players["1"].total==5 and s.players["2"].total==5 and s.players["3"].total==0 and s.players["4"].total==2);assert(#s.last.bonuses==2 and s.players["4"].closeCalls==0);assert(not R.advance(s,s.started));assert(s.players["1"].total==5)
+local function profile(sample)
+ local q=R.new(3,function()return .05 end,function()return sample end);for i=1,3 do assert(R.add(q,tostring(i),"Diver",false))end;R.start(q,"1",0)
+ for i=1,2 do assert(choose(q,"1","stay"));assert(choose(q,"2","stay"));R.advance(q,q.deadline)end
+ return q
+end
+local sturdy,fragile=profile(0),profile(1);assert(sturdy.phase=="dive" and fragile.phase=="break")
+for _,q in ipairs({sturdy,fragile})do local snap=R.snapshot(q,"1");assert(snap.fragility==nil and snap.riskRandom==nil and snap.risk==nil and snap.failure==nil)end
+assert(R.hazardAt(10000,fragile.fragility)<1)
+local samples=0;s=R.new(3,function()return .99 end,function()samples+=1;return samples==1 and 0 or 1 end);for i=1,3 do R.add(s,tostring(i),"Diver",false)end;R.start(s,"1",0);assert(s.fragility==.65);R.advance(s,s.deadline);R.advance(s,s.deadline);assert(math.abs(s.fragility-1.35)<.00001)
+print("Solo Launch, Close Call, timeout protection, private varying risk and resampling passed")
+
+local T=require("../src/shared/Tutorial")
+local function lesson(choices)
+ local t=T.new(R,"learn","Learner",{animal="rabbit",suit="rose",accessory="bow",pod="bubble"},-1)
+ assert(T.start(t,100));local snap=T.snapshot(t);assert(snap.tutorial and snap.rounds==1 and #snap.players==3 and snap.ownChoice==nil)
+ local n=0;while t.state.phase=="dive"do n+=1;local c=choices[n];if c and t.state.players.learn.status=="aboard" then assert(T.choose(t,t.state.match,t.state.round,t.state.turn,c,1,t.state.started))end;assert(T.advance(t,t.state.deadline));assert(n<=3)end
+ assert(t.state.phase=="finished" and #t.state.players.learn.dives==1);return t
+end
+local guided=lesson({"stay","stay","escape"});assert(guided.state.players.learn.total==9 and guided.state.last.imploded and guided.state.players["lesson-fin"].total==0)
+assert(lesson({"stay","stay","stay"}).state.players.learn.total==0)
+assert(lesson({"escape"}).state.players.learn.total==1)
+assert(lesson({}).state.players.learn.total==1)
+print("Guided training: real choice/deadline/bonus rules; isolated single dive; alternate choices and timeout passed")
+
+local intermission=R.new(12);for _,id in ipairs({"a","b","c"})do assert(R.add(intermission,id,id,false))end
+assert(R.start(intermission,"a",100));assert(intermission.deadline-intermission.started==6.5)
+local endAt=intermission.deadline;assert(R.advance(intermission,endAt));assert(intermission.phase=="break" and intermission.deadline-endAt==20)
+assert(not R.advance(intermission,endAt+19.99));assert(intermission.round==1)
+assert(R.advance(intermission,endAt+20));assert(intermission.round==2 and intermission.deadline-intermission.started==6.5)
+print("Twenty-second intermission and unchanged 6.5-second decision window verified")
+
+local cautious=R.botStayChance(5,"Cautious",3,0,0,4);local dare=R.botStayChance(5,"Daredevil",3,0,0,4)
+assert(dare>cautious and R.botStayChance(5,"Daredevil",5,0,20,4)>dare)
+assert(R.botStayChance(5,"Cautious",3,0,0,1)<cautious and R.botStayChance(5,"Daredevil",3,0,0,1)>dare)
+assert(R.botStayChance(100,"Reckless",3,0,0,3)<R.botStayChance(7,"Reckless",3,0,0,3))
+for _,entry in ipairs(R.bots)do for turn=1,100 do local chance=R.botStayChance(turn,entry[2],6,10,50,1);assert(chance>0 and chance<1)end end
+print("Distinct bot risk curves, score-aware decisions and solo personalities passed")

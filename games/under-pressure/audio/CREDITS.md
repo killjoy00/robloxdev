@@ -1,0 +1,2 @@
+# Acoustic audio bank
+Real fingerstyle nylon guitar and felt-damped upright piano recordings from Meta Open Sound (CC0-1.0), via MP3 conversions in https://github.com/designerzen/Open-GeneralMIDI-SoundFont/tree/4711727852e0b5678e6189965c8ff9e6a4c79ffa/OpenGM24 (acoustic_guitar_nylon-mp3 and bright_acoustic_piano-mp3). Original source https://github.com/facebookincubator/Meta-open-sound. Four original generated short foley cues. All arrangements are original. No continuous waves, hiss or surf.

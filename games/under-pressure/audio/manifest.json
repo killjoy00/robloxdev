@@ -1,0 +1,65 @@
+{
+  "revision": "acoustic-v2",
+  "assets": [
+    {
+      "file": "guitar-low.mp3",
+      "sha": "ed1f0cff38aad8027c4d30b713cf0b96eecdb5ba",
+      "root": 48,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "guitar-mid.mp3",
+      "sha": "f6e32240c7e6e682c1987ae183e69dced9a1f15a",
+      "root": 60,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "guitar-high.mp3",
+      "sha": "d7878b22689b8b88d8e432d07f9a50d20f6f8331",
+      "root": 67,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "piano-low.mp3",
+      "sha": "30e90b3752c1bedc1116b3f9303fdf7bb95604a9",
+      "root": 48,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "piano-mid.mp3",
+      "sha": "9a2dbb3b34930f530ffd1c88fc136dec68391928",
+      "root": 60,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "piano-high.mp3",
+      "sha": "b01ca3a3408d50df8341c6d2ddb5afb20e3e3f69",
+      "root": 72,
+      "source": "Meta Open Sound CC0 via pinned MP3 conversion"
+    },
+    {
+      "file": "wood.wav",
+      "sha": "824ac98b2b0d6e0421c5fd6048d3f06c08e096f7",
+      "root": null,
+      "source": "Original generated foley"
+    },
+    {
+      "file": "bubble.wav",
+      "sha": "6cbe0a4dbbcd9f0cc3bbb667f2f7d30e35e13673",
+      "root": null,
+      "source": "Original generated foley"
+    },
+    {
+      "file": "creak.wav",
+      "sha": "03164d0b9ca50d589148207a6662a19cbba308b0",
+      "root": null,
+      "source": "Original generated foley"
+    },
+    {
+      "file": "thump.wav",
+      "sha": "66e29568334d0d91ce98231bbf2bfbddcda51cfd",
+      "root": null,
+      "source": "Original generated foley"
+    }
+  ]
+}

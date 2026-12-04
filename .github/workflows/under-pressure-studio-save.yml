@@ -1,0 +1,99 @@
+name: Save Under Pressure to Studio
+# Sprint 32 career, rivalry and highlights.
+# Sprint 32 presentation and social slice.
+# Interactive crew lounge and native invitation flow.
+# Six destination worlds and resolved cinematic polish; corrected curve timing check.
+# Guided first dive and individual animal art sprint.
+# Owner requested continued visual refinement after Studio revision 5.
+on:
+  push:
+    branches: [build/under-pressure]
+    paths:
+      - ".github/workflows/under-pressure-studio-save.yml"
+permissions:
+  contents: read
+concurrency:
+  group: under-pressure-studio-save
+  cancel-in-progress: false
+jobs:
+  save:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/build/under-pressure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Luau
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Check only Under Pressure scripts and rules
+        working-directory: games/under-pressure
+        run: |
+          set -euo pipefail
+          find src tests -name '*.luau' -print0 | xargs -0 -r -n 1 luau-compile >/dev/null
+          luau tests/rules.luau
+          luau tests/crew_layout.luau
+          luau tests/destinations.luau
+          luau tests/departure.luau
+          luau tests/round_awards.luau
+          luau tests/career.luau
+          grep -q '96059799574874' src/client/AudioAssets.luau
+          grep -q 'Sparse, monophonic phrases' src/client/DiveAudio.luau
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Build Studio place
+        run: |
+          mkdir -p build
+          rojo build games/under-pressure/default.project.json --output build/under-pressure.rbxl
+          test -s build/under-pressure.rbxl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: under-pressure-studio-place
+          path: build/under-pressure.rbxl
+          retention-days: 14
+      - name: Save an unpublished place revision only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ROBLOX_API_KEY"
+          entry=$(jq -ce '[.games[] | select(.id == "under-pressure")] | select(length == 1) | .[0]' games.json)
+          jq -e '.place_id == "111700655370661" and .universe_id == "10780662763"' <<< "$entry" >/dev/null
+          # Independently verify the current root place before making a write.
+          meta=$(curl --fail-with-body --silent --show-error --max-time 30 --header "x-api-key: $ROBLOX_API_KEY" https://apis.roblox.com/cloud/v2/universes/10780662763)
+          jq -e '.path == "universes/10780662763" and .rootPlace == "universes/10780662763/places/111700655370661"' <<< "$meta" >/dev/null
+          request='{"assetId":111700655370661,"assetType":"Place","published":false}'
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+          status=$(curl --silent --show-error --max-time 120 --request PATCH \
+            --header "x-api-key: $ROBLOX_API_KEY" --form "request=$request" \
+            --form "fileContent=@build/under-pressure.rbxl;type=application/octet-stream" \
+            --output "$body" --write-out '%{http_code}' \
+            https://apis.roblox.com/assets/v1/assets/111700655370661)
+          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::Roblox save returned HTTP $status"
+            jq -r '(.error // .) | [.code, .message] | map(select(. != null) | tostring) | join(": ") | .[0:400]' "$body" || true
+            exit 1
+          fi
+          op=$(jq -er '.path | select(test("^operations/[A-Za-z0-9_-]+$"))' "$body")
+          echo "Studio save operation: $op"
+          jq -n --arg op "$op" --arg commit "$GITHUB_SHA" '{operation:$op,commit:$commit,universeId:"10780662763",placeId:"111700655370661",published:false}' > build/studio-save-receipt.json
+          for i in $(seq 1 40); do
+            response=$(curl --fail-with-body --silent --show-error --max-time 20 --header "x-api-key: $ROBLOX_API_KEY" "https://apis.roblox.com/assets/v1/$op")
+            if jq -e '.done == true' <<< "$response" >/dev/null; then
+              jq -e '.error == null and .response.path == "assets/111700655370661" and .response.isPublished == false and (.response.revisionId | tostring | test("^[0-9]+$"))' <<< "$response" >/dev/null || { echo "::error::Save operation did not confirm an unpublished revision"; exit 1; }
+              version=$(jq -r '.response.revisionId' <<< "$response")
+              jq -n --arg revision "$version" --arg commit "$GITHUB_SHA" --arg op "$op" '{revision:$revision,operation:$op,commit:$commit,universeId:"10780662763",placeId:"111700655370661",published:false,status:"saved"}' > build/studio-save-receipt.json
+              echo "STUDIO_SAVED_REVISION=$version"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::Save still pending; inspect receipt before any retry."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: under-pressure-studio-save-receipt
+          path: build/studio-save-receipt.json
+          if-no-files-found: warn

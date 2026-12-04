@@ -1,0 +1,18 @@
+{
+  "universeId": "10780662763",
+  "workflowRun": 47126772148,
+  "uploadStatus": "success",
+  "universeUsePermission": "granted",
+  "assetIds": {
+    "guitar-low": "96059799574874",
+    "guitar-mid": "80442568220523",
+    "guitar-high": "122530178302581",
+    "piano-low": "87254980508360",
+    "piano-mid": "70775452742048",
+    "piano-high": "85429822576798",
+    "wood": "71787078472122",
+    "bubble": "114747821338806",
+    "creak": "88324611144387",
+    "thump": "80384317433871"
+  }
+}
