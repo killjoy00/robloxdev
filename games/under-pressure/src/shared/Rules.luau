@@ -49,15 +49,34 @@ function R.add(s,id,name,bot)
  s.revision+=1
  return true
 end
+-- Bot strategy may depend only on public round/score/crew information.
+function R.botStayChance(turn,personality,round,total,leader,aboard)
+ local curves={
+  Steady={.98,.90,.74,.54,.35,.16,.08},
+  Cautious={.89,.68,.42,.20,.08,.02,.01},
+  Careful={.95,.77,.53,.30,.14,.05,.02},
+  Daredevil={.99,.98,.94,.81,.64,.42,.28},
+  Reckless={.99,.96,.86,.75,.60,.40,.24},
+  Sneaky={.96,.92,.75,.48,.28,.17,.11},
+  Cheerleader={.98,.88,.65,.46,.25,.10,.05},
+ }
+ local curve=curves[personality] or curves.Steady
+ local chance=curve[math.min(turn,#curve)]
+ if turn>7 then chance*=.85^(math.min(10,turn-7)) end
+ if round>=4 and leader-total>=12 and turn>1 then chance+=personality=="Cautious" and .03 or .08 end
+ if leader==total and leader>0 and round>=5 and turn>2 then chance-=.06 end
+ if aboard==1 and turn>1 then chance+=personality=="Daredevil" and .10 or personality=="Reckless" and .06 or -.10 end
+ return math.clamp(chance,.005,.995)
+end
 local function open(s,now)
  s.started=now
  s.deadline=now+6.5
  s.choices={}
+ local aboard,leader=0,0
+ for _,q in pairs(s.players)do if q.status=="aboard" then aboard+=1 end;if q.status~="spectator" then leader=math.max(leader,q.total)end end
  for id,p in pairs(s.players) do
   if p.bot and p.status=="aboard" then
-   local chance=({.96,.86,.72,.54,.35,.15})[s.turn] or .10
-   local bias=({Cautious=-.14,Careful=-.09,Daredevil=.14,Reckless=.09,Sneaky=.04})[p.personality] or 0
-   chance=math.clamp(chance+bias,0,1)
+   local chance=R.botStayChance(s.turn,p.personality,s.round,p.total,leader,aboard)
    s.choices[id]={choice=s.random()<chance and "stay" or "escape",seq=0}
   end
  end

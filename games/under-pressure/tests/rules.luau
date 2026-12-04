@@ -85,3 +85,10 @@ local endAt=intermission.deadline;assert(R.advance(intermission,endAt));assert(i
 assert(not R.advance(intermission,endAt+19.99));assert(intermission.round==1)
 assert(R.advance(intermission,endAt+20));assert(intermission.round==2 and intermission.deadline-intermission.started==6.5)
 print("Twenty-second intermission and unchanged 6.5-second decision window verified")
+
+local cautious=R.botStayChance(5,"Cautious",3,0,0,4);local dare=R.botStayChance(5,"Daredevil",3,0,0,4)
+assert(dare>cautious and R.botStayChance(5,"Daredevil",5,0,20,4)>dare)
+assert(R.botStayChance(5,"Cautious",3,0,0,1)<cautious and R.botStayChance(5,"Daredevil",3,0,0,1)>dare)
+assert(R.botStayChance(100,"Reckless",3,0,0,3)<R.botStayChance(7,"Reckless",3,0,0,3))
+for _,entry in ipairs(R.bots)do for turn=1,100 do local chance=R.botStayChance(turn,entry[2],6,10,50,1);assert(chance>0 and chance<1)end end
+print("Distinct bot risk curves, score-aware decisions and solo personalities passed")

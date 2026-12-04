@@ -80,3 +80,6 @@ Lifetime totals and personal bests migrate from the retained legacy ledger; reco
 
 ### Phase 1 presentation pass
 Reworked color grading, matte cabin architecture and seat upholstery; benches fit the real seated rows instead of covering the entire cabin. Species have articulated close-up acting and lower update cadence for larger crowds. Escaped divers use a dedicated floating party deck with a separate live survivor viewport, showing actual final contenders and bankable points. The round show retains actual round winners and separately recognizes a successful last-aboard escape. Victory styles have distinct stage props and motion. Deepest Close Call is selected from resolved escape depth, not identical bonus values. All original timers, risk, scoring and acoustic audio are unchanged. Live client art review remains necessary.
+
+### Additional sprint completion: cabin themes and practice bots
+All six expedition destinations now recolor the real interior, seating and trim with distinct art motifs (kelp, coral, diner, jelly lanterns, crystals and whale). These are automatic expedition themes, not yet selectable earned submarine skins. Practice bots use distinct risk curves, score-aware behavior and solo preferences; they receive no hidden fragility or other choices. Human scoring, hazard probabilities and timers are unchanged.

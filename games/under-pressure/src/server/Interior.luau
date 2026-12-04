@@ -2,6 +2,7 @@
 local Lighting=game:GetService("Lighting")
 local Workspace=game:GetService("Workspace")
 local I={}
+local Themes=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CabinThemes"))
 local C=Color3.fromRGB
 local rim=C(24,76,104)
 local mint=C(44,138,140)
@@ -133,6 +134,17 @@ function I.build()
  return {model=model,heading=heading,sub=sub}
 end
 function I.refresh(interior,s)
+ local theme=Themes.at(s.round)
+ if interior.theme~=theme then
+  interior.theme=theme
+  local wall=C(table.unpack(theme.wall));local trim=C(table.unpack(theme.trim));local accent=C(table.unpack(theme.accent))
+  for _,p in ipairs(interior.model:GetDescendants())do if p:IsA("BasePart") then
+   if p.Name=="Side shell" or p.Name=="Rounded seafoam panel" or p.Name=="Ceiling" or p.Name=="Window lower wall" then p.Color=wall
+   elseif p.Name=="Painted window trim" or p.Name=="Recessed instrument panel" then p.Color=wall:Lerp(C(18,55,83),.68)
+   elseif p.Name=="Side trim" or p.Name=="Window highlight" or p.Name=="Rounded overhead rib" then p.Color=trim
+   elseif p.Name=="Cream central aisle" or p.Name=="Golden deck edge" then p.Color=accent end
+  end end
+ end
  local aboard=0
  for _,p in pairs(s.players) do if p.status=="aboard" or s.phase=="lobby" and p.status=="ready" then aboard+=1 end end
  interior.heading.Text=s.phase=="dive" and tostring(s.turn*100).." m" or s.phase=="lobby" and "under pressure." or s.last and s.last.imploded and "Hull failure" or "Dive complete"

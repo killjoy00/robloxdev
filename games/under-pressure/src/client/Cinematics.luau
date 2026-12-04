@@ -5,6 +5,8 @@ local TweenService=game:GetService("TweenService")
 local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
+local Themes=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CabinThemes"))
+local Decor=require(script.Parent:WaitForChild("CabinDecor"))
 local C=Color3.fromRGB
 local F={}
 local palette={C(244,181,82),C(70,205,186),C(229,107,104),C(163,144,225),C(107,184,237),C(198,219,103),C(228,137,193)}
@@ -85,7 +87,8 @@ function F.update(self,s)
   if not row then rowData[seat.row]={seat=seat,min=seat.x,max=seat.x} else row.min=math.min(row.min,seat.x);row.max=math.max(row.max,seat.x)end
  end
  for key,rig in pairs(self.crew) do if not active[key] then rig.model:Destroy();self.crew[key]=nil end end
- local layoutKey=tostring(#seats)
+ Decor.set(self,self.root,s.round)
+ local layoutKey=tostring(#seats)..":"..tostring(s.round)
  if self.layoutKey~=layoutKey then self.layoutKey=layoutKey
  for _,bench in pairs(self.benches) do bench:Destroy() end;self.benches={}
  -- Lightweight tiered benches, each row derived from the actual seated roster.
@@ -93,17 +96,17 @@ function F.update(self,s)
   local seat=data.seat;local bench=model(self.root,"Crew bench "..row)
   local y=seat.y-.12;local z=seat.z;local scale=seat.scale;local center=(data.min+data.max)/2
   local width=math.min(56,data.max-data.min+4.5*scale);local depth=math.min(3.6,2.7*scale)
-  local cushion=C(29,123,137);local rail=C(151,221,201);local baseColor=C(18,77,101)
+  local theme=Themes.at(s.round);local cushion=C(table.unpack(theme.seat));local rail=C(table.unpack(theme.trim));local baseColor=cushion:Lerp(C(18,45,75),.60)
   part(bench,"Seat plinth",Vector3.new(width,.55*scale,depth),CFrame.new(center,y-.28*scale,z),baseColor,Enum.Material.SmoothPlastic)
   part(bench,"Upholstered seat",Vector3.new(width,.50*scale,depth),CFrame.new(center,y,z),cushion,Enum.Material.Fabric)
   segment(bench,"Round cream piping",Vector3.new(center-width/2,y+.19*scale,z+depth/2),Vector3.new(center+width/2,y+.19*scale,z+depth/2),.34*scale,rail)
-  part(bench,"Backrest",Vector3.new(width,1.25*scale,.55*scale),CFrame.new(center,y+.64*scale,z-depth/2),C(40,143,151),Enum.Material.Fabric)
+  part(bench,"Backrest",Vector3.new(width,1.25*scale,.55*scale),CFrame.new(center,y+.64*scale,z-depth/2),cushion:Lerp(rail,.14),Enum.Material.Fabric)
   segment(bench,"Rounded backrest cap",Vector3.new(center-width/2,y+1.26*scale,z-depth/2),Vector3.new(center+width/2,y+1.26*scale,z-depth/2),.39*scale,rail)
   for _,side in ipairs({-1,1})do
    orb(bench,"Rounded armrest",Vector3.new(center+side*(width/2-.15*scale),y+.45*scale,z),Vector3.new(.48*scale,.68*scale,depth),baseColor)
   end
   if #seats<=12 then for _,q in ipairs(seats)do if q.row==row then
-   orb(bench,"Tufted seat back",Vector3.new(q.x,y+.65*scale,z-depth/2+.20*scale),Vector3.new(2.95*q.scale,1.26*scale,.48*scale),C(68,166,169),Enum.Material.Fabric)
+   orb(bench,"Tufted seat back",Vector3.new(q.x,y+.65*scale,z-depth/2+.20*scale),Vector3.new(2.95*q.scale,1.26*scale,.48*scale),cushion:Lerp(rail,.25),Enum.Material.Fabric)
    orb(bench,"Seat button",Vector3.new(q.x,y+.65*scale,z-depth/2+.49*scale),Vector3.one*.15*scale,rail)
   end end end
   table.insert(self.benches,bench)
