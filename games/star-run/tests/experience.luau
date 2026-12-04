@@ -85,4 +85,5 @@ local normal=A.engineGain({phase="combat"});assert(normal<.03 and A.engineGain({
 print("Player experience: "..total.." first-flight paths, real opener, one-time recovery and migration, unlock deltas, encounter mix and quiet engine passed")
 require("./expeditions")
 require("./continuation")
+require("./starport")
 return true
