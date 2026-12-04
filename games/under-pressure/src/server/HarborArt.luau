@@ -219,6 +219,13 @@ function H.build(activate,board)
  kiosk("journal","COLLECTOR'S JOURNAL","DAILY • WEEKLY • DISCOVERIES",-14,70,C(79,143,155),mint)
  kiosk("showroom","SUBMARINE SHOWROOM","SELECT YOUR PAINT",14,70,C(105,132,177),C(142,168,210))
  kiosk("boards","RECORD BOARD","DAILY & WEEKLY RANKINGS",42,70,C(67,146,130),mint)
+ -- Two lightweight sign-and-prompt stations on the outer promenade.
+ local function station(key,title,desc,x,z,col)
+  local _,board=sign(root,title,x,5.45,z,12,2.65,desc,col);for _,dx in ipairs({-5.7,5.7})do cylinder(root,title.." support",x+dx,2.4,z,4.2,.45,wood,true)end
+  local pad=box(root,title.." entrance",x,.63,z+2.0,9,.06,2.9,cream,false);local pr=prompt(pad,title,"Visit",function(player)activate(player,key)end,7);pr:SetAttribute("StationId",key)
+ end
+ station("events","WEEKEND DIVE CUP","FREE TO ENTER • GLOBAL RANKINGS",-24,7,teal)
+ station("patron","HARBOR PATRON","OPTIONAL COSMETIC PAINT",52,44,C(105,92,146))
  for i,key in ipairs(ShipCatalog.order)do
   local m=ShipArt.create(root,ShipCatalog.catalog[key]);m.Name="Showroom miniature "..key;m:ScaleTo(.30);m:PivotTo(CFrame.new(O+Vector3.new(14+(i-2.5)*2.75,4.10,68.2)))
  end

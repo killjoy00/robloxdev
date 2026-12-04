@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Ship=require(RS.Shared:WaitForChild("ShipCatalog"))
 local ShipArt=require(RS.Shared:WaitForChild("ShipArt"))
 local Dest=require(RS.Shared:WaitForChild("Destinations"))
+local Events=require(RS.Shared:WaitForChild("Events"))
 local C=Color3.fromRGB;local P={}
 local function rounded(p)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=p end
 local function label(p,txt,h,col)
@@ -45,12 +46,25 @@ function P.render(self,key)
   for _,a in ipairs({{"Expeditions",stats.matches or 0},{"First places",stats.wins or 0},{"Best score",stats.best or 0},{"Deepest banked escape",(stats.deepest or 0).."m"},{"Last aboard escapes",stats.solos or 0},{"Close calls",stats.closeCalls or 0},{"Solo launches",stats.soloLaunches or 0}})do label(p,a[1].."  •  "..a[2],37)end
   local n=0;for _,owned in pairs(s.unlockedVictories or {})do if owned then n+=1 end end;label(p,"Earned celebration and cosmetic flags: "..n,36)
  elseif key=="showroom" then
-  local k=Ship.order[self.shipIndex];local q=Ship.catalog[k];local available=Ship.allowed(k,stats,{weeklyReward=v and v.weeklyReward})
+  local k=Ship.order[self.shipIndex];local q=Ship.catalog[k];local available=Ship.allowed(k,stats,{weeklyReward=v and v.weeklyReward,eventCount=v and v.cup and v.cup.completed or 0},s.patron)
   self.model=showShip(p,k);label(p,q.label..(s.personalShip==k and "  •  SELECTED" or ""),40)
   label(p,(available and "Available • " or "Locked • ")..Ship.describe(k),42)
   button(p,"Next submarine appearance",function()self.shipIndex=self.shipIndex%#Ship.order+1;P.render(self,key)end)
   if available then button(p,s.personalShip==k and "Selected for your crew" or "Select this submarine paint",function()task.spawn(function()local ok,result=pcall(function()return self.command:InvokeServer("ship",k)end);if ok and result then self.notice="Paint selected; storage may still be pending."else self.notice="Selection unavailable."end;P.render(self,key)end)end)end
   label(p,self.notice or "Your paint is used when you are first in the boarded crew's sorted roster.",44)
+ elseif key=="events" then
+  local event=Events.view(DateTime.now().UnixTimestampMillis);local cup=v and v.cup or {};label(p,"WEEKEND DIVE CUP",44,C(37,84,105));label(p,event.active and "ACTIVE NOW • Ends Monday 00:00 UTC" or "Starts Saturday 18:00 UTC • next Cup",40)
+  label(p,"Free entry. Board either public submarine during the Cup and finish all six dives with at least three connected humans. Best total score counts. No extra lives or paid bonuses.",83)
+  label(p,"Your best Cup score: "..tostring(cup.key==event.key and cup.best or 0).." pts • completed Cups: "..tostring(cup.completed or 0),44)
+  label(p,"Earn Cup Challenger paint after three qualifying expeditions.",40,C(82,109,156));button(p,"View Cup rankings",function()self.period="event";self.kind="score";P.render(self,"events");local result=label(p,"Reading Cup rankings...",35);task.spawn(function()local ok,data=pcall(function()return self.command:InvokeServer("leaderboard","event","score")end);if not result.Parent then return end;if not ok or not data or not data.available then result.Text="Rankings unavailable; try again."else result.Text=#data.rows==0 and "No qualifying saved results yet." or "Top 10 • best score";for i,q in ipairs(data.rows)do label(p,i..". "..q.name.." • "..q.value.." pts",33)end end end)end)
+ elseif key=="patron" then
+  label(p,"HARBOR PATRON",44,C(87,96,153));showShip(p,"patron");label(p,"Pearlescent Patron paint • purely cosmetic. No XP, score, risk or leaderboard advantage.",55)
+  local offerLabel=label(p,"Checking availability...",35);task.spawn(function()local ok,o=pcall(function()return self.command:InvokeServer("patronOffer")end);if not offerLabel.Parent then return end
+   if not ok or not o or not o.configured then offerLabel.Text="Not on sale yet.";return end
+   if o.owned then offerLabel.Text="Patron access confirmed. Choose this paint in the showroom.";return end
+   if not o.available then offerLabel.Text="Unavailable right now.";return end
+   offerLabel.Text=tostring(o.price).." Robux • one-time pass";button(p,"Open Roblox purchase confirmation",function()task.spawn(function()local success,result=pcall(function()return self.command:InvokeServer("patronBuy")end);if offerLabel.Parent and (not success or not result)then offerLabel.Text="Purchase unavailable; try again later."end end)end)
+  end)
  elseif key=="boards" then
   label(p,"GLOBAL • HUMAN-ONLY COMPLETED EXPEDITIONS",42,C(37,84,105))
   button(p,"Period: "..(self.period=="day" and "Daily UTC" or "Weekly UTC").."  •  change",function()self.period=self.period=="day" and "week" or "day";P.render(self,key)end)
@@ -63,7 +77,7 @@ function P.render(self,key)
   end)
  end
 end
-function P.open(self,key,s)self.state=s;P.render(self,key);if key=="journal" then task.spawn(function()pcall(function()self.command:InvokeServer("refreshProgress")end)end)end end
+function P.open(self,key,s)self.state=s;if key=="boards" and self.period=="event" then self.period="day" end;P.render(self,key);if key=="journal" then task.spawn(function()pcall(function()self.command:InvokeServer("refreshProgress")end)end)end end
 function P.update(self,s,key)
  self.state=s
  if key~="journal" and key~="trophy" and key~="showroom" then return end
