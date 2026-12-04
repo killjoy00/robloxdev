@@ -99,7 +99,12 @@ local Route=require("../src/shared/Routing")
 assert(C.allowed({},"animal","otter") and C.allowed({},"suit","ice") and C.allowed({},"pod","teacup"))
 assert(not C.allowed({},"animal","golden_otter") and not C.allowed({},"pod","jelly"))
 local owned=C.earn({wins=5,deepest=800,matches=5,online=10,closeCalls=5,solos=3,soloLaunches=5,dives=60},{confetti=true})
-for category,values in pairs(C.rewards)do for value in pairs(values)do assert(C.allowed(owned,category,value));assert(C.allowed(C.earn({},owned),category,value));assert(not C.allowed({},category,value))end end
+local expanded=C.earn({wins=5,deepest=800,matches=15,online=10,closeCalls=5,solos=5,soloLaunches=5,dives=90,weekly=1},owned)
+for category,values in pairs(C.rewards)do for value,rule in pairs(values)do
+ local expected=({wins=5,deepest=800,matches=5,online=10,closeCalls=5,solos=3,soloLaunches=5,dives=60})[rule.stat] or 0
+ assert(C.allowed(owned,category,value)==(expected>=rule.goal))
+ assert(C.allowed(expanded,category,value));assert(C.allowed(C.earn({},expanded),category,value));assert(not C.allowed({},category,value))
+end end
 assert(C.title({solos=3})=="Last Aboard Legend")
 assert(Route.code("0123-4567-abcd")=="01234567ABCD" and not Route.code("bad") and not Route.code({}))
 local function lobby(job,count,phase,at,depart)return {value={job=job,count=count,capacity=100,public=true,phase=phase,place=123,at=at,depart=depart}}end
