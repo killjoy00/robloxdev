@@ -75,7 +75,7 @@ function Nav.new(parent,hud,track,close)
     label(map,UDim2.fromScale(.04,.89),UDim2.fromScale(.65,.075),"North: ship berths  •  South: arrival and arcade",muted,13,Enum.TextXAlignment.Left)
     button(map,UDim2.fromScale(.72,.895),UDim2.fromScale(.24,.07),"CLEAR ROUTE",muted,function() track(nil) end)
     -- Compact contextual compass that leaves the touch movement corners clear.
-    self.hud=new("Frame",hud,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.fromScale(.5,.175),Size=UDim2.fromScale(.42,.095),BackgroundColor3=ink,BackgroundTransparency=.12,BorderSizePixel=0,Visible=false})
+    self.hud=new("Frame",hud,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.fromScale(.5,.303),Size=UDim2.fromScale(.42,.095),BackgroundColor3=ink,BackgroundTransparency=.12,BorderSizePixel=0,Visible=false})
     new("UISizeConstraint",self.hud,{MaxSize=Vector2.new(385,70)});corner(self.hud,cyan)
     self.title=label(self.hud,UDim2.fromScale(.035,.04),UDim2.fromScale(.84,.48),"",cyan,16,Enum.TextXAlignment.Left)
     self.distance=label(self.hud,UDim2.fromScale(.035,.53),UDim2.fromScale(.91,.39),"",cream,13,Enum.TextXAlignment.Left)
@@ -126,7 +126,7 @@ function Nav:update(dt,showHud)
     local distance=Layout.distance(x,z,d)
     local step=Layout.route(x,z,d)
     if distance<7 then
-        self.distance.Text="ARRIVED / INTERACT WITH TERMINAL"
+        self.distance.Text=d.id=="course" and "ARRIVED / STAND ON START PAD" or "ARRIVED / INTERACT WITH TERMINAL"
         if self.worldText then self.worldText.Text="▼\n"..d.name end
         if self.beacon then self.beacon.Position=Vector3.new(d.x,2.5,d.z) end
     else

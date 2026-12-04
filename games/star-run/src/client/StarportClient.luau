@@ -130,14 +130,17 @@ function Client:visibility()
 end
 function Client:close()
     if self.transition then return end
+    self:leaveInspection()
     self.panel=false;self.custom=nil;self.arcadeEnd=nil;self.arcadeArea.Visible=false
     self:visibility()
     if UIS.GamepadEnabled and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject=nil end
 end
 function Client:track(id)
+    self:leaveInspection()
     self.nav:select(id)
     self.custom=nil;self.panel=false;self.arcadeEnd=nil
     self:visibility()
+    if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject=nil end
     if id then self.cue("card",.24,1.3) end
 end
 function Client:open(id)
@@ -147,10 +150,10 @@ function Client:open(id)
     self.cue("card",.3,1.18)
     if self.nav.dest and self.nav.dest.id==id then self.nav:select(nil) end
     if self.state.suspended and tab~="records" and tab~="arcade" and tab~="secret" then tab="recovery";key=nil end
-    if tab=="fleet" or tab=="pilots" or tab=="upgrades" or tab=="rivals" or tab=="artifacts" or (tab=="recovery" and self.state.suspended) then
-        self.custom=nil;self.panel=true
-        self.openExisting(tab,key)
-        self:visibility()
+    if (tab=="fleet" or tab=="pilots" or tab=="artifacts") and key then
+        self:inspect(tab,key)
+    elseif tab=="fleet" or tab=="pilots" or tab=="upgrades" or tab=="rivals" or tab=="artifacts" or (tab=="recovery" and self.state.suspended) then
+        self:catalog(tab,key)
     else self:openCustom(tab) end
 end
 function Client:content(title,body,options)
@@ -158,8 +161,97 @@ function Client:content(title,body,options)
     self.body.Size=UDim2.fromScale(.89,.43)
     for i,b in ipairs(self.buttons) do local o=options and options[i];b.Visible=o~=nil;b.Text=o and o[1] or "";self.handlers[i]=o and o[2] end
 end
+function Client:catalog(tab,key)
+    self:leaveInspection()
+    self.custom=nil;self.panel=true
+    self.openExisting(tab,key)
+    self:visibility()
+end
+function Client:leaveInspection()
+    if self.inspection then
+        if self.inspection.focus then self:restoreCamera() end
+        self.inspection=nil
+        self.modal.Position=UDim2.fromScale(.5,.50);self.modal.Size=UDim2.fromScale(.84,.72)
+    end
+end
+function Client:inspect(tab,key)
+    if self.transition or not self.state or self.state.suspended or self.state.run then return end
+    self:leaveInspection()
+    self.panel=false;self.custom="inspect";self.arcadeEnd=nil
+    local port=workspace:FindFirstChild("StarportOne")
+    local focus=tab=="fleet" and port and port:FindFirstChild("Berth_"..key)
+    self.inspection={tab=tab,key=key,focus=focus and focus:IsA("Model") and focus or nil,start=self.clock}
+    self:renderInspection()
+    self:visibility()
+    if string.find(tostring(UIS:GetLastInputType()),"Gamepad",1,true) then GuiService.SelectedObject=self.buttons[1] end
+end
+function Client:renderInspection()
+    local i=self.inspection;local s=self.state
+    if not i or not s then return end
+    local tab,key=i.tab,i.key
+    local p=s.profile
+    local opts={}
+    local function option(title,fn) table.insert(opts,{title,fn}) end
+    local function send(action,value) self.send(action,value) end
+    local can=not s.busy and not s.pendingPurchase and not s.loading and not s.blocked
+    local title,body
+    if tab=="fleet" then
+        local ship=Campaign.Ships[key];local owned=Campaign.owned(p,key)
+        title=string.upper(ship.name).." / "..ship.role
+        local status=owned and (s.selectedShip==key and "SELECTED / READY" or "UNLOCKED") or ship.unlock
+        if ship.stat and not owned then status=status..string.format(" (%d/%d)",math.min(ship.target,p.stats[ship.stat] or 0),ship.target) end
+        local pilot=Meta.Pilots[s.selectedPilot or "rookie"]
+        local artifact=Choices.Artifacts[s.selectedArtifact or "standard"]
+        body=string.format("%d base hull  •  %d base shield\n%s\n%s\n\nPilot: %s\nArtifact: %s\nCores: %d",ship.hull,ship.shield,ship.description,status,pilot.name,artifact.name,p.cores)
+        if not s.profile.firstFlightSeen then body=body.."\nFirst Flight uses Vanguard." end
+        if can and owned then
+            option(p.firstFlightSeen and ("BOARD "..string.upper(ship.name)) or "BEGIN FIRST FLIGHT",function() self:depart("launchShip",key) end)
+            if s.selectedShip~=key then option("SET AS QUICK LAUNCH SHIP",function() send("selectShip",key) end)
+            else option("TEST IN SIMULATOR",function() self:depart("simulate",key) end) end
+        elseif can and not owned then
+            if ship.cost and p.cores>=ship.cost then option("UNLOCK / "..ship.cost.." CORES",function() send("buyShip",key) end) end
+            option("TEST LOCKED SHIP / NO REWARDS",function() self:depart("simulate",key) end)
+        end
+        option("FLEET CATALOG / CONFIGURE",function() self:catalog(tab,key) end)
+    elseif tab=="pilots" then
+        local spec=Meta.Pilots[key];local owned=Meta.pilotOwned(p,key)
+        title=spec.name;body=spec.trait.."\n\n"..spec.description.."\n\n"..(owned and (s.selectedPilot==key and "ON YOUR CREW" or "AVAILABLE") or spec.unlock).."\nCores: "..p.cores
+        if can and owned and s.selectedPilot~=key then option("RECRUIT / SELECT PILOT",function() send("selectPilot",key) end)
+        elseif can and not owned and spec.purchase and p.cores>=spec.cost then option("RECRUIT / "..spec.cost.." CORES",function() send("buyPilot",key) end) end
+        option("ALL PILOTS",function() self:catalog(tab,key) end)
+        option("RETURN TO LOUNGE",function() self:close() end)
+    else
+        local spec=Choices.Artifacts[key];local owned=Choices.owned(p,key)
+        title=spec.name;body="RUN MODIFIER\n\n"..spec.description.."\n\n"..(owned and (s.selectedArtifact==key and "EQUIPPED" or "AVAILABLE") or "Unlock by defeating the Last Custodian.")
+        if can and owned and s.selectedArtifact~=key then option("EQUIP ARTIFACT",function() send("selectArtifact",key) end) end
+        option("ALL ARTIFACTS",function() self:catalog(tab,key) end)
+        option("RETURN TO VAULT",function() self:close() end)
+    end
+    if s.pendingPurchase and not s.busy then opts={{"RETRY PURCHASE SAVE",function() send("retryPurchase") end}}
+    elseif s.busy then opts={};body=body.."\n\nSaving..."
+    elseif s.message and s.message~="" then body=body.."\n"..s.message end
+    self:content(title,body,opts)
+    self.modalTitle.TextColor3=tab=="fleet" and Color3.fromRGB(table.unpack(Campaign.Ships[key].color)) or tab=="pilots" and Color3.fromRGB(180,149,255) or mint
+end
+function Client:inspectionTick(dt)
+    local i=self.inspection
+    if not i or not i.focus or not i.focus.Parent or self.transition then return end
+    local camera=workspace.CurrentCamera
+    if not camera then return end
+    local wide=camera.ViewportSize.X>=camera.ViewportSize.Y*1.05
+    local center=i.focus:GetPivot().Position
+    self.modal.Position=wide and UDim2.fromScale(.755,.52) or UDim2.fromScale(.5,.73)
+    self.modal.Size=wide and UDim2.fromScale(.44,.78) or UDim2.fromScale(.94,.49)
+    -- Frame the physical hull in the part of the screen not covered by controls.
+    local target=CFrame.lookAt(center+Vector3.new(wide and 17 or 12,wide and 8 or 12,19),center)
+    target=target*CFrame.new(wide and 6 or 0,wide and 0 or -5,0)
+    camera.CameraType=Enum.CameraType.Scriptable
+    if self.clock-i.start<.45 then camera.CFrame=camera.CFrame:Lerp(target,1-math.exp(-dt*12)) else camera.CFrame=target end
+end
 function Client:openCustom(kind)
     if not ready(self.state) or self.transition then return end
+    self:leaveInspection()
+    self.modalTitle.TextColor3=cyan
     self.panel=false;self.custom=kind;self.arcadeEnd=nil
     local s=self.state;local stats=s.profile.stats
     if kind=="mission" then
@@ -262,6 +354,7 @@ function Client:depart(name,arg)
     local id=(name=="firstFlight" or ((name=="launch" or name=="launchShip") and not s.profile.firstFlightSeen)) and "vanguard" or requested
     if not Campaign.Ships[id] then return false end
     if name=="launchShip" and not Campaign.owned(s.profile,requested) then return false end
+    self:leaveInspection()
     self.arcadeEnd=nil;self.panel=false;self.custom=nil;self.course=nil
     self.nav:select(nil)
     self.cue("start",.43,.91)
@@ -307,9 +400,9 @@ function Client:update(s)
     local previous=self.state
     self.state=s
     if s.run and self.transition then self:cleanup() end
-    if s.run then self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
+    if s.run then self:leaveInspection();self.panel=false;self.custom=nil;self.course=nil;if self.nav.dest then self.nav:select(nil) end
     elseif previous and previous.run and not s.blocked then self:cleanup();self:arrive(previous.run,s)
-    elseif s.blocked then self:cleanup();self.panel=false;self.custom=nil
+    elseif s.blocked then self:cleanup();self:leaveInspection();self.panel=false;self.custom=nil
     end
     if not s.run then
         local id,goal=self.nav:defaultGoal(s)
@@ -319,6 +412,7 @@ function Client:update(s)
         self.status.Text=s.loading and "Connecting..." or s.practice and "Practice session / saves off" or s.suspended and "Saved flight awaits in Recovery Bay" or s.busy and "Saving profile..." or not s.profile.firstFlightSeen and "Visit Vanguard for your First Flight" or ("Pilot: "..Meta.Pilots[s.selectedPilot].name)
         if s.message and s.message~="" then self.tip.Text=s.message else self.tip.Text="Explore the station • approach a terminal to interact" end
     end
+    if self.inspection and not s.run and not s.blocked then self:renderInspection() end
     self:visibility()
 end
 function Client:tick(dt)
@@ -363,6 +457,7 @@ function Client:tick(dt)
             if a>=1 then self:cleanup();self:visibility() end
         end
     end
+    self:inspectionTick(dt)
     self.nav:update(dt,self.hud.Visible)
     self:courseTick()
     self:trafficTick()
@@ -400,7 +495,9 @@ function Client:courseTick()
         local hit=workspace:Raycast(p,Vector3.new(0,-10,0),params)
         if not hit or hit.Instance.Name~="Gravity pad "..pad then pad=nil end
     end
-    local state,event,elapsed=Layout.courseStep(self.course,pad,self.clock)
+    if self.course and not pad and hum.FloorMaterial~=Enum.Material.Air then self.floorSince=self.floorSince or self.clock else self.floorSince=nil end
+    local fell=self.floorSince and self.clock-self.floorSince>.20
+    local state,event,elapsed=Layout.courseStep(self.course,pad,self.clock,fell)
     self.course=state
     if event=="start" then
         self.courseMessage=nil
@@ -413,8 +510,8 @@ function Client:courseTick()
         self.courseBest=math.min(self.courseBest or elapsed,elapsed)
         self.courseMessage=string.format("%s %.2fs  /  Best %.2fs",best and "NEW BEST" or "FINISHED",elapsed,self.courseBest);self.courseMessageUntil=self.clock+8
         self.cue("victory",.4,1.1)
-    elseif event=="miss" or event=="timeout" then
-        self.courseMessage=event=="miss" and "Checkpoint skipped • return to START" or "Time expired • return to START";self.courseMessageUntil=self.clock+5
+    elseif event=="miss" or event=="timeout" or event=="fall" then
+        self.courseMessage=event=="fall" and "Missed landing • return to START" or event=="miss" and "Checkpoint skipped • return to START" or "Time expired • return to START";self.courseMessageUntil=self.clock+5
     end
     self.courseHud.Visible=true
     if self.course then

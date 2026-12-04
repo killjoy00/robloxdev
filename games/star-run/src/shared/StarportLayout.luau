@@ -61,12 +61,13 @@ function L.courseContact(x,y,z,grounded)
     end
     return nil
 end
-function L.courseStep(state,pad,now)
+function L.courseStep(state,pad,now,fell)
     if not state then
         if pad==1 then return {started=now,index=1},"start" end
         return nil
     end
     if now-state.started>L.CourseLimit then return nil,"timeout" end
+    if fell then return nil,"fall" end
     if pad==1 and state.index>1 then return {started=now,index=1},"start" end
     if not pad or pad<=state.index then return state end
     if pad~=state.index+1 then return nil,"miss" end

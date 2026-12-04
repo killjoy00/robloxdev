@@ -14,9 +14,9 @@ end
 local function b(parent,name,sx,sy,sz,x,y,z,c,m,solid)
     return p(parent,name,V(sx,sy,sz),V(x,y,z),c,m,solid)
 end
-local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c)
+local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
     local plate=b(parent,name,sx,sy,.22,x,y,z,palette.ink,MET)
-    local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Back;g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;g.PixelsPerStud=38;g.LightInfluence=0;g.Parent=plate
+    local g=Instance.new("SurfaceGui");g.Face=face or Enum.NormalId.Back;g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;g.PixelsPerStud=38;g.LightInfluence=0;g.Parent=plate
     local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=palette.ink;bg.BorderSizePixel=0;bg.Parent=g
     local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(.035,1);bar.BackgroundColor3=c;bar.BorderSizePixel=0;bar.Parent=bg
     for i,t in ipairs({title,subtitle}) do
@@ -72,7 +72,7 @@ function D.shell(root,layout)
     end
     b(root,"Arrival arch cap",17.6,1.6,2.5,0,10.1,48,palette.navy,MET)
     panel(root,"Station marque",21,4,0,12.1,49.5,"STAR / RUN","STARPORT ONE   •   ORBITAL TERMINAL",palette.cyan)
-    panel(root,"Station welcome",23,4,0,8,70.2,"WELCOME, PILOT","FLIGHT DECK  •  FOLLOW THE CYAN LINE",palette.cream)
+    panel(root,"Station welcome",23,4,0,8,70.2,"WELCOME, PILOT","FLIGHT DECK  •  FOLLOW THE CYAN LINE",palette.cream,Enum.NormalId.Front)
     floorText(root,0,31,11,4,"FLIGHT DECK  ↑",palette.cyan)
     floorText(root,-40,29,16,3.5,"ENGINEERING  ←",palette.amber)
     floorText(root,40,29,16,3.5,"→  CREW / ARTIFACTS",palette.mint)
