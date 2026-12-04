@@ -56,7 +56,12 @@ local function button(parent,pos,size,label,fn,color)
     b.Activated:Connect(fn)
     return b
 end
-local function action(name,arg) remote:FireServer(name,arg) end
+local starport
+local function action(name,arg)
+    if starport and (name=="launch" or name=="launchShip" or name=="firstFlight" or name=="resumeFlight") then
+        starport:depart(name,arg)
+    else remote:FireServer(name,arg) end
+end
 local gui=new("ScreenGui",player:WaitForChild("PlayerGui"),{Name="StarRun",ResetOnSpawn=false,DisplayOrder=10,IgnoreGuiInset=false})
 local root=box(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
 new("UIGradient",root,{Color=ColorSequence.new(Color3.fromRGB(88,115,167),Color3.fromRGB(215,229,255)),Rotation=90})
@@ -591,6 +596,7 @@ draw=function(s)
     overlay.BackgroundColor3=C.panel:Lerp(C.bg,.62)
     header.Text=r and r.firstFlight and "FIRST FLIGHT / DEBRIS BELT" or r and (stage.name..(r.mode=="campaign" and (" / "..string.format("%02d",r.world)) or "")) or "STAR / RUN"
     header.TextColor3=r and Color3.fromRGB(stage.color[1],stage.color[2],stage.color[3]) or C.cyan
+    if r and s.simulator then header.Text="SIMULATOR / "..stage.name;header.TextColor3=C.purple end
     detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
@@ -872,7 +878,7 @@ draw=function(s)
             tools[1].Position=UDim2.fromScale(.05,.835);tools[1].Size=UDim2.fromScale(.28,.12)
             tools[2].Position=UDim2.fromScale(.35,.835);tools[2].Size=UDim2.fromScale(.29,.12)
             setTool(1,"SPEED "..tostring(r.speed or 1).."x",not s.busy and function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end or nil)
-            setTool(2,s.practice and "NO SAVES" or "SUSPEND & EXIT",not s.practice and not s.busy and function() action("suspend") end or nil)
+            setTool(2,s.simulator and "EXIT SIMULATOR" or s.practice and "NO SAVES" or "SUSPEND & EXIT",s.simulator and function() action("simExit") end or not s.practice and not s.busy and function() action("suspend") end or nil)
             setPrimary(s.busy and "SAVING..." or "RESUME",not s.busy and function() action("pause",false) end or nil)
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "INCOMING SNIPER" or "FIRST FLIGHT"; title.TextColor3=C.cyan
@@ -1065,6 +1071,7 @@ draw=function(s)
         elseif r.phase=="ended" then
             title.Text=r.firstFlight and "PILOT RECOVERED" or (r.mode=="archive" and (r.archiveWon and "ARCHIVE CONQUERED" or "ARCHIVE RETREAT") or (r.mode=="endless" and "ENDLESS COMPLETE" or (r.win and "CAMPAIGN COMPLETE" or "RUN COMPLETE")))
             title.TextColor3=r.win and C.green or C.cyan
+            if s.simulator then title.Text="SIMULATOR COMPLETE";title.TextColor3=C.purple end
             desc.Size=UDim2.fromScale(.90,.13)
             desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.mode=="endless" and (r.endlessCleared.." bonus sectors") or (r.stageClears.."/4 worlds"))).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
@@ -1117,8 +1124,9 @@ draw=function(s)
             for _,b in ipairs(choices) do b.TextColor3=C.white; b:FindFirstChildOfClass("UIStroke").Color=C.line end
             if s.loading or s.busy then setPrimary("LOADING...",nil)
             elseif s.pendingPurchase then setPrimary("RETRY PURCHASE SAVE",function() action("retryPurchase") end)
-            elseif owned and chosen then setPrimary(s.profile.firstFlightSeen and ("LAUNCH "..string.upper(spec.name).." / "..Choices.Artifacts[s.selectedArtifact or "standard"].name) or "BEGIN FIRST FLIGHT",function() action("launch") end)
-            elseif owned then setPrimary("SELECT SHIP FIRST",nil)
+            elseif owned then
+                local pilot=Meta.Pilots[s.selectedPilot or "rookie"].name:match("^[^ ]+")
+                setPrimary(s.profile.firstFlightSeen and ("BOARD "..string.upper(spec.name).." / "..pilot.." / "..Choices.Artifacts[s.selectedArtifact or "standard"].name) or "BEGIN FIRST FLIGHT",function() action("launchShip",preview) end)
             else setPrimary("SHIP LOCKED",nil) end
         elseif hangarTab=="artifacts" then
             local id=Choices.ArtifactOrder[artifactIndex]; local spec=Choices.Artifacts[id]
@@ -1232,7 +1240,20 @@ draw=function(s)
         for _,b in ipairs(choices) do b.TextColor3=C.white end
     end
     oldRun=r
+    if starport then starport:update(s) end
 end
+local StarportClient=require(script.Parent:WaitForChild("StarportClient"))
+starport=StarportClient.new(root,function(tab,key)
+    if tab=="fleet" then fleetIndex=table.find(Campaign.ShipOrder,key or latest.selectedShip) or 1
+    elseif tab=="pilots" and key then pilotIndex=table.find(Meta.PilotOrder,key) or 1
+    elseif tab=="artifacts" and key then artifactIndex=table.find(Choices.ArtifactOrder,key) or 1
+    elseif tab=="rivals" then rivalIndex=1
+    elseif tab=="recovery" then tab="fleet" end
+    hangarTab=tab;draw(latest)
+end,function(name,arg) remote:FireServer(name,arg) end,function(group,cycle)
+    if cycle then Audio.cycle(audio,group);musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects") end
+    return Audio.label(audio,group)
+end,function(key,gain,pitch) Audio.play(audio,{key=key,group="ui",gain=gain,pitch=pitch,priority=3}) end)
 for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("CONNECTING...",nil)
 remote.OnClientEvent:Connect(function(s)
@@ -1242,6 +1263,7 @@ remote.OnClientEvent:Connect(function(s)
         UX.queueUnlocks(ux,unlocked)
         if #unlocked>0 then Audio.play(audio,{key="victory",group="result",gain=.45,pitch=1.15,priority=6}) end
     end
+    audio.portAmbient=not s.run and not s.loading and not s.blocked
     Audio.observe(audio,s.run)
     draw(s)
 end)
@@ -1258,9 +1280,11 @@ UIS.InputBegan:Connect(function(input,processed)
     elseif id and latest.run.phase=="combat" and latest.run.cooldowns[id]<=0 then action("cast",id) end
 end)
 RunService.RenderStepped:Connect(function(dt)
+    if starport then starport:tick(dt) end
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
+    if starport and not root.Visible then return end
     FX.tick(shockwaves,dt)
     UX.tick(ux,dt)
     UX.tickWarp(ux,dt)
