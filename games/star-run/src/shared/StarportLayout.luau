@@ -32,6 +32,7 @@ L.Stations={
     {id="coop",tab="coop",name="CONVOY DEPARTURES",hint="2–4 pilots / shared expedition",x=29,z=-4,color={99,235,182}},
     {id="styles",tab="styles",name="LIVERY WORKSHOP",hint="Customize your ship",x=-37,z=23,color={187,147,249}},
     {id="boards",tab="boards",name="GLOBAL RECORDS",hint="Daily / campaign / Endless / Gravity Hop",x=28,z=23,color={255,212,119}},
+    {id="identity",tab="identity",name="PILOT OUTFITTER",hint="Callsigns, uniforms and insignia",x=29,z=9,color={153,185,245}},
 }
 function L.ship(index,id)
     return {id="ship:"..id,tab="fleet",value=id,x=(index-4)*21,z=-36,promptX=(index-4)*21,promptZ=-23}

@@ -4,6 +4,7 @@ local Players=game:GetService("Players")
 local MarketplaceService=game:GetService("MarketplaceService")
 local shared=RS:WaitForChild("Shared")
 local Career=require(shared:WaitForChild("Career"))
+local Identity=Career.Identity
 local Modes=require(shared:WaitForChild("FlightModes"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
@@ -12,7 +13,7 @@ local Build=require(shared:WaitForChild("Build"))
 local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Panels={}
-Panels.Kinds={daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true}
+Panels.Kinds={daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY CHALLENGE",campaign="CAMPAIGN SCORE",endless="ENDLESS DEPTH",hop="GRAVITY HOP",coop="COOPERATIVE EXPEDITION"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -46,7 +47,7 @@ local function rankRows(map,limit)
     return #out>0 and table.concat(out," · ") or "None"
 end
 function Panels.attach(client)
-    client.career={historyIndex=1,detailPage=1,group=1,entry=1,styleIndex=1,boardIndex=1,boards={},prefIndex=1}
+    client.career={historyIndex=1,detailPage=1,group=1,entry=1,styleIndex=1,boardIndex=1,boards={},prefIndex=1,identitySlot=1,identityItem=1}
     task.spawn(function()
         local channel=RS:WaitForChild("StarRunBoards",15)
         if not channel then return end
@@ -148,18 +149,42 @@ function Panels.render(client,kind)
         table.insert(options,opt("NEXT FINISH  ›",function() c.styleIndex=nextIndex(c.styleIndex,#Career.StyleOrder);Panels.render(client,kind) end))
         table.insert(options,opt("CHOOSE SHIP",function() client:open("ship:"..ship) end))
         if client.previewStyle then client:previewStyle(ship,id) end
+    elseif kind=="identity" or kind=="identityItem" then
+        local slot=Identity.Order[c.identitySlot]
+        local list=Identity.Catalog[slot];c.identityItem=math.clamp(c.identityItem,1,#list)
+        local item=list[c.identityItem]
+        local equipped=(p.identity or {})[slot] or list[1].id
+        local owned=Identity.owned(p,slot,item.id,s.premium)
+        title="OUTFITTER / "..string.upper(Identity.Names[slot])
+        if kind=="identity" then
+            body="Selected: "..Identity.BySlot[slot][equipped].name.."\n\n"..Identity.Names[slot].." / "..c.identitySlot.." of "..#Identity.Order.." categories\nCustomize your look, call sign and flight effects. These never affect power."
+            options={opt("BROWSE "..string.upper(Identity.Names[slot]),function() c.identityItem=1;open("identityItem") end),opt("NEXT CATEGORY  ›",function() c.identitySlot=nextIndex(c.identitySlot,#Identity.Order);c.identityItem=1;Panels.render(client,kind) end),opt("SHIP LIVERIES",function() open("styles") end)}
+        else
+            body=item.name.."\n"..(equipped==item.id and "EQUIPPED" or owned and "AVAILABLE" or Identity.requirement(item)).."\n\n"..c.identityItem.."/"..#list.." variants. Cosmetic only."
+            options={}
+            if can and not s.suspended and owned and equipped~=item.id then table.insert(options,opt("EQUIP "..string.upper(item.name),function() send("equipIdentity",{slot=slot,id=item.id}) end))
+            elseif item.premium and not owned and s.passId and s.passId>0 then table.insert(options,opt("VIEW PAINT COLLECTION",function() MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer,s.passId) end)) end
+            table.insert(options,opt("NEXT VARIANT  ›",function() c.identityItem=nextIndex(c.identityItem,#list);Panels.render(client,kind) end))
+            table.insert(options,opt("BACK TO CATEGORIES",function() open("identity") end))
+        end
     elseif kind=="preferences" then
         title="STATION SETTINGS"
-        local keys={"music","effects","reduced"};local names={"OFF","LOW","MEDIUM","HIGH"}
+        local keys={"music","effects"};local names={"OFF","LOW","MEDIUM","HIGH"}
         body="Saved to your profile when confirmed.\n\nMusic: "..names[p.settings.music+1].."\nEffects: "..names[p.settings.effects+1].."\nReduced effects: "..(p.settings.reduced and "ON" or "OFF").."\n\nShip, pilot, artifact and difficulty selections are also saved."
         options={}
         for _,key in ipairs(keys) do local k=key;table.insert(options,opt(k=="reduced" and "TOGGLE REDUCED EFFECTS" or ("CHANGE "..string.upper(k)),function()
             if can and not s.suspended then if k=="reduced" then pref(k,not p.settings.reduced) else pref(k,(p.settings[k]+1)%4) end end
         end)) end
+        table.insert(options,opt("GRAPHICS / ACCESSIBILITY",function() open("graphics") end))
+    elseif kind=="graphics" then
+        title="GRAPHICS & ACCESSIBILITY"
+        local q=p.settings.quality or "auto"
+        body="Detail: "..string.upper(q).."\nReduced motion / effects: "..(p.settings.reduced and "ON" or "OFF").."\nHigh contrast warnings: "..(p.settings.highContrast and "ON" or "OFF").."\n\nAuto reduces decorative effects on slower devices. No gameplay changes."
+        options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
     elseif kind=="coop" then
         title="COOPERATIVE EXPEDITION"
         local q=s.squad or {count=0}
-        body="2–4 pilots in this server fly one shared expedition. The captain flies the flagship and selects drafts; wing pilots fire support weapons and cast their own support abilities. Shared fleet hull.\n\n"..q.count.."/4 pilots waiting"..(q.joined and "\nYou are in the departure queue." or "").."\nNo suspend/resume. Separate career records."
+        body="2–4 pilots in this server fly one shared expedition. The captain flies the command ship and selects shared drafts; wing pilots fire support weapons and cast their own support abilities. Independent hulls and shields. Rescue disabled teammates with one charge per pilot. Wing training points unlock complementary weapons, hull or support upgrades.\n\n"..q.count.."/4 pilots waiting"..(q.joined and "\nYou are in the departure queue." or "").."\nNo suspend/resume. Separate career records."
         options={}
         if q.joined then
             if q.captain and q.count>=2 then table.insert(options,opt("LAUNCH CONVOY",function() send("coopLaunch") end)) end

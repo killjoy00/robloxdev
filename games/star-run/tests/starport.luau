@@ -67,9 +67,9 @@ state=L.courseStep(nil,1,0);state,event=L.courseStep(state,3,1);assert(not state
 state=L.courseStep(nil,1,0);state,event=L.courseStep(state,nil,1,true);assert(not state and event=="fall")
 state=L.courseStep(nil,1,0);state,event=L.courseStep(state,nil,61);assert(not state and event=="timeout")
 state=L.courseStep(nil,1,0);state=L.courseStep(state,2,1);state,event=L.courseStep(state,1,2);assert(state.index==1 and state.started==2 and event=="start")
-assert(#L.Stations==14)
+assert(#L.Stations==15)
 assert(L.liftTarget("liftUp",39,3.5,54)==L.Lift.upper)
 assert(L.liftTarget("liftDown",39,15,54)==L.Lift.lower)
 assert(not L.liftTarget("liftDown",39,3.5,54) and not L.liftTarget("liftUp",0,4,0) and not L.liftTarget("invalid",39,3.5,54))
-print("Starport: seven berths, fourteen stations, ownership guards, map waypoints, ordered nine-pad course and proximity-validated lift passed")
+print("Starport: seven berths, fifteen stations, ownership guards, map waypoints, ordered nine-pad course and proximity-validated lift passed")
 return true

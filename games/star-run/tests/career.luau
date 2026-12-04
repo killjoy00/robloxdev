@@ -72,7 +72,7 @@ assert(not Run.convoyCast(run,1,"aegis") and not Run.convoyCast(run,2,"mend") an
 run.hull=20;assert(Run.convoyCast(run,4,"mend") and run.hull>20)
 for _=1,28 do Run.step(run,.1) end
 assert(Convoy.member(run.convoy,2).cooldown<13 and #run.friendly>0)
-assert(Convoy.remove(run.convoy,1) and Convoy.captain(run.convoy,2) and not Run.convoyCast(run,2,"aegis"))
+assert(Run.convoyLeave(run,1) and Convoy.captain(run.convoy,2) and not Run.convoyCast(run,2,"aegis"))
 run.phase="ended";run.stageClears=4;run.win=true
 local row=Career.summary(run,"convoy:2",day);row.mode="coop";row.role="Captain"
 local coop=assert(FlightStore.mutate(p,"owner","coopReward","convoy:2",{record=row,seen=run.seenEnemies,cores=Convoy.reward(run)}))

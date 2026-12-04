@@ -60,6 +60,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.quick=button(self.hud,UDim2.fromScale(.70,.10),UDim2.fromScale(.28,.065),"QUICK LAUNCH",function() self:open(self.state and self.state.suspended and "recovery" or "ship:"..(self.state and self.state.selectedShip or "vanguard")) end,cyan)
     self.mapButton=button(self.hud,UDim2.fromScale(.70,.175),UDim2.fromScale(.28,.055),"STATION MAP",function() self:openCustom("map") end,white)
     button(self.hud,UDim2.fromScale(.82,.238),UDim2.fromScale(.16,.052),"SETTINGS",function() self:openCustom("preferences") end,muted)
+    button(self.hud,UDim2.fromScale(.63,.238),UDim2.fromScale(.17,.052),"EMOTE",function() self.send("pilotEmote") end,mint)
     self.tip=text(self.hud,UDim2.fromScale(.25,.87),UDim2.fromScale(.50,.065),"Explore the station • approach a terminal to interact",white,15)
     self.courseHud=new("Frame",self.hud,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.fromScale(.5,.765),Size=UDim2.fromScale(.47,.096),BackgroundColor3=dark,BackgroundTransparency=.12,BorderSizePixel=0,Visible=false})
     new("UISizeConstraint",self.courseHud,{MaxSize=Vector2.new(420,70)});rounded(self.courseHud,Color3.fromRGB(180,149,255))
@@ -345,6 +346,7 @@ function Client:scan()
     for _,id in ipairs(Campaign.ShipOrder) do
         local m=port:FindFirstChild("Berth_"..id)
         if m and m:IsA("Model") then
+            Art.decal(m,s.profile.identity and s.profile.identity.decal or "none")
             local selected=(s.profile.styles or {})[id] or "standard"
             if self.stylePreview and self.stylePreview.ship==id then selected=self.stylePreview.id elseif not Career.styleOwned(s.profile,selected,s.premium) then selected="standard" end
             Art.style(m,selected)
@@ -364,6 +366,7 @@ function Client:cleanup()
     local t=self.transition
     if not t then return end
     if t.model then t.model:Destroy() end
+    for _,m in ipairs(t.followers or {}) do m:Destroy() end
     if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase) end
     if t.source and t.source.Parent then for _,p in ipairs(t.source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     self.transition=nil;self:restoreCamera()
@@ -388,6 +391,7 @@ function Client:depart(name,arg)
     local port=workspace:FindFirstChild("StarportOne");local source=port and port:FindFirstChild("Berth_"..id)
     if source and source:IsA("Model") and workspace.CurrentCamera and not s.profile.settings.reduced then
         t.source=source;t.base=source:GetPivot();t.model=source:Clone();t.model.Name="Local departure";t.model.Parent=workspace
+        Art.decal(t.model,s.profile.identity and s.profile.identity.decal or "none");Art.departure(t.model,s.profile.identity and s.profile.identity.departure or "standard")
         t.trails={};for _,p in ipairs(t.model:GetDescendants()) do if p:IsA("BasePart") and p.Name=="EngineTrail" then table.insert(t.trails,p) end end
         t.gate=port:FindFirstChild("Gate_"..id);if t.gate then t.gateBase=t.gate:GetPivot() end
         for _,p in ipairs(source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
@@ -412,14 +416,28 @@ function Client:arrive(previous,s)
     self.panel=false;self.custom=nil
     if s.profile.settings.reduced then return end
     self.cue("card",.32,.86)
-    local dead=previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)
+    local dead=(previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)) or previous.coopDowned
+    local identity=previous.personalIdentity or s.profile.identity or {}
+    local ship=previous.shipId
+    if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
     local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
     self.transition=t;self.cinema.BackgroundTransparency=.12
-    self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or "WELCOME BACK"
+    self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
     self.cinemaCaption.Text=dead and "Recovery capsule safely docked." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
     if workspace.CurrentCamera then
-        t.model=dead and Art.escapePod(workspace) or Art.ship(workspace,"player",previous.shipId,1)
+        t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
+        if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
         t.model.Name="Local arrival";t.model:ScaleTo(2.1);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
+        if previous.coop and previous.win then
+            t.followers={}
+            for _,m in ipairs(previous.convoy or {}) do
+                if m.active and not m.downed and m.id~=previous.coopMember then
+                    local follower=Art.ship(workspace,"player",m.shipId,1);follower.Name="Local convoy arrival";follower:ScaleTo(1.7)
+                    Art.style(follower,m.paint or "standard");Art.decal(follower,(m.identity or {}).decal or "none")
+                    table.insert(t.followers,follower)
+                end
+            end
+        end
     end
 end
 function Client:update(s)
@@ -478,6 +496,10 @@ function Client:tick(dt)
             if t.model and camera then
                 local pos=t.base.Position+Vector3.new(0,11*(1-a)^2,-15*(1-a))
                 t.model:PivotTo(CFrame.new(pos))
+                for i,m in ipairs(t.followers or {}) do
+                    local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-a),i*3)
+                    m:PivotTo(CFrame.new(pos+offset))
+                end
                 camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(t.base.Position+Vector3.new(14,10,-15),pos)
             end
             self.cinema.BackgroundTransparency=t.model and math.clamp(a*3,0,1) or .14
@@ -491,7 +513,7 @@ function Client:tick(dt)
     if not self.gui.Enabled or (self.state and self.state.run) then return end
     if not self.lastScan or self.clock-self.lastScan>1.5 then self.lastScan=self.clock;self:scan() end
     if self.state and self.state.profile.settings.reduced then return end
-    if not self.lastAnim or self.clock-self.lastAnim>=.05 then
+    if not self.lastAnim or self.clock-self.lastAnim>=(self.lowDetail and .12 or .05) then
         self.lastAnim=self.clock
         for o,v in pairs(self.animations) do
             if not o.Parent then self.animations[o]=nil

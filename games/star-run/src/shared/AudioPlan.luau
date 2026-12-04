@@ -1,6 +1,12 @@
 -- Pure, deterministic audio event routing. Presentation only.
 local A={}
 A.Keys={"cruise","boss","pulse","seeker","explosion","shield","nova","impact","warning","card","bossexplosion","hit","lowhull","barrage","chrono","mend","overdrive","victory","defeat","start","readyaegis","readybarrage","readychrono","readymend","readynova","readyoverdrive","engine"}
+A.SectorKeys={"starport","ion","foundry","citadel","archive"}
+function A.musicKey(r)
+    if not r then return "starport" end
+    if r.mode=="archive" then return "archive" end
+    return ({[1]="cruise",[2]="ion",[3]="foundry",[4]="citadel"})[r.world] or "cruise"
+end
 A.Fallback={bossexplosion="explosion",hit="impact",lowhull="warning",barrage="seeker",chrono="shield",mend="shield",overdrive="seeker",victory="card",defeat="nova",start="card",readyaegis="shield",readybarrage="shield",readychrono="shield",readymend="shield",readynova="shield",readyoverdrive="shield"}
 A.Ready={aegis="readyaegis",barrage="readybarrage",chrono="readychrono",mend="readymend",nova="readynova",overdrive="readyoverdrive"}
 A.VoiceCap=16
@@ -54,6 +60,12 @@ function A.events(state,r,now)
         state.ready={}
         cue("card","result",.62,1.1)
     end
+    if r.coopEvent and r.coopEvent~=old.coopEvent and r.coopEvent>0 then
+        local msg=string.lower(r.coopMessage or "")
+        if string.find(msg,"rescued",1,true) then cue("mend","alert",.74,1.15)
+        elseif string.find(msg,"disabled",1,true) then cue("warning","alert",.78,.75)
+        else cue("card","alert",.65,1.12) end
+    end
     local priorPhase=old.phase
     if r.phase~=priorPhase then
         if r.phase=="ejection" then
@@ -66,6 +78,7 @@ function A.events(state,r,now)
             cue("card","ui",.55,r.phase=="merchant" and .73 or 1.10)
         elseif r.phase=="rivalIntro" then
             cue("warning","alert",.86,.72)
+        elseif r.phase=="combat" and priorPhase=="coopDeparture" then cue("start","result",.68,1.1)
         elseif r.phase=="combat" and priorPhase~="merchant" then cue("card","ui",.32,1.24) end
     end
     if r.boss and not old.boss and r.world==old.world then

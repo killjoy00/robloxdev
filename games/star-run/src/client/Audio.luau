@@ -15,10 +15,12 @@ function Audio.new()
     self.musicGroup=new("SoundGroup",SoundService,"StarRunMusic"); self.musicGroup.Volume=.65
     self.effectsGroup=new("SoundGroup",SoundService,"StarRunEffects"); self.effectsGroup.Volume=1
     local preload={}
-    for _,key in ipairs(Plan.Keys) do
+    local keys=table.clone(Plan.Keys)
+    for _,key in ipairs(Plan.SectorKeys) do table.insert(keys,key) end
+    for _,key in ipairs(keys) do
         local id=Assets[key]
         if id then
-            if key=="cruise" or key=="boss" then
+            if key=="cruise" or key=="boss" or table.find(Plan.SectorKeys,key) then
                 local sound=new("Sound",folder,key)
                 sound.SoundId="rbxassetid://"..id; sound.Looped=true; sound.Volume=0; sound.SoundGroup=self.musicGroup
                 self.music[key]=sound; table.insert(preload,sound)
@@ -115,28 +117,27 @@ function Audio.tick(self,dt)
     if self.clock<(self.duckUntil or 0) then cruise*=.74;boss*=.74 end
     local engine=self.engine
     if engine then
-        local target=self.effectsLevel>0 and (self.portAmbient and .012 or Plan.engineGain(self.run)) or 0
+        local target=self.effectsLevel>0 and (self.portAmbient and .022 or Plan.engineGain(self.run)) or 0
         if self.clock<(self.duckUntil or 0) then target*=.45 end
         if target>0 and engine.IsLoaded and not engine.IsPlaying then engine:Play() end
         engine.Volume+=(target-engine.Volume)*(1-math.exp(-dt*4))
         engine.PlaybackSpeed=target>.05 and 1.12 or .94
         if target==0 and engine.Volume<.003 and engine.IsPlaying then engine:Stop() end
     end
-    local target={cruise=cruise,boss=boss}
-    -- Same-length synchronized arrangements. When either track first becomes
-    -- available, start at the other track's phase; thereafter crossfade only.
-    for _,key in ipairs({"cruise","boss"}) do
-        local sound=self.music[key]
-        if sound and sound.IsLoaded and not sound.IsPlaying and self.musicLevel>0 then
-            local other=self.music[key=="cruise" and "boss" or "cruise"]
+    local key=Plan.musicKey(self.run)
+    if not self.music[key] or not self.music[key].IsLoaded then key="cruise" end
+    local target={[key]=cruise,boss=boss}
+    -- Only current and fading tracks play. Never synchronize unrelated scores.
+    -- Original cruise/boss stems still share phase when switching between them.
+    for id,sound in pairs(self.music) do
+        local want=self.musicLevel>0 and (target[id] or 0) or 0
+        if want>0 and sound.IsLoaded and not sound.IsPlaying then
+            local other=(id=="cruise" or id=="boss") and self.music[id=="cruise" and "boss" or "cruise"]
             if other and other.IsPlaying and sound.TimeLength>0 then sound.TimePosition=other.TimePosition%sound.TimeLength end
             sound:Play()
         end
-        if sound then
-            local want=self.musicLevel>0 and target[key] or 0
-            sound.Volume+=(want-sound.Volume)*(1-math.exp(-dt*3.6))
-            if self.musicLevel==0 and sound.Volume<.005 and sound.IsPlaying then sound:Pause() end
-        end
+        sound.Volume+=(want-sound.Volume)*(1-math.exp(-dt*2.4))
+        if want==0 and sound.Volume<.005 and sound.IsPlaying then sound:Pause() end
     end
 end
 return Audio

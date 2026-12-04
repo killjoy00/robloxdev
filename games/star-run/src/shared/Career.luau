@@ -6,6 +6,9 @@ local Modes=if script then require(script.Parent.FlightModes) else require("./Fl
 local Abilities=if script then require(script.Parent.Abilities) else require("./Abilities")
 local Build=if script then require(script.Parent.Build) else require("./Build")
 local Choices=if script then require(script.Parent.Choices) else require("./Choices")
+local Identity=if script then require(script.Parent.PilotIdentity) else require("./PilotIdentity")
+C.Identity=Identity
+local Quality=if script then require(script.Parent.Quality) else require("./Quality")
 C.HistoryLimit=24
 C.DailyLimit=3660
 C.StyleOrder={"standard","sunburst","aurora","midnight","spectrum","royal","neon"}
@@ -44,17 +47,18 @@ local function ranks(v)
 end
 function C.cleanSummary(v)
     if type(v)~="table" or not Campaign.Ships[v.ship] or not Meta.Pilots[v.pilot] or not Modes.Difficulties[v.difficulty] then return nil end
-    return {id=str(v.id,96),day=Modes.validDay(v.day) and v.day or "",date=Modes.validDay(v.date) and v.date or "",ship=v.ship,pilot=v.pilot,role=str(v.role,24),difficulty=v.difficulty,mode=v.mode=="endless" and "endless" or v.mode=="archive" and "archive" or v.mode=="coop" and "coop" or "campaign",world=number(v.world,4),endless=number(v.endless,100000),kills=number(v.kills,100000),level=number(v.level,100000,1),seconds=number(v.seconds,10000000),cores=number(v.cores,10000),score=number(v.score,1000000000),win=v.win==true,archive=v.archive==true,reason=str(v.reason,160),weapons=ranks(v.weapons),abilities=ranks(v.abilities),systems=ranks(v.systems),dealt=ranks(v.dealt),taken=ranks(v.taken),totalDealt=number(v.totalDealt,1000000000),totalTaken=number(v.totalTaken,1000000000)}
+    return {id=str(v.id,96),day=Modes.validDay(v.day) and v.day or "",date=Modes.validDay(v.date) and v.date or "",ship=v.ship,pilot=v.pilot,role=str(v.role,24),rescues=number(v.rescues,10),downed=v.downed==true,wingPerks=ranks(v.wingPerks),difficulty=v.difficulty,mode=v.mode=="endless" and "endless" or v.mode=="archive" and "archive" or v.mode=="coop" and "coop" or "campaign",world=number(v.world,4),endless=number(v.endless,100000),kills=number(v.kills,100000),level=number(v.level,100000,1),seconds=number(v.seconds,10000000),cores=number(v.cores,10000),score=number(v.score,1000000000),win=v.win==true,archive=v.archive==true,reason=str(v.reason,160),weapons=ranks(v.weapons),abilities=ranks(v.abilities),systems=ranks(v.systems),dealt=ranks(v.dealt),taken=ranks(v.taken),totalDealt=number(v.totalDealt,1000000000),totalTaken=number(v.totalTaken,1000000000)}
 end
 function C.summary(s,id,date)
     return C.cleanSummary({id=id,date=date,day=s.dailyDay,ship=s.shipId,pilot=s.pilotId,difficulty=s.difficulty or "normal",mode=s.mode,world=s.stageClears,endless=s.endlessCleared,kills=s.kills,level=s.level,seconds=s.t,cores=s.cores,score=Modes.score(s),win=s.win,archive=s.archiveWon,reason=s.reason,weapons=s.weaponRanks,abilities=s.abilityRanks,systems=s.ranks,dealt=s.results.dealt,taken=s.results.taken,totalDealt=s.results.totalDealt,totalTaken=s.results.totalTaken})
 end
 function C.clean(p,v)
     p.history={};p.dailyRecords={};p.dailyDays=0;p.discovery={};p.styles={}
-    p.settings={music=2,effects=3,reduced=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
+    p.settings={music=2,effects=3,reduced=false,quality="auto",highContrast=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
     p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false
     p.difficultyBest={normal=0,hard=0,insane=0}
     p.stats.dailyDays=0
+    Identity.clean(p,type(v)=="table" and v.identity or nil)
     if type(v)~="table" then return end
     p.legacyScavenger=v.legacyScavenger==true or (v.legacyScavenger==nil and (p.stats.clearedRuns or 0)>=3)
     if type(v.history)=="table" then
@@ -85,7 +89,7 @@ function C.clean(p,v)
     if type(v.styles)=="table" then for ship,id in pairs(v.styles) do if Campaign.Ships[ship] and C.Styles[id] then p.styles[ship]=id end end end
     if type(v.settings)=="table" then
         local s=v.settings
-        p.settings.music=number(s.music,3,2);p.settings.effects=number(s.effects,3,3);p.settings.reduced=s.reduced==true
+        p.settings.music=number(s.music,3,2);p.settings.effects=number(s.effects,3,3);p.settings.reduced=s.reduced==true;p.settings.quality=Quality.valid(s.quality) and s.quality or "auto";p.settings.highContrast=s.highContrast==true
         if Modes.Difficulties[s.difficulty] then p.settings.difficulty=s.difficulty end
         if Campaign.owned(p,s.ship) then p.settings.ship=s.ship end
         if Meta.pilotOwned(p,s.pilot) then p.settings.pilot=s.pilot end
@@ -102,7 +106,8 @@ function C.preference(p,value)
     elseif k=="artifact" and type(v)=="string" and Choices.owned(p,v) then p.settings.artifact=v
     elseif k=="difficulty" and type(v)=="string" and Modes.Difficulties[v] then p.settings.difficulty=v
     elseif (k=="music" or k=="effects") and type(v)=="number" and v%1==0 and v>=0 and v<=3 then p.settings[k]=v
-    elseif k=="reduced" and type(v)=="boolean" then p.settings.reduced=v
+    elseif (k=="reduced" or k=="highContrast") and type(v)=="boolean" then p.settings[k]=v
+    elseif k=="quality" and Quality.valid(v) then p.settings.quality=v
     else return false end
     return true
 end

@@ -23,6 +23,7 @@ local Meta=Run.Meta
 local Rival=Run.Rival
 local Modes=Run.Modes
 local Career=Profile.Career
+local Identity=Career.Identity
 local Convoy=Run.Convoy
 local queue,groups={},{}
 local Product=require(shared:WaitForChild("CosmeticProduct"))
@@ -43,21 +44,27 @@ local function verifyPass(player,s)
     local ok,owned=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,Product.passId) end)
     if ok then s.premium=owned==true end
 end
-local function send(player,s)
+local function send(player,s,sharedSnapshot)
     if player.Parent~=Players or s.closing then return end
     local member=s.coop and Convoy.member(s.run.convoy,player.UserId)
-    Port.sync(player,s.run~=nil,s.suspended~=nil,member and member.shipId or s.run and s.run.shipId)
+    local identity=Identity.effective(s.profile,s.premium)
+    Port.sync(player,s.run~=nil,s.suspended~=nil,member and member.shipId or s.run and s.run.shipId,identity)
     if not s.ready then return end
     local d=daily();s.lastDailyDay=d.day;local inLobby=not s.run or s.run.phase=="ended"
     local ownRecord=s.profile.dailyRecords[d.day]
-    local profile={settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
-    local snapshot=s.run and Run.snapshot(s.run) or nil
+    local profile={identity=identity,settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
+    local snapshot=sharedSnapshot and table.clone(sharedSnapshot) or s.run and Run.snapshot(s.run) or nil
     if member and snapshot then
-        snapshot.paint=s.run.paint or "standard"
-        snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize
+        local captain=Convoy.command(s.run)
+        snapshot.identity=captain and captain.identity or identity;snapshot.personalIdentity=member.identity or identity
+        snapshot.paint=captain and captain.paint or s.run.paint or "standard"
+        snapshot.shipId=captain and captain.shipId or s.run.shipId
+        snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize;snapshot.coopMember=member.id
+        snapshot.coopDepartureRemaining=s.run.departureRemaining;snapshot.coopDowned=member.downed;snapshot.hull=member.hull;snapshot.maxHull=member.maxHull;snapshot.shield=member.shield;snapshot.maxShield=member.maxShield
+        if not member.captain then snapshot.hitId=member.hitId;snapshot.lastHit=member.lastHit;snapshot.shieldBreakId=member.shieldBreakId or 0;snapshot.guard=member.guard;snapshot.statuses={} end
         snapshot.cores=s.run.phase=="ended" and Convoy.reward(s.run) or 0
         if not member.captain and s.run.phase=="combat" then
-            snapshot.slots={member.ability};snapshot.abilityRanks={[member.ability]=1};snapshot.cooldowns={[member.ability]=member.cooldown}
+            snapshot.slots=not member.downed and {member.ability} or {};snapshot.abilityRanks=not member.downed and {[member.ability]=1} or {};snapshot.cooldowns=not member.downed and {[member.ability]=member.cooldown} or {}
         end
     end
     channel:FireClient(player,{profile=profile,squad={count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
@@ -70,11 +77,12 @@ local function unqueue(player)
     if Convoy.leave(queue,player.UserId) then notifyQueue() end
 end
 local function sendGroup(g)
-    for p,session in pairs(g.members) do send(p,session) end
+    local snapshot=Run.snapshot(g.run)
+    for p,session in pairs(g.members) do send(p,session,snapshot) end
 end
 local function exitGroup(player,s)
     local g=s.coop;if not g then return end
-    Convoy.remove(g.run.convoy,player.UserId);g.members[player]=nil
+    Run.convoyLeave(g.run,player.UserId);g.members[player]=nil
     s.run=nil;s.coop=nil;s.settled=false;s.simulator=false;s.message="Returned from the convoy."
     if not next(g.members) then groups[g.id]=nil else sendGroup(g) end
     send(player,s)
@@ -90,7 +98,7 @@ local function launchGroup(player,s)
         if not p or not eligible(q) then s.message="Wait until all queued pilots are ready, or rejoin the queue.";send(player,s);return false end
         local paint=q.profile.styles[q.selectedShip] or "standard"
         if not Career.styleOwned(q.profile,paint,q.premium) then paint="standard" end
-        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint})
+        table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint,identity=Identity.effective(q.profile,q.premium)})
         members[p]=q
     end
     -- Standardized co-op Hangar. No paid or stored permanent upgrade power.
@@ -98,11 +106,12 @@ local function launchGroup(player,s)
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
     run.paint=roster[1].paint
-    local g={id=HttpService:GenerateGUID(false),run=run,members=members}
+    local g={id=HttpService:GenerateGUID(false),run=run,members=members,startAt=os.clock()+3.8}
+    run.phase="coopDeparture";run.departureRemaining=3.8
     groups[g.id]=g
     table.clear(queue)
     for p,q in pairs(members) do
-        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Shared fleet hull / separate wing abilities."
+        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Independent hulls / wing builds / rescue."
     end
     notifyQueue();sendGroup(g);return true
 end
@@ -228,7 +237,7 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="preference" then selected(s) end
                 if operation=="hopRecord" and not s.practice then Boards.sync(player.UserId,s.profile) end
             end
-        elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="hopRecord") then
+        elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="identity" or operation=="hopRecord") then
             s.message=transportOK and "Selection unavailable." or "Setting not confirmed. Retry when ready."
         elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
             if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
@@ -244,6 +253,7 @@ local function settle(player,s,synchronous)
             local m=Convoy.member(s.run.convoy,player.UserId)
             if m then
                 local row=Career.summary(s.run,s.runId,Modes.day());row.mode="coop";row.role=m.role;row.ship=m.shipId;row.pilot=m.pilotId
+                row.rescues=m.rescued;row.downed=m.downed;row.wingPerks=table.clone(m.perks)
                 transact(player,s,"coopReward",s.runId,{record=row,seen=s.run.seenEnemies,cores=Convoy.reward(s.run)},synchronous)
             end
         end
@@ -312,6 +322,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if s.loading or s.busy or not s.ready or s.blocked or s.closing then return end
     if s.unsavedStart then if action=="retryCheckpoint" then checkpoint(player,s,"start") end;return end
     if action=="elevator" and not s.run then Port.elevator(player,value);return end
+    if action=="pilotEmote" and not s.run then Port.emote(player);return end
     if s.suspended then
         if action=="resumeFlight" then s.run=s.suspended;s.suspended=nil;s.message="Flight resumed.";settle(player,s);send(player,s) end
         return
@@ -325,6 +336,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
         if action=="coopExit" and s.run.phase~="ended" then exitGroup(player,s);return end
         if action=="hangar" and s.run.phase=="ended" and s.settled then exitGroup(player,s);return end
         if action=="settle" then settle(player,s);return end
+        if action=="coopRescue" then if Run.convoyRescue(s.run,player.UserId,value) then sendGroup(s.coop) end;return end
+        if action=="coopUpgrade" then if Run.convoyUpgrade(s.run,player.UserId,value) then sendGroup(s.coop) end;return end
         if action=="cast" and not Convoy.captain(s.run.convoy,player.UserId) then
             if Run.convoyCast(s.run,player.UserId,value) then sendGroup(s.coop) end;return
         end
@@ -351,6 +364,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="preference" and not s.run and not s.pendingPurchase and type(value)=="table" then
         local candidate=clean(s.profile)
         if Career.preference(candidate,value) then transact(player,s,"preference",HttpService:GenerateGUID(false),{key=value.key,value=value.value}) end
+    elseif action=="equipIdentity" and not s.run and not s.pendingPurchase and type(value)=="table" then
+        local candidate={slot=value.slot,id=value.id,verifiedPremium=s.premium==true}
+        if Identity.equip(clean(s.profile),candidate) then transact(player,s,"identity",HttpService:GenerateGUID(false),candidate) end
     elseif action=="equipStyle" and not s.run and not s.pendingPurchase and type(value)=="table" then
         local candidate={ship=value.ship,style=value.style,verifiedPremium=s.premium==true}
         if Career.equip(clean(s.profile),candidate) then transact(player,s,"style",HttpService:GenerateGUID(false),candidate) end
@@ -450,7 +466,11 @@ RunService.Heartbeat:Connect(function(dt)
     local ticks=math.floor(acc/.1); acc-=ticks*.1
     for _,g in pairs(groups) do
         local r=g.run
-        if r.phase=="combat" then
+        if r.phase=="coopDeparture" then
+            r.departureRemaining=math.max(0,g.startAt-os.clock())
+            if r.departureRemaining<=0 then r.phase="combat" end
+            sendGroup(g)
+        elseif r.phase=="combat" then
             for _=1,ticks do if r.phase~="combat" then break end;Run.step(r,.1) end
             sendGroup(g)
         end
