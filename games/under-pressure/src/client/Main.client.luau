@@ -119,17 +119,18 @@ local function update(new)
  for _,other in ipairs(s.players) do if other.status=="aboard" then aboard+=1 end end
  info.Text="DIVE "..s.round.."/6   |   "..(s.phase=="lobby" and ready or aboard).." crew   |   "..(p and p.total or 0).." pts"
  if s.phase=="lobby" or s.phase=="finished" then
-  stay.Visible=s.host==id and s.phase=="finished";escape.Visible=not s.tutorial
+  stay.Visible=s.phase=="finished";escape.Visible=not s.tutorial
   title.Text=s.phase=="finished" and "expedition complete." or "under pressure."
-  stay.Text=s.phase=="finished" and "Play again" or "Start dive"
+  local voted=s.rematch and table.find(s.rematch.opted or {},id)~=nil
+  stay.Text=s.phase=="finished" and (voted and "Cancel ready" or "Ready for rematch") or "Start dive"
   escape.Text="Return to harbor"
   if s.phase=="finished" then
    local best=-1
    for _,other in ipairs(s.players) do if other.status~="spectator" then best=math.max(best,other.total) end end
    local winners={}
    for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
-   status.Text="Winners: "..table.concat(winners,", ")
-  else status.Text="Waiting for your boarded crew to arrive";stay.Visible=false end
+   local v=s.rematch;status.Text=v and ("Rematch ready "..v.votes.."/"..v.humans..(v.humans<v.minimum and " • Need "..v.minimum.." humans" or v.votes==v.humans and v.rematchReady<v.humans and " • Saving career" or "")) or ("Winners: "..table.concat(winners,", "))
+  else local v=s.arrival;status.Text=v and ("Crew loaded "..v.ready.."/"..math.max(v.humans,v.minimum)..(v.waitExpired and " • You can return" or "")) or "Waiting for your boarded crew to arrive";stay.Visible=false end
  elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
  else
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
@@ -196,7 +197,7 @@ end
 stay.Activated:Connect(function()
  if not s then return end
  if training then if s.phase=="lobby" then Tutorial.start(training,Workspace:GetServerTimeNow());update(Tutorial.snapshot(training));lessonLabels() elseif s.phase=="finished" then beginTraining()else choose("stay")end;return end
- if s.phase=="lobby" or s.phase=="finished" then task.spawn(function()pcall(function()command:InvokeServer("start")end)end) else choose("stay") end
+ if s.phase=="finished" then local m=s.match;task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("start",m)end);if not ok or not result then status.Text="Rematch request unavailable. Try again."end end) elseif s.phase~="lobby" then choose("stay") end
 end)
 escape.Activated:Connect(function()
  if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
@@ -214,7 +215,7 @@ local function compose(ownChoice)
  local combined=table.clone(publicState)
  if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
  if privateState then
-  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version;combined.homecoming=privateState.homecoming;combined.patron=privateState.patron;combined.patronConfigured=privateState.patronConfigured
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version;combined.homecoming=privateState.homecoming;combined.recentRecap=privateState.recentRecap;combined.patron=privateState.patron;combined.patronConfigured=privateState.patronConfigured
  end
  combined.ownChoice=ownChoice
  receiveLive(combined)
@@ -243,8 +244,8 @@ event.OnClientEvent:Connect(function(kind,payload)
   latestReactions=payload;compose()
  end
 end)
-local initial=command:InvokeServer("state")
-if initial then
+local initialOK,initial=pcall(function()return command:InvokeServer("state")end)
+if initialOK and initial then
  local accepted=acceptPublic(initial.public);acceptPrivate(initial.private)
  compose(accepted and initial.ownChoice or nil)
  if accepted and initial.ownChoice and not training and seq==0 then seq=initial.ownChoice.seq;selected=initial.ownChoice.choice;confirmed=true end
@@ -255,7 +256,9 @@ PromptService.PromptShown:Connect(function(prompt)
  if shell and port.found[shell] then prompt.Enabled=false;return end
  if key and s then for _,b in ipairs(s.bays or {})do if b.id==key then prompt.ActionText=table.find(b.members,id) and "Leave submarine" or "Board submarine";break end end end
 end)
+local clientReadyMatch=nil;local readyRequestAt=-100;local readyInFlight=false;local lastStatePoll=-100
 RunService.RenderStepped:Connect(function(dt)
+ if not s and os.clock()-lastStatePoll>2 then lastStatePoll=os.clock();task.spawn(function()local ok,packet=pcall(function()return command:InvokeServer("state")end);if ok and packet then acceptPublic(packet.public);acceptPrivate(packet.private);compose(packet.ownChoice)end end)end
  if social.lounge then LobbyUI.frame(social.lounge)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
@@ -290,7 +293,8 @@ RunService.RenderStepped:Connect(function(dt)
   local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(finalAngle,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
   local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
  end
- depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or s.phase=="finished" and "Six dives complete" or s.autoStartAt and string.format("Starting in %ds",math.max(0,math.ceil(s.autoStartAt-Workspace:GetServerTimeNow()))) or "Ready room"
+ local launchDue=s.phase=="lobby" and s.arrival and s.arrival.due or s.phase=="finished" and s.rematch and s.rematch.due
+ depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or launchDue and string.format("Diving in %ds",math.max(0,math.ceil(launchDue-Workspace:GetServerTimeNow()))) or s.phase=="finished" and "Six dives complete" or "Ready room"
  bar.Size=UDim2.fromScale(fraction,1)
  bar.BackgroundColor3=remain<1.7 and s.phase=="dive" and Color3.fromRGB(250,117,79) or Color3.fromRGB(255,190,75)
  if s.phase=="dive" then local allowed=active()==true;stay.Active=allowed;escape.Active=allowed else stay.Active=true;escape.Active=true end
@@ -303,4 +307,8 @@ RunService.RenderStepped:Connect(function(dt)
  else panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
+ -- Acknowledge only after the cabin, HUD and camera have rendered a frame.
+ if not training and not s.harbor and s.expedition and (s.phase=="lobby" or s.phase=="finished") and clientReadyMatch~=s.match and not readyInFlight and os.clock()-readyRequestAt>2 then
+  local m=s.match;readyInFlight=true;readyRequestAt=os.clock();task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("clientReady",m)end);readyInFlight=false;if ok and result then clientReadyMatch=m end end)
+ end
 end)
