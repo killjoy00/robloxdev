@@ -292,7 +292,7 @@ end
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,150);votePanel.Visible=false
-local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.22),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
+local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.15),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
 local voteButtons={}
 local modeButtons={}
 local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,13)
@@ -535,6 +535,7 @@ local function read()
     if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1 end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
     Audio.setLobby(freeLobby());Audio.start()
+    if changed and freeLobby() and data.phase=="results" then Audio.ambient("crowd") end
     eventLabel.Text=string.upper((data.mode=="survival" and "Survival Showdown" or data.mode=="rapid" and "Rapid Fire" or data.mode=="team" and "Team Showdown" or "Classic").." / "..(data.event or "Mixed"))
     local q=data.question
     local s=own()

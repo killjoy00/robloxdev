@@ -209,6 +209,20 @@ function D.build(parent)
             end
         end
     end
+    -- A pair of friendly animated studio ushers flank the welcome runner.
+    for i,side in ipairs({-1,1}) do
+        local x,z=side*8.3,126
+        local tint=i==1 and blue or pink
+        disc(m,"Usher platform",3.3,.25,x,.18,z,plum)
+        at(m,"Usher body",Vector3.new(1.65,1.8,1.1),x,1.6,z,tint)
+        local head=at(m,"Usher head",Vector3.new(1.5,1.4,1.4),x,3.16,z,cream,Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
+        for _,dx in ipairs({-.26,.26}) do at(m,"Usher eyes",Vector3.new(.17,.19,.12),x+dx,3.20,z+.66,ink) end
+        for _,dx in ipairs({-.48,.48}) do at(m,"Usher shoes",Vector3.new(.63,.55,.85),x+dx,.55,z+.09,ink) end
+        local arm=p(m,"Usher waving arm",Vector3.new(.45,1.38,.45),CFrame.new(x+side*1.02,1.85,z)*CFrame.Angles(0,0,side*.42),tint)
+        local rest=arm.CFrame
+        Tween:Create(arm,TweenInfo.new(.95+i*.19,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{CFrame=rest*CFrame.Angles(0,0,side*1.08)}):Play()
+        neon(m,"Usher badge",Vector3.new(.35,.35,.10),CFrame.new(x,1.92,z+.60),gold)
+    end
     -- Live broadcast wall faces the plaza; scores and questions use only public snapshots.
     local boardCF=CFrame.lookAt(Vector3.new(36,7.5,118),Vector3.new(0,7.5,118))
     local live=p(m,"Live show cinema",Vector3.new(22,10,.45),boardCF,ink)

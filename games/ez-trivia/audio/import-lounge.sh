@@ -42,4 +42,9 @@ code=$(curl -sS --max-time 45 -o trivia-audio-result/grants.json -w '%{http_code
 echo "TRIVIA_AUDIO_PERMISSION HTTP $code"
 jq -c '{successAssetIds,errors,error}' trivia-audio-result/grants.json || true
 test "${code:0:1}" = 2
+id=$(jq -er .lounge.id trivia-audio-result/assets.json)
+jq -e --arg id "$id" 'any(.successAssetIds[]?;tostring==$id) and ((.errors // [])|length)==0' trivia-audio-result/grants.json >/dev/null
+curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$id" -o trivia-audio-result/lounge-readback.json
+jq -e --arg id "$id" '(.assetId|tostring)==$id and .assetType=="Audio"' trivia-audio-result/lounge-readback.json >/dev/null
+echo "EZ_LOUNGE_VERIFIED $id $(jq -r '.moderationResult.moderationState // "unknown"' trivia-audio-result/lounge-readback.json)"
 cat trivia-audio-result/assets.json

@@ -4,6 +4,7 @@ local A={}
 local enabled=true
 local inLobby=false
 local currentMusic=nil
+local ambienceSerial=0
 local sounds={}
 local volumes={theme=.12,intro=.23,tick=.16,correct=.30,wrong=.21,victory=.33,choose=.12,crowd=.18}
 local group=Instance.new("SoundGroup");group.Name="EZTriviaAudio";group.Volume=1;group.Parent=SoundService
@@ -28,6 +29,15 @@ local function updateMusic()
 end
 function A.setLobby(value)
     if inLobby~=(value==true) then inLobby=value==true;updateMusic() end
+end
+-- Use the approved original crowd and chime assets at a low ambient level.
+-- A local, short cue shares the mute group and never cuts off match sounds.
+function A.ambient(name)
+    if not enabled or not inLobby or not sounds[name] then return end
+    ambienceSerial+=1
+    local cue=sounds[name]:Clone();cue.Name="StudioAmbience";cue.Looped=false;cue.Volume=name=="crowd" and .055 or .045
+    cue.PlaybackSpeed=name=="choose" and .87 or 1;cue.Parent=SoundService;cue:Play()
+    game:GetService("Debris"):AddItem(cue,4)
 end
 function A.toggle()
     enabled=not enabled;group.Volume=enabled and 1 or 0;updateMusic();return enabled

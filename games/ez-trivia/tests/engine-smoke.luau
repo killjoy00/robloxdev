@@ -1,0 +1,53 @@
+-- Read-only test of the actual published place's Luau modules in an isolated engine task.
+-- Does not execute Main.server, touch DataStores, make purchases or save the place.
+local RS=game:GetService("ReplicatedStorage")
+local Server=game:GetService("ServerScriptService"):WaitForChild("GameServer")
+local R=require(RS.Shared.Rules)
+local Modes=require(RS.Shared.Modes)
+local L=require(RS.Shared.LobbyLayout)
+local Stage=require(Server.Stage)
+local Effects=require(Server.AnswerEffects)
+local Pass=require(RS.Shared.PassConfig)
+assert(game.PlaceId==104059448588974 and game.GameId==10780773350,"wrong place")
+assert(Pass.id==2110738456,"unexpected pass id")
+local stage=Stage.new()
+assert(stage.lobby.model.Name=="Showtime Studio Lobby")
+assert(stage.lobby.liveTitle and stage.lobby.liveBody and stage.lobby.liveClock and stage.lobby.liveScores)
+local n=0
+for _,obj in ipairs(stage.lobby.model:GetDescendants()) do
+    if obj:IsA("BasePart") then
+        n+=1
+        assert(obj.Anchored and not obj.CanTouch,"unexpected moving/touching lobby geometry")
+    end
+end
+assert(n>150,"lobby geometry missing")
+assert(stage.lobby.model:FindFirstChild("backstage foundation") and stage.lobby.model:FindFirstChild("vault foundation"))
+local spawn=stage.model:FindFirstChild("Studio arrival")
+assert(spawn and spawn:IsA("SpawnLocation") and L.contains(spawn.Position.X,spawn.Position.Z))
+for i,zone in ipairs(R.Zones) do
+    assert(R.zone(zone[1],4,zone[2])==i and stage.pads[i].CanCollide)
+end
+local q={id="smoke",tier="easy",category="Test",prompt="Two plus two?",answers={"One","Two","Three","Four"},correct=4,explanation="Four."}
+stage:phase("question",q,1,"rapid")
+stage:showLobby({mode="rapid",phase="question",question=R.public(q,false),standings={}})
+assert(stage.lobby.liveBody.Text:find("Two plus two?",1,true))
+assert(not stage.lobby.liveBody.Text:find("ANSWER:",1,true))
+stage:phase("reveal",q,1,"survival")
+stage:distribution({1,0,1,2},0,4)
+stage:showLobby({mode="survival",phase="reveal",question=R.public(q,true),standings={{name="Sample",active=true,lives=2,points=100}}})
+assert(stage.lobby.liveBody.Text:find("ANSWER: Four",1,true))
+Effects.reveal(stage.model,{1,0,1,2},4)
+local effects=stage.model:FindFirstChild("Answer reaction effects")
+assert(effects and #effects:GetChildren()>0)
+for _,obj in ipairs(effects:GetDescendants()) do if obj:IsA("BasePart") then assert(not obj.CanCollide and not obj.CanTouch and obj.Anchored) end end
+Effects.clear()
+local lives=Modes.initLives({1,2})
+for _=1,3 do Modes.lose(lives,1,1,4) end
+assert(lives[1]==0 and lives[2]==3)
+local catalog={}
+for _,module in ipairs(Server.Questions:GetChildren()) do if module:IsA("ModuleScript") then table.insert(catalog,require(module)) end end
+for _,group in ipairs(require(Server.VisualPuzzles).groups) do table.insert(catalog,group) end
+assert(#catalog==20 and #assert(Modes.rapidQuestions(catalog,Random.new(1734)))==5)
+stage.model:Destroy()
+print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion

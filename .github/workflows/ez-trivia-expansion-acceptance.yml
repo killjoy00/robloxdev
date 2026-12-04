@@ -1,0 +1,40 @@
+name: EZ Trivia expansion publication acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/tests/acceptance-v2.json
+  pull_request:
+    paths:
+      - games/ez-trivia/tests/acceptance-v2.json
+      - games/ez-trivia/tests/verify-publication.sh
+      - games/ez-trivia/tests/engine-smoke.luau
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash -n games/ez-trivia/tests/verify-publication.sh
+          jq -e '.universe=="10780773350" and .place=="104059448588974" and .pass=="2110738456" and .read_only==true' games/ez-trivia/tests/acceptance-v2.json
+  verify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify live pass metadata, exact publication and isolated engine smoke
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash games/ez-trivia/tests/verify-publication.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-expansion-acceptance
+          path: smoke-receipts/*.json
+          if-no-files-found: ignore
