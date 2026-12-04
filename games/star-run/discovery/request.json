@@ -1,5 +1,5 @@
 {
-  "mode": "provision",
+  "mode": "activate",
   "universe_id": "10780526228",
   "place_id": "94083437446941",
   "description": "STAR / RUN — build your ship, survive the fleet, conquer four sectors. Choose from seven distinct ships, draft weapons and active abilities, discover fusions, take on rival captains and survive massive bosses. Explore Starport One, personalize your pilot and ship, climb global leaderboards and take on a shared Daily Challenge. Fly solo or launch a 2–4 pilot cooperative expedition with independent hulls, wing training and teammate rescue. Free to play. Optional cosmetics only; no purchased combat power.",
@@ -16,5 +16,54 @@
     "citadel",
     "archive"
   ],
-  "generation": "v2-portable-vorbis"
+  "generation": "v2-portable-vorbis",
+  "published_sha": "2c679f44ece234cb239e1643f6611897eaaeac99",
+  "publication_run": 47394396746,
+  "assets": {
+    "Image_icon": {
+      "id": "119420837449273",
+      "type": "Image",
+      "state": "Reviewing"
+    },
+    "Image_convoy": {
+      "id": "88325035051373",
+      "type": "Image",
+      "state": "Reviewing"
+    },
+    "Image_boss": {
+      "id": "118110037561147",
+      "type": "Image",
+      "state": "Reviewing"
+    },
+    "Image_starport": {
+      "id": "86283862286134",
+      "type": "Image",
+      "state": "Reviewing"
+    },
+    "Audio_starport": {
+      "id": "123528156324412",
+      "type": "Audio",
+      "state": "Reviewing"
+    },
+    "Audio_ion": {
+      "id": "73865311758589",
+      "type": "Audio",
+      "state": "Reviewing"
+    },
+    "Audio_foundry": {
+      "id": "118263259577015",
+      "type": "Audio",
+      "state": "Reviewing"
+    },
+    "Audio_citadel": {
+      "id": "71943861728684",
+      "type": "Audio",
+      "state": "Reviewing"
+    },
+    "Audio_archive": {
+      "id": "120658562707996",
+      "type": "Audio",
+      "state": "Reviewing"
+    }
+  }
 }

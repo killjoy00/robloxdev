@@ -56,9 +56,12 @@ elif [[ "$mode" == verify || "$mode" == activate ]]; then
    code=$(api "$base/assets/v1/assets/$id" -o "$o/check-$key.json" -w '%{http_code}');check "$code" "$o/check-$key.json"
    jq -e --arg id "$id" --arg type "$type" '(.assetId|tostring)==$id and .assetType==$type' "$o/check-$key.json" >/dev/null
    state=$(jq -r '.moderationResult.moderationState // "unknown"' "$o/check-$key.json");echo "STAR_RUN_MEDIA_STATUS $key $id $state"
-   if [[ "$mode" == activate && "$type" == Image && "$state" != "Approved" ]]; then echo "::error::Image not approved";exit 1;fi
+   
  done < <(jq -r '.assets|to_entries[]|[.key,.value.id,.value.type]|@tsv' "$m")
  if [[ "$mode" == activate ]]; then
+   for key in Image_icon Image_convoy Image_boss Image_starport; do
+      jq -e '.moderationResult.moderationState=="Approved"' "$o/check-$key.json" >/dev/null || { echo "::notice::Discovery activation gated: image $key is not approved";exit 1; }
+   done
    sha=$(jq -er '.published_sha|select(test("^[a-f0-9]{40}$"))' "$m")
    run=$(jq -er '.publication_run|numbers' "$m")
    curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$run" -o "$o/publication.json"
