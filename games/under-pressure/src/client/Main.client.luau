@@ -63,10 +63,12 @@ local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.n
 local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
 local lessonButton=Instance.new("TextButton");lessonButton.Name="GuidedFirstDive";lessonButton.Position=UDim2.fromScale(.72,.015);lessonButton.Size=UDim2.fromScale(.25,.12);lessonButton.Text="First dive";lessonButton.TextColor3=Color3.fromRGB(78,104,79);lessonButton.BackgroundColor3=Color3.fromRGB(246,224,167);lessonButton.Font=Enum.Font.GothamBold;lessonButton.TextScaled=true;lessonButton.Visible=false;lessonButton.Parent=panel;local lc=Instance.new("UICorner");lc.CornerRadius=UDim.new(0,8);lc.Parent=lessonButton;local lt=Instance.new("UITextSizeConstraint");lt.MinTextSize=10;lt.MaxTextSize=14;lt.Parent=lessonButton
 local HarborUI=require(script.Parent:WaitForChild("HarborUI"))
+local HarborView=require(script.Parent:WaitForChild("HarborView"));local harborView=HarborView.new()
+local HarborCrew=require(script.Parent:WaitForChild("HarborCrew"));local harborCrew=HarborCrew.new()
 local PromptService=game:GetService("ProximityPromptService")
 local inHarbor=false
 local port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
- if kind=="sound" then Audio.mute(audio,not audio.muted)else Effects.setReduced(fx,not fx.reduced)end
+ if kind=="sound" then Audio.mute(audio,not audio.muted)elseif kind=="avatars" then HarborCrew.setEnabled(harborCrew,not harborCrew.enabled)else Effects.setReduced(fx,not fx.reduced)end
  soundToggle.Text=audio.muted and "Sound off" or "Sound on";reduced.Text=fx.reduced and "FX low" or "FX on"
 end,function()social:station("help")end)
 local function me()
@@ -77,11 +79,11 @@ local function update(new)
  s=new
  local hub=s.harbor==true and not training
  if hub then
-  if not inHarbor then social.panel.Visible=false;port.options.Visible=false;cameraPose=nil;fx.grade.TintColor=Color3.fromRGB(255,250,236);fx.grade.Contrast=.16;fx.grade.Saturation=.22 end
-  inHarbor=true;PromptService.Enabled=true;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
+  if not inHarbor then HarborView.enter(harborView);HarborCrew.setActive(harborCrew,true);social.panel.Visible=false;port.options.Visible=false;cameraPose=nil;fx.grade.TintColor=Color3.fromRGB(255,250,236);fx.grade.Contrast=.16;fx.grade.Saturation=.22 end
+  inHarbor=true;HarborCrew.update(harborCrew,s);PromptService.Enabled=not social.panel.Visible and not port.options.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
   social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());return
  end
- if inHarbor then inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
+ if inHarbor then HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
  cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
@@ -223,10 +225,11 @@ local function acceptPrivate(new)
  return false
 end
 event.OnClientEvent:Connect(function(kind,payload)
- if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;HarborUI.note(port,payload);if not inHarbor and s and (s.phase=="lobby" or s.phase=="finished")then status.Text=payload end;return end
+ if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;HarborUI.note(port,payload,string.find(payload,"Preparing your submarine",1,true) and 30 or 5);if not inHarbor and s and (s.phase=="lobby" or s.phase=="finished")then status.Text=payload end;return end
+ if kind=="shell" then HarborUI.collect(port,payload);local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root then for _,v in ipairs(root:GetDescendants())do if v:IsA("ProximityPrompt") and v:GetAttribute("ShellId")==payload.id then v.Enabled=false end end end;return end
  if kind=="station" and inHarbor then
   port.options.Visible=false;social.panel.Visible=false
-  if payload=="lesson" then beginTraining()elseif payload=="settings" then port.options.Visible=true;port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full"else social:station(payload)end;return
+  if payload=="lesson" then beginTraining()elseif payload=="settings" then port.options.Visible=true;port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off"else social:station(payload)end;return
  end
  if kind=="shared" and acceptPublic(payload) then compose()
  elseif kind=="private" and acceptPrivate(payload) then compose()
@@ -241,13 +244,19 @@ if initial then
  if accepted and initial.ownChoice and not training and seq==0 then seq=initial.ownChoice.seq;selected=initial.ownChoice.choice;confirmed=true end
 end
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
+PromptService.PromptShown:Connect(function(prompt)
+ if not inHarbor then return end;local key=prompt:GetAttribute("BayId");local shell=prompt:GetAttribute("ShellId")
+ if shell and port.found[shell] then prompt.Enabled=false;return end
+ if key and s then for _,b in ipairs(s.bays or {})do if b.id==key then prompt.ActionText=table.find(b.members,id) and "Leave submarine" or "Board submarine";break end end end
+end)
 RunService.RenderStepped:Connect(function(dt)
  if social.lounge then LobbyUI.frame(social.lounge)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  if inHarbor then
-  HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";social:frame(fx.reduced)
-  local camera=Workspace.CurrentCamera;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
+  HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
+  harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible
+  local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
  end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
