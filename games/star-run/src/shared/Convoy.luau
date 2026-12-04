@@ -24,7 +24,7 @@ function C.new(roster)
         if type(member.id)~="number" or seen[member.id] or type(member.shipId)~="string" then return nil end
         seen[member.id]=true
         local role=C.Roles[i]
-        out[i]={id=member.id,shipId=member.shipId,pilotId=member.pilotId,name=member.name or "",paint=member.paint or "standard",role=role.name,ability=role.ability,cooldown=0,maxCooldown=role.cooldown or 0,x=role.x,z=role.z,fire=.35*i,active=true,captain=i==1}
+        out[i]={id=member.id,shipId=member.shipId,pilotId=member.pilotId,name=member.name or "",paint=member.paint or "standard",identity=member.identity,role=role.name,ability=role.ability,cooldown=0,maxCooldown=role.cooldown or 0,x=role.x,z=role.z,fire=.35*i,active=true,captain=i==1}
     end
     return out
 end
@@ -96,6 +96,7 @@ function C.leaveFlight(s,id)
     local m=C.member(s.convoy,id)
     if not m then return false,false end
     local captain=m.captain
+    if s.phase=="ended" then m.active=false;return true,true end
     if captain then C.sync(s) end
     m.active=false;m.captain=false
     if captain then return true,C.promote(s) end

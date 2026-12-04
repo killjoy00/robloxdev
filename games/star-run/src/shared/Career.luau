@@ -6,6 +6,8 @@ local Modes=if script then require(script.Parent.FlightModes) else require("./Fl
 local Abilities=if script then require(script.Parent.Abilities) else require("./Abilities")
 local Build=if script then require(script.Parent.Build) else require("./Build")
 local Choices=if script then require(script.Parent.Choices) else require("./Choices")
+local Identity=if script then require(script.Parent.PilotIdentity) else require("./PilotIdentity")
+C.Identity=Identity
 C.HistoryLimit=24
 C.DailyLimit=3660
 C.StyleOrder={"standard","sunburst","aurora","midnight","spectrum","royal","neon"}
@@ -55,6 +57,7 @@ function C.clean(p,v)
     p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false
     p.difficultyBest={normal=0,hard=0,insane=0}
     p.stats.dailyDays=0
+    Identity.clean(p,type(v)=="table" and v.identity or nil)
     if type(v)~="table" then return end
     p.legacyScavenger=v.legacyScavenger==true or (v.legacyScavenger==nil and (p.stats.clearedRuns or 0)>=3)
     if type(v.history)=="table" then

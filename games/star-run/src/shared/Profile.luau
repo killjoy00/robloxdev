@@ -65,6 +65,8 @@ function Profile.apply(old,operation,id,value)
         if not Career.preference(p,value) then return nil end
     elseif operation=="style" then
         if not Career.equip(p,value) then return nil end
+    elseif operation=="identity" then
+        if not Career.Identity.equip(p,value) then return nil end
     elseif operation=="dailyReward" then
         local pay=type(value)=="table" and Career.daily(p,value,id)
         if type(pay)~="number" then return nil end
