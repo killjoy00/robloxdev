@@ -57,6 +57,21 @@ local catalog={}
 for _,module in ipairs(Server.Questions:GetChildren()) do if module:IsA("ModuleScript") then table.insert(catalog,require(module)) end end
 for _,group in ipairs(require(Server.VisualPuzzles).groups) do table.insert(catalog,group) end
 assert(#catalog==20 and #assert(Modes.rapidQuestions(catalog,Random.new(1734)))==5)
+local Shop=require(RS.Shared.ShopConfig)
+local Career=require(RS.Shared.Career)
+local Credits=require(RS.Shared.PartyCredits)
+assert(#Shop.Passes==4)
+for _,item in ipairs(Shop.Passes) do assert(item.id>0) end
+for _,spec in pairs(Career.CosmeticFields) do
+    for _,item in ipairs(spec.list) do if item.pass then
+        assert(not Career.allowed(spec.list,item.id,100,true,{}))
+        assert(Career.allowed(spec.list,item.id,1,false,{},{[item.pass]=true}))
+    end end
+end
+local credit=Credits.grant(nil,"engine-fixture");credit=Credits.grant(credit,"engine-fixture");assert(credit.balance==1)
+credit=Credits.redeem(credit,"engine-redeem");credit=Credits.redeem(credit,"engine-redeem");assert(credit.balance==0)
+assert(require(Server.Premium) and require(Server.TriviaBadges) and require(Server.PartyCredits))
+print("EZ_SHOP_ENGINE_PASS")
 stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS"
