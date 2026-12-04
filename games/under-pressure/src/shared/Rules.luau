@@ -5,10 +5,10 @@ R.hazards = {0, .05, .10, .25, .40, .60, .60}
 function R.pointsAt(turn)return turn*(turn+1)/2 end
 function R.hazardAt(turn,fragility)return R.hazards[math.min(turn,#R.hazards)]*(fragility or 1) end
 R.escapeBonuses={closeCall=2,soloLaunch=1}
-R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus"}
-R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice"}
-R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones"}
-R.pods={"classic","bubble","rocket","teacup"}
+R.animals={"otter","axolotl","cat","frog","penguin","rabbit","pufferfish","crab","seal","shark","turtle","octopus","golden_otter","moon_axolotl"}
+R.suits={"sunshine","mint","coral","lavender","sky","rose","lime","lemon","navy","peach","plum","ice","treasure","midnight"}
+R.accessories={"none","captain","beanie","bow","crown","snorkel","flower","headphones","pearl","lantern"}
+R.pods={"classic","bubble","rocket","teacup","shell","jelly"}
 R.emotes={"wave","dance","salute","facepalm","heart","cry","flex","yawn"}
 R.victories={"confetti","bubble","salute","glow","spotlight","carnival"}
 R.victoryNames={confetti="Confetti Splash",bubble="Bubble Burst",salute="Captain's Salute",glow="Abyssal Glow",spotlight="Last Aboard",carnival="Coral Carnival"}

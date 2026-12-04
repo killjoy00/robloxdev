@@ -92,3 +92,33 @@ assert(R.botStayChance(5,"Cautious",3,0,0,1)<cautious and R.botStayChance(5,"Dar
 assert(R.botStayChance(100,"Reckless",3,0,0,3)<R.botStayChance(7,"Reckless",3,0,0,3))
 for _,entry in ipairs(R.bots)do for turn=1,100 do local chance=R.botStayChance(turn,entry[2],6,10,50,1);assert(chance>0 and chance<1)end end
 print("Distinct bot risk curves, score-aware decisions and solo personalities passed")
+
+-- Preserve legacy cosmetic defaults and make new rewards explicit and monotonic.
+local C=require("../src/shared/CosmeticCatalog")
+local Route=require("../src/shared/Routing")
+assert(C.allowed({},"animal","otter") and C.allowed({},"suit","ice") and C.allowed({},"pod","teacup"))
+assert(not C.allowed({},"animal","golden_otter") and not C.allowed({},"pod","jelly"))
+local owned=C.earn({wins=5,deepest=800,matches=5,online=10,closeCalls=5,solos=3,soloLaunches=5,dives=60},{confetti=true})
+for category,values in pairs(C.rewards)do for value in pairs(values)do assert(C.allowed(owned,category,value));assert(C.allowed(C.earn({},owned),category,value));assert(not C.allowed({},category,value))end end
+assert(C.title({solos=3})=="Last Aboard Legend")
+assert(Route.code("0123-4567-abcd")=="01234567ABCD" and not Route.code("bad") and not Route.code({}))
+local function lobby(job,count,phase,at,depart)return {value={job=job,count=count,capacity=100,public=true,phase=phase,place=123,at=at,depart=depart}}end
+local found=Route.best({lobby("self",99,"lobby",100),lobby("full",100,"lobby",100),lobby("active",90,"dive",100),lobby("stale",80,"lobby",70),lobby("leaving",50,"lobby",100,104),lobby("smaller",3,"lobby",100),lobby("best",12,"lobby",100,110)},"self",123,100)
+assert(found and found.job=="best")
+assert(not Route.best({lobby("self",99,"lobby",100)},"self",123,100))
+print("Earned cosmetic catalog, grandfathered free looks, monotonic ownership, party code and lobby selection passed")
+-- CPU benchmark for actual game rules; not a network or graphics benchmark.
+local started=os.clock();local advances=0;local reactions=0;local snapshots=0
+for gameIndex=1,20 do
+ local m=R.new(100,function()return .999 end,function()return .5 end)
+ for j=1,100 do assert(R.add(m,tostring(j),"Diver "..j,false))end
+ assert(R.start(m,"1",0))
+ while m.phase~="finished" do
+  if m.phase=="dive" then
+   for j=1,100 do local id=tostring(j);local p=m.players[id];if p.status=="aboard" then assert(R.choose(m,id,m.match,m.round,m.turn,(m.turn>=3 or (j%3==0 and m.turn==1)) and "escape" or "stay",1,m.started))end;if R.react(m,id,"wave",m.started)then reactions+=1 end end
+   local public=R.snapshot(m,nil);assert(#public.players==100 and public.ownChoice==nil and public.fragility==nil);snapshots+=1
+  end
+  assert(R.advance(m,m.deadline));advances+=1;assert(advances<1000)
+ end
+end
+print(string.format("100-diver rule stress: 20 matches, %d transitions, %d reactions, %d snapshots, %.4fs CPU",advances,reactions,snapshots,os.clock()-started))

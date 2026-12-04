@@ -2,7 +2,7 @@
 local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local P={}
 local C=Color3.fromRGB
-local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225)}
+local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128)}
 local ink=C(40,80,96)
 function P.create(parent,q)
  local _,index=Layout.kind(q.id,q.animal,q.suit);local color=colors[index];local style=q.pod or "classic"
@@ -18,6 +18,10 @@ function P.create(parent,q)
   piece("Rocket body",Vector3.new(1.75,3.6,1.75),Vector3.zero,color)
   piece("Rocket nose",Vector3.new(1.05,1.3,1.05),Vector3.new(0,1.47,0),C(240,166,130))
   for _,sgn in ipairs({-1,1}) do local fin=piece("Rocket fin",Vector3.new(.68,1.25,.43),Vector3.new(sgn*.89,-1.2,0),C(240,166,130),Enum.PartType.Block);fin.CFrame*=CFrame.Angles(0,0,sgn*.28)end
+ elseif style=="shell" then
+  piece("Pearl shell",Vector3.new(3.1,2.8,2.4),Vector3.zero,C(242,191,161));for i=-2,2 do piece("Shell ridge",Vector3.new(.35,2.5,.45),Vector3.new(i*.45,0,1),color)end
+ elseif style=="jelly" then
+  piece("Jelly canopy",Vector3.new(2.8,1.75,2.65),Vector3.new(0,.65,0),C(184,159,228),nil,.15);piece("Jelly cabin",Vector3.new(1.9,2.05,1.9),Vector3.new(0,-.18,0),color);for i=0,5 do local angle=i*math.pi/3;piece("Jelly tassel",Vector3.new(.24,.9,.24),Vector3.new(math.cos(angle),-1.25,math.sin(angle)),C(175,214,231))end
  elseif style=="teacup" then
   piece("Cup",Vector3.new(2.75,1.75,2.4),Vector3.new(0,-.4,0),color)
   piece("Saucer",Vector3.new(3.1,.27,2.7),Vector3.new(0,-1.28,0),C(245,226,184))

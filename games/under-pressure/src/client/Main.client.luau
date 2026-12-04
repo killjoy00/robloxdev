@@ -191,7 +191,7 @@ local function compose(ownChoice)
  local combined=table.clone(publicState)
  if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
  if privateState then
-  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle
  end
  combined.ownChoice=ownChoice
  receiveLive(combined)
@@ -205,6 +205,7 @@ local function acceptPrivate(new)
  return false
 end
 event.OnClientEvent:Connect(function(kind,payload)
+ if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;return end
  if kind=="shared" and acceptPublic(payload) then compose()
  elseif kind=="private" and acceptPrivate(payload) then compose()
  elseif kind=="reactions" and (not latestReactions or payload.revision>latestReactions.revision) and (not publicState or payload.revision>publicState.revision) then
