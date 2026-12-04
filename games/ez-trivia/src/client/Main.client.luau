@@ -424,7 +424,7 @@ local function geometry()
         b.Position=UDim2.fromScale(col/cols+.006,row/rows+.025/rows);b.Size=UDim2.fromScale(1/cols-.012,.94/rows)
     end
     votePanel.Position=studio and UDim2.new(.5,0,0,70) or UDim2.fromScale(.5,.31)
-    votePanel.Size=studio and UDim2.new(.90,0,0,142) or UDim2.fromScale(.90,.25)
+    votePanel.Size=studio and UDim2.new(.90,0,0,math.min(142,math.floor(height*.30))) or UDim2.fromScale(.90,.25)
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
     rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
@@ -564,7 +564,7 @@ local function read()
         eyebrow.Text=data.spec.tiebreak and "SUDDEN DEATH" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.tier).."  /  "..(data.spec.tiebreak and "TIED LEADERS" or tostring(data.spec.multiplier).."× POINTS")
         question.Text=string.upper(q.category)
-        info.Text=data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
+        info.Text=data.mode=="survival" and "Three lives. A wrong or skipped answer costs one." or data.mode=="rapid" and "Nine seconds to pick. Five questions." or data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
         status.Text=s.competing and "GET READY" or "SPECTATOR • predict the answer"
         if changed and not freeLobby() then Audio.play("intro") end
     elseif isQuestion and q then

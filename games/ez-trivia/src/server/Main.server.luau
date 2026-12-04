@@ -144,7 +144,7 @@ local function publish(phase,deadline,index,q,reveal,winners)
         data.predictions=predictionResults
         data.distribution=distribution;data.skipped=skipped
     end
-    stage:phase(phase,q,index)
+    stage:phase(phase,q,index,mode)
     if phase=="reveal" then stage:distribution(distribution,skipped,q.correct);AnswerEffects.reveal(stage.model,distribution,q.correct) else AnswerEffects.clear() end
     Lobby.phase(phase=="lobby" or phase=="waiting" or phase=="results")
     host:act(phase,q,index,phase=="reveal" and distribution or nil,skipped,Rooms.private(),mode,teamWinner,teamResult,data.teamSwing)

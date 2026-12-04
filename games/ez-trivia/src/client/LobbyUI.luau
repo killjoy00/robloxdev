@@ -84,6 +84,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
         local art=not done and s.question.visual or nil
         local previous=visual:FindFirstChildOfClass("UIAspectRatioConstraint");if previous then previous:Destroy() end
         FlagView.draw(visual,art)
+        for _,pixel in ipairs(visual:GetChildren()) do if pixel.Name=="FlagPixel" then pixel.ZIndex=83 end end
         if art then
             local ratio=art.w/art.h
             local fit=Instance.new("UIAspectRatioConstraint");fit.AspectRatio=ratio;fit.Parent=visual

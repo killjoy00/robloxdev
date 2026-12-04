@@ -3,6 +3,7 @@ local Stage={}
 local Lighting=game:GetService("Lighting")
 local Tween=game:GetService("TweenService")
 local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
+local Modes=require(game:GetService("ReplicatedStorage").Shared.Modes)
 local FlagView=require(game:GetService("ReplicatedStorage").Shared.FlagView)
 local Themes=require(script.Parent.Themes)
 local LobbyDecor=require(script.Parent.LobbyDecor)
@@ -166,7 +167,7 @@ function Stage:stopPulse()
     table.clear(self.tweens)
 end
 function Stage:theme(key) Themes.apply(self,key) end
-function Stage:phase(phase,q,index)
+function Stage:phase(phase,q,index,mode)
     self.lobbyPhase=phase
     self:stopPulse()
     if self.celebration and phase~="results" then
@@ -201,7 +202,7 @@ function Stage:phase(phase,q,index)
             end
         end
     end
-    local spec=R.roundSpec(index or 1)
+    local spec=Modes.spec(mode,index or 1,R.roundSpec(index or 1))
     self.title.Text="EZ TRIVIA / "..((index or 0)>0 and spec.name or "SHOWDOWN")
     if phase~="results" then for _,p in ipairs(self.podiums) do p.Text="" end end
     for _,l in ipairs(self.lights) do

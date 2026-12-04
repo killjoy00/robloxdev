@@ -1,0 +1,42 @@
+name: EZ Trivia original lobby soundtrack
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/audio/lounge-import-v1.json
+  pull_request:
+    paths:
+      - games/ez-trivia/audio/lounge-import-v1.json
+      - games/ez-trivia/audio/lounge.py
+      - games/ez-trivia/audio/import-lounge.sh
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-lounge-import
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash -n games/ez-trivia/audio/import-lounge.sh
+          python3 games/ez-trivia/audio/lounge.py /tmp/lounge
+          python3 -c 'import wave; w=wave.open("/tmp/lounge/lounge.wav"); assert w.getnchannels()==1 and w.getframerate()==22050 and w.getnframes()==24*22050'
+  import:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import and grant only the new original lounge soundtrack
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/audio/import-lounge.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-lounge-receipts
+          path: trivia-audio-result/*.json
+          if-no-files-found: ignore

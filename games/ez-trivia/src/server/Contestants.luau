@@ -220,6 +220,9 @@ function C.update(player,kind,score,earned)
             local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
             if hum then task.spawn(function() pcall(function() hum:PlayEmote("cheer") end) end) end
         end
+    elseif kind=="miss" and session.kit then
+        local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum then task.spawn(function() pcall(function() hum:PlayEmote("shrug") end) end) end
     end
 end
 function C.react(player,id)
