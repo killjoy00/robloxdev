@@ -2,7 +2,7 @@
 local A={}
 local C=Color3.fromRGB
 local ink=C(37,66,80)
-local suits={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128)}
+local suits={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128),C(119,150,211)}
 local fur={otter=C(185,136,100),axolotl=C(244,180,196),cat=C(244,197,140),frog=C(147,201,137),penguin=C(82,109,135),rabbit=C(234,217,209),pufferfish=C(240,206,125),crab=C(237,139,129),seal=C(154,175,183),shark=C(133,169,198),turtle=C(125,179,153),octopus=C(206,157,204)}
 local cream=C(255,244,216)
 -- Species-specific head proportions: distinguish the crew even at game-camera distance.
@@ -47,6 +47,8 @@ local function decorate(m,style,suit)
   ball(m,"Pearl band",0,3.05,0,1.8,.26,1.3,C(137,195,201));for j=-2,2 do ball(m,"Pearl",j*.32,3.19+(2-math.abs(j))*.12,.55,.28,.28,.25,cream)end
  elseif style=="lantern" then
   ball(m,"Lantern clip",.95,2.95,.18,.20,.38,.24,ink);local lamp=ball(m,"Glowing dive lantern",.95,2.7,.5,.36,.45,.36,C(142,235,217));lamp.Material=Enum.Material.Neon
+ elseif style=="star" then
+  ball(m,"Star band",0,3.02,0,1.75,.26,1.25,C(130,156,206));for i=0,4 do local a=i*math.pi*2/5;tip(m,"Star crown point",math.sin(a)*.52,3.29+math.cos(a)*.27,.58,.32,.52,.22,C(255,219,107),a)end;ball(m,"Star center",0,3.25,.72,.48,.48,.18,C(255,231,157))
  elseif style=="headphones" then
   for j=0,7 do local a=j*math.pi/7;local b=(j+1)*math.pi/7;limb(m,"Headset band",Vector3.new(math.cos(a)*1.03,2.66+math.sin(a)*.84,0),Vector3.new(math.cos(b)*1.03,2.66+math.sin(b)*.84,0),.15,suit)end
   for _,sgn in ipairs({-1,1}) do ball(m,"Ear cushion",sgn*1.02,2.62,.02,.4,.62,.72,suit)end
@@ -54,8 +56,8 @@ local function decorate(m,style,suit)
 end
 function A.create(root,id,name,kind,colorIndex,own,accessory)
  local m=Instance.new("Model");m.Name="Animal_"..id;m:SetAttribute("PlayerId",id);m:SetAttribute("Species",kind);m.Parent=root
- local variant=kind;kind=kind=="golden_otter" and "otter" or kind=="moon_axolotl" and "axolotl" or kind
- local f=variant=="golden_otter" and C(221,169,61) or variant=="moon_axolotl" and C(153,185,227) or fur[kind];local suit=suits[colorIndex]
+ local variant=kind;kind=(kind=="golden_otter" or kind=="coral_otter") and "otter" or kind=="moon_axolotl" and "axolotl" or kind
+ local f=variant=="coral_otter" and C(221,141,132) or variant=="golden_otter" and C(221,169,61) or variant=="moon_axolotl" and C(153,185,227) or fur[kind];local suit=suits[colorIndex]
  local paws={};local anchor=part(m,"SeatPivot",Vector3.zero,Vector3.new(.1,.1,.1),ink);anchor.Transparency=1;m.PrimaryPart=anchor
  if kind=="turtle" then ball(m,"Shell",0,1.05,-.42,2.15,1.83,1.13,C(97,139,111));for _,sgn in ipairs({-1,1}) do ball(m,"Shell rim",sgn*.79,1.04,-.29,.45,1.45,.72,C(151,187,132))end end
  local broad=({penguin=1.08,seal=1.18,pufferfish=1.20,crab=1.16,rabbit=.91,cat=.94,shark=1.04,turtle=1.12,octopus=1.12})[kind] or 1

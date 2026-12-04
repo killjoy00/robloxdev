@@ -36,6 +36,7 @@ function H.frame(self,reduced)
    elseif v.kind=="buoy" then cf=v.base*CFrame.new(0,math.sin(phase*1.6)*.32,0)*CFrame.Angles(0,0,math.sin(phase)*.12)
    elseif v.kind=="ripple" then cf=v.base*CFrame.new(math.sin(phase*.7)*2,0,math.cos(phase*.6)*1.1)
    elseif v.kind=="gull" then cf=v.base*CFrame.new(math.sin(phase*.45)*12,math.sin(phase*.91)*1.2,math.cos(phase*.45)*5)*CFrame.Angles(0,math.sin(phase*.45)*.4,0)
+   elseif v.kind=="tankfish" then cf=v.base*CFrame.new(math.sin(phase*1.2)*.55,math.sin(phase*.8)*.26,0)
    elseif v.kind=="flag" then cf=v.base*CFrame.Angles(0,math.sin(phase*3)*.25,math.sin(phase*2)*.07)end
   end
   if v.obj:IsA("Model")then v.obj:PivotTo(cf)else v.obj.CFrame=cf end

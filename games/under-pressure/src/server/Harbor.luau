@@ -19,7 +19,7 @@ function H.ticket()
  return nil
 end
 function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
- local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},closed=false,lastTick=0}
+ local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},activities={},closed=false,lastTick=0}
  local function msg(p,t)if p and p.Parent==Players then notify(p,t)end end
  local function position(p)
   local char=p and p.Character;local root=char and char:FindFirstChild("HumanoidRootPart");local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -34,7 +34,7 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   return p and p.Parent==Players and canBoard(p) and not self.pending[id] and (not key or atBay(p,key))
  end
  function self:leave(p)local id=tostring(p.UserId);if Queue.leave(self.queue,id,workspace:GetServerTimeNow())then changed();msg(p,"Disembarked. Explore the harbor.");return true end;return false end
- function self:remove(p)local id=tostring(p.UserId);self.pending[id]=nil;self.shells[id]=nil;if Queue.remove(self.queue,id,workspace:GetServerTimeNow())then changed()end end
+ function self:remove(p)local id=tostring(p.UserId);self.pending[id]=nil;self.shells[id]=nil;self.activities[id]=nil;if Queue.remove(self.queue,id,workspace:GetServerTimeNow())then changed()end end
  function self:busy(p)local id=tostring(p.UserId);local key=self.queue.byPlayer[id];return self.pending[id]~=nil or (key~=nil and self.queue.bays[key].launching) end
  function self:board(p,key)
   if self.closed or self:busy(p) or not canBoard(p) then msg(p,"Wait for your profile or current transfer.");return end
@@ -48,6 +48,12 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
    local shell=string.sub(key,7);local known=false;for _,v in ipairs(Layout.shells)do if v.id==shell then known=true;break end end;if not known then return end
    local id=tostring(p.UserId);local found=self.shells[id] or {};self.shells[id]=found
    if not found[shell]then found[shell]=true;local count=0;for _ in pairs(found)do count+=1 end;activate(p,"shell",{id=shell,count=count,total=#Layout.shells})end
+  elseif string.sub(key,1,9)=="activity:" then
+   local id=tostring(p.UserId);local action=string.sub(key,10);local a=self.activities[id] or {last=-100,hop=0};self.activities[id]=a;local now=os.clock();if now-a.last<.45 then return end;a.last=now
+   local _,root=position(p);if action=="ball" and root and self.art.ball then local ball=self.art.ball;if (root.Position-ball.Position).Magnitude>10 then return end;local dir=ball.Position-root.Position;local flat=Vector3.new(dir.X,0,dir.Z);if flat.Magnitude<.1 then flat=Vector3.new(0,0,-1)end;ball.AssemblyLinearVelocity=flat.Unit*12+Vector3.new(0,9,0);activate(p,"activity","Nice bounce!")
+   elseif action=="aquarium" then activate(p,"activity","The fish love their snack!")
+   elseif action=="splash" and root then root.AssemblyLinearVelocity=Vector3.new(0,33,-14);activate(p,"activity","Splash time!")
+   elseif string.sub(action,1,4)=="hop:" then local n=tonumber(string.sub(action,5));if n==1 then a.hop=1;a.started=now;activate(p,"activity","Hop 1/4")elseif n==a.hop+1 and a.started and now-a.started<60 then a.hop=n;if n==4 then activate(p,"activity",string.format("Hop course complete! %.1fs",now-a.started));a.hop=0 else activate(p,"activity","Hop "..n.."/4")end else activate(p,"activity","Start at checkpoint 1.")end end
   else activate(p,key)end
  end,function(p,key)self:board(p,key)end)
  function self:snapshot()return Queue.snapshot(self.queue)end

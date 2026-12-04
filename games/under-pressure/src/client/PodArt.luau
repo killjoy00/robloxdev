@@ -2,7 +2,7 @@
 local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local P={}
 local C=Color3.fromRGB
-local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128)}
+local colors={C(242,174,98),C(97,189,175),C(231,127,136),C(163,148,212),C(113,182,221),C(236,161,185),C(146,191,125),C(243,212,123),C(82,109,146),C(239,183,154),C(153,114,165),C(183,220,225),C(232,181,60),C(47,72,128),C(119,150,211)}
 local ink=C(40,80,96)
 function P.create(parent,q)
  local _,index=Layout.kind(q.id,q.animal,q.suit);local color=colors[index];local style=q.pod or "classic"
@@ -22,6 +22,8 @@ function P.create(parent,q)
   piece("Pearl shell",Vector3.new(3.1,2.8,2.4),Vector3.zero,C(242,191,161));for i=-2,2 do piece("Shell ridge",Vector3.new(.35,2.5,.45),Vector3.new(i*.45,0,1),color)end
  elseif style=="jelly" then
   piece("Jelly canopy",Vector3.new(2.8,1.75,2.65),Vector3.new(0,.65,0),C(184,159,228),nil,.15);piece("Jelly cabin",Vector3.new(1.9,2.05,1.9),Vector3.new(0,-.18,0),color);for i=0,5 do local angle=i*math.pi/3;piece("Jelly tassel",Vector3.new(.24,.9,.24),Vector3.new(math.cos(angle),-1.25,math.sin(angle)),C(175,214,231))end
+ elseif style=="lantern" then
+  piece("Lantern capsule",Vector3.new(2.4,3.05,2.4),Vector3.zero,C(121,202,190),nil,.20);piece("Lantern base",Vector3.new(2.55,.58,2.55),Vector3.new(0,-1.35,0),color);piece("Lantern cap",Vector3.new(2.4,.62,2.4),Vector3.new(0,1.28,0),C(245,209,127));for i=0,5 do local a=i*math.pi/3;piece("Lantern rib",Vector3.new(.20,2.7,.20),Vector3.new(math.cos(a)*1.08,0,math.sin(a)*1.08),ink,Enum.PartType.Block)end
  elseif style=="teacup" then
   piece("Cup",Vector3.new(2.75,1.75,2.4),Vector3.new(0,-.4,0),color)
   piece("Saucer",Vector3.new(3.1,.27,2.7),Vector3.new(0,-1.28,0),C(245,226,184))

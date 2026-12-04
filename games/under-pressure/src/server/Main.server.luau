@@ -82,7 +82,7 @@ local function readyForTravel(p)
 end
 local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
 if harborMode then
- harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
+ harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then notify(p,payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
 end
 local function spawnHarbor(p)
  if not harborMode then return end
