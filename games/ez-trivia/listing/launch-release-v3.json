@@ -1,0 +1,114 @@
+{
+  "version": 3,
+  "universe_id": "10780773350",
+  "place_id": "104059448588974",
+  "description": "Think fast, move fast! Race to the A, B, C or D answer platform before time runs out. Vote for Classic, Red vs Blue Team, three-life Survival or five-question Rapid Fire. Explore Showtime Studio, play arcade quizzes, discover hidden rooms and collect pets, outfits, trails and victory effects. Over 5,100 questions across 20 categories, including world flags and visual puzzles. Try the daily quiz and climb global rankings. Play solo against robot rivals or compete with friends. Optional purchases are cosmetic only.",
+  "passes": [
+    {
+      "key": "neonTrails",
+      "name": "Neon Trails",
+      "price": 29,
+      "description": "Two permanent neon trails: Electric Mint and Pink Pulse. Cosmetic only.",
+      "kind": "pass",
+      "glyph": "TRAILS"
+    },
+    {
+      "key": "celebrations",
+      "name": "Celebration Effects",
+      "price": 49,
+      "description": "Permanent Star Shower and Candy Burst victory effects. Cosmetic only.",
+      "kind": "pass",
+      "glyph": "BURST"
+    },
+    {
+      "key": "pets",
+      "name": "Animated Pet Pack",
+      "price": 79,
+      "description": "Two permanent animated shoulder companions: Pixel Pup and Orbit Bot. Cosmetic only.",
+      "kind": "pass",
+      "glyph": "PETS"
+    },
+    {
+      "key": "vip",
+      "name": "VIP Contestant Pack",
+      "price": 149,
+      "description": "Two exclusive outfits, VIP nameplate title and a golden entrance animation. Cosmetic only.",
+      "kind": "pass",
+      "glyph": "VIP"
+    }
+  ],
+  "product": {
+    "key": "confetti",
+    "name": "Confetti Celebration",
+    "price": 19,
+    "description": "One redeemable lobby confetti celebration credit. No scoring or gameplay benefit.",
+    "kind": "product",
+    "glyph": "PARTY"
+  },
+  "badges": [
+    {
+      "key": "first",
+      "name": "First Show",
+      "description": "Complete your first full public EZ Trivia match.",
+      "glyph": "PLAY"
+    },
+    {
+      "key": "perfect",
+      "name": "Perfect Ten",
+      "description": "Answer every question correctly in a ten-question public match.",
+      "glyph": "10/10"
+    },
+    {
+      "key": "team",
+      "name": "Team Champion",
+      "description": "Win a public Team Showdown.",
+      "glyph": "TEAM"
+    },
+    {
+      "key": "stars",
+      "name": "Studio Explorer",
+      "description": "Discover all five hidden stars.",
+      "glyph": "STARS"
+    },
+    {
+      "key": "arcade",
+      "name": "Arcade Ace",
+      "description": "Earn both the Lightning Quiz and Flag Quest prizes.",
+      "glyph": "ACE"
+    }
+  ],
+  "previews": [
+    {
+      "key": "arena",
+      "altText": "Illustration of contestants choosing colored answer platforms."
+    },
+    {
+      "key": "team",
+      "altText": "Illustration of Red and Blue Team Showdown."
+    },
+    {
+      "key": "survival",
+      "altText": "Illustration of the three-life Survival Showdown."
+    },
+    {
+      "key": "studio",
+      "altText": "Illustration of the Showtime Studio arcade and prize gallery."
+    },
+    {
+      "key": "rapid",
+      "altText": "Illustration of the five-question Rapid Fire mode."
+    }
+  ],
+  "home": [
+    "arena",
+    "team",
+    "survival",
+    "studio"
+  ],
+  "existing_style": {
+    "id": "2110738456",
+    "price": 99
+  },
+  "private_server_price": 49,
+  "expected_badge_cost": 0
+}
