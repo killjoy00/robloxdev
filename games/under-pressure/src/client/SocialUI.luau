@@ -38,18 +38,24 @@ function S.new(gui,command,id)
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
  self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
  self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
- local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel
+ local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel;self.panelLimit=lim
  local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-58,0,23),15);self.heading=heading
  btn(panel,"X",UDim2.new(1,-39,0,4),UDim2.fromOffset(34,25),function()panel.Visible=false end)
  self.pages={}
  local function page(name)local f=Instance.new("Frame");f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,32);f.Size=UDim2.new(1,-16,1,-38);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
+ function self:harborSize(enabled,height)
+  local h=enabled and math.clamp(math.floor(height)-124,190,430) or 210
+  local k=tostring(enabled)..":"..h;if self.harborSizeKey==k then return end;self.harborSizeKey=k
+  panel.Position=enabled and UDim2.new(.5,0,0,110) or UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
+ end
  function self:station(key)
   if key=="look" then if self.savedLook then for k,v in pairs(self.savedLook)do self[k]=v end end;self.refresh();panel.Visible=false;toggle("look","Your diver locker")
   elseif key=="career" then panel.Visible=false;toggle("career","Your career & rivals")
   elseif key=="crew" then panel.Visible=false;toggle("lounge","Crew office");if self.state then LobbyUI.update(self.lounge,self.state)end
-  elseif key=="help" then panel.Visible=false;toggle("help","How to play")end
+  elseif key=="help" then panel.Visible=false;toggle("help","How to play")
+  elseif key=="social" then panel.Visible=false;toggle("chat","Bubble Cafe • wave to the crew")end
  end
  self.chatButton=btn(strip,"Chatter",UDim2.fromScale(0,0),UDim2.fromScale(.19,1),function()toggle("chat","Crew chatter • bluff, not choices")end)
  self.scoresButton=btn(strip,"Scores",UDim2.fromScale(.2025,0),UDim2.fromScale(.19,1),function()toggle("scores","Live standings")end)
