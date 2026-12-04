@@ -82,8 +82,11 @@ local function cosmetics(p,old)
     end
 end
 local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
-Rooms.init(function(p) return not Daily.busy(p) and not Lobby.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
-Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or participants[p.UserId]~=p) end)
+local function activeParticipant(p)
+    return participants[p.UserId]==p and not (mode=="survival" and lives[p.UserId]==0)
+end
+Rooms.init(function(p) return not Daily.busy(p) and not Lobby.busy(p) and (lobbyPhase() or not activeParticipant(p)) end)
+Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or not activeParticipant(p)) end)
 
 local function currentTime() return WS:GetServerTimeNow() end
 local function standings()
@@ -298,7 +301,7 @@ local function allowedRate(p,key,seconds)
     rate[p][key]=now;return true
 end
 local function canQueue(p)
-    return not closing and p.Parent==Players and not Rooms.private() and not Rooms.departing(p) and LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p)
+    return not closing and p.Parent==Players and not Rooms.private() and not Rooms.departing(p) and LobbyLayout.canQueue(currentPhase,activeParticipant(p))
 end
 local function setQueue(p,value)
     if not canQueue(p) or not allowedRate(p,"queue",.4) then return end
@@ -306,7 +309,7 @@ local function setQueue(p,value)
     Lobby.notice(p,value and "You are queued for the next show." or "Explore the studio. Join a show whenever you like.")
 end
 local function lobbyAdmission(p)
-    return not closing and not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) and (lobbyPhase() or participants[p.UserId]~=p)
+    return not closing and not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) and (lobbyPhase() or not activeParticipant(p))
 end
 local function prizeAward(p,kind,id,correct,attempts)
     if not lobbyAdmission(p) then return end
@@ -315,13 +318,17 @@ local function prizeAward(p,kind,id,correct,attempts)
     if save~="Ready" and save~="Saved" then Lobby.notice(p,"Profile not ready; try again.");return end
     if kind=="star" and not table.find(Prizes.Stars,id) then return end
     if kind=="practice" and (correct~=3 or attempts~=3) then return end
+    if kind=="arcade" and (not Prizes.Arcades[id] or correct~=Prizes.Arcades[id].total or attempts~=correct) then return end
+    if kind=="secret" and (not Prizes.Secrets[id] or id=="vault" and Prizes.starCount(profileStars[p])<#Prizes.Stars) then return end
     profileBusy[p]=true;pending+=1
     task.spawn(function()
         local ok,result=pcall(function()
             return store:UpdateAsync(tostring(p.UserId),function(old)
                 old=Career.profile(old)
                 if kind=="star" then Prizes.discover(old,id)
-                elseif kind=="practice" then Prizes.practice(old,correct,attempts) end
+                elseif kind=="practice" then Prizes.practice(old,correct,attempts)
+                elseif kind=="arcade" then Prizes.arcade(old,id,correct,attempts)
+                elseif kind=="secret" then Prizes.secret(old,id) end
                 return old
             end)
         end)
@@ -329,17 +336,19 @@ local function prizeAward(p,kind,id,correct,attempts)
             if ok and type(result)=="table" then
                 applyProfile(p,result)
                 if kind=="star" then Lobby.notice(p,"Star discovered! "..Prizes.starCount(result.club.stars).." / 5 collected.")
-                else Lobby.notice(p,"Practice Chime unlocked! Equip it in Career.") end
+                elseif kind=="practice" then Lobby.notice(p,"Practice Chime unlocked! Equip it in Career.")
+                elseif kind=="arcade" then Lobby.notice(p,result.club.unlocks[Prizes.Arcades[id].unlock] and "Arcade prize unlocked! Equip it in Career." or "Prize not saved. Try again.")
+                elseif kind=="secret" then Lobby.notice(p,result.club.unlocks[Prizes.Secrets[id]] and "Secret prize discovered! Equip it in Career." or "Prize not saved. Try again.") end
             else Lobby.notice(p,"Could not save this prize. Please try again.") end
         end
         profileBusy[p]=nil;pending-=1
     end)
 end
 Lobby.init(stage,catalog,lobbyAdmission,prizeAward,function(p,id) return profileStars[p] and profileStars[p][id]==true end,canQueue,setQueue,function(p,id)
-    if closing or p.Parent~=Players or Rooms.departing(p) or Rooms.holding(p) or Daily.busy(p) or not LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p) then return false end
+    if closing or p.Parent~=Players or Rooms.departing(p) or Rooms.holding(p) or Daily.busy(p) or not LobbyLayout.canQueue(currentPhase,activeParticipant(p)) then return false end
     if id=="daily" or id=="practice" or id=="prizes" then return lobbyAdmission(p) end
     return id=="career" or id=="club" or id=="friends"
-end,Rooms.private())
+end,Rooms.private(),function(key) return FlagPixels[key] or VisualPuzzles.visuals[key] end,function(p) return Prizes.starCount(profileStars[p])==#Prizes.Stars end)
 action.OnServerEvent:Connect(function(p,kind,a,b)
     if closing or type(kind)~="string" then return end
     if kind=="vote" then
@@ -365,7 +374,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
         local value=kind=="equip" and a or b
         local spec=type(field)=="string" and Career.CosmeticFields[field]
         local status=p:GetAttribute("TriviaSave")
-        if not LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p) or not spec or type(value)~="string" then return end
+        if not LobbyLayout.canQueue(currentPhase,activeParticipant(p)) or not spec or type(value)~="string" then return end
         if status~="Ready" and status~="Saved" then return end
         if not Career.allowed(spec.list,value,p:GetAttribute("TriviaLevel") or 1,Premium.owns(p),profileUnlocks[p]) or profileBusy[p] or not allowedRate(p,kind,1) then return end
         profileBusy[p]=true;pending+=1
@@ -523,9 +532,10 @@ while not closing do
         lives=Modes.initLives(ids)
         for _,id in ipairs(ids) do local p=participants[id];if p then p:SetAttribute("TriviaLives",lives[id]) end end
     end
-    local questions=mode=="rapid" and Modes.rapidQuestions(catalog,rng,event) or R.match(catalog,rng,event)
+    local questions
+    if mode=="rapid" then questions=Modes.rapidQuestions(catalog,rng,event) end
     -- The tested catalog supplies short questions; fail safely to Classic if the catalog changes.
-    if mode=="rapid" and not questions then mode="classic";questions=R.match(catalog,rng,event) end
+    if not questions then if mode=="rapid" then mode="classic" end;questions=R.match(catalog,rng,event) end
     local used={}
     local finalCohort={}
     for index,q in ipairs(questions) do

@@ -534,7 +534,7 @@ local function read()
     local changed=key~=prevKey
     if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1 end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
-    Audio.start()
+    Audio.setLobby(freeLobby());Audio.start()
     eventLabel.Text=string.upper((data.mode=="survival" and "Survival Showdown" or data.mode=="rapid" and "Rapid Fire" or data.mode=="team" and "Team Showdown" or "Classic").." / "..(data.event or "Mixed"))
     local q=data.question
     local s=own()
@@ -580,7 +580,9 @@ local function read()
         category.Text=string.format("PICKS  A %d  •  B %d  •  C %d  •  D %d%s",picks[1],picks[2],picks[3],picks[4],(data.skipped or 0)>0 and ("  •  "..data.skipped.." skipped") or "")
         info.Text=q.explanation
         local r=(data.results or {})[tostring(player.UserId)]
-        if r and r.selection==q.correct then
+        if data.mode=="survival" and s.active and s.lives==0 then
+            status.Text="OUT OF LIVES • WATCH OR EXPLORE";status.TextColor3=coral
+        elseif r and r.selection==q.correct then
             status.Text=data.spec.tiebreak and "CORRECT • still in contention" or ("CORRECT!  +"..r.earned.." PTS  /  "..s.streak.." STREAK")
             status.TextColor3=green
         elseif r then status.Text=r.selection==0 and "NO ANSWER LOCKED" or "KEEP GOING • NEXT QUESTION";status.TextColor3=coral
@@ -591,7 +593,7 @@ local function read()
         end
         if changed then
             local prediction=(data.predictions or {})[tostring(player.UserId)]
-            if r or prediction then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
+            if (r or prediction) and not freeLobby() then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
         end
     elseif isResults then
         eyebrow.Text="FINAL RESULTS"
