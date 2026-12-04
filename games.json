@@ -58,7 +58,8 @@
         "tests/departure.luau",
         "tests/round_awards.luau",
         "tests/career.luau",
-        "tests/profile_ledger.luau"
+        "tests/profile_ledger.luau",
+        "tests/transport.luau"
       ],
       "universe_id": "10780662763",
       "publish_mode": "assets"
