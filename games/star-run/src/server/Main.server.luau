@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local DataStoreService=game:GetService("DataStoreService")
 local HttpService=game:GetService("HttpService")
+local MarketplaceService=game:GetService("MarketplaceService")
 local shared=RS:WaitForChild("Shared")
 local Run=require(shared:WaitForChild("Run"))
 local Profile=require(shared:WaitForChild("Profile"))
@@ -20,12 +21,35 @@ local clean=Profile.clean
 local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Rival=Run.Rival
+local Modes=Run.Modes
+local Career=Profile.Career
+local Product=require(shared:WaitForChild("CosmeticProduct"))
+local Boards=require(script.Parent:WaitForChild("Boards"))
+local Hop=require(script.Parent:WaitForChild("Hop"))
+local boardChannel=Instance.new("RemoteEvent");boardChannel.Name="StarRunBoards";boardChannel.Parent=RS
+local dailySetup
+local function daily()
+    local day=Modes.day()
+    if not dailySetup or dailySetup.day~=day then dailySetup=Modes.daily(day,Meta) end
+    return dailySetup
+end
+local function selected(s)
+    s.selectedShip=s.profile.settings.ship;s.selectedPilot=s.profile.settings.pilot;s.selectedArtifact=s.profile.settings.artifact
+end
+local function verifyPass(player,s)
+    if Product.passId<=0 then s.premium=false;return end
+    local ok,owned=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,Product.passId) end)
+    if ok then s.premium=owned==true end
+end
 local function send(player,s)
     if player.Parent~=Players then return end
     Port.sync(player,s.run~=nil,s.suspended~=nil,s.run and s.run.shipId)
     if not s.ready then return end
-    channel:FireClient(player,{profile={firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
-        message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight} or nil,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
+    local d=daily();local inLobby=not s.run or s.run.phase=="ended"
+    local ownRecord=s.profile.dailyRecords[d.day]
+    local profile={settings=table.clone(s.profile.settings),styles=table.clone(s.profile.styles),dailyDays=s.profile.dailyDays,legacyScavenger=s.profile.legacyScavenger,bestCampaign=s.profile.bestCampaign,bestCoop=s.profile.bestCoop,bestHop=s.profile.bestHop,difficultyBest=table.clone(s.profile.difficultyBest),history=inLobby and s.profile.history or nil,discovery=inLobby and s.profile.discovery or nil,firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive}
+    channel:FireClient(player,{profile=profile,daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
+        message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight,dailyDay=s.suspended.dailyDay,difficulty=s.suspended.difficulty} or nil,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function write(player,s,transform)
     local reason
@@ -59,7 +83,9 @@ local function load(player)
         if sessions[player]~=s then return end
         s.loading=false
         if ok and data then
-            s.profile=clean(data)
+            s.profile=clean(data);selected(s)
+            verifyPass(player,s)
+            Boards.sync(player.UserId,s.profile)
             if s.profile.flight then
                 local restored,run,id,sequence,tick=pcall(Checkpoint.restore,s.profile.flight)
                 if restored and Campaign.Ships[run.shipId] and Meta.Pilots[run.pilotId] and Run.Choices.Artifacts[run.artifactId] then
@@ -119,7 +145,7 @@ local function transact(player,s,operation,id,value,synchronous)
     send(player,s)
     local function perform()
         local ok,result,why,transportOK=write(player,s,function(old)
-            if operation=="reward" or operation=="firstFlight" then return FlightStore.settle(old,s.owner,operation,id,value)
+            if operation=="reward" or operation=="dailyReward" or operation=="firstFlight" then return FlightStore.settle(old,s.owner,operation,id,value)
             elseif operation=="firstFlightSkip" and s.run then return FlightStore.clearTraining(old,s.owner,s.runId,not s.profile.firstFlightSeen)
             else return FlightStore.mutate(old,s.owner,operation,id,value) end
         end)
@@ -127,16 +153,24 @@ local function transact(player,s,operation,id,value,synchronous)
         if ok and result then
             s.profile=clean(result)
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
-            if operation=="reward" or operation=="firstFlight" then
+            if operation=="reward" or operation=="dailyReward" or operation=="firstFlight" then
                 s.settled=true
+                if operation=="dailyReward" and s.run then
+                    local row=s.profile.dailyRecords[s.run.dailyDay]
+                    s.run.cores=row and row.paidReceipt==id and value.cores or 0
+                    s.message="Daily score "..tostring(value.record.score)..(s.run.cores>0 and " / first completion payout" or " / replay, no additional Cores")
+                end
+                if not s.practice then Boards.sync(player.UserId,s.profile,s.run and s.run.dailyDay) end
                 if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
             elseif operation=="firstFlightSkip" then s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
             else
                 s.pendingPurchase=nil
                 if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end
                 if operation=="pilotPurchase" and Meta.pilotOwned(s.profile,value) then s.selectedPilot=value end
+                if operation=="preference" then selected(s) end
+                if operation=="hopRecord" and not s.practice then Boards.sync(player.UserId,s.profile) end
             end
-        elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
+        elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase" or operation=="preference" or operation=="style" or operation=="hopRecord") then
             if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
             else s.message="Purchase not confirmed. Retry the same receipt." end
         else failed(s,why) end
@@ -151,7 +185,10 @@ local function settle(player,s,synchronous)
     end
     if s.run and s.run.phase=="ended" and not s.settled and not s.busy and not s.unsavedStart and not s.blocked then
         if s.run.firstFlight then transact(player,s,"firstFlight",s.runId,true,synchronous)
-        else transact(player,s,"reward",s.runId,Run.reward(s.run),synchronous) end
+        else
+            local value=Run.reward(s.run);value.record=Career.summary(s.run,s.runId,Modes.day());value.seen=s.run.seenEnemies
+            transact(player,s,s.run.dailyDay and "dailyReward" or "reward",s.runId,value,synchronous)
+        end
     end
 end
 local function flush(player,s)
@@ -174,7 +211,7 @@ local function flush(player,s)
     s.flushed=true
 end
 Players.PlayerRemoving:Connect(function(player)
-    Port.remove(player)
+    Port.remove(player);Hop.remove(player)
     local s=sessions[player];if not s then return end
     flush(player,s)
     if sessions[player]==s then sessions[player]=nil end
@@ -208,17 +245,27 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local pending=s.pendingPurchase
         transact(player,s,pending.operation or "purchase",pending.id,pending.value)
     elseif action=="selectShip" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.owned(s.profile,value) then
-        s.selectedShip=value
+        transact(player,s,"preference",HttpService:GenerateGUID(false),{key="ship",value=value})
     elseif action=="buyShip" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.Ships[value] and Campaign.Ships[value].cost and not Campaign.owned(s.profile,value) then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="shipPurchase"}
         transact(player,s,"shipPurchase",s.pendingPurchase.id,value)
     elseif action=="selectPilot" and not s.run and not s.pendingPurchase and type(value)=="string" and Meta.pilotOwned(s.profile,value) then
-        s.selectedPilot=value
+        transact(player,s,"preference",HttpService:GenerateGUID(false),{key="pilot",value=value})
     elseif action=="buyPilot" and not s.run and not s.pendingPurchase and type(value)=="string" and Meta.Pilots[value] and Meta.Pilots[value].purchase and not Meta.pilotOwned(s.profile,value) then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value,operation="pilotPurchase"}
         transact(player,s,"pilotPurchase",s.pendingPurchase.id,value)
     elseif action=="selectArtifact" and not s.run and not s.pendingPurchase and type(value)=="string" and Run.Choices.owned(s.profile,value) then
-        s.selectedArtifact=value
+        transact(player,s,"preference",HttpService:GenerateGUID(false),{key="artifact",value=value})
+    elseif action=="preference" and not s.run and not s.pendingPurchase and type(value)=="table" then
+        local candidate=clean(s.profile)
+        if Career.preference(candidate,value) then transact(player,s,"preference",HttpService:GenerateGUID(false),{key=value.key,value=value.value}) end
+    elseif action=="equipStyle" and not s.run and not s.pendingPurchase and type(value)=="table" then
+        local candidate={ship=value.ship,style=value.style,verifiedPremium=s.premium==true}
+        if Career.equip(clean(s.profile),candidate) then transact(player,s,"style",HttpService:GenerateGUID(false),candidate) end
+    elseif action=="refreshPremium" and not s.run then
+        if not s.lastPremium or now-s.lastPremium>4 then s.lastPremium=now;task.spawn(function() verifyPass(player,s);send(player,s) end) end
+    elseif action=="daily" and not s.run and not s.pendingPurchase and s.profile.firstFlightSeen then
+        local d=daily();start(player,s,Run.newDaily(d.day,d))
     elseif action=="skipFirstFlight" and not s.pendingPurchase and (not s.run or (s.run.firstFlight and s.run.phase~="ended")) then
         if s.profile.firstFlightSeen and not s.run then return end
         transact(player,s,"firstFlightSkip",s.run and s.runId or HttpService:GenerateGUID(false),true)
@@ -238,7 +285,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         local run
         if not s.profile.firstFlightSeen then run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
-        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.enableExpeditions(run) end
+        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run) end
         start(player,s,run)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
@@ -276,12 +323,33 @@ channel.OnServerEvent:Connect(function(player,action,value)
     end
     send(player,s)
 end)
+boardChannel.OnServerEvent:Connect(function(player,kind)
+    local s=sessions[player]
+    if not s or not s.ready or s.loading or s.blocked or s.run or not table.find({"daily","campaign","endless","hop","coop"},kind) then return end
+    if s.boardBusy or (s.boardAt and os.clock()-s.boardAt<2) then return end
+    s.boardAt=os.clock();s.boardBusy=true
+    local day=kind=="daily" and daily().day or nil
+    task.spawn(function()
+        local rows,err=Boards.read(kind,day)
+        s.boardBusy=false
+        if sessions[player]==s and player.Parent==Players then boardChannel:FireClient(player,kind,day,rows,err) end
+    end)
+end)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,passId,purchased)
+    local s=sessions[player]
+    if not s or not purchased or Product.passId<=0 or passId~=Product.passId then return end
+    task.spawn(function() verifyPass(player,s);send(player,s) end)
+end)
 local acc=0
 RunService.Heartbeat:Connect(function(dt)
     acc=math.min(acc+dt,.3)
     if acc<.1 then return end
     local ticks=math.floor(acc/.1); acc-=ticks*.1
     for player,s in pairs(sessions) do
+        if not s.run and not s.suspended and not s.practice and not s.busy and not s.loading and not s.blocked and not s.pendingPurchase then
+            local ms=Hop.sample(player,os.clock())
+            if ms and (s.profile.bestHop==0 or ms<s.profile.bestHop) then transact(player,s,"hopRecord",HttpService:GenerateGUID(false),ms) end
+        else Hop.remove(player) end
         if s.run and not s.busy and not s.closing and not s.blocked and not s.unsavedStart and not s.settled and (s.run.phase=="combat" or s.run.phase=="ejection") then
             local prior=s.run.phase
             local budget=(s.tickRemainder or 0)+ticks*(s.run.speed or 1)

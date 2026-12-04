@@ -54,6 +54,7 @@ function C.clean(p,v)
     p.settings={music=2,effects=3,reduced=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
     p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false
     p.difficultyBest={normal=0,hard=0,insane=0}
+    p.stats.dailyDays=0
     if type(v)~="table" then return end
     p.legacyScavenger=v.legacyScavenger==true or (v.legacyScavenger==nil and (p.stats.clearedRuns or 0)>=3)
     if type(v.history)=="table" then
@@ -72,6 +73,7 @@ function C.clean(p,v)
         end
         p.dailyDays=math.max(number(v.dailyDays,100000),#days)
     end
+    p.stats.dailyDays=p.dailyDays
     if type(v.discovery)=="table" then
         for id,seen in pairs(v.discovery) do
             if seen==true and type(id)=="string" and #id<=48 then
@@ -98,14 +100,14 @@ function C.preference(p,value)
     if k=="ship" and type(v)=="string" and Campaign.owned(p,v) then p.settings.ship=v
     elseif k=="pilot" and type(v)=="string" and Meta.pilotOwned(p,v) then p.settings.pilot=v
     elseif k=="artifact" and type(v)=="string" and Choices.owned(p,v) then p.settings.artifact=v
-    elseif k=="difficulty" and Modes.Difficulties[v] then p.settings.difficulty=v
+    elseif k=="difficulty" and type(v)=="string" and Modes.Difficulties[v] then p.settings.difficulty=v
     elseif (k=="music" or k=="effects") and type(v)=="number" and v%1==0 and v>=0 and v<=3 then p.settings[k]=v
     elseif k=="reduced" and type(v)=="boolean" then p.settings.reduced=v
     else return false end
     return true
 end
 function C.equip(p,value)
-    if type(value)~="table" or not Campaign.owned(p,value.ship) or not C.styleOwned(p,value.style,value.verifiedPremium==true) then return false end
+    if type(value)~="table" or type(value.ship)~="string" or type(value.style)~="string" or not Campaign.owned(p,value.ship) or not C.styleOwned(p,value.style,value.verifiedPremium==true) then return false end
     p.styles[value.ship]=value.style;return true
 end
 function C.record(p,value,id,cores)
@@ -114,7 +116,7 @@ function C.record(p,value,id,cores)
     row.cores=cores
     table.insert(p.history,1,row);while #p.history>C.HistoryLimit do table.remove(p.history) end
     if row.day=="" and row.mode~="coop" then
-        p.bestCampaign=math.max(p.bestCampaign,row.score)
+        if row.mode=="campaign" then p.bestCampaign=math.max(p.bestCampaign,row.score) end
         p.difficultyBest[row.difficulty]=math.max(p.difficultyBest[row.difficulty],row.world)
     elseif row.mode=="coop" then p.bestCoop=math.max(p.bestCoop,row.score) end
     for id in pairs(row.abilities) do p.discovery["ability:"..id]=true end
@@ -132,7 +134,7 @@ function C.daily(p,value,id)
     if not eligible then return 0 end
     if not existing and count>=C.DailyLimit then p.dailyRecords[oldest]=nil end
     local row=existing or {best=0,completed=0,world=0,won=false,paid=false,paidReceipt=""}
-    if not existing then p.dailyDays=math.min(100000,p.dailyDays+1) end
+    if not existing then p.dailyDays=math.min(100000,p.dailyDays+1);p.stats.dailyDays=p.dailyDays end
     row.best=math.max(row.best,record.score);row.world=math.max(row.world,record.world);row.won=row.won or record.win
     row.completed=math.min(100000,row.completed+1)
     local pay=not row.paid and number(value.cores,10000) or 0
