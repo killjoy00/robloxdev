@@ -242,13 +242,14 @@ function H.build(activate,board)
  local ball=orb(root,"Beach ball",courtX,1.7,courtZ,2.1,2.1,2.1,coral);ball.Anchored=false;ball.CanCollide=true;ball.CanQuery=true;ball.CanTouch=true;pcall(function()ball:SetNetworkOwner(nil)end);self.ball=ball;self.ballOrigin=ball.Position
  prompt(ball,"Beach ball","Bounce",function(p)activate(p,"activity:ball")end,7)
  -- A short physical hop course with ordered personal checkpoints.
- local cx,cz=0,57.8
- for i=1,4 do local x=cx+(i-2.5)*3.2;local y=.9+(i%2)*.75;local a=box(root,"Hop course "..i,x,y,cz,2.7,.65,3.1,({mint,coral,gold,C(153,163,208)})[i],true);prompt(a,"Hop checkpoint "..i,"Touch checkpoint",function(p)activate(p,"activity:hop:"..i)end,4)end
+ local cx,cz=0,57.8;self.hops={}
+ for i=1,4 do local x=cx+(i-2.5)*3.2;local y=.9+(i%2)*.75;local a=box(root,"Hop course "..i,x,y,cz,2.7,.65,3.1,({mint,coral,gold,C(153,163,208)})[i],true);self.hops[i]=a;prompt(a,"Hop checkpoint "..i,"Touch checkpoint",function(p)activate(p,"activity:hop:"..i)end,4)end
  sign(root,"HOP COURSE",0,5.3,61,10,1.8,"CHECKPOINTS 1 → 4",teal)
  -- A safe springboard into a shallow splash pad, never into the open sea.
  box(root,"Splash pool",24,.62,54,9,.12,7,C(85,191,205),false)
  box(root,"Springboard support",24,1.7,58,1.4,2.2,1.4,wood,true)
- local spring=box(root,"Springboard",24,2.9,56.7,2.4,.34,4.5,mint,true)
+ box(root,"Springboard step",24,1.08,60,3.5,1.0,2.4,wood,true);box(root,"Springboard upper step",24,1.88,58.8,3.0,1.1,1.8,cream,true)
+ local spring=box(root,"Springboard",24,2.9,56.7,2.4,.34,4.5,mint,true);self.spring=spring
  prompt(spring,"Splash board","Jump!",function(p)activate(p,"activity:splash")end,5)
  sign(root,"SPLASH!",24,5.4,59.2,7,1.6,"JUMP INTO THE POOL",teal)
  for _,x in ipairs({-29,29})do lantern(root,x,7.4,78,gold);planter(root,x,80,coral)end

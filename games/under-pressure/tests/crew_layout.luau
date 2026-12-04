@@ -17,7 +17,8 @@ local kinds={}
 for i=1,100 do local k,c=L.kind("p"..i);kinds[k]=true;assert(c>=1 and c<=#L.suits)end
 local count=0;for _ in pairs(kinds) do count+=1 end
 assert(count==12 and not kinds.golden_otter and not kinds.moon_axolotl)
-assert(#L.species==14 and #L.suits==14)
+assert(#L.species==15 and #L.suits==15 and not kinds.coral_otter)
+local newAnimal,newSuit=L.kind("earned","coral_otter","aurora");assert(newAnimal=="coral_otter" and newSuit==15)
 local k,c=L.kind("earned","golden_otter","midnight");assert(k=="golden_otter" and c==14)
 k,c=L.kind("earned","moon_axolotl","treasure");assert(k=="moon_axolotl" and c==13)
 assert(#L.roster({phase="lobby",players={{id="a",status="ready"},{id="b",status="spectator"}}})==1)

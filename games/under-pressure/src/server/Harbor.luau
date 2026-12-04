@@ -51,9 +51,9 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   elseif string.sub(key,1,9)=="activity:" then
    local id=tostring(p.UserId);local action=string.sub(key,10);local a=self.activities[id] or {last=-100,hop=0};self.activities[id]=a;local now=os.clock();if now-a.last<.45 then return end;a.last=now
    local _,root=position(p);if action=="ball" and root and self.art.ball then local ball=self.art.ball;if (root.Position-ball.Position).Magnitude>10 then return end;local dir=ball.Position-root.Position;local flat=Vector3.new(dir.X,0,dir.Z);if flat.Magnitude<.1 then flat=Vector3.new(0,0,-1)end;ball.AssemblyLinearVelocity=flat.Unit*12+Vector3.new(0,9,0);activate(p,"activity","Nice bounce!")
-   elseif action=="aquarium" then activate(p,"activity","The fish love their snack!")
-   elseif action=="splash" and root then root.AssemblyLinearVelocity=Vector3.new(0,33,-14);activate(p,"activity","Splash time!")
-   elseif string.sub(action,1,4)=="hop:" then local n=tonumber(string.sub(action,5));if n==1 then a.hop=1;a.started=now;activate(p,"activity","Hop 1/4")elseif n==a.hop+1 and a.started and now-a.started<60 then a.hop=n;if n==4 then activate(p,"activity",string.format("Hop course complete! %.1fs",now-a.started));a.hop=0 else activate(p,"activity","Hop "..n.."/4")end else activate(p,"activity","Start at checkpoint 1.")end end
+   elseif action=="aquarium" then activate(p,"activity",{kind="aquarium",message="The fish love their snack!"})
+   elseif action=="splash" and root and self.art.spring then local delta=root.Position-self.art.spring.Position;if math.abs(delta.X)>1.5 or math.abs(delta.Z)>2.4 or delta.Y<1.5 or delta.Y>5.5 then return activate(p,"activity","Climb onto the splash board first.")end;root.AssemblyLinearVelocity=Vector3.new(0,33,-14);activate(p,"activity","Splash time!")
+   elseif string.sub(action,1,4)=="hop:" then local n=tonumber(string.sub(action,5));local step=n and self.art.hops[n];if not root or not step then return end;local delta=root.Position-step.Position;if math.abs(delta.X)>1.55 or math.abs(delta.Z)>1.7 or delta.Y<1.5 or delta.Y>5.5 then return activate(p,"activity","Stand on the checkpoint first.")end;if n==1 then a.hop=1;a.started=now;activate(p,"activity","Hop 1/4")elseif n==a.hop+1 and a.started and now-a.started<60 then a.hop=n;if n==4 then activate(p,"activity",string.format("Hop course complete! %.1fs",now-a.started));a.hop=0 else activate(p,"activity","Hop "..n.."/4")end else activate(p,"activity","Start at checkpoint 1.")end end
   else activate(p,key)end
  end,function(p,key)self:board(p,key)end)
  function self:snapshot()return Queue.snapshot(self.queue)end
@@ -76,6 +76,11 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
   if not saved or result==false then return abort("Departure service unavailable. Your profile is safe.")end
   for _,p in ipairs(ready)do if p.Parent==Players then activate(p,"passage",{id=privateId,bay=key,ship=t.ship,count=#ready})end end
+  task.wait(3.8)
+  local remaining,remainingIds={},{};for _,p in ipairs(ready)do if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(remaining,p);table.insert(remainingIds,tostring(p.UserId))else fail(p,"You left the boarding area.")end end
+  if #remaining<Queue.specs[key].min then pcall(function()tickets:RemoveAsync(privateId)end);return abort("Crew changed during departure.")end
+  if #remaining<#ready then t.ids=remainingIds;local updated,res=pcall(function()return tickets:SetAsync(privateId,t,1800)end);if not updated or res==false then return abort("Departure service unavailable. Board again.")end end
+  ready=remaining
   for first=1,#ready,50 do
    local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(batch,p)else fail(p,"You left the boarding area.")end end
    if #batch>0 then local opt=Instance.new("TeleportOptions");opt.ReservedServerAccessCode=access;local sent=pcall(function()Teleport:TeleportAsync(game.PlaceId,batch,opt)end);opt:Destroy();if not sent then for _,p in ipairs(batch)do fail(p,"Transfer failed. Board again.")end end end

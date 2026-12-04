@@ -65,7 +65,7 @@ local function enqueue(id,record,look,at)
 end
 local Interior=require(script.Parent:WaitForChild("Interior"))
 local interior=Interior.build()
-local lastRequest={};local lastStateRequest={};local lastBoard={};local lastReturn={}
+local lastRequest={};local lastStateRequest={};local lastBoard={};local lastReturn={};local lastProgress={}
 local function now() return Workspace:GetServerTimeNow() end
 local reactionDirty=false;local reactionAt=0
 local function publish()
@@ -82,7 +82,7 @@ local function readyForTravel(p)
 end
 local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
 if harborMode then
- harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then notify(p,payload)elseif key=="passage" then stateEvent:FireClient(p,"passage",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
+ harbor=Harbor.new(notify,function(p,key,payload)if key=="shell" then stateEvent:FireClient(p,"shell",payload)elseif key=="activity" then if type(payload)=="table" then notify(p,payload.message);stateEvent:FireClient(p,"activity",payload.kind)else notify(p,payload)end elseif key=="passage" then stateEvent:FireClient(p,"passage",payload)else stateEvent:FireClient(p,"station",key)end end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end,function(id)local data=profiles[id];local key=data and data.identity and data.identity.ship or "classic";return ShipCatalog.allowed(key,data and Profiles.summary(data) or {},data and data.progress) and key or "classic" end)
 end
 local function spawnHarbor(p)
  if not harborMode then return end
@@ -137,7 +137,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
+ lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;lastProgress[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -159,7 +159,7 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if harbor and harbor:busy(p) then return false end
  if action=="leaderboard" and harbor then
   if lastBoard[id] and t-lastBoard[id]<2 then return {available=false,rows={},loading=true}end;lastBoard[id]=t;local day,week=Progress.keys(DateTime.now().UnixTimestampMillis);return Boards.read(a,b,a=="day" and day or week)
- elseif action=="refreshProgress" and harbor then pushPrivate(id);return true
+ elseif action=="refreshProgress" and harbor then if lastProgress[id] and t-lastProgress[id]<5 then return false end;lastProgress[id]=t;pushPrivate(id);return true
  elseif action=="ship" and harbor and type(a)=="string" then
   local session=sessions[id];local data=profiles[id];if not session or session.loading or not data or travel.busy[p.UserId] or not ShipCatalog.allowed(a,Profiles.summary(data),data.progress) then return false end
   local q=s.players[id];if not q then return false end;local look={animal=q.animal,suit=q.suit,accessory=q.accessory,pod=q.pod,victory=q.victory or "confetti",ship=a};if data.identity then for k,v in pairs(data.identity)do if k~="ship" then look[k]=v end end end;enqueue(id,nil,look,DateTime.now().UnixTimestampMillis);return true

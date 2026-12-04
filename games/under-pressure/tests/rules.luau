@@ -28,7 +28,7 @@ assert(s.phase=="finished")
 for _,p in pairs(s.players) do assert(p.total==6) end
 print("Under Pressure: privacy, solo escape, solo implosion, deadlines, 100-player rules and six dives passed")
 
-local earned=R.earnedVictories({matches=10,wins=1,deepest=600,solos=1});for _,id in ipairs(R.victories)do assert(earned[id])end
+local earned=R.earnedVictories({matches=10,wins=1,deepest=600,solos=1});for _,id in ipairs(R.victories)do if id=="aurora" then assert(not earned[id])else assert(earned[id])end end
 assert(not R.earnedVictories({matches=0}).bubble)
 s=R.new(12,function()return .99 end);for i=1,3 do assert(R.add(s,tostring(i),"Diver",false))end
 assert(R.identity(s,"1","octopus","plum","crown","teacup","spotlight"))
