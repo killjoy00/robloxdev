@@ -1,0 +1,53 @@
+name: EZ Trivia listing and cosmetic pass provisioning
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/listing/release-v1.json
+  pull_request:
+    paths:
+      - games/ez-trivia/listing/**
+      - .github/workflows/ez-trivia-listing.yml
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-listing-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install 'Pillow==11.3.0'
+      - run: python3 games/ez-trivia/listing/render.py listing-art
+      - run: bash -n games/ez-trivia/listing/provision.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez-trivia-listing-art
+          path: listing-art/*.png
+  provision:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: artwork
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [listing, pass]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ez-trivia-listing-art
+          path: listing-art
+      - name: Provision only registered EZ Trivia resources
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/listing/provision.sh ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-${{ matrix.mode }}-receipts
+          path: listing-results/*.json
+          if-no-files-found: ignore

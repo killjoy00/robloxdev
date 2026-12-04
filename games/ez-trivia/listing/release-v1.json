@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "universe_id": "10780773350",
+  "place_id": "104059448588974",
+  "pass": {
+    "name": "Showtime Style Pack",
+    "price": 99,
+    "description": "Two exclusive outfits, a star backpack and an aurora victory effect. Cosmetic only. No scoring, XP or gameplay advantage."
+  },
+  "description": "Welcome to EZ Trivia: Showdown! Run onto A, B, C or D before the clock hits zero. Take on friends or three robot rivals in 10-question matches, vote for themed shows, and celebrate on the winner podium. Over 5,100 questions across 20 categories, including world flags and visual puzzles. Play the daily quiz and compete on global daily, weekly and seasonal rankings. Earn XP, trophies, outfits and victory effects. Optional style purchases are cosmetic only.",
+  "previews": [
+    {
+      "file": "showdown.png",
+      "altText": "Illustration of the four answer platforms and Quizzy the robot host."
+    },
+    {
+      "file": "daily.png",
+      "altText": "Illustration of the daily quiz and global competition leaderboard."
+    },
+    {
+      "file": "champions.png",
+      "altText": "Illustration of the winner podium with contestants and confetti."
+    }
+  ]
+}
