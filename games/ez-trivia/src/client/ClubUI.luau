@@ -97,6 +97,10 @@ function M.mount(gui)
             row("TRACKED CAREER",tostring(x.matches or 0).." matches  •  "..(x.correct or 0).."/"..total.." correct  •  "..(total>0 and math.floor((x.correct or 0)/total*100+.5) or 0).."%")
             row("BEST STREAK",tostring(x.bestStreak or 0).." consecutive correct answers")
             row("TEAM SHOWDOWN",tostring(x.teamWins or 0).." team wins  /  "..tostring(x.teamMatches or 0).." team matches")
+            for _,mode in ipairs({"survival","rapid"}) do
+                local s=(x.modes or {})[mode] or {}
+                row(mode=="survival" and "SURVIVAL SHOWDOWN" or "RAPID FIRE",tostring(s.wins or 0).." wins / "..tostring(s.matches or 0).." played • best "..tostring(s.best or 0))
+            end
             local cats={}
             for name,stat in pairs(x.categories or {}) do table.insert(cats,{name=name,attempted=stat.attempted,correct=stat.correct}) end
             table.sort(cats,function(a,b) return a.name<b.name end)
