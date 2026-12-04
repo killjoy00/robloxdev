@@ -122,3 +122,21 @@ for gameIndex=1,20 do
  end
 end
 print(string.format("100-diver rule stress: 20 matches, %d transitions, %d reactions, %d snapshots, %.4fs CPU",advances,reactions,snapshots,os.clock()-started))
+
+local HQ=require("../src/shared/HarborQueue")
+local hq=HQ.new(100)
+assert(HQ.board(hq,"a","kelp",0));assert(HQ.board(hq,"b","kelp",0));assert(not hq.bays.kelp.due)
+assert(HQ.board(hq,"c","kelp",0));assert(hq.bays.kelp.due==12)
+assert(HQ.board(hq,"d","coral",0));assert(HQ.board(hq,"e","coral",1));assert(HQ.board(hq,"f","coral",2));assert(hq.bays.coral.due==14)
+assert(HQ.board(hq,"c","coral",3));assert(not hq.bays.kelp.due and HQ.count(hq.bays.coral)==4)
+assert(HQ.board(hq,"c","kelp",4));assert(hq.bays.kelp.due==16)
+assert(HQ.board(hq,"solo","practice",0));assert(not HQ.board(hq,"other","practice",0))
+assert(not HQ.begin(hq,"practice",4,function()return true end));local ids=HQ.begin(hq,"practice",5,function()return true end);assert(#ids==1 and ids[1]=="solo")
+assert(not HQ.board(hq,"solo","kelp",6));HQ.finish(hq,"practice");assert(not hq.byPlayer.solo)
+local coral=HQ.begin(hq,"coral",14,function(id)return id~="e"end);assert(not coral and not hq.byPlayer.e and not hq.bays.coral.due)
+local kelp=HQ.begin(hq,"kelp",16,function()return true end);assert(#kelp==3 and kelp[1]=="a" and kelp[3]=="c")
+HQ.finish(hq,"kelp");assert(not hq.byPlayer.a and hq.byPlayer.d=="coral")
+for i=1,100 do assert(HQ.board(hq,"p"..i,"kelp",20))end
+assert(not HQ.board(hq,"overflow","kelp",20));local group=HQ.begin(hq,"kelp",32,function()return true end);assert(#group==100)
+HQ.finish(hq,"kelp");assert(HQ.count(hq.bays.kelp)==0 and HQ.count(hq.bays.coral)==2)
+print("Harbor: independent queues, switching, cancellation, solo, capacity 100, no unboarded launch passed")

@@ -62,12 +62,27 @@ local Social=require(script.Parent:WaitForChild("SocialUI"));local social=Social
 local Audio=require(script.Parent:WaitForChild("DiveAudio"));local audio=Audio.new()
 local soundToggle=Instance.new("TextButton");soundToggle.Name="SoundToggle";soundToggle.Position=UDim2.new(1,-171,0,12);soundToggle.Size=UDim2.fromOffset(76,32);soundToggle.BackgroundColor3=Color3.fromRGB(18,48,64);soundToggle.TextColor3=Color3.fromRGB(220,246,247);soundToggle.Font=Enum.Font.GothamBold;soundToggle.TextSize=12;soundToggle.Text="Sound on";soundToggle.Parent=gui;local sc=Instance.new("UICorner");sc.Parent=soundToggle;soundToggle.Activated:Connect(function()Audio.mute(audio,not audio.muted);soundToggle.Text=audio.muted and "Sound off" or "Sound on" end)
 local lessonButton=Instance.new("TextButton");lessonButton.Name="GuidedFirstDive";lessonButton.Position=UDim2.fromScale(.72,.015);lessonButton.Size=UDim2.fromScale(.25,.12);lessonButton.Text="First dive";lessonButton.TextColor3=Color3.fromRGB(78,104,79);lessonButton.BackgroundColor3=Color3.fromRGB(246,224,167);lessonButton.Font=Enum.Font.GothamBold;lessonButton.TextScaled=true;lessonButton.Visible=false;lessonButton.Parent=panel;local lc=Instance.new("UICorner");lc.CornerRadius=UDim.new(0,8);lc.Parent=lessonButton;local lt=Instance.new("UITextSizeConstraint");lt.MinTextSize=10;lt.MaxTextSize=14;lt.Parent=lessonButton
+local HarborUI=require(script.Parent:WaitForChild("HarborUI"))
+local PromptService=game:GetService("ProximityPromptService")
+local inHarbor=false
+local port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
+ if kind=="sound" then Audio.mute(audio,not audio.muted)else Effects.setReduced(fx,not fx.reduced)end
+ soundToggle.Text=audio.muted and "Sound off" or "Sound on";reduced.Text=fx.reduced and "FX low" or "FX on"
+end,function()social:station("help")end)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
 local function active() local p=me();return s and s.phase=="dive" and p and p.status=="aboard" and Workspace:GetServerTimeNow()<s.deadline end
 local function update(new)
  s=new
+ local hub=s.harbor==true and not training
+ if hub then
+  if not inHarbor then social.panel.Visible=false;port.options.Visible=false;cameraPose=nil;fx.grade.TintColor=Color3.fromRGB(255,250,236);fx.grade.Contrast=.16;fx.grade.Saturation=.22 end
+  inHarbor=true;PromptService.Enabled=true;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
+  social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());return
+ end
+ if inHarbor then inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
+ PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
  cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
  if not s.tutorial and (s.phase=="break" or s.phase=="finished") then social.panel.Visible=false end
@@ -101,17 +116,17 @@ local function update(new)
  for _,other in ipairs(s.players) do if other.status=="aboard" then aboard+=1 end end
  info.Text="DIVE "..s.round.."/6   |   "..(s.phase=="lobby" and ready or aboard).." crew   |   "..(p and p.total or 0).." pts"
  if s.phase=="lobby" or s.phase=="finished" then
-  stay.Visible=s.host==id;escape.Visible=s.host==id and s.phase=="lobby"
+  stay.Visible=s.host==id and s.phase=="finished";escape.Visible=not s.tutorial
   title.Text=s.phase=="finished" and "expedition complete." or "under pressure."
   stay.Text=s.phase=="finished" and "Play again" or "Start dive"
-  escape.Text="Add bot crew"
+  escape.Text="Return to harbor"
   if s.phase=="finished" then
    local best=-1
    for _,other in ipairs(s.players) do if other.status~="spectator" then best=math.max(best,other.total) end end
    local winners={}
    for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
    status.Text="Winners: "..table.concat(winners,", ")
-  else local humans,bots=0,0;for _,q in ipairs(s.players)do if q.connected~=false then if q.bot then bots+=1 else humans+=1 end end end;status.Text=s.holdUntil and "Waiting for friends • open Crew" or s.autoStartAt and "Crew ready • starting shortly" or (humans+bots<3 and "Invite friends or add bots • 3 crew required" or "Crew ready • open Crew to invite friends");stay.Text=humans+bots<3 and "Need "..(3-humans-bots).." more crew" or "Start dive" end
+  else status.Text="Waiting for your boarded crew to arrive";stay.Visible=false end
  elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
  else
   title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
@@ -123,7 +138,7 @@ local function update(new)
 end
 local function lessonLabels()
  if not s then return end
- lessonButton.Visible=training~=nil or s.phase=="lobby" or s.phase=="finished"
+ lessonButton.Visible=not inHarbor and (training~=nil or s.phase=="lobby" or s.phase=="finished")
  lessonButton.Text=training and "Exit lesson" or completedLesson and "Replay lesson" or "First dive"
  title.Size=lessonButton.Visible and UDim2.fromScale(.70,.12) or UDim2.fromScale(1,.12)
  if not training then return end
@@ -146,7 +161,9 @@ local function lessonLabels()
   title.Text="Step 3 / 3 • Try ESCAPE";status.Text=selected and "Private selection • change before time ends" or "Bank 6. Solo +1, close call +2. This lesson's crossing is scripted."
  end
 end
+local lessonControls=nil
 local function endTraining()
+ if lessonControls then lessonControls:Enable();lessonControls=nil end
  training=nil;trainingRevision=-1;social.panel.Visible=false;social.wasWatching=false;social.focus=nil
  if liveState then update(liveState) end
  lessonLabels()
@@ -154,6 +171,7 @@ end
 local function beginTraining()
  if not liveState or (liveState.phase~="lobby" and liveState.phase~="finished") then return end
  local look=nil;for _,q in ipairs(liveState.players)do if q.id==id then look=q;break end end
+ if liveState.harbor then local ok,controls=pcall(function()return require(player.PlayerScripts:WaitForChild("PlayerModule",5)):GetControls()end);if ok and controls then lessonControls=controls;controls:Disable()end end
  lessonId-=1;training=Tutorial.new(Rules,id,player.DisplayName,look,lessonId);trainingRevision=training.state.revision
  social.panel.Visible=false;social.wasWatching=false;social.focus=nil
  update(Tutorial.snapshot(training));lessonLabels()
@@ -177,7 +195,7 @@ stay.Activated:Connect(function()
 end)
 escape.Activated:Connect(function()
  if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
- if s and s.phase=="lobby" then task.spawn(function()pcall(function()command:InvokeServer("practice")end)end) else choose("escape") end
+ if s and (s.phase=="lobby" or s.phase=="finished") then task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("returnHarbor")end);if not ok or not result then status.Text="Wait for career storage or try returning again."end end) else choose("escape") end
 end)
 local publicState=nil;local privateState=nil;local latestReactions=nil
 local function receiveLive(new)
@@ -205,7 +223,11 @@ local function acceptPrivate(new)
  return false
 end
 event.OnClientEvent:Connect(function(kind,payload)
- if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;return end
+ if kind=="travel" then social.lounge.travelBusy=false;social.lounge.inviteNote=payload;social.lounge.status.Text=payload;HarborUI.note(port,payload);if not inHarbor and s and (s.phase=="lobby" or s.phase=="finished")then status.Text=payload end;return end
+ if kind=="station" and inHarbor then
+  port.options.Visible=false;social.panel.Visible=false
+  if payload=="lesson" then beginTraining()elseif payload=="settings" then port.options.Visible=true;port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full"else social:station(payload)end;return
+ end
  if kind=="shared" and acceptPublic(payload) then compose()
  elseif kind=="private" and acceptPrivate(payload) then compose()
  elseif kind=="reactions" and (not latestReactions or payload.revision>latestReactions.revision) and (not publicState or payload.revision>publicState.revision) then
@@ -223,6 +245,11 @@ RunService.RenderStepped:Connect(function(dt)
  if social.lounge then LobbyUI.frame(social.lounge)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
+ if inHarbor then
+  HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";social:frame(fx.reduced)
+  local camera=Workspace.CurrentCamera;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
+  return
+ end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth

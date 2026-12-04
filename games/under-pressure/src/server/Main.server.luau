@@ -4,10 +4,15 @@ local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Workspace=game:GetService("Workspace")
 local Rules=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
 local Departure=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Departure"))
+local Harbor=require(script.Parent:WaitForChild("Harbor"))
+local expedition=Harbor.ticket()
+local harbor=nil
+local harborMode=expedition==nil
+local Teleport=game:GetService("TeleportService")
 local remotes=Instance.new("Folder");remotes.Name="UnderPressure";remotes.Parent=ReplicatedStorage
 local stateEvent=Instance.new("RemoteEvent");stateEvent.Name="State";stateEvent.Parent=remotes
 local command=Instance.new("RemoteFunction");command.Name="Command";command.Parent=remotes
-local s=Rules.new(100)
+local s=Rules.new(math.min(100,Players.MaxPlayers))
 local Profiles=require(script.Parent:WaitForChild("Profiles"))
 local Career=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Career"))
 local Cosmetics=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticCatalog"))
@@ -22,7 +27,7 @@ local function privateSnapshot(id)
  return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {})}
 end
 local function publicSnapshot()
- local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;return snap
+ local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;return snap
 end
 local function pushPrivate(id)
  privateVersions[id]=(privateVersions[id] or 0)+1
@@ -61,13 +66,35 @@ local lastRequest={};local lastStateRequest={}
 local function now() return Workspace:GetServerTimeNow() end
 local reactionDirty=false;local reactionAt=0
 local function publish()
- Interior.refresh(interior,s);reactionDirty=false
+ if not harborMode then Interior.refresh(interior,s)end;reactionDirty=false
  stateEvent:FireAllClients("shared",publicSnapshot())
 end
 travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
  local id=tostring(p.UserId);local session=sessions[id]
  return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0
 end,publish)
+local function readyForTravel(p)
+ local session=sessions[tostring(p.UserId)]
+ return p.Parent==Players and session~=nil and not session.loading and #session.queue==0 and not travel.busy[p.UserId]
+end
+local function notify(p,message)if p.Parent==Players then stateEvent:FireClient(p,"travel",message)end end
+if harborMode then
+ harbor=Harbor.new(notify,function(p,key)stateEvent:FireClient(p,"station",key)end,readyForTravel,function()s.revision+=1;publish()end,function()return travel.partyCode end)
+end
+local function spawnHarbor(p)
+ if not harborMode then return end
+ local function onCharacter(character)
+  local root=character:WaitForChild("HumanoidRootPart",10);if not root or not harborMode then return end
+  character:PivotTo(CFrame.new(harbor.art.spawn.Position+Vector3.new(math.random(-4,4),4,math.random(-3,3))))
+  local humanoid=character:FindFirstChildOfClass("Humanoid");if humanoid then humanoid.WalkSpeed=19;humanoid.Died:Connect(function()
+   if harborMode and p.Parent==Players then harbor:leave(p);task.delay(2,function()if p.Parent==Players then pcall(function()p:LoadCharacterAsync()end)end end)end
+  end)end
+ end
+ p.CharacterAdded:Connect(onCharacter)
+ if p.Character then task.spawn(onCharacter,p.Character)else task.spawn(function()pcall(function()p:LoadCharacterAsync()end)end)end
+end
+local arrivalDeadline=nil;local returning={};local attemptedParty={}
+Teleport.TeleportInitFailed:Connect(function(p,_,_,place)if place==game.PlaceId and returning[p.UserId] then returning[p.UserId]=nil;notify(p,"Return to harbor failed. Try again.")end end)
 local function restoreLook(id)
  local q=s.players[id];local data=profiles[id];local look=data and data.identity
  if not q or not look or (s.phase~="lobby" and s.phase~="finished") then return false end
@@ -76,6 +103,9 @@ local function restoreLook(id)
 end
 local function add(p)
  local id=tostring(p.UserId)
+ if expedition and not table.find(expedition.ids,id) then p:Kick("This submarine has departed with its assigned crew. Rejoin the experience to visit the harbor.");return end
+ if expedition then arrivalDeadline=arrivalDeadline or now()+35 end
+ if harborMode then spawnHarbor(p)end
  if not s.players[id] then Rules.add(s,id,p.DisplayName,false);restoreLook(id) else s.players[id].connected=true end
  if not s.host and s.players[id] then s.host=id end;s.revision+=1
  publish()
@@ -92,7 +122,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- lastRequest[id]=nil;lastStateRequest[id]=nil
+ lastRequest[id]=nil;lastStateRequest[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;if harbor then harbor:remove(p)end
  if s.players[id] then s.players[id].connected=false;s.choices[id]=nil;s.revision+=1 end
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -111,23 +141,27 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if action=="state" then if lastStateRequest[id] and t-lastStateRequest[id]<.5 then return nil end;lastStateRequest[id]=t;return {public=publicSnapshot(),private=privateSnapshot(id),ownChoice=s.choices[id]} end
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
- if action=="findCrew" or action=="createParty" or action=="joinParty" then return travel:request(p,action,a)
- elseif action=="holdDeparture" then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
- elseif action=="practice" and s.host==id and s.phase=="lobby" then
-  Departure.release(s);s.autoStartAt=nil;for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local p=s.players["bot-"..i];p.personality=Rules.bots[i][2];p.animal=Rules.animals[i];p.suit=Rules.suits[i];p.accessory=Rules.accessories[i%#Rules.accessories+1];p.pod=Rules.pods[(i-1)%#Rules.pods+1] end end
-  publish();return true
- elseif action=="start" then
+ if harbor and harbor:busy(p) then return false end
+ if action=="leaveBay" and harbor then return harbor:leave(p)
+ elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor then harbor:leave(p)end;return travel:request(p,action,a)
+ elseif action=="returnHarbor" and not harborMode and (s.phase=="lobby" or s.phase=="finished") then
+  if not readyForTravel(p) or returning[p.UserId] then return false end
+  if expedition and expedition.partyCode and not attemptedParty[p.UserId] then attemptedParty[p.UserId]=true;local result=travel:request(p,"joinParty",expedition.partyCode);if result.ok then return true end end
+  returning[p.UserId]=true;task.spawn(function()local opt=Instance.new("TeleportOptions");opt.ForcePublicServer=true;local ok=pcall(function()Teleport:TeleportAsync(game.PlaceId,{p},opt)end);opt:Destroy();if not ok then returning[p.UserId]=nil;notify(p,"Return failed. Try again.")else task.delay(25,function()returning[p.UserId]=nil end)end end);return true
+ elseif action=="holdDeparture" and not harborMode then if Departure.hold(s,id,t,game.PrivateServerId=="") then publish();return true end
+ elseif action=="start" and not harborMode then
+  if s.phase=="lobby" and expedition then return false end
   if Rules.start(s,id,t) then Departure.release(s);publish();return true end
  elseif action=="choose" then return Rules.choose(s,id,a,b,c,d,e,t)
  elseif action=="react" then if Rules.react(s,id,a,t) then reactionDirty=true;return true end
- elseif action=="identity" then local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
+ elseif action=="identity" then if returning[p.UserId] or travel.busy[p.UserId] then return false end;local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
   identityChanged[id]=true;local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory};local stamp=DateTime.now().UnixTimestampMillis
   enqueue(id,nil,look,stamp);publish()
   return true end end
  return false
 end
 game:BindToClose(function()
- task.spawn(function()travel:close()end)
+ if harbor then harbor.closed=true end;task.spawn(function()travel:close()end)
  local deadline=os.clock()+25
  while os.clock()<deadline do
   local pending=false
@@ -139,12 +173,16 @@ end)
 while true do
  task.wait(.05);local t=now()
  if reactionDirty and t>=reactionAt then reactionDirty=false;reactionAt=t+.25;stateEvent:FireAllClients("reactions",{revision=s.revision,messages=s.messages}) end
- if s.phase=="lobby" then
-  local changed,depart=Departure.tick(s,t,game.PrivateServerId=="")
-  if depart and s.host and Rules.start(s,s.host,t) then Departure.release(s);changed=true end
-  if changed then publish()end
+ if harborMode then harbor:tick(t)
+ elseif s.phase=="lobby" and expedition and arrivalDeadline then
+  local humans=0;local ready=true;for id,q in pairs(s.players)do if q.connected~=false and not q.bot then humans+=1;local ss=sessions[id];if not ss or ss.loading then ready=false end end end
+  local minimum=expedition.mode=="practice" and 1 or 3
+  if ready and humans>=minimum and (humans>=#expedition.ids or t>=arrivalDeadline) then
+   if expedition.mode=="practice" then for i=1,7 do if Rules.add(s,"bot-"..i,Rules.bots[i][1],true) then local q=s.players["bot-"..i];q.personality=Rules.bots[i][2];q.animal=Rules.animals[i];q.suit=Rules.suits[i];q.accessory=Rules.accessories[i%8+1];q.pod=Rules.pods[(i-1)%4+1]end end end
+   if s.host and Rules.start(s,s.host,t)then arrivalDeadline=nil;publish()end
+  elseif t>=arrivalDeadline and humans<minimum and not s.waitingNotice then s.waitingNotice=true;for _,p in ipairs(Players:GetPlayers())do notify(p,"Not enough divers arrived. Return to the harbor or wait for your crew.")end end
  end
- if Rules.advance(s,t) then
+ if not harborMode and Rules.advance(s,t) then
   if s.phase=="finished" then
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end

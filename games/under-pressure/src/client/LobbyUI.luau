@@ -56,7 +56,7 @@ function L.frame(self)
  local now=Workspace:GetServerTimeNow();if now-self.lastTick<.25 then return end;self.lastTick=now
  local humans,bots=0,0;for _,q in ipairs(s.players)do if q.connected~=false then if q.bot then bots+=1 else humans+=1 end end end
  local held=s.holdUntil and now<s.holdUntil
- self.hold.Visible=s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
+ self.hold.Visible=not s.harbor and s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
  self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Hold departure for friends (90s)"
  local y=self.hold.Visible and 91 or 59
  self.find.Position=UDim2.new(0,2,0,y);self.party.Position=UDim2.new(.5,2,0,y)
@@ -66,7 +66,7 @@ function L.frame(self)
  local text=humans.." human"..(humans==1 and "" or "s")..(bots>0 and " + "..bots.." bots" or "").." • "..(humans+bots).."/"..(s.capacity or 100)
  if held then text=text.." • waiting for friends"
  elseif s.autoStartAt then text=text.." • sails in "..math.max(0,math.ceil(s.autoStartAt-now)).."s"
- elseif humans+bots<3 then text=text.." • need "..(3-humans-bots).." more"end
+ elseif humans+bots<3 and not s.harbor then text=text.." • need "..(3-humans-bots).." more"end
  self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and ("Private crew • share "..s.partyCode) or text
 end
 function L.update(self,s)
