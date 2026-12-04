@@ -346,6 +346,7 @@ function Client:scan()
     for _,id in ipairs(Campaign.ShipOrder) do
         local m=port:FindFirstChild("Berth_"..id)
         if m and m:IsA("Model") then
+            Art.decal(m,s.profile.identity and s.profile.identity.decal or "none")
             local selected=(s.profile.styles or {})[id] or "standard"
             if self.stylePreview and self.stylePreview.ship==id then selected=self.stylePreview.id elseif not Career.styleOwned(s.profile,selected,s.premium) then selected="standard" end
             Art.style(m,selected)
@@ -389,6 +390,7 @@ function Client:depart(name,arg)
     local port=workspace:FindFirstChild("StarportOne");local source=port and port:FindFirstChild("Berth_"..id)
     if source and source:IsA("Model") and workspace.CurrentCamera and not s.profile.settings.reduced then
         t.source=source;t.base=source:GetPivot();t.model=source:Clone();t.model.Name="Local departure";t.model.Parent=workspace
+        Art.decal(t.model,s.profile.identity and s.profile.identity.decal or "none");Art.departure(t.model,s.profile.identity and s.profile.identity.departure or "standard")
         t.trails={};for _,p in ipairs(t.model:GetDescendants()) do if p:IsA("BasePart") and p.Name=="EngineTrail" then table.insert(t.trails,p) end end
         t.gate=port:FindFirstChild("Gate_"..id);if t.gate then t.gateBase=t.gate:GetPivot() end
         for _,p in ipairs(source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
@@ -413,13 +415,17 @@ function Client:arrive(previous,s)
     self.panel=false;self.custom=nil
     if s.profile.settings.reduced then return end
     self.cue("card",.32,.86)
-    local dead=previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)
+    local dead=(previous.phase=="ended" and (previous.firstFlight or previous.hull<=0)) or previous.coopDowned
+    local identity=previous.personalIdentity or s.profile.identity or {}
+    local ship=previous.shipId
+    if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
     local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
     self.transition=t;self.cinema.BackgroundTransparency=.12
-    self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or "WELCOME BACK"
+    self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
     self.cinemaCaption.Text=dead and "Recovery capsule safely docked." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
     if workspace.CurrentCamera then
-        t.model=dead and Art.escapePod(workspace) or Art.ship(workspace,"player",previous.shipId,1)
+        t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
+        if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
         t.model.Name="Local arrival";t.model:ScaleTo(2.1);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
     end
 end

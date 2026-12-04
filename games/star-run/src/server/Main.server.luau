@@ -60,7 +60,7 @@ local function send(player,s,sharedSnapshot)
         snapshot.paint=captain and captain.paint or s.run.paint or "standard"
         snapshot.shipId=captain and captain.shipId or s.run.shipId
         snapshot.coop=true;snapshot.coopCaptain=member.captain;snapshot.coopRole=member.role;snapshot.coopSize=s.run.coopSize;snapshot.coopMember=member.id
-        snapshot.coopDowned=member.downed;snapshot.hull=member.hull;snapshot.maxHull=member.maxHull;snapshot.shield=member.shield;snapshot.maxShield=member.maxShield
+        snapshot.coopDepartureRemaining=s.run.departureRemaining;snapshot.coopDowned=member.downed;snapshot.hull=member.hull;snapshot.maxHull=member.maxHull;snapshot.shield=member.shield;snapshot.maxShield=member.maxShield
         if not member.captain then snapshot.hitId=member.hitId;snapshot.lastHit=member.lastHit;snapshot.shieldBreakId=member.shieldBreakId or 0;snapshot.guard=member.guard;snapshot.statuses={} end
         snapshot.cores=s.run.phase=="ended" and Convoy.reward(s.run) or 0
         if not member.captain and s.run.phase=="combat" then
@@ -106,7 +106,8 @@ local function launchGroup(player,s)
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
     run.paint=roster[1].paint
-    local g={id=HttpService:GenerateGUID(false),run=run,members=members}
+    local g={id=HttpService:GenerateGUID(false),run=run,members=members,startAt=os.clock()+3.8}
+    run.phase="coopDeparture";run.departureRemaining=3.8
     groups[g.id]=g
     table.clear(queue)
     for p,q in pairs(members) do
@@ -465,7 +466,11 @@ RunService.Heartbeat:Connect(function(dt)
     local ticks=math.floor(acc/.1); acc-=ticks*.1
     for _,g in pairs(groups) do
         local r=g.run
-        if r.phase=="combat" then
+        if r.phase=="coopDeparture" then
+            r.departureRemaining=math.max(0,g.startAt-os.clock())
+            if r.departureRemaining<=0 then r.phase="combat" end
+            sendGroup(g)
+        elseif r.phase=="combat" then
             for _=1,ticks do if r.phase~="combat" then break end;Run.step(r,.1) end
             sendGroup(g)
         end

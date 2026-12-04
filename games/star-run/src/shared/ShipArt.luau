@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Campaign=require(RS:WaitForChild("Shared"):WaitForChild("Campaign"))
 local Art={}
 local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
+local Identity=Career.Identity
 local Expeditions=require(RS:WaitForChild("Shared"):WaitForChild("Expeditions"))
 local Continuation=require(RS:WaitForChild("Shared"):WaitForChild("Continuation"))
 local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
@@ -221,7 +222,48 @@ function Art.ship(parent,kind,shipId,worldIndex)
             end
         end
     end
+    if not friendly and not boss then
+        -- Role-specific high-contrast recognition details; a bounded part count.
+        if form.style=="lance" or form.style=="arc" then
+            piece(Vector3.new(.27,.20,.88),trim,0,.52,-.60,0,metal)
+            light(Vector3.new(.14,.08,.64),0,.68,-.60,accent)
+        elseif form.style=="carrier" or form.style=="heavy" or form.style=="shield" then
+            for _,side in ipairs({-1,1}) do
+                piece(Vector3.new(.30,.25,.63),trim,side*form.width*.65,.41,-.31,0,metal)
+                light(Vector3.new(.18,.08,.19),side*form.width*.65,.57,-.42,accent)
+            end
+        else
+            piece(Vector3.new(.26,.17,.54),trim,0,.46,-.22,0,metal,"WedgePart")
+        end
+    end
     if player then
+        -- IV: more visible characteristic hardware on each player chassis.
+        if form.style=="heavy" then
+            for _,side in ipairs({-1,1}) do
+                piece(Vector3.new(.7,.42,1.45),trim,side*1.43,.22,.18,side*.1,metal,"WedgePart")
+                light(Vector3.new(.53,.13,.17),side*1.43,.50,-.27,accent)
+            end
+        elseif form.style=="carrier" then
+            for _,side in ipairs({-1,1}) do
+                piece(Vector3.new(.52,.32,1.3),black,side*1.43,.38,.2,0,metal)
+                for i=1,3 do light(Vector3.new(.35,.07,.13),side*1.43,.56,-.25+i*.31,accent) end
+            end
+        elseif form.style=="arc" then
+            for _,side in ipairs({-1,1}) do
+                piece(Vector3.new(.29,.28,1.18),trim,side*1.72,.30,-.20,side*.20,metal)
+                light(Vector3.new(.18,.14,.72),side*1.72,.51,-.20,accent)
+            end
+        elseif form.style=="lance" then
+            piece(Vector3.new(.42,.30,1.65),trim,0,.45,-1.42,0,metal)
+            light(Vector3.new(.19,.12,1.20),0,.68,-1.42,accent)
+        elseif form.style=="missile" then
+            for _,side in ipairs({-1,1}) do for j=1,3 do
+                piece(Vector3.new(.24,.24,.55),trim,side*(.82+j*.22),.35,-.3,0,metal)
+                light(Vector3.new(.12,.12,.15),side*(.82+j*.22),.48,-.54,accent)
+            end end
+        else
+            for _,side in ipairs({-1,1}) do piece(Vector3.new(.32,.22,.94),trim,side*1.02,.23,-.72,side*.25,metal,"WedgePart") end
+        end
         -- Additional silhouette detail: segmented fuselage panels, vents and wing navigation lights.
         for _,side in ipairs({-1,1}) do
             for j=1,4 do piece(Vector3.new(.15,.08,.24),black,side*width*.49,.44,-length*.52+j*.26,0,metal) end
@@ -265,9 +307,39 @@ function Art.style(model,id)
         end
     end
 end
-function Art.escapePod(parent)
+function Art.decal(model,id)
+    local spec=Identity.BySlot.decal[id or "none"]
+    if not model or not spec or model:GetAttribute("HullMarking")==id then return end
+    model:SetAttribute("HullMarking",id)
+    local previous=model:FindFirstChild("HullMarkings");if previous then previous:Destroy() end
+    if not spec.color or not model.PrimaryPart then return end
+    local folder=Instance.new("Folder");folder.Name="HullMarkings";folder.Parent=model
+    local core=model.PrimaryPart;local scale=model:GetScale();local c=color(spec.color)
+    local y=core.Size.Y*.5+.24*scale
+    for _,side in ipairs({-1,1}) do
+        local x=side*core.Size.X*.26
+        if id=="constellation" then
+            for i=1,3 do
+                local o=make(folder,"Part",Vector3.new(.12,.035,.12)*scale,c,core.CFrame*CFrame.new(x+(i%2)*.10*scale,y,-core.Size.Z*.3+i*.24*scale),neon)
+                o.Shape=Enum.PartType.Ball
+            end
+        else
+            for i=1,(id=="rescue" and 3 or 2) do
+                make(folder,"Part",Vector3.new(.13,.04,.45)*scale,c,core.CFrame*CFrame.new(x,y,-core.Size.Z*.27+i*.24*scale)*CFrame.Angles(0,side*(id=="rescue" and .68 or .4),0),Enum.Material.SmoothPlastic)
+            end
+        end
+    end
+end
+function Art.departure(model,id)
+    local spec=Identity.BySlot.departure[id or "standard"];if not model or not spec or not spec.color then return end
+    local c=color(spec.color)
+    if id=="standard" then return end
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and (p.Name=="EngineFlame" or p.Name=="EngineTrail") then p.Color=c end end
+end
+function Art.escapePod(parent,variant)
     local m=Instance.new("Model");m.Name="Vanguard escape capsule";m.Parent=parent
-    local core=make(m,"Part",Vector3.new(.83,.58,1.40),white,CFrame.new(),metal);core.Shape=Enum.PartType.Ball;m.PrimaryPart=core
+    local spec=Identity.BySlot.pod[variant or "standard"] or Identity.BySlot.pod.standard
+    local core=make(m,"Part",Vector3.new(.83,.58,1.40),color(spec.color),CFrame.new(),metal);core.Shape=Enum.PartType.Ball;m.PrimaryPart=core
     local window=make(m,"Part",Vector3.new(.50,.16,.56),black,CFrame.new(0,.28,-.16),metal);window.Shape=Enum.PartType.Ball
     make(m,"Part",Vector3.new(.30,.12,.30),Color3.fromRGB(77,218,255),CFrame.new(0,.37,-.18),neon)
     make(m,"Part",Vector3.new(.34,.22,.66),Color3.fromRGB(255,191,92),CFrame.new(0,0,.85),neon,.18)
