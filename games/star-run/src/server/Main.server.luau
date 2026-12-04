@@ -10,6 +10,9 @@ local Checkpoint=require(shared:WaitForChild("Checkpoint"))
 local FlightStore=require(shared:WaitForChild("FlightStore"))
 local store=DataStoreService:GetDataStore("StarRunProfiles_v1")
 Players.CharacterAutoLoads=false
+local Port=require(script.Parent:WaitForChild("Starport"))
+local Layout=require(shared:WaitForChild("StarportLayout"))
+Port.build()
 local channel=Instance.new("RemoteEvent")
 channel.Name="StarRunChannel"; channel.Parent=RS
 local sessions={}
@@ -18,9 +21,11 @@ local Campaign=Run.Campaign
 local Meta=Run.Meta
 local Rival=Run.Rival
 local function send(player,s)
-    if player.Parent~=Players or not s.ready then return end
+    if player.Parent~=Players then return end
+    Port.sync(player,s.run~=nil,s.suspended~=nil)
+    if not s.ready then return end
     channel:FireClient(player,{profile={firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
-        message=s.message,settled=s.settled,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight} or nil,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
+        message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight} or nil,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})
 end
 local function write(player,s,transform)
     local reason
@@ -46,6 +51,7 @@ local function load(player)
     if sessions[player] then return end
     local s={loading=true,profile=clean(nil),owner=HttpService:GenerateGUID(false),ready=false,busy=false,practice=false,last=0,lastSave=0,sequence=0,message="",settled=false,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard"}
     sessions[player]=s
+    Port.sync(player,false,false)
     task.spawn(function()
         -- Claim and read atomically. A departing server can no longer mutate this profile.
         local at=DateTime.now().UnixTimestampMillis
@@ -74,7 +80,7 @@ end
 Players.PlayerAdded:Connect(load)
 for _,player in ipairs(Players:GetPlayers()) do load(player) end
 local function checkpoint(player,s,kind,synchronous)
-    if s.busy or s.loading or s.blocked or not s.run or s.settled then return end
+    if not Layout.persistent(s) or s.busy or s.loading or s.blocked or not s.run or s.settled then return end
     local sequence=s.sequence+1
     local encoded,record=pcall(function()
         local data=Checkpoint.pack(s.runId,sequence,s.run,s.tickRemainder)
@@ -104,7 +110,7 @@ local function checkpoint(player,s,kind,synchronous)
     if synchronous then perform() else task.spawn(perform) end
 end
 local function start(player,s,run)
-    s.run=run;s.runId=HttpService:GenerateGUID(false);s.sequence=0;s.tickRemainder=0;s.settled=false;s.unsavedStart=true;s.message=""
+    s.simulator=false;s.run=run;s.runId=HttpService:GenerateGUID(false);s.sequence=0;s.tickRemainder=0;s.settled=false;s.unsavedStart=true;s.message=""
     checkpoint(player,s,"start")
 end
 local function transact(player,s,operation,id,value,synchronous)
@@ -139,6 +145,10 @@ local function transact(player,s,operation,id,value,synchronous)
     if synchronous then perform() else task.spawn(perform) end
 end
 local function settle(player,s,synchronous)
+    if not Layout.persistent(s) and s.run and s.run.phase=="ended" then
+        s.run.cores=0;s.settled=true;s.message="Simulator flight complete. No Cores, statistics or unlocks saved."
+        return
+    end
     if s.run and s.run.phase=="ended" and not s.settled and not s.busy and not s.unsavedStart and not s.blocked then
         if s.run.firstFlight then transact(player,s,"firstFlight",s.runId,true,synchronous)
         else transact(player,s,"reward",s.runId,Run.reward(s.run),synchronous) end
@@ -153,7 +163,7 @@ local function flush(player,s)
     s.closing=true
     local deadline=os.clock()+10
     while (s.busy or s.loading) and os.clock()<deadline do task.wait(.1) end
-    if not s.practice and not s.busy and not s.loading and not s.blocked and s.run and not s.settled then
+    if not s.simulator and not s.practice and not s.busy and not s.loading and not s.blocked and s.run and not s.settled then
         if s.unsavedStart then checkpoint(player,s,"start",true)
         elseif s.run.phase=="ended" then
             -- Persist ended state first, then settle; a reconnect can recover an unconfirmed result.
@@ -164,6 +174,7 @@ local function flush(player,s)
     s.flushed=true
 end
 Players.PlayerRemoving:Connect(function(player)
+    Port.remove(player)
     local s=sessions[player];if not s then return end
     flush(player,s)
     if sessions[player]==s then sessions[player]=nil end
@@ -192,7 +203,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         return
     end
     local prior=s.run and s.run.phase
-    if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice then checkpoint(player,s,"suspend");return
+    if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice and not s.simulator then checkpoint(player,s,"suspend");return
     elseif action=="retryPurchase" and not s.run and s.pendingPurchase then
         local pending=s.pendingPurchase
         transact(player,s,pending.operation or "purchase",pending.id,pending.value)
@@ -215,7 +226,15 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         start(player,s,Run.newFirstFlight(seed,not s.profile.firstFlightRewarded))
     elseif action=="guide" and s.run and type(value)=="string" then Run.guide(s.run,value); settle(player,s)
-    elseif action=="launch" and not s.run and not s.pendingPurchase and Campaign.owned(s.profile,s.selectedShip) and Meta.pilotOwned(s.profile,s.selectedPilot) then
+    elseif action=="simulate" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.Ships[value] then
+        -- Explicit nonpersistent flight: no ownership grants, rival mutations, checkpoint or payout.
+        local seed=Random.new():NextInteger(1,2147483645)
+        s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
+        s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
+    elseif (action=="launch" or action=="launchShip") then
+        local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
+        if not ship then return end
+        s.selectedShip=ship
         local seed=Random.new():NextInteger(1,2147483645)
         local run
         if not s.profile.firstFlightSeen then run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
@@ -224,6 +243,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
         transact(player,s,"purchase",s.pendingPurchase.id,value)
+    elseif action=="simExit" and s.simulator and s.run then s.run=nil;s.simulator=false;s.settled=false;s.message="Simulator closed. No progress changed."
     elseif action=="pause" and s.run then Run.pause(s.run,value)
     elseif action=="speed" and s.run then Run.setSpeed(s.run,value)
     elseif action=="signal" and s.run then Run.signal(s.run,value)
@@ -249,9 +269,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="advance" and s.run then Run.advance(s.run); settle(player,s)
     elseif action=="retreat" and s.run then Run.retreat(s.run); settle(player,s)
     elseif action=="settle" then settle(player,s)
-    elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then s.run=nil; s.message=""
+    elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then s.run=nil;s.simulator=false; s.message=""
     else return end
-    if s.run and not s.busy and not s.settled and not s.unsavedStart and (s.run.phase~=prior or checkpointActions[action]) and s.run.phase~="ended" and action~="pause" and action~="speed" then
+    if s.run and not s.simulator and not s.busy and not s.settled and not s.unsavedStart and (s.run.phase~=prior or checkpointActions[action]) and s.run.phase~="ended" and action~="pause" and action~="speed" then
         checkpoint(player,s,"transition")
     end
     send(player,s)
@@ -271,9 +291,9 @@ RunService.Heartbeat:Connect(function(dt)
                 Run.step(s.run,.1)
             end
             settle(player,s)
-            if not s.busy and s.run.phase~="ended" and (s.run.phase~=prior or os.clock()-s.lastSave>=30) then checkpoint(player,s,"auto") end
+            if not s.simulator and not s.busy and s.run.phase~="ended" and (s.run.phase~=prior or os.clock()-s.lastSave>=30) then checkpoint(player,s,"auto") end
             send(player,s)
-        elseif s.run and not s.busy and not s.closing and not s.blocked and not s.unsavedStart and not s.settled and s.run.phase~="ended" and os.clock()-s.lastSave>=30 then
+        elseif s.run and not s.simulator and not s.busy and not s.closing and not s.blocked and not s.unsavedStart and not s.settled and s.run.phase~="ended" and os.clock()-s.lastSave>=30 then
             checkpoint(player,s,"auto")
         end
     end
