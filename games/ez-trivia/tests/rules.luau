@@ -333,3 +333,25 @@ do
     assert(S.classify({games=1},"s1")=="returning" and S.classify({club={lastLogin=100}},"s1")=="returning")
     print("Team rotation, fixed-roster normalized scoring, prize gates, discovery idempotence and session metrics passed")
 end
+
+do
+    local L=require("../src/shared/LobbyLayout")
+    local P=require("../src/shared/Prizes")
+    assert(L.Bounds.minZ>68 and L.Bounds.minZ>R.ZoneHalf+17)
+    assert(L.contains(L.Spawn.x,L.Spawn.z) and L.contains(L.Gate.x,L.Gate.z))
+    local names={}
+    for _,s in ipairs(L.Stations) do
+        assert(not names[s.id]);names[s.id]=true
+        assert(L.contains(s.x,s.z) and math.abs(s.x)>=20 and math.abs(s.x)<=30)
+        assert(L.contains(s.x-(s.x>0 and 3.1 or -3.1),s.z))
+    end
+    assert(#L.Stations==6 and names.practice and names.prizes and names.daily and names.club and names.career and names.friends)
+    for _,id in ipairs(P.Stars) do local loc=L.Stars[id];assert(loc and L.contains(loc.x,loc.z)) end
+    for i=1,100 do local x,z=L.spawn(i);assert(L.contains(x,z) and math.abs(x)<=6 and z>=133 and z<=137) end
+    assert(L.canQueue("lobby",true) and L.canQueue("results",true) and L.canQueue("question",false))
+    assert(not L.canQueue("question",true) and not L.canQueue("intro",true) and not L.canQueue("reveal",true))
+    assert(L.eligible(true,false,false,false,false) and L.eligible(nil,false,false,false,false))
+    assert(not L.eligible(false,false,false,false,false) and not L.eligible(true,true,false,false,false))
+    assert(not L.eligible(true,false,true,false,false) and not L.eligible(true,false,false,true,false) and not L.eligible(true,false,false,false,true))
+    print("Studio lobby bounds, six accessible stations, discovery placement, safe spawns and optional enrollment passed")
+end

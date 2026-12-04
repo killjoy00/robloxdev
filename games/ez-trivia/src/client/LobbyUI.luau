@@ -18,7 +18,7 @@ local function control(parent,class,name,content,x,y,w,h)
     local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=p
     return p
 end
-function M.mount(gui,openPrizes,onOpen)
+function M.mount(gui,openPrizes,onOpen,onStation)
     local panel=control(gui,"Frame","LobbyWarmup","",.5,.50,.88,.58);panel.AnchorPoint=Vector2.new(.5,.5);panel.BackgroundColor3=dark;panel.Visible=false;panel.ZIndex=80
     local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(660,425);cap.Parent=panel
     local title=control(panel,"TextLabel","Title","WARM-UP QUIZ",.035,.02,.71,.10);title.TextColor3=gold
@@ -54,6 +54,7 @@ function M.mount(gui,openPrizes,onOpen)
     end
     local api={}
     function api.hide() hide(true) end
+    function api.queue(value) remote:FireServer("queue",value) end
     function api.open()
         if panel.Visible then api.hide();return end
         remote:FireServer("open")
@@ -66,6 +67,7 @@ function M.mount(gui,openPrizes,onOpen)
         if type(s)~="table" then return end
         if s.phase=="notice" then notice(s.message);return end
         if s.phase=="prizes" then hide(true);openPrizes();return end
+        if s.phase=="station" then hide(true);if onStation then onStation(s.station) end;return end
         if s.phase=="closed" then hide(false);notice(s.message);return end
         if s.phase~="question" and s.phase~="reveal" and s.phase~="complete" then return end
         if not panel.Visible then onOpen() end
