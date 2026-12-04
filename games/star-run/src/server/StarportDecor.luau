@@ -18,14 +18,14 @@ end
 -- They do not shrink to fit arbitrary strings or compete with BillboardGuis.
 local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
     local plate=b(parent,name,sx,sy,.24,x,y,z,palette.ink,Enum.Material.SmoothPlastic)
-    local density=math.min(90,math.floor(2048/math.max(sx,sy)))
+    local density=math.min(90,math.floor(1536/math.max(sx,sy)),math.floor(96/(sy*(subtitle~="" and .43 or .68))))
     local w,h=math.floor(sx*density),math.floor(sy*density)
-    local g=Instance.new("SurfaceGui");g.Name="CrispSign";g.Face=face or Enum.NormalId.Back;g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;g.CanvasSize=Vector2.new(w,h);g.LightInfluence=0;g.Brightness=1;g.MaxDistance=180;g.Parent=plate
+    local g=Instance.new("SurfaceGui");g.Name="CrispSign";g.Face=face or Enum.NormalId.Back;g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;g.CanvasSize=Vector2.new(w,h);g.LightInfluence=0;g.MaxDistance=180;g.Parent=plate
     local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=palette.ink;bg.BorderSizePixel=0;bg.Parent=g
     local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(.021,1);bar.BackgroundColor3=c;bar.BorderSizePixel=0;bar.Parent=bg
     local function line(name,t,top,height,size,col,font,wrap)
         local l=Instance.new("TextLabel");l.Name=name;l.BackgroundTransparency=1;l.Position=UDim2.fromScale(.045,top);l.Size=UDim2.fromScale(.91,height)
-        l.Text=t;l.TextColor3=col;l.TextScaled=false;l.TextSize=math.floor(math.max(14,math.min(size, w/(math.max(1,#t)*.56))));l.TextWrapped=wrap==true
+        l.Text=t;l.TextColor3=col;l.TextScaled=false;l.TextSize=math.floor(math.max(14,math.min(96,size, w/(math.max(1,#t)*.56))));l.TextWrapped=wrap==true
         l.Font=font;l.TextXAlignment=Enum.TextXAlignment.Center;l.TextYAlignment=Enum.TextYAlignment.Center;l.Parent=bg
         return l
     end
@@ -36,11 +36,6 @@ local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
         local titleLabel=bg:FindFirstChild("Title");titleLabel.Position=UDim2.fromScale(.045,.02);titleLabel.Size=UDim2.fromScale(.91,.32);titleLabel.TextSize=math.floor(h*.23)
     end
     return plate
-end
-local function floorText(root,x,z,w,h,t,c)
-    local o=b(root,"Deck lettering",w,.06,h,x,.18,z,palette.navy,nil)
-    local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Top;g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;g.CanvasSize=Vector2.new(math.floor(w*70),math.floor(h*70));g.LightInfluence=0;g.Parent=o
-    local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=t;l.TextColor3=c;l.Font=Enum.Font.GothamBold;l.TextScaled=false;l.TextSize=math.floor(math.min(h*48,w*70/(math.max(1,#t)*.6)));l.Parent=g
 end
 local function ring(root,x,y,z,r,c,axis,count)
     for i=1,count do
@@ -69,7 +64,8 @@ function D.shell(root,L)
         b(root,"Wall light",.30,.42,132,side*79.7,18,0,palette.cream,N)
     end
     -- The central sign is the only large sign visible in the arrival sightline.
-    panel(root,"Launch marquee",28,5,0,12.5,-8,"START RUN","BOARD YOUR SHIP",palette.cyan)
+    panel(root,"Launch marquee",28,5,0,12.5,-10,"START RUN","BOARD YOUR SHIP",palette.cyan)
+    for _,side in ipairs({-1,1}) do b(root,"Marquee support",.68,12,.85,side*14.4,6,-10.3,palette.silver,MET,false) end
     -- Small side-wing directions, physically outside the central lane.
     panel(root,"Station marque",25,3.4,0,8.8,69,"STARPORT ONE","ORBITAL TERMINAL",palette.cream,Enum.NormalId.Front)
     -- A few architectural details, not rows of floating exhibits.

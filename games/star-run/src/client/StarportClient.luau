@@ -85,6 +85,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.cinema=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
     self.cinemaTitle=text(self.cinema,UDim2.new(.10,0,0,20),UDim2.new(.80,0,0,60),"",cyan,26)
     self.cinemaCaption=text(self.cinema,UDim2.new(.08,0,1,-122),UDim2.new(.84,0,0,48),"",white,18)
+    self.cinemaCaption.BackgroundColor3=dark;self.cinemaCaption.BackgroundTransparency=.16;rounded(self.cinemaCaption,Color3.fromRGB(86,116,140))
     self.skip=button(self.cinema,UDim2.new(1,-124,1,-64),UDim2.fromOffset(106,44),"SKIP",function() self:skipCinema() end,white)
     self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.new(.10,0,1,-73),Size=UDim2.new(.80,0,0,4),BackgroundColor3=dark,BorderSizePixel=0})
     self.cinemaProgress=new("Frame",self.cinemaRail,{Size=UDim2.fromScale(0,1),BackgroundColor3=cyan,BorderSizePixel=0})
@@ -259,8 +260,8 @@ function Client:inspectionTick(dt)
     if not camera then return end
     local wide=camera.ViewportSize.X>=camera.ViewportSize.Y*1.05
     local center=i.focus:GetPivot().Position
-    self.modal.Position=wide and UDim2.fromScale(.755,.50) or UDim2.fromScale(.5,.63)
-    self.modal.Size=wide and UDim2.fromScale(.46,.90) or UDim2.fromScale(.94,.71)
+    self.modal.Position=wide and UDim2.fromScale(.755,.50) or UDim2.fromScale(.5,.61)
+    self.modal.Size=wide and UDim2.fromScale(.46,.90) or UDim2.fromScale(.94,.75)
     -- Frame the physical hull in the part of the screen not covered by controls.
     local target=CFrame.lookAt(center+Vector3.new(wide and 22 or 16,wide and 10 or 16,27),center)
     target=target*CFrame.new(wide and 6 or 0,wide and 0 or -5,0)
@@ -489,6 +490,7 @@ function Client:tick(dt)
         local char=Players.LocalPlayer.Character
         local hrp=char and char:FindFirstChild("HumanoidRootPart")
         local camera=workspace.CurrentCamera
+        if char then local wardrobe=char:FindFirstChild("StarportWardrobe");local ownSign=wardrobe and wardrobe:FindFirstChild("StarportIdentity");if ownSign and ownSign:IsA("BillboardGui") then ownSign.Enabled=false end end
         if hrp and camera and char~=self.arrivalCharacter and hrp.Position.Z>4 and hrp.Position.Z<29 and math.abs(hrp.Position.X)<20 then
             self.arrivalCharacter=char
             camera.CFrame=CFrame.lookAt(hrp.Position+Vector3.new(0,7,14),Vector3.new(0,6,Layout.Bay.z))

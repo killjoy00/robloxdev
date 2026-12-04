@@ -4,7 +4,7 @@ local M=require("../src/shared/Meta")
 local A=require("../src/shared/Choices")
 local used={}
 for i,id in ipairs(C.ShipOrder) do
-    local b=L.ship(i,id);assert(b.value==id and b.x>=-63 and b.x<=63 and b.promptZ>b.z and not used[b.id]);used[b.id]=true
+    local b=L.ship(i,id);assert(b.value==id and b.x==L.Bay.x and b.z==L.Bay.z and b.promptZ==L.Bay.promptZ and b.promptZ>b.z and not used[b.id]);used[b.id]=true
     local t,key=L.resolve(b.id,C.Ships,M.Pilots,A.Artifacts);assert(t=="fleet" and key==id)
 end
 for _,s in ipairs(L.Stations) do
@@ -13,7 +13,7 @@ for _,s in ipairs(L.Stations) do
 end
 for _,id in ipairs(M.PilotOrder) do local t,k=L.resolve("pilot:"..id,C.Ships,M.Pilots,A.Artifacts);assert(t=="pilots" and k==id) end
 for _,id in ipairs(A.ArtifactOrder) do local t,k=L.resolve("artifact:"..id,C.Ships,M.Pilots,A.Artifacts);assert(t=="artifacts" and k==id) end
-for _,id in ipairs({"ship:invalid","pilot:invalid","artifact:invalid","launch","buyShip","ship:vanguard:bogus"}) do assert(L.resolve(id,C.Ships,M.Pilots,A.Artifacts)==nil) end
+for _,id in ipairs({"ship:invalid","pilot:invalid","artifact:invalid","buyShip","ship:vanguard:bogus"}) do assert(L.resolve(id,C.Ships,M.Pilots,A.Artifacts)==nil) end
 assert(L.available({}) and not L.available(nil))
 for _,key in ipairs({"loading","busy","blocked","run","suspended","pendingPurchase"}) do assert(not L.available({[key]=true})) end
 assert(not C.owned({stats={}},"lancer") and C.owned({stats={}},"vanguard"))
@@ -28,23 +28,44 @@ session.suspended={};assert(not L.launchSelection(session,"launch",nil,C,M));ses
 session.pendingPurchase={};assert(not L.launchSelection(session,"launch",nil,C,M));session.pendingPurchase=nil
 session.selectedPilot="daredevil";assert(not L.launchSelection(session,"launch",nil,C,M))
 assert(L.persistent(session));session.simulator=true;assert(not L.persistent(session))
--- Directory coordinates agree with the physical manifest and fit within the station.
-for _,id in ipairs(C.ShipOrder) do
-    local d=L.destination("ship:"..id,C);assert(d and d.id=="ship:"..id and d.z==-20)
+-- All seven chassis now use the same unobstructed boarding bay. Every
+-- old destination resolves through a consolidated, reachable physical zone.
+local visible=0
+for _,zone in ipairs(L.Zones) do
+    local d=L.destination(zone.id,C)
+    assert(d and d.id==zone.id and d.x==zone.x and d.z==zone.z+4)
     local u,v=L.mapPoint(d.x,d.z);assert(u>0 and u<1 and v>0 and v<1)
-    local step=L.route(0,43,d)
-    if math.abs(d.x)>4 then
-        assert(step.x==0 and step.z==-11)
-        step=L.route(0,-11,d);assert(step.x==d.x and step.z==-11)
-    end
-    step=L.route(d.x,-11,d);assert(step.x==d.x and step.z==d.z)
-    assert(L.distance(d.x,d.z,d)==0)
+    assert(L.resolve(zone.id,C.Ships,M.Pilots,A.Artifacts)==zone.tab)
+    if zone.id~="secret" then visible+=1 end
+    if zone.id~="launch" then assert(math.abs(zone.x)>25) end
+end
+assert(visible==5 and #L.Zones==6)
+assert(L.Spawn[1]==L.Bay.x and L.Spawn[3]>L.Bay.promptZ and L.Spawn[3]-L.Bay.promptZ<=20)
+local launch=L.destination("launch",C)
+assert(launch.id=="launch" and launch.x==0 and launch.z==L.Bay.promptZ+4)
+assert(L.route(L.Spawn[1],L.Spawn[3],launch).x==0 and L.route(L.Spawn[1],L.Spawn[3],launch).z==launch.z)
+for _,id in ipairs(C.ShipOrder) do
+    local d=L.destination("ship:"..id,C)
+    assert(d.id=="launch" and d.x==launch.x and d.z==launch.z)
 end
 for _,s in ipairs(L.Stations) do
-    local d=L.destination(s.id,C);assert(d==s)
-    local u,v=L.mapPoint(s.x,s.z);assert(u>0 and u<1 and v>0 and v<1)
+    local d=L.destination(s.id,C);assert(d.id==s.zone and d.x==s.x and d.z==s.z+4)
 end
+assert(L.destination("engineering",C).id=="hangar" and L.destination("pilots",C).id=="hangar")
+assert(L.destination("daily",C).id=="mission" and L.destination("coop",C).id=="mission")
+assert(L.destination("boards",C).id=="records" and L.destination("arcade",C).id=="lounge")
+assert(L.destination("recovery",C).id=="launch")
 assert(not L.destination("bad",C))
+-- Direct launch affordances share exactly the same first-flight/normal/resume
+-- intent, while the original server ownership checks above remain intact.
+local status={profile={firstFlightSeen=false}}
+local action,label=L.launchIntent(status);assert(action=="firstFlight" and label=="START FIRST FLIGHT")
+status.profile.firstFlightSeen=true;action,label=L.launchIntent(status);assert(action=="launch" and label=="START RUN")
+status.suspended={shipId="vanguard"};action,label=L.launchIntent(status);assert(action=="resumeFlight" and label=="RESUME RUN")
+for _,key in ipairs({"loading","busy","blocked","run","pendingPurchase"}) do
+    status[key]=true;assert(not L.launchIntent(status));status[key]=nil
+end
+assert(not L.launchIntent(nil) and not L.launchIntent({}))
 local u,v=L.mapPoint(0,0);assert(u==.5 and v==.5)
 local course=L.destination("course",C);assert(course.x==L.Course[1].x and course.z==L.Course[1].z)
 local state,event,elapsed=L.courseStep(nil,1,100)
@@ -71,5 +92,5 @@ assert(#L.Stations==15)
 assert(L.liftTarget("liftUp",39,3.5,54)==L.Lift.upper)
 assert(L.liftTarget("liftDown",39,15,54)==L.Lift.lower)
 assert(not L.liftTarget("liftDown",39,3.5,54) and not L.liftTarget("liftUp",0,4,0) and not L.liftTarget("invalid",39,3.5,54))
-print("Starport: seven berths, fifteen stations, ownership guards, map waypoints, ordered nine-pad course and proximity-validated lift passed")
+print("Starport: one launch bay, five public zones, seven chassis, fifteen routed features, first-flight/normal/resume intent, ownership guards, course and lift passed")
 return true

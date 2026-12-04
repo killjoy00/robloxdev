@@ -31,7 +31,7 @@ local convoyModels={}
 local leaveAt=0
 local C={
     bg=Color3.fromRGB(7,13,28),panel=Color3.fromRGB(15,27,48),line=Color3.fromRGB(48,75,112),
-    white=Color3.fromRGB(232,244,255),muted=Color3.fromRGB(146,174,205),cyan=Color3.fromRGB(79,229,255),
+    white=Color3.fromRGB(247,250,255),muted=Color3.fromRGB(190,210,231),cyan=Color3.fromRGB(79,229,255),
     amber=Color3.fromRGB(255,204,107),red=Color3.fromRGB(255,92,104),green=Color3.fromRGB(103,233,177),purple=Color3.fromRGB(175,130,255),steel=Color3.fromRGB(135,160,187)
 }
 local roleColors={attack=C.amber,defense=C.cyan,control=C.purple,support=C.green}
@@ -45,7 +45,7 @@ local function box(parent,pos,size,color)
     return new("Frame",parent,{Position=pos,Size=size,BackgroundColor3=color or C.panel,BorderSizePixel=0})
 end
 local function text(parent,pos,size,content,max,color)
-    local l=new("TextLabel",parent,{Position=pos,Size=size,BackgroundTransparency=1,Text=content,Font=Enum.Font.GothamMedium,
+    local l=new("TextLabel",parent,{Position=pos,Size=size,BackgroundTransparency=1,Text=content,Font=Enum.Font.GothamMedium,TextStrokeTransparency=1,
         TextColor3=color or C.white,TextScaled=true,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left})
     new("UITextSizeConstraint",l,{MinTextSize=10,MaxTextSize=max or 22})
     return l
@@ -59,7 +59,7 @@ local function button(parent,pos,size,label,fn,color)
         TextColor3=color or C.white,Font=Enum.Font.GothamBold,TextWrapped=true,TextScaled=true,AutoButtonColor=true})
     new("UITextSizeConstraint",b,{MinTextSize=10,MaxTextSize=20})
     outline(b,color or C.line)
-    new("UIGradient",b,{Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(.56,Color3.fromRGB(222,235,249)),ColorSequenceKeypoint.new(1,Color3.fromRGB(130,155,195))}),Rotation=90})
+    -- Solid high-contrast buttons keep text sharp and avoid gradient-dimmed labels.
     b.Activated:Connect(fn)
     return b
 end
@@ -71,7 +71,7 @@ local function action(name,arg)
 end
 local gui=new("ScreenGui",player:WaitForChild("PlayerGui"),{Name="StarRun",ResetOnSpawn=false,DisplayOrder=10,IgnoreGuiInset=false})
 local root=box(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
-new("UIGradient",root,{Color=ColorSequence.new(Color3.fromRGB(88,115,167),Color3.fromRGB(215,229,255)),Rotation=90})
+-- Keep the native ScreenGui text on solid, dark panels.
 local header=text(root,UDim2.fromScale(.045,.015),UDim2.fromScale(.69,.065),"STAR / RUN",30,C.cyan)
 header.Font=Enum.Font.GothamBold
 local core=text(root,UDim2.fromScale(.73,.015),UDim2.fromScale(.23,.065),"CORES --",19,C.amber)
