@@ -4,6 +4,7 @@ local Workspace=game:GetService("Workspace")
 local Players=game:GetService("Players")
 local Destinations=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"))
 local Awards=require(RS:WaitForChild("Shared"):WaitForChild("RoundAwards"))
+local Recap=require(RS.Shared:WaitForChild("ExpeditionRecap"))
 local Victory=require(script.Parent:WaitForChild("VictoryArt"))
 local O={}
 local C=Color3.fromRGB
@@ -77,6 +78,18 @@ end
 local function highlights(self)
  clear(self);self.stage="highlights";self.heading.Text="EXPEDITION HIGHLIGHTS";local h=Awards.highlights(self.state);local items={{"DEEPEST ESCAPE",h.deepest,"m"},{"BIGGEST GAMBLE",h.gamble," pts risked"},{"DEEPEST CLOSE CALL",h.close,"m • +2 bonus"},{"LAST ABOARD",h.solo," pts"}};for i,item in ipairs(items)do local q=item[2];local l=label(self.content,"Highlight"..i,UDim2.fromScale(.02,(i-1)*.25),UDim2.fromScale(.96,.24),17);l.ZIndex=15;l.Text=item[1].."  •  "..(q and (q.player.name.." / "..q.value..item[3]) or "None this match")end;self.detail.Text="Your expedition is complete • scores remain available"
 end
+local function personal(self)
+ clear(self);self.stage="personal";self.heading.Text="YOUR SIX-DIVE STORY";local own=nil;for _,q in ipairs(self.state.players)do if q.id==self.id then own=q;break end end;local rec=Recap.build(own)
+ if not rec then self.detail.Text="No resolved dives for you this expedition.";return end
+ local max=1;for _,d in ipairs(rec.dives)do max=math.max(max,d.points)end
+ for i,d in ipairs(rec.dives)do
+  local x=(i-1)/6;local slot=Instance.new("Frame");slot.Position=UDim2.fromScale(x+.012,.025);slot.Size=UDim2.fromScale(1/6-.024,.95);slot.BackgroundColor3=d.outcome=="lost" and C(136,76,91) or d.outcome=="escaped" and C(38,118,119) or C(53,82,107);slot.ZIndex=14;slot.Parent=self.content;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,7);c.Parent=slot
+  local heading=label(slot,"Dive",UDim2.fromScale(.04,.025),UDim2.fromScale(.92,.18),13);heading.Text="D"..i;heading.ZIndex=15
+  local fill=Instance.new("Frame");fill.AnchorPoint=Vector2.new(0,1);fill.Position=UDim2.fromScale(.17,.7);fill.Size=UDim2.fromScale(.66,math.max(.035,.40*d.points/max));fill.BackgroundColor3=d.outcome=="escaped" and C(245,196,91) or C(208,138,142);fill.BorderSizePixel=0;fill.ZIndex=15;fill.Parent=slot
+  local pts=label(slot,"Points",UDim2.fromScale(.02,.72),UDim2.fromScale(.96,.25),14);pts.Text=d.outcome=="escaped" and ("+"..d.points) or d.outcome=="lost" and "0" or "—";pts.ZIndex=16
+ end
+ self.detail.Text=rec.total.." pts • "..rec.banked.." safe • "..rec.lost.." lost • "..rec.deepest.."m deepest\n"..rec.bonuses.." bonus pts • "..rec.lastAboard.." last aboard"
+end
 local function nextDive(self)
  clear(self);self.stage="next";local destination=Destinations.at(self.state.round+1);self.heading.Text="NEXT EXPEDITION"
  local title=label(self.content,"Destination",UDim2.fromScale(.04,.06),UDim2.fromScale(.92,.38),32);title.Text=destination.name;title.ZIndex=14
@@ -97,9 +110,9 @@ function O.frame(self,reduced)
  local s=self.state
  local age=s.phase=="break" and math.max(0,20-(s.deadline-Workspace:GetServerTimeNow())) or os.clock()-self.at
  self.clock.Text=s.phase=="break" and ("NEXT DIVE IN "..math.max(0,math.ceil(s.deadline-Workspace:GetServerTimeNow())).."s") or "EXPEDITION COMPLETE"
- local stage=s.phase=="finished" and age>=13 and "highlights" or Awards.stage(age,s.last and s.last.imploded,s.phase=="finished")
+ local stage=s.phase=="finished" and age>=19 and "personal" or s.phase=="finished" and age>=13 and "highlights" or Awards.stage(age,s.last and s.last.imploded,s.phase=="finished")
  if stage~=self.stage then
-  if stage=="round" then awards(self,false)elseif stage=="overall" then awards(self,true)elseif stage=="podium" then podium(self)elseif stage=="next" then nextDive(self)elseif stage=="highlights" then highlights(self)end
+  if stage=="round" then awards(self,false)elseif stage=="overall" then awards(self,true)elseif stage=="podium" then podium(self)elseif stage=="next" then nextDive(self)elseif stage=="highlights" then highlights(self)elseif stage=="personal" then personal(self)end
  end
  if self.stage=="collapse" then
   local t=os.clock()-self.stageAt;local a=reduced and 1 or math.clamp(t/2.3,0,1);local squeeze=math.clamp(a/.40,0,1)

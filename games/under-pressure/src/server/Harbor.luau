@@ -12,14 +12,16 @@ local Art=require(script.Parent:WaitForChild("HarborArt"))
 local H={}
 local tickets=Memory:GetHashMap("DeepTroubleExpeditions_v1")
 function H.ticket()
- if Run:IsStudio() or game.PrivateServerId=="" or game.PrivateServerOwnerId~=0 then return nil end
+ if Run:IsStudio() or game.PrivateServerId=="" or game.PrivateServerOwnerId~=0 then return nil,"public" end
+ local failure=false
  for i=1,3 do
   local ok,t=pcall(function()return tickets:GetAsync(game.PrivateServerId)end)
-  if ok then return Routing.expeditionTicket(t,game.PrivateServerId,game.PlaceId,os.time()) end
-  task.wait(i)
+  if ok and t~=nil then local validated=Routing.expeditionTicket(t,game.PrivateServerId,game.PlaceId,os.time());return validated,validated and "verified" or "invalid" end
+  if not ok then failure=true end
+  if i<3 then task.wait(i)end
  end
- warn("[DeepTrouble] expedition ticket lookup unavailable after three attempts")
- return nil
+ if failure then warn("[DeepTrouble] expedition ticket lookup unavailable after three attempts")end
+ return nil,failure and "unavailable" or "absent"
 end
 function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},activities={},closed=false,lastTick=0}
@@ -96,7 +98,7 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   if #batch==0 then return end
   local options=Instance.new("TeleportOptions")
   local ok=pcall(function()
-   options.ReservedServerId=serverId
+   options.ReservedServerId=serverId;options:SetTeleportData({expeditionId=serverId})
    Teleport:TeleportAsync(game.PlaceId,batch,options)
   end)
   options:Destroy()
