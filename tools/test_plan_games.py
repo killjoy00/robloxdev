@@ -5,7 +5,7 @@ import unittest
 import os
 import subprocess
 import shutil
-from plan_games import validate, select, ROOT
+from plan_games import validate, select, isolated_registration, ROOT
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
@@ -37,6 +37,19 @@ class WorkspaceTests(unittest.TestCase):
         b, p = select(g, "push", ["tools/plan_games.py"])
         self.assertEqual(len(b), 2); self.assertEqual(len(p), 1)
         self.assertEqual(select(g, "push", ["README.md"]), ([], []))
+    def test_isolated_registration(self):
+        previous = {"schema": 1, "games": self.registry["games"][:1]}
+        paths = ["games.json", "games/new-game/src/main.luau", ".github/workflows/new-game-publish.yml", "tools/plan_games.py", "tools/test_plan_games.py", ""]
+        isolated = isolated_registration(previous, self.registry, paths)
+        self.assertEqual(isolated, {"new-game"})
+        b, p = select(validate(self.registry, self.root), "push", paths, registration_only=isolated)
+        self.assertEqual([x["game"] for x in b], ["new-game"])
+        self.assertEqual(p, [])
+        self.assertIsNone(isolated_registration(previous, self.registry, paths + ["games/star-run/src/main.luau"]))
+        self.assertIsNone(isolated_registration(previous, self.registry, paths + [".github/workflows/build.yml"]))
+        changed = json.loads(json.dumps(self.registry))
+        changed["games"][0]["auto_publish"] = False
+        self.assertIsNone(isolated_registration(previous, changed, paths))
     def test_manual(self):
         g = validate(self.registry, self.root)
         with self.assertRaises(ValueError): select(g, "workflow_dispatch", game="all", publish=True)

@@ -1,0 +1,52 @@
+name: EZ Trivia cosmetic pass only
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/listing/pass-request-v1.json
+  pull_request:
+    paths:
+      - games/ez-trivia/listing/pass-request-v1.json
+      - .github/workflows/ez-trivia-pass-provision.yml
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-pass-provision
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate exact target and off-sale request
+        run: |
+          jq -e '.universe_id=="10780773350" and .place_id=="104059448588974" and .name=="Showtime Style Pack" and .price==99 and .isForSale==false' games/ez-trivia/listing/pass-request-v1.json
+          bash -n games/ez-trivia/listing/provision.sh
+      - run: python3 -m pip install 'Pillow==11.3.0'
+      - run: python3 games/ez-trivia/listing/render.py listing-art
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez-trivia-pass-art
+          path: listing-art/pass.png
+  provision:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ez-trivia-pass-art
+          path: listing-art
+      - name: Create or reuse exact-name cosmetic pass off sale
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/listing/provision.sh pass
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-pass-only-receipts
+          path: listing-results/*.json
+          if-no-files-found: ignore

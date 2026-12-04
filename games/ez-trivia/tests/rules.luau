@@ -1,0 +1,262 @@
+local R=require("../src/shared/Rules")
+local categories={
+    require("../src/server/Questions/Animals"),
+    require("../src/server/Questions/ArtArchitecture"),
+    require("../src/server/Questions/Basketball"),
+    require("../src/server/Questions/BooksLiterature"),
+    require("../src/server/Questions/FoodDrink"),
+    require("../src/server/Questions/Football"),
+    require("../src/server/Questions/Geography"),
+    require("../src/server/Questions/History"),
+    require("../src/server/Questions/InventionsTechnology"),
+    require("../src/server/Questions/Movies"),
+    require("../src/server/Questions/Music"),
+    require("../src/server/Questions/MythologyLegends"),
+    require("../src/server/Questions/Science"),
+    require("../src/server/Questions/Soccer"),
+    require("../src/server/Questions/TV"),
+    require("../src/server/Questions/VideoGames"),
+    require("../src/server/Questions/WordplayLanguage"),
+    require("../src/server/Questions/WorldFlags"),
+}
+local seen, count={},0
+for _,group in ipairs(categories) do
+    local tiers={easy=0,medium=0,hard=0}
+    for _,q in ipairs(group.questions) do
+        assert(not seen[q[1]],"duplicate id")
+        seen[q[1]]=true;count+=1;tiers[q[2]]+=1
+        assert(#q[4]==4 and q[5]>=1 and q[5]<=4 and #q[3]>0 and #q[6]>0)
+        local answers={}
+        for _,a in ipairs(q[4]) do assert(#a>0 and not answers[a]);answers[a]=true end
+    end
+    if group.name=="World Flags" then assert(tiers.easy==51 and tiers.medium==91 and tiers.hard==99)
+    else assert(tiers.easy==100 and tiers.medium==100 and tiers.hard==80,group.name) end
+end
+assert(#categories==18 and count==5001)
+local flags=require("../src/server/FlagPixels")
+local flagCount=0
+for _,q in ipairs(categories[#categories].questions) do
+    local image=assert(flags[q[7]])
+    assert(image.w<=96 and image.h<=64 and #image.rects>0 and #image.rects<=6144)
+    local area=0
+    for _,r in ipairs(image.rects) do
+        assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=image.w and r[2]+r[4]<=image.h)
+        for k=5,7 do assert(r[k]>=0 and r[k]<=255) end
+        area+=r[3]*r[4]
+    end
+    assert(area==image.w*image.h);flagCount+=1
+end
+assert(flagCount==241)
+local puzzles=require("../src/server/VisualPuzzles")
+local puzzleCount=0
+for _,group in ipairs(puzzles.groups) do
+    local tiers={easy=0,medium=0,hard=0}
+    for _,q in ipairs(group.questions) do
+        assert(not seen[q[1]]);seen[q[1]]=true;tiers[q[2]]+=1;puzzleCount+=1
+        assert(#q[4]==4 and q[5]==1 and q[3]~="" and q[6]~="")
+        local unique={};for _,a in ipairs(q[4]) do assert(not unique[a]);unique[a]=true end
+        local img=assert(puzzles.visuals[q[7]])
+        assert(img.w==96 and img.h==64 and #img.rects>0)
+        local covered={}
+        for _,r in ipairs(img.rects) do
+            assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=img.w and r[2]+r[4]<=img.h)
+            for y=r[2],r[2]+r[4]-1 do for x=r[1],r[1]+r[3]-1 do local key=y*img.w+x+1;assert(not covered[key]);covered[key]=true end end
+        end
+        assert(#covered==img.w*img.h)
+    end
+    assert(tiers.easy==20 and tiers.medium==20 and tiers.hard==20)
+    table.insert(categories,group)
+end
+assert(puzzleCount==120 and #categories==20)
+print("120 original visual math and chart questions passed")
+local rng={seed=17}
+function rng:NextInteger(a,b)
+    self.seed=(self.seed*48271)%2147483647
+    return a+self.seed%(b-a+1)
+end
+for n=1,100 do
+    local match=R.match(categories,rng)
+    local used={}
+    for i,q in ipairs(match) do
+        assert(not used[q.category] and q.tier==R.Tiers[i])
+        used[q.category]=true
+        local source
+        for _,cat in ipairs(categories) do
+            if cat.name==q.category then
+                for _,entry in ipairs(cat.questions) do if entry[1]==q.id then source=entry;break end end
+            end
+        end
+        assert(source and q.answers[q.correct]==source[4][source[5]])
+        if q.visualKey then q.visual=flags[q.visualKey] or puzzles.visuals[q.visualKey];local public=R.public(q,false);assert(public.id==nil and public.visual and public.visualKey==nil) end
+        assert(R.public(q,false).correct==nil and R.public(q,false).explanation==nil)
+        assert(R.public(q,true).correct==q.correct and R.public(q,true).explanation==source[6])
+        assert(R.duration(q)>=14 and R.duration(q)<=22)
+        assert(R.duration(q,i)>=12 and R.duration(q,i)<=22)
+    end
+    assert(used["World Flags"] and (used["Visual Math"] or used["Chart Reading"]))
+end
+for i,c in ipairs(R.Zones) do assert(R.zone(c[1],4,c[2])==i) end
+assert(R.zone(0,4,0)==nil and R.zone(-15,20,-15)==nil and R.zone(15,3,30)==nil)
+assert(R.zone(-29,4,-17)==1 and R.zone(-30,4,-17)==nil)
+local s=R.newScore()
+assert(R.grade(s,1,1)==100 and R.grade(s,1,1)==125 and R.grade(s,1,1)==150)
+assert(R.grade(s,2,1)==0 and s.streak==0)
+assert(R.grade(s,nil,1)==0 and s.attempts==5)
+for i=6,10 do R.grade(s,1,1) end
+assert(s.bestStreak==5 and s.correct==8)
+local t=table.clone(s)
+local w=R.winners({[1]=s});assert(#w==0)
+w=R.winners({[1]=s,[2]=t});assert(#w==2 and w[1]==1 and w[2]==2)
+t.attempts=9;w=R.winners({[1]=s,[2]=t});assert(#w==0)
+assert(R.roundSpec(7).speed and R.roundSpec(8).speed and not R.roundSpec(6).speed)
+assert(R.roundSpec(9).multiplier==2 and R.roundSpec(10).multiplier==3 and R.roundSpec(11).tiebreak)
+local perfect=R.newScore()
+for i=1,10 do R.grade(perfect,1,1,i) end
+assert(perfect.points==2350 and perfect.correct==10 and perfect.streak==10)
+local bonus=R.newScore()
+assert(R.grade(bonus,2,2,9)==200 and R.grade(bonus,2,2,10)==375)
+assert(R.grade(bonus,nil,2,10)==0)
+local used={}
+for _,q in ipairs(R.match(categories,rng)) do used[q.id]=true end
+for i=1,3 do
+    local q=R.extraQuestion(categories,used,rng)
+    assert(q and q.tier=="hard" and used[q.id])
+    assert(R.public(q,false).correct==nil)
+end
+local tied=R.resolveTie({1,2,3},{[1]=2,[2]=2,[3]=1},2);assert(#tied==2 and tied[1]==1 and tied[2]==2)
+tied=R.resolveTie(tied,{[1]=1,[2]=3},2);assert(#tied==2)
+tied=R.resolveTie(tied,{[1]=1,[2]=2},2);assert(#tied==1 and tied[1]==2)
+assert(#R.resolveTie({}, {}, 2)==0)
+local q={prompt="Short?",answers={"a","b","c","d"},explanation="Short."}
+assert(R.duration(q,7)==12 and R.duration(q,1)==14)
+assert(R.revealDuration(q)==R.RevealSeconds)
+q.explanation=string.rep("x",500);assert(R.revealDuration(q)==6)
+print("EZ Trivia: 5,001 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
+
+-- Viewport geometry regression: no floating center overlays, no card overlap,
+-- compact default leaves the play field open, and hide mode is a thin strip.
+local L=require("../src/shared/ArenaLayout")
+for _,v in ipairs({{1920,1080},{1280,720},{844,390},{640,360},{360,780},{390,844},{1024,768},{320,568}}) do
+    local w,h=v[1],v[2]
+    for _,phase in ipairs({"question","intro","reveal","results"}) do
+        for _,mode in ipairs({"compact","expanded","collapsed"}) do
+            local g=L.compute(w,h,phase,mode)
+            assert(g.width<=w-12 and g.height<h)
+            for _,r in pairs(g.rects) do
+                assert(r.x>=0 and r.y>=0 and r.w>=0 and r.h>=0)
+                assert(r.x+r.w<=g.width+.01)
+            end
+            if g.collapsed then
+                assert(g.height<=48)
+            else
+                for _,key in ipairs({"eyebrow","chip","timer","toggle","expand","track","category","question","answer1","answer2","answer3","answer4","summaryQuestion","info","progress","status"}) do
+                    local r=g.rects[key];assert(r.y+r.h<=g.height+.01,key.." out of bounds")
+                end
+                local a,b=g.rects.answer1,g.rects.answer2
+                assert(a.x+a.w<b.x and a.y==b.y)
+                for i=1,4 do
+                    local card=g.rects["answer"..i]
+                    assert(card.y>=g.rects.question.y+g.rects.question.h)
+                    assert(card.y+card.h<=g.rects.status.y)
+                    assert(card.h>=14)
+                end
+            end
+            if phase=="question" and mode=="compact" then
+                assert(g.height/h<=.28)
+                assert(g.rects.question.h>=14)
+            end
+        end
+    end
+end
+print("Arena HUD: desktop, tablet and phone layouts, focus strip and expanded question geometry passed")
+
+local Season=require("../src/shared/Season")
+local Career=require("../src/shared/Career")
+function rng:NextNumber() return self:NextInteger(0,99999)/100000 end
+local allNames={}
+for _,cat in ipairs(categories) do allNames[cat.name]=true end
+for _,event in ipairs(Season.Events) do
+    for _,name in ipairs(event.categories or {}) do assert(allNames[name],"unknown spotlight category "..name) end
+    for trial=1,10 do
+        local match=R.match(categories,rng,event);local ids,visualCount,featured,flagsInMatch={},0,0,0
+        for i,q in ipairs(match) do
+            assert(not ids[q.id] and q.tier==R.Tiers[i]);ids[q.id]=true
+            if q.visualKey then visualCount+=1 end
+            if q.category=="World Flags" then flagsInMatch+=1 end
+            if event.categories and table.find(event.categories,q.category) then featured+=1 end
+        end
+        assert(visualCount==2 and flagsInMatch==1)
+        if event.categories then assert(featured>=6) end
+    end
+end
+for _,bot in ipairs(Season.Bots) do
+    assert(bot.id<0)
+    for _,tier in ipairs({"easy","medium","hard"}) do
+        local right=0
+        for i=1,200 do local choice=Season.botChoice(bot,tier,2,rng);assert(choice>=1 and choice<=4);if choice==2 then right+=1 end end
+        assert(right>0 and right<200)
+    end
+end
+assert(Season.validPrediction("question",false,1,2,"r","r",1))
+assert(not Season.validPrediction("question",true,1,2,"r","r",1))
+assert(not Season.validPrediction("question",false,2,2,"r","r",1))
+assert(not Season.validPrediction("question",false,1,2,"old","r",1))
+assert(not Season.validPrediction("question",false,1,2,"r","r",5))
+assert(not Season.validPrediction("reveal",false,1,2,"r","r",1))
+local p=Career.profile({best=123,games=10})
+assert(p.best==123 and p.outfit=="classic" and Career.level(p.xp)==1)
+local updated,gain=Career.award(p,perfect,true,true,1)
+assert(gain==215 and updated.xp==215 and updated.botWins==1 and updated.trophies.perfect and updated.trophies.robots and updated.trophies.veteran and not updated.trophies.champion)
+assert(Career.level(480)==3 and Career.allowed(Career.Outfits,"neon",3) and not Career.allowed(Career.Outfits,"gold",3))
+assert(Career.level(Career.threshold(8))==8 and Career.title(8)=="Quiz Master")
+assert(Career.profile({xp=0,outfit="gold"}).outfit=="classic")
+print("Season events, 241 original flag rasters, answer privacy, AI choices, career and spectator admission passed")
+
+for _,v in ipairs({{1920,1080},{844,390},{360,780},{320,568}}) do
+    for _,mode in ipairs({"compact","expanded","collapsed"}) do
+        local g=L.compute(v[1],v[2],"question",mode,true)
+        if not g.collapsed then
+            local flag=g.rects.flag;local question=g.rects.question
+            assert(flag.w>0 and flag.h>0 and flag.x+flag.w<question.x)
+            for i=1,4 do
+                local a=g.rects["answer"..i];assert(flag.x+flag.w<a.x and a.x+a.w<=g.width and a.y+a.h<=g.rects.status.y)
+            end
+        end
+    end
+end
+print("Flag question HUD keeps image and answer cards disjoint")
+
+local audio=require("../src/shared/TriviaAudioAssets")
+local assetCount,assetIds=0,{}
+for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd"}) do
+    local id=audio[key];assert(type(id)=="string" and id:match("^%d+$") and not assetIds[id])
+    assetIds[id]=true;assetCount+=1
+end
+assert(assetCount==8)
+print("Eight distinct original Roblox audio asset IDs installed")
+
+local Comp=require("../src/shared/Competition")
+assert(Comp.day(0)==0 and Comp.day(86399)==0 and Comp.day(86400)==1)
+assert(Comp.week(3)==0 and Comp.week(4)==1 and Comp.week(10)==1 and Comp.week(11)==2)
+assert(Comp.season(24)==0 and Comp.season(25)==1)
+local sorted=table.clone(categories);table.sort(sorted,function(a,b) return a.name<b.name end)
+local d1=R.match(sorted,Comp.rng(20801));local d2=R.match(sorted,Comp.rng(20801))
+for i=1,10 do assert(d1[i].id==d2[i].id and d1[i].correct==d2[i].correct and table.concat(d1[i].answers,"|")==table.concat(d2[i].answers,"|")) end
+local dp=Comp.reserve(nil,20801,"first")
+dp=Comp.reserve(dp,20801,"second");assert(dp.days["20801"].nonce=="first")
+dp=Comp.complete(dp,20801,"second",2350,10);assert(dp.days["20801"].status=="started")
+dp=Comp.complete(dp,20801,"first",1000,7);dp=Comp.complete(dp,20801,"first",2350,10)
+assert(Comp.total(dp,"day",20801)==1000)
+local options=Season.voteOptions(1);assert(#options==3 and options[1]~=options[2] and options[2]~=options[3])
+local winner,counts=Season.voteWinner(options,{[1]=options[2],[2]=options[2],[3]=999})
+assert(winner==options[2] and counts[options[2]]==2)
+winner=Season.voteWinner(options,{});assert(winner==options[1])
+local picks,skipped=Season.distribution({[1]=1,[2]=3,[99]=3},{1,2,3})
+assert(picks[1]==1 and picks[3]==1 and skipped==1)
+local podium=Season.podium({{id=1,active=true,attempts=10,points=100},{id=2,active=true,attempts=10,points=100},{id=3,active=false,attempts=10,points=999}},{2})
+assert(#podium==2 and podium[1].id==2)
+assert(Career.allowed(Career.Outfits,"velvet",1,true) and not Career.allowed(Career.Outfits,"velvet",100,false))
+assert(Career.allowed(Career.Accessories,"halo",7,false) and not Career.allowed(Career.Accessories,"starpack",100,false))
+assert(Career.profile({xp=0,outfit="velvet",accessory="starpack",victory="aurora"}).outfit=="velvet")
+assert(Career.profile({xp=0,accessory="halo"}).accessory=="none")
+print("Showtime daily seed, UTC periods, duplicate reservation, vote tally, reveal distribution, podium and cosmetic gates passed")

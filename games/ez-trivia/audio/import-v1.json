@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "universe": "10780773350",
+  "place": "104059448588974",
+  "original": true,
+  "assets": [
+    "theme",
+    "intro",
+    "tick",
+    "correct",
+    "wrong",
+    "victory",
+    "choose",
+    "crowd"
+  ]
+}

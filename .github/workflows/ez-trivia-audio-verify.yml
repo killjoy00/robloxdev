@@ -1,0 +1,29 @@
+name: Verify EZ Trivia original audio
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/audio/import-receipts.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ez-trivia-audio-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify asset type, moderation and universe playback grants
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/audio/verify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ez-trivia-audio-verification
+          path: trivia-audio-verification/*.json
+          if-no-files-found: ignore

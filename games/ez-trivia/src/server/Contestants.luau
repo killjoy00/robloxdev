@@ -1,0 +1,210 @@
+-- All cosmetics are server-owned and non-interactive. Never replace a player's
+-- Roblox head, body, clothing, accessories, movement, or animation controller.
+local Players=game:GetService("Players")
+local Style=require(game:GetService("ReplicatedStorage").Shared.ContestantStyle)
+local C={}
+local sessions={}
+local green=Color3.fromRGB(99,255,166)
+local gold=Color3.fromRGB(255,221,120)
+local muted=Color3.fromRGB(202,210,228)
+local white=Color3.fromRGB(245,247,255)
+local function rgb(v) return Color3.fromRGB(v[1],v[2],v[3]) end
+local function corner(parent,r)
+    local x=Instance.new("UICorner");x.CornerRadius=UDim.new(0,r);x.Parent=parent
+end
+local function label(parent,name,text,size,pos,font,color)
+    local l=Instance.new("TextLabel")
+    l.Name=name;l.BackgroundTransparency=1;l.Text=text;l.Size=size;l.Position=pos
+    l.TextColor3=color;l.Font=font;l.TextScaled=true;l.TextWrapped=true
+    l.Parent=parent
+    return l
+end
+local function ornament(folder,body,name,size,offset,color,material)
+    local p=Instance.new("Part")
+    p.Name=name;p.Size=size;p.CFrame=body.CFrame*offset
+    p.Color=color;p.Material=material or Enum.Material.SmoothPlastic
+    p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Massless=true
+    p.CastShadow=false;p.RootPriority=-127;p.Anchored=false
+    -- Weld before parenting the assembly, so loose parts never enter the world.
+    local weld=Instance.new("WeldConstraint");weld.Part0=body;weld.Part1=p;weld.Parent=p
+    p.Parent=folder
+    return p
+end
+local function makeBib(folder,torso,front,base,accent)
+    local d=torso.Size
+    local z=(d.Z/2+.085)*(front and -1 or 1)
+    local bib=ornament(folder,torso,front and "Front jersey" or "Back jersey",
+        Vector3.new(d.X*.83,d.Y*.68,.15),CFrame.new(0,d.Y*.02,z),base)
+    local gui=Instance.new("SurfaceGui")
+    gui.Name="Broadcast badge";gui.Face=front and Enum.NormalId.Front or Enum.NormalId.Back
+    gui.CanvasSize=Vector2.new(240,190);gui.LightInfluence=0;gui.Parent=bib
+    local face=Instance.new("Frame")
+    face.Size=UDim2.fromScale(1,1);face.BackgroundColor3=base;face.BorderSizePixel=0;face.Parent=gui;corner(face,18)
+    local edge=Instance.new("UIStroke");edge.Color=accent;edge.Thickness=8;edge.Parent=face
+    local top=Instance.new("Frame");top.Size=UDim2.fromScale(.82,.075);top.Position=UDim2.fromScale(.09,.08)
+    top.BackgroundColor3=accent;top.BorderSizePixel=0;top.Parent=face;corner(top,8)
+    label(face,"Logo","EZ",UDim2.fromScale(.9,.52),UDim2.fromScale(.05,.17),Enum.Font.GothamBlack,white)
+    label(face,"Subtitle",front and "TRIVIA" or "SHOWDOWN",UDim2.fromScale(.92,.19),UDim2.fromScale(.04,.72),Enum.Font.GothamBold,accent)
+end
+local function apply(session)
+    local kit=session.kit
+    if not kit or not kit.folder.Parent then return end
+    local text,tone=Style.badge(session.kind,session.score,session.earned)
+    if session.kind=="idle" and (not session.score or session.score.streak<3) then
+        text="LV "..tostring(session.player:GetAttribute("TriviaLevel") or 1).." / "..string.upper(session.player:GetAttribute("TriviaTitle") or "Rookie")
+    end
+    local color=({gold=gold,green=green,muted=muted,accent=kit.accent})[tone]
+    kit.status.Text=text;kit.status.TextColor3=color
+    kit.edge.Color=color
+    kit.highlight.Enabled=session.kind=="correct" or session.kind=="tieCorrect" or session.kind=="champion"
+    kit.highlight.FillColor=color;kit.highlight.OutlineColor=color
+    kit.highlight.FillTransparency=session.kind=="champion" and .8 or .91
+    kit.sparkles.Color=ColorSequence.new(color)
+    kit.sparkles.Speed=NumberRange.new(2,5)
+    kit.sparkles.Enabled=kit.highlight.Enabled
+    kit.crown.Visible=session.kind=="champion"
+end
+local function attach(session,char)
+    if session.player.Character~=char then return end
+    local hum=char:FindFirstChildOfClass("Humanoid")
+    local head=char:FindFirstChild("Head")
+    local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not hum or not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart") then return end
+    local previous=char:FindFirstChild("EZTriviaContestant")
+    if previous then previous:Destroy() end
+    local folder=Instance.new("Folder");folder.Name="EZTriviaContestant";folder.Parent=char
+    local palette=Style.palette(session.player.UserId,session.player:GetAttribute("TriviaOutfit"))
+    local base,accent=rgb(palette.base),rgb(palette.accent)
+    -- The R6 and R15 torso panels scale to actual body geometry. No asset uploads.
+    makeBib(folder,torso,true,base,accent)
+    makeBib(folder,torso,false,base,accent)
+    local accessory=session.player:GetAttribute("TriviaAccessory")
+    if accessory=="medal" then
+        ornament(folder,torso,"Medal",Vector3.new(.38,.44,.12),CFrame.new(0,torso.Size.Y*.25,-torso.Size.Z/2-.2),gold,Enum.Material.Metal)
+    elseif accessory=="antenna" then
+        ornament(folder,head,"Antenna",Vector3.new(.12,.65,.12),CFrame.new(0,head.Size.Y/2+.32,0),accent)
+        ornament(folder,head,"Antenna light",Vector3.new(.3,.3,.3),CFrame.new(0,head.Size.Y/2+.72,0),accent,Enum.Material.Neon)
+    elseif accessory=="halo" or accessory=="crown" then
+        for i=1,8 do
+            local a=i*math.pi/4;local radius=head.Size.X*.58
+            ornament(folder,head,"Crown trim",Vector3.new(.28,accessory=="crown" and .35 or .12,.28),CFrame.new(math.cos(a)*radius,head.Size.Y/2+.22,math.sin(a)*radius),gold,Enum.Material.Neon)
+        end
+    elseif accessory=="starpack" then
+        ornament(folder,torso,"Star pack",Vector3.new(torso.Size.X*.70,torso.Size.Y*.75,.45),CFrame.new(0,0,torso.Size.Z/2+.4),accent)
+        ornament(folder,torso,"Star core",Vector3.new(.48,.48,.13),CFrame.new(0,0,torso.Size.Z/2+.68),gold,Enum.Material.Neon)
+    end
+    for _,names in ipairs({{"LeftUpperArm","Left Arm"},{"RightUpperArm","Right Arm"}}) do
+        local arm=char:FindFirstChild(names[1]) or char:FindFirstChild(names[2])
+        if arm and arm:IsA("BasePart") then
+            local d=arm.Size
+            ornament(folder,arm,"Varsity sleeve band",Vector3.new(d.X+.1,d.Y*.25,d.Z+.1),CFrame.new(0,d.Y*.18,0),base)
+            ornament(folder,arm,"Sleeve piping",Vector3.new(d.X+.13,d.Y*.065,d.Z+.13),CFrame.new(0,d.Y*.09,0),accent)
+        end
+    end
+    local nameplate=Instance.new("BillboardGui")
+    nameplate.Name="Contestant nameplate";nameplate.Adornee=head
+    nameplate.Size=UDim2.fromOffset(168,48);nameplate.StudsOffset=Vector3.new(0,head.Size.Y*.5+1.0,0)
+    nameplate.MaxDistance=55;nameplate.AlwaysOnTop=false;nameplate.LightInfluence=0;nameplate.Parent=folder
+    local panel=Instance.new("Frame")
+    panel.Size=UDim2.fromScale(.96,.9);panel.Position=UDim2.fromScale(.02,.05)
+    panel.BackgroundColor3=Color3.fromRGB(21,25,44);panel.BackgroundTransparency=.1
+    panel.BorderSizePixel=0;panel.Parent=nameplate;corner(panel,10)
+    local edge=Instance.new("UIStroke");edge.Color=accent;edge.Thickness=2;edge.Parent=panel
+    label(panel,"Player",session.player.DisplayName,UDim2.fromScale(.92,.48),UDim2.fromScale(.04,.03),Enum.Font.GothamBold,white)
+    local status=label(panel,"Status","CONTESTANT",UDim2.fromScale(.92,.39),UDim2.fromScale(.04,.53),Enum.Font.GothamBold,accent)
+    local crownGui=Instance.new("BillboardGui")
+    crownGui.Name="Champion crown";crownGui.Adornee=head;crownGui.Size=UDim2.fromOffset(54,44)
+    crownGui.StudsOffset=Vector3.new(0,head.Size.Y*.5+2.45,0);crownGui.MaxDistance=75
+    crownGui.LightInfluence=0;crownGui.Parent=folder
+    local crown=label(crownGui,"Crown","★",UDim2.fromScale(1,1),UDim2.fromScale(0,0),Enum.Font.GothamBlack,gold)
+    crown.TextStrokeTransparency=.35;crown.Visible=false
+    local highlight=Instance.new("Highlight")
+    highlight.Name="Reveal glow";highlight.Adornee=char;highlight.DepthMode=Enum.HighlightDepthMode.Occluded
+    highlight.OutlineTransparency=.18;highlight.Enabled=false;highlight.Parent=folder
+    local sparkles=Instance.new("ParticleEmitter")
+    sparkles.Name="Celebration";sparkles.Enabled=false;sparkles.Rate=12
+    sparkles.Lifetime=NumberRange.new(.35,.85);sparkles.Speed=NumberRange.new(2,5)
+    sparkles.SpreadAngle=Vector2.new(180,180);sparkles.LightEmission=.75
+    sparkles.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.24),NumberSequenceKeypoint.new(1,0)})
+    -- Attachment is on the head, but particles never change collision or scoring.
+    local emitterPoint=Instance.new("Attachment");emitterPoint.Name="ShowdownSparkles"
+    emitterPoint.Position=Vector3.new(0,head.Size.Y*.5,0)
+    local old=head:FindFirstChild(emitterPoint.Name);if old then old:Destroy() end
+    emitterPoint.Parent=head;sparkles.Parent=emitterPoint
+    hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+    session.kit={folder=folder,status=status,edge=edge,highlight=highlight,sparkles=sparkles,crown=crown,accent=accent}
+    apply(session)
+end
+function C.bind(player)
+    if sessions[player] then return end
+    local session={player=player,kind="idle",connections={}}
+    sessions[player]=session
+    local function onCharacter(char)
+        session.kit=nil
+        task.spawn(function()
+            char:WaitForChild("Humanoid",10);char:WaitForChild("Head",10)
+            if sessions[player]~=session or player.Character~=char then return end
+            attach(session,char)
+        end)
+    end
+    table.insert(session.connections,player.CharacterAdded:Connect(onCharacter))
+    table.insert(session.connections,player.CharacterAppearanceLoaded:Connect(function(char)
+        if sessions[player]==session and player.Character==char then attach(session,char) end
+    end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaOutfit"):Connect(function()
+        if player.Character then attach(session,player.Character) end
+    end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaAccessory"):Connect(function() if player.Character then attach(session,player.Character) end end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaLevel"):Connect(function() apply(session) end))
+    table.insert(session.connections,player:GetAttributeChangedSignal("TriviaTitle"):Connect(function() apply(session) end))
+    if player.Character then onCharacter(player.Character) end
+end
+function C.update(player,kind,score,earned)
+    local session=sessions[player]
+    if not session then return end
+    session.kind=kind;session.score=score;session.earned=earned
+    apply(session)
+end
+function C.react(player,id)
+    local char=player.Character
+    local head=char and char:FindFirstChild("Head")
+    if not head then return end
+    local old=head:FindFirstChild("TriviaReaction");if old then old:Destroy() end
+    local words={wave="HELLO!",cheer="LET’S GO!",star="★"}
+    local b=Instance.new("BillboardGui");b.Name="TriviaReaction";b.Adornee=head;b.Size=UDim2.fromOffset(100,40)
+    b.StudsOffset=Vector3.new(0,head.Size.Y/2+2.7,0);b.MaxDistance=65;b.LightInfluence=0;b.Parent=head
+    local t=label(b,"Reaction",words[id] or "★",UDim2.fromScale(1,1),UDim2.fromScale(0,0),Enum.Font.GothamBlack,gold)
+    t.TextStrokeTransparency=.25
+    local h=char:FindFirstChildOfClass("Humanoid")
+    if h and (id=="wave" or id=="cheer") then pcall(function() h:PlayEmote(id) end) end
+    if id=="star" then
+        local point=head:FindFirstChild("ShowdownSparkles")
+        local emitter=point and point:FindFirstChild("Celebration")
+        if emitter then emitter:Emit(18) end
+    end
+    task.delay(2,function() if b.Parent then b:Destroy() end end)
+end
+function C.victory(player)
+    local session=sessions[player]
+    local kit=session and session.kit
+    if not kit then return end
+    local mode=player:GetAttribute("TriviaVictory") or "sparkles"
+    local emitter=kit.sparkles
+    if mode=="aurora" then
+        emitter.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(95,255,214)),ColorSequenceKeypoint.new(.5,Color3.fromRGB(152,133,255)),ColorSequenceKeypoint.new(1,gold)})
+        emitter:Emit(45)
+    elseif mode=="fountain" then emitter.Speed=NumberRange.new(7,12);emitter:Emit(40)
+    elseif mode=="confetti" then emitter.Color=ColorSequence.new(gold,Color3.fromRGB(255,111,182));emitter:Emit(65)
+    else emitter:Emit(20) end
+    if mode=="cheer" then
+        local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum then pcall(function() hum:PlayEmote("cheer") end) end
+    end
+end
+function C.unbind(player)
+    local session=sessions[player]
+    if not session then return end
+    for _,connection in ipairs(session.connections) do connection:Disconnect() end
+    sessions[player]=nil
+end
+return C

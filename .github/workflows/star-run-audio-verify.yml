@@ -1,0 +1,29 @@
+name: Verify Star Run audio permissions
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/star-run/audio/import-receipts.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: star-run-audio-grants
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify imported IDs and grant playback to Star Run only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/star-run/audio/grant.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-run-audio-permission-results
+          path: audio-permission-result/*.json
+          if-no-files-found: ignore

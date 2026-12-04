@@ -61,7 +61,23 @@ def validate(registry, root):
         raise ValueError(f"Every game project must be registered: {folders ^ seen}")
     return matrix
 
-def select(games, event, changed=None, game="all", publish=False):
+def isolated_registration(previous, current, changed):
+    """A pure addition must not republish unrelated registered games."""
+    if not changed or not isinstance(previous, dict) or previous.get("schema") != current.get("schema"):
+        return None
+    old = {g["id"]: g for g in previous["games"]}
+    new = {g["id"]: g for g in current["games"]}
+    added = set(new) - set(old)
+    if not added or any(new.get(k) != v for k, v in old.items()):
+        return None
+    allowed = {"games.json", "tools/plan_games.py", "tools/test_plan_games.py"}
+    for path in filter(None, changed):
+        if path in allowed or any(path.startswith(f"games/{g}/") or path.startswith(f".github/workflows/{g}-") for g in added):
+            continue
+        return None
+    return added
+
+def select(games, event, changed=None, game="all", publish=False, registration_only=None):
     if event not in ("push", "pull_request", "workflow_dispatch"):
         raise ValueError("Unexpected event")
     if game != "all" and game not in {g["game"] for g in games}:
@@ -71,6 +87,8 @@ def select(games, event, changed=None, game="all", publish=False):
     common = changed is None or any(p in ("games.json", "rokit.toml") or p.startswith(COMMON) for p in changed)
     build = []
     for g in games:
+        if event == "push" and registration_only is not None and g["game"] not in registration_only:
+            continue
         if event == "workflow_dispatch" and game not in ("all", g["game"]):
             continue
         if event == "push" and not common and not any(p.startswith(g["directory"] + "/") for p in changed):
@@ -100,9 +118,17 @@ def main():
     parser.add_argument("--game", default="all")
     parser.add_argument("--publish", choices=("true", "false"), default="false")
     args = parser.parse_args()
-    games = validate(json.loads((ROOT / "games.json").read_text()), ROOT)
-    builds, publishes = select(games, args.event, diff(args.base, args.head) if args.event == "push" else None,
-                                args.game or "all", args.publish == "true")
+    registry = json.loads((ROOT / "games.json").read_text())
+    games = validate(registry, ROOT)
+    changed = diff(args.base, args.head) if args.event == "push" else None
+    isolated = None
+    if changed and "games.json" in changed:
+        try:
+            previous = json.loads(subprocess.check_output(["git", "show", f"{args.base}:games.json"], cwd=ROOT))
+            isolated = isolated_registration(previous, registry, changed)
+        except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+            pass
+    builds, publishes = select(games, args.event, changed, args.game or "all", args.publish == "true", isolated)
     print("builds=" + json.dumps({"include": builds}, separators=(",", ":")))
     print("publishes=" + json.dumps({"include": publishes}, separators=(",", ":")))
     print("has_builds=" + str(bool(builds)).lower())
