@@ -1,0 +1,29 @@
+{
+  "universe_id": "10780773350",
+  "place_id": "104059448588974",
+  "run_id": 47257922592,
+  "place_metadata_verified": true,
+  "assets": {
+    "icon": {
+      "id": "91220630771732",
+      "moderationAtImport": "Reviewing"
+    },
+    "showdown": {
+      "id": "124998583933075",
+      "moderationAtImport": "Reviewing"
+    },
+    "daily": {
+      "id": "118956034932453",
+      "moderationAtImport": "Reviewing"
+    },
+    "champions": {
+      "id": "74301908504837",
+      "moderationAtImport": "Reviewing"
+    }
+  },
+  "pass": {
+    "created": false,
+    "http_status": 403,
+    "reason": "Scope not authorized"
+  }
+}
