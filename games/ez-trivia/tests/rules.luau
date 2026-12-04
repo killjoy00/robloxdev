@@ -289,3 +289,46 @@ assert(Room.settings(1,"relaxed",false,#Season.Events).pace=="relaxed")
 assert(not Room.settings(999,"normal",true,#Season.Events) and not Room.settings(1,"exploit",true,#Season.Events) and not Room.settings(1,"normal","true",#Season.Events))
 assert(Room.member({members={["123"]=true}},123) and not Room.member({members={["123"]=true}},456) and not Room.member(nil,123))
 print("Clubhouse login idempotency, mission receipts, permanent season cosmetics, category history and private-room validation passed")
+
+-- Team rotation and fair fixed-roster scoring; no change to Classic or daily score format.
+do
+    local T=require("../src/shared/TeamRules")
+    local P=require("../src/shared/Prizes")
+    local S=require("../src/shared/SessionRules")
+    assert(T.mode(1,4,false)=="classic" and T.mode(2,4,false)=="team")
+    assert(T.mode(2,1,false)=="classic" and T.mode(2,5,true)=="classic")
+    for n=2,20 do
+        local ids={};for i=1,n do ids[i]=i end
+        local roster,slots=T.assign(ids,Comp.rng(20000+n))
+        assert(slots[1]+slots[2]==n and math.abs(slots[1]-slots[2])<=1)
+        for i=1,n do assert(roster[i]==1 or roster[i]==2) end
+    end
+    local roster={[1]=1,[2]=1,[3]=2}
+    local scores={[1]={points=400,attempts=10},[2]={points=600,attempts=10},[3]={points=550,attempts=10}}
+    local eligible={[1]=true,[2]=true,[3]=true}
+    local totals=T.summary(roster,{2,1},scores,eligible)
+    assert(totals[1].average==500 and totals[2].average==550 and T.result(totals)==2)
+    assert(#T.winners(roster,eligible,scores,2)==1)
+    scores[3].points=500;assert(T.result(T.summary(roster,{2,1},scores,eligible))==0)
+    eligible[2]=nil;assert(T.summary(roster,{2,1},scores,eligible)[1].size==2)
+    eligible[3]=nil;local side,status=T.result(T.summary(roster,{2,1},scores,eligible));assert(side==0 and status=="incomplete")
+    local p={xp=0,games=3};P.match(p,{});assert(p.club.unlocks.quizBot)
+    assert(not P.discover(p,"fake") and P.starCount(p.club.stars)==0)
+    for i,star in ipairs(P.Stars) do P.discover(p,star);P.discover(p,star);assert(P.starCount(p.club.stars)==i) end
+    assert(p.club.unlocks.starTrail and p.xp==0)
+    assert(not P.practice(p,2,3) and not P.practice(p,3,4))
+    assert(P.practice(p,3,3) and p.club.unlocks.practiceBuzzer)
+    for i=1,5 do P.match(p,{mode="team",won=true,score={correct=10}}) end
+    assert(p.club.teamWins==5 and p.club.unlocks.starPet and p.club.unlocks.teamBuzzer and p.club.unlocks.victoryArch and p.club.unlocks.crownPodium)
+    P.match(p,{mode="classic",won=true});assert(p.club.teamWins==5 and p.club.teamMatches==5)
+    assert(not Career.allowed(Career.Pets,"starPet",100,true,{}) and Career.allowed(Career.Pets,"starPet",1,false,p.club.unlocks))
+    p.pet="starPet";assert(Career.profile(p).pet=="starPet")
+    assert(Career.profile({pet="starPet"}).pet=="none")
+    local s=S.new(100,"session");assert(S.once(s,"answer",112)==12 and S.once(s,"answer",115)==nil)
+    local first,rematch=S.start(s,"match1");assert(first and not rematch and S.complete(s,"match1"))
+    assert(not S.complete(s,"match1"));first,rematch=S.start(s,"match2");assert(not first and rematch)
+    first,rematch=S.start(s,"match2");assert(not first and not rematch)
+    local new={};assert(S.classify(new,"s1")=="new" and S.classify(new,"s1")=="new" and S.classify(new,"s2")=="returning")
+    assert(S.classify({games=1},"s1")=="returning" and S.classify({club={lastLogin=100}},"s1")=="returning")
+    print("Team rotation, fixed-roster normalized scoring, prize gates, discovery idempotence and session metrics passed")
+end

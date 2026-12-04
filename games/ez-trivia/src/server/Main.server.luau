@@ -112,6 +112,7 @@ local function publish(phase,deadline,index,q,reveal,winners)
     end
     if index and index>0 then data.spec=R.roundSpec(index) end
     if phase=="lobby" and not Rooms.private() then
+        data.teamNext=Team.mode(matchNumber,#Players:GetPlayers(),false)=="team"
         data.voteOptions={}
         for _,id in ipairs(voteOptions) do table.insert(data.voteOptions,{id=id,name=Season.Events[id].name}) end
     end
