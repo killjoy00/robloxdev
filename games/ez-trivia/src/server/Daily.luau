@@ -62,8 +62,10 @@ local function readStatus(p)
     local r=profile.days[tostring(d)]
     tell(p,{phase="home",day=d,date=os.date("!%Y-%m-%d",d*86400),used=r~=nil,score=r and r.score,week=P.total(profile,"week",d),season=P.total(profile,"season",d),message=r and r.status=="started" and "Today's official attempt was already started." or nil})
     if r and r.status=="complete" then
-        -- Idempotent repair of a ranking write that may have failed on a previous server.
         task.spawn(function() updateBoards(p.UserId,profile,d) end)
+    else
+        local yesterday=profile.days[tostring(d-1)]
+        if yesterday and yesterday.status=="complete" then task.spawn(function() updateBoards(p.UserId,profile,d-1) end) end
     end
 end
 local function finish(p,s)

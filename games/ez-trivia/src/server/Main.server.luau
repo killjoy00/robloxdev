@@ -10,6 +10,9 @@ local Season=require(RS.Shared.Season)
 local Contestants=require(script.Parent.Contestants)
 local Stage=require(script.Parent.Stage)
 local Bots=require(script.Parent.Bots)
+local Daily=require(script.Parent.Daily)
+local Premium=require(script.Parent.Premium)
+local Host=require(script.Parent.Host)
 local FlagPixels=require(script.Parent.FlagPixels)
 local VisualPuzzles=require(script.Parent.VisualPuzzles)
 local catalog={}
@@ -24,6 +27,8 @@ local store=DataStores:GetDataStore("EZTriviaProfiles_v1")
 local pending=0
 local closing=false
 local stage=Stage.new()
+local host=Host.new(stage.model)
+Premium.init()
 pcall(function() Physics:RegisterCollisionGroup("TriviaContestants") end)
 Physics:CollisionGroupSetCollidable("TriviaContestants","TriviaContestants",false)
 local function noBodyBlock(char)
@@ -43,6 +48,19 @@ local currentDeadline=0
 local event=Season.Events[1]
 local solo=false
 local profileBusy,rate={},{}
+local voteOptions,votes={},{}
+local distribution,skipped={0,0,0,0},0
+local savedCosmetics={}
+local function cosmetics(p,old)
+    savedCosmetics[p]=savedCosmetics[p] or {}
+    for field,spec in pairs(Career.CosmeticFields) do
+        local value=old[field] or spec.default
+        savedCosmetics[p][field]=value
+        p:SetAttribute(spec.attribute,Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p)) and value or spec.default)
+    end
+end
+local function lobbyPhase() return currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting" end
+Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return lobbyPhase() or participants[p.UserId]~=p end)
 
 local function currentTime() return WS:GetServerTimeNow() end
 local function standings()
@@ -72,6 +90,10 @@ local function publish(phase,deadline,index,q,reveal,winners)
     local rows=standings()
     local data={phase=phase,deadline=deadline,number=roundIndex,total=R.Rounds,standings=rows,winners=winners or {},matchId=matchId,format=R.ScoreFormat,event=event.name,theme=event.theme,solo=solo}
     if index and index>0 then data.spec=R.roundSpec(index) end
+    if phase=="lobby" then
+        data.voteOptions={}
+        for _,id in ipairs(voteOptions) do table.insert(data.voteOptions,{id=id,name=Season.Events[id].name}) end
+    end
     if q then
         if phase=="intro" then data.question={category=q.category,tier=q.tier} else data.question=R.public(q,reveal) end
     end
@@ -79,8 +101,11 @@ local function publish(phase,deadline,index,q,reveal,winners)
         data.results={}
         for id,earned in pairs(lastEarned) do data.results[tostring(id)]={selection=lastAnswers[id] or 0,earned=earned} end
         data.predictions=predictionResults
+        data.distribution=distribution;data.skipped=skipped
     end
     stage:phase(phase,q,index)
+    if phase=="reveal" then stage:distribution(distribution,skipped,q.correct) end
+    host:act(phase,q,index,phase=="reveal" and distribution or nil)
     stage:standings(rows,phase=="results" and (winners or {}) or nil)
     snapshot.Value=Http:JSONEncode(data)
 end
@@ -119,7 +144,8 @@ local function applyProfile(p,old)
     p:SetAttribute("TriviaXP",old.xp)
     p:SetAttribute("TriviaLevel",Career.level(old.xp))
     p:SetAttribute("TriviaTitle",Career.title(Career.level(old.xp)))
-    p:SetAttribute("TriviaOutfit",old.outfit)
+    cosmetics(p,old)
+    p:SetAttribute("TriviaTutorialSeen",old.tutorialSeen==true or (tonumber(old.games) or 0)>0)
     local names={}
     for _,t in ipairs(Career.Trophies) do if old.trophies[t.id] then table.insert(names,t.id) end end
     p:SetAttribute("TriviaTrophies",table.concat(names,","))
@@ -139,7 +165,7 @@ local function record(p,s,won,id,wasSolo,flags)
                 old.correct=(tonumber(old.correct) or 0)+s.correct
                 old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and 1 or 0)
                 old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
-                old.receipts=receipts
+                old.receipts=receipts;old.tutorialSeen=true
                 local updated=Career.award(old,s,won,wasSolo,flags)
                 return updated
             end)
@@ -156,6 +182,15 @@ local function setupPlayer(p)
     p.CharacterAdded:Connect(noBodyBlock)
     if p.Character then noBodyBlock(p.Character) end
     p:SetAttribute("TriviaSave","Loading…")
+    p:GetAttributeChangedSignal("TriviaPremium"):Connect(function()
+        local saved=savedCosmetics[p]
+        if saved then
+            for field,spec in pairs(Career.CosmeticFields) do
+                p:SetAttribute(spec.attribute,Career.allowed(spec.list,saved[field],p:GetAttribute("TriviaLevel") or 1,Premium.owns(p)) and saved[field] or spec.default)
+            end
+        end
+    end)
+    task.spawn(Premium.refresh,p)
     task.spawn(function()
         local ok,data=pcall(function() return store:GetAsync(tostring(p.UserId)) end)
         if p.Parent==Players and p:GetAttribute("TriviaSave")=="Loading…" then
@@ -167,7 +202,7 @@ end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,p in ipairs(Players:GetPlayers()) do setupPlayer(p) end
 Players.PlayerRemoving:Connect(function(p)
-    Contestants.unbind(p);rate[p]=nil;predictions[p]=nil;predictionStats[p]=nil;profileBusy[p]=nil
+    Contestants.unbind(p);rate[p]=nil;predictions[p]=nil;predictionStats[p]=nil;profileBusy[p]=nil;votes[p]=nil;savedCosmetics[p]=nil
 end)
 local function allowedRate(p,key,seconds)
     rate[p]=rate[p] or {}
@@ -177,32 +212,41 @@ local function allowedRate(p,key,seconds)
 end
 action.OnServerEvent:Connect(function(p,kind,a,b)
     if closing or type(kind)~="string" then return end
-    if kind=="predict" then
+    if kind=="vote" then
+        if currentPhase=="lobby" and currentTime()<currentDeadline and a==matchId and type(b)=="number" and table.find(voteOptions,b) and not Daily.busy(p) and allowedRate(p,kind,.25) then
+            votes[p]=b;p:SetAttribute("TriviaVoteMatch",matchId);p:SetAttribute("TriviaVote",b)
+        end
+    elseif kind=="premiumRefresh" then Premium.requestRefresh(p)
+    elseif kind=="predict" then
         local live=participants[p.UserId]==p and competing[p.UserId]==true
         local token=matchId..":"..tostring(roundIndex)
-        if a==token and Season.validPrediction(currentPhase,live,currentTime(),currentDeadline,a,token,b) and allowedRate(p,kind,.22) then
+        if not Daily.busy(p) and a==token and Season.validPrediction(currentPhase,live,currentTime(),currentDeadline,a,token,b) and allowedRate(p,kind,.22) then
             predictions[p]=b
             p:SetAttribute("TriviaPredictionRound",token);p:SetAttribute("TriviaPrediction",b)
         end
     elseif kind=="react" then
         if (currentPhase=="lobby" or currentPhase=="results" or currentPhase=="waiting") and type(a)=="string" and Career.allowed(Career.Reactions,a,p:GetAttribute("TriviaLevel") or 1) and allowedRate(p,kind,2.5) then Contestants.react(p,a) end
-    elseif kind=="equip" then
+    elseif kind=="equip" or kind=="cosmetic" then
+        local field=kind=="equip" and "outfit" or a
+        local value=kind=="equip" and a or b
+        local spec=type(field)=="string" and Career.CosmeticFields[field]
         local status=p:GetAttribute("TriviaSave")
-        if currentPhase~="lobby" and currentPhase~="results" and currentPhase~="waiting" then return end
+        if not lobbyPhase() or not spec or type(value)~="string" then return end
         if status~="Ready" and status~="Saved" then return end
-        if type(a)~="string" or not Career.allowed(Career.Outfits,a,p:GetAttribute("TriviaLevel") or 1) or profileBusy[p] or not allowedRate(p,kind,2) then return end
+        if not Career.allowed(spec.list,value,p:GetAttribute("TriviaLevel") or 1,Premium.owns(p)) or profileBusy[p] or not allowedRate(p,kind,1) then return end
         profileBusy[p]=true;pending+=1
         task.spawn(function()
             local ok,result=pcall(function()
                 return store:UpdateAsync(tostring(p.UserId),function(old)
                     old=Career.profile(old)
-                    if Career.allowed(Career.Outfits,a,Career.level(old.xp)) then old.outfit=a end
+                    if Career.allowed(spec.list,value,Career.level(old.xp),Premium.owns(p)) then old[field]=value end
                     return old
                 end)
             end)
             if p.Parent==Players and ok and type(result)=="table" then
-                -- Only update the outfit; a concurrent match save owns the other attributes.
-                p:SetAttribute("TriviaOutfit",result.outfit)
+                savedCosmetics[p]=savedCosmetics[p] or {}
+                savedCosmetics[p][field]=result[field]
+                p:SetAttribute(spec.attribute,result[field])
             end
             profileBusy[p]=nil;pending-=1
         end)
@@ -210,6 +254,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
 end)
 game:BindToClose(function()
     closing=true;Bots.clear()
+    task.spawn(Daily.shutdown)
     local limit=os.clock()+25
     while pending>0 and os.clock()<limit do task.wait(.1) end
 end)
@@ -267,6 +312,7 @@ local function runQuestion(q,index,ids)
             end
         end
     end
+    distribution,skipped=Season.distribution(choices,connectedIds(ids))
     Bots.reveal(botChoices,q.correct)
     for p,choice in pairs(predictions) do
         if p.Parent==Players and not (participants[p.UserId]==p and competing[p.UserId]) then
@@ -276,7 +322,7 @@ local function runQuestion(q,index,ids)
             predictionResults[tostring(p.UserId)]={selection=choice,correct=choice==q.correct,total=stats.total,points=stats.correct}
         end
     end
-    deadline=currentTime()+R.revealDuration(q)
+    deadline=currentTime()+math.max(4.2,R.revealDuration(q))
     publish("reveal",deadline,index,q,true);waitUntil(deadline)
     return choices
 end
@@ -289,13 +335,19 @@ while not closing do
     scores={};participants={};competing={};botIds={};flagCorrect={};lastAnswers={};lastEarned={};predictions={};predictionStats={};predictionResults={}
     matchId=Http:GenerateGUID(false)
     matchNumber+=1;event=Season.event(matchNumber);solo=false
+    voteOptions=Season.voteOptions(matchNumber);votes={}
     stage:theme(event.theme)
     for _,p in ipairs(Players:GetPlayers()) do Contestants.update(p,"idle") end
     local deadline=currentTime()+R.Intermission
     publish("lobby",deadline);waitUntil(deadline)
     if #Players:GetPlayers()==0 or closing then continue end
+    local selection=Season.voteWinner(voteOptions,votes)
+    event=Season.Events[selection];stage:theme(event.theme)
     local ids={}
-    for _,p in ipairs(Players:GetPlayers()) do participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if not Daily.busy(p) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+    end
+    if #ids==0 then continue end
     table.sort(ids)
     solo=#ids==1
     if solo then
@@ -329,6 +381,21 @@ while not closing do
         Contestants.update(p,won and "champion" or "idle",s)
         if participants[p.UserId]==p and s and s.attempts==R.Rounds then record(p,s,won,matchId,solo,flagCorrect[p.UserId] or 0) end
     end
+    local ranked=Season.podium(standings(),winners)
+    for rank,row in ipairs(ranked) do
+        if rank>3 then break end
+        local x=({0,-6,6})[rank];local y=({1.2,.8,.5})[rank]
+        if row.bot then Bots.podium(row.id,Vector3.new(x,y+2.65,33),table.find(winners,row.id)~=nil)
+        else
+            local p=participants[row.id];local char=p and p.Character;local root=char and char:FindFirstChild("HumanoidRootPart")
+            if root then
+                char:PivotTo(CFrame.lookAt(Vector3.new(x,y+3.2,33),Vector3.new(x,y+3.2,25)))
+                root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+            end
+            if p and table.find(winners,row.id) then Contestants.victory(p) end
+        end
+    end
+    stage:ceremony(#winners>0)
     deadline=currentTime()+R.ResultsSeconds
     publish("results",deadline,R.Rounds,nil,false,winners);waitUntil(deadline)
 end
