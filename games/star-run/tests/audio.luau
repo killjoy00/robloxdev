@@ -4,6 +4,8 @@ local Run=require("../src/shared/Run")
 local count=0; local seen={}
 for _,key in ipairs(A.Keys) do assert(type(Assets[key])=="string" and Assets[key]:match("^%d+$") and not seen[Assets[key]]); seen[Assets[key]]=true; count+=1 end
 assert(count==27 and A.VoiceCap==16)
+assert(A.musicKey(nil)=="starport" and A.musicKey({world=1})=="cruise" and A.musicKey({world=2})=="ion" and A.musicKey({world=3})=="foundry" and A.musicKey({world=4})=="citadel" and A.musicKey({world=4,mode="archive"})=="archive")
+for _,key in ipairs(A.SectorKeys) do if Assets[key] then assert(Assets[key]:match("^%d+$") and not seen[Assets[key]]);seen[Assets[key]]=true end end
 for _,fallback in pairs(A.Fallback) do assert(Assets[fallback]) end
 assert(A.engineGain(nil)==0 and A.engineGain({phase="draft"})==0 and A.engineGain({phase="combat",beam=1})<A.engineGain({phase="combat"}))
 local state=A.new()

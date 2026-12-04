@@ -366,6 +366,7 @@ function Client:cleanup()
     local t=self.transition
     if not t then return end
     if t.model then t.model:Destroy() end
+    for _,m in ipairs(t.followers or {}) do m:Destroy() end
     if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase) end
     if t.source and t.source.Parent then for _,p in ipairs(t.source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     self.transition=nil;self:restoreCamera()
