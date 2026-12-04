@@ -13,7 +13,7 @@ local Build=require(shared:WaitForChild("Build"))
 local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Panels={}
-Panels.Kinds={daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true}
+Panels.Kinds={daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY CHALLENGE",campaign="CAMPAIGN SCORE",endless="ENDLESS DEPTH",hop="GRAVITY HOP",coop="COOPERATIVE EXPEDITION"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -169,12 +169,18 @@ function Panels.render(client,kind)
         end
     elseif kind=="preferences" then
         title="STATION SETTINGS"
-        local keys={"music","effects","reduced"};local names={"OFF","LOW","MEDIUM","HIGH"}
+        local keys={"music","effects"};local names={"OFF","LOW","MEDIUM","HIGH"}
         body="Saved to your profile when confirmed.\n\nMusic: "..names[p.settings.music+1].."\nEffects: "..names[p.settings.effects+1].."\nReduced effects: "..(p.settings.reduced and "ON" or "OFF").."\n\nShip, pilot, artifact and difficulty selections are also saved."
         options={}
         for _,key in ipairs(keys) do local k=key;table.insert(options,opt(k=="reduced" and "TOGGLE REDUCED EFFECTS" or ("CHANGE "..string.upper(k)),function()
             if can and not s.suspended then if k=="reduced" then pref(k,not p.settings.reduced) else pref(k,(p.settings[k]+1)%4) end end
         end)) end
+        table.insert(options,opt("GRAPHICS / ACCESSIBILITY",function() open("graphics") end))
+    elseif kind=="graphics" then
+        title="GRAPHICS & ACCESSIBILITY"
+        local q=p.settings.quality or "auto"
+        body="Detail: "..string.upper(q).."\nReduced motion / effects: "..(p.settings.reduced and "ON" or "OFF").."\nHigh contrast warnings: "..(p.settings.highContrast and "ON" or "OFF").."\n\nAuto reduces decorative effects on slower devices. No gameplay changes."
+        options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
     elseif kind=="coop" then
         title="COOPERATIVE EXPEDITION"
         local q=s.squad or {count=0}

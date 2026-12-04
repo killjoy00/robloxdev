@@ -8,6 +8,7 @@ local Build=if script then require(script.Parent.Build) else require("./Build")
 local Choices=if script then require(script.Parent.Choices) else require("./Choices")
 local Identity=if script then require(script.Parent.PilotIdentity) else require("./PilotIdentity")
 C.Identity=Identity
+local Quality=if script then require(script.Parent.Quality) else require("./Quality")
 C.HistoryLimit=24
 C.DailyLimit=3660
 C.StyleOrder={"standard","sunburst","aurora","midnight","spectrum","royal","neon"}
@@ -53,7 +54,7 @@ function C.summary(s,id,date)
 end
 function C.clean(p,v)
     p.history={};p.dailyRecords={};p.dailyDays=0;p.discovery={};p.styles={}
-    p.settings={music=2,effects=3,reduced=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
+    p.settings={music=2,effects=3,reduced=false,quality="auto",highContrast=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
     p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false
     p.difficultyBest={normal=0,hard=0,insane=0}
     p.stats.dailyDays=0
@@ -88,7 +89,7 @@ function C.clean(p,v)
     if type(v.styles)=="table" then for ship,id in pairs(v.styles) do if Campaign.Ships[ship] and C.Styles[id] then p.styles[ship]=id end end end
     if type(v.settings)=="table" then
         local s=v.settings
-        p.settings.music=number(s.music,3,2);p.settings.effects=number(s.effects,3,3);p.settings.reduced=s.reduced==true
+        p.settings.music=number(s.music,3,2);p.settings.effects=number(s.effects,3,3);p.settings.reduced=s.reduced==true;p.settings.quality=Quality.valid(s.quality) and s.quality or "auto";p.settings.highContrast=s.highContrast==true
         if Modes.Difficulties[s.difficulty] then p.settings.difficulty=s.difficulty end
         if Campaign.owned(p,s.ship) then p.settings.ship=s.ship end
         if Meta.pilotOwned(p,s.pilot) then p.settings.pilot=s.pilot end
@@ -105,7 +106,8 @@ function C.preference(p,value)
     elseif k=="artifact" and type(v)=="string" and Choices.owned(p,v) then p.settings.artifact=v
     elseif k=="difficulty" and type(v)=="string" and Modes.Difficulties[v] then p.settings.difficulty=v
     elseif (k=="music" or k=="effects") and type(v)=="number" and v%1==0 and v>=0 and v<=3 then p.settings[k]=v
-    elseif k=="reduced" and type(v)=="boolean" then p.settings.reduced=v
+    elseif (k=="reduced" or k=="highContrast") and type(v)=="boolean" then p.settings[k]=v
+    elseif k=="quality" and Quality.valid(v) then p.settings.quality=v
     else return false end
     return true
 end
