@@ -70,7 +70,7 @@ local function station(parent,name,pos,color,size,caption,trigger,admit,quiet)
     anchor.Size=size;anchor.Position=pos;anchor.Material=Enum.Material.Neon;anchor.Color=color;anchor.CastShadow=false;anchor.Parent=parent
     if quiet then anchor.Transparency=1 end
     local prompt=Instance.new("ProximityPrompt");prompt.ActionText=caption;prompt.ObjectText=name;prompt.HoldDuration=.2;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false;prompt.Parent=anchor
-    local billboard=Instance.new("BillboardGui");billboard.Size=UDim2.fromOffset(110,32);billboard.StudsOffset=Vector3.new(0,size.Y*.5+.5,0);billboard.MaxDistance=quiet and 0 or 10;billboard.LightInfluence=0;billboard.Parent=anchor
+    local billboard=Instance.new("BillboardGui");billboard.Size=UDim2.fromOffset(110,32);billboard.StudsOffset=Vector3.new(0,size.Y*.5+.5,0);billboard.MaxDistance=10;billboard.Enabled=not quiet;billboard.LightInfluence=0;billboard.Parent=anchor
     local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundTransparency=.2;label.BackgroundColor3=C(20,32,56);label.TextColor3=C(242,247,255);label.TextScaled=true;label.Font=Enum.Font.GothamBold;label.Text=name;label.Parent=billboard
     prompt.Triggered:Connect(function(p)
         if not prompt.Enabled or not (admit or admitted)(p) then return end
@@ -81,10 +81,11 @@ local function station(parent,name,pos,color,size,caption,trigger,admit,quiet)
     end)
     return anchor
 end
-function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stationAllowed)
+function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stationAllowed,isPrivate)
     catalog=groups;canPlay=admit;award=reward;known=isKnown;canQueue=queueAllowed;setQueue=queueChanged;openStation=stationAllowed
     local folder=Instance.new("Folder");folder.Name="Lobby Activities";folder.Parent=stage.lobby.model
     for _,s in ipairs(Layout.Stations) do
+        if isPrivate and (s.id=="practice" or s.id=="daily" or s.id=="prizes") then continue end
         local side=s.x>0 and 1 or -1
         station(folder,s.name,Vector3.new(s.x-side*3.1,2.4,s.z),C(table.unpack(s.color)),Vector3.new(1,1,1),"Open",function(p)
             if s.id=="practice" then start(p)
@@ -92,6 +93,7 @@ function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stat
             else send(p,{phase="station",station=s.id}) end
         end,function(p) return openStation(p,s.id) end,true)
     end
+    if not isPrivate then
     station(folder,"Show entrance",Vector3.new(0,2.1,Layout.Gate.z+4),C(101,231,197),Vector3.new(1,1,1),"Join next show",function(p)
         setQueue(p,true)
     end,canQueue,true)
@@ -107,6 +109,7 @@ function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stat
         end)
         star.Shape=Enum.PartType.Ball;star:SetAttribute("TriviaStarId",id)
         local spark=Instance.new("Sparkles");spark.SparkleColor=C(255,225,120);spark.Parent=star
+    end
     end
     remote.OnServerEvent:Connect(function(p,kind,a,b,c)
         if kind=="close" then if sessions[p] then close(p) end;return end

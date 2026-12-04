@@ -187,7 +187,7 @@ outline(careerPanel,gold,1.5)
 local title=left(text(careerPanel,"CareerTitle",UDim2.fromScale(.035,.025),UDim2.fromScale(.74,.12),"YOUR CAREER",gold,Enum.Font.GothamBlack,24));title.ZIndex=21
 local close=control("Close","CLOSE",careerPanel);close.Position=UDim2.fromScale(.79,.035);close.Size=UDim2.fromScale(.18,.10);close.ZIndex=22
 close.Activated:Connect(function() careerPanel.Visible=false end)
-lobbyUI=LobbyUI.mount(gui,function() careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.open("prizes") end,function() careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.hide() end,function(id) if openStation then openStation(id) end end)
+lobbyUI=LobbyUI.mount(gui,function() watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.open("prizes") end,function() watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.hide() end,function(id) if openStation then openStation(id) end end)
 practiceBtn.Activated:Connect(function() lobbyUI.open() end)
 local careerSummary=left(text(careerPanel,"Summary",UDim2.fromScale(.035,.15),UDim2.fromScale(.93,.18),"Loading profile…",ice,Enum.Font.GothamBold,20));careerSummary.ZIndex=21
 local trophyText=left(text(careerPanel,"Trophies",UDim2.fromScale(.035,.34),UDim2.fromScale(.93,.17),"Trophies",muted,Enum.Font.GothamMedium,15));trophyText.ZIndex=21

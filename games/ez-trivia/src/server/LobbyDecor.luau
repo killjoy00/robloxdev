@@ -136,8 +136,9 @@ function D.build(parent)
     at(m,"Marquee crown",Vector3.new(21.4,3.6,2.1),0,13.1,gate,plum)
     local board=p(m,"Next show display",Vector3.new(19.7,3.0,.25),CFrame.lookAt(Vector3.new(0,13.1,gate+1.18),Vector3.new(0,13.1,gate+2)),ink)
     local gateTitle,gateSubtitle=sign(board,"EZ TRIVIA  •  SHOWTIME","JOIN THE NEXT SHOW",gold,1000,200)
+    local bulbs={}
     for i=1,13 do
-        neon(m,"Theater marquee bulb",Vector3.new(.36,.36,.36),CFrame.new((i-7)*1.55,15.16,gate+1.20),i%2==0 and gold or mint)
+        bulbs[i]=neon(m,"Theater marquee bulb",Vector3.new(.36,.36,.36),CFrame.new((i-7)*1.55,15.16,gate+1.20),i%2==0 and gold or mint)
     end
     disc(m,"Show entry ring",12,.12,0,.12,gate+4,C(52,107,112))
     disc(m,"Show entry center",10.7,.15,0,.17,gate+4,navy)
@@ -148,6 +149,9 @@ function D.build(parent)
     -- Welcome medallion and photo wall at the far end.
     disc(m,"Welcome medallion",15,.08,0,.11,136,gold:Lerp(plum,.32))
     disc(m,"Welcome inset",13.7,.12,0,.16,136,plum)
+    local logo=at(m,"Welcome logo inlay",Vector3.new(8.5,.025,8.5),0,.23,136,plum)
+    local logoGui=Instance.new("SurfaceGui");logoGui.Face=Enum.NormalId.Top;logoGui.CanvasSize=Vector2.new(500,500);logoGui.LightInfluence=0;logoGui.Parent=logo
+    label(logoGui,"EZ",.10,.06,.8,.54,gold,Enum.Font.GothamBlack);label(logoGui,"TRIVIA",.06,.60,.88,.25,cream,Enum.Font.GothamBlack)
     local welcome=p(m,"Welcome wall",Vector3.new(18,5,.3),CFrame.new(0,5.4,146.8),ink)
     sign(welcome,"WELCOME TO EZ TRIVIA","EXPLORE THE STUDIO • PLAY THE SHOW",mint,900,240)
     for _,x in ipairs({-12,12}) do
@@ -187,6 +191,6 @@ function D.build(parent)
             end
         end
     end
-    return {model=m,title=gateTitle,subtitle=gateSubtitle}
+    return {model=m,title=gateTitle,subtitle=gateSubtitle,bulbs=bulbs}
 end
 return D

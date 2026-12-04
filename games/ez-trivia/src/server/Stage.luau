@@ -291,6 +291,8 @@ end
 function Stage:clock(left)
     if self.lobby then
         local phase=self.lobbyPhase
+        local n=math.ceil(left)
+        for i,bulb in ipairs(self.lobby.bulbs) do bulb.Color=(i+n)%2==0 and gold or C(95,230,197) end
         if phase=="lobby" then self.lobby.subtitle.Text=left>0 and ("NEXT SHOW IN "..math.ceil(left).." SECONDS") or "CONTESTANTS TO THE STAGE"
         elseif phase=="waiting" then self.lobby.subtitle.Text="THE STUDIO IS OPEN"
         elseif phase=="results" then self.lobby.subtitle.Text="SHOW COMPLETE • NEXT MATCH SOON"

@@ -327,7 +327,7 @@ Lobby.init(stage,catalog,lobbyAdmission,prizeAward,function(p,id) return profile
     if closing or p.Parent~=Players or Rooms.departing(p) or Rooms.holding(p) or Daily.busy(p) or not LobbyLayout.canQueue(currentPhase,participants[p.UserId]==p) then return false end
     if id=="daily" or id=="practice" or id=="prizes" then return lobbyAdmission(p) end
     return id=="career" or id=="club" or id=="friends"
-end)
+end,Rooms.private())
 action.OnServerEvent:Connect(function(p,kind,a,b)
     if closing or type(kind)~="string" then return end
     if kind=="vote" then
