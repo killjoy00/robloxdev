@@ -48,8 +48,8 @@ end
 function L.route(x,z,d)
     if not d then return nil end
     if d.z < -15 then
-        if z > -12 and math.abs(x-d.x)>4 then return {x=x,z=-11} end
-        if math.abs(z+11)<3.5 and math.abs(x-d.x)>4 then return {x=d.x,z=-11} end
+        if math.abs(x-d.x)>4 and math.abs(z+11)>3.5 then return {x=x,z=-11} end
+        if math.abs(x-d.x)>4 then return {x=d.x,z=-11} end
     end
     return {x=d.x,z=d.z}
 end

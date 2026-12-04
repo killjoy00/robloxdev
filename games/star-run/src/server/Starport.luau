@@ -8,9 +8,10 @@ local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
 local Choices=require(shared:WaitForChild("Choices"))
 local Art=require(shared:WaitForChild("ShipArt"))
+local Decor=require(script.Parent:WaitForChild("StarportDecor"))
 local Port={}
 local sessions={}
-local root
+local root,traffic,trafficEvent
 local function rgb(t) return Color3.fromRGB(table.unpack(t)) end
 local dark=Color3.fromRGB(28,43,64)
 local trim=Color3.fromRGB(90,112,139)
@@ -31,7 +32,7 @@ local function block(name,sx,sy,sz,x,y,z,color,mat,collide)
     return part(root,name,Vector3.new(sx,sy,sz),Vector3.new(x,y,z),color,mat,collide)
 end
 local function label(p,title,subtitle,color,distance,width)
-    local g=Instance.new("BillboardGui");g.Name="StationSign";g.Size=UDim2.fromOffset(width or 220,58);g.StudsOffset=Vector3.new(0,2.1,0);g.MaxDistance=distance or 42;g.AlwaysOnTop=false;g.LightInfluence=0;g.Parent=p
+    local g=Instance.new("BillboardGui");g.Name="StationSign";g.Size=UDim2.fromOffset(width or 220,58);g.StudsOffset=Vector3.new(0,2.1,0);g.MaxDistance=math.min(distance or 42,28);g.AlwaysOnTop=false;g.LightInfluence=0;g.Parent=p
     local bg=Instance.new("Frame");bg.BackgroundColor3=dark;bg.BackgroundTransparency=.13;bg.Size=UDim2.fromScale(1,1);bg.BorderSizePixel=0;bg.Parent=g
     local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=bg
     local stroke=Instance.new("UIStroke");stroke.Color=color;stroke.Transparency=.25;stroke.Parent=bg
@@ -41,7 +42,7 @@ local function label(p,title,subtitle,color,distance,width)
     end
 end
 local function prompt(p,id,name,verb)
-    local q=Instance.new("ProximityPrompt");q.Name="StarportPrompt";q:SetAttribute("StarportId",id);q.ObjectText=name;q.ActionText=verb or "Inspect";q.MaxActivationDistance=10;q.RequiresLineOfSight=false;q.HoldDuration=0;q.Parent=p
+    local q=Instance.new("ProximityPrompt");q.Name="StarportPrompt";q:SetAttribute("StarportId",id);q.ObjectText=name;q.ActionText=verb or "Inspect";q.MaxActivationDistance=10;q.RequiresLineOfSight=false;q.HoldDuration=0;q.Exclusivity=Enum.ProximityPromptExclusivity.OnePerButton;q.Parent=p
     return q
 end
 local function beacon(name,x,y,z,color)
@@ -88,30 +89,30 @@ function Port.build()
     if root then return end
     local old=workspace:FindFirstChild("StarportOne");if old then old:Destroy() end
     root=Instance.new("Folder");root.Name="StarportOne";root.Parent=workspace
-    Lighting.Ambient=Color3.fromRGB(111,129,160);Lighting.OutdoorAmbient=Color3.fromRGB(112,126,155);Lighting.Brightness=2
-    Lighting.ClockTime=14;Lighting.EnvironmentDiffuseScale=.55;Lighting.EnvironmentSpecularScale=.55
-    block("Station deck",164,1,120,0,-.5,0,dark,Enum.Material.Metal,true)
-    for x=-75,75,15 do for z=-54,54,12 do
-        block("Deck tile",14.7,.08,11.7,x,.02,z,((x+z)%2==0) and Color3.fromRGB(47,62,80) or Color3.fromRGB(40,55,74),nil,false)
+    Lighting.Ambient=Color3.fromRGB(133,150,179);Lighting.OutdoorAmbient=Color3.fromRGB(115,135,166);Lighting.Brightness=2.2
+    Lighting.ClockTime=0;Lighting.EnvironmentDiffuseScale=.65;Lighting.EnvironmentSpecularScale=.65;Lighting.ExposureCompensation=.12
+    block("Station deck",Layout.Floor[1],1,Layout.Floor[2],0,-.5,0,dark,Enum.Material.Metal,true)
+    for x=-75,75,15 do for z=-66,66,12 do
+        block("Deck tile",14.7,.08,11.7,x,.02,z,((math.floor(x/15)+math.floor(z/12))%2==0) and Color3.fromRGB(62,80,101) or Color3.fromRGB(51,66,87),nil,false)
     end end
     -- Clear central spine and color-coded paths; no tall dividers across circulation.
-    block("Central walkway",12,.09,104,0,.08,0,Color3.fromRGB(66,84,104))
-    for _,x in ipairs({-6,6}) do block("Path lights",.24,.12,102,x,.14,0,cyan,N) end
+    block("Central walkway",12,.09,113,0,.08,3,Color3.fromRGB(77,99,123))
+    for _,x in ipairs({-6,6}) do block("Path lights",.24,.12,112,x,.14,3,cyan,N) end
     for _,z in ipairs({-15,29}) do
         block("Cross aisle",145,.12,8,0,.09,z,Color3.fromRGB(66,84,104))
         for _,off in ipairs({-4,4}) do block("Guide rail",145,.14,.2,0,.13,z+off,cyan,N) end
     end
     for _,side in ipairs({-1,1}) do
-        block("Side bulkhead",1.5,17,120,side*81,8.5,0,trim,nil,true)
-        block("Side stripe",1.55,.55,119,side*80.9,5.5,0,cyan,N)
-        for z=-52,52,13 do block("Wall rib",2.2,17,1.5,side*80,8.5,z,dark,nil,true) end
+        block("Side bulkhead",1.5,22,144,side*81,11,0,trim,nil,true)
+        block("Side stripe",1.55,.55,143,side*80.9,5.5,0,cyan,N)
+        for z=-65,65,13 do block("Wall rib",2.2,21,1.5,side*80,10.5,z,dark,nil,true) end
     end
-    block("Arrival bulkhead",164,13,1.4,0,6.5,59,trim,nil,true)
+    block("Arrival bulkhead",164,20,1.4,0,10,71,trim,nil,true)
     local safety=block("Invisible safety barrier",164,18,1.5,0,9,-59,trim,nil,true);safety.Transparency=1
-    local glass=block("Panoramic observation window",164,9,.6,0,13.5,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.72
-    block("Window header",164,1.5,2,0,18.3,-59,dark,nil,true)
+    local glass=block("Panoramic observation window",164,12,.6,0,15,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.84
+    block("Window header",164,1.5,2,0,21.4,-59,dark,nil,true)
     for x=-80,80,20 do
-        block("Window mullion",1.1,17,1.7,x,9,-59,trim,nil,true)
+        block("Window mullion",1.1,20,1.7,x,10,-59,trim,nil,true)
         block("Window light",.25,14,.3,x+.85,9,-58.2,cyan,N)
     end
     block("Outer space",450,210,2,0,55,-144,Color3.fromRGB(8,14,35))
@@ -132,7 +133,7 @@ function Port.build()
             block("Berth rail",.38,.23,21,x+side*8.6,.85,z,color,N)
             for a=1,4 do block("Landing marker",2,.13,.48,x+side*6,.84,z-9+a*4,color,N) end
         end
-        local m=Art.ship(root,"player",id,1);m.Name="Berth_"..id;m:ScaleTo(2.35);m:PivotTo(CFrame.new(x,3.6,z));m:SetAttribute("ShipId",id)
+        local m=Art.ship(root,"player",id,1);m.Name="Berth_"..id;m:ScaleTo(3.0);m:PivotTo(CFrame.new(x,3.9,z));m:SetAttribute("ShipId",id)
         local gate=Instance.new("Model");gate.Name="Gate_"..id;gate.Parent=root
         local slab=part(gate,"Launch shutter",Vector3.new(17.8,9,1.1),Vector3.new(x,4.5,-57.5),dark,Enum.Material.Metal,false);gate.PrimaryPart=slab
         for j=1,5 do part(gate,"Shutter rib",Vector3.new(17.3,.12,.15),Vector3.new(x,j*1.4,-56.89),trim,Enum.Material.Metal,false) end
@@ -142,6 +143,7 @@ function Port.build()
         local panel=block("Berth terminal",3.4,2.4,1.25,x,1.2,b.promptZ,dark,nil,true);block("Berth terminal light",3.1,.2,1.1,x,2.5,b.promptZ,color,N)
         label(panel,string.format("%02d  %s",i,string.upper(s.name)),s.role,color,43,172)
         prompt(panel,b.id,s.name,"Board / inspect")
+        Decor.berth(root,i,id,s,b)
     end
     -- Main concourse and stations. Prompts use the same validated UI and transactions.
     for _,s in ipairs(Layout.Stations) do
@@ -156,6 +158,7 @@ function Port.build()
             for _,dx in ipairs({-5.7,5.7}) do block("Station border",.28,.2,8.7,x+dx,.21,z,c,N) end
             console(x,z,c);local p=beacon(s.name,x,4.6,z,c);label(p,s.name,s.hint,c,38,186);prompt(p,s.id,s.name,s.id=="arcade" and "Play" or "Open")
         end
+        Decor.station(root,s)
     end
     local crewColors={cyan,mint,amber,Color3.fromRGB(255,126,115),Color3.fromRGB(238,171,91),purple,Color3.fromRGB(255,130,214)}
     for i,id in ipairs(Meta.PilotOrder) do local p=Meta.Pilots[id];npc(43+(i%2)*5,-8+math.floor((i-1)/2)*6,crewColors[i],"pilot:"..id,p.name,p.trait) end
@@ -175,15 +178,18 @@ function Port.build()
     end
     npc(-69,5,amber,nil);npc(-54,5,cyan,nil);npc(-33,44,mint,nil)
     for i,p in ipairs({{-53,-18},{-47,9},{22,12},{43,-17},{-15,39},{57,36}}) do droid(p[1],p[2],i%2==0 and amber or cyan,i) end
-    -- A compact optional stepping course, never blocks access or grants progression.
-    for i=1,6 do
-        local x=-44+i*7;local z=51+((i%2)*3)
-        block("Jump course",4,.6,3,x,.8+i*.52,z,purple,nil,true)
-        block("Jump course glow",4.1,.12,3.1,x,1.15+i*.52,z,purple,N)
+    Decor.shell(root,Layout)
+    Decor.course(root,Layout)
+    traffic=root:FindFirstChild("TrafficBoard")
+    trafficEvent=Instance.new("RemoteEvent");trafficEvent.Name="StarportTraffic";trafficEvent.Parent=RS
+    -- Ceiling above the tallest avatar/camera; open center skylight strips and warm panels.
+    for _,x in ipairs({-54,54}) do
+        block("Ceiling panel",52,.65,141,x,23.2,0,Color3.fromRGB(52,69,93),Enum.Material.Metal,false)
+        block("Ceiling trim",1.0,.18,138,x,22.8,0,Color3.fromRGB(156,195,222),N,false)
     end
-    local sign=block("Jump course sign",1,1,1,-40,3,51,purple,N);label(sign,"GRAVITY HOP","Optional platforming",purple,25,180)
+    local sign=block("Jump course sign",1,1,1,-63,3,58,purple,N);label(sign,"GRAVITY HOP","Start pad → 9 checkpoints",purple,25,180)
     local spawn=Instance.new("SpawnLocation");spawn.Name="Arrival";spawn.Size=Vector3.new(9,.2,8);spawn.Position=Vector3.new(0,.15,43);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Color=cyan;spawn.Material=N;spawn.Transparency=.32;spawn.Parent=root
-    local arrival=block("Arrival sign",1,1,1,0,6,52,cyan,N);label(arrival,"STARPORT ONE","Flight deck ahead",cyan,55,250)
+    local arrival=block("Arrival sign",.5,.5,.5,0,5,47,cyan,N);label(arrival,"STARPORT ONE","Flight deck ahead",cyan,24,200)
     ring(-25,.24,43,5,mint,12)
     local pod=Art.escapePod(root);pod:ScaleTo(2.3);pod:PivotTo(CFrame.new(-25,1.7,48));pod.Name="Recovery capsule"
 end
@@ -207,17 +213,33 @@ local function spawn(player,state)
         else task.delay(3,function() if sessions[player]==state then spawn(player,state) end end) end
     end)
 end
-function Port.sync(player,active,recovery)
+local function updateTraffic()
+    if not root then return end
+    local docked,active=0,0
+    for _,state in pairs(sessions) do if state.active then active+=1 else docked+=1 end end
+    root:SetAttribute("DockedPilots",docked);root:SetAttribute("FlyingPilots",active)
+    local gui=traffic and traffic:FindFirstChildOfClass("SurfaceGui")
+    local sub=gui and gui:FindFirstChild("Subtitle",true)
+    if sub then sub.Text=string.format("%d docked  •  %d in flight",docked,active) end
+end
+function Port.sync(player,active,recovery,shipId)
     local state=sessions[player]
-    if not state then state={active=false,recovery=false};sessions[player]=state end
+    if not state then state={active=false,recovery=false};sessions[player]=state;updateTraffic() end
+    local changed=state.active~=active
     if active then
         state.active=true;state.recovery=true
+        if changed and Campaign.Ships[shipId] then
+            state.shipId=shipId
+            if trafficEvent then trafficEvent:FireAllClients("depart",shipId,player.UserId) end
+        end
         if player.Character and player.Character.Parent then player.Character:Destroy() end
     else
         if state.active then state.recovery=true elseif recovery then state.recovery=true end
+        if changed and trafficEvent and Campaign.Ships[state.shipId] then trafficEvent:FireAllClients("arrive",state.shipId,player.UserId) end
         state.active=false
         if not player.Character or not player.Character.Parent then spawn(player,state) end
     end
+    if changed then updateTraffic() end
 end
-function Port.remove(player) sessions[player]=nil end
+function Port.remove(player) sessions[player]=nil;updateTraffic() end
 return Port
