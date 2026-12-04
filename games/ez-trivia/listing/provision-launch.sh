@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${ROBLOX_API_KEY:?}"
+test "${GITHUB_REF:-}" = refs/heads/main
+test "${GITHUB_REPOSITORY:-}" = killjoy00/robloxdev
+test "${GITHUB_RUN_ATTEMPT:-}" = 1
+mode=${1:?mode}
+m=games/ez-trivia/listing/launch-release-v3.json
+u=$(jq -er '.universe_id|select(.=="10780773350")' "$m");p=$(jq -er '.place_id|select(.=="104059448588974")' "$m")
+jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="ez-trivia" and .universe_id==$u and .place_id==$p)' games.json >/dev/null
+base=https://apis.roblox.com;out=launch-results;mkdir -p "$out"
+api(){ curl -sS --max-time 45 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
+check(){ if [[ "$1" != 2* ]];then echo "EZ_LAUNCH_BLOCKED $mode HTTP $1";jq -c '{code,message,error,errors}' "$2" || true;exit 1;fi; }
+readapi(){ local file=$1;shift;local code;code=$(api "$@" -o "$file" -w '%{http_code}');check "$code" "$file"; }
+case "$mode" in
+audit)
+  for spec in "universe $base/cloud/v2/universes/$u" "home $base/thumbnail-personalization-api/v1/universes/$u/thumbnails" "home-active $base/thumbnail-personalization-api/v1/universes/$u/personalization?status=Active" "products $base/developer-products/v2/universes/$u/developer-products/creator" "passes $base/game-passes/v1/universes/$u/game-passes/creator";do
+    name=${spec%% *};url=${spec#* };code=$(api "$url" -o "$out/$name.json" -w '%{http_code}')
+    echo "EZ_AUDIT $name $code"
+    # Print only configuration/IDs, no secrets or private player data.
+    jq -c 'del(.secrets,.apiKey,.creatorDetails)' "$out/$name.json" | head -c 16000;echo
+  done
+  curl -fsS --max-time 25 "https://games.roblox.com/v1/games?universeIds=$u" > "$out/public-game.json"
+  jq -c '.data[]|{id,rootPlaceId,name,description,creator,genre,genre_l1,genre_l2,isAllGenre,createVipServers,price,playing,visits}' "$out/public-game.json"
+  ;;
+listing)
+  readapi "$out/before.json" "$base/assets/v1/assets/$p?readMask=icon,previews,description,creationContext"
+  creator=$(jq -c '(.creationContext.creator // .creator // {}) | if (.userId|tostring|test("^[1-9][0-9]*$")) then {userId:.userId} elif (.groupId|tostring|test("^[1-9][0-9]*$")) then {groupId:.groupId} else empty end' "$out/before.json")
+  if [[ -z "$creator" ]];then creator=$(curl -fsS --max-time 25 "https://games.roblox.com/v1/games?universeIds=$u"|jq -ce --arg p "$p" '.data[0]|select((.rootPlaceId|tostring)==$p)|.creator|select(.id>0)|if .type=="User" then {userId:.id} elif .type=="Group" then {groupId:.id} else empty end');fi
+  test -n "$creator"
+  echo '{}' > "$out/images.json"
+  for name in icon $(jq -r '.previews[].key' "$m");do
+    request=$(jq -cn --arg name "EZ Trivia Launch $name" --argjson creator "$creator" '{assetType:"Image",displayName:$name,description:"Original illustrated game feature artwork, not a gameplay screenshot",creationContext:{creator:$creator,assetPrivacy:"OpenUse",expectedPrice:0}}')
+    readapi "$out/$name-operation.json" "$base/assets/v1/assets" --form "request=$request;type=application/json" --form "fileContent=@launch-art/$name.png;type=image/png"
+    op=$(jq -er '.path|select(test("^operations/[A-Za-z0-9_-]+$"))' "$out/$name-operation.json")
+    for _ in $(seq 1 30);do readapi "$out/$name-operation.json" "$base/assets/v1/$op";if jq -e '.done==true' "$out/$name-operation.json" >/dev/null;then break;fi;sleep 2;done
+    id=$(jq -er 'select(.done==true and .error==null)|.response.assetId|tostring|select(test("^[1-9][0-9]*$"))' "$out/$name-operation.json")
+    state=$(jq -r '.response.moderationResult.moderationState // "unknown"' "$out/$name-operation.json")
+    jq --arg key "$name" --arg id "$id" --arg state "$state" '.+{($key):{id:$id,moderation:$state}}' "$out/images.json" > "$out/tmp.json";mv "$out/tmp.json" "$out/images.json"
+    echo "EZ_LAUNCH_IMAGE $name $id $state"
+  done
+  # Preserve unknown previews and every old asset reference in the rollback receipt.
+  # Read moderation before replacing the icon; retain approved old icon if new is pending.
+  for _ in $(seq 1 10);do
+    approved=0
+    for name in $(jq -r 'keys[]' "$out/images.json");do
+      id=$(jq -r --arg n "$name" '.[$n].id' "$out/images.json")
+      readapi "$out/$name-readback.json" "$base/assets/v1/assets/$id"
+      state=$(jq -r '.moderationResult.moderationState // "unknown"' "$out/$name-readback.json")
+      jq --arg n "$name" --arg s "$state" '.[$n].moderation=$s' "$out/images.json" > "$out/tmp.json";mv "$out/tmp.json" "$out/images.json"
+      [[ "$state" == Approved ]] && approved=$((approved+1))
+    done
+    [[ "$approved" == 6 ]] && break
+    sleep 5
+  done
+  cat "$out/images.json"
+  icon=$(jq -r '.icon|select(.moderation=="Approved")|.id' "$out/images.json")
+  previews=$(jq -cn --slurpfile m "$m" --slurpfile a "$out/images.json" --slurpfile old "$out/before.json" '[ $m[0].previews[] | select($a[0][.key].moderation=="Approved") | {asset:("assets/"+$a[0][.key].id),altText:.altText} ] as $new | [($old[0].previews // [])[]] as $oldlist | ($new+[ $oldlist[] | select(.asset as $asset|all($new[];.asset!=$asset)) ]) | if length<=10 then . else error("preview capacity; retain original") end')
+  request=$(jq -cn --arg id "$p" --arg icon "$icon" --argjson previews "$previews" --arg desc "$(jq -r .description "$m")" --slurpfile old "$out/before.json" '{assetId:$id,icon:(if $icon!="" then "assets/"+$icon else $old[0].icon end),previews:$previews,description:$desc}')
+  readapi "$out/update.json" -X PATCH "$base/assets/v1/assets/$p?updateMask=icon,previews,description" --form "request=$request;type=application/json"
+  if jq -e '.path|strings|test("^operations/")' "$out/update.json" >/dev/null 2>&1;then op=$(jq -r .path "$out/update.json");for _ in $(seq 1 30);do readapi "$out/update.json" "$base/assets/v1/$op";if jq -e '.done==true' "$out/update.json" >/dev/null;then jq -e '.error==null' "$out/update.json";break;fi;sleep 2;done;fi
+  readapi "$out/after.json" "$base/assets/v1/assets/$p?readMask=icon,previews,description"
+  jq -e --argjson request "$request" '.icon==$request.icon and .previews==$request.previews and .description==$request.description' "$out/after.json" >/dev/null
+  echo "EZ_LISTING_V3_VERIFIED $approved of 6 approved"
+  ;;
+passes|product)
+  if [[ "$mode" == passes ]];then endpoint="$base/game-passes/v1/universes/$u/game-passes";rows=$(jq -c '.passes[]' "$m");listkey=gamePasses;idkey=gamePassId;else endpoint="$base/developer-products/v2/universes/$u/developer-products";rows=$(jq -c .product "$m");listkey=developerProducts;idkey=productId;fi
+  readapi "$out/list.json" "$endpoint/creator"
+  jq -e --arg list "$listkey" '(.[$list] // .data)|type=="array"' "$out/list.json" >/dev/null
+  jq -e '(.nextPageToken // .nextPageCursor // "")==""' "$out/list.json" >/dev/null
+  while IFS= read -r row;do
+    key=$(jq -r .key <<<"$row");name=$(jq -r .name <<<"$row");desc=$(jq -r .description <<<"$row");price=$(jq -r .price <<<"$row")
+    count=$(jq --arg l "$listkey" --arg n "$name" '[ (.[$l] // .data)[]|select(.name==$n)]|length' "$out/list.json")
+    if [[ "$count" == 0 ]];then
+      readapi "$out/$key-create.json" -X POST "$endpoint" --form-string "name=$name" --form-string "description=$desc" --form-string "price=$price" --form-string "isForSale=false" --form "imageFile=@launch-art/$key.png;type=image/png"
+      id=$(jq -er --arg k "$idkey" '(.[$k] // .id)|tostring|select(test("^[1-9][0-9]*$"))' "$out/$key-create.json")
+    elif [[ "$count" == 1 ]];then id=$(jq -er --arg l "$listkey" --arg n "$name" --arg k "$idkey" '(.[$l] // .data)[]|select(.name==$n)|(.[$k] // .id)|tostring' "$out/list.json");else echo "Ambiguous duplicate $key";exit 1;fi
+    readapi "$out/$key.json" "$endpoint/$id/creator"
+    jq -e --arg id "$id" --arg k "$idkey" --arg n "$name" --arg d "$desc" '(.[$k]|tostring)==$id and .name==$n and .description==$d and .isForSale==false' "$out/$key.json" >/dev/null
+    echo "EZ_PROVISIONED $key $id OFF_SALE $price"
+  done <<<"$rows"
+  ;;
+badges)
+  curl -fsS --max-time 25 "https://badges.roblox.com/v1/universes/$u/badges?limit=100" > "$out/badges-before.json"
+  jq -e '.data|type=="array"' "$out/badges-before.json" >/dev/null
+  jq -e '(.nextPageCursor // "")==""' "$out/badges-before.json" >/dev/null
+  creator=$(curl -fsS --max-time 25 "https://games.roblox.com/v1/games?universeIds=$u"|jq -er --arg p "$p" '.data[0]|select((.rootPlaceId|tostring)==$p)|.creator.type')
+  source=1;[[ "$creator" == Group ]] && source=2
+  while IFS= read -r row;do
+    key=$(jq -r .key <<<"$row");name=$(jq -r .name <<<"$row");desc=$(jq -r .description <<<"$row")
+    count=$(jq --arg n "$name" '[.data[]|select(.name==$n)]|length' "$out/badges-before.json")
+    if [[ "$count" == 0 ]];then
+      quota=$(curl -fsS --max-time 25 "https://badges.roblox.com/v1/universes/$u/free-badges-quota"|jq -er 'if type=="number" then . else (.freeBadgesRemaining // .freeBadgesQuota // .quota // .count) end|numbers')
+      [[ "$quota" -ge 1 ]] || { echo "EZ_BADGE_BLOCKED free quota exhausted";exit 1; }
+      readapi "$out/$key-create.json" -X POST "$base/legacy-badges/v1/universes/$u/badges" --form-string "name=$name" --form-string "description=$desc" --form-string "paymentSourceType=$source" --form-string "expectedCost=0" --form-string "isActive=true" --form "files=@launch-art/badge-$key.png;type=image/png"
+      id=$(jq -er '.id|tostring|select(test("^[1-9][0-9]*$"))' "$out/$key-create.json")
+    elif [[ "$count" == 1 ]];then id=$(jq -er --arg n "$name" '.data[]|select(.name==$n)|.id|tostring' "$out/badges-before.json");else exit 1;fi
+    curl -fsS --max-time 25 "https://badges.roblox.com/v1/badges/$id" > "$out/$key.json"
+    jq -e --arg id "$id" --arg n "$name" --arg u "$u" '(.id|tostring)==$id and .name==$n and (.awardingUniverse.id|tostring)==$u and .enabled==true' "$out/$key.json" >/dev/null
+    echo "EZ_BADGE_PROVISIONED $key $id FREE"
+  done < <(jq -c '.badges[]' "$m")
+  ;;
+home)
+  # Never create a new personalization config if one already exists.
+  endpoint="$base/thumbnail-personalization-api/v1/universes/$u"
+  readapi "$out/home-before.json" "$endpoint/thumbnails"
+  readapi "$out/home-active-before.json" "$endpoint/personalization?status=Active"
+  cat "$out/home-before.json";cat "$out/home-active-before.json"
+  # Upload four distinct art variants; retain the current active set until receipt-based verification.
+  for key in $(jq -r '.home[]' "$m");do
+    readapi "$out/$key-upload.json" -X POST "$endpoint/thumbnails/uploads" --form "files=@launch-art/$key.png"
+    op=$(jq -er '.fileToOperationIdDict|to_entries|select(length==1)|.[0].value|tostring' "$out/$key-upload.json")
+    [[ "$op" =~ ^[A-Za-z0-9_-]+$ ]]
+    for _ in $(seq 1 35);do
+      readapi "$out/$key-status.json" "$endpoint/thumbnails/uploads/status?operationIds=$op"
+      id=$(jq -r --arg op "$op" '.uploadThumbnailStatusDict[$op].homepageThumbnailId // empty' "$out/$key-status.json")
+      [[ -n "$id" ]] && break;sleep 2
+    done
+    [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
+    echo "EZ_HOME_UPLOADED $key $id"
+  done
+  readapi "$out/home-after.json" "$endpoint/thumbnails"
+  cat "$out/home-after.json"
+  ;;
+*)exit 1;;
+esac
