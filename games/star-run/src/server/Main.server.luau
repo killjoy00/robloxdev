@@ -22,7 +22,7 @@ local Meta=Run.Meta
 local Rival=Run.Rival
 local function send(player,s)
     if player.Parent~=Players then return end
-    Port.sync(player,s.run~=nil,s.suspended~=nil)
+    Port.sync(player,s.run~=nil,s.suspended~=nil,s.run and s.run.shipId)
     if not s.ready then return end
     channel:FireClient(player,{profile={firstFlightSeen=s.profile.firstFlightSeen,firstFlightRewarded=s.profile.firstFlightRewarded,legacyCustodian=s.profile.legacyCustodian,cores=s.profile.cores,hangar=table.clone(s.profile.hangar),stats=table.clone(s.profile.stats),purchasedShips=table.clone(s.profile.purchasedShips),purchasedPilots=table.clone(s.profile.purchasedPilots),rivalActive=s.profile.rivalActive,rivalArchive=s.profile.rivalArchive},selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight} or nil,pendingPurchase=s.pendingPurchase~=nil,run=s.run and Run.snapshot(s.run) or nil})

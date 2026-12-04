@@ -28,5 +28,44 @@ session.suspended={};assert(not L.launchSelection(session,"launch",nil,C,M));ses
 session.pendingPurchase={};assert(not L.launchSelection(session,"launch",nil,C,M));session.pendingPurchase=nil
 session.selectedPilot="daredevil";assert(not L.launchSelection(session,"launch",nil,C,M))
 assert(L.persistent(session));session.simulator=true;assert(not L.persistent(session))
-print("Starport: all seven ship berths, ten stations, pilot/artifact lookups and busy/ownership guards passed")
+-- Directory coordinates agree with the physical manifest and fit within the station.
+for _,id in ipairs(C.ShipOrder) do
+    local d=L.destination("ship:"..id,C);assert(d and d.id=="ship:"..id and d.z==-20)
+    local u,v=L.mapPoint(d.x,d.z);assert(u>0 and u<1 and v>0 and v<1)
+    local step=L.route(0,43,d)
+    if math.abs(d.x)>4 then
+        assert(step.x==0 and step.z==-11)
+        step=L.route(0,-11,d);assert(step.x==d.x and step.z==-11)
+    end
+    step=L.route(d.x,-11,d);assert(step.x==d.x and step.z==d.z)
+    assert(L.distance(d.x,d.z,d)==0)
+end
+for _,s in ipairs(L.Stations) do
+    local d=L.destination(s.id,C);assert(d==s)
+    local u,v=L.mapPoint(s.x,s.z);assert(u>0 and u<1 and v>0 and v<1)
+end
+assert(not L.destination("bad",C))
+local u,v=L.mapPoint(0,0);assert(u==.5 and v==.5)
+local course=L.destination("course",C);assert(course.x==L.Course[1].x and course.z==L.Course[1].z)
+local state,event,elapsed=L.courseStep(nil,1,100)
+assert(event=="start" and state.index==1 and state.started==100)
+for i,p in ipairs(L.Course) do
+    assert(p.top>0 and math.abs(p.x)+L.CourseWidth/2<L.Floor[1]/2 and math.abs(p.z)+L.CourseDepth/2<L.Floor[2]/2)
+    assert(L.courseContact(p.x,p.top+3,p.z,true)==i)
+    assert(not L.courseContact(p.x,p.top+3,p.z,false))
+    assert(not L.courseContact(p.x,p.top+10,p.z,true))
+    if i>1 then
+        local prev=L.Course[i-1]
+        assert(p.x-prev.x>=L.CourseWidth and p.x-prev.x-L.CourseWidth<4)
+        assert(p.top-prev.top<=.55+.000001)
+        state,event,elapsed=L.courseStep(state,i,100+i)
+        if i<#L.Course then assert(state.index==i and event=="checkpoint") else assert(not state and event=="finish" and elapsed==i) end
+    end
+end
+assert(not L.courseStep(nil,2,0))
+state=L.courseStep(nil,1,0);state,event=L.courseStep(state,3,1);assert(not state and event=="miss")
+state=L.courseStep(nil,1,0);state,event=L.courseStep(state,nil,1,true);assert(not state and event=="fall")
+state=L.courseStep(nil,1,0);state,event=L.courseStep(state,nil,61);assert(not state and event=="timeout")
+state=L.courseStep(nil,1,0);state=L.courseStep(state,2,1);state,event=L.courseStep(state,1,2);assert(state.index==1 and state.started==2 and event=="start")
+print("Starport: seven berths, ten stations, ownership guards, map waypoints, ordered nine-pad course, restart, miss, fall and timeout passed")
 return true

@@ -2,7 +2,15 @@
 local L={}
 L.Spawn={0,4,43}
 L.Recovery={-25,4,42}
-L.Floor={164,120}
+L.Floor={164,144}
+-- Public navigation coordinates are presentation only; never authorize an action.
+L.Course={}
+for i=1,9 do
+    L.Course[i]={x=-63+(i-1)*8.4,z=62+((i%2)*3),top=.25+math.min(i-1,5)*.55}
+end
+L.CourseWidth=5.2
+L.CourseDepth=4.8
+L.CourseLimit=60
 L.Stations={
     {id="engineering",tab="upgrades",name="ENGINEERING",hint="Permanent upgrades",x=-64,z=0,color={255,185,88}},
     {id="mission",tab="mission",name="MISSION CONTROL",hint="Campaign briefing",x=0,z=5,color={85,228,239}},
@@ -17,6 +25,54 @@ L.Stations={
 }
 function L.ship(index,id)
     return {id="ship:"..id,tab="fleet",value=id,x=(index-4)*21,z=-36,promptX=(index-4)*21,promptZ=-23}
+end
+function L.destination(id,Campaign)
+    if type(id)~="string" then return nil end
+    if id=="course" then local p=L.Course[1];return {id=id,name="GRAVITY HOP",x=p.x,z=p.z,color={180,149,255}} end
+    for _,s in ipairs(L.Stations) do if s.id==id then return s end end
+    for i,key in ipairs(Campaign.ShipOrder) do
+        if id=="ship:"..key then
+            local b=L.ship(i,key);local spec=Campaign.Ships[key]
+            return {id=id,name=string.upper(spec.name),x=b.promptX,z=b.promptZ+3,color=spec.color}
+        end
+    end
+    return nil
+end
+function L.mapPoint(x,z)
+    return (x+L.Floor[1]/2)/L.Floor[1],(z+L.Floor[2]/2)/L.Floor[2]
+end
+function L.distance(x,z,d)
+    return math.sqrt((x-d.x)^2+(z-d.z)^2)
+end
+-- A simple accessible route down the clear cross-aisle, then to a berth.
+function L.route(x,z,d)
+    if not d then return nil end
+    if d.z < -15 then
+        if math.abs(x-d.x)>4 and math.abs(z+11)>3.5 then return {x=x,z=-11} end
+        if math.abs(x-d.x)>4 then return {x=d.x,z=-11} end
+    end
+    return {x=d.x,z=d.z}
+end
+-- Contact is local practice only. Require a grounded avatar over the actual platform.
+function L.courseContact(x,y,z,grounded)
+    if not grounded then return nil end
+    for i,p in ipairs(L.Course) do
+        if math.abs(x-p.x)<=L.CourseWidth/2 and math.abs(z-p.z)<=L.CourseDepth/2 and y>=p.top and y<=p.top+8 then return i end
+    end
+    return nil
+end
+function L.courseStep(state,pad,now,fell)
+    if not state then
+        if pad==1 then return {started=now,index=1},"start" end
+        return nil
+    end
+    if now-state.started>L.CourseLimit then return nil,"timeout" end
+    if fell then return nil,"fall" end
+    if pad==1 and state.index>1 then return {started=now,index=1},"start" end
+    if not pad or pad<=state.index then return state end
+    if pad~=state.index+1 then return nil,"miss" end
+    if pad==#L.Course then return nil,"finish",now-state.started end
+    return {started=state.started,index=pad},"checkpoint"
 end
 function L.resolve(id,ships,pilots,artifacts)
     if type(id)~="string" then return nil end
