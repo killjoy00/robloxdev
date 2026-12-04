@@ -346,7 +346,7 @@ local function hurt(s,d,kind,status,bossShot,source,targetId)
         if m and not m.downed then
             if m.captain then hurtFlagship(s,d,kind,status,bossShot,source)
             else
-                local h,sh=Convoy.hit(s,m,d*Expeditions.factor(s,"defense"),kind)
+                local h,sh=Convoy.hit(s,m,d*Expeditions.factor(s,"defense"),kind,status)
                 Results.take(s,status or kind,source,h,sh)
             end
         end
@@ -1371,7 +1371,7 @@ function Run.convoyCast(s,userId,id)
         for i=1,7 do friendly(s,"rocket",m.x+(i%3-1)*.5,m.z,targets[(i-1)%#targets+1],(10+s.level*1.6)*(1+.18*m.perks.support),"convoy_barrage") end
     elseif id=="mend" then
         heal(s,s.maxHull*(.12+.025*m.perks.support));shield(s,s.maxShield*.15)
-        for _,ally in ipairs(s.convoy) do if ally.active and not ally.downed and not ally.captain then ally.hull=math.min(ally.maxHull,ally.hull+ally.maxHull*(.12+.025*m.perks.support));ally.shield=math.min(ally.maxShield,ally.shield+ally.maxShield*.15) end end
+        for _,ally in ipairs(s.convoy) do if ally.active and not ally.downed and not ally.captain then ally.hull=math.min(ally.maxHull,ally.hull+ally.maxHull*(.12+.025*m.perks.support));ally.shield=math.min(ally.maxShield,ally.shield+ally.maxShield*.15);ally.statuses.corrosion=0;ally.statuses.ion=0;ally.statuses.heat=0 end end
         s.statuses.corrosion=0;s.statuses.ion=0;s.statuses.heat=0
     else return false end
     m.cooldown=m.maxCooldown/(1+.10*m.perks.support);Results.cast(s,id)
@@ -1379,10 +1379,11 @@ function Run.convoyCast(s,userId,id)
     return true
 end
 local function convoyTick(s,dt)
-    Convoy.tick(s,dt)
+    local corrosion=Convoy.tick(s,dt)
+    if corrosion>0 then Results.take(s,"corrosion","corrosion",corrosion,0) end
     for _,m in ipairs(s.convoy or {}) do
         if m.active and not m.downed and not m.captain then
-            m.fire-=dt
+            m.fire-=dt*((m.statuses.heat or 0)>0 and .65 or 1)*((m.statuses.gravity or 0)>0 and .75 or 1)
             if m.fire<=0 then
                 local target=nearest(s,m.x,m.z)
                 if target then friendly(s,"rocket",m.x,m.z,target,(6+1.55*s.level)*(1+.22*m.perks.weapons)*Campaign.Ships[m.shipId].fireRate,"convoy_escort");m.fire=1.5/(1+.10*m.perks.weapons) end

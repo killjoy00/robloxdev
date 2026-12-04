@@ -43,6 +43,21 @@ t.hull=1;t.shield=0;t.guard=0
 t.bullets={{id=91,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=999,convoyTarget=x.id,convoyX=0,convoyZ=11.5}}
 Run.step(t,.1);assert(x.downed and C.captain(t.convoy,3) and t.hull==expected)
 assert(Run.convoyRescue(t,3,1) and not x.captain and x.role=="Navigator")
+-- Sector hazards now apply independently to wing hulls, cooldowns and regeneration.
+local hazard=convoy();hazard.world=2
+local wing=hazard.convoy[2];wing.shield=0;wing.guard=0
+C.hit(hazard,wing,1,"chaff","corrosion")
+C.hit(hazard,wing,1,"chaff","ion")
+C.hit(hazard,wing,1,"chaff","disrupt")
+wing.cooldown=5;wing.regen=0
+local wingHull=wing.hull
+assert(C.tick(hazard,1)>0 and wing.hull<wingHull and wing.shield==0 and math.abs(wing.cooldown-4.55)<.00001)
+assert(Run.convoyCast(hazard,4,"mend") and wing.statuses.corrosion==0 and wing.statuses.ion==0)
+-- All-disabled termination is a normal team loss, never a solo reward.
+local loss=convoy();for i=2,4 do local m=loss.convoy[i];m.shield=0;C.hit(loss,m,99999,"chaff") end
+loss.hull=1;loss.shield=0;loss.guard=0
+loss.bullets={{id=700,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=99999,convoyTarget=1,convoyX=0,convoyZ=11.5}}
+Run.step(loss,.1);assert(loss.phase=="ended" and not loss.win and C.reward(loss)==0)
 -- Identity never accepts arbitrary player labels or unverified premium access.
 local p=Profile.clean(nil);assert(p.identity.title=="cadet" and p.identity.uniform=="none" and p.settings.quality=="auto")
 assert(not Profile.apply(p,"identity","raw",{slot="callsign",id="unfiltered text"}))
