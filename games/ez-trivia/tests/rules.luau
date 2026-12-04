@@ -228,12 +228,12 @@ print("Flag question HUD keeps image and answer cards disjoint")
 
 local audio=require("../src/shared/TriviaAudioAssets")
 local assetCount,assetIds=0,{}
-for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd"}) do
+for _,key in ipairs({"theme","intro","tick","correct","wrong","victory","choose","crowd","lounge"}) do
     local id=audio[key];assert(type(id)=="string" and id:match("^%d+$") and not assetIds[id])
     assetIds[id]=true;assetCount+=1
 end
-assert(assetCount==8)
-print("Eight distinct original Roblox audio asset IDs installed")
+assert(assetCount==9 and audio.lounge=="108850333107201")
+print("Nine distinct original Roblox audio asset IDs installed")
 
 local Comp=require("../src/shared/Competition")
 assert(Comp.day(0)==0 and Comp.day(86399)==0 and Comp.day(86400)==1)

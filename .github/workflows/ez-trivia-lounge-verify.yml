@@ -1,0 +1,26 @@
+name: Verify new EZ Trivia lounge audio moderation
+on:
+  push:
+    branches: [main]
+    paths:
+      - games/ez-trivia/audio/lounge-receipt.json
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read exact new audio metadata
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/ez-trivia/audio/verify-lounge.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lounge-moderation-readback
+          path: lounge-readback/*.json
+          if-no-files-found: ignore
