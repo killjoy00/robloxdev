@@ -35,7 +35,13 @@ for _,m in ipairs(script.Parent.Questions:GetChildren()) do
 end
 for _,group in ipairs(VisualPuzzles.groups) do table.insert(catalog,group) end
 table.sort(catalog,function(a,b) return a.name<b.name end)
-assert(#catalog==20,"question import incomplete")
+assert(#catalog==23,"question import incomplete")
+-- Preserve the deterministic existing Daily Showdown recipe across server versions.
+-- New categories are in public matches, spotlights and practice, not the v1 Daily.
+local dailyCatalog={}
+local newCategories={["Roblox"]=true,["Gaming Culture"]=true,["Internet Culture"]=true}
+for _,group in ipairs(catalog) do if not newCategories[group.name] then table.insert(dailyCatalog,group) end end
+assert(#dailyCatalog==20,"daily catalog changed")
 local rng=Random.new()
 local store=DataStores:GetDataStore("EZTriviaProfiles_v1")
 local pending=0
@@ -89,7 +95,7 @@ local function activeParticipant(p)
     return participants[p.UserId]==p and not (mode=="survival" and lives[p.UserId]==0)
 end
 Rooms.init(function(p) return not Daily.busy(p) and not Lobby.busy(p) and (lobbyPhase() or not activeParticipant(p)) end)
-Daily.init(catalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or not activeParticipant(p)) end)
+Daily.init(dailyCatalog,function(key) return assert(FlagPixels[key] or VisualPuzzles.visuals[key]) end,function(p) return not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Lobby.busy(p) and (lobbyPhase() or not activeParticipant(p)) end)
 
 local function currentTime() return WS:GetServerTimeNow() end
 local function standings()

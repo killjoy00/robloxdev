@@ -69,6 +69,25 @@ for _,group in ipairs(puzzles.groups) do
 end
 assert(puzzleCount==120 and #categories==20)
 print("120 original visual math and chart questions passed")
+local legacyDailyCatalog=table.clone(categories)
+local additions={
+    require("../src/server/Questions/Roblox"),
+    require("../src/server/Questions/GamingCulture"),
+    require("../src/server/Questions/InternetCulture"),
+}
+local added=0
+for _,group in ipairs(additions) do
+    local tiers={easy=0,medium=0,hard=0}
+    for _,q in ipairs(group.questions) do
+        assert(not seen[q[1]] and #q[4]==4 and q[5]>=1 and q[5]<=4 and q[3]~="" and q[6]~="")
+        seen[q[1]]=true;tiers[q[2]]+=1;added+=1
+        local unique={};for _,answer in ipairs(q[4]) do assert(answer~="" and not unique[answer]);unique[answer]=true end
+    end
+    assert(tiers.easy==8 and tiers.medium==8 and tiers.hard==8)
+    table.insert(categories,group)
+end
+assert(added==72 and #categories==23 and #legacyDailyCatalog==20)
+print("72 additive Roblox, Gaming Culture and Internet Culture questions passed")
 local rng={seed=17}
 function rng:NextInteger(a,b)
     self.seed=(self.seed*48271)%2147483647
@@ -239,7 +258,7 @@ local Comp=require("../src/shared/Competition")
 assert(Comp.day(0)==0 and Comp.day(86399)==0 and Comp.day(86400)==1)
 assert(Comp.week(3)==0 and Comp.week(4)==1 and Comp.week(10)==1 and Comp.week(11)==2)
 assert(Comp.season(24)==0 and Comp.season(25)==1)
-local sorted=table.clone(categories);table.sort(sorted,function(a,b) return a.name<b.name end)
+local sorted=table.clone(legacyDailyCatalog);table.sort(sorted,function(a,b) return a.name<b.name end)
 local d1=R.match(sorted,Comp.rng(20801));local d2=R.match(sorted,Comp.rng(20801))
 for i=1,10 do assert(d1[i].id==d2[i].id and d1[i].correct==d2[i].correct and table.concat(d1[i].answers,"|")==table.concat(d2[i].answers,"|")) end
 local dp=Comp.reserve(nil,20801,"first")

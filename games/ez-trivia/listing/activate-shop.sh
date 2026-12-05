@@ -76,3 +76,22 @@ while IFS= read -r row;do
   jq -e --arg id "$id" --arg n "$name" --argjson p "$price" '(.gamePassId|tostring)==$id and .name==$n and .isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and .isManagedPricingEnabled==false and .isTrialEnabled==false' "$out/$key-after.json" >/dev/null
   echo "EZ_SHOP_PASS_LIVE $key $id $price"
 done < <(jq -c '.passes[]' "$manifest")
+
+# Existing Confetti Celebration developer product only; exact build and engine checks above.
+if jq -e '.product!=null' "$manifest" >/dev/null;then
+  id=$(jq -er '.product.id|select(.=="3740193818")' "$manifest")
+  name=$(jq -er '.product.name|select(.=="Confetti Celebration")' "$manifest")
+  price=$(jq -er '.product.price|select(.==19)' "$manifest")
+  desc=$(jq -er '.product.description' games/ez-trivia/listing/launch-release-v3.json)
+  jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_CONFETTI_ENGINE_PASS"))' "$out/engine.json" >/dev/null
+  productEndpoint="$base/developer-products/v2/universes/$u/developer-products/$id"
+  code=$(api "$productEndpoint/creator" -o "$out/confetti-before.json" -w '%{http_code}');test "$code" = 200
+  jq -e --arg id "$id" --arg n "$name" --arg d "$desc" '(.productId|tostring)==$id and .name==$n and .description==$d and (.isForSale|type)=="boolean"' "$out/confetti-before.json" >/dev/null
+  if ! jq -e --argjson p "$price" '.isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and .storePageEnabled==false' "$out/confetti-before.json" >/dev/null;then
+    code=$(api -X PATCH "$productEndpoint" --form-string "price=$price" --form-string "isForSale=true" --form-string "storePageEnabled=false" -o "$out/confetti-update.json" -w '%{http_code}')
+    [[ "$code" == 2* ]] || { echo "EZ_CONFETTI_ACTIVATION_BLOCKED $code";exit 1; }
+  fi
+  code=$(api "$productEndpoint/creator" -o "$out/confetti-after.json" -w '%{http_code}');test "$code" = 200
+  jq -e --arg id "$id" --arg n "$name" --argjson p "$price" '(.productId|tostring)==$id and .name==$n and .isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and .storePageEnabled==false' "$out/confetti-after.json" >/dev/null
+  echo "EZ_CONFETTI_LIVE $id $price"
+fi

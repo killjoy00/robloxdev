@@ -105,6 +105,7 @@ local function kiosk(m,s)
 end
 function D.build(parent)
     local m=Instance.new("Model");m.Name="Showtime Studio Lobby";m.Parent=parent
+    local finish=Instance.new("Folder");finish.Name="Studio finish details";finish.Parent=m
     at(m,"Lobby foundation",Vector3.new(82,1.7,64),0,-1,118,ink,Enum.Material.SmoothPlastic,true)
     at(m,"Lobby terrazzo",Vector3.new(78,.4,60),0,-.15,118,navy,nil,true)
     -- Low solid perimeter guards: the front gate is theatrical, not a fall hazard.
@@ -123,6 +124,14 @@ function D.build(parent)
             local arrow=at(m,"Wayfinding inlay",Vector3.new(2.2,.035,1.2),x,.11,z,cream,Enum.Material.SmoothPlastic)
             local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Top;g.CanvasSize=Vector2.new(200,110);g.LightInfluence=0;g.Parent=arrow
             label(g,x<0 and "◀" or "▶",0,0,1,1,plum,Enum.Font.GothamBlack)
+        end
+    end
+    -- Decorative inset panels and illuminated trim outside the central circulation path.
+    for _,side in ipairs({-1,1}) do
+        for j=0,5 do
+            local z=93+j*10
+            at(finish,"Perimeter inset",Vector3.new(.13,1.4,6.8),side*38.52,1.28,z,C(60,70,118),Enum.Material.Metal,false)
+            neon(finish,"Perimeter inset ribbon",Vector3.new(.14,.08,6.35),CFrame.new(side*38.42,1.90,z),j%2==0 and mint or blue)
         end
     end
     -- Central open arch and countdown marquee, visible from spawn.
@@ -158,6 +167,12 @@ function D.build(parent)
     for _,x in ipairs({-12,12}) do
         at(m,"Photo wall column",Vector3.new(.55,8,.55),x,4.2,146.9,gold)
         neon(m,"Photo wall light",Vector3.new(.18,6.5,.18),CFrame.new(x,4.6,146.55),pink)
+    end
+    -- Photo wall has stepped metallic framing and a readable illuminated brand header.
+    at(finish,"Photo wall fascia",Vector3.new(29,.65,.34),0,8.15,146.62,plum,Enum.Material.Metal,false)
+    neon(finish,"Photo wall crown ribbon",Vector3.new(28,.15,.18),CFrame.new(0,8.51,146.35),gold)
+    for _,side in ipairs({-1,1}) do
+        for j=1,4 do neon(finish,"Photo wall light segment",Vector3.new(2.2,.17,.15),CFrame.new(side*(14+j*2.0),3.8+j*.44,146.44),j%2==0 and pink or mint) end
     end
     -- A sculptural mini Quizzy at the photo wall gives the lobby a recognizable mascot.
     local robotX,robotZ=-12,141.3

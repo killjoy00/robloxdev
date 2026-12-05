@@ -18,6 +18,9 @@ local groups={
     require("../src/server/Questions/VideoGames"),
     require("../src/server/Questions/WordplayLanguage"),
     require("../src/server/Questions/WorldFlags"),
+    require("../src/server/Questions/Roblox"),
+    require("../src/server/Questions/GamingCulture"),
+    require("../src/server/Questions/InternetCulture"),
 }
 for _,g in ipairs(require("../src/server/VisualPuzzles").groups) do table.insert(groups,g) end
 local topics={
@@ -42,6 +45,6 @@ for _,g in ipairs(groups) do
         if #found>0 then flagged+=1;table.sort(found);print("REVIEW",g.name,q[1],table.concat(found,","),q[3]) end
     end
 end
-assert(count==5121)
+assert(count==5193)
 for k,v in pairs(counts) do print("EZ_RATINGS_TOPIC",k,v) end
 print("EZ_RATINGS_INVENTORY",count,flagged,"lexical review leads only; human review required")

@@ -28,5 +28,12 @@
       "price": 149
     }
   ],
-  "activation_retry": 1
+  "activation_retry": 2,
+  "product": {
+    "id": "3740193818",
+    "name": "Confetti Celebration",
+    "price": 19,
+    "source_run": 47439201024,
+    "source_attempt": 2
+  }
 }

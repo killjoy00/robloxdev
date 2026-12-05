@@ -3,10 +3,11 @@ S.Events={
     {name="Classic Showdown",theme="studio"},
     {name="Movie & TV Night",theme="island",categories={"Movies","TV","Music","Books & Literature"}},
     {name="Sports Spotlight",theme="castle",categories={"Basketball","Football","Soccer"}},
-    {name="Gaming Night",theme="space",categories={"Video Games","Inventions & Technology"}},
+    {name="Gaming Night",theme="space",categories={"Video Games","Inventions & Technology","Roblox","Gaming Culture","Internet Culture"}},
     {name="Science Lab",theme="space",categories={"Science","Inventions & Technology","Animals"}},
     {name="Around the World",theme="island",categories={"World Flags","Geography","History","Food & Drink"}},
     {name="Legends & Lore",theme="castle",categories={"Mythology & Legends","History","Art & Architecture"}},
+    {name="Roblox & Internet",theme="space",categories={"Roblox","Internet Culture","Gaming Culture"}},
 }
 S.Bots={
     {id=-1,name="Bolt",personality="Fast & fearless",pace=.21,skill={easy=.85,medium=.58,hard=.29},color={85,166,255}},
