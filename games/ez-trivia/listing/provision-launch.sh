@@ -5,6 +5,12 @@ test "${GITHUB_REF:-}" = refs/heads/main
 test "${GITHUB_REPOSITORY:-}" = killjoy00/robloxdev
 if [[ "${1:-}" == listing || "${1:-}" == passes ]]; then test "${GITHUB_RUN_ATTEMPT:-}" = 1;fi
 mode=${1:?mode}
+# Restrict the remaining-launch workflow to the manifest-selected modes.
+if [[ "${GITHUB_WORKFLOW:-}" == "EZ Trivia remaining launch requirements" ]]; then
+  retry=games/ez-trivia/listing/launch-retry-v1.json
+  jq -e '(.scope|type)=="array" and .visibility_change==false and .zero_badge_cost==true' "$retry" >/dev/null
+  if ! jq -e --arg mode "$mode" '(.scope|index($mode))!=null' "$retry" >/dev/null;then echo "EZ_LAUNCH_SKIPPED $mode";exit 0;fi
+fi
 m=games/ez-trivia/listing/launch-release-v3.json
 u=$(jq -er '.universe_id|select(.=="10780773350")' "$m");p=$(jq -er '.place_id|select(.=="104059448588974")' "$m")
 jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="ez-trivia" and .universe_id==$u and .place_id==$p)' games.json >/dev/null
@@ -133,19 +139,24 @@ home)
   readapi "$out/home-active-before.json" "$endpoint/personalization?status=Active"
   cat "$out/home-before.json";cat "$out/home-active-before.json"
   # Fail closed on unrecognized response shapes; never reset existing personalization stats.
-  jq -e '(.personalizedConfigs // .configurations)|type=="array" and length<=1' "$out/home-active-before.json" >/dev/null
+  # Fail closed if any earlier upload or rotation is present; never duplicate it.
+  jq -e '(.homepageThumbnails|type)=="array" and (.homepageThumbnails|length)==0 and (.nextCursor // "")==""' "$out/home-before.json" >/dev/null
+  jq -e '(.personalizedConfigs|type)=="array" and (.personalizedConfigs|length)==0' "$out/home-active-before.json" >/dev/null
+  echo "EZ_HOME_EMPTY_INVENTORY_VERIFIED"
   echo '[]' > "$out/home-ids.json"
   for key in $(jq -r '.home[]' "$m");do
     readapi "$out/$key-upload.json" -X POST "$endpoint/thumbnails/uploads" --form "files=@launch-art/$key.png"
-    op=$(jq -er '.fileToOperationIdDict|to_entries|select(length==1)|.[0].value|tostring' "$out/$key-upload.json")
-    [[ "$op" =~ ^[A-Za-z0-9_-]+$ ]]
+    # Opaque provider tokens can contain dots; URL-encode them as in Deep Trouble.
+    op=$(jq -er --arg name "$key.png" '.fileToOperationIdDict[$name]|strings|select(length>0 and length<2048)' "$out/$key-upload.json")
+    [[ "$op" =~ ^[A-Za-z0-9_.-]+$ ]]
     for _ in $(seq 1 35);do
-      readapi "$out/$key-status.json" "$endpoint/thumbnails/uploads/status?operationIds=$op"
-      id=$(jq -r --arg op "$op" '.uploadThumbnailStatusDict[$op].homepageThumbnailId // empty' "$out/$key-status.json")
-      if [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished && -n "$id" ]];then break;fi
+      readapi "$out/$key-status.json" --get "$endpoint/thumbnails/uploads/status" --data-urlencode "operationIds=$op"
+      id=$(jq -r '.uploadThumbnailStatusDict // {}|to_entries|if length==1 then .[0].value.homepageThumbnailId // empty else empty end|tostring' "$out/$key-status.json")
+      if jq -e '.uploadStatus=="Finished" or .uploadStatus==2' "$out/$key-status.json" >/dev/null && [[ -n "$id" ]];then break;fi
       sleep 2
     done
-    [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
+    jq -e '(.uploadStatus=="Finished" or .uploadStatus==2) and ([.uploadThumbnailStatusDict[]|select(.homepageThumbnailId!=null and (.moderationStatus=="Approved" or .moderationStatus==null))]|length==1)' "$out/$key-status.json" >/dev/null
+    [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]]
     echo "EZ_HOME_UPLOADED $key $id"
     jq --arg id "$id" '.+[$id]' "$out/home-ids.json" > "$out/temp.json";mv "$out/temp.json" "$out/home-ids.json"
   done

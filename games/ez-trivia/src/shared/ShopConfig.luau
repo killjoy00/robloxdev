@@ -6,7 +6,7 @@ S.Passes={
     {key="pets",id=2107459479,name="Animated Pet Pack",price=79,description="Pixel Pup and Orbit Bot companions"},
     {key="vip",id=2107765444,name="VIP Contestant Pack",price=149,description="Two outfits, VIP title and golden entrance"},
 }
-S.Product={id=0,name="Confetti Celebration",price=19} -- install only from verified provisioning receipt
+S.Product={id=3740193818,name="Confetti Celebration",price=19} -- verified off-sale in run 47439201024 attempt 2
 S.Badges={first=0,perfect=0,team=0,stars=0,arcade=0} -- pending verified native badge IDs
 S.Keys={}
 for _,p in ipairs(S.Passes) do S.Keys[p.key]=p end

@@ -2,12 +2,11 @@
   "universe": "10780773350",
   "place": "104059448588974",
   "scope": [
-    "settings",
-    "home",
-    "badges",
-    "product"
+    "home"
   ],
   "zero_badge_cost": true,
   "visibility_change": false,
-  "source_run": 47432457710
+  "source_run": 47439201024,
+  "source_attempt": 2,
+  "reason": "Home inventory read succeeded; use explicit empty-inventory guard and tested opaque token/numeric completion handling. Other scopes remain blocked or provisioned."
 }
