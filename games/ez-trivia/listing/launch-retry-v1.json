@@ -6,7 +6,30 @@
   ],
   "zero_badge_cost": true,
   "visibility_change": false,
-  "source_run": 47439201024,
+  "source_run": 47539942751,
   "source_attempt": 2,
-  "reason": "Home inventory read succeeded; use explicit empty-inventory guard and tested opaque token/numeric completion handling. Other scopes remain blocked or provisioned."
+  "reason": "Previous run created four approved Home assets and posted personalization create, but response verifier assumed undocumented homepageThumbnailIds field. Read-only exact-ID/asset and active flags verification; no duplicate uploads or configuration writes.",
+  "home_readback_only": true,
+  "home_expected": [
+    {
+      "key": "arena",
+      "homepageThumbnailId": "021d4495-c7e3-43e7-95a1-a3ea3511f258",
+      "assetId": "102208610554413"
+    },
+    {
+      "key": "team",
+      "homepageThumbnailId": "8b072d72-a794-4cf7-8635-2b44274c58e4",
+      "assetId": "106183238297301"
+    },
+    {
+      "key": "survival",
+      "homepageThumbnailId": "4becdf5a-a5ef-4611-bea9-7952487d8e4b",
+      "assetId": "109509560844121"
+    },
+    {
+      "key": "studio",
+      "homepageThumbnailId": "3580b991-6566-470f-b440-6dfe7a0c5533",
+      "assetId": "139529154297356"
+    }
+  ]
 }
