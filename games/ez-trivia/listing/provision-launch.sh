@@ -47,6 +47,25 @@ settings)
   readapi "$out/place-description-after.json" "$asset?readMask=icon,previews,description"
   jq -e --arg desc "$desc" --slurpfile old "$out/place-description-before.json" '.description==$desc and .icon==$old[0].icon and .previews==$old[0].previews' "$out/place-description-after.json" >/dev/null
   echo "EZ_ROOT_DESCRIPTION_VERIFIED"
+  # The asset description and the experience's root Place metadata are distinct in practice.
+  # The documented Cloud Update Place operation is the supported route to universe description.
+  placeEndpoint="$endpoint/places/$p"
+  readapi "$out/cloud-place-before.json" "$placeEndpoint"
+  jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u+"/places/"+$p)' "$out/cloud-place-before.json" >/dev/null
+  if ! jq -e --arg desc "$desc" '.description==$desc' "$out/cloud-place-before.json" >/dev/null;then
+    jq -n --arg desc "$desc" '{description:$desc}' > "$out/cloud-place-request.json"
+    code=$(api -X PATCH "$placeEndpoint?updateMask=description" -H "Content-Type: application/json" --data-binary @"$out/cloud-place-request.json" -o "$out/cloud-place-update.json" -w '%{http_code}')
+    if [[ "$code" == 2* ]];then
+      readapi "$out/cloud-place-after.json" "$placeEndpoint"
+      jq -e --arg desc "$desc" '.description==$desc' "$out/cloud-place-after.json" >/dev/null
+      echo "EZ_CLOUD_PLACE_DESCRIPTION_VERIFIED"
+    else
+      echo "EZ_CLOUD_PLACE_DESCRIPTION_BLOCKED HTTP $code (requires universe.place:write)"
+      jq -c '{code,message,error,errors}' "$out/cloud-place-update.json" || true
+    fi
+  else
+    echo "EZ_CLOUD_PLACE_DESCRIPTION_ALREADY_VERIFIED"
+  fi
   readapi "$out/universe-after.json" "$endpoint"
   jq -e --slurpfile old "$out/universe-before.json" '.visibility==$old[0].visibility' "$out/universe-after.json" >/dev/null
   if jq -e --arg desc "$desc" '.description==$desc' "$out/universe-after.json" >/dev/null;then
