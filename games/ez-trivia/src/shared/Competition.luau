@@ -1,6 +1,9 @@
 -- UTC periods, fixed 28-day seasons made up of four Monday-start weeks.
 -- Daily question recipe is versioned: do not change selection mid-day.
 local P={Version=1,MaxScore=2350}
+-- Do not start a different official quiz during the UTC date of the owner-approved content cut.
+-- Prior recorded scores remain intact; the sanitized catalog resumes next UTC day.
+function P.catalogAvailable(day) return day~=20792 end
 function P.day(seconds) return math.floor(seconds/86400) end
 function P.week(day) return math.floor((day+3)/7) end
 function P.season(day) return math.floor(P.week(day)/4) end
