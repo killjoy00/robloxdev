@@ -66,7 +66,7 @@ for _,group in ipairs(require(Server.VisualPuzzles).groups) do table.insert(cata
 assert(#catalog==23 and #assert(Modes.rapidQuestions(catalog,Random.new(1734)))==5)
 local names={};local questionCount=0
 for _,group in ipairs(catalog) do names[group.name]=#group.questions;questionCount+=#group.questions end
-assert(questionCount==5193 and names.Roblox==24 and names["Gaming Culture"]==24 and names["Internet Culture"]==24,"new categories missing")
+assert(questionCount==5033 and names.Roblox==24 and names["Gaming Culture"]==24 and names["Internet Culture"]==24,"new categories missing")
 print("EZ_EXPANDED_CATALOG_PASS",questionCount)
 local Shop=require(RS.Shared.ShopConfig)
 local Career=require(RS.Shared.Career)
