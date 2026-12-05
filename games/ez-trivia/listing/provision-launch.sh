@@ -23,23 +23,51 @@ settings)
   endpoint="$base/cloud/v2/universes/$u"
   readapi "$out/universe-before.json" "$endpoint"
   jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$out/universe-before.json" >/dev/null
-  echo "EZ_UNIVERSE_BEFORE $(jq -c '{displayName,description,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux,desktopEnabled,mobileEnabled,tabletEnabled,consoleEnabled,vrEnabled}' "$out/universe-before.json")"
-  desc=$(jq -r .description "$m")
-  # This updates description and disables optional voice; deliberately preserve visibility and device eligibility.
-  jq -n --arg desc "$desc" '{description:$desc,voiceChatEnabled:false}' > "$out/universe-request.json"
-  readapi "$out/universe-update.json" -X PATCH "$endpoint?updateMask=description,voiceChatEnabled" -H "Content-Type: application/json" --data-binary @"$out/universe-request.json"
+  echo "EZ_UNIVERSE_BEFORE $(jq -c '{displayName,description,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux}' "$out/universe-before.json")"
+  # Universe.description is read-only according to Roblox's Universe schema.
+  # Update the root-place description, without reuploading any approved artwork.
+  desc=$(jq -er .description "$m")
+  asset="$base/assets/v1/assets/$p"
+  readapi "$out/place-description-before.json" "$asset?readMask=icon,previews,description"
+  jq -n --arg id "$p" --arg desc "$desc" '{assetId:$id,description:$desc}' > "$out/place-description-request.json"
+  if ! jq -e --arg desc "$desc" '.description==$desc' "$out/place-description-before.json" >/dev/null;then
+    readapi "$out/place-description-update.json" -X PATCH "$asset?updateMask=description" --form "request=$(cat "$out/place-description-request.json");type=application/json"
+    if jq -e '.path|strings|test("^operations/[A-Za-z0-9_-]+$")' "$out/place-description-update.json" >/dev/null 2>&1;then
+      op=$(jq -r .path "$out/place-description-update.json")
+      for _ in $(seq 1 30);do
+        readapi "$out/place-description-operation.json" "$base/assets/v1/$op"
+        if jq -e '.done==true' "$out/place-description-operation.json" >/dev/null;then
+          jq -e '.error==null' "$out/place-description-operation.json" >/dev/null;break
+        fi
+        sleep 2
+      done
+      jq -e '.done==true and .error==null' "$out/place-description-operation.json" >/dev/null
+    fi
+  fi
+  readapi "$out/place-description-after.json" "$asset?readMask=icon,previews,description"
+  jq -e --arg desc "$desc" --slurpfile old "$out/place-description-before.json" '.description==$desc and .icon==$old[0].icon and .previews==$old[0].previews' "$out/place-description-after.json" >/dev/null
+  echo "EZ_ROOT_DESCRIPTION_VERIFIED"
   readapi "$out/universe-after.json" "$endpoint"
-  jq -e --arg desc "$desc" --slurpfile old "$out/universe-before.json" '.description==$desc and .voiceChatEnabled==false and .visibility==$old[0].visibility' "$out/universe-after.json" >/dev/null
-  echo "EZ_UNIVERSE_DESCRIPTION_AND_VOICE_VERIFIED $(jq -c '{visibility,ageRating,voiceChatEnabled}' "$out/universe-after.json")"
-  # Never change a different existing price: Roblox would cancel existing subscribers.
-  price=$(jq -r '.private_server_price' "$m")
+  jq -e --slurpfile old "$out/universe-before.json" '.visibility==$old[0].visibility' "$out/universe-after.json" >/dev/null
+  if jq -e --arg desc "$desc" '.description==$desc' "$out/universe-after.json" >/dev/null;then
+    echo "EZ_UNIVERSE_DESCRIPTION_VERIFIED"
+  else
+    echo "EZ_UNIVERSE_DESCRIPTION_NOT_YET_REFLECTED $(jq -c '{description,visibility}' "$out/universe-after.json")"
+  fi
+  # Roblox requires an already-public experience to enable native private servers.
+  # Never make an experience public, change a pre-existing different price, or spend Robux.
+  if ! jq -e '.visibility=="PUBLIC"' "$out/universe-after.json" >/dev/null;then
+    echo "EZ_PRIVATE_SERVER_BLOCKED experience not public"
+    exit 0
+  fi
+  price=$(jq -er '.private_server_price|select(.==49)' "$m")
   current=$(jq -r '.privateServerPriceRobux // "unset"' "$out/universe-after.json")
   if [[ "$current" == unset ]];then
     jq -n --argjson price "$price" '{privateServerPriceRobux:$price}' > "$out/private-server-request.json"
     readapi "$out/private-server-update.json" -X PATCH "$endpoint?updateMask=privateServerPriceRobux" -H "Content-Type: application/json" --data-binary @"$out/private-server-request.json"
   elif [[ "$current" != "$price" ]];then echo "EZ_PRIVATE_SERVER_BLOCKED existing subscription price $current differs; not changing";exit 1;fi
   readapi "$out/private-server-after.json" "$endpoint"
-  jq -e --argjson price "$price" --slurpfile old "$out/universe-before.json" '.privateServerPriceRobux==$price and .visibility==$old[0].visibility' "$out/private-server-after.json" >/dev/null
+  jq -e --argjson price "$price" '.privateServerPriceRobux==$price and .visibility=="PUBLIC"' "$out/private-server-after.json" >/dev/null
   echo "EZ_NATIVE_PRIVATE_SERVER_PRICE_VERIFIED $price"
   ;;
 audit)
