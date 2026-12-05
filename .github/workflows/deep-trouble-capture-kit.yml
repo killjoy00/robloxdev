@@ -1,0 +1,39 @@
+name: Deep Trouble isolated Studio recording kit
+on:
+  push:
+    branches: [main]
+    paths: ["games/under-pressure/listing/capture/**"]
+  pull_request:
+    paths:
+      - "games/under-pressure/listing/capture/**"
+      - ".github/workflows/deep-trouble-capture-kit.yml"
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 45d1c603ebfaaba770b3d021120df49f5374e985
+          path: published-source
+      - name: Install pinned Luau compiler
+        run: |
+          curl -fsSL --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo /tmp/luau >> "$GITHUB_PATH"
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Compile exact-revision local-only places
+        run: |
+          python3 -m py_compile games/under-pressure/listing/capture/prepare.py games/under-pressure/listing/capture/assemble.py
+          python3 games/under-pressure/listing/capture/prepare.py published-source capture-kit
+          cp games/under-pressure/listing/capture/RECORD.md games/under-pressure/listing/capture/assemble.py capture-kit/
+          test "$(jq -r .capture_status capture-kit/capture-provenance.json)" = NOT_RECORDED
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deep-trouble-real-studio-capture-kit
+          path: capture-kit/
+          retention-days: 30
+          if-no-files-found: error
