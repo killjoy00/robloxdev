@@ -10,6 +10,7 @@ on:
       - ".github/workflows/deep-trouble-home-retry.yml"
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: deep-trouble-home-only
   cancel-in-progress: false
@@ -41,6 +42,12 @@ jobs:
         with:
           name: deep-trouble-home-art
           path: launch-art
+      - uses: actions/download-artifact@v4
+        with:
+          name: deep-trouble-home-verified-receipts
+          path: prior-home
+          run-id: 47488435189
+          github-token: ${{ github.token }}
       - name: Verify existing approved art and activate exact Home rotation
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}

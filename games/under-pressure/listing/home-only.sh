@@ -26,26 +26,33 @@ readapi "$out/active-before.json" "$endpoint/personalization?status=Active"
 echo "DT_HOME_READBACK_BEFORE";jq -c . "$out/home-before.json";jq -c . "$out/active-before.json"
 # Preserve the existing configuration identifier and statistics.
 jq -e '(.personalizedConfigs // .configurations)|type=="array" and length<=1' "$out/active-before.json" >/dev/null
-jq -e '(.nextPageToken // .nextPageCursor // "")==""' "$out/home-before.json" >/dev/null
+jq -e '(.nextCursor // .nextPageToken // .nextPageCursor // "")==""' "$out/home-before.json" >/dev/null
 echo '[]' > "$out/home-ids.json"
 for key in choice harbor rescue;do
   asset=$(jq -er --arg k "$key" '.approved_source_assets[$k]' "$m")
   # Roblox may already have an entry for a previously uploaded approved detail asset.
   id=$(jq -r --arg a "$asset" '[..|objects|select((.assetId? // ""|tostring)==$a)|.homepageThumbnailId? // empty|tostring]|unique|if length==1 then .[0] elif length==0 then "" else error("ambiguous existing thumbnail") end' "$out/home-before.json")
   if [[ -z "$id" ]];then
-    readapi "$out/$key-upload.json" -X POST "$endpoint/thumbnails/uploads" --form "files=@launch-art/$key.png"
-    op=$(jq -er '.fileToOperationIdDict|to_entries|select(length==1)|.[0].value|tostring' "$out/$key-upload.json")
-    [[ "$op" =~ ^[A-Za-z0-9_-]+$ ]]
+    # Recover the already-started choice upload from the previous immutable CI receipt.
+    # The API now returns a signed opaque token containing dots, not a raw GUID.
+    if [[ -f "prior-home/$key-upload.json" ]]; then
+      cp "prior-home/$key-upload.json" "$out/$key-upload.json"
+      echo "DT_HOME_RESUME $key"
+    else
+      readapi "$out/$key-upload.json" -X POST "$endpoint/thumbnails/uploads" --form "files=@launch-art/$key.png"
+    fi
+    op=$(jq -er --arg name "$key.png" '.fileToOperationIdDict[$name]|strings|select(length>0 and length<2048)' "$out/$key-upload.json")
+    [[ "$op" =~ ^[A-Za-z0-9_.-]+$ ]]
     for _ in $(seq 1 35);do
-      readapi "$out/$key-status.json" "$endpoint/thumbnails/uploads/status?operationIds=$op"
-      id=$(jq -r --arg op "$op" '.uploadThumbnailStatusDict[$op].homepageThumbnailId // empty' "$out/$key-status.json")
+      readapi "$out/$key-status.json" --get "$endpoint/thumbnails/uploads/status" --data-urlencode "operationIds=$op"
+      id=$(jq -r '.uploadThumbnailStatusDict // {}|to_entries|if length==1 then .[0].value.homepageThumbnailId // empty else empty end|tostring' "$out/$key-status.json")
       if [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished && -n "$id" ]];then break;fi
       sleep 2
     done
     [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished ]]
     echo "DT_HOME_UPLOADED $key $id"
   else echo "DT_HOME_REUSED $key $id";fi
-  [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
+  [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]]
   jq --arg id "$id" '.+[$id]' "$out/home-ids.json" > "$out/temp.json";mv "$out/temp.json" "$out/home-ids.json"
 done
 jq -e 'length==3 and (unique|length)==3' "$out/home-ids.json" >/dev/null
