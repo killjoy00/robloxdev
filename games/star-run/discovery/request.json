@@ -1,5 +1,5 @@
 {
-  "mode": "activate",
+  "mode": "verify",
   "universe_id": "10780526228",
   "place_id": "94083437446941",
   "description": "STAR / RUN — build your ship, survive the fleet, conquer four sectors. Choose from seven distinct ships, draft weapons and active abilities, discover fusions, take on rival captains and survive massive bosses. Explore Starport One, personalize your pilot and ship, climb global leaderboards and take on a shared Daily Challenge. Fly solo or launch a 2–4 pilot cooperative expedition with independent hulls, wing training and teammate rescue. Free to play. Optional cosmetics only; no purchased combat power.",
@@ -66,5 +66,6 @@
       "state": "Reviewing"
     }
   },
-  "activation_attempt": 2
+  "activation_attempt": 2,
+  "verification_attempt": 1
 }
