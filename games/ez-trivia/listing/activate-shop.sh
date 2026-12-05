@@ -87,11 +87,12 @@ if jq -e '.product!=null' "$manifest" >/dev/null;then
   productEndpoint="$base/developer-products/v2/universes/$u/developer-products/$id"
   code=$(api "$productEndpoint/creator" -o "$out/confetti-before.json" -w '%{http_code}');test "$code" = 200
   jq -e --arg id "$id" --arg n "$name" --arg d "$desc" '(.productId|tostring)==$id and .name==$n and .description==$d and (.isForSale|type)=="boolean"' "$out/confetti-before.json" >/dev/null
-  if ! jq -e --argjson p "$price" '.isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and .storePageEnabled==false' "$out/confetti-before.json" >/dev/null;then
+  if ! jq -e --argjson p "$price" '.isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and ((has("storePageEnabled")|not) or .storePageEnabled==false)' "$out/confetti-before.json" >/dev/null;then
     code=$(api -X PATCH "$productEndpoint" --form-string "price=$price" --form-string "isForSale=true" --form-string "storePageEnabled=false" -o "$out/confetti-update.json" -w '%{http_code}')
     [[ "$code" == 2* ]] || { echo "EZ_CONFETTI_ACTIVATION_BLOCKED $code";exit 1; }
   fi
   code=$(api "$productEndpoint/creator" -o "$out/confetti-after.json" -w '%{http_code}');test "$code" = 200
-  jq -e --arg id "$id" --arg n "$name" --argjson p "$price" '(.productId|tostring)==$id and .name==$n and .isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and .storePageEnabled==false' "$out/confetti-after.json" >/dev/null
+  jq -e --arg id "$id" --arg n "$name" --argjson p "$price" '(.productId|tostring)==$id and .name==$n and .isForSale==true and (.priceInformation.defaultPriceInRobux // .price)==$p and ((has("storePageEnabled")|not) or .storePageEnabled==false)' "$out/confetti-after.json" >/dev/null
+  if ! jq -e 'has("storePageEnabled")' "$out/confetti-after.json" >/dev/null;then echo "EZ_CONFETTI_EXTERNAL_STORE_FIELD_NOT_RETURNED";fi
   echo "EZ_CONFETTI_LIVE $id $price"
 fi
