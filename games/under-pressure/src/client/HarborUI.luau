@@ -29,7 +29,7 @@ function H.new(gui,leave,settings,help,board,crew)
  end)
  -- One client-only wayfinding beacon. It is never a new world collision or server marker.
  local beacon=Instance.new("Part");beacon.Name="LocalBerthGuide";beacon.Size=Vector3.one*.2;beacon.Transparency=1;beacon.Anchored=true;beacon.CanCollide=false;beacon.CanTouch=false;beacon.CanQuery=false;beacon.Parent=Workspace
- local pin=Instance.new("BillboardGui");pin.Name="BerthWaypoint";pin.Size=UDim2.fromOffset(170,64);pin.AlwaysOnTop=true;pin.MaxDistance=240;pin.Adornee=beacon;pin.Enabled=false;pin.Parent=gui
+ local pin=Instance.new("BillboardGui");pin.Name="BerthWaypoint";pin.Size=UDim2.fromOffset(170,64);pin.AlwaysOnTop=true;pin.MaxDistance=240;pin.Adornee=beacon;pin.Enabled=false;pin.Parent=beacon
  local badge=label(pin,"",UDim2.fromScale(0,0),UDim2.fromScale(1,.72),14);badge.BackgroundTransparency=.06;badge.BackgroundColor3=C(25,85,105);rounded(badge,10)
  local pointer=label(pin,"▼",UDim2.fromScale(.3,.70),UDim2.fromScale(.4,.30),18);pointer.TextColor3=C(255,209,109)
  local options=Instance.new("Frame");options.Name="HarborWorkshop";options.AnchorPoint=Vector2.new(.5,0);options.Position=UDim2.new(.5,0,0,158);options.Size=UDim2.new(.9,0,0,202);options.BackgroundColor3=C(24,75,95);options.Parent=gui;options.Visible=false;rounded(options,12);local l=Instance.new("UISizeConstraint");l.MaxSize=Vector2.new(380,202);l.Parent=options
@@ -75,7 +75,8 @@ function H.frame(self,s,id,now,blocked)
   local atBay=pos and pos.Position.Y>=-.7 and pos.Position.Y<=14 and Layout.inBay(selected.id,pos.Position.X,pos.Position.Z-Layout.originZ)
   self.canBoard=not blocked and atBay and selected.open~=false and not selected.launching and selected.count<selected.capacity and s.logbook~=nil
   local unavailable=selected.open==false and "Event closed" or selected.launching and "Departing" or selected.count>=selected.capacity and "Full" or nil
-  self.routeText.Text=selected.name.." • "..(unavailable or (atBay and (self.canBoard and "Ready to board" or "Loading profile") or (distance and (distance.." studs • follow marker") or "Follow marker")))
+  local direction="follow marker";local cam=Workspace.CurrentCamera;if cam and distance and not atBay then local _,visible=cam:WorldToViewportPoint(target);if not visible then local rel=cam.CFrame:PointToObjectSpace(target);direction=rel.X<0 and "turn left" or "turn right" end end
+  self.routeText.Text=selected.name.." • "..(unavailable or (atBay and (self.canBoard and "Ready to board" or "Loading profile") or (distance and (distance.." studs • "..direction) or "Follow marker")))
   self.badge.Text=selected.name.."\n"..(distance and distance.." studs" or "Board here");self.pin.Enabled=not blocked and not unavailable and not atBay
   self.routeButton.Text=self.canBoard and (self.boardBusy and "Boarding…" or "Board") or "Clear"
  else self.routeText.Text="Tap a berth above to find your submarine.";self.routeButton.Text="Crews" end
