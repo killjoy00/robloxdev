@@ -6,11 +6,12 @@ local C=Color3.fromRGB
 local function rounded(v,r)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r);c.Parent=v end
 local function label(root,text,pos,size,px)local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Text=text;l.Position=pos;l.Size=size;l.TextColor3=C(255,239,199);l.Font=Enum.Font.GothamBold;l.TextSize=px;l.TextWrapped=true;l.Parent=root;return l end
 local function button(root,text,pos,size,cb)local b=Instance.new("TextButton");b.Text=text;b.Font=Enum.Font.GothamBold;b.TextSize=13;b.TextColor3=C(255,239,199);b.BackgroundColor3=C(51,126,141);b.Position=pos;b.Size=size;b.Parent=root;rounded(b,8);b.Activated:Connect(cb);return b end
-function H.new(gui,leave,settings,help,board,crew)
+function H.new(gui,leave,settings,help,board,crew,capture)
  local root=Instance.new("Frame");root.Name="HarborHUD";root.AnchorPoint=Vector2.new(.5,0);root.Position=UDim2.new(.5,0,0,7);root.Size=UDim2.new(.93,0,0,146);root.BackgroundColor3=C(24,75,95);root.Parent=gui;root.Visible=false;rounded(root,13)
  local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(620,146);limit.Parent=root
  local stroke=Instance.new("UIStroke");stroke.Color=C(128,194,182);stroke.Thickness=1.25;stroke.Parent=root
- label(root,"DIVE CLUB HARBOR",UDim2.new(.025,0,0,2),UDim2.new(.95,0,0,22),16)
+ label(root,"DIVE CLUB HARBOR",UDim2.new(.025,0,0,2),UDim2.new(.61,0,0,22),14)
+ local record=button(root,"Record clip",UDim2.new(.66,0,0,3),UDim2.new(.31,0,0,22),capture);record.TextSize=11
  local status=label(root,"Visit the shops or board a submarine.",UDim2.new(.035,0,0,26),UDim2.new(.93,0,0,32),12)
  local leaveButton=button(root,"Leave sub",UDim2.new(.74,0,0,26),UDim2.new(.24,-4,0,30),leave);leaveButton.Visible=false
  local chips={};local self

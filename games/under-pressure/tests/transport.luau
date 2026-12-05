@@ -68,3 +68,20 @@ HQ.board(q,"pilot","kelp",4,true);assert(Routing.localCrew(HQ.snapshot(q),"pilot
 assert(Routing.bestCrew(rows,"own",place,now,"regular").job=="a")
 assert(not Routing.localCrew(HQ.snapshot(q),"stranger",4,"mega"))
 print("Idempotent boarding, local queue preference and regular/Mega discovery separation passed")
+
+-- Capture is a replay of the existing publicly accessible guided lesson.
+local CapturePlan=require("../src/shared/CapturePlan");local TR=require("../src/shared/Tutorial");local RR=require("../src/shared/Rules")
+assert(CapturePlan.safeHarbor({harbor=true,phase="lobby",bays={}},"u"))
+assert(not CapturePlan.safeHarbor({harbor=true,phase="lobby",bays={{members={"u"}}}},"u"))
+assert(not CapturePlan.safeHarbor({harbor=false,phase="lobby"},"u"))
+assert(not CapturePlan.choice(1,.5) and CapturePlan.choice(1,.65)=="stay" and CapturePlan.choice(2,.7)=="stay" and CapturePlan.choice(3,.7)=="escape")
+local demo=TR.new(RR,"u","Practice",nil,-100);assert(TR.start(demo,100))
+for turn=1,3 do
+ local state=demo.state;assert(state.turn==turn and state.phase=="dive")
+ local action=CapturePlan.choice(turn,.8);assert(TR.choose(demo,state.match,state.round,state.turn,action,1,state.started+.8))
+ assert(TR.advance(demo,state.deadline))
+end
+local shot=TR.snapshot(demo);assert(shot.tutorial and shot.phase=="finished" and shot.rounds==1)
+assert(demo.state.players.u.status=="escaped" and demo.state.players.u.total>0 and demo.state.last.imploded)
+assert(CapturePlan.intro+3*6.5+CapturePlan.hold<CapturePlan.limit and CapturePlan.limit<30)
+print("Capture replay uses the actual guided lesson, preserves normal timing, and fits the native capture limit")
