@@ -138,6 +138,30 @@ home)
   readapi "$out/home-before.json" "$endpoint/thumbnails"
   readapi "$out/home-active-before.json" "$endpoint/personalization?status=Active"
   cat "$out/home-before.json";cat "$out/home-active-before.json"
+  # Resume verification of the four exact approved IDs from the previous write.
+  # No further uploads, creates, updates, or stat resets in this mode.
+  retry=games/ez-trivia/listing/launch-retry-v1.json
+  if jq -e '.home_readback_only==true' "$retry" >/dev/null;then
+    jq -e --arg u "$u" --arg p "$p" '.universe==$u and .place==$p and (.home_expected|length)==4 and ([.home_expected[].homepageThumbnailId]|unique|length)==4' "$retry" >/dev/null
+    jq -e --slurpfile expected "$retry" '
+      (.homepageThumbnails|type)=="array" and (.nextCursor // "")=="" 
+    ' "$out/home-before.json" >/dev/null
+    jq -e --slurpfile expected "$retry" '
+      .homepageThumbnails as $actual |
+      all($expected[0].home_expected[]; . as $item |
+        ([$actual[]|select(.homepageThumbnailId==$item.homepageThumbnailId and (.assetId|tostring)==$item.assetId and .moderationStatus=="Approved" and .homepageThumbnailStatus=="Active")]|length)==1)
+    ' "$out/home-before.json" >/dev/null
+    echo "EZ_HOME_ALL_FOUR_APPROVED_READBACK"
+    # The configuration response is experimental; log it verbatim and verify the
+    # provider's thumbnail-level personalization flags independently.
+    jq -e --slurpfile expected "$retry" '
+      .homepageThumbnails as $actual |
+      ([$actual[]|select(.personalizedConfigStatus=="Active")|.homepageThumbnailId]|sort)==([$expected[0].home_expected[].homepageThumbnailId]|sort)
+    ' "$out/home-before.json" >/dev/null
+    jq -e '(.personalizedConfigs|type)=="array" and (.personalizedConfigs|length)==1 and (.nextCursor // "")==""' "$out/home-active-before.json" >/dev/null
+    echo "EZ_HOME_ACTIVE_VERIFIED $(jq -c '[.home_expected[].homepageThumbnailId]' "$retry")"
+    exit 0
+  fi
   # Fail closed on unrecognized response shapes; never reset existing personalization stats.
   # Fail closed if any earlier upload or rotation is present; never duplicate it.
   jq -e '(.homepageThumbnails|type)=="array" and (.homepageThumbnails|length)==0 and (.nextCursor // "")==""' "$out/home-before.json" >/dev/null
