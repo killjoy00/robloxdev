@@ -1,0 +1,11 @@
+{
+  "universe_id": "10780662763",
+  "place_id": "111700655370661",
+  "source_run": 47485216911,
+  "approved_source_assets": {
+    "choice": "135678066817737",
+    "harbor": "78428382314611",
+    "rescue": "94784931615740"
+  },
+  "reason": "Owner granted universe.thumbnail:read/write. Retry Home personalization only; preserve existing detail artwork and live Patron pass."
+}
