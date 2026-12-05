@@ -26,7 +26,7 @@ settings)
   echo "EZ_UNIVERSE_BEFORE $(jq -c '{displayName,description,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux}' "$out/universe-before.json")"
   # Universe.description is read-only according to Roblox's Universe schema.
   # Update the root-place description, without reuploading any approved artwork.
-  desc=$(jq -er .description "$m")
+  desc=$(jq -er .listing_description games/ez-trivia/listing/launch-retry-v1.json)
   asset="$base/assets/v1/assets/$p"
   readapi "$out/place-description-before.json" "$asset?readMask=icon,previews,description"
   jq -n --arg id "$p" --arg desc "$desc" '{assetId:$id,description:$desc}' > "$out/place-description-request.json"
