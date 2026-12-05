@@ -45,3 +45,6 @@ The expanded studio features an animated Quizzy welcome, live cinema showing pub
 See [live acceptance checklist](tests/LIVE-ACCEPTANCE.md). Automated rules, compile/build, publication and any headless cloud smoke are not substitutes for actual multi-client, mobile/controller or purchase tests.
 
 Lobby lounge audio: asset 108850333107201, uploaded and granted to the exact universe by run 47382627347. Initial moderation: Reviewing. The client preloads it asynchronously and switches only when Roblox reports the sound loaded; the approved theme remains audible at reduced speed in the meantime.
+
+## December launch expansion
+Three additive 24-question categories (Roblox, Gaming Culture and Internet Culture) bring the catalog to 5,193 questions in 23 categories. Eight questions per difficulty in each new category. All 5,121 existing questions remain unchanged. Public shows, themed votes, rapid rounds and practice use the expanded catalog; Daily Showdown v1 retains its prior sorted 20-category recipe so a deploy cannot change the official quiz in mid-day. The review-only [question bank report](tests/QUESTION-BANK-REVIEW-2026-12-05.md) lists existing candidates for owner approval. The preferred listing genre is Party & casual / Quiz.
