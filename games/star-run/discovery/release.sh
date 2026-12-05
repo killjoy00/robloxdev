@@ -27,26 +27,30 @@ if [[ "$(jq -er .mode "$m")" == launch ]]; then
   [[ "$code" == 200 ]] || exit 1
   jq -c '{icon,previews,description}' "$o/listing.json"
   jq -e --slurpfile m "$m" '.icon==("assets/"+$m[0].assets.Image_icon.id) and ([.previews[].asset] | index("assets/"+$m[0].assets.Image_convoy.id)!=null and index("assets/"+$m[0].assets.Image_boss.id)!=null and index("assets/"+$m[0].assets.Image_starport.id)!=null) and (.description|length>0)' "$o/listing.json" >/dev/null
-  # Correct the known development placeholder; root-place name controls universe display name.
+  # Use canonical Place API to read and repair the root name. Asset update
+  # succeeded previously but did not establish canonical universe name.
   if jq -e '.displayName=="Roblox Development Test"' "$o/universe-before.json" >/dev/null;then
-    request=$(jq -cn --arg p "$p" '{assetId:$p,displayName:"Star/Run"}')
-    code=$(curl -sS --max-time 45 -X PATCH -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p?updateMask=displayName" --form "request=$request;type=application/json" -o "$o/name-update.json" -w '%{http_code}')
-    echo "STAR_RUN_TITLE_UPDATE_HTTP $code"
-    jq -c '{displayName,path,done,error,errors,message}' "$o/name-update.json"
-    [[ "$code" == 2* ]] || exit 1
-    if jq -e '.path|strings|test("^operations/[A-Za-z0-9_-]+$")' "$o/name-update.json" >/dev/null 2>&1;then
-      op=$(jq -er .path "$o/name-update.json")
-      for j in $(seq 1 15);do
-        curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/$op" -o "$o/name-operation.json"
-        if jq -e '.done==true' "$o/name-operation.json" >/dev/null;then break;fi
-        sleep 2
-      done
-      jq -e '.done==true and .error==null' "$o/name-operation.json" >/dev/null
+    place_endpoint="$base/cloud/v2/universes/$u/places/$p"
+    curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$place_endpoint" -o "$o/place-before.json"
+    echo "STAR_RUN_CANONICAL_PLACE_BEFORE $(jq -c '{path,displayName,root}' "$o/place-before.json")"
+    jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u+"/places/"+$p) and .root==true' "$o/place-before.json" >/dev/null
+    if jq -e '.displayName=="Roblox Development Test"' "$o/place-before.json" >/dev/null;then
+      code=$(curl -sS --max-time 45 -X PATCH -H "x-api-key: $ROBLOX_API_KEY" -H 'Content-Type: application/json' "$place_endpoint?updateMask=displayName" -d '{"displayName":"Star/Run"}' -o "$o/place-name-update.json" -w '%{http_code}')
+      echo "STAR_RUN_CANONICAL_NAME_UPDATE_HTTP $code"
+      jq -c '{path,displayName,code,message,error,errors}' "$o/place-name-update.json"
+      [[ "$code" == 200 ]] || exit 1
+      jq -e '.displayName=="Star/Run"' "$o/place-name-update.json" >/dev/null
+    else
+      jq -e '.displayName=="Star/Run"' "$o/place-before.json" >/dev/null
     fi
-    read_universe "$o/universe-renamed.json"
+    for j in $(seq 1 6);do
+      read_universe "$o/universe-renamed.json"
+      if jq -e --slurpfile before "$o/universe-before.json" '.displayName=="Star/Run" and .visibility==$before[0].visibility' "$o/universe-renamed.json" >/dev/null;then break;fi
+      sleep 2
+    done
     jq -e --slurpfile before "$o/universe-before.json" '.displayName=="Star/Run" and .visibility==$before[0].visibility' "$o/universe-renamed.json" >/dev/null
-    curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p?readMask=displayName,icon,previews,description" -o "$o/listing-renamed.json"
-    jq -e --slurpfile old "$o/listing.json" '.displayName=="Star/Run" and .icon==$old[0].icon and .previews==$old[0].previews and .description==$old[0].description' "$o/listing-renamed.json" >/dev/null
+    curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p?readMask=icon,previews,description" -o "$o/listing-renamed.json"
+    jq -e --slurpfile old "$o/listing.json" '.icon==$old[0].icon and .previews==$old[0].previews and .description==$old[0].description' "$o/listing-renamed.json" >/dev/null
     echo "STAR_RUN_TITLE_VERIFIED"
   else
     jq -e '.displayName=="Star/Run"' "$o/universe-before.json" >/dev/null
