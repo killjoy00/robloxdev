@@ -45,12 +45,19 @@ end
 function Stage.new()
     local self={pads={},rails={},letters={},captions={},lights={},tweens={}}
     local a=Instance.new("Model");a.Name="TriviaShowdown";a.Parent=workspace;self.model=a
+    local polish=Instance.new("Folder");polish.Name="Broadcast set dressing";polish.Parent=a
     Lighting.ClockTime=19;Lighting.Brightness=2.7;Lighting.ShadowSoftness=.35;Lighting.Ambient=C(105,123,158)
     Lighting.OutdoorAmbient=C(105,123,158);Lighting.EnvironmentDiffuseScale=.4
     local bloom=Instance.new("BloomEffect");bloom.Intensity=.22;bloom.Size=28;bloom.Threshold=1.35;bloom.Parent=Lighting
     local grade=Instance.new("ColorCorrectionEffect");grade.Contrast=.08;grade.Saturation=.08;grade.Parent=Lighting
     part(a,"Foundation",Vector3.new(88,2,88),Vector3.new(0,-1.15,0),dark)
-    part(a,"Studio floor",Vector3.new(80,0.4,80),Vector3.new(0,-.15,0),navy)
+    part(a,"Studio floor",Vector3.new(80,0.4,80),Vector3.new(0,-.15,0),navy,Enum.Material.SmoothPlastic)
+    -- Flush decorative runway segments, not new collision surfaces.
+    for i=-4,4 do
+        local v=i*7.5
+        strip(polish,"Runway inlay",Vector3.new(.26,.025,2.25),Vector3.new(0,.20,v),C(111,159,218)).CastShadow=false
+        strip(polish,"Runway inlay",Vector3.new(2.25,.025,.26),Vector3.new(v,.20,0),C(111,159,218)).CastShadow=false
+    end
     -- Central cross remains unobstructed; the raised decks are one short step up.
     part(a,"North runway",Vector3.new(8,.12,78),Vector3.new(0,.12,0),steel)
     part(a,"East runway",Vector3.new(78,.12,8),Vector3.new(0,.12,0),steel)
@@ -76,8 +83,12 @@ function Stage.new()
         local g=face(pad,Enum.NormalId.Top,600,600)
         self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.035),UDim2.fromScale(.9,.54),R.Letters[i],hue,Enum.Font.GothamBlack)
         self.letters[i].TextTransparency=.06
+        local letterStroke=Instance.new("UIStroke");letterStroke.Color=dark;letterStroke.Thickness=4;letterStroke.Transparency=.15;letterStroke.Parent=self.letters[i]
+        local accent=panel(g,"Deck accent",UDim2.fromScale(.10,.575),UDim2.fromScale(.80,.018),hue)
+        accent.BackgroundTransparency=.14
         local bg=panel(g,"Answer inlay",UDim2.fromScale(.045,.61),UDim2.fromScale(.91,.34),dark)
-        bg.BackgroundTransparency=.14
+        bg.BackgroundTransparency=.06
+        local gloss=Instance.new("UIGradient");gloss.Color=ColorSequence.new(C(46,59,90),dark);gloss.Rotation=90;gloss.Parent=bg
         local edge=Instance.new("UIStroke");edge.Color=hue;edge.Thickness=2;edge.Parent=bg
         self.captions[i]=text(bg,"Answer",UDim2.fromScale(.04,.05),UDim2.fromScale(.92,.9),R.Letters[i],ice,Enum.Font.GothamBold)
         -- A low sign at the outside edge faces the runway, never floating over
@@ -131,12 +142,32 @@ function Stage.new()
         base.CastShadow=false
         strip(a,"Screen frame neon",Vector3.new(.22,8,.22),Vector3.new(x,7.6,-40.14),gold)
     end
+    -- Layered broadcast fascia and marquees stay behind the perimeter, away from running lanes.
+    for _,side in ipairs({-1,1}) do
+        for i=-4,4 do
+            local z=i*8.4
+            local rib=part(polish,"Audience fascia",Vector3.new(.25,2.25,6.7),Vector3.new(side*40.85,6.5,z),C(35,46,78),Enum.Material.Metal,false);rib.CastShadow=false
+            strip(polish,"Fascia accent",Vector3.new(.30,.13,6.45),Vector3.new(side*40.70,7.56,z),i%2==0 and C(107,172,255) or C(176,126,249)).CastShadow=false
+        end
+    end
+    for _,x in ipairs({-24,24}) do
+        part(polish,"Screen side casing",Vector3.new(3.6,10.2,.75),Vector3.new(x,15,-41),steel,Enum.Material.Metal,false).CastShadow=false
+        for i=1,5 do strip(polish,"Screen side accent",Vector3.new(2.6,.26,.12),Vector3.new(x,11.4+i*1.25,-40.56),palette[(i-1)%4+1]).CastShadow=false end
+    end
+    part(polish,"Header fascia",Vector3.new(50,2.8,.65),Vector3.new(0,21.2,-41),navy,Enum.Material.Metal,false).CastShadow=false
+    local header=part(polish,"Studio marquee",Vector3.new(45,2.0,.14),Vector3.new(0,21.2,-40.57),dark,nil,false)
+    header.CastShadow=false
+    local marquee=face(header,Enum.NormalId.Back,1100,90)
+    text(marquee,"Brand",UDim2.fromScale(.03,.06),UDim2.fromScale(.94,.88),"★   E Z   T R I V I A    /    S H O W D O W N   ★",gold,Enum.Font.GothamBlack)
+    strip(polish,"Header ribbon",Vector3.new(49,.16,.13),Vector3.new(0,22.58,-40.57),gold).CastShadow=false
     -- A high, shallow, non-colliding perimeter display keeps eye-level sightlines clear.
     local screen=part(a,"Main broadcast screen",Vector3.new(38,8,.45),Vector3.new(0,15,-40.5),dark,nil,false)
     strip(a,"Screen crown",Vector3.new(38.7,.3,.65),Vector3.new(0,19.1,-40.5),gold)
     strip(a,"Screen base",Vector3.new(38.7,.25,.65),Vector3.new(0,10.9,-40.5),C(92,145,255))
     local sg=face(screen,Enum.NormalId.Back,1100,340)
     local bg=panel(sg,"Broadcast",UDim2.fromScale(0,0),UDim2.fromScale(1,1),dark)
+    local gradient=Instance.new("UIGradient");gradient.Color=ColorSequence.new(C(57,72,113),dark);gradient.Rotation=90;gradient.Parent=bg
+    panel(bg,"Title divider",UDim2.fromScale(.035,.195),UDim2.fromScale(.93,.009),C(92,145,255))
     self.title=text(bg,"Show title",UDim2.fromScale(.035,.025),UDim2.fromScale(.73,.16),"EZ TRIVIA / SHOWDOWN",gold,Enum.Font.GothamBlack)
     self.title.TextXAlignment=Enum.TextXAlignment.Left
     self.timer=text(bg,"Timer",UDim2.fromScale(.79,.025),UDim2.fromScale(.17,.16),"",ice,Enum.Font.GothamBlack)
@@ -153,6 +184,7 @@ function Stage.new()
     self.podiums={}
     for i,place in ipairs({{0,1.2},{-6,.8},{6,.5}}) do
         local p=part(a,"Podium "..i,Vector3.new(5,place[2],4),Vector3.new(place[1],place[2]/2,33),i==1 and C(145,110,49) or steel)
+        local lip=strip(polish,"Podium illuminated edge",Vector3.new(4.8,.09,.12),Vector3.new(place[1],place[2]-.08,30.96),i==1 and gold or C(107,172,255));lip.CastShadow=false
         local g=face(p,Enum.NormalId.Front,300,90)
         text(g,"Rank",UDim2.fromScale(0,0),UDim2.fromScale(1,1),tostring(i),ice,Enum.Font.GothamBlack)
         local m=part(a,"Podium label anchor",Vector3.new(.2,.2,.2),Vector3.new(place[1],5.2,33),gold,nil,false)
