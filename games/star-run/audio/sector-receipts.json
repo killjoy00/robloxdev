@@ -1,0 +1,35 @@
+{
+  "universeId": "10780526228",
+  "source": "audio/sector-score.py",
+  "uploadWorkflow": 47394326915,
+  "approvalVerificationWorkflow": 47488749788,
+  "verifiedAt": "2026-12-05T06:24:26Z",
+  "assets": {
+    "starport": {
+      "id": "123528156324412",
+      "moderation": "Approved",
+      "universeUseGrant": "confirmed by upload workflow"
+    },
+    "ion": {
+      "id": "73865311758589",
+      "moderation": "Approved",
+      "universeUseGrant": "confirmed by upload workflow"
+    },
+    "foundry": {
+      "id": "118263259577015",
+      "moderation": "Approved",
+      "universeUseGrant": "confirmed by upload workflow"
+    },
+    "citadel": {
+      "id": "71943861728684",
+      "moderation": "Approved",
+      "universeUseGrant": "confirmed by upload workflow"
+    },
+    "archive": {
+      "id": "120658562707996",
+      "moderation": "Approved",
+      "universeUseGrant": "confirmed by upload workflow"
+    }
+  },
+  "note": "Metadata and permission verification are not a live-client listening test."
+}
