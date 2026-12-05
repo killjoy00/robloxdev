@@ -73,7 +73,15 @@ credit=Credits.redeem(credit,"engine-redeem");credit=Credits.redeem(credit,"engi
 assert(require(Server.Premium) and require(Server.TriviaBadges) and require(Server.PartyCredits))
 assert(Shop.Product.id==3740193818 and Shop.Product.price==19 and Shop.Product.name=="Confetti Celebration","unexpected confetti product")
 print("EZ_CONFETTI_ENGINE_PASS")
+local expectedBadges={first=2850717790431586,perfect=2728831870847209,team=3182158351785542,stars=3343281350532911,arcade=2086476594038696}
+local seenBadges={}
+for key,id in pairs(expectedBadges) do
+    assert(Shop.Badges[key]==id and not seenBadges[id],"unexpected native badge ID: "..key)
+    seenBadges[id]=true
+end
+for key in pairs(Shop.Badges) do assert(expectedBadges[key],"unverified badge key") end
+print("EZ_NATIVE_BADGES_ENGINE_PASS")
 print("EZ_SHOP_ENGINE_PASS")
 stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS"
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS"
