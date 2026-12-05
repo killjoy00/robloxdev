@@ -1,0 +1,47 @@
+name: Deep Trouble exact revision patron retry
+on:
+  push:
+    branches: [main]
+    paths: ["games/under-pressure/listing/patron-activation-retry.json"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: deep-trouble-patron-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: review
+      - name: Read exact verified publication
+        id: release
+        run: |
+          set -euo pipefail
+          f=review/games/under-pressure/listing/patron-activation-retry.json
+          jq -e '.publication_run==47485431804 and .publication_sha=="45d1c603ebfaaba770b3d021120df49f5374e985" and .revision==24 and .pass_id==2108767654' "$f" >/dev/null
+          echo "sha=$(jq -r .publication_sha "$f")" >> "$GITHUB_OUTPUT"
+          echo "run=$(jq -r .publication_run "$f")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.sha }}
+          path: published
+      - name: Read-only engine test and activate exact published entitlement
+        working-directory: published
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PUBLICATION_RUN: ${{ steps.release.outputs.run }}
+          PUBLICATION_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          bash -n ../review/games/under-pressure/listing/activate-patron.sh
+          bash ../review/games/under-pressure/listing/activate-patron.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-patron-retry-verification
+          path: published/patron-results/*.json

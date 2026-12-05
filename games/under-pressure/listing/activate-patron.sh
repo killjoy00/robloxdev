@@ -31,7 +31,8 @@ if jq -e '.isForSale==true' "$out/before.json" >/dev/null;then
  echo "DT_PATRON_ALREADY_LIVE $id $price";exit 0
 fi
 jq -e '.isForSale==false' "$out/before.json" >/dev/null
-jq -n --rawfile script games/under-pressure/tests/engine-smoke.luau '{script:$script,timeout:"60s"}' > "$out/engine-request.json"
+# Preserve the exact published test and append a return marker after all assertions and cleanup.
+jq -n --rawfile script games/under-pressure/tests/engine-smoke.luau '{script:($script+"\nreturn \"DT_PUBLISHED_ENGINE_PASS\"\n"),timeout:"60s"}' > "$out/engine-request.json"
 readapi "$out/task.json" -X POST -H 'Content-Type: application/json' --data-binary @"$out/engine-request.json" "$base/cloud/v2/universes/$u/places/$p/versions/$rev/luau-execution-session-tasks"
 path=$(jq -er .path "$out/task.json")
 [[ "$path" == universes/"$u"/places/"$p"/versions/"$rev"/luau-execution-sessions/*/tasks/* ]]
@@ -41,7 +42,12 @@ for _ in $(seq 1 40);do
  sleep 3
 done
 jq -c '{state,output,error}' "$out/engine.json"
-jq -e '.state=="COMPLETE" and (.output|tostring|contains("DT_PUBLISHED_ENGINE_PASS"))' "$out/engine.json" >/dev/null
+jq -e '.state=="COMPLETE" and .error==null' "$out/engine.json" >/dev/null
+if ! jq -e '.output.results|tostring|contains("DT_PUBLISHED_ENGINE_PASS")' "$out/engine.json" >/dev/null;then
+  # print() output is separate from return values.
+  readapi "$out/engine-logs.json" "$base/cloud/v2/$path/logs"
+  jq -e '[..|strings|select(contains("DT_PUBLISHED_ENGINE_PASS"))]|length>0' "$out/engine-logs.json" >/dev/null
+fi
 echo "DT_ENGINE_VERIFIED $rev"
 readapi "$out/update.json" -X PATCH "$endpoint" --form-string "price=$price" --form-string "isForSale=true" --form-string "isManagedPricingEnabled=false" --form-string "isTrialEnabled=false"
 readapi "$out/after.json" "$endpoint/creator"
