@@ -25,6 +25,7 @@ local Modes=Run.Modes
 local Career=Profile.Career
 local Identity=Career.Identity
 local Convoy=Run.Convoy
+local Telemetry=require(script.Parent:WaitForChild("Telemetry"))
 local queue,groups={},{}
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Boards=require(script.Parent:WaitForChild("Boards"))
@@ -63,10 +64,18 @@ local function send(player,s,sharedSnapshot)
         snapshot.coopDepartureRemaining=s.run.departureRemaining;snapshot.coopDowned=member.downed;snapshot.hull=member.hull;snapshot.maxHull=member.maxHull;snapshot.shield=member.shield;snapshot.maxShield=member.maxShield
         if not member.captain then snapshot.hitId=member.hitId;snapshot.lastHit=member.lastHit;snapshot.shieldBreakId=member.shieldBreakId or 0;snapshot.guard=member.guard;snapshot.statuses=table.clone(member.statuses) end
         snapshot.cores=s.run.phase=="ended" and Convoy.reward(s.run) or 0
-        if not member.captain and s.run.phase=="combat" then
-            snapshot.slots=not member.downed and {member.ability} or {};snapshot.abilityRanks=not member.downed and {[member.ability]=1} or {};snapshot.cooldowns=not member.downed and {[member.ability]=member.cooldown} or {}
+        if not member.captain then
+            snapshot.personalShipId=member.shipId;snapshot.personalPilotId=member.pilotId
+            snapshot.weaponRanks=table.clone(member.weaponRanks);snapshot.evolutions={};snapshot.synergies={};snapshot.links={};snapshot.engineTiers={}
+            snapshot.slots={};snapshot.abilityRanks={};snapshot.cooldowns={}
+            if not member.downed then
+                for _,id in ipairs(Convoy.AbilityOrder) do if member.abilityRanks[id] then
+                    table.insert(snapshot.slots,id);snapshot.abilityRanks[id]=member.abilityRanks[id];snapshot.cooldowns[id]=Convoy.cooldown(member,id)
+                end end
+            end
         end
     end
+    Telemetry.observe(player,s)
     channel:FireClient(player,{profile=profile,squad={count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight,dailyDay=s.suspended.dailyDay,difficulty=s.suspended.difficulty} or nil,pendingPurchase=s.pendingPurchase~=nil,run=snapshot})
 end
@@ -80,8 +89,13 @@ local function sendGroup(g)
     local snapshot=Run.snapshot(g.run)
     for p,session in pairs(g.members) do send(p,session,snapshot) end
 end
-local function exitGroup(player,s)
+local function exitGroup(player,s,disconnected)
     local g=s.coop;if not g then return end
+    if disconnected and g.run.phase~="ended" then
+        g.disconnected=g.disconnected or {}
+        g.disconnected[player.UserId]=os.clock()+75
+        Telemetry.event(player,"ConvoyDisconnected")
+    elseif g.run.phase~="ended" then Telemetry.event(player,"ConvoyAbandoned") end
     Run.convoyLeave(g.run,player.UserId);g.members[player]=nil
     s.run=nil;s.coop=nil;s.settled=false;s.simulator=false;s.message="Returned from the convoy."
     if not next(g.members) then groups[g.id]=nil else sendGroup(g) end
@@ -106,12 +120,12 @@ local function launchGroup(player,s)
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
     run.paint=roster[1].paint
-    local g={id=HttpService:GenerateGUID(false),run=run,members=members,startAt=os.clock()+3.8}
+    local g={id=HttpService:GenerateGUID(false),run=run,members=members,disconnected={},startAt=os.clock()+3.8}
     run.phase="coopDeparture";run.departureRemaining=3.8
     groups[g.id]=g
     table.clear(queue)
     for p,q in pairs(members) do
-        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Independent hulls / wing builds / rescue."
+        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Personal weapon drafts / raid counters / rescue."
     end
     notifyQueue();sendGroup(g);return true
 end
@@ -134,6 +148,20 @@ local function failed(s,reason)
     if reason=="stale" or reason=="another flight" or reason=="missing flight" or reason=="settled" then
         s.blocked=true;s.message="A newer session owns this flight. Rejoin to recover your saved state."
     else s.message="Save failed. Retry; the last confirmed checkpoint is preserved." end
+end
+local function tryRejoin(player,s)
+    if s.blocked or s.practice or s.suspended or s.profile.flight then return false end
+    for _,g in pairs(groups) do
+        local expiry=g.disconnected and g.disconnected[player.UserId]
+        if expiry and os.clock()<=expiry and g.run.phase~="ended" and not g.members[player] and Convoy.rejoin(g.run,player.UserId) then
+            g.disconnected[player.UserId]=nil;g.members[player]=s
+            s.coop=g;s.run=g.run;s.runId=g.id..":"..player.UserId;s.simulator=false;s.settled=false;s.unsavedStart=false
+            s.message="Rejoined your active convoy. Original reward receipt retained."
+            Telemetry.event(player,"ConvoyRejoined");sendGroup(g)
+            return true
+        end
+    end
+    return false
 end
 local function load(player)
     if sessions[player] then return end
@@ -159,6 +187,7 @@ local function load(player)
                     s.blocked=true;s.message="Saved flight cannot be opened by this version. The checkpoint has been retained."
                 end
             end
+            tryRejoin(player,s)
         elseif ok then s.blocked=true;s.message="A newer session has already opened your profile. Rejoin to resume."
         else
             s.practice=true;s.profile=FlightStore.claim(s.profile,s.owner,at);s.message="Save unavailable. Practice only this session."
@@ -254,6 +283,7 @@ local function settle(player,s,synchronous)
             if m then
                 local row=Career.summary(s.run,s.runId,Modes.day());row.mode="coop";row.role=m.role;row.ship=m.shipId;row.pilot=m.pilotId
                 row.rescues=m.rescued;row.downed=m.downed;row.wingPerks=table.clone(m.perks)
+                if not m.captain then row.weapons=table.clone(m.weaponRanks);row.abilities=table.clone(m.abilityRanks) end
                 transact(player,s,"coopReward",s.runId,{record=row,seen=s.run.seenEnemies,cores=Convoy.reward(s.run)},synchronous)
             end
         end
@@ -299,7 +329,8 @@ Players.PlayerRemoving:Connect(function(player)
     local s=sessions[player];if not s then return end
     unqueue(player)
     flush(player,s)
-    if s.coop then exitGroup(player,s) end
+    Telemetry.disconnect(player,s)
+    if s.coop then exitGroup(player,s,true) end
     if sessions[player]==s then sessions[player]=nil end
 end)
 game:BindToClose(function()
@@ -338,6 +369,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
         if action=="settle" then settle(player,s);return end
         if action=="coopRescue" then if Run.convoyRescue(s.run,player.UserId,value) then sendGroup(s.coop) end;return end
         if action=="coopUpgrade" then if Run.convoyUpgrade(s.run,player.UserId,value) then sendGroup(s.coop) end;return end
+        if action=="coopDraft" then
+            if Convoy.draft(s.run,player.UserId,value) then Telemetry.event(player,"PersonalDraft");sendGroup(s.coop) end;return
+        end
         if action=="cast" and not Convoy.captain(s.run.convoy,player.UserId) then
             if Run.convoyCast(s.run,player.UserId,value) then sendGroup(s.coop) end;return
         end
@@ -474,10 +508,16 @@ RunService.Heartbeat:Connect(function(dt)
             for _=1,ticks do if r.phase~="combat" then break end;Run.step(r,.1) end
             sendGroup(g)
         end
-        if r.phase=="ended" and not g.endProcessed then
-            g.endProcessed=true
-            for p,q in pairs(g.members) do settle(p,q) end
-            sendGroup(g)
+        for id,expiry in pairs(g.disconnected) do if os.clock()>expiry or r.phase=="ended" then g.disconnected[id]=nil end end
+        if r.phase=="ended" then
+            local now=os.clock()
+            if not g.endProcessed or now>=(g.nextSettlementRetry or 0) then
+                g.endProcessed=true;g.nextSettlementRetry=now+12
+                for p,q in pairs(g.members) do
+                    if not q.settled and not q.busy and not q.blocked and not q.closing then settle(p,q) end
+                end
+                sendGroup(g)
+            end
         end
     end
     for player,s in pairs(sessions) do
