@@ -7,7 +7,9 @@
     "harbor": "78428382314611",
     "rescue": "94784931615740"
   },
-  "reason": "Resume choice upload from exact original operation; use documented opaque signed upload token handling.",
+  "reason": "Provider returns uploadStatus numeric 2 with approved homepage thumbnail ID; accept both documented string and verified numeric completion. Reuse original choice operation; do not duplicate it.",
   "resume_run": 47488435189,
-  "resume_artifact": 15919008380
+  "resume_artifact": 15919008380,
+  "status_receipt_run": 47488609539,
+  "status_receipt_artifact": 15919401799
 }

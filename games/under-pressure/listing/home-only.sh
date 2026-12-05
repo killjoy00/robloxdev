@@ -46,10 +46,10 @@ for key in choice harbor rescue;do
     for _ in $(seq 1 35);do
       readapi "$out/$key-status.json" --get "$endpoint/thumbnails/uploads/status" --data-urlencode "operationIds=$op"
       id=$(jq -r '.uploadThumbnailStatusDict // {}|to_entries|if length==1 then .[0].value.homepageThumbnailId // empty else empty end|tostring' "$out/$key-status.json")
-      if [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished && -n "$id" ]];then break;fi
+      if jq -e '.uploadStatus=="Finished" or .uploadStatus==2' "$out/$key-status.json" >/dev/null && [[ -n "$id" ]];then break;fi
       sleep 2
     done
-    [[ "$(jq -r .uploadStatus "$out/$key-status.json")" == Finished ]]
+    jq -e '(.uploadStatus=="Finished" or .uploadStatus==2) and ([.uploadThumbnailStatusDict[]|select(.homepageThumbnailId!=null and (.moderationStatus=="Approved" or .moderationStatus==null))]|length==1)' "$out/$key-status.json" >/dev/null
     echo "DT_HOME_UPLOADED $key $id"
   else echo "DT_HOME_REUSED $key $id";fi
   [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]]
