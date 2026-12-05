@@ -2,6 +2,7 @@
 -- Roblox head, body, clothing, accessories, movement, or animation controller.
 local Players=game:GetService("Players")
 local Style=require(game:GetService("ReplicatedStorage").Shared.ContestantStyle)
+local Pets=require(script.Parent.PetPresentation)
 local C={}
 local sessions={}
 local green=Color3.fromRGB(99,255,166)
@@ -88,60 +89,7 @@ local function addPrizes(folder,player,head,torso,char)
             trail.Parent=folder
         end
     end
-    local pet=player:GetAttribute("TriviaPet")
-    if pet=="pixelPup" or pet=="orbitBot" then
-        local offset=CFrame.new(torso.Size.X*.5+1.02,torso.Size.Y*.4,.22)
-        local color=pet=="pixelPup" and Color3.fromRGB(250,157,116) or Color3.fromRGB(96,195,244)
-        local body=ornament(folder,torso,"Animated companion",Vector3.new(.78,.78,.67),offset,color);body.Shape=Enum.PartType.Ball
-        local original=body:FindFirstChildOfClass("WeldConstraint");if original then original:Destroy() end
-        local joint=Instance.new("Weld");joint.Part0=torso;joint.Part1=body;joint.C0=offset;joint.Parent=body
-        local anim={}
-        local function feature(name,size,cf,hue)
-            local part=ornament(folder,body,name,size,cf,hue,Enum.Material.SmoothPlastic)
-            return part
-        end
-        for _,dx in ipairs({-.16,.16}) do
-            local eye=feature("Companion eye",Vector3.new(.10,.16,.08),CFrame.new(dx,.06,-.33),Color3.fromRGB(24,30,52));table.insert(anim,eye)
-        end
-        if pet=="pixelPup" then
-            for _,dx in ipairs({-.30,.30}) do feature("Pup ear",Vector3.new(.25,.42,.22),CFrame.new(dx,.36,0)*CFrame.Angles(0,0,dx),Color3.fromRGB(135,73,67)) end
-            feature("Pup nose",Vector3.new(.17,.12,.13),CFrame.new(0,-.11,-.38),Color3.fromRGB(65,35,52))
-        else
-            feature("Orbit antenna",Vector3.new(.10,.28,.10),CFrame.new(0,.48,0),gold)
-            feature("Orbit signal",Vector3.new(.22,.22,.22),CFrame.new(0,.64,0),Color3.fromRGB(95,255,196))
-            for _,dx in ipairs({-.49,.49}) do feature("Orbit wing",Vector3.new(.35,.14,.35),CFrame.new(dx,-.05,0),gold) end
-        end
-        task.spawn(function()
-            while folder.Parent and body.Parent do
-                task.wait(3.1)
-                if not folder.Parent or not body.Parent then break end
-                for _,eye in ipairs(anim) do if eye.Parent then eye.Size=Vector3.new(.10,.025,.08) end end
-                task.wait(.13)
-                for _,eye in ipairs(anim) do if eye.Parent then eye.Size=Vector3.new(.10,.16,.08) end end
-                -- Rotate the entire welded companion about its torso attachment without changing collision.
-                if joint.Parent then
-                    game:GetService("TweenService"):Create(joint,TweenInfo.new(.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{C0=offset*CFrame.new(0,.15,0)*CFrame.Angles(0,pet=="pixelPup" and .22 or -.22,0)}):Play()
-                end
-            end
-        end)
-    elseif pet=="quizBot" or pet=="starPet" then
-        local x=torso.Size.X*.5+1.05
-        local bodyColor=pet=="quizBot" and Color3.fromRGB(122,83,177) or gold
-        local offset=CFrame.new(x,torso.Size.Y*.4,.25)
-        local p=ornament(folder,torso,"Prize companion",Vector3.new(.78,.78,.63),offset,bodyColor)
-        p.Shape=Enum.PartType.Ball
-        if pet=="quizBot" then
-            ornament(folder,torso,"Companion face",Vector3.new(.58,.42,.10),offset*CFrame.new(0,.035,-.31),Color3.fromRGB(23,37,63))
-            for _,dx in ipairs({-.15,.15}) do ornament(folder,torso,"Companion eye",Vector3.new(.10,.13,.06),offset*CFrame.new(dx,.08,-.38),Color3.fromRGB(107,239,210),Enum.Material.Neon) end
-            ornament(folder,torso,"Companion antenna",Vector3.new(.10,.29,.10),offset*CFrame.new(0,.48,0),gold)
-        else
-            for i=1,5 do
-                local a=i*math.pi*2/5
-                ornament(folder,torso,"Sprite ray",Vector3.new(.20,.40,.20),offset*CFrame.new(math.sin(a)*.42,math.cos(a)*.42,0)*CFrame.Angles(0,0,-a),gold,Enum.Material.Neon)
-            end
-            for _,dx in ipairs({-.14,.14}) do ornament(folder,torso,"Sprite eye",Vector3.new(.09,.13,.06),offset*CFrame.new(dx,.06,-.32),Color3.fromRGB(47,33,59)) end
-        end
-    end
+    return Pets.build(folder,torso,player:GetAttribute("TriviaPet"))
 end
 local function attach(session,char)
     if session.player.Character~=char then return end
@@ -185,7 +133,7 @@ local function attach(session,char)
             ornament(folder,arm,"Sleeve piping",Vector3.new(d.X+.13,d.Y*.065,d.Z+.13),CFrame.new(0,d.Y*.09,0),accent)
         end
     end
-    addPrizes(folder,session.player,head,torso,char)
+    local companion=addPrizes(folder,session.player,head,torso,char)
     local nameplate=Instance.new("BillboardGui")
     nameplate.Name="Contestant nameplate";nameplate.Adornee=head
     nameplate.Size=UDim2.fromOffset(168,48);nameplate.StudsOffset=Vector3.new(0,head.Size.Y*.5+1.0,0)
@@ -217,7 +165,7 @@ local function attach(session,char)
     local old=head:FindFirstChild(emitterPoint.Name);if old then old:Destroy() end
     emitterPoint.Parent=head;sparkles.Parent=emitterPoint
     hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
-    session.kit={folder=folder,status=status,edge=edge,highlight=highlight,sparkles=sparkles,crown=crown,accent=accent}
+    session.kit={folder=folder,status=status,edge=edge,highlight=highlight,sparkles=sparkles,crown=crown,accent=accent,companion=companion}
     apply(session)
 end
 function C.bind(player)
@@ -252,6 +200,7 @@ function C.update(player,kind,score,earned)
     if not session then return end
     session.kind=kind;session.score=score;session.earned=earned
     apply(session)
+    if session.kit then Pets.react(session.kit.companion,kind) end
     -- Emotes occur after server answer lock, never during active movement/scoring.
     if (kind=="correct" or kind=="tieCorrect") and session.kit then
         session.kit.sparkles:Emit(kind=="tieCorrect" and 16 or 9)
