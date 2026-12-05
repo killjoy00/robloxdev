@@ -11,7 +11,7 @@ C.Identity=Identity
 local Quality=if script then require(script.Parent.Quality) else require("./Quality")
 C.HistoryLimit=24
 C.DailyLimit=3660
-C.StyleOrder={"standard","sunburst","aurora","midnight","spectrum","royal","neon"}
+C.StyleOrder={"standard","sunburst","aurora","midnight","spectrum","royal","neon","arctic","ember","eclipse","copper"}
 C.Styles={
     standard={name="Factory finish",description="Original ship colors"},
     sunburst={name="Sunburst",description="Amber armor, gold engine trails",color={244,171,72},trail={255,215,118},stat="finishedRuns",target=3},
@@ -20,6 +20,10 @@ C.Styles={
     spectrum={name="Spectrum",description="Pearl armor, rose engine trails",color={214,219,239},trail={255,146,207},daily=3},
     royal={name="Royal",description="Indigo armor, gold engine trails",color={104,88,198},trail={255,213,120},premium=true},
     neon={name="Neon",description="Graphite armor, electric green trails",color={50,70,83},trail={154,255,74},premium=true},
+    arctic={name="Arctic",description="Ice-white ceramic armor and blue trails",color={218,235,248},trail={103,193,255},premium=true},
+    ember={name="Ember",description="Crimson armor with warm amber wakes",color={154,57,50},trail={255,153,66},premium=true},
+    eclipse={name="Eclipse",description="Dark metallic hull and lilac trails",color={43,43,66},trail={213,159,255},premium=true},
+    copper={name="Copper",description="Copper alloy finish with mint trails",color={178,107,75},trail={111,234,192},stat="finishedRuns",target=5},
 }
 function C.styleOwned(p,id,premium)
     local s=C.Styles[id]

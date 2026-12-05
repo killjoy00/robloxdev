@@ -8,6 +8,7 @@ local Art=require(shared:WaitForChild("ShipArt"))
 local Quality=require(shared:WaitForChild("Quality"))
 local I=require(shared:WaitForChild("PilotIdentity"))
 local Campaign=require(shared:WaitForChild("Campaign"))
+local Continuation=require(shared:WaitForChild("Continuation"))
 local P={}
 P.__index=P
 local function new(class,parent,props)
@@ -18,13 +19,15 @@ function P.new(root,viewport,world,camera,C)
     self.banner=new("Frame",root,{Position=UDim2.fromScale(.09,.34),Size=UDim2.fromScale(.82,.12),BackgroundColor3=C.bg,BackgroundTransparency=.10,BorderSizePixel=0,Visible=false,ZIndex=16})
     new("UICorner",self.banner,{CornerRadius=UDim.new(0,10)})
     new("UIStroke",self.banner,{Color=C.cyan,Thickness=1,Transparency=.3})
-    self.title=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.04),Size=UDim2.fromScale(.94,.50),Font=Enum.Font.GothamBold,TextColor3=C.cyan,TextScaled=true,BackgroundTransparency=1,ZIndex=17})
+    self.title=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.04),Size=UDim2.fromScale(.94,.50),Font=Enum.Font.GothamBold,TextColor3=C.cyan,TextScaled=false,TextSize=23,TextTruncate=Enum.TextTruncate.AtEnd,BackgroundTransparency=1,ZIndex=17})
     new("UITextSizeConstraint",self.title,{MinTextSize=12,MaxTextSize=27})
-    self.sub=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.54),Size=UDim2.fromScale(.94,.39),Font=Enum.Font.GothamMedium,TextColor3=C.white,TextScaled=true,TextWrapped=true,BackgroundTransparency=1,ZIndex=17})
+    self.sub=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.54),Size=UDim2.fromScale(.94,.39),Font=Enum.Font.GothamMedium,TextColor3=C.white,TextScaled=false,TextSize=15,TextWrapped=true,BackgroundTransparency=1,ZIndex=17})
     new("UITextSizeConstraint",self.sub,{MinTextSize=9,MaxTextSize=16})
     self.skip=new("TextButton",root,{Position=UDim2.fromScale(.80,.75),Size=UDim2.fromScale(.145,.038),BackgroundColor3=C.panel,Text="SKIP VISUAL",TextColor3=C.white,TextScaled=true,Font=Enum.Font.GothamBold,Visible=false,ZIndex=17,BorderSizePixel=0})
     new("UICorner",self.skip,{CornerRadius=UDim.new(0,6)})
     self.skip.Activated:Connect(function() self:clear() end)
+    self.banner.Size=UDim2.new(.82,0,0,84)
+    self.skip.TextScaled=false;self.skip.TextSize=13;self.skip.Size=UDim2.fromOffset(112,34);self.skip.AnchorPoint=Vector2.new(1,0);self.skip.Position=UDim2.fromScale(.94,.70)
     -- Reusable marks, not per-frame instances.
     for i=1,18 do
         local mark=new("Frame",root,{AnchorPoint=Vector2.new(.5,.5),BackgroundColor3=C.cyan,BackgroundTransparency=.5,BorderSizePixel=0,ZIndex=15,Visible=false})
@@ -66,10 +69,18 @@ function P:observe(s,old)
     if r.phase=="coopDeparture" and (not old or old.phase~="coopDeparture") then
         self:begin("departure",math.max(.2,r.coopDepartureRemaining or 3.8),"CONVOY / DEPARTURE","All wings cleared. Forming up for hyperspace.",self.C.green,r.convoy)
     elseif old and r.phase~="coopDeparture" and old.phase=="coopDeparture" then self:clear()
-    elseif old and r.world~=old.world then
-        self:begin("warp",1.5,"HYPERSPACE TRANSIT","Sector "..r.world.." / fleet arrived",self.C.cyan)
+    elseif old and (r.world~=old.world or r.mode~=old.mode) and r.phase=="combat" then
+        local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
+        self:begin("warp",2.4,stage.name,stage.subtitle or "Fleet has arrived",Color3.fromRGB(table.unpack(stage.color)))
+    elseif not old and r.phase=="combat" then
+        local stage=Campaign.Worlds[math.clamp(r.world,1,4)]
+        self:begin("arrival",1.9,stage.name,stage.subtitle,self.C.cyan)
     elseif r.boss and (not old or not old.boss or old.world~=r.world) and r.phase=="combat" then
-        self:begin("boss",1.65,"HEAVY CONTACT",r.mode=="archive" and "Archive guardian entering combat range" or ("Sector "..r.world.." / incoming boss"),self.C.amber)
+        local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
+        self:begin("boss",2.2,string.upper(stage.bossName or "Archive guardian"),r.coop and "Raid contact / coordinate abilities" or "Heavy contact / prepare defenses",Color3.fromRGB(table.unpack(stage.color)))
+    elseif old and r.stageClears>old.stageClears and r.phase~="ended" then
+        local stage=Campaign.Worlds[math.clamp(old.world,1,4)]
+        self:begin("victory",2.0,"SECTOR CLEARED",stage.name.." / fleet regrouping",self.C.green)
     elseif r.phase=="ended" and r.win and (not old or old.phase~="ended") then
         local spec=I.BySlot.celebration[identity.celebration or "standard"] or I.BySlot.celebration.standard
         self:begin("victory",2.8,"MISSION COMPLETE",spec.name.." / return to Starport",Color3.fromRGB(table.unpack(spec.color)))
@@ -92,13 +103,13 @@ function P:tick(dt)
     end
     local count=self.low and 6 or 18
     for i,m in ipairs(self.marks) do
-        m.Visible=i<=count and t.kind~="boss"
+        m.Visible=i<=count
         if m.Visible then
             local angle=i*2.39996
-            local radius=t.kind=="victory" and (.04+.40*a) or (.07+.44*((a+i*.057)%1))
+            local radius=t.kind=="victory" and (.04+.40*a) or t.kind=="boss" and (.43-.30*a) or t.kind=="arrival" and (.12+.22*a) or (.07+.44*((a+i*.057)%1))
             local x=.5+math.cos(angle)*radius
             local y=.49+math.sin(angle)*radius*.65
-            m.Position=UDim2.fromScale(x,y);m.Size=t.kind=="victory" and UDim2.fromOffset(3+i%3*2,3+i%3*2) or UDim2.fromScale(.005,.02+.065*a)
+            m.Position=UDim2.fromScale(x,y);m.Size=t.kind=="victory" and UDim2.fromOffset(3+i%3*2,3+i%3*2) or t.kind=="boss" and UDim2.fromOffset(3,10+i%3*4) or UDim2.fromScale(.005,.02+.065*a)
             m.Rotation=t.kind=="victory" and i*37 or math.deg(angle)+90
             m.BackgroundColor3=self.title.TextColor3;m.BackgroundTransparency=.25+.65*a
         end

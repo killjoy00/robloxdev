@@ -229,30 +229,6 @@ cue.ZIndex=4
 local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.70,.022),"",14,C.muted)
 local buildText=text(root,UDim2.fromScale(.045,.820),UDim2.fromScale(.70,.024),"",12,C.cyan)
 local linkText=text(root,UDim2.fromScale(.045,.197),UDim2.fromScale(.91,.014),"",10,C.green)
--- Native pixel sizes for critical combat text, responsive to short landscape windows.
-do
-    local function fixed(label,size,single)
-        label.TextScaled=false;label.TextSize=size
-        if single then label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd end
-    end
-    local function layout()
-        local h=root.AbsoluteSize.Y;local w=root.AbsoluteSize.X
-        if h<=0 or w<=0 then return end
-        local compact=h<500
-        fixed(header,compact and 19 or 27,true);fixed(core,compact and 14 or 19,true)
-        fixed(detail,compact and 13 or 16,true);fixed(musicButton,12,true);fixed(fxButton,12,true)
-        hullTrack.Position=UDim2.fromScale(.045,.136);hullTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
-        shieldTrack.Position=UDim2.fromScale(.508,.136);shieldTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
-        fixed(hullLabel,compact and 12 or 15,true);fixed(shieldLabel,compact and 12 or 15,true)
-        linkText.Position=UDim2.fromScale(.045,.181);linkText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(linkText,compact and 12 or 14,true)
-        viewport.Size=UDim2.fromScale(.91,compact and .548 or .566)
-        xp.Position=UDim2.fromScale(.045,compact and .765 or .783);xp.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(xp,compact and 12 or 15,true)
-        buildText.Position=UDim2.fromScale(.045,compact and .808 or .818);buildText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(buildText,compact and 12 or 14,true)
-        fixed(warning,compact and 15 or 20,true);fixed(cue,compact and 13 or 16,true)
-        for _,b in ipairs(activeButtons) do fixed(b,compact and 13 or 16,false) end
-    end
-    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout);layout()
-end
 local latest=nil
 local draw
 local hangarTab="fleet"
@@ -322,6 +298,31 @@ for i=1,4 do
     local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
     cooldownBars[i]=fill
 end
+-- Native pixel sizes for critical combat text, responsive to short landscape windows.
+do
+    local function fixed(label,size,single)
+        label.TextScaled=false;label.TextSize=size
+        if single then label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd end
+    end
+    local function layout()
+        local h=root.AbsoluteSize.Y;local w=root.AbsoluteSize.X
+        if h<=0 or w<=0 then return end
+        local compact=h<500
+        fixed(header,compact and 19 or 27,true);fixed(core,compact and 14 or 19,true)
+        fixed(detail,compact and 13 or 16,true);fixed(musicButton,12,true);fixed(fxButton,12,true)
+        hullTrack.Position=UDim2.fromScale(.045,.136);hullTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
+        shieldTrack.Position=UDim2.fromScale(.508,.136);shieldTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
+        fixed(hullLabel,compact and 12 or 15,true);fixed(shieldLabel,compact and 12 or 15,true)
+        linkText.Position=UDim2.fromScale(.045,.181);linkText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(linkText,compact and 12 or 14,true)
+        viewport.Size=UDim2.fromScale(.91,compact and .548 or .566)
+        xp.Position=UDim2.fromScale(.045,compact and .765 or .783);xp.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(xp,compact and 12 or 15,true)
+        buildText.Position=UDim2.fromScale(.045,compact and .808 or .818);buildText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(buildText,compact and 12 or 14,true)
+        fixed(warning,compact and 15 or 20,true);fixed(cue,compact and 13 or 16,true)
+        for _,b in ipairs(activeButtons) do fixed(b,compact and 13 or 16,false) end
+    end
+    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout);layout()
+end
+
 local overlay=box(root,UDim2.fromScale(.06,.225),UDim2.fromScale(.88,.69),C.bg)
 overlay.ZIndex=5; outline(overlay)
 local title=text(overlay,UDim2.fromScale(.05,.035),UDim2.fromScale(.90,.12),"HANGAR",30,C.cyan)
