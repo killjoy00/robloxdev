@@ -1,0 +1,52 @@
+name: Deep Trouble discovery and patron provisioning
+on:
+  push:
+    branches: [main]
+    paths: ["games/under-pressure/listing/launch-v1.json"]
+  pull_request:
+    paths:
+      - "games/under-pressure/listing/**"
+      - ".github/workflows/deep-trouble-discovery.yml"
+permissions:
+  contents: read
+concurrency:
+  group: deep-trouble-discovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install 'Pillow==11.3.0'
+          python3 games/under-pressure/listing/render.py launch-art
+          bash -n games/under-pressure/listing/provision.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deep-trouble-launch-art
+          path: launch-art/*.png
+  provision:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: artwork
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [listing, home, passes]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deep-trouble-launch-art
+          path: launch-art
+      - name: Provision Deep Trouble only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/under-pressure/listing/provision.sh ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-${{ matrix.mode }}-receipt
+          path: launch-results/*.json
