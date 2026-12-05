@@ -290,7 +290,7 @@ function H.update(self,summary,now)
   local text=b.count.."/"..b.capacity.."  •  "..status
   if a.status.Text~=a.label.." | "..text then a.status.Text=a.label.." | "..text end
   if self.boards[b.id].Text~=text then self.boards[b.id].Text=text end
-  a.prompt.Enabled=not b.launching;local c=b.launching and gold or b.due and C(123,230,155) or a.color
+  a.prompt.Enabled=not b.launching and b.open~=false;local c=b.launching and gold or b.due and C(123,230,155) or a.color
   if a.light.Color~=c then a.light.Color=c end
  end end
 end

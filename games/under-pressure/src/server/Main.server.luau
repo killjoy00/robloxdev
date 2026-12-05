@@ -36,7 +36,7 @@ local profiles={};local sessions={};local identityChanged={};local recorded={};l
 local function privateSnapshot(id)
  local data=profiles[id];local stats=data and Profiles.summary(data) or nil;local career=data and Career.summary(data.records) or nil
  if career and stats then career.online=stats.online;career.practice=stats.practice end
- return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic",homecoming=homecomings[id],recentRecap=data and Recap.build(data.records and data.records[1]),patron=patronActive[id]==true,patronConfigured=PatronCatalog.configured()}
+ return {version=privateVersions[id] or 0,logbook=stats,career=career,logbookSaved=saveStatus[id]==true,unlockedVictories=Profiles.unlocked(data),careerTitle=Cosmetics.title(stats or {}),progress=Profiles.progress(data,DateTime.now().UnixTimestampMillis),ship=data and data.identity and data.identity.ship or "classic",homecoming=homecomings[id],recentRecap=data and Recap.build(data.records and data.records[1]),patron=patronActive[id]==true,patronConfigured=PatronCatalog.configured(),routeTarget=travel and travel.targets[id]}
 end
 local function publicSnapshot()
  local snap=Rules.snapshot(s,nil);snap.capacity=s.capacity;snap.publicServer=game.PrivateServerId=="";snap.holdUntil=s.holdUntil;snap.holdUsed=s.holdUsed==true;snap.partyCode=travel and travel.partyCode or nil;snap.harbor=harborMode;snap.bays=harbor and harbor:snapshot() or nil;snap.expedition=expedition and expedition.mode or nil;snap.ship=expedition and expedition.ship or nil;snap.arrival=arrivalView;snap.rematch=rematchView;return snap
@@ -85,7 +85,7 @@ end
 travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
  local id=tostring(p.UserId);local session=sessions[id]
  return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0
-end,publish,function()return harbor and harbor:snapshot() or nil end)
+end,publish,function()return harbor and harbor:snapshot() or nil end,function(p)pushPrivate(tostring(p.UserId))end)
 local function readyForTravel(p)
  local session=sessions[tostring(p.UserId)]
  return p.Parent==Players and session~=nil and not session.loading and #session.queue==0 and not travel.busy[p.UserId]
@@ -196,8 +196,9 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  elseif action=="ship" and harbor and type(a)=="string" then
   local session=sessions[id];local data=profiles[id];if not session or session.loading or not data or travel.busy[p.UserId] or not ShipCatalog.allowed(a,Profiles.summary(data),data.progress,a=="patron" and Patron.owns(p)) then return false end
   local q=s.players[id];if not q then return false end;local look={animal=q.animal,suit=q.suit,accessory=q.accessory,pod=q.pod,victory=q.victory or "confetti",ship=a};if data.identity then for k,v in pairs(data.identity)do if k~="ship" then look[k]=v end end end;enqueue(id,nil,look,DateTime.now().UnixTimestampMillis);return true
+ elseif action=="boardBay" and harbor and type(a)=="string" and Routing.bay(a) then return harbor:board(p,a,true)
  elseif action=="leaveBay" and harbor then return harbor:leave(p)
- elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor then harbor:leave(p)end;local result=travel:request(p,action,a);if result.ok and not harborMode then Crew.unvote(crew,id);rematchView=nil;s.revision+=1;publish()end;return result
+ elseif action=="findCrew" or action=="createParty" or action=="joinParty" then if harbor and action~="findCrew" then harbor:leave(p)end;local result=travel:request(p,action,a);if result.ok and not harborMode then Crew.unvote(crew,id);rematchView=nil;s.revision+=1;publish()end;return result
  elseif action=="returnHarbor" and not harborMode and (s.phase=="lobby" or s.phase=="finished") then
   if not readyForTravel(p) or returning[p.UserId] then return false end
   Crew.unvote(crew,id);rematchView=nil;s.revision+=1;publish()

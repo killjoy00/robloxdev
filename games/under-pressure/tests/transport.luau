@@ -58,3 +58,13 @@ assert(Routing.inviteToken("DT:"..id)==id and not Routing.inviteToken("DT:bad"))
 assert(Routing.inviteEntry({job=id,bay="kelp",place=place,expires=now+30},place,now));assert(not Routing.inviteEntry({job=id,bay="kelp",place=place,expires=now},place,now));assert(not Routing.inviteEntry({job="bad",bay="kelp",place=place,expires=now+30},place,now))
 local G=require("../src/shared/RescueGames");local game=G.new(17);local before=game.bubble;assert(not G.pop(game,before%6+1));assert(G.pop(game,before) and game.pops==1 and game.bubble~=before);local a,c;for i=2,6 do if game.tiles[i]==game.tiles[1]then a=i else c=i end end;assert(G.flip(game,1,0) and G.flip(game,c,0));assert(not G.flip(game,a,.1));assert(G.tick(game,.7));assert(G.flip(game,1,1) and G.flip(game,a,1) and game.pairs==1);assert(not G.flip(game,a,2))
 print("Mega event admission and capacity, live queue ranking, invite validation, and local rescue games passed")
+
+-- The HUD joins idempotently; only the physical toggle can disembark.
+local q=HQ.new(100);assert(HQ.board(q,"pilot","kelp",0,true));assert(HQ.board(q,"pilot","kelp",1,true));assert(q.byPlayer.pilot=="kelp" and HQ.count(q.bays.kelp)==1)
+assert(HQ.board(q,"pilot","kelp",2));assert(not q.byPlayer.pilot)
+HQ.board(q,"other","coral",3,true);local localBay=Routing.localCrew(HQ.snapshot(q),"pilot",3,"regular");assert(localBay.bay=="coral" and localBay.count==1)
+assert(Routing.preferLocal(localBay,{score=localBay.score+100}));assert(not Routing.preferLocal(localBay,{score=localBay.score+300}))
+HQ.board(q,"pilot","kelp",4,true);assert(Routing.localCrew(HQ.snapshot(q),"pilot",4,"regular").own)
+assert(Routing.bestCrew(rows,"own",place,now,"regular").job=="a")
+assert(not Routing.localCrew(HQ.snapshot(q),"stranger",4,"mega"))
+print("Idempotent boarding, local queue preference and regular/Mega discovery separation passed")

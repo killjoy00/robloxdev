@@ -24,12 +24,12 @@ function Q.setMega(s,active,now)
  if not open and not s.bays.mega.launching then for id in pairs(s.bays.mega.members)do table.insert(removed,id)end;for _,id in ipairs(removed)do Q.remove(s,id,now)end end
  return removed,true
 end
-function Q.board(s,id,key,now)
+function Q.board(s,id,key,now,joinOnly)
  local b=s.bays[key];if not b then return false,"Unknown submarine."end
  if key=="mega" and not s.megaOpen then return false,s.capacity<12 and "Mega Dive needs a 12+ player server." or "Mega Dive opens Saturday 18:00 UTC." end
  local previous=s.byPlayer[id]
  if previous and s.bays[previous].launching then return false,"Your submarine is departing."end
- if previous==key then Q.leave(s,id,now);return true,"Disembarked."end
+ if previous==key then if joinOnly then return true,"Already boarded "..Q.specs[key].name.."."end;Q.leave(s,id,now);return true,"Disembarked."end
  if b.launching then return false,"That submarine is departing."end
  if Q.count(b)>=Q.limit(s,key)then return false,"That submarine is full."end
  Q.leave(s,id,now);b.members[id]=true;s.byPlayer[id]=key;refresh(s,key,now);return true,"Boarded "..Q.specs[key].name.."."

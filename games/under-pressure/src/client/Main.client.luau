@@ -71,7 +71,7 @@ local inHarbor=false
 local port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
  if kind=="sound" then Audio.mute(audio,not audio.muted)elseif kind=="avatars" then HarborCrew.setEnabled(harborCrew,not harborCrew.enabled)else Effects.setReduced(fx,not fx.reduced)end
  soundToggle.Text=audio.muted and "Sound off" or "Sound on";reduced.Text=fx.reduced and "FX low" or "FX on"
-end,function()social:station("help")end)
+end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
@@ -81,10 +81,10 @@ local function update(new)
  local hub=s.harbor==true and not training
  if hub then
   if not inHarbor then HarborView.enter(harborView);HarborCrew.setActive(harborCrew,true);social.panel.Visible=false;port.options.Visible=false;cameraPose=nil;fx.grade.TintColor=Color3.fromRGB(255,250,236);fx.grade.Contrast=.16;fx.grade.Saturation=.22 end
-  inHarbor=true;HarborCrew.update(harborCrew,s);if s.homecoming then Passage.play(passage,"homecoming",s.homecoming)end;PromptService.Enabled=not social.panel.Visible and not port.options.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
-  social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root and s.logbook and port.trophyVersion~=s.privateVersion then port.trophyVersion=s.privateVersion;for _,v in ipairs(root:GetDescendants())do local k=v:GetAttribute("PersonalTrophy");if k and v:IsA("TextLabel")then v.Text=tostring(s.logbook[k] or 0)..(k=="deepest" and "m" or "")end end end;return
+  inHarbor=true;if s.routeTarget and s.routeTarget.token~=port.routeToken and social.panel.Visible and social.page=="lounge" then social.panel.Visible=false end;HarborCrew.update(harborCrew,s);if s.homecoming then Passage.play(passage,"homecoming",s.homecoming)end;PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
+  social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible);local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root and s.logbook and port.trophyVersion~=s.privateVersion then port.trophyVersion=s.privateVersion;for _,v in ipairs(root:GetDescendants())do local k=v:GetAttribute("PersonalTrophy");if k and v:IsA("TextLabel")then v.Text=tostring(s.logbook[k] or 0)..(k=="deepest" and "m" or "")end end end;return
  end
- if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
+ if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;HarborUI.hide(port);port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
  if guide then guide.root.Visible=false end;if s.phase=="dive" or training then Passage.hide(passage)end;cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
@@ -215,7 +215,7 @@ local function compose(ownChoice)
  local combined=table.clone(publicState)
  if latestReactions and latestReactions.revision>combined.revision then combined.messages=latestReactions.messages end
  if privateState then
-  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version;combined.homecoming=privateState.homecoming;combined.recentRecap=privateState.recentRecap;combined.patron=privateState.patron;combined.patronConfigured=privateState.patronConfigured
+  combined.logbook=privateState.logbook;combined.career=privateState.career;combined.logbookSaved=privateState.logbookSaved;combined.unlockedVictories=privateState.unlockedVictories;combined.careerTitle=privateState.careerTitle;combined.progress=privateState.progress;combined.personalShip=privateState.ship;combined.privateVersion=privateState.version;combined.homecoming=privateState.homecoming;combined.routeTarget=privateState.routeTarget;combined.recentRecap=privateState.recentRecap;combined.patron=privateState.patron;combined.patronConfigured=privateState.patronConfigured
  end
  combined.ownChoice=ownChoice
  receiveLive(combined)
@@ -264,8 +264,8 @@ RunService.RenderStepped:Connect(function(dt)
  if not s then return end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible)end
-  Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow());port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
-  harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible
+  Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible);port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
+  harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible
   local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
  end

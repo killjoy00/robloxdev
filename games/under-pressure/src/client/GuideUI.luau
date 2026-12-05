@@ -14,7 +14,7 @@ end
 function G.update(self,s,blocked)
  if not s or not s.harbor or blocked then self.root.Visible=false;return end
  if self.dismissed or not s.logbook or not s.logbookSaved or (s.logbook.matches or 0)>0 then self.root.Visible=false;return end
- if self.complete then self.heading.Text="READY FOR YOUR FIRST EXPEDITION";self.detail.Text="Walk toward the submarine docks. Little Dipper is solo practice; Kelp Cruiser and Coral Comet need three divers.";self.start.Visible=false;self.skip.Position=UDim2.new(.275,0,0,100);self.skip.Text="Explore & board" end
+ if self.complete then self.heading.Text="READY FOR YOUR FIRST EXPEDITION";self.detail.Text="Tap SOLO at the top to mark Little Dipper, then walk onto its pier and tap Board. Public crews need three divers.";self.start.Visible=false;self.skip.Position=UDim2.new(.275,0,0,100);self.skip.Text="Explore & board" end
  self.root.Visible=not self.seen or self.complete
 end
 return G

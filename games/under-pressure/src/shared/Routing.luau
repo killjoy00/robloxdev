@@ -43,7 +43,7 @@ function R.crewTarget(v,ownJob,place,now,wanted)
  local best=nil
  for _,b in ipairs(v.bays)do
   local key=type(b)=="table" and R.bay(b.id)
-  if key and key~="practice" and (not wanted or wanted==key) and b.open==true and b.launching~=true and type(b.count)=="number" and b.count>=1 and type(b.min)=="number" and type(b.capacity)=="number" and b.count<b.capacity and (not b.depart or type(b.depart)=="number" and b.depart-now>=12) then
+  if key and key~="practice" and (not wanted or wanted==key or wanted=="regular" and key~="mega") and b.open==true and b.launching~=true and type(b.count)=="number" and b.count>=1 and type(b.min)=="number" and type(b.capacity)=="number" and b.count<b.capacity and (not b.depart or type(b.depart)=="number" and b.depart-now>=12) then
    local score=math.min(b.count,b.min)*1000/math.max(b.min,1)+b.count
    if not best or score>best.score or score==best.score and key<best.bay then best={job=v.job,bay=key,score=score,count=b.count}end
   end
@@ -52,6 +52,27 @@ function R.crewTarget(v,ownJob,place,now,wanted)
 end
 function R.bestCrew(rows,ownJob,place,now,wanted)
  local best=nil;for _,row in ipairs(rows or {})do local v=R.crewTarget(row.value,ownJob,place,now,wanted);if v and (not best or v.score>best.score or v.score==best.score and v.job<best.job)then best=v end end;return best
+end
+-- Local harbor selection uses actual queue state and the same readiness metric
+-- as remote discovery. Never send a regular-crew request to a Mega event.
+function R.localCrew(bays,player,now,wanted)
+ local best=nil;local own=nil
+ for _,b in ipairs(bays or {})do
+  if type(b)=="table" and R.bay(b.id) then
+   if type(b.members)=="table" and table.find(b.members,player) then own=b end
+   if b.id~="practice" and (wanted==b.id or wanted=="regular" and b.id~="mega") and b.open==true and not b.launching and type(b.count)=="number" and type(b.capacity)=="number" and b.count<b.capacity and type(b.min)=="number" and b.min>0 and (not b.due or b.due-now>=4) then
+    local score=math.min(b.count,b.min)*1000/b.min+b.count
+    local item={bay=b.id,score=score,count=b.count,name=b.name}
+    if not best or score>best.score or score==best.score and b.id=="kelp" then best=item end
+   end
+  end
+ end
+ if own then return {bay=own.id,name=own.name,count=own.count,own=true,score=math.huge}end
+ return best
+end
+function R.preferLocal(localBay,remote)
+ -- Favor avoiding a cross-server transfer when readiness is nearly equivalent.
+ return localBay~=nil and (localBay.own or not remote or (localBay.count>0 and localBay.score+200>=remote.score))
 end
 function R.inviteToken(raw)
  if type(raw)~="string" or raw:sub(1,3)~="DT:" then return nil end
