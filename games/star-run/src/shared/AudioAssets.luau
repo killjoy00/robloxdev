@@ -27,4 +27,10 @@ return {
     readynova="99098510442146",
     readyoverdrive="93598867784023",
     engine="113477420438857",
+    -- Approved original sector scores; see audio/sector-receipts.json.
+    starport="123528156324412",
+    ion="73865311758589",
+    foundry="118263259577015",
+    citadel="71943861728684",
+    archive="120658562707996",
 }

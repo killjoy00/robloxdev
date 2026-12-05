@@ -5,7 +5,8 @@ local count=0; local seen={}
 for _,key in ipairs(A.Keys) do assert(type(Assets[key])=="string" and Assets[key]:match("^%d+$") and not seen[Assets[key]]); seen[Assets[key]]=true; count+=1 end
 assert(count==27 and A.VoiceCap==16)
 assert(A.musicKey(nil)=="starport" and A.musicKey({world=1})=="cruise" and A.musicKey({world=2})=="ion" and A.musicKey({world=3})=="foundry" and A.musicKey({world=4})=="citadel" and A.musicKey({world=4,mode="archive"})=="archive")
-for _,key in ipairs(A.SectorKeys) do if Assets[key] then assert(Assets[key]:match("^%d+$") and not seen[Assets[key]]);seen[Assets[key]]=true end end
+for _,key in ipairs(A.SectorKeys) do assert(type(Assets[key])=="string" and Assets[key]:match("^%d+$") and not seen[Assets[key]]);seen[Assets[key]]=true;count+=1 end
+assert(count==32 and #A.SectorKeys==5)
 for _,fallback in pairs(A.Fallback) do assert(Assets[fallback]) end
 assert(A.engineGain(nil)==0 and A.engineGain({phase="draft"})==0 and A.engineGain({phase="combat",beam=1})<A.engineGain({phase="combat"}))
 local state=A.new()
@@ -47,5 +48,5 @@ Run.step(r,.1);assert(r.destroyId==1 and r.kills==0 and r.xp==0)
 r.shield=1;r.bullets={{id=2,x=0,z=11.4,vx=0,vz=15,kind="ordnance",damage=2}}
 Run.step(r,.1);assert(r.shieldBreakId==1)
 assert(Run.snapshot(r).destroyId==1 and Run.snapshot(r).shieldBreakId==1)
-print("Audio: 27 asset IDs, adaptive music, telegraph ducking, deduplicated shots, cast/alert/ready cues and no-reward pressure destruction passed")
+print("Audio: 32 asset IDs (27 existing + five approved sector scores), adaptive music, telegraph ducking, deduplicated shots, cast/alert/ready cues and no-reward pressure destruction passed")
 return true
