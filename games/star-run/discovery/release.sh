@@ -9,6 +9,30 @@ o=discovery-output
 u=$(jq -er '.universe_id|select(.=="10780526228")' "$m");p=$(jq -er '.place_id|select(.=="94083437446941")' "$m")
 jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="star-run" and .universe_id==$u and .place_id==$p)' games.json >/dev/null
 base=https://apis.roblox.com
+if [[ "$(jq -er .mode "$m")" == metrics ]]; then
+  end=$(date -u +%Y-%m-%dT00:00:00Z)
+  start=$(date -u -d '14 days ago' +%Y-%m-%dT00:00:00Z)
+  for metric in UniqueUsersWithImpressions UniqueUsersWithPlaySessions EndToEndCVR QualifiedEndToEndCVR DailyActiveUsers ForwardD1Retention ForwardD7Retention ClientFpsP50 ClientCrashRate15m; do
+    breakdown='[]'
+    case "$metric" in UniqueUsersWith*|*CVR) breakdown='["AcquisitionSource"]';; Client*) breakdown='["Platform"]';; esac
+    payload=$(jq -cn --arg m "$metric" --arg s "$start" --arg e "$end" --argjson b "$breakdown" '{metric:$m,granularity:"OneDay",startTime:$s,endTime:$e,breakdown:$b}')
+    file="$o/metric-$metric.json"
+    code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" -H 'Content-Type: application/json' --data "$payload" "$base/analytics-query-api/v1/universes/$u/metrics" -o "$file" -w '%{http_code}')
+    echo "STAR_RUN_METRIC $metric HTTP=$code"
+    if [[ "$code" == 401 || "$code" == 403 ]]; then
+      jq -c '{code,message,error}' "$file";echo "STAR_RUN_ANALYTICS_READ_DENIED";exit 0
+    fi
+    if [[ "$code" != 2* ]]; then jq -c '{code,message,error}' "$file";continue;fi
+    for j in $(seq 1 20); do
+      if jq -e '.done==true' "$file" >/dev/null; then break;fi
+      op=$(jq -er --arg u "$u" '.path|select(startswith("v1/universes/"+$u+"/operations/metrics/") and test("^[A-Za-z0-9/_-]+$"))' "$file")
+      sleep 2
+      curl -fsS --max-time 25 -H "x-api-key: $ROBLOX_API_KEY" "$base/analytics-query-api/$op" -o "$file"
+    done
+    jq -c '{done,error,series:[.response.values[]?|{breakdowns,dataPoints}]}' "$file"
+  done
+  exit 0
+fi
 api(){ curl -sS --max-time 45 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
 check(){ if [[ "$1" != 2* ]]; then echo "::error::Roblox HTTP $1 $(basename "$2")"; jq -c '{code,message,error,errors}' "$2" || true; exit 1; fi; }
 poll(){
