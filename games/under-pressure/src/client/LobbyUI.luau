@@ -40,7 +40,7 @@ function L.new(parent,command,id,portrait,openLocker,react)
  local function travel(action,code)
   if self.travelBusy then return end;self.travelBusy=true;task.spawn(function()
    local ok,result=pcall(function()return command:InvokeServer(action,code)end)
-   self.inviteNote=ok and type(result)=="table" and result.message or "Crew travel unavailable. Try again.";self.travelBusy=ok and type(result)=="table" and result.ok==true;self.status.Text=self.inviteNote
+   self.inviteNote=ok and type(result)=="table" and result.message or "Crew travel unavailable. Try again.";self.travelBusy=ok and type(result)=="table" and result.ok==true and result.localRoute~=true;self.status.Text=self.inviteNote
    task.delay(26,function()self.travelBusy=false end)
   end)
  end

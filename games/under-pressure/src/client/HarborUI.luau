@@ -16,13 +16,13 @@ function H.new(gui,leave,settings,help,board,crew)
  local chips={};local self
  for i,key in ipairs({"kelp","coral","practice","mega"})do
   local chip=button(root,"",UDim2.new((i-1)*.25+.012,0,0,60),UDim2.new(.226,0,0,38),function()
-   if self then self.target=self.target==key and nil or key;self.lastFrame=-100 end
+   if self then if self.target==key then self.target=nil else self.target=key end;self.lastFrame=-100 end
   end);chip.TextSize=11;chips[key]=chip
  end
  local routeText=label(root,"Tap a berth above to find your submarine.",UDim2.new(.025,0,0,101),UDim2.new(.70,0,0,40),12)
  local routeButton=button(root,"Crews",UDim2.new(.745,0,0,102),UDim2.new(.23,0,0,38),function()
-  if not self then return end
-  if self.canBoard and self.target and not self.boardBusy then
+  if not self or self.boardBusy then return end
+  if self.canBoard and self.target then
    local key=self.target;self.boardBusy=true;task.spawn(function()local ok,result=pcall(board,key);self.boardBusy=false;if not ok or result~=true then H.note(self,"Boarding unavailable. Check the pier and try again.",4)end end)
   elseif self.target then self.target=nil;self.lastFrame=-100
   else crew()end
