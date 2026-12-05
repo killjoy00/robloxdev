@@ -61,7 +61,7 @@ local function readStatus(p)
     local profile=readProfile(p)
     if not profile then tell(p,{phase="home",message="Competition data unavailable. Try again."});return end
     local r=profile.days[tostring(d)]
-    tell(p,{phase="home",day=d,date=os.date("!%Y-%m-%d",d*86400),used=r~=nil,score=r and r.score,week=P.total(profile,"week",d),season=P.total(profile,"season",d),message=r and r.status=="started" and "Today's official attempt was already started." or nil})
+    tell(p,{phase="home",day=d,date=os.date("!%Y-%m-%d",d*86400),used=r~=nil or not P.catalogAvailable(d),score=r and r.score,week=P.total(profile,"week",d),season=P.total(profile,"season",d),message=not P.catalogAvailable(d) and "Daily returns after the next UTC reset (question bank update)." or r and r.status=="started" and "Today's official attempt was already started." or nil})
     if r and r.status=="complete" then
         task.spawn(function() updateBoards(p.UserId,profile,d) end)
     else
@@ -116,8 +116,10 @@ local function play(p,s)
 end
 local function start(p)
     if closing or busy[p] or not canStart(p) then tell(p,{phase="notice",message="Enter the daily quiz between arena matches."});return end
+    local d=day()
+    if not P.catalogAvailable(d) then tell(p,{phase="home",used=true,day=d,message="Daily returns after the next UTC reset (question bank update)."});return end
     busy[p]=true;p:SetAttribute("TriviaDailyBusy",true)
-    local d=day();local nonce=Http:GenerateGUID(false)
+    local nonce=Http:GenerateGUID(false)
     local ok,profile=pcall(function()
         return store:UpdateAsync(tostring(p.UserId),function(old) return P.reserve(old,d,nonce) end)
     end)
