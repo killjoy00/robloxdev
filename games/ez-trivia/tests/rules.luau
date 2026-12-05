@@ -19,20 +19,29 @@ local categories={
     require("../src/server/Questions/WordplayLanguage"),
     require("../src/server/Questions/WorldFlags"),
 }
+local removed=require("./removed-question-review")
 local seen, count={},0
+local excludedCount=0;for _ in pairs(removed.ids) do excludedCount+=1 end
+assert(excludedCount==160 and removed.total==160)
 for _,group in ipairs(categories) do
     local tiers={easy=0,medium=0,hard=0}
     for _,q in ipairs(group.questions) do
         assert(not seen[q[1]],"duplicate id")
+        assert(not removed.ids[q[1]],"owner-excluded question still present: "..q[1])
         seen[q[1]]=true;count+=1;tiers[q[2]]+=1
         assert(#q[4]==4 and q[5]>=1 and q[5]<=4 and #q[3]>0 and #q[6]>0)
         local answers={}
         for _,a in ipairs(q[4]) do assert(#a>0 and not answers[a]);answers[a]=true end
     end
     if group.name=="World Flags" then assert(tiers.easy==51 and tiers.medium==91 and tiers.hard==99)
-    else assert(tiers.easy==100 and tiers.medium==100 and tiers.hard==80,group.name) end
+    else
+        local expected=assert(removed.counts[group.name],"unreviewed original category "..group.name)
+        assert(tiers.easy==expected.easy and tiers.medium==expected.medium and tiers.hard==expected.hard,group.name)
+        assert(tiers.easy>=72 and tiers.medium>=72 and tiers.hard>=72,"insufficient difficulty pool")
+    end
 end
-assert(#categories==18 and count==5001)
+assert(#categories==18 and count==4841)
+for id in pairs(removed.ids) do assert(not seen[id],id) end
 local flags=require("../src/server/FlagPixels")
 local flagCount=0
 for _,q in ipairs(categories[#categories].questions) do
@@ -86,7 +95,8 @@ for _,group in ipairs(additions) do
     assert(tiers.easy==8 and tiers.medium==8 and tiers.hard==8)
     table.insert(categories,group)
 end
-assert(added==72 and #categories==23 and #legacyDailyCatalog==20)
+assert(added==72 and #categories==23 and #legacyDailyCatalog==20 and count+puzzleCount+added==5033)
+for id in pairs(removed.ids) do assert(not seen[id],id) end
 print("72 additive Roblox, Gaming Culture and Internet Culture questions passed")
 local rng={seed=17}
 function rng:NextInteger(a,b)
@@ -150,7 +160,7 @@ local q={prompt="Short?",answers={"a","b","c","d"},explanation="Short."}
 assert(R.duration(q,7)==12 and R.duration(q,1)==14)
 assert(R.revealDuration(q)==R.RevealSeconds)
 q.explanation=string.rep("x",500);assert(R.revealDuration(q)==6)
-print("EZ Trivia: 5,001 source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
+print("EZ Trivia: 4,841 retained source questions, tiers, shuffles, hidden answer, zones, score and eligibility passed")
 
 -- Viewport geometry regression: no floating center overlays, no card overlap,
 -- compact default leaves the play field open, and hide mode is a thin strip.
@@ -256,6 +266,7 @@ print("Nine distinct original Roblox audio asset IDs installed")
 
 local Comp=require("../src/shared/Competition")
 assert(Comp.day(0)==0 and Comp.day(86399)==0 and Comp.day(86400)==1)
+assert(not Comp.catalogAvailable(20792) and Comp.catalogAvailable(20793) and Comp.catalogAvailable(20791))
 assert(Comp.week(3)==0 and Comp.week(4)==1 and Comp.week(10)==1 and Comp.week(11)==2)
 assert(Comp.season(24)==0 and Comp.season(25)==1)
 local sorted=table.clone(legacyDailyCatalog);table.sort(sorted,function(a,b) return a.name<b.name end)

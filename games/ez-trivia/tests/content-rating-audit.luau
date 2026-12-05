@@ -45,6 +45,6 @@ for _,g in ipairs(groups) do
         if #found>0 then flagged+=1;table.sort(found);print("REVIEW",g.name,q[1],table.concat(found,","),q[3]) end
     end
 end
-assert(count==5193)
+assert(count==5033)
 for k,v in pairs(counts) do print("EZ_RATINGS_TOPIC",k,v) end
 print("EZ_RATINGS_INVENTORY",count,flagged,"lexical review leads only; human review required")
