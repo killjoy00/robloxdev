@@ -6,9 +6,9 @@
   ],
   "zero_badge_cost": true,
   "visibility_change": false,
-  "source_run": 47439201024,
+  "source_run": 47558830773,
   "source_attempt": 1,
-  "reason": "Update exact root place description without changing approved artwork; check native private-server public prerequisite. Preserve visibility and existing subscriptions.",
+  "reason": "Start-place asset description verified but universe description remained empty; use documented Cloud Update Place, then verify Universe; preserve visibility and artwork.",
   "home_readback_only": true,
   "home_expected": [
     {
