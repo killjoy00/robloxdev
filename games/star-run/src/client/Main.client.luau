@@ -298,6 +298,31 @@ for i=1,4 do
     local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
     cooldownBars[i]=fill
 end
+-- Native pixel sizes for critical combat text, responsive to short landscape windows.
+do
+    local function fixed(label,size,single)
+        label.TextScaled=false;label.TextSize=size
+        if single then label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd end
+    end
+    local function layout()
+        local h=root.AbsoluteSize.Y;local w=root.AbsoluteSize.X
+        if h<=0 or w<=0 then return end
+        local compact=h<500
+        fixed(header,compact and 19 or 27,true);fixed(core,compact and 14 or 19,true)
+        fixed(detail,compact and 13 or 16,true);fixed(musicButton,12,true);fixed(fxButton,12,true)
+        hullTrack.Position=UDim2.fromScale(.045,.136);hullTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
+        shieldTrack.Position=UDim2.fromScale(.508,.136);shieldTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
+        fixed(hullLabel,compact and 12 or 15,true);fixed(shieldLabel,compact and 12 or 15,true)
+        linkText.Position=UDim2.fromScale(.045,.181);linkText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(linkText,compact and 12 or 14,true)
+        viewport.Size=UDim2.fromScale(.91,compact and .548 or .566)
+        xp.Position=UDim2.fromScale(.045,compact and .765 or .783);xp.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(xp,compact and 12 or 15,true)
+        buildText.Position=UDim2.fromScale(.045,compact and .808 or .818);buildText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(buildText,compact and 12 or 14,true)
+        fixed(warning,compact and 15 or 20,true);fixed(cue,compact and 13 or 16,true)
+        for _,b in ipairs(activeButtons) do fixed(b,compact and 13 or 16,false) end
+    end
+    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout);layout()
+end
+
 local overlay=box(root,UDim2.fromScale(.06,.225),UDim2.fromScale(.88,.69),C.bg)
 overlay.ZIndex=5; outline(overlay)
 local title=text(overlay,UDim2.fromScale(.05,.035),UDim2.fromScale(.90,.12),"HANGAR",30,C.cyan)
@@ -577,8 +602,8 @@ draw=function(s)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
     -- Keep essential warnings separate from the four-pilot team strip.
     local convoyActive=r and r.coop and r.phase=="combat"
-    warning.Position=UDim2.fromScale(.12,convoyActive and .301 or .215)
-    bossTrack.Position=UDim2.fromScale(.18,convoyActive and .357 or .276)
+    warning.Position=UDim2.fromScale(.12,convoyActive and .31 or .215)
+    bossTrack.Position=UDim2.fromScale(.18,convoyActive and .374 or .276)
     cue.Position=UDim2.fromScale(.10,convoyHUD.controls.Visible and .653 or .716)
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
     ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
@@ -649,7 +674,7 @@ draw=function(s)
     elseif r and r.difficulty~="normal" then header.Text=string.upper(r.difficulty).." / "..stage.name end
     detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
-    if r and r.coop then detail.Text=string.upper(r.coopRole).." / PERSONAL HULL  /  LV "..r.level.."  /  "..r.kills.." KILLS"
+    if r and r.coop then detail.Text=string.upper(r.coopRole).." / "..string.upper(Campaign.Ships[r.personalShipId or r.shipId].name).." / LV "..r.level
     elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
@@ -728,7 +753,8 @@ draw=function(s)
                 b:FindFirstChildOfClass("UIStroke").Color=cd<=0 and color or C.line
                 b.Active=cd<=0
             else
-                b.Text=r.coop and not r.coopCaptain and "WING\nSupport role" or "EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
+                if r.coop and not r.coopCaptain then b.Visible=false end
+                b.Text=r.coop and not r.coopCaptain and "WING" or "EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=C.line
                 b.Active=false
                 cooldownBars[i].Size=UDim2.fromScale(0,1)

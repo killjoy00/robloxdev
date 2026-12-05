@@ -1,15 +1,16 @@
 -- Compact, responsive team roster and controls. Never predicts rewards or health.
 local H={}
+local CModel=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Convoy"))
 local function corner(o,r) local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 6);c.Parent=o end
 function H.new(root,action,C)
-    local panel=Instance.new("Frame");panel.Name="ConvoyStatus";panel.BackgroundColor3=C.bg;panel.BackgroundTransparency=.15;panel.BorderSizePixel=0;panel.Position=UDim2.fromScale(.055,.216);panel.Size=UDim2.fromScale(.89,.082);panel.Visible=false;panel.ZIndex=3;panel.Parent=root;corner(panel)
+    local panel=Instance.new("Frame");panel.Name="ConvoyStatus";panel.BackgroundColor3=C.bg;panel.BackgroundTransparency=.15;panel.BorderSizePixel=0;panel.Position=UDim2.fromScale(.055,.216);panel.Size=UDim2.fromScale(.89,.09);panel.Visible=false;panel.ZIndex=3;panel.Parent=root;corner(panel)
     local self={root=panel,action=action,rows={},perks={},C=C}
     local function label(parent,name,pos,size,color,max)
-        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=true;o.TextWrapped=true;o.Font=Enum.Font.GothamBold;o.ZIndex=4;o.Parent=parent
+        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=false;o.TextSize=max or 14;o.TextTruncate=Enum.TextTruncate.AtEnd;o.TextWrapped=false;o.Font=Enum.Font.GothamBold;o.ZIndex=4;o.Parent=parent
         local constraint=Instance.new("UITextSizeConstraint");constraint.MinTextSize=8;constraint.MaxTextSize=max or 14;constraint.Parent=o;return o
     end
     local function button(parent,name,pos,size,color,fn)
-        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=true;o.TextWrapped=true;o.Font=Enum.Font.GothamBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
+        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=false;o.TextSize=13;o.TextWrapped=true;o.Font=Enum.Font.GothamBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
         local t=Instance.new("UITextSizeConstraint");t.MinTextSize=8;t.MaxTextSize=13;t.Parent=o;o.Activated:Connect(fn);return o
     end
     for i=1,4 do
@@ -26,17 +27,33 @@ function H.new(root,action,C)
     end
     local controls=Instance.new("Frame");controls.Name="WingTraining";controls.Position=UDim2.fromScale(.055,.713);controls.Size=UDim2.fromScale(.89,.069);controls.BackgroundColor3=C.bg;controls.BackgroundTransparency=.12;controls.BorderSizePixel=0;controls.Visible=false;controls.ZIndex=4;controls.Parent=root;corner(controls)
     self.controls=controls
-    for i,key in ipairs({"weapons","shield","support"}) do
-        self.perks[i]=button(controls,key,UDim2.fromScale((i-1)/3+.006,.06),UDim2.fromScale(.32,.88),C.green,function() action("coopUpgrade",key) end)
+    self.openDraft=button(controls,"PersonalDraft",UDim2.fromScale(.015,.06),UDim2.fromScale(.97,.88),C.cyan,function()
+        self.dialog.Visible=not self.dialog.Visible
+        if self.dialog.Visible then game:GetService("GuiService").SelectedObject=self.draftButtons[1] end
+    end)
+    self.notice=label(root,"ConvoyNotice",UDim2.fromScale(.06,.402),UDim2.fromScale(.88,.036),C.amber,13);self.notice.ZIndex=5;self.notice.Visible=false
+    self.raid=label(root,"RaidMechanic",UDim2.fromScale(.06,.445),UDim2.fromScale(.88,.044),C.amber,14);self.raid.ZIndex=5;self.raid.Visible=false
+    local dialog=Instance.new("Frame");dialog.Name="PersonalDraftDialog";dialog.AnchorPoint=Vector2.new(.5,.5);dialog.Position=UDim2.fromScale(.5,.49);dialog.Size=UDim2.fromScale(.88,.76);dialog.BackgroundColor3=C.bg;dialog.BorderSizePixel=0;dialog.ZIndex=20;dialog.Visible=false;dialog.Parent=root;corner(dialog,12)
+    local size=Instance.new("UISizeConstraint");size.MaxSize=Vector2.new(620,570);size.Parent=dialog
+    local stroke=Instance.new("UIStroke");stroke.Color=C.cyan;stroke.Thickness=1.5;stroke.Parent=dialog
+    self.dialog=dialog;self.draftButtons={}
+    local title=label(dialog,"Title",UDim2.fromOffset(14,8),UDim2.new(1,-90,0,32),C.white,19);title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=21
+    self.draftTitle=title
+    local close=button(dialog,"Close",UDim2.new(1,-74,0,8),UDim2.fromOffset(64,32),C.white,function() dialog.Visible=false end);close.ZIndex=22;close.Text="CLOSE";self.close=close
+    local note=label(dialog,"Note",UDim2.fromOffset(14,44),UDim2.new(1,-28,0,30),C.muted,13);note.Text="Choose one upgrade per point. Combat continues.";note.TextWrapped=true;note.TextTruncate=Enum.TextTruncate.None;note.ZIndex=21
+    local scroll=Instance.new("ScrollingFrame");scroll.Position=UDim2.fromOffset(12,80);scroll.Size=UDim2.new(1,-24,1,-92);scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.ZIndex=21;scroll.Parent=dialog
+    local list=Instance.new("UIListLayout");list.SortOrder=Enum.SortOrder.LayoutOrder;list.Padding=UDim.new(0,6);list.Parent=scroll
+    for i,id in ipairs(CModel.DraftOrder) do
+        local b=button(scroll,id,UDim2.new(),UDim2.new(1,-9,0,44),C.white,function() action("coopDraft",id);dialog.Visible=false end)
+        b.LayoutOrder=i;b.ZIndex=22;b.TextSize=16;self.draftButtons[i]=b
     end
-    self.notice=label(root,"ConvoyNotice",UDim2.fromScale(.08,.379),UDim2.fromScale(.84,.036),C.amber,13);self.notice.ZIndex=5;self.notice.Visible=false
     return self
 end
 function H.draw(self,r,blocked)
     local live=r and r.coop and r.phase=="combat" and not blocked
     self.root.Visible=live==true
-    self.controls.Visible=false;self.notice.Visible=false
-    if not live then return end
+    self.controls.Visible=false;self.notice.Visible=false;self.raid.Visible=false
+    if not live then self.dialog.Visible=false;return end
     local me
     for _,m in ipairs(r.convoy or {}) do if m.id==r.coopMember then me=m;break end end
     if not me then return end
@@ -53,16 +70,24 @@ function H.draw(self,r,blocked)
             row.rescue.Text="RESCUE PILOT"
         end
     end
-    self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE — NO ATTACKS" or ("RESCUES "..me.rescues.."  •  "..(r.coopMessage or ""))
+    self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE" or ("RESCUES "..me.rescues.."  /  "..(r.coopMessage or ""))
     self.notice.Visible=true
+    if r.raid and (r.raid.state=="counter" or r.raid.state=="exposed") then
+        self.raid.Text=r.raid.state=="counter" and (r.raid.hint.."  /  "..math.ceil(r.raid.remaining).."s") or ("CORE EXPOSED  /  "..math.ceil(r.raid.remaining).."s")
+        self.raid.TextColor3=r.raid.state=="counter" and self.C.amber or self.C.green
+        self.raid.Visible=true
+    end
     if not me.downed and not me.captain and me.points>0 then
         self.controls.Visible=true
-        for i,key in ipairs({"weapons","shield","support"}) do
-            local rank=me.perks[key]
-            self.perks[i].Text=string.upper(key).." R"..rank.."  /  "..(rank>=4 and "MAX" or "+"..me.points.." PT")
-            self.perks[i].Active=rank<4
+        self.openDraft.Text="PERSONAL DRAFT  /  "..me.points.." POINT"..(me.points==1 and "" or "S")
+        self.draftTitle.Text="YOUR BUILD  /  "..me.points.." PT"
+        for i,key in ipairs(CModel.DraftOrder) do
+            local rank,cap=CModel.draftRank(me,key)
+            local b=self.draftButtons[i]
+            b.Text=CModel.DraftNames[key].."  /  "..(rank>=cap and "MAX" or ("R"..rank.." → "..(rank+1)))
+            b.Active=rank<cap;b.AutoButtonColor=b.Active;b.TextColor3=b.Active and self.C.white or self.C.muted
         end
-    end
+    else self.dialog.Visible=false end
 end
 function H.focus(self)
     local gui=game:GetService("GuiService")
@@ -70,9 +95,10 @@ function H.focus(self)
     if self.root.Visible then
         for _,row in ipairs(self.rows) do if row.cell.Visible and row.rescue.Visible then table.insert(buttons,row.rescue) end end
     end
-    if self.controls.Visible then
-        for _,b in ipairs(self.perks) do if b.Active then table.insert(buttons,b) end end
-    end
+    if self.dialog.Visible then
+        table.clear(buttons);table.insert(buttons,self.close)
+        for _,b in ipairs(self.draftButtons) do if b.Active then table.insert(buttons,b) end end
+    elseif self.controls.Visible then table.insert(buttons,self.openDraft) end
     if #buttons==0 then gui.SelectedObject=nil;return end
     local i=table.find(buttons,gui.SelectedObject) or 0
     gui.SelectedObject=buttons[i%#buttons+1]

@@ -129,6 +129,9 @@ function Art.ship(parent,kind,shipId,worldIndex)
         light(Vector3.new(width*.34,.10,.16),0,.88,-length*.30,white)
         piece(Vector3.new(width*.66,.35,length*.66),trim,0,.22,1.1,0,metal,"WedgePart")
         for _,side in ipairs({-1,1}) do
+            -- Layered armor and exposed power conduits distinguish the heavy hulls.
+            piece(Vector3.new(width*.26,.18,length*.78),armor:Lerp(trim,.24),side*width*.32,.56,.13,side*.12,metal,"WedgePart")
+            piece(Vector3.new(.12,.14,length*.58),accent,side*width*.36,.69,.21,side*.10,neon)
             if stage==2 then
                 piece(Vector3.new(1.9,.46,2.4),armor,side*1.68,.01,-.15,side*.1)
                 piece(Vector3.new(1.42,.20,2.0),black,side*1.68,.36,-.15)
@@ -263,6 +266,18 @@ function Art.ship(parent,kind,shipId,worldIndex)
             end end
         else
             for _,side in ipairs({-1,1}) do piece(Vector3.new(.32,.22,.94),trim,side*1.02,.23,-.72,side*.25,metal,"WedgePart") end
+        end
+        -- V: inset ceramic plating and layered radiator geometry. No added collision.
+        local ceramic=Color3.fromRGB(174,190,211)
+        piece(Vector3.new(width*.38,.13,length*.38),Color3.fromRGB(44,79,107),0,.70,-length*.30,0,Enum.Material.Glass)
+        for _,side in ipairs({-1,1}) do
+            piece(Vector3.new(width*.20,.18,length*.82),ceramic,side*width*.28,.42,-length*.25,side*.10,metal,"WedgePart")
+            piece(Vector3.new(.13,.12,length*.62),black,side*width*.73,.44,length*.17,0,metal)
+            for rib=1,3 do
+                piece(Vector3.new(.26,.09,.13),ceramic,side*width*.73,.51,length*.17+(rib-2)*.23,0,metal)
+            end
+            local ring=piece(Vector3.new(.39,.31,.24),trim,side*width*.52,.06,length*1.12,0,metal)
+            ring.Name="EngineCollar"
         end
         -- Additional silhouette detail: segmented fuselage panels, vents and wing navigation lights.
         for _,side in ipairs({-1,1}) do
@@ -403,6 +418,25 @@ function Art.scene(parent,index,destination)
             local x=(i%2==0 and -1 or 1)*(22+i%3*3)
             prop(Vector3.new(4,1.4,10),color(p.debris),x,-15,-34+i*10,i*.32,metal,.37,"WedgePart")
             prop(Vector3.new(.4,.16,7),accent,x,-14,-34+i*10,i*.32,neon,.64)
+        end
+    end
+    -- Sector landmarks are behind combat and deliberately limited to twelve pieces.
+    for side=-1,1,2 do
+        local tint=color(p.debris)
+        local x=side*25
+        if index==1 then
+            prop(Vector3.new(8,.65,18),tint,x,-12,8,side*.48,metal,.23,"WedgePart")
+            prop(Vector3.new(5,.3,4),tint:Lerp(accent,.25),x,-11.5,12,side*.48,metal,.28)
+        elseif index==2 then
+            for k=1,3 do prop(Vector3.new(.35,.18,9),accent,x-side*k*1.6,-13,-10+k*8,side*.48,neon,.70) end
+        elseif index==3 then
+            for k=1,3 do
+                prop(Vector3.new(3,.55,6),tint,x,-10,8+k*5,side*.1,metal,.25)
+                prop(Vector3.new(.32,.12,4),accent,x,-9.65,8+k*5,side*.1,neon,.48)
+            end
+        else
+            prop(Vector3.new(4,2.8,12),tint,x,-14,8,side*.3,metal,.30,"WedgePart")
+            prop(Vector3.new(.22,.18,10),accent,x,-12.3,8,side*.3,neon,.55)
         end
     end
     -- Thin ring arcs on the background plane; never obscure enemies.

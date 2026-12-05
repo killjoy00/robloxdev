@@ -53,6 +53,7 @@ p=finishDaily(p,"c","2026-12-05",200,13)
 p=finishDaily(p,"d","2026-12-06",250,7)
 assert(p.cores==63 and p.dailyDays==3 and p.stats.finishedRuns==3 and #p.history==4 and p.discovery["enemy:scout"])
 assert(Career.styleOwned(p,"spectrum",false) and not Career.styleOwned(p,"royal",false))
+for _,id in ipairs({"arctic","ember","eclipse"}) do assert(Career.styleOwned(p,id,true) and not Career.styleOwned(p,id,false)) end
 assert(not Profile.apply(p,"style","bad",{ship="vanguard",style="royal",verifiedPremium=false}))
 p=assert(Profile.apply(p,"style","paint",{ship="vanguard",style="spectrum",verifiedPremium=false}))
 p=assert(Profile.apply(p,"preference","sound",{key="music",value=0}))
@@ -71,7 +72,9 @@ assert(run.coopSize==4 and run.expeditions and Run.stage(run).bossHp>Run.Campaig
 assert(not Run.convoyCast(run,1,"aegis") and not Run.convoyCast(run,2,"mend") and Run.convoyCast(run,2,"aegis") and not Run.convoyCast(run,2,"aegis"))
 run.hull=20;assert(Run.convoyCast(run,4,"mend") and run.hull>20)
 for _=1,28 do Run.step(run,.1) end
-assert(Convoy.member(run.convoy,2).cooldown<13 and #run.friendly>0)
+assert(Convoy.member(run.convoy,2).cooldown<13)
+-- Wings may use instantaneous Pulse/Arc/Lance fire instead of homing projectiles.
+assert(#run.friendly>0 or (run.results.dealt.wing_pulse or 0)>0 or (run.results.dealt.convoy_escort or 0)>0)
 assert(Run.convoyLeave(run,1) and Convoy.captain(run.convoy,2) and not Run.convoyCast(run,2,"aegis"))
 run.phase="ended";run.stageClears=4;run.win=true
 local row=Career.summary(run,"convoy:2",day);row.mode="coop";row.role="Captain"
