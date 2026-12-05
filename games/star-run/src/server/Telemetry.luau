@@ -22,7 +22,8 @@ function T.observe(player,s)
         t.runId=s.runId;t.mode=r.firstFlight and "Training" or s.coop and "Convoy" or r.dailyDay and "Daily" or "Solo"
         t.finished=false;t.stage=0;t.started=os.clock()
         T.event(player,t.mode.."Started")
-        emit(player,function() Analytics:LogFunnelStepEvent(player,"Flight",s.runId,1,"Started") end)
+        local startedId=t.runId
+        emit(player,function() Analytics:LogFunnelStepEvent(player,"Flight",startedId,1,"Started") end)
     end
     local runId=t.runId
     if r.stageClears>t.stage then

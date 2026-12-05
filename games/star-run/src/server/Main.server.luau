@@ -94,7 +94,6 @@ local function exitGroup(player,s,disconnected)
     if disconnected and g.run.phase~="ended" then
         g.disconnected=g.disconnected or {}
         g.disconnected[player.UserId]=os.clock()+75
-        Telemetry.event(player,"ConvoyDisconnected")
     elseif g.run.phase~="ended" then Telemetry.event(player,"ConvoyAbandoned") end
     Run.convoyLeave(g.run,player.UserId);g.members[player]=nil
     s.run=nil;s.coop=nil;s.settled=false;s.simulator=false;s.message="Returned from the convoy."
@@ -328,8 +327,9 @@ Players.PlayerRemoving:Connect(function(player)
     Port.remove(player);Hop.remove(player)
     local s=sessions[player];if not s then return end
     unqueue(player)
-    flush(player,s)
     Telemetry.disconnect(player,s)
+    if s.coop and s.run.phase~="ended" then exitGroup(player,s,true) end
+    flush(player,s)
     if s.coop then exitGroup(player,s,true) end
     if sessions[player]==s then sessions[player]=nil end
 end)
