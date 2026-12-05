@@ -7,7 +7,7 @@ S.Passes={
     {key="vip",id=2107765444,name="VIP Contestant Pack",price=149,description="Two outfits, VIP title and golden entrance"},
 }
 S.Product={id=3740193818,name="Confetti Celebration",price=19} -- verified off-sale in run 47439201024 attempt 2
-S.Badges={first=0,perfect=0,team=0,stars=0,arcade=0} -- pending verified native badge IDs
+S.Badges={first=2850717790431586,perfect=2728831870847209,team=3182158351785542,stars=3343281350532911,arcade=2086476594038696} -- verified free native badges, run 47439201024 job 145740918213
 S.Keys={}
 for _,p in ipairs(S.Passes) do S.Keys[p.key]=p end
 function S.attribute(key) return "TriviaOwned_"..key end
