@@ -12,8 +12,8 @@ function H.new(gui,leave,settings,help)
  local status=label(root,"Visit the shops or board a submarine.",UDim2.new(.035,0,0,26),UDim2.new(.93,0,0,32),12)
  local leaveButton=button(root,"Leave sub",UDim2.new(.74,0,0,26),UDim2.new(.24,-4,0,30),leave);leaveButton.Visible=false
  local chips={}
- for i,key in ipairs({"kelp","coral","practice"})do
-  local chip=label(root,"",UDim2.new((i-1)*.333+.015,0,0,63),UDim2.new(.313,0,0,25),10)
+ for i,key in ipairs({"kelp","coral","practice","mega"})do
+  local chip=label(root,"",UDim2.new((i-1)*.25+.012,0,0,63),UDim2.new(.226,0,0,25),10)
   chip.BackgroundTransparency=0;chip.BackgroundColor3=C(54,116,126);rounded(chip,6);chips[key]=chip
  end
  local options=Instance.new("Frame");options.Name="HarborWorkshop";options.AnchorPoint=Vector2.new(.5,0);options.Position=UDim2.new(.5,0,0,111);options.Size=UDim2.new(.9,0,0,202);options.BackgroundColor3=C(24,75,95);options.Parent=gui;options.Visible=false;rounded(options,12);local l=Instance.new("UISizeConstraint");l.MaxSize=Vector2.new(380,202);l.Parent=options
@@ -38,8 +38,8 @@ function H.frame(self,s,id,now)
  for _,b in ipairs(s.bays or {})do
   local aboard=table.find(b.members,id)~=nil;if aboard then own=b end
   local chip=self.chips[b.id];if chip then
-   local name=b.id=="kelp" and "KELP" or b.id=="coral" and "CORAL" or "PRACTICE"
-   local next=b.launching and "GO" or b.due and (math.max(0,math.ceil(b.due-now)).."s") or (b.count.."/"..b.min)
+   local name=b.id=="kelp" and "KELP" or b.id=="coral" and "CORAL" or b.id=="mega" and "MEGA" or "SOLO"
+   local next=b.open==false and "CLOSED" or b.launching and "GO" or b.due and (math.max(0,math.ceil(b.due-now)).."s") or (b.count.."/"..b.min)
    chip.Text=name.."  "..next;chip.BackgroundColor3=aboard and C(161,133,65) or b.due and C(50,143,105) or C(54,116,126)
   end
  end

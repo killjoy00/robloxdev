@@ -67,10 +67,14 @@ function H.build(activate,board)
  box(root,"Boardwalk",0,.35,18.5,120,.45,67,sand,true,Enum.Material.WoodPlanks)
  for x=-59,59,4 do box(root,"Plank seam",x,.583,18.5,.065,.012,66,C(190,150,105),false)end
  for _,x in ipairs({-60,60})do
-  box(root,"Side guardrail",x,2.45,18.5,.45,.7,67,cream,true);box(root,"Low side rail",x,1.45,18.5,.40,.35,67,wood,true)
-  for z=-12,49,8 do box(root,"Quay post",x,1.65,z,.9,2.3,.9,navy,true);orb(root,"Bollard cap",x,2.91,z,1.3,.48,1.3,cream)end
-  box(root,"Safe edge",x+math.sign(x)*.7,11,18.5,.6,22,67,navy,true,nil,1)
+  local center,length,first=x==60 and 26 or 18.5,x==60 and 52 or 67,x==60 and 4 or -12
+  box(root,"Side guardrail",x,2.45,center,.45,.7,length,cream,true);box(root,"Low side rail",x,1.45,center,.40,.35,length,wood,true)
+  for z=first,49,8 do box(root,"Quay post",x,1.65,z,.9,2.3,.9,navy,true);orb(root,"Bollard cap",x,2.91,z,1.3,.48,1.3,cream)end
+  box(root,"Safe edge",x+math.sign(x)*.7,11,center,.6,22,length,navy,true,nil,1)
  end
+ box(root,"Mega pier foundation",77.5,-.55,-7.5,35,2,15,C(113,155,153),true);box(root,"Mega pier approach",77.5,.35,-7.5,35,.45,15,sand,true,Enum.Material.WoodPlanks)
+ box(root,"Mega rear rail",77.5,2.4,0,35,.65,.5,cream,true);box(root,"Mega far rail",95,2.4,-7.5,.45,.65,15,cream,true)
+ floorMark(root,"MEGA DIVE  →",51,-7,14,2.4,C(248,207,123));floorMark(root,"MEGA MARINER",79,-8,17,2.3,C(248,207,123))
  box(root,"Club annex quay",0,-.55,67.5,124,2,31,C(113,155,153),true);box(root,"Club annex deck",0,.35,67.5,120,.45,31,sand,true,nil,Enum.Material.WoodPlanks)
  for _,x in ipairs({-60,60})do box(root,"Annex side rail",x,2.45,67.5,.45,.7,31,cream,true);box(root,"Annex boundary",x+math.sign(x)*.7,11,67.5,.6,22,31,navy,true,nil,1)end
  box(root,"Back rail",0,2.35,83,120,.65,.48,cream,true);box(root,"Back boundary",0,11,83.7,122,22,.5,navy,true,nil,1)
@@ -102,7 +106,7 @@ function H.build(activate,board)
  -- Port arch and departure board: view all ships from the central promenade.
  for _,x in ipairs({-19,19})do cylinder(root,"Arch pillar",x,5.5,-1,10,1.8,navy,true);orb(root,"Arch finial",x,10.7,-1,2.5,2.5,2.5,gold)end
  sign(root,"DIVE CLUB HARBOR",0,11.6,-1,36,4.2,"SIX DIVES • ONE CREW • A LOT OF TROUBLE",navy)
- for i,key in ipairs(Layout.order)do local d=sign(root,({"KELP CRUISER","CORAL COMET","LITTLE DIPPER"})[i],(i-2)*11.7,7.8,-.5,10.7,2.7,"READY",navy);self.boards[key]=d end
+ for i,key in ipairs(Layout.order)do local d=sign(root,({"KELP CRUISER","CORAL COMET","LITTLE DIPPER","MEGA MARINER"})[i],(i-2.5)*11.7,7.8,-.5,10.7,2.7,"READY",navy);self.boards[key]=d end
  -- Distinct stalls rather than identical menu booths. Warm wood frames and props.
  local function kiosk(key,name,desc,x,z,col,roof)
   box(root,name.." foundation",x,.84,z,16,.52,10.8,wood,true)
@@ -160,7 +164,7 @@ function H.build(activate,board)
   local flag=box(root,"Pennant",x,y,6,2.0,1.5,.10,i%2==0 and coral or mint,false,Enum.Material.Fabric);motion(flag,"flag",i)
   if i<7 then beam(root,"Bunting rope",Vector3.new(x,y+.6,6),Vector3.new(x+15,13+math.sin(i+1)*1.2+.6,6),.085,wood)end
  end
- local ships={{key="kelp",name="KELP CRUISER",color=C(72,164,149),stripe=C(188,227,195),label="PUBLIC"},{key="coral",name="CORAL COMET",color=coral,stripe=C(248,188,138),label="PUBLIC"},{key="practice",name="LITTLE DIPPER",color=gold,stripe=C(253,224,150),label="SOLO PRACTICE"}}
+ local ships={{key="kelp",name="KELP CRUISER",color=C(72,164,149),stripe=C(188,227,195),label="PUBLIC"},{key="coral",name="CORAL COMET",color=coral,stripe=C(248,188,138),label="PUBLIC"},{key="practice",name="LITTLE DIPPER",color=gold,stripe=C(253,224,150),label="SOLO PRACTICE"},{key="mega",name="MEGA MARINER",color=C(117,109,189),stripe=gold,label="WEEKEND 12+"}}
  for i,v in ipairs(ships)do
   local b=Layout.bays[v.key];local x,z=b.x,-35
   box(root,"Pier foundation",x,.43,-21,24,.68,20,navy,true)
@@ -282,7 +286,7 @@ end
 function H.update(self,summary,now)
  local ball=self.ball;if ball and ((ball.Position-self.ballOrigin).Magnitude>13 or ball.Position.Y<.35)then ball.AssemblyLinearVelocity=Vector3.zero;ball.AssemblyAngularVelocity=Vector3.zero;ball.Position=self.ballOrigin end
  for _,b in ipairs(summary)do local a=self.bays[b.id];if a then
-  local status=b.launching and "DEPARTING..." or b.due and ("SAILS IN "..math.max(0,math.ceil(b.due-now)).."s") or b.mode=="practice" and "SOLO + 7 BOTS" or ("NEED "..math.max(0,b.min-b.count).." MORE")
+  local status=b.open==false and (b.capacity<b.min and "12+ SERVER NEEDED" or "WEEKEND CUP ONLY") or b.launching and "DEPARTING..." or b.due and ("SAILS IN "..math.max(0,math.ceil(b.due-now)).."s") or b.mode=="practice" and "SOLO + 7 BOTS" or ("NEED "..math.max(0,b.min-b.count).." MORE")
   local text=b.count.."/"..b.capacity.."  •  "..status
   if a.status.Text~=a.label.." | "..text then a.status.Text=a.label.." | "..text end
   if self.boards[b.id].Text~=text then self.boards[b.id].Text=text end

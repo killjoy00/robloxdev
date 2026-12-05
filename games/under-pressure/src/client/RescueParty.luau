@@ -4,6 +4,7 @@ local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
 local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local Workspace=game:GetService("Workspace")
+local Games=require(RS.Shared:WaitForChild("RescueGames"))
 local P={}
 local C=Color3.fromRGB
 local function rounded(x,r)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 9);c.Parent=x end
@@ -24,10 +25,23 @@ function P.new(parent,id,react)
  local liveCam=Instance.new("Camera");liveCam.FieldOfView=42;liveCam.CFrame=CFrame.lookAt(Vector3.new(0,3,15),Vector3.new(0,1.6,0));liveCam.Parent=live;live.CurrentCamera=liveCam
  local liveText=Instance.new("TextLabel");liveText.Position=UDim2.new(.48,4,0,196);liveText.Size=UDim2.new(.52,-12,0,88);liveText.BackgroundColor3=C(14,57,90);liveText.TextColor3=C(255,237,190);liveText.TextWrapped=true;liveText.TextScaled=true;liveText.Font=Enum.Font.GothamBold;liveText.Parent=root;rounded(liveText,8);local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=15;cap.Parent=liveText
  local self={root=root,caption=caption,view=view,world=world,camera=cam,broadcast=broadcast,live=live,liveWorld=liveWorld,liveCam=liveCam,liveText=liveText,liveRigs={},liveKey="",id=id,roster={},page=1,key="",rigs={},last=0,emotion={},msgs={}}
- self.cheer=button(root,"Cheer crew",UDim2.new(.54,0,0,252),UDim2.new(.43,-5,0,28),function()react("cheer");self.celebrate=os.clock()end);self.cheer.ZIndex=3
+ -- The four reaction buttons below the live feed are the only reaction row.
  self.next=button(root,"Next ›",UDim2.new(1,-71,0,2),UDim2.fromOffset(67,18),function()self.page=self.page%math.max(1,math.ceil(#self.roster/6))+1;P.build(self)end)
  for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do button(root,entry[1],UDim2.new((i-1)*.25,3,0,290),UDim2.new(.25,-6,0,26),function()react(entry[2]);self.celebrate=os.clock()end)end
+ local gameBox=Instance.new("Frame");gameBox.Name="RescueMinigames";gameBox.Position=UDim2.fromOffset(5,322);gameBox.Size=UDim2.new(1,-10,0,145);gameBox.BackgroundColor3=C(15,67,96);gameBox.Visible=false;gameBox.Parent=root;rounded(gameBox,8);self.gameBox=gameBox;self.gameMode="bubble";self.gameKey="";self.tiles={}
+ local score=Instance.new("TextLabel");score.Size=UDim2.new(1,-8,0,20);score.Position=UDim2.fromOffset(4,30);score.BackgroundTransparency=1;score.Font=Enum.Font.GothamBold;score.TextSize=11;score.TextColor3=C(255,238,195);score.Parent=gameBox;self.gameScore=score
+ self.bubbleTab=button(gameBox,"Bubble pop",UDim2.new(0,4,0,3),UDim2.new(.5,-6,0,25),function()self.gameMode="bubble";P.gameFrame(self)end)
+ self.memoryTab=button(gameBox,"Shell match",UDim2.new(.5,2,0,3),UDim2.new(.5,-6,0,25),function()self.gameMode="memory";P.gameFrame(self)end)
+ for i=1,6 do local col=(i-1)%3;local row=math.floor((i-1)/3);self.tiles[i]=button(gameBox,"",UDim2.new(col/3,4,0,54+row*40),UDim2.new(1/3,-8,0,36),function()
+  if not self.gameBox.Visible or not self.game or not self.root.Visible then return end
+  if self.gameMode=="bubble"then Games.pop(self.game,i)else if self.game.pairs==3 then self.game=Games.new(self.game.pops+math.floor(os.clock()*1000))else Games.flip(self.game,i,os.clock())end end;P.gameFrame(self)
+ end)end
  return self
+end
+function P.gameFrame(self)
+ if not self.game then return end;local g=self.game;local bubble=self.gameMode=="bubble";local colors={C(236,184,102),C(228,131,163),C(119,202,177)};local names={"Star","Shell","Pearl"}
+ self.gameScore.Text=bubble and ("Pop the bright bubble • "..g.pops.." popped") or (g.pairs==3 and "All matched! Tap any tile to play again." or ("Find matching pairs • "..g.pairs.."/3"));self.bubbleTab.BackgroundColor3=bubble and C(142,219,189) or C(236,208,151);self.memoryTab.BackgroundColor3=not bubble and C(142,219,189) or C(236,208,151)
+ for i,button in ipairs(self.tiles)do if bubble then button.Text=i==g.bubble and "POP!" or "○";button.BackgroundColor3=i==g.bubble and C(161,232,218) or C(98,156,173) else local visible=Games.visible(g,i);button.Text=visible and names[g.tiles[i]] or "?";button.BackgroundColor3=visible and colors[g.tiles[i]] or C(98,156,173) end end
 end
 function P.build(self)
  self.world:ClearAllChildren();self.rigs={};self.balloons={}
@@ -63,7 +77,10 @@ function P.update(self,s,watching)
  local roster={};local aboard=0;local survivors={};local me=nil
  for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)elseif q.status=="aboard" then aboard+=1;table.insert(survivors,q) end end
  self.root.Visible=watching==true or (watching and true) or false
- if not self.root.Visible then return end
+ if not self.root.Visible then self.gameBox.Visible=false;return end
+ local canPlay=me~=nil and me.status=="escaped" and s.phase=="dive" and not s.tutorial
+ self.gameBox.Visible=canPlay;self.root.Size=UDim2.new(1,-8,0,canPlay and 472 or 322)
+ if canPlay then local key=tostring(s.match)..":"..tostring(s.round);if self.gameKey~=key then self.gameKey=key;self.game=Games.new(s.match*97+s.round*113+(tonumber(self.id) or 1)%100000);self.gameMode="bubble"end;P.gameFrame(self)end
  table.sort(roster,function(a,b)if a.id==self.id then return b.id~=self.id elseif b.id==self.id then return false end;return a.id<b.id end)
  local keys={};for _,q in ipairs(roster)do table.insert(keys,q.id)end
  local k=s.match..":"..s.round..":"..table.concat(keys,",");self.roster=roster
@@ -92,7 +109,7 @@ function P.update(self,s,watching)
 end
 function P.frame(self,reduced)
  if not self.root.Visible then return end
- local t=os.clock();if t-self.last<.045 then return end;self.last=t
+ local t=os.clock();if self.gameBox.Visible and self.game and Games.tick(self.game,t)then P.gameFrame(self)end;if t-self.last<.045 then return end;self.last=t
  local aspect=self.view.AbsoluteSize.X/math.max(1,self.view.AbsoluteSize.Y);local distance=math.max(13,12.5/(math.tan(math.rad(18.5))*math.max(.4,aspect)));self.camera.CFrame=CFrame.lookAt(Vector3.new(0,4,distance),Vector3.new(0,1,0))
  local liveAspect=self.live.AbsoluteSize.X/math.max(1,self.live.AbsoluteSize.Y);local liveDistance=math.max(12,6/(math.tan(math.rad(21))*math.max(.4,liveAspect)))
  self.liveCam.CFrame=CFrame.lookAt(Vector3.new(0,2.8,liveDistance),Vector3.new(0,1.6,0))
