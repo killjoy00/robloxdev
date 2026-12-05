@@ -10,12 +10,15 @@ local R={}
 local map=Memory:GetHashMap("EZTriviaFriendRooms_v1")
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaRooms";remote.Parent=RS
 local reserved=game.PrivateServerId~="" and game.PrivateServerOwnerId==0
+-- Native paid/private servers are also unranked; Roblox owns their membership.
+local nativePrivate=game.PrivateServerId~="" and game.PrivateServerOwnerId~=0
+local private=reserved or nativePrivate
 local config=nil
 local invitations,parties,departing,rate,holds={},{},{},{},{}
 local canLeave
 local function send(p,s) if p.Parent==Players then remote:FireClient(p,s) end end
 local function notice(p,message) send(p,{kind="notice",message=message}) end
-function R.private() return reserved end
+function R.private() return private end
 function R.config() return config end
 function R.departing(p) return departing[p]==true end
 function R.holding(p) return (holds[p] or 0)>os.time() end
@@ -25,7 +28,7 @@ local function release(p)
     for _,party in pairs(parties) do party.accepted[p]=nil end
 end
 local function hold(p)
-    if reserved then return end
+    if private then return end
     local expires=os.time()+120;holds[p]=expires;p:SetAttribute("TriviaRoomSetup",true)
     task.delay(121,function() if holds[p]==expires then release(p) end end)
 end
@@ -40,7 +43,7 @@ local function admission(p)
     return p.Parent==Players and not departing[p] and canLeave(p)
 end
 local function refresh(p)
-    if reserved then
+    if private then
         send(p,{kind="room",private=true,settings=config and config.settings,host=config and config.host==p.UserId});return
     end
     local list={}
@@ -88,7 +91,7 @@ function R.init(admit)
         rate[p][kind]=t
         if not R.member(p) then return end
         if kind=="open" then
-            if reserved or admission(p) then hold(p);refresh(p) else notice(p,"Open Friends between matches.") end
+            if private or admission(p) then hold(p);refresh(p) else notice(p,"Open Friends between matches.") end
             return
         end
         if kind=="close" then
@@ -96,7 +99,7 @@ function R.init(admit)
             for guest,invite in pairs(invitations) do if invite.host==p then invitations[guest]=nil end end
             return
         end
-        if reserved then
+        if private then
             if kind=="leave" and admission(p) then
                 local options=Instance.new("TeleportOptions")
                 teleport({p},options)
