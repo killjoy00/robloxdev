@@ -2,13 +2,13 @@
   "universe": "10780773350",
   "place": "104059448588974",
   "scope": [
-    "home"
+    "settings"
   ],
   "zero_badge_cost": true,
   "visibility_change": false,
-  "source_run": 47543131169,
+  "source_run": 47439201024,
   "source_attempt": 1,
-  "reason": "Provider readback confirmed all four approved assets are active in the exact configuration; verify nested thumbnails and config ID instead of assuming an empty pagination cursor. Read only.",
+  "reason": "Update exact root place description without changing approved artwork; check native private-server public prerequisite. Preserve visibility and existing subscriptions.",
   "home_readback_only": true,
   "home_expected": [
     {
