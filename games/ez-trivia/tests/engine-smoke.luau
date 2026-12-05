@@ -21,6 +21,13 @@ for _,obj in ipairs(stage.lobby.model:GetDescendants()) do
     end
 end
 assert(n>150,"lobby geometry missing")
+for _,folder in ipairs({stage.model:FindFirstChild("Broadcast set dressing"),stage.lobby.model:FindFirstChild("Studio finish details")}) do
+    assert(folder and #folder:GetChildren()>=20,"set dressing missing")
+    for _,obj in ipairs(folder:GetDescendants()) do
+        if obj:IsA("BasePart") then assert(obj.Anchored and not obj.CanCollide and not obj.CanTouch and not obj.CanQuery,"decor obstructs play") end
+    end
+end
+print("EZ_BROADCAST_POLISH_PASS")
 assert(stage.lobby.model:FindFirstChild("backstage foundation") and stage.lobby.model:FindFirstChild("vault foundation"))
 local spawn=stage.model:FindFirstChild("Studio arrival")
 assert(spawn and spawn:IsA("SpawnLocation") and L.contains(spawn.Position.X,spawn.Position.Z))
@@ -85,7 +92,21 @@ for key,id in pairs(expectedBadges) do
 end
 for key in pairs(Shop.Badges) do assert(expectedBadges[key],"unverified badge key") end
 print("EZ_NATIVE_BADGES_ENGINE_PASS")
+local Pets=require(Server.PetPresentation)
+local fixture=Instance.new("Folder");fixture.Parent=workspace
+local torso=Instance.new("Part");torso.Name="Pet test torso";torso.Anchored=true;torso.Size=Vector3.new(2,2,1);torso.Parent=fixture
+local seenPets={}
+for _,id in ipairs({"pixelPup","orbitBot","quizBot","starPet"}) do
+    local pet=assert(Pets.build(fixture,torso,id,false))
+    assert(pet.folder:GetAttribute("PetKind")==id and pet.joint.Part0==torso and pet.joint.Part1 and not seenPets[pet.folder.Name])
+    seenPets[pet.folder.Name]=true
+    local count=0;for _,obj in ipairs(pet.folder:GetDescendants()) do if obj:IsA("BasePart") then count+=1;assert(not obj.CanCollide and not obj.CanTouch and not obj.CanQuery and obj.Massless) end end
+    assert(count>=7 and #pet.eyes==2)
+    Pets.react(pet,"correct");Pets.react(pet,"miss")
+end
+fixture:Destroy()
+print("EZ_ANIMATED_PETS_ENGINE_PASS")
 print("EZ_SHOP_ENGINE_PASS")
 stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS"
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS"
