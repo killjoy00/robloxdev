@@ -1,0 +1,32 @@
+{
+  "universe_id": "10780662763",
+  "place_id": "111700655370661",
+  "description": "How deep will you dare to dive? Explore Dive Club Harbor, board a colorful submarine with friends and choose STAY or ESCAPE before each checkpoint. Bank more points by diving deeper, but lose this dive's unbanked points if the hull bursts! Play six dives, cheer from the rescue pods, earn animal looks and submarine paint, try solo practice, and compete in the free Weekend Dive Cup. Optional purchases are cosmetic only.",
+  "previews": [
+    {
+      "key": "choice",
+      "altText": "Original illustration of animal divers deciding whether to stay or escape their yellow submarine."
+    },
+    {
+      "key": "harbor",
+      "altText": "Original illustration of Dive Club Harbor with colorful submarines and a lighthouse."
+    },
+    {
+      "key": "rescue",
+      "altText": "Original illustration of animal divers celebrating in colorful escape pods."
+    }
+  ],
+  "home": [
+    "choice",
+    "harbor",
+    "rescue"
+  ],
+  "passes": [
+    {
+      "key": "patron",
+      "name": "Harbor Patron",
+      "price": 79,
+      "description": "Permanent Pearlescent Patron submarine paint. Cosmetic only; no points, risk, XP or ranking advantage."
+    }
+  ]
+}
