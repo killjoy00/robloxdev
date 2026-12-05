@@ -72,7 +72,9 @@ assert(run.coopSize==4 and run.expeditions and Run.stage(run).bossHp>Run.Campaig
 assert(not Run.convoyCast(run,1,"aegis") and not Run.convoyCast(run,2,"mend") and Run.convoyCast(run,2,"aegis") and not Run.convoyCast(run,2,"aegis"))
 run.hull=20;assert(Run.convoyCast(run,4,"mend") and run.hull>20)
 for _=1,28 do Run.step(run,.1) end
-assert(Convoy.member(run.convoy,2).cooldown<13 and #run.friendly>0)
+assert(Convoy.member(run.convoy,2).cooldown<13)
+-- Wings may use instantaneous Pulse/Arc/Lance fire instead of homing projectiles.
+assert(#run.friendly>0 or (run.results.dealt.wing_pulse or 0)>0 or (run.results.dealt.convoy_escort or 0)>0)
 assert(Run.convoyLeave(run,1) and Convoy.captain(run.convoy,2) and not Run.convoyCast(run,2,"aegis"))
 run.phase="ended";run.stageClears=4;run.win=true
 local row=Career.summary(run,"convoy:2",day);row.mode="coop";row.role="Captain"
