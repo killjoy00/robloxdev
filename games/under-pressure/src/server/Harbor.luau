@@ -8,6 +8,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Queue=require(RS:WaitForChild("Shared"):WaitForChild("HarborQueue"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("HarborLayout"))
 local Routing=require(RS:WaitForChild("Shared"):WaitForChild("Routing"))
+local Events=require(RS.Shared:WaitForChild("Events"))
 local Art=require(script.Parent:WaitForChild("HarborArt"))
 local H={}
 local tickets=Memory:GetHashMap("DeepTroubleExpeditions_v1")
@@ -25,6 +26,7 @@ function H.ticket()
 end
 function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  local self={queue=Queue.new(math.min(100,Players.MaxPlayers)),pending={},shells={},activities={},closed=false,lastTick=0}
+ Queue.setMega(self.queue,Events.view(DateTime.now().UnixTimestampMillis).active,workspace:GetServerTimeNow())
  local function msg(p,t)if p and p.Parent==Players then notify(p,t)end end
  local function position(p)
   local char=p and p.Character;local root=char and char:FindFirstChild("HumanoidRootPart");local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -141,6 +143,7 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  end
  function self:tick(now)
   if now-self.lastTick<.25 then return end;self.lastTick=now
+  local released,eventChanged=Queue.setMega(self.queue,Events.view(DateTime.now().UnixTimestampMillis).active,now);if eventChanged then changed();for _,id in ipairs(released)do msg(Players:GetPlayerByUserId(tonumber(id)),"Mega Dive event closed. Try the next Weekend Dive Cup.")end end
   local disembark={}
   for id,key in pairs(self.queue.byPlayer)do
    local p=Players:GetPlayerByUserId(tonumber(id))

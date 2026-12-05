@@ -7,6 +7,7 @@ local Departure=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("D
 local Harbor=require(script.Parent:WaitForChild("Harbor"))
 local expedition,ticketStatus=Harbor.ticket()
 local Crew=require(ReplicatedStorage.Shared:WaitForChild("CrewSession"))
+local Routing=require(ReplicatedStorage.Shared:WaitForChild("Routing"))
 local Recap=require(ReplicatedStorage.Shared:WaitForChild("ExpeditionRecap"))
 local crew=Crew.new();local arrivalView=nil;local rematchView=nil;local crewStamp=""
 local harbor=nil
@@ -84,7 +85,7 @@ end
 travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
  local id=tostring(p.UserId);local session=sessions[id]
  return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0
-end,publish)
+end,publish,function()return harbor and harbor:snapshot() or nil end)
 local function readyForTravel(p)
  local session=sessions[tostring(p.UserId)]
  return p.Parent==Players and session~=nil and not session.loading and #session.queue==0 and not travel.busy[p.UserId]
@@ -153,6 +154,7 @@ task.spawn(function()local owned=Patron.owns(p);if p.Parent==Players then patron
    session.loadedOK=ok;session.loading=false;refreshProfile(id)
    if not identityChanged[id] and restoreLook(id) then publish() end
    if ok then Boards.enqueue(id,Profiles.progress(data,DateTime.now().UnixTimestampMillis));local current=Players:GetPlayerByUserId(p.UserId);if current then homecoming(current,id,data)end end
+   if harborMode and p.Parent==Players then travel:acceptInvite(p)end
    flush(id)
   end)
  else pushPrivate(id) end
@@ -180,7 +182,8 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if lastRequest[id] and t-lastRequest[id]<.06 then return false end
  lastRequest[id]=t
  if harbor and harbor:busy(p) then return false end
- if action=="clientReady" and not harborMode then
+ if action=="inviteLink" and harbor then return travel:invite(p)
+ elseif action=="clientReady" and not harborMode then
   local q=s.players[id];if q and not q.bot and q.connected~=false and a==s.match then Crew.client(crew,id);return true end;return false
  elseif action=="lessonStarted" and harbor then if not lessonStarted[id] then lessonStarted[id]=t;Telemetry.event(p,"GuidedLessonStarted",1)end;return true
  elseif action=="lessonCompleted" and harbor then if lessonStarted[id] and t-lessonStarted[id]>=6 and not lessonDone[id]then lessonDone[id]=true;Telemetry.event(p,"GuidedLessonSelfReportedComplete",1)end;return true
@@ -253,7 +256,7 @@ while true do
  if reactionDirty and t>=reactionAt then reactionDirty=false;reactionAt=t+.25;stateEvent:FireAllClients("reactions",{revision=s.revision,messages=s.messages}) end
  if harborMode then harbor:tick(t)
  elseif s.phase=="lobby" and expedition and arrivalDeadline then
-  local minimum=expedition.mode=="practice" and 1 or 3
+  local minimum=Routing.minimum(expedition.mode)
   local view,go=Crew.arrival(crew,s.players,function(id)return available(id,false)end,minimum,#expedition.ids,arrivalDeadline,t)
   arrivalView=view;announce(view,"arrival:")
   if go then
@@ -263,7 +266,7 @@ while true do
    s.waitingNotice=true;for _,p in ipairs(Players:GetPlayers())do notify(p,"Waiting for the required crew and loaded clients. You may return to the harbor.")end
   end
  elseif s.phase=="finished" and expedition then
-  local minimum=expedition.mode=="practice" and 1 or 3
+  local minimum=Routing.minimum(expedition.mode)
   local view,go=Crew.rematch(crew,s.players,function(id)return available(id,true)end,minimum,t)
   rematchView=view;announce(view,"rematch:")
   if go then launchMatch(t)end
@@ -274,7 +277,7 @@ while true do
    local gameId=serverSession..":"..s.match
    local hasBots=false;for _,q in pairs(s.players) do if q.bot then hasBots=true end end
    for id,q in pairs(s.players) do if not q.bot and q.connected and q.status~="spectator" and #q.dives>0 and recorded[id]~=gameId then
-    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,startedAt=matchStartedAt,eligibleOnline=not hasBots and #q.dives==6 and (function()local n=0;for _,other in pairs(s.players)do if not other.bot and other.connected and #other.dives==6 then n+=1 end end;return n>=3 end)(),opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
+    recorded[id]=gameId;local record={id=gameId,rank=q.rank or 1,total=q.total,dives=table.clone(q.dives),practice=hasBots,mode=expedition and expedition.mode or "public",startedAt=matchStartedAt,eligibleOnline=not hasBots and #q.dives==6 and (function()local n=0;for _,other in pairs(s.players)do if not other.bot and other.connected and #other.dives==6 then n+=1 end end;return n>=3 end)(),opponents=Career.opponents(s.players,id),at=DateTime.now().UnixTimestampMillis}
     enqueue(id,record,nil,0);local who=Players:GetPlayerByUserId(tonumber(id));if who and #q.dives==6 then Telemetry.step(who,5);Telemetry.event(who,"ExpeditionCompleted",1,hasBots and "practice" or "online");Telemetry.event(who,"ExpeditionDurationSeconds",math.max(0,math.floor((record.at-matchStartedAt)/1000)),hasBots and "practice" or "online");if Events.admit(record.startedAt,record.at,record.eligibleOnline)then Telemetry.event(who,"CupExpeditionCompleted",1)end end
    end end
   end

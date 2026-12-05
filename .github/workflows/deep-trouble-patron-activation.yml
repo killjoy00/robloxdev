@@ -1,0 +1,33 @@
+name: Deep Trouble verified patron activation
+on:
+  workflow_run:
+    workflows: ["Publish Under Pressure"]
+    types: [completed]
+    branches: ["build/under-pressure"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: deep-trouble-patron-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == 'killjoy00/robloxdev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Verify published entitlement and activate exact cosmetic pass
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PUBLICATION_RUN: ${{ github.event.workflow_run.id }}
+          PUBLICATION_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash games/under-pressure/listing/activate-patron.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-patron-verification
+          path: patron-results/*.json

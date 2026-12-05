@@ -171,5 +171,5 @@ assert(not Events.admit(saturday-1,saturday+1000,true) and not Events.admit(satu
 local cupP=Progress.normalize(nil);for i=1,3 do Progress.add(cupP,{id="cup"..i,at=saturday+10000+i,startedAt=saturday,rank=1,total=30+i,practice=false,eligibleOnline=true,dives=dives})end
 local cupV=Progress.view(cupP,{},saturday+20000).cup;assert(cupV.best==33 and cupV.completed==3 and ShipCatalog.allowed("cup",{},cupP))
 assert(not ShipCatalog.allowed("patron",{},cupP,false) and ShipCatalog.allowed("patron",{},cupP,true))
-assert(not require("../src/shared/PatronCatalog").configured())
-print("Weekend Cup boundaries, human-only admission, earned event paint and fail-closed patron pass passed")
+local Patron=require("../src/shared/PatronCatalog");assert(Patron.configured() and Patron.id==2108767654 and Patron.recommendedRobux==79)
+print("Weekend Cup boundaries, human-only admission, earned event paint and exact cosmetic patron pass passed")

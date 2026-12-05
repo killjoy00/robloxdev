@@ -23,7 +23,8 @@ function L.new(parent,command,id,portrait,openLocker,react)
    local ok,allowed=pcall(function()return SocialService:CanSendGameInviteAsync(Players.LocalPlayer)end)
    local still=self.state and not self.state.tutorial and (self.state.phase=="lobby" or self.state.phase=="finished")
    if ok and allowed and still then
-    local options=Instance.new("ExperienceInviteOptions");options.PromptMessage="Join my Under Pressure crew!"
+    local options=Instance.new("ExperienceInviteOptions");options.PromptMessage="Join my Deep Trouble crew!"
+    if self.state.harbor then local good,link=pcall(function()return command:InvokeServer("inviteLink")end);if good and type(link)=="table" and link.ok and type(link.launchData)=="string" then options.LaunchData=link.launchData end end
     local success=pcall(function()SocialService:PromptGameInvite(Players.LocalPlayer,options)end);options:Destroy()
     self.inviteNote=success and "Choose friends in Roblox's invitation menu." or "Invites unavailable here. Try Roblox's Friends menu."
    else self.inviteNote="Invites unavailable on this account or device."end
@@ -43,8 +44,9 @@ function L.new(parent,command,id,portrait,openLocker,react)
    task.delay(26,function()self.travelBusy=false end)
   end)
  end
- self.find=button(parent,"Find crew",UDim2.new(0,2,0,90),UDim2.new(.5,-4,0,28),function()travel("findCrew")end)
- self.party=button(parent,"Private party",UDim2.new(.5,2,0,90),UDim2.new(.5,-4,0,28),function()travel("createParty")end)
+ self.find=button(parent,"Find crew",UDim2.new(0,2,0,90),UDim2.new(.34,-4,0,28),function()travel("findCrew")end)
+ self.mega=button(parent,"Find Mega",UDim2.new(.34,2,0,90),UDim2.new(.33,-4,0,28),function()travel("findCrew","mega")end)
+ self.party=button(parent,"Private party",UDim2.new(.67,2,0,90),UDim2.new(.33,-4,0,28),function()travel("createParty")end)
  self.code=Instance.new("TextBox");self.code.PlaceholderText="12-character crew code";self.code.Text="";self.code.ClearTextOnFocus=false;self.code.TextSize=11;self.code.TextColor3=C(232,246,226);self.code.BackgroundColor3=C(48,96,110);self.code.Size=UDim2.new(.65,-4,0,27);self.code.Position=UDim2.fromOffset(2,121);self.code.Parent=parent;round(self.code,7)
  self.join=button(parent,"Join",UDim2.new(.65,2,0,121),UDim2.new(.35,-4,0,27),function()travel("joinParty",self.code.Text)end)
  self.scroll=Instance.new("ScrollingFrame");self.scroll.Position=UDim2.fromOffset(0,153);self.scroll.Size=UDim2.new(1,0,1,-91);self.scroll.BackgroundTransparency=1;self.scroll.ScrollBarThickness=4;self.scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;self.scroll.CanvasSize=UDim2.new();self.scroll.Parent=parent
@@ -59,7 +61,7 @@ function L.frame(self)
  self.hold.Visible=not s.harbor and s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
  self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Hold departure for friends (90s)"
  local y=self.hold.Visible and 91 or 59
- self.find.Position=UDim2.new(0,2,0,y);self.party.Position=UDim2.new(.5,2,0,y)
+ self.find.Position=UDim2.new(0,2,0,y);self.mega.Position=UDim2.new(.34,2,0,y);self.party.Position=UDim2.new(.67,2,0,y)
  self.code.Position=UDim2.fromOffset(2,y+31);self.join.Position=UDim2.new(.65,2,0,y+31)
  self.scroll.Position=UDim2.fromOffset(0,y+62);self.scroll.Size=UDim2.new(1,0,1,-(y+62))
  if s.partyCode and self.code.Text=="" and not self.code:IsFocused() then self.code.Text=s.partyCode end
