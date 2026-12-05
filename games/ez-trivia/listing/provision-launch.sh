@@ -158,7 +158,15 @@ home)
       .homepageThumbnails as $actual |
       ([$actual[]|select(.personalizedConfigStatus=="Active")|.homepageThumbnailId]|sort)==([$expected[0].home_expected[].homepageThumbnailId]|sort)
     ' "$out/home-before.json" >/dev/null
-    jq -e '(.personalizedConfigs|type)=="array" and (.personalizedConfigs|length)==1 and (.nextCursor // "")==""' "$out/home-active-before.json" >/dev/null
+    # Provider returns an opaque nextCursor even for this active configuration.
+    # Match the exact config ID and all four active nested thumbnails, independent of cursor presence.
+    jq -e --slurpfile expected "$retry" '
+      .personalizedConfigs as $configs |
+      ($configs|type)=="array" and
+      ([$configs[]|select(.id==$expected[0].home_configuration_id and .personalizedConfigStatus=="Active")]|length)==1 and
+      ([$configs[]|select(.id==$expected[0].home_configuration_id)|.thumbnails[]|select(.personalizedThumbnailStatus=="Active" and .homepageThumbnailStatus=="Active")|{homepageThumbnailId,assetId:(.assetId|tostring)}]|sort_by(.homepageThumbnailId))==
+      ([$expected[0].home_expected[]|{homepageThumbnailId,assetId}]|sort_by(.homepageThumbnailId))
+    ' "$out/home-active-before.json" >/dev/null
     echo "EZ_HOME_ACTIVE_VERIFIED $(jq -c '[.home_expected[].homepageThumbnailId]' "$retry")"
     exit 0
   fi
