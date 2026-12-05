@@ -14,7 +14,7 @@ function T.observe(player,s)
     local t=s.telemetry
     if not t then t={joined=os.clock(),firstSeen=s.profile.firstFlightSeen,runId=nil};s.telemetry=t;T.event(player,"SessionReady") end
     if not t.firstSeen and s.profile.firstFlightSeen then
-        t.firstSeen=true;T.event(player,"FirstFlightCompleted")
+        t.firstSeen=true;T.event(player,"FirstFlightResolved")
     end
     local r=s.run
     if not r or not s.runId or s.unsavedStart then return end
@@ -40,7 +40,9 @@ end
 function T.disconnect(player,s)
     local t=s.telemetry
     if not t then return end
-    T.event(player,"SessionSeconds",math.max(0,math.floor(os.clock()-t.joined)))
-    if s.run and s.run.phase~="ended" and not s.suspended and not s.simulator then T.event(player,t.mode and t.mode.."Disconnected" or "FlightDisconnected") end
+    pcall(function() Analytics:LogCustomEvent(player,"SessionSeconds",math.max(0,math.floor(os.clock()-t.joined))) end)
+    if s.run and s.run.phase~="ended" and not s.suspended and not s.simulator then
+        pcall(function() Analytics:LogCustomEvent(player,t.mode and t.mode.."Disconnected" or "FlightDisconnected",1) end)
+    end
 end
 return T

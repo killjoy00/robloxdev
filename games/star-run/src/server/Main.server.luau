@@ -257,7 +257,7 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="coopReward" then s.message="Convoy settlement saved. Team records and Cores credited." end
                 if not s.practice then Boards.sync(player.UserId,s.profile,s.run and s.run.dailyDay) end
                 if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
-            elseif operation=="firstFlightSkip" then s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
+            elseif operation=="firstFlightSkip" then Telemetry.event(player,"FirstFlightSkipped");s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
             else
                 s.pendingPurchase=nil
                 if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end

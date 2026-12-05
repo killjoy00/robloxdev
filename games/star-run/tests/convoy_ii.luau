@@ -75,5 +75,62 @@ for _=1,100 do Q.update(q,1/20,"auto") end
 assert(q.low)
 for _=1,600 do Q.update(q,1/60,"auto") end
 assert(not q.low)
+-- Individual rank/slot/cooldown isolation and actual weapon damage.
+local independent=convoy()
+local wingA,wingB=independent.convoy[2],independent.convoy[3]
+independent.level=12;C.tick(independent,.1)
+assert(wingA.points==4 and wingB.points==4)
+assert(C.draft(independent,2,"arc") and C.draft(independent,2,"arc"))
+assert(wingA.weaponRanks.arc==2 and not wingB.weaponRanks.arc and not independent.weaponRanks.arc)
+assert(C.draft(independent,2,"mend") and C.draft(independent,2,"mend"))
+assert(wingA.abilityRanks.mend==2 and not wingB.abilityRanks.mend and wingA.points==0)
+assert(not C.draft(independent,2,"pulse") and not C.draft(independent,1,"pulse") and not C.draft(independent,999,"arc") and not C.draft(independent,3,"unknown"))
+assert(Run.convoyCast(independent,2,"mend") and C.cooldown(wingA,"mend")>0 and C.cooldown(wingA,"aegis")==0)
+assert(not Run.convoyCast(independent,2,"mend") and Run.convoyCast(independent,2,"aegis"))
+assert(C.cooldown(wingA,"aegis")>0 and C.cooldown(wingB,"barrage")==0)
+local snap2=Run.snapshot(independent);snap2.convoy[2].weaponRanks.arc=99;snap2.convoy[2].abilityRanks.mend=99
+assert(wingA.weaponRanks.arc==2 and wingA.abilityRanks.mend==2)
+independent.weaponRanks={};independent.enemies={{id=812,kind="gunship",hp=10000,maxHp=10000,x=0,z=-10,speed=0,fire=999,interval=999,damage=0}}
+wingA.weaponTimers.arc=0
+Run.step(independent,.1)
+assert(independent.enemies[1].hp<10000 and (independent.results.dealt.wing_arc or 0)>0)
+-- Only the right counter unlocks a six-second opening. Missing roles cannot deadlock.
+for world=1,4 do
+    local raid=convoy();raid.world=world;raid.boss=true
+    assert(C.raidTick(raid,4)==0 and raid.raid.state=="counter" and C.raidDamage(raid)<1)
+    assert(not C.raidCast(raid,"invalid"))
+    local spec=C.RaidSpecs[world]
+    assert(C.raidCast(raid,spec.role) and raid.raid.state=="exposed" and C.raidDamage(raid)>1)
+    assert(not C.raidCast(raid,spec.role))
+    C.raidTick(raid,6);C.raidTick(raid,9)
+    assert(raid.raid.state=="counter" and C.raidTick(raid,9)==spec.penalty and raid.raid.missed==1 and C.raidDamage(raid)==1)
+    raid.boss=false;C.raidTick(raid,.1);assert(not raid.raid)
+end
+-- Reconnect retains the old pilot's resources and never promotes twice.
+local reconnect=convoy();local saved=reconnect.convoy[1];saved.rescues=0;reconnect.hull=57
+assert(Run.convoyLeave(reconnect,1) and C.captain(reconnect.convoy,2))
+assert(C.rejoin(reconnect,1) and saved.active and not saved.captain and saved.hull==57 and saved.rescues==0)
+assert(not C.rejoin(reconnect,1) and C.captain(reconnect.convoy,2))
+reconnect.phase="ended";assert(Run.convoyLeave(reconnect,1) and not C.rejoin(reconnect,1))
+-- Bounded seeded stress scenarios: solo simulation, two- and four-pilot teams.
+for _,size in ipairs({2,4}) do
+    for seed=1,12 do
+        local stress=Run.new(seed,{},"vanguard","rookie",nil,"standard",true)
+        local roster={}
+        for j=1,size do roster[j]={id=j,name="P"..j,shipId=({"vanguard","bulwark","arcwing","lancer"})[j],pilotId="rookie"} end
+        assert(Run.configureConvoy(stress,roster))
+        for step=1,300 do
+            if stress.phase~="combat" then break end
+            Run.step(stress,.1)
+            assert(#stress.enemies<=40 and #stress.friendly<=96 and #stress.bullets<=120)
+            for _,member in ipairs(stress.convoy) do
+                assert(member.hull>=0 and member.hull<=member.maxHull+.001 and member.shield>=0 and member.shield<=member.maxShield+.001)
+            end
+        end
+    end
+end
+assert(I.owned(p,"uniform","arctic",true) and not I.owned(p,"uniform","arctic",false))
+assert(not I.owned(p,"departure","glacier",false) and I.owned(p,"departure","glacier",true))
+print("Convoy III: independent weapons and actives, 4 fail-open raid mechanics, reconnect, 24 seeded bounded scenarios and cosmetic authority passed")
 print("Convoy II: independent targeted hulls, rescue charges, personal wing training, promotion, identity entitlement and adaptive quality passed")
 return true

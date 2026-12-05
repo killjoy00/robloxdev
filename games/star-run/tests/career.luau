@@ -53,6 +53,7 @@ p=finishDaily(p,"c","2026-12-05",200,13)
 p=finishDaily(p,"d","2026-12-06",250,7)
 assert(p.cores==63 and p.dailyDays==3 and p.stats.finishedRuns==3 and #p.history==4 and p.discovery["enemy:scout"])
 assert(Career.styleOwned(p,"spectrum",false) and not Career.styleOwned(p,"royal",false))
+for _,id in ipairs({"arctic","ember","eclipse"}) do assert(Career.styleOwned(p,id,true) and not Career.styleOwned(p,id,false)) end
 assert(not Profile.apply(p,"style","bad",{ship="vanguard",style="royal",verifiedPremium=false}))
 p=assert(Profile.apply(p,"style","paint",{ship="vanguard",style="spectrum",verifiedPremium=false}))
 p=assert(Profile.apply(p,"preference","sound",{key="music",value=0}))
