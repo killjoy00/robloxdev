@@ -52,7 +52,7 @@ local summary=label("RoundResult",UDim2.fromScale(.05,.695),UDim2.fromScale(.9,.
 local receiptKey="";local cameraPose=nil;local cameraDive=""
 local id=tostring(player.UserId)
 local Destinations=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"));local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
-local training=nil;local liveState=nil;local guide=nil;local lessonReported=false;local lessonId=0;local trainingRevision=-1;local completedLesson=false
+local training=nil;local liveState=nil;local guide=nil;local captureDemo=false;local capture=nil;local CaptureAssistant=require(script.Parent:WaitForChild("CaptureAssistant"));local CapturePlan=require(RS.Shared:WaitForChild("CapturePlan"));local lessonReported=false;local lessonId=0;local trainingRevision=-1;local completedLesson=false
 -- Every social action during a lesson is local. No profile writes or server reactions.
 local socialCommand={};function socialCommand:InvokeServer(action,...)
  if training then if action=="react" then return Tutorial.react(training,(...),Workspace:GetServerTimeNow()) end;return false end
@@ -68,10 +68,10 @@ local HarborView=require(script.Parent:WaitForChild("HarborView"));local harborV
 local HarborCrew=require(script.Parent:WaitForChild("HarborCrew"));local harborCrew=HarborCrew.new()
 local PromptService=game:GetService("ProximityPromptService")
 local inHarbor=false
-local port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
+local port;port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
  if kind=="sound" then Audio.mute(audio,not audio.muted)elseif kind=="avatars" then HarborCrew.setEnabled(harborCrew,not harborCrew.enabled)else Effects.setReduced(fx,not fx.reduced)end
  soundToggle.Text=audio.muted and "Sound off" or "Sound on";reduced.Text=fx.reduced and "FX low" or "FX on"
-end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end)
+end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end,function()if capture then social.panel.Visible=false;port.options.Visible=false;CaptureAssistant.open(capture)end end)
 local function me()
  if s then for _,p in ipairs(s.players) do if p.id==id then return p end end end
 end
@@ -152,7 +152,7 @@ local function lessonLabels()
   title.Text="Training • meet the crew";status.Text="One scripted dive with Pebble and Fin. No records or unlocks."
   stay.Visible=true;escape.Visible=true;stay.Text="Start lesson";escape.Text="Back to crew"
  elseif s.phase=="finished" then
-  completedLesson=true;if guide then guide.complete=true end;if not lessonReported then lessonReported=true;task.spawn(function()pcall(function()command:InvokeServer("lessonCompleted")end)end)end;title.Text="Training complete"
+  if not captureDemo then completedLesson=true;if guide then guide.complete=true end;if not lessonReported then lessonReported=true;task.spawn(function()pcall(function()command:InvokeServer("lessonCompleted")end)end)end end;title.Text="Training complete"
   status.Text=p and p.status=="escaped" and ("You banked "..p.earned.." training points! Real matches have six dives.") or "Soggy lesson! Staying through a collapse earns zero."
   stay.Visible=true;escape.Visible=true;stay.Text="Try again";escape.Text="Ready room"
  elseif p and p.status=="escaped" then
@@ -168,18 +168,19 @@ end
 local lessonControls=nil
 local function endTraining()
  if lessonControls then lessonControls:Enable();lessonControls=nil end
- training=nil;trainingRevision=-1;social.panel.Visible=false;social.wasWatching=false;social.focus=nil
+ training=nil;captureDemo=false;trainingRevision=-1;social.panel.Visible=false;social.wasWatching=false;social.focus=nil
  if liveState then update(liveState) end
  lessonLabels()
 end
-local function beginTraining()
+local function beginTraining(recording)
  if not liveState or (liveState.phase~="lobby" and liveState.phase~="finished") then return end
+ if recording==true and not CapturePlan.safeHarbor(liveState,id) then return end;captureDemo=recording==true
  local look=nil;for _,q in ipairs(liveState.players)do if q.id==id then look=q;break end end
  if liveState.harbor then local ok,controls=pcall(function()return require(player.PlayerScripts:WaitForChild("PlayerModule",5)):GetControls()end);if ok and controls then lessonControls=controls;controls:Disable()end end
- if guide then guide.seen=true;guide.root.Visible=false end;if liveState.harbor then task.spawn(function()pcall(function()command:InvokeServer("lessonStarted")end)end)end
+ if guide then guide.seen=true;guide.root.Visible=false end;if liveState.harbor and not captureDemo then task.spawn(function()pcall(function()command:InvokeServer("lessonStarted")end)end)end
  lessonId-=1;training=Tutorial.new(Rules,id,player.DisplayName,look,lessonId);trainingRevision=training.state.revision
  social.panel.Visible=false;social.wasWatching=false;social.focus=nil
- update(Tutorial.snapshot(training));lessonLabels()
+ update(Tutorial.snapshot(training));lessonLabels();return true
 end
 local Guide=require(script.Parent:WaitForChild("GuideUI"));guide=Guide.new(gui,beginTraining,function()task.spawn(function()pcall(function()command:InvokeServer("lessonSkipped")end)end)end)
 lessonButton.Activated:Connect(function()if training then endTraining()else beginTraining()end end)
@@ -195,14 +196,28 @@ local function choose(choice)
  end)
 end
 stay.Activated:Connect(function()
- if not s then return end
+ if not s or captureDemo then return end
  if training then if s.phase=="lobby" then Tutorial.start(training,Workspace:GetServerTimeNow());update(Tutorial.snapshot(training));lessonLabels() elseif s.phase=="finished" then beginTraining()else choose("stay")end;return end
  if s.phase=="finished" then local m=s.match;task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("start",m)end);if not ok or not result then status.Text="Rematch request unavailable. Try again."end end) elseif s.phase~="lobby" then choose("stay") end
 end)
 escape.Activated:Connect(function()
+ if captureDemo then return end
  if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
  if s and (s.phase=="lobby" or s.phase=="finished") then task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("returnHarbor")end);if not ok or not result then status.Text="Wait for career storage or try returning again."end end) else choose("escape") end
 end)
+capture=CaptureAssistant.new(gui,{
+ valid=function()return CapturePlan.safeHarbor(liveState,id) and not passage.root.Visible and (not training or captureDemo)end,
+ note=function(message)HarborUI.note(port,message,8)end,
+ lesson=function()
+  if not CapturePlan.safeHarbor(liveState,id) or training then return false end
+  if not beginTraining(true) then return false end
+  if not Tutorial.start(training,Workspace:GetServerTimeNow())then endTraining();return false end
+  trainingRevision=training.state.revision;update(Tutorial.snapshot(training));lessonLabels();return true
+ end,
+ inLesson=function()return captureDemo and training~=nil end,
+ lessonFinished=function()return captureDemo and training and training.state.phase=="finished"end,
+ finish=function()if captureDemo and training then endTraining()end end
+})
 local publicState=nil;local privateState=nil;local latestReactions=nil
 local function receiveLive(new)
  liveState=new
@@ -260,13 +275,15 @@ local clientReadyMatch=nil;local readyRequestAt=-100;local readyInFlight=false;l
 RunService.RenderStepped:Connect(function(dt)
  if not s and os.clock()-lastStatePoll>2 then lastStatePoll=os.clock();task.spawn(function()local ok,packet=pcall(function()return command:InvokeServer("state")end);if ok and packet then acceptPublic(packet.public);acceptPrivate(packet.private);compose(packet.ownChoice)end end)end
  if social.lounge then LobbyUI.frame(social.lounge)end
+ if capture then CaptureAssistant.frame(capture)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
+ if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
-  if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible)end
-  Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible);port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
-  harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible
-  local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
+  if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end
+  Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture));port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
+  harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible and not capture.root.Visible and not CaptureAssistant.busy(capture)
+  local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum and not CaptureAssistant.camera(capture,camera) then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
  end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
