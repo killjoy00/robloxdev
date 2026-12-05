@@ -6,9 +6,9 @@
   ],
   "zero_badge_cost": true,
   "visibility_change": false,
-  "source_run": 47539942751,
-  "source_attempt": 2,
-  "reason": "Previous run created four approved Home assets and posted personalization create, but response verifier assumed undocumented homepageThumbnailIds field. Read-only exact-ID/asset and active flags verification; no duplicate uploads or configuration writes.",
+  "source_run": 47543131169,
+  "source_attempt": 1,
+  "reason": "Provider readback confirmed all four approved assets are active in the exact configuration; verify nested thumbnails and config ID instead of assuming an empty pagination cursor. Read only.",
   "home_readback_only": true,
   "home_expected": [
     {
@@ -31,5 +31,6 @@
       "homepageThumbnailId": "3580b991-6566-470f-b440-6dfe7a0c5533",
       "assetId": "139529154297356"
     }
-  ]
+  ],
+  "home_configuration_id": "05a37f89-fa5d-4ba9-8afd-41a606d72ae9"
 }
