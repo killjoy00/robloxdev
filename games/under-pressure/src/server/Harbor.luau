@@ -43,10 +43,14 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
  function self:leave(p)local id=tostring(p.UserId);if Queue.leave(self.queue,id,workspace:GetServerTimeNow())then changed();msg(p,"Disembarked. Explore the harbor.");return true end;return false end
  function self:remove(p)local id=tostring(p.UserId);self.pending[id]=nil;self.shells[id]=nil;self.activities[id]=nil;if Queue.remove(self.queue,id,workspace:GetServerTimeNow())then changed()end end
  function self:busy(p)local id=tostring(p.UserId);local key=self.queue.byPlayer[id];return self.pending[id]~=nil or (key~=nil and self.queue.bays[key].launching) end
- function self:board(p,key)
-  if self.closed or self:busy(p) or not canBoard(p) then msg(p,"Wait for your profile or current transfer.");return end
-  if not atBay(p,key)then msg(p,"Step onto the boarding pier.");return end
-  local ok,note=Queue.board(self.queue,tostring(p.UserId),key,workspace:GetServerTimeNow());msg(p,note);if ok then if self.queue.byPlayer[tostring(p.UserId)]==key then activate(p,"boarded",Queue.specs[key].mode)end;changed()end
+ function self:board(p,key,joinOnly)
+  if not Queue.specs[key] then return false end
+  if self.closed or self:busy(p) or not canBoard(p) then msg(p,"Wait for your profile or current transfer.");return false end
+  if not atBay(p,key)then msg(p,"Follow the marker onto the boarding pier.");return false end
+  local id=tostring(p.UserId);local previous=self.queue.byPlayer[id]
+  local ok,note=Queue.board(self.queue,id,key,workspace:GetServerTimeNow(),joinOnly);msg(p,note)
+  if ok and previous~=self.queue.byPlayer[id] then if self.queue.byPlayer[id]==key then activate(p,"boarded",Queue.specs[key].mode)end;changed()end
+  return ok
  end
  self.art=Art.build(function(p,key)
   if self.closed or self:busy(p)then return end
