@@ -434,7 +434,7 @@ local function geometry()
     panel.Size=UDim2.fromOffset(g.width,g.height)
     if mobile then
         place(scroll,"scroll");place(scrollNotice,"scrollNotice")
-        scroll.CanvasSize=UDim2.fromOffset(0,g.canvas);scroll.ScrollingEnabled=g.overflow
+        scroll.CanvasSize=UDim2.new(1,0,0,g.canvas);scroll.ScrollingEnabled=g.overflow
         local key=tostring(data.matchId)..":"..phase..":"..tostring(data.number)
         if key~=lastScrollQuestion then scroll.CanvasPosition=Vector2.zero;lastScrollQuestion=key end
     else lastScrollQuestion="" end
@@ -510,6 +510,9 @@ local function geometry()
     local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
     local buttonW=width<560 and 78 or 68
     local barW=math.min(width-16,cols*(buttonW+4))
+    if mobile and not lobby then
+        barW=math.min(barW,math.floor(width*.55));score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32)
+    end
     quick.Size=UDim2.fromOffset(barW,rows*35)
     for i,b in ipairs(buttons) do
         local col=(i-1)%cols;local row=math.floor((i-1)/cols)
