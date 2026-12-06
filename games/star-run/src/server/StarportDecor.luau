@@ -1,5 +1,7 @@
 -- Starport architecture and visual identity. Cosmetic pieces stay anchored.
 local D={}
+local TextService=game:GetService("TextService")
+local Typography=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Typography"))
 local V=Vector3.new
 local CF=CFrame.new
 local RGB=Color3.fromRGB
@@ -15,7 +17,7 @@ local function b(parent,name,sx,sy,sz,x,y,z,c,m,solid)
     return p(parent,name,V(sx,sy,sz),V(x,y,z),c,m,solid)
 end
 -- High-density signs: explicit integer text sizes on bounded, fixed canvases.
--- They do not shrink to fit arbitrary strings or compete with BillboardGuis.
+-- Measure real glyph bounds against the fixed canvas, including live leaderboard updates.
 local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
     local plate=b(parent,name,sx,sy,.24,x,y,z,palette.ink,Enum.Material.SmoothPlastic)
     local density=math.min(90,math.floor(1536/math.max(sx,sy)),math.floor(96/(sy*(subtitle~="" and .43 or .68))))
@@ -25,7 +27,8 @@ local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
     local bar=Instance.new("Frame");bar.Size=UDim2.fromScale(.021,1);bar.BackgroundColor3=c;bar.BorderSizePixel=0;bar.Parent=bg
     local function line(name,t,top,height,size,col,font,wrap)
         local l=Instance.new("TextLabel");l.Name=name;l.BackgroundTransparency=1;l.Position=UDim2.fromScale(.045,top);l.Size=UDim2.fromScale(.91,height)
-        l.Text=t;l.TextColor3=col;l.TextScaled=false;l.TextSize=math.floor(math.max(14,math.min(96,size, w/(math.max(1,#t)*.56))));l.TextWrapped=wrap==true
+        l.Text=t;l.TextColor3=col;l.TextScaled=false;l.TextSize=math.floor(math.clamp(size,14,96));l.TextWrapped=wrap==true;l.TextStrokeTransparency=1
+        if not wrap then l.TextTruncate=Enum.TextTruncate.AtEnd end
         l.Font=font;l.TextXAlignment=Enum.TextXAlignment.Center;l.TextYAlignment=Enum.TextYAlignment.Center;l.Parent=bg
         return l
     end
@@ -34,6 +37,18 @@ local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
     if string.sub(name,1,8)=="Ranking_" then
         sub.Position=UDim2.fromScale(.045,.37);sub.Size=UDim2.fromScale(.91,.59);sub.TextSize=math.floor(h*.13);sub.TextYAlignment=Enum.TextYAlignment.Top
         local titleLabel=bg:FindFirstChild("Title");titleLabel.Position=UDim2.fromScale(.045,.02);titleLabel.Size=UDim2.fromScale(.91,.32);titleLabel.TextSize=math.floor(h*.23)
+    end
+    for _,label in ipairs({bg:FindFirstChild("Title"),sub}) do
+        local preferred=label.TextSize
+        local width=math.floor(w*label.Size.X.Scale)-6
+        local height=math.floor(h*label.Size.Y.Scale)-4
+        local function fit()
+            label.TextSize=Typography.choose(preferred,math.min(preferred,14),width,height,function(size,available)
+                local bounds=TextService:GetTextSize(label.Text,size,label.Font,Vector2.new(label.TextWrapped and available or 100000,100000))
+                return bounds.X,bounds.Y
+            end)
+        end
+        fit();label:GetPropertyChangedSignal("Text"):Connect(fit)
     end
     return plate
 end
