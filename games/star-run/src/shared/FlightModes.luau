@@ -61,7 +61,7 @@ function F.daily(day,Meta)
     return {day=day,seed=seed,ship=ships[ordinal%#ships+1],pilot=pilots[math.floor(ordinal/7)%#pilots+1],grade=grade.name,share=share,hangar=ranks}
 end
 function F.score(s)
-    return math.floor(math.clamp((s.stageClears or 0)*10000+(s.kills or 0)*3+(s.level or 1)*50+(s.win and 5000 or 0)+math.max(0,math.floor((s.hull or 0)+.5)),0,1000000000))
+    return math.floor(math.clamp((s.stageClears or 0)*10000+(s.kills or 0)*3+(s.earnedLevel or s.level or 1)*50+(s.win and 5000 or 0)+math.max(0,math.floor((s.hull or 0)+.5)),0,1000000000))
 end
 function F.stage(base,difficulty,coopSize)
     local d=F.Difficulties[difficulty] or F.Difficulties.normal
