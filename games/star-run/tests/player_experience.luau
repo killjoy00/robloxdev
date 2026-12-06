@@ -23,7 +23,7 @@ for _,size in ipairs(cases) do
         assert(r.x>=f.viewport.x and r.y>=f.viewport.y and r.x+r.w<=f.viewport.x+f.viewport.w and r.y+r.h<=f.viewport.y+f.viewport.h)
     end
     disjoint({a.convoy,a.warning,a.charge,a.boss,a.wing,a.cue})
-    for _,kind in ipairs({"pause","draft","hangar"}) do
+    for _,kind in ipairs({"pause","draft","hangar","results"}) do
         local m=L.modal(w,h,kind)
         inside(m.panel,w,h)
         local controls={m.title,m.list}
@@ -64,12 +64,19 @@ for _,kind in ipairs({"depart","recovery","returnShip"}) do
 end
 for _,name in ipairs(F.Screens) do
     local s,previous=F.build(name)
-    assert(s.practice and s.passId==0 and not s.premium and s.profile.cores==25)
-    assert(s.selectedShip=="vanguard" and s.profile.firstFlightSeen)
+    assert(s.practice and s.passId==0 and not s.premium and s.selectedShip=="vanguard")
+    if name=="First Flight" or string.sub(name,1,8)=="Training" then
+        assert(s.run and s.run.firstFlight)
+        if name=="Training debrief" then assert(s.settled and s.profile.cores==15 and s.run.phase=="ended")
+        else assert(not s.settled and s.profile.cores==0 and not s.profile.firstFlightSeen) end
+        if name=="Training beam" then assert(s.run.phase=="guide" and s.run.beam>0) end
+        if name=="Training draft" then assert(s.run.phase=="draft" and #s.run.offers==3) end
+        if name=="First Flight" then assert(s.run.phase=="guide" and s.run.guideBeat=="autopilot") end
+    else assert(s.profile.cores==25 and s.profile.firstFlightSeen) end
     if name=="Recovery" or name=="Ship docking" then assert(previous and previous.phase=="ended" and not s.run) end
     if name=="Upgrade draft" then assert(s.run.phase=="draft" and #s.run.offers==4) end
     if name=="Combat" then assert(s.run.phase=="combat" and #s.run.slots==4) end
     if name=="Paused build" or name=="Damage dealt" or name=="Damage taken" then assert(s.run.phase=="paused" and s.run.results) end
 end
-print("Player experience: 13 safe-area device layouts, three modal types, continuous cinematic routes, 12 Studio fixture screens passed")
+print("Player experience: 13 safe-area device layouts, four modal types, continuous cinematic routes, 16 Studio fixture screens passed")
 return true
