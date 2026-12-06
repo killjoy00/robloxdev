@@ -10,87 +10,35 @@ u=$(jq -er '.universe_id|select(.=="10780526228")' "$m");p=$(jq -er '.place_id|s
 jq -e --arg u "$u" --arg p "$p" '.games[]|select(.id=="star-run" and .universe_id==$u and .place_id==$p)' games.json >/dev/null
 base=https://apis.roblox.com
 
-if [[ "$(jq -er .mode "$m")" == launch ]]; then
+# After owner dashboard setup, launch mode is read-only: no further activation attempts.
+if [[ "$(jq -er .mode "$m")" == launch || "$(jq -er .mode "$m")" == audit ]]; then
   mkdir -p "$o"
-  endpoint="$base/cloud/v2/universes/$u"
-  read_universe(){
-    local target=$1 code
-    code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$endpoint" -o "$target" -w '%{http_code}')
-    echo "STAR_RUN_UNIVERSE_HTTP $code"
-    [[ "$code" == 200 ]] || { jq -c '{code,message,error,errors}' "$target"; return 1; }
-    jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$target" >/dev/null
-    jq -c '{path,rootPlace,displayName,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux,desktopEnabled,mobileEnabled,tabletEnabled,consoleEnabled,vrEnabled}' "$target"
+  get(){
+    local name=$1 url=$2 code
+    code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$url" -o "$o/$name.json" -w '%{http_code}')
+    echo "STAR_RUN_AUDIT $name HTTP=$code"
+    if [[ "$code" != 200 ]];then jq -c '{code,message,error,errors}' "$o/$name.json" || true;return 1;fi
   }
-  read_universe "$o/universe-before.json"
-  code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p?readMask=icon,previews,description" -o "$o/listing.json" -w '%{http_code}')
-  echo "STAR_RUN_LISTING_HTTP $code"
-  [[ "$code" == 200 ]] || exit 1
-  jq -c '{icon,previews,description}' "$o/listing.json"
-  jq -e --slurpfile m "$m" '.icon==("assets/"+$m[0].assets.Image_icon.id) and ([.previews[].asset] | index("assets/"+$m[0].assets.Image_convoy.id)!=null and index("assets/"+$m[0].assets.Image_boss.id)!=null and index("assets/"+$m[0].assets.Image_starport.id)!=null) and (.description|length>0)' "$o/listing.json" >/dev/null
-  # Use canonical Place API to read and repair the root name. Asset update
-  # succeeded previously but did not establish canonical universe name.
-  if jq -e '.displayName=="Roblox Development Test"' "$o/universe-before.json" >/dev/null;then
-    place_endpoint="$base/cloud/v2/universes/$u/places/$p"
-    curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$place_endpoint" -o "$o/place-before.json"
-    echo "STAR_RUN_CANONICAL_PLACE_BEFORE $(jq -c '{path,displayName,root}' "$o/place-before.json")"
-    jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u+"/places/"+$p) and .root==true' "$o/place-before.json" >/dev/null
-    if jq -e '.displayName=="Roblox Development Test"' "$o/place-before.json" >/dev/null;then
-      code=$(curl -sS --max-time 45 -X PATCH -H "x-api-key: $ROBLOX_API_KEY" -H 'Content-Type: application/json' "$place_endpoint?updateMask=displayName" -d '{"displayName":"Star/Run"}' -o "$o/place-name-update.json" -w '%{http_code}')
-      echo "STAR_RUN_CANONICAL_NAME_UPDATE_HTTP $code"
-      jq -c '{path,displayName,code,message,error,errors}' "$o/place-name-update.json"
-      [[ "$code" == 200 ]] || exit 1
-      jq -e '.displayName=="Star/Run"' "$o/place-name-update.json" >/dev/null
-    else
-      jq -e '.displayName=="Star/Run"' "$o/place-before.json" >/dev/null
-    fi
-    for j in $(seq 1 6);do
-      read_universe "$o/universe-renamed.json"
-      if jq -e --slurpfile before "$o/universe-before.json" '.displayName=="Star/Run" and .visibility==$before[0].visibility' "$o/universe-renamed.json" >/dev/null;then break;fi
-      sleep 2
-    done
-    jq -e --slurpfile before "$o/universe-before.json" '.displayName=="Star/Run" and .visibility==$before[0].visibility' "$o/universe-renamed.json" >/dev/null
-    curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p?readMask=icon,previews,description" -o "$o/listing-renamed.json"
-    jq -e --slurpfile old "$o/listing.json" '.icon==$old[0].icon and .previews==$old[0].previews and .description==$old[0].description' "$o/listing-renamed.json" >/dev/null
-    echo "STAR_RUN_TITLE_VERIFIED"
-  else
-    jq -e '.displayName=="Star/Run"' "$o/universe-before.json" >/dev/null
+  if get universe "$base/cloud/v2/universes/$u";then
+    jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$o/universe.json" >/dev/null
+    echo "STAR_RUN_UNIVERSE $(jq -c '{path,rootPlace,displayName,description,visibility,ageRating,voiceChatEnabled,privateServerPriceRobux,desktopEnabled,mobileEnabled,tabletEnabled,consoleEnabled,vrEnabled,genre,genreL1,genreL2}' "$o/universe.json")"
   fi
-  curl -fsS --max-time 30 "https://games.roblox.com/v1/games?universeIds=$u" -o "$o/game-before.json"
-  echo "STAR_RUN_PUBLIC_GAME_BEFORE $(jq -c '{data:[.data[]?|{id,rootPlaceId,name,genre,genre_l1,genre_l2,price,visits,playing,createVipServers}]}' "$o/game-before.json")"
-  jq -e --arg u "$u" --arg p "$p" '(.data|type)=="array" and ((.data|length)==0 or ((.data|length)==1 and (.data[0].id|tostring)==$u and (.data[0].rootPlaceId|tostring)==$p and (.data[0].price==null or .data[0].price==0)))' "$o/game-before.json" >/dev/null
-  if jq -e '.data|length==0' "$o/game-before.json" >/dev/null;then echo "STAR_RUN_PUBLIC_METADATA_UNAVAILABLE_BEFORE_ACTIVATION";fi
-  code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/game-passes/v1/universes/$u/game-passes/creator" -o "$o/passes.json" -w '%{http_code}')
-  echo "STAR_RUN_PASSES_HTTP $code"
-  if [[ "$code" == 200 ]];then jq -c '{passes:[(.gamePasses // .data // [])[]|{gamePassId,id,name,price,isForSale}],nextPageToken,nextPageCursor}' "$o/passes.json";else jq -c '{code,message,error,errors}' "$o/passes.json";fi
-  if jq -e '.visibility=="PUBLIC"' "$o/universe-before.json" >/dev/null;then
-    echo "STAR_RUN_ALREADY_PUBLIC"
-    exit 0
+  if get place "$base/cloud/v2/universes/$u/places/$p";then
+    jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u+"/places/"+$p) and .root==true' "$o/place.json" >/dev/null
+    echo "STAR_RUN_PLACE $(jq -c '{path,displayName,description,root,maxPlayerCount}' "$o/place.json")"
   fi
-  jq -e '.visibility=="PRIVATE"' "$o/universe-before.json" >/dev/null
-  code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/legacy-develop/v1/universes/$u/permissions" -o "$o/permissions.json" -w '%{http_code}')
-  echo "STAR_RUN_LEGACY_PERMISSIONS_HTTP $code"
-  jq -c '{canManage,canCloudEdit,errors,code,message}' "$o/permissions.json"
-  [[ "$code" == 200 ]] && jq -e '.canManage==true' "$o/permissions.json" >/dev/null || { echo "STAR_RUN_ACTIVATION_BLOCKED_MANAGE_PERMISSION";exit 1; }
-  # Owner explicitly approved public launch after live gameplay verification.
-  # Do not change age ratings, audience restrictions, devices, prices or other games.
-  # Roblox enforces account and maturity eligibility; do not bypass its decision.
-  code=$(curl -sS --max-time 45 -X POST -H "x-api-key: $ROBLOX_API_KEY" "$base/legacy-develop/v1/universes/$u/activate" -o "$o/activation.json" -w '%{http_code}') || code=000
-  echo "STAR_RUN_PUBLIC_ACTIVATION_HTTP $code"
-  if [[ -s "$o/activation.json" ]];then jq -c '{errors,code,message}' "$o/activation.json" || true;fi
-  for j in 1 2 3;do
-    read_universe "$o/universe-after.json"
-    if jq -e '.visibility=="PUBLIC"' "$o/universe-after.json" >/dev/null;then
-      echo "STAR_RUN_PUBLIC_VERIFIED"
-      if curl -fsS --max-time 30 "https://games.roblox.com/v1/games?universeIds=$u" -o "$o/game-after.json";then
-        echo "STAR_RUN_PUBLIC_GAME_AFTER $(jq -c '{data:[.data[]?|{id,rootPlaceId,name,genre,genre_l1,genre_l2,price,visits,playing,createVipServers}]}' "$o/game-after.json")"
-        if jq -e --arg u "$u" --arg p "$p" '(.data|length)==1 and (.data[0].id|tostring)==$u and (.data[0].rootPlaceId|tostring)==$p and (.data[0].price==null or .data[0].price==0)' "$o/game-after.json" >/dev/null;then echo "STAR_RUN_FREE_ENTRY_VERIFIED";else echo "STAR_RUN_PUBLIC_LISTING_OR_PRICE_UNVERIFIED";fi
-      fi
-      exit 0
-    fi
-    sleep 2
-  done
-  echo "STAR_RUN_PUBLIC_NOT_VERIFIED"
-  exit 1
+  if get listing "$base/assets/v1/assets/$p?readMask=displayName,icon,previews,description";then
+    echo "STAR_RUN_LISTING $(jq -c '{displayName,icon,previews,description}' "$o/listing.json")"
+  fi
+  if curl -fsS --max-time 30 "https://games.roblox.com/v1/games?universeIds=$u" -o "$o/public-game.json";then
+    jq -e --arg u "$u" --arg p "$p" '(.data|type)=="array" and all(.data[]; (.id|tostring)==$u and (.rootPlaceId|tostring)==$p)' "$o/public-game.json" >/dev/null
+    echo "STAR_RUN_PUBLIC $(jq -c '{data:[.data[]|{id,rootPlaceId,name,description,genre,genre_l1,genre_l2,price,createVipServers,visits,playing,maxPlayers}]}' "$o/public-game.json")"
+  else echo "STAR_RUN_PUBLIC_ENDPOINT_UNAVAILABLE";fi
+  if get passes "$base/game-passes/v1/universes/$u/game-passes/creator";then
+    echo "STAR_RUN_PASSES $(jq -c '{passes:[(.gamePasses // .data // [])[]|{gamePassId,id,name,price,isForSale}],nextPageToken,nextPageCursor}' "$o/passes.json")"
+  fi
+  echo "STAR_RUN_READ_ONLY_AUDIT_COMPLETE"
+  exit 0
 fi
 if [[ "$(jq -er .mode "$m")" == metrics ]]; then
   end=$(date -u +%Y-%m-%dT00:00:00Z)
