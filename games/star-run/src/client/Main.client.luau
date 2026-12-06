@@ -76,13 +76,17 @@ local header=text(root,UDim2.fromScale(.045,.015),UDim2.fromScale(.69,.065),"STA
 header.Font=Enum.Font.GothamBold
 local core=text(root,UDim2.fromScale(.73,.015),UDim2.fromScale(.23,.065),"CORES --",19,C.amber)
 core.TextXAlignment=Enum.TextXAlignment.Right
-local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.60,.047),"CONNECTING TO HANGAR",16,C.muted)
+local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.53,.047),"CONNECTING TO HANGAR",16,C.muted)
+local function audioCaption(channel)
+    local level=channel=="music" and audio.musicLevel or audio.effectsLevel
+    return (channel=="music" and "Music " or "SFX ")..(level==0 and "Off" or tostring(level))
+end
 local musicButton,fxButton
-musicButton=button(root,UDim2.fromScale(.65,.084),UDim2.fromScale(.15,.04),"MUSIC: MED",function()
-    Audio.cycle(audio,"music");pendingAudio.music=audio.musicLevel;musicButton.Text="MUSIC: "..Audio.label(audio,"music")
+musicButton=button(root,UDim2.fromScale(.60,.074),UDim2.fromScale(.18,.055),audioCaption("music"),function()
+    Audio.cycle(audio,"music");pendingAudio.music=audio.musicLevel;musicButton.Text=audioCaption("music")
 end,C.purple)
-fxButton=button(root,UDim2.fromScale(.81,.084),UDim2.fromScale(.145,.04),"SFX: HIGH",function()
-    Audio.cycle(audio,"effects");pendingAudio.effects=audio.effectsLevel;fxButton.Text="SFX: "..Audio.label(audio,"effects")
+fxButton=button(root,UDim2.fromScale(.795,.074),UDim2.fromScale(.16,.055),audioCaption("effects"),function()
+    Audio.cycle(audio,"effects");pendingAudio.effects=audio.effectsLevel;fxButton.Text=audioCaption("effects")
 end,C.cyan)
 for _,b in ipairs({musicButton,fxButton}) do local size=b:FindFirstChildOfClass("UITextSizeConstraint"); size.MinTextSize=7; size.MaxTextSize=12 end
 local function meter(y,color)
@@ -279,6 +283,7 @@ local upgradeTab=button(root,UDim2.fromScale(.409,.137),UDim2.fromScale(.175,.06
     if latest then draw(latest) end
 end,C.amber)
 local activeButtons={}
+local abilityNames,abilityStates={},{}
 local rivalTab=button(root,UDim2.fromScale(.591,.137),UDim2.fromScale(.175,.06),"RIVALS",function() hangarTab="rivals"; rivalIndex=1; if latest then draw(latest) end end,C.red)
 local cooldownBars={}
 local artifactTab=button(root,UDim2.fromScale(.773,.137),UDim2.fromScale(.182,.06),"ARTIFACT",function() hangarTab="artifacts"; if latest then draw(latest) end end,C.green)
@@ -289,11 +294,16 @@ for i=1,4 do
         local id=r and r.slots[slot]
         if r and r.phase=="combat" and id and r.cooldowns[id]<=0 then action("cast",id) end
     end)
-    b.TextColor3=C.muted
-    local constraint=b:FindFirstChildOfClass("UITextSizeConstraint")
-    constraint.MaxTextSize=15
-    constraint.MinTextSize=8
+    b.Text="";b.TextScaled=false;b.TextWrapped=false
     activeButtons[i]=b
+    local name=text(b,UDim2.fromScale(.04,.08),UDim2.fromScale(.92,.42),"",15,C.white)
+    local state=text(b,UDim2.fromScale(.04,.49),UDim2.fromScale(.92,.32),"",13,C.muted)
+    for _,label in ipairs({name,state}) do
+        label.TextScaled=false;label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd
+        label.TextXAlignment=Enum.TextXAlignment.Center;label.ZIndex=b.ZIndex+1
+    end
+    name.Font=Enum.Font.GothamBold;name.TextSize=15;state.TextSize=12
+    abilityNames[i]=name;abilityStates[i]=state
     local rail=box(b,UDim2.fromScale(.06,.90),UDim2.fromScale(.88,.055),C.line)
     local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
     cooldownBars[i]=fill
@@ -309,7 +319,11 @@ do
         if h<=0 or w<=0 then return end
         local compact=h<500
         fixed(header,compact and 19 or 27,true);fixed(core,compact and 14 or 19,true)
-        fixed(detail,compact and 13 or 16,true);fixed(musicButton,12,true);fixed(fxButton,12,true)
+        fixed(detail,compact and 12 or 14,true)
+        fixed(musicButton,compact and 12 or 14,true);fixed(fxButton,compact and 12 or 14,true)
+        local audioY=math.floor(h*.073);local audioH=math.max(16,math.floor(h*.058))
+        musicButton.Position=UDim2.new(.60,0,0,audioY);musicButton.Size=UDim2.new(.18,0,0,audioH)
+        fxButton.Position=UDim2.new(.795,0,0,audioY);fxButton.Size=UDim2.new(.16,0,0,audioH)
         hullTrack.Position=UDim2.fromScale(.045,.136);hullTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
         shieldTrack.Position=UDim2.fromScale(.508,.136);shieldTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
         fixed(hullLabel,compact and 12 or 15,true);fixed(shieldLabel,compact and 12 or 15,true)
@@ -318,7 +332,10 @@ do
         xp.Position=UDim2.fromScale(.045,compact and .765 or .783);xp.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(xp,compact and 12 or 15,true)
         buildText.Position=UDim2.fromScale(.045,compact and .808 or .818);buildText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(buildText,compact and 12 or 14,true)
         fixed(warning,compact and 15 or 20,true);fixed(cue,compact and 13 or 16,true)
-        for _,b in ipairs(activeButtons) do fixed(b,compact and 13 or 16,false) end
+        for i,b in ipairs(activeButtons) do
+            fixed(abilityNames[i],compact and 12 or (w<450 and 13 or 16),true)
+            fixed(abilityStates[i],compact and 11 or (w<450 and 12 or 14),true)
+        end
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout);layout()
 end
@@ -438,7 +455,7 @@ for i,name in ipairs(Meta.Groups) do
 end
 local pilotTrait=text(overlay,UDim2.fromScale(.05,.18),UDim2.fromScale(.90,.13),"",30,C.purple)
 pilotTrait.ZIndex=7; pilotTrait.TextXAlignment=Enum.TextXAlignment.Center; pilotTrait.Font=Enum.Font.GothamBold; pilotTrait.Visible=false
-local portrait=new("ViewportFrame",overlay,{Position=UDim2.fromScale(.30,.17),Size=UDim2.fromScale(.40,.31),BackgroundColor3=C.panel,BorderSizePixel=0,ZIndex=7,Ambient=Color3.fromRGB(175,185,222),LightColor=C.white,Visible=false})
+local portrait=new("ViewportFrame",overlay,{Position=UDim2.fromScale(.30,.17),Size=UDim2.fromScale(.40,.31),BackgroundColor3=C.panel,BorderSizePixel=0,ZIndex=7,Ambient=Color3.fromRGB(95,110,147),LightColor=C.white,Visible=false})
 outline(portrait,C.red)
 local portraitWorld=new("WorldModel",portrait,{})
 local portraitCamera=new("Camera",portrait,{CFrame=CFrame.lookAt(Vector3.new(0,1,8),Vector3.new(0,1,0)),FieldOfView=38})
@@ -586,6 +603,10 @@ end
 local function setPrimary(label,fn)
     primary.Visible=label~=nil
     primary.Text=label or ""
+    local introSkip=label=="Skip intro"
+    primary.TextScaled=not introSkip;primary.TextWrapped=not introSkip
+    if introSkip then primary.TextSize=16 end
+    primary.TextColor3=introSkip and C.muted or C.cyan
     primary.Active=fn~=nil; primary.AutoButtonColor=fn~=nil
     callbacks[5]=fn
 end
@@ -745,7 +766,10 @@ draw=function(s)
             if spec then
                 local cd=r.cooldowns[id] or 0
                 local color=spec.fusion and C.purple or roleColors[spec.role]
-                b.Text=string.format("%d  %s\n%s  •  %s",i,string.upper(spec.name),(spec.fusion and "FUSED " or "R")..r.abilityRanks[id],cd<=0 and "READY" or string.format("%.1fs",cd))
+                abilityNames[i].Text=spec.name
+                abilityStates[i].Text=string.format("%d · %s · %s",i,"R"..r.abilityRanks[id],cd<=0 and "Ready" or string.format("%.1fs",cd))
+                abilityNames[i].TextColor3=cd<=0 and color or C.white
+                abilityStates[i].TextColor3=cd<=0 and C.white or C.muted
                 cooldownBars[i].BackgroundColor3=color
                 cooldownBars[i].Size=UDim2.fromScale(math.clamp(1-cd/Catalog.cooldown(id,r.abilityRanks[id]),0,1),1)
                 b.TextColor3=cd<=0 and color or C.muted
@@ -754,7 +778,8 @@ draw=function(s)
                 b.Active=cd<=0
             else
                 if r.coop and not r.coopCaptain then b.Visible=false end
-                b.Text=r.coop and not r.coopCaptain and "WING" or "EMPTY\nDraft ability"; b.TextColor3=C.muted; b.BackgroundColor3=C.panel
+                abilityNames[i].Text="Empty";abilityNames[i].TextColor3=C.muted
+                abilityStates[i].Text="Draft ability";abilityStates[i].TextColor3=C.muted;b.BackgroundColor3=C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=C.line
                 b.Active=false
                 cooldownBars[i].Size=UDim2.fromScale(0,1)
@@ -968,12 +993,12 @@ draw=function(s)
                 setChoice(1,"ACTIVATE AEGIS",function() action("guide","aegis") end)
                 setChoice(2,"KEEP FLYING",function() action("guide","continue") end)
             else
-                desc.Text="Your Vanguard flies and fires automatically. Choose weapons and abilities as you gain experience. When a warning appears, use the active buttons to defend yourself."
+                desc.Text="Your Vanguard fires automatically. Training shields recharge faster. Choose upgrades, then use ready abilities to protect your ship."
                 setChoice(1,"BEGIN FLIGHT",function() action("guide","continue") end)
                 setChoice(2,nil,nil)
             end
             setChoice(3,nil,nil);setChoice(4,nil,nil)
-            setPrimary("SKIP FIRST FLIGHT",function() action("skipFirstFlight") end)
+            setPrimary("Skip intro",function() action("skipFirstFlight") end)
         elseif r.phase=="merchant" then
             title.Text="BLACK MARKET"; title.TextColor3=C.amber
             desc.Size=UDim2.fromScale(.90,.15)
@@ -1347,7 +1372,7 @@ starport=StarportClient.new(root,function(tab,key)
     elseif tab=="recovery" then tab="fleet" end
     hangarTab=tab;draw(latest)
 end,function(name,arg) remote:FireServer(name,arg) end,function(group,cycle)
-    if cycle then Audio.cycle(audio,group);musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects") end
+    if cycle then Audio.cycle(audio,group);musicButton.Text=audioCaption("music");fxButton.Text=audioCaption("effects") end
     return Audio.label(audio,group)
 end,function(key,gain,pitch) Audio.play(audio,{key=key,group="ui",gain=gain,pitch=pitch,priority=3}) end)
 for i=1,4 do setChoice(i,nil,nil) end
@@ -1368,7 +1393,7 @@ remote.OnClientEvent:Connect(function(s)
             if pendingAudio[key]==nil then Audio.setLevel(audio,key,value) end
         end
     end
-    musicButton.Text="MUSIC: "..Audio.label(audio,"music");fxButton.Text="SFX: "..Audio.label(audio,"effects")
+    musicButton.Text=audioCaption("music");fxButton.Text=audioCaption("effects")
     Audio.observe(audio,s.run)
     draw(s)
 
