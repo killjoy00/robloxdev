@@ -18,7 +18,7 @@ local function sign(parent,head,title,subtitle)
     local plate=Instance.new("Frame");plate.Size=UDim2.fromScale(1,1);plate.BackgroundColor3=Color3.fromRGB(12,22,37);plate.BackgroundTransparency=.08;plate.BorderSizePixel=0;plate.Parent=g
     local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,6);corner.Parent=plate
     for i,line in ipairs({title,subtitle}) do
-        local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,.48);l.Position=UDim2.fromScale(0,(i-1)*.49);l.Text=line;l.BackgroundTransparency=1;l.TextColor3=i==1 and Color3.fromRGB(192,236,255) or Color3.fromRGB(224,235,246);l.TextStrokeTransparency=1;l.Font=i==1 and Enum.Font.GothamBold or Enum.Font.GothamMedium;l.TextScaled=false;l.TextSize=i==1 and 17 or 15;l.TextTruncate=Enum.TextTruncate.AtEnd;l.TextWrapped=false;l.Parent=plate
+        local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,.48);l.Position=UDim2.fromScale(0,(i-1)*.49);l.Text=line;l.BackgroundTransparency=1;l.TextColor3=i==1 and Color3.fromRGB(192,236,255) or Color3.fromRGB(224,235,246);l.TextStrokeTransparency=1;l.Font=i==1 and Enum.Font.SourceSansBold or Enum.Font.SourceSans;l.TextScaled=false;l.TextSize=i==1 and 17 or 15;l.TextTruncate=Enum.TextTruncate.AtEnd;l.TextWrapped=false;l.Parent=plate
     end
     return g
 end
