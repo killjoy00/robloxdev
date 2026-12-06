@@ -2,7 +2,7 @@
 -- describe safe-area-local pixels, not scaled fonts.
 local L={}
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
-function L.screen(width,height)
+function L.screen(width,height,flight)
     local w,h=math.max(240,math.floor(width)),math.max(240,math.floor(height))
     local compact=h<500;local narrow=w<480
     local margin=math.clamp(math.floor(w*.025),8,24)
@@ -59,7 +59,48 @@ function L.screen(width,height)
     }
     for i=1,4 do s.ability[i]=rect(margin+(i-1)*(abilityW+gap),abilityY,abilityW,abilityHeight) end
     for i=1,5 do s.nav[i]=rect(margin+(i-1)*(navW+gap),meterY,navW,compact and 32 or 40) end
+    -- A phone in landscape has too little height for stacked HUD bands.
+    -- Use side columns only in flight; preserve the hangar navigation layout.
+    if flight and h<440 and w>=560 then
+        local m=8;local left=math.clamp(math.floor(w*.23),126,174);local right=math.clamp(math.floor(w*.23),126,180)
+        local rightX=w-m-right;local infoX=m
+        local viewX=m+left+6
+        s.side=true;s.compact=true;s.narrow=true
+        s.header=rect(infoX,4,left,24);s.core=rect(infoX,30,left,20)
+        s.detail=rect(infoX,52,left,20)
+        local aw=math.floor((left-4)/2)
+        s.music=rect(infoX,75,aw,23);s.effects=rect(infoX+aw+4,75,left-aw-4,23)
+        s.hull=rect(infoX,102,left,18);s.shield=rect(infoX,123,left,18)
+        s.status=rect(infoX,144,left,17)
+        local ww=math.floor(left*.48)
+        s.xp=rect(infoX,165,left-ww-3,20);s.world=rect(infoX+left-ww,165,ww,20)
+        s.rail=rect(infoX,188,left,4);s.loadout=rect(infoX,196,left,21)
+        s.viewport=rect(viewX,4,rightX-viewX-6,h-8)
+        local ah=math.floor((h-8-40-4*4)/4)
+        s.abilityHeight=ah
+        for i=1,4 do s.ability[i]=rect(rightX,4+(i-1)*(ah+4),right,ah) end
+        s.pause=rect(rightX,h-44,right,40)
+        s.viewportTop=s.viewport.y;s.viewportBottom=s.viewport.y+s.viewport.h;s.viewportHeight=s.viewport.h
+        s.cueY=s.viewportBottom-24;s.wingY=s.viewportBottom-30;s.wingCueY=s.viewportBottom-56
+    end
     return s
+end
+-- Internal flight overlays stay within the arena rather than covering header controls.
+function L.arena(s,convoy)
+    local v=s.viewport;local x,y,w,h=v.x,v.y,v.w,v.h
+    local rosterH=convoy and math.min(45,math.floor(h*.24)) or 0
+    local warningY=y+2+rosterH+(convoy and 3 or 0)
+    return {
+        convoy=rect(x+3,y+2,w-6,math.max(1,rosterH)),
+        warning=rect(x+4,warningY,w-8,24),
+        charge=rect(x+12,warningY+25,w-24,4),
+        boss=rect(x+12,warningY+31,w-24,5),
+        notice=rect(x+4,warningY+38,w-8,18),
+        raid=rect(x+4,warningY+58,w-8,18),
+        wing=rect(x+4,y+h-28,w-8,26),
+        cue=rect(x+4,y+h-(convoy and 54 or 26),w-8,24),
+        roomForNotice=h>=150,roomForRaid=h>=170,
+    }
 end
 function L.footer(height) return L.screen(640,height) end
 -- A large, clear primary Resume button and separate tabs. Hangar leaves the
