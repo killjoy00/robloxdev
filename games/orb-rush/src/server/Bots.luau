@@ -28,7 +28,7 @@ function Bots.create(parent,index,pos)
     local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(120,28); gui.StudsOffset=Vector3.new(0,3,0); gui.MaxDistance=65; gui.Parent=root
     local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,pos=pos,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,pos=pos,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder)
