@@ -51,6 +51,7 @@ end
 local function play(s,reactive,budget)
     local wall,decisions=0,0
     local firstDraft,firstBoss=nil,nil
+    local draftCount=0;local lastDraft=nil;local tight=0
     while wall<budget and s.phase~="ended" do
         local phase=s.phase
         if phase=="combat" or phase=="ejection" then
@@ -60,7 +61,10 @@ local function play(s,reactive,budget)
         else
             decisions+=1;wall+=4
             if phase=="guide" then assert(Run.guide(s,s.guideBeat=="aegis" and reactive and "aegis" or "continue"))
-            elseif phase=="draft" then firstDraft=firstDraft or s.t;assert(pick(s,reactive),"no legal draft")
+            elseif phase=="draft" then
+                firstDraft=firstDraft or s.t;draftCount+=1
+                if lastDraft and s.t-lastDraft<2 then tight+=1 end;lastDraft=s.t
+                assert(pick(s,reactive),"no legal draft")
             elseif phase=="fusionSwap" then local options=Run.Drafts.swapTargets(s,s.pendingSwap,Run.Abilities);assert(options[1] and Run.resolveSwap(s,options[1]))
             elseif phase=="fusionChoice" then assert(Run.resolveFusion(s,"fuse"))
             elseif phase=="evolution" then assert(Run.evolve(s,Run.Arsenal.Evolutions[s.evolutionWeapon][1].id))
@@ -78,7 +82,7 @@ local function play(s,reactive,budget)
         end
         assert(s.hull>=0 and s.shield>=0 and #s.slots<=4)
     end
-    return {wall=wall,decisions=decisions,firstDraft=firstDraft,firstBoss=firstBoss,worlds=s.stageClears,ended=s.phase=="ended",win=s.win==true,cores=s.cores,kills=s.kills,level=s.level,seconds=s.t}
+    return {wall=wall,decisions=decisions,firstDraft=firstDraft,firstBoss=firstBoss,worlds=s.stageClears,ended=s.phase=="ended",win=s.win==true,cores=s.cores,kills=s.kills,level=s.level,seconds=s.t,drafts=draftCount,tight=tight}
 end
 local function buy(p,id,receipt)
     local price=assert(Meta.price(id,p.hangar[id]))
@@ -87,14 +91,14 @@ local function buy(p,id,receipt)
     return next,true
 end
 local function rollup(label,rows)
-    local n=#rows;local sum={wall=0,seconds=0,worlds=0,cores=0,kills=0,level=0,decisions=0}
+    local n=#rows;local sum={wall=0,seconds=0,worlds=0,cores=0,kills=0,level=0,decisions=0,drafts=0,tight=0}
     local ended,wins,bosses,drafts,firstDraft=0,0,0,0,0
     for _,r in ipairs(rows) do
         for k in pairs(sum) do sum[k]+=r[k] or 0 end
         ended+=r.ended and 1 or 0;wins+=r.win and 1 or 0;bosses+=r.firstBoss and 1 or 0
         if r.firstDraft then drafts+=1;firstDraft+=r.firstDraft end
     end
-    print(string.format("JOURNEY %s n=%d ended=%d wins=%d boss=%d avg_worlds=%.2f avg_combat=%.1f avg_cores=%.1f avg_kills=%.1f avg_level=%.1f first_draft=%.1f (%d/%d) avg_decisions=%.1f",label,n,ended,wins,bosses,sum.worlds/n,sum.seconds/n,sum.cores/n,sum.kills/n,sum.level/n,drafts>0 and firstDraft/drafts or 0,drafts,n,sum.decisions/n))
+    print(string.format("JOURNEY %s n=%d ended=%d wins=%d boss=%d avg_worlds=%.2f avg_combat=%.1f avg_cores=%.1f avg_kills=%.1f avg_level=%.1f first_draft=%.1f (%d/%d) avg_decisions=%.1f avg_drafts=%.1f avg_tight=%.1f",label,n,ended,wins,bosses,sum.worlds/n,sum.seconds/n,sum.cores/n,sum.kills/n,sum.level/n,drafts>0 and firstDraft/drafts or 0,drafts,n,sum.decisions/n,sum.drafts/n,sum.tight/n))
 end
 local raw,starter,passive,veteran,coop={},{},{},{},{}
 local sessionTotals={runs=0,worlds=0,wins=0,buys=0,cores=0}
@@ -154,4 +158,21 @@ assert(event=="finish" and elapsed>6 and elapsed<7)
 local h=assert(Profile.apply(Profile.clean(nil),"hopRecord","hop-1",math.floor(elapsed*1000+.5)))
 assert(h.bestHop==6400 and Profile.apply(h,"hopRecord","hop-2",9000).bestHop==6400)
 print("JOURNEY ordered Gravity Hop checkpoint and best-only profile receipt passed; live leaderboard not exercised")
+-- Paired pacing evaluation with the same seeds, ranks, casting and draft policy.
+for _,policy in ipairs({"balanced","relaxed"}) do
+    local cases={fresh={},starter={},veteran={},convoy={}}
+    for _,seed in ipairs(seeds) do
+        local starterRanks={hull=1,damage=1}
+        local ranks={};for _,u in ipairs(Meta.Hangar) do ranks[u.id]=u.max end
+        for _,name in ipairs({"fresh","starter","veteran","convoy"}) do
+            local s=Run.new(seed,name=="fresh" and {} or name=="starter" and starterRanks or ranks,"vanguard","rookie",nil,"standard",true)
+            if name=="convoy" then
+                assert(Run.configureConvoy(s,{{id=1,shipId="vanguard",pilotId="rookie"},{id=2,shipId="kestrel",pilotId="ace"},{id=3,shipId="bulwark",pilotId="engineer"},{id=4,shipId="haven",pilotId="rookie"}}))
+            else Run.enableExpeditions(s) end
+            assert(Run.enableDraftFlow(s,policy))
+            table.insert(cases[name],play(s,true,1800))
+        end
+    end
+    for _,name in ipairs({"fresh","starter","veteran","convoy"}) do rollup("FLOW-"..policy.."-"..name,cases[name]) end
+end
 return true
