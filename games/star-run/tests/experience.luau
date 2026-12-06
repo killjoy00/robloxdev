@@ -32,16 +32,24 @@ local time=tutorial.t;Run.step(tutorial,1);assert(tutorial.t==time)
 assert(Run.guide(tutorial,"continue"))
 for i=1,120 do Run.step(tutorial,.1);Run.step(regular,.1) end
 assert(tutorial.kills==regular.kills and tutorial.openerIndex==regular.openerIndex and tutorial.rng==regular.rng)
--- All nine combinations with both guided-defense and skip-defense paths.
+-- Lethal ordinary damage must actually end First Flight, not pin hull at one.
+local lethal=Run.newFirstFlight(17,true);assert(Run.guide(lethal,"continue"))
+lethal.hull=1;lethal.shield=0;lethal.guard=0
+lethal.bullets={{id=99999,kind="chaff",x=0,z=11.4,vx=0,vz=15,damage=1000,source="scout"}}
+Run.step(lethal,.1)
+assert(lethal.hull==0 and lethal.phase=="ended" and lethal.reason=="Ship destroyed","training damage must remain lethal")
+-- All nine combinations with both guided-defense and skip-defense paths, across seeded runs.
 local total=0
+for _,seed in ipairs({41,77,135,271}) do
 for _,defend in ipairs({false,true}) do
     for first=1,3 do
         for second=1,3 do
-            local s=Run.newFirstFlight(41,true)
+            local s=Run.newFirstFlight(seed,true)
             assert(Run.guide(s,"continue"))
             local prompts,drafts,hadBoss,hadSecondBeam=0,0,false,false
             local hadEjection,hadWing=false,false
             local hadAegis=false
+            local minHull=s.hull
             for tick=1,900 do
                 if s.phase=="ended" then break end
                 if s.phase=="guide" then
@@ -66,9 +74,11 @@ for _,defend in ipairs({false,true}) do
                     end
                     Run.step(s,.1)
                 end
+                if s.phase=="combat" or s.phase=="guide" or s.phase=="draft" then minHull=math.min(minHull,s.hull) end
                 if s.boss then hadBoss=true end
                 if s.guideWingSent then hadWing=true;assert(s.guideWing and s.guideWeapon) end
             end
+            assert(minHull>=s.maxHull*.30,"training hull too low before scripted ending: "..tostring(minHull).." seed "..seed)
             assert(prompts==1 and drafts==2 and hadBoss and hadSecondBeam and hadEjection and hadWing and hadAegis==defend,"tutorial beats")
             assert(s.phase=="ended" and s.guideBeat=="ejection" and s.t>=67 and s.t<=74 and s.hull==0 and s.stageClears==0 and not s.win and s.cores==15,"scripted ending")
             assert(Run.reward(s).firstFlight and Run.reward(s).cores==15 and Run.reward(s).maxWorld==nil)
@@ -76,6 +86,7 @@ for _,defend in ipairs({false,true}) do
             total+=1
         end
     end
+end
 end
 local replay=Run.newFirstFlight(12,false);assert(replay.firstFlightRecovery==false)
 local ordinary=Run.new(12,{},"vanguard","rookie",nil,"standard",true);assert(not Run.snapshot(ordinary).firstFlight)
@@ -88,4 +99,6 @@ require("./continuation")
 require("./starport")
 require("./career")
 require("./convoy_ii")
+require("./typography")
+require("./flight_layout")
 return true

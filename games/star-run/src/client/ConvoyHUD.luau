@@ -1,17 +1,18 @@
 -- Compact, responsive team roster and controls. Never predicts rewards or health.
 local H={}
+local Typography=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Typography"))
 local CModel=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Convoy"))
 local function corner(o,r) local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 6);c.Parent=o end
 function H.new(root,action,C)
     local panel=Instance.new("Frame");panel.Name="ConvoyStatus";panel.BackgroundColor3=C.bg;panel.BackgroundTransparency=.15;panel.BorderSizePixel=0;panel.Position=UDim2.fromScale(.055,.216);panel.Size=UDim2.fromScale(.89,.09);panel.Visible=false;panel.ZIndex=3;panel.Parent=root;corner(panel)
     local self={root=panel,action=action,rows={},perks={},C=C}
     local function label(parent,name,pos,size,color,max)
-        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=false;o.TextSize=max or 14;o.TextTruncate=Enum.TextTruncate.AtEnd;o.TextWrapped=false;o.Font=Enum.Font.GothamBold;o.ZIndex=4;o.Parent=parent
-        local constraint=Instance.new("UITextSizeConstraint");constraint.MinTextSize=8;constraint.MaxTextSize=max or 14;constraint.Parent=o;return o
+        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=false;o.TextSize=max or 14;o.TextTruncate=Enum.TextTruncate.AtEnd;o.TextWrapped=false;o.Font=Enum.Font.SourceSansBold;o.ZIndex=4;o.Parent=parent
+        return Typography.set(o,max or 14,math.min(max or 14,11))
     end
     local function button(parent,name,pos,size,color,fn)
-        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=false;o.TextSize=13;o.TextWrapped=true;o.Font=Enum.Font.GothamBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
-        local t=Instance.new("UITextSizeConstraint");t.MinTextSize=8;t.MaxTextSize=13;t.Parent=o;o.Activated:Connect(fn);return o
+        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=false;o.TextSize=13;o.TextWrapped=true;o.Font=Enum.Font.SourceSansBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
+        o.Activated:Connect(fn);return Typography.set(o,14,12)
     end
     for i=1,4 do
         local cell=Instance.new("Frame");cell.BackgroundTransparency=1;cell.Size=UDim2.fromScale(.238,.94);cell.Position=UDim2.fromScale((i-1)*.25+.006,.03);cell.ZIndex=4;cell.Parent=panel
@@ -45,7 +46,7 @@ function H.new(root,action,C)
     local list=Instance.new("UIListLayout");list.SortOrder=Enum.SortOrder.LayoutOrder;list.Padding=UDim.new(0,6);list.Parent=scroll
     for i,id in ipairs(CModel.DraftOrder) do
         local b=button(scroll,id,UDim2.new(),UDim2.new(1,-9,0,44),C.white,function() action("coopDraft",id);dialog.Visible=false end)
-        b.LayoutOrder=i;b.ZIndex=22;b.TextSize=16;self.draftButtons[i]=b
+        b.LayoutOrder=i;b.ZIndex=22;Typography.set(b,16);self.draftButtons[i]=b
     end
     return self
 end
@@ -67,7 +68,7 @@ function H.draw(self,r,blocked)
             row.shield.Size=UDim2.fromScale(.96*math.clamp(m.shield/math.max(1,m.maxShield),0,1),.055)
             row.status.Text=m.downed and "DISABLED" or m.name
             row.rescue.Visible=m.downed and m.active and not me.downed and me.rescues>0 and me.id~=m.id
-            row.rescue.Text="RESCUE PILOT"
+            row.rescue.Text="Rescue"
         end
     end
     self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE" or ("RESCUES "..me.rescues.."  /  "..(r.coopMessage or ""))

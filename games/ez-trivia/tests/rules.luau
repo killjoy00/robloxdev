@@ -198,6 +198,56 @@ for _,v in ipairs({{1920,1080},{1280,720},{844,390},{640,360},{360,780},{390,844
     end
 end
 print("Arena HUD: desktop, tablet and phone layouts, focus strip and expanded question geometry passed")
+do
+    local Mobile=require("../src/shared/MobileArenaLayout")
+    local Fit=require("../src/shared/ArenaFraming")
+    local sizes={{320,500},{360,640},{390,780},{430,870},{640,300},{844,350},{1024,700},{280,400}}
+    for _,v in ipairs(sizes) do
+        local w,h=v[1],v[2]
+        for _,phase in ipairs({"question","intro","reveal"}) do
+            for _,mode in ipairs({"compact","expanded","collapsed"}) do
+                for _,visual in ipairs({false,true}) do
+                    for _,long in ipairs({false,true}) do
+                        local function measure(key,width,size)
+                            assert(width>0 and size>=14)
+                            local n=long and (key=="question" and 310 or 190) or 18
+                            return math.ceil(n*size*.56/width)*(size+3)
+                        end
+                        local g=Mobile.compute(w,h,phase,mode,visual,measure)
+                        assert(g.height<h and g.width<=w-12)
+                        assert(g.rects.scroll.h<=g.canvas and g.region.bottom>g.region.top)
+                        assert(g.region.right>g.region.left and g.region.bottom<=h)
+                        if not g.collapsed then
+                            assert(g.questionSize>=15 and g.answerSize>=14)
+                            local body=g.rects.scroll
+                            assert(body.y+body.h<=g.rects.progress.y)
+                            assert(g.overflow==(g.canvas>body.h))
+                            if phase=="question" then
+                                for i=1,4 do
+                                    local a=g.rects["answer"..i]
+                                    assert(a.x+a.w<=g.width and a.y+a.h<=g.canvas and a.h>=38)
+                                    assert(a.h-12>=measure("answer"..i,a.w-38,g.answerSize))
+                                    assert(a.y>=g.rects.question.y+g.rects.question.h)
+                                end
+                            end
+                            assert(g.rects.question.h>=measure(phase=="question" and "question" or "summaryQuestion",g.rects.question.w-4,g.questionSize))
+                        end
+                        local focal=h/(2*math.tan(math.rad(32)))
+                        local r=g.region
+                        local xmin,xmax=(r.left-w/2)/focal,(r.right-w/2)/focal
+                        local ymin,ymax=(h/2-r.bottom)/focal,(h/2-r.top)/focal
+                        local d,sx,sy=Fit.fit(xmin,xmax,ymin,ymax)
+                        for _,x in ipairs({-31,31}) do for _,z in ipairs({-31,31}) do for _,y in ipairs({0,7}) do
+                            local px,py=Fit.project(x,y,z,d,sx,sy)
+                            assert(px>=xmin-1e-5 and px<=xmax+1e-5 and py>=ymin-1e-5 and py<=ymax+1e-5,"answer platform outside unobstructed arena region")
+                        end end end
+                    end
+                end
+            end
+        end
+    end
+    print("EZ_MOBILE_READABLE_ARENA_PASS")
+end
 
 local Season=require("../src/shared/Season")
 local Career=require("../src/shared/Career")
@@ -380,9 +430,31 @@ do
     for i=1,100 do local x,z=L.spawn(i);assert(L.contains(x,z) and math.abs(x)<=6 and z>=133 and z<=137) end
     assert(L.canQueue("lobby",true) and L.canQueue("results",true) and L.canQueue("question",false))
     assert(not L.canQueue("question",true) and not L.canQueue("intro",true) and not L.canQueue("reveal",true))
-    assert(L.eligible(true,false,false,false,false) and L.eligible(nil,false,false,false,false))
-    assert(not L.eligible(false,false,false,false,false) and not L.eligible(true,true,false,false,false))
-    assert(not L.eligible(true,false,true,false,false) and not L.eligible(true,false,false,true,false) and not L.eligible(true,false,false,false,true))
+    -- Manual and automatic enrollment are independent; private practice retains admission.
+    local auto,once,skip=L.enrollment(false,false,false,"queue",true)
+    assert(not auto and once and not skip and L.queued(auto,once,skip))
+    assert(L.eligible(auto,once,skip,false,false,false,false,false))
+    once,skip=L.advance(once,skip,true)
+    assert(not L.queued(auto,once,skip),"manual entry was not consumed")
+    auto,once,skip=L.enrollment(false,true,false,"autoJoin",true)
+    assert(auto and once and not skip)
+    auto,once,skip=L.enrollment(auto,once,skip,"autoJoin",false)
+    assert(not auto and once and L.queued(auto,once,skip),"auto toggle canceled explicit entry")
+    auto,once,skip=L.enrollment(true,false,false,"queue",false)
+    assert(auto and not once and skip and not L.queued(auto,once,skip))
+    once,skip=L.advance(once,skip,false)
+    assert(auto and L.queued(auto,once,skip),"one-show skip disabled future auto-join")
+    auto,once,skip=L.enrollment(true,false,true,"queue",true)
+    assert(auto and once and not skip)
+    once,skip=L.advance(once,skip,false)
+    assert(once and not skip,"busy player's manual entry lost")
+    assert(not L.eligible(false,false,false,false,false,false,false,false))
+    assert(not L.eligible(true,false,false,true,false,false,false,false))
+    assert(not L.eligible(true,false,false,false,true,false,false,false))
+    assert(not L.eligible(true,false,false,false,false,true,false,false))
+    assert(not L.eligible(true,false,false,false,false,false,true,false))
+    assert(L.eligible(false,false,false,false,false,false,false,true))
+    print("EZ_QUEUE_INDEPENDENCE_PASS")
     print("Studio lobby bounds, six accessible stations, discovery placement, safe spawns and optional enrollment passed")
 end
 

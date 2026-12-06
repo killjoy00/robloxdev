@@ -377,16 +377,16 @@ function Art.pose(model,phase,charge,time)
     end
 end
 Art.Palettes={
-    {bg={7,16,34},ambient={111,144,184},light={223,237,255},star={130,183,240},debris={56,69,94},planet={34,62,99}},
-    {bg={10,11,42},ambient={128,128,211},light={196,212,255},star={159,178,255},debris={65,67,124},planet={58,47,125}},
-    {bg={33,12,13},ambient={183,111,72},light={255,204,142},star={255,178,102},debris={111,67,52},planet={116,51,25}},
-    {bg={12,6,29},ambient={121,84,180},light={224,171,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
-    {bg={15,18,22},ambient={151,142,122},light={242,212,155},star={224,208,171},debris={83,85,76},planet={42,65,65}},
+    {bg={7,16,34},ambient={64,83,117},light={242,248,255},star={130,183,240},debris={56,69,94},planet={34,62,99}},
+    {bg={10,11,42},ambient={74,70,137},light={215,222,255},star={159,178,255},debris={65,67,124},planet={58,47,125}},
+    {bg={33,12,13},ambient={115,63,40},light={255,218,168},star={255,178,102},debris={111,67,52},planet={116,51,25}},
+    {bg={12,6,29},ambient={73,44,114},light={235,198,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
+    {bg={15,18,22},ambient={90,83,72},light={242,212,155},star={224,208,171},debris={83,85,76},planet={42,65,65}},
 }
 function Art.applyPalette(viewport,index,destination)
     local p=Art.Palettes[index]
     local route=Expeditions.Specs[destination]
-    viewport.BackgroundColor3=color(p.bg):Lerp(route and color(route.color) or color(p.bg),.09); viewport.Ambient=color(p.ambient); viewport.LightColor=color(p.light)
+    viewport.BackgroundColor3=color(p.bg):Lerp(route and color(route.color) or color(p.bg),.045); viewport.Ambient=color(p.ambient); viewport.LightColor=color(p.light)
     return p
 end
 function Art.scene(parent,index,destination)
