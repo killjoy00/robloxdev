@@ -38,10 +38,11 @@ end
 local function audit()
     local flags,labels,buttons={},0,0
     local extent=root.AbsoluteSize
+    local origin=root.AbsolutePosition
     for _,o in ipairs(root:GetDescendants()) do
         if o:IsA("GuiObject") and visible(o) then
             local s=o.AbsoluteSize
-            local pos=o.AbsolutePosition
+            local pos=o.AbsolutePosition-origin
             local scrollAncestor=o:FindFirstAncestorWhichIsA("ScrollingFrame")
             if (o:IsA("TextButton") or o:IsA("ImageButton")) and o.Active and o.Selectable then
                 buttons+=1
