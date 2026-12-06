@@ -28,4 +28,19 @@ function M.fit(seats,aspect,clearFraction)
  local dist=math.max(13,halfW/(tan*math.max(.35,aspect)*.9)+depth+2,halfH/(tan*math.clamp(clearFraction,.25,.9)*.90)+depth+2)
  return {x=(minX+maxX)/2,y=(minY+maxY)/2,z=(minZ+maxZ)/2,distance=dist}
 end
+-- Decisions outrank optional panels; routine snapshots must not dismiss a drawer.
+function M.closeForDecision(compact,previousKey,nextKey,choosing)
+ return compact and choosing and previousKey~=nextKey
+end
+-- Outcome cards and explicitly opened drawers never compete for the same space.
+-- On phones the result card temporarily owns the console's area, with Continue
+-- returning to the normal rematch/harbor controls immediately.
+function M.presentation(compact,phase,choosing,drawerOpen,outcomePending)
+ local outcome=outcomePending and not drawerOpen and not choosing and (phase=="break" or phase=="finished")
+ local console=not (compact and (outcome or (drawerOpen and not choosing)))
+ return outcome==true,console
+end
+function M.outcomeHeight(plan)
+ return math.max(1,math.min(380,plan.h-plan.strip-4-8-44))
+end
 return M
