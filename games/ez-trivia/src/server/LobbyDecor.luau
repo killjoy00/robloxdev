@@ -54,6 +54,7 @@ local function trophy(m,cf,col)
     return cup
 end
 local function kiosk(m,s)
+    local style=Layout.Signage
     local hue=C(table.unpack(s.color));local side=s.x>0 and 1 or -1
     local cf=CFrame.lookAt(Vector3.new(s.x,0,s.z),Vector3.new(0,0,s.z))
     -- Raised colored display pad is ornamental and does not affect movement.
@@ -63,15 +64,31 @@ local function kiosk(m,s)
     p(m,s.name.." body",Vector3.new(7.5,3.3,2.9),front(cf,0,1.65,.75),plum)
     p(m,"Kiosk countertop",Vector3.new(8.2,.32,3.2),front(cf,0,3.45,.75),cream)
     neon(m,"Kiosk trim",Vector3.new(7.55,.16,.16),front(cf,0,2.96,-.75),hue)
-    for _,dx in ipairs({-3.55,3.55}) do
-        p(m,"Marquee post",Vector3.new(.25,4.0,.28),front(cf,dx,5.4,1.3),plum)
-        neon(m,"Marquee edge",Vector3.new(.10,3.4,.10),front(cf,dx,5.45,1.10),hue)
+    -- Taller rear marquee: lower edge is above the entire front display.
+    local supportHeight=style.stationY-3.55
+    for _,dx in ipairs({-3.95,3.95}) do
+        p(m,"Marquee post",Vector3.new(.30,supportHeight,.32),front(cf,dx,3.55+supportHeight/2,1.48),plum,Enum.Material.Metal)
+        neon(m,"Marquee edge",Vector3.new(.11,supportHeight-.45,.12),front(cf,dx,3.55+supportHeight/2,1.27),hue)
     end
-    local screen=p(m,s.name.." marquee",Vector3.new(7.7,2.35,.3),front(cf,0,7.0,1.1),ink)
-    sign(screen,s.name,s.sub,hue,640,200)
+    local screenCF=front(cf,0,style.stationY,style.stationDepth)*CFrame.Angles(-math.rad(style.stationTilt),0,0)
+    local screen=p(m,s.name.." marquee",Vector3.new(9.0,style.stationHeight,.32),screenCF,ink)
+    screen:SetAttribute("StationId",s.id)
+    sign(screen,s.name,s.sub,hue,800,240)
+    for _,edge in ipairs({-1,1}) do
+        neon(m,"Marquee horizontal trim",Vector3.new(9.2,.13,.38),screenCF*CFrame.new(0,edge*(style.stationHeight/2+.08),0),hue)
+    end
     for i=1,5 do
-        neon(m,"Marquee bulb",Vector3.new(.20,.20,.20),front(cf,(i-3)*1.45,8.28,.92),hue)
+        neon(m,"Marquee bulb",Vector3.new(.22,.22,.22),screenCF*CFrame.new((i-3)*1.72,style.stationHeight/2+.25,-.14),hue)
     end
+    -- A low, readable action label and color-coded approach tile make the
+    -- next interaction obvious without adding obstacles in the aisle.
+    local actionNames={practice="PLAY PRACTICE",daily="PLAY DAILY",club="VIEW MISSIONS",prizes="BROWSE PRIZES",career="CUSTOMIZE",friends="HOST A ROOM"}
+    local fascia=p(m,s.name.." counter label",Vector3.new(6.9,.65,.11),front(cf,0,2.46,-.77),ink)
+    sign(fascia,actionNames[s.id],"",hue,480,70)
+    local tile=p(m,s.name.." approach marker",Vector3.new(5.9,.035,2.0),front(cf,0,.24,-5.7),hue:Lerp(ink,.72))
+    local top=Instance.new("SurfaceGui");top.Face=Enum.NormalId.Top;top.CanvasSize=Vector2.new(350,120);top.LightInfluence=0;top.Parent=tile
+    label(top,actionNames[s.id],.04,.12,.92,.76,cream,Enum.Font.GothamBold)
+    for _,dx in ipairs({-2.95,2.95}) do neon(m,"Station approach edge",Vector3.new(.12,.045,2.0),front(cf,dx,.27,-5.7),hue) end
     if s.id=="practice" then
         local screen2=p(m,"Arcade quiz screen",Vector3.new(3.75,1.6,.28),front(cf,0,4.68,.64),ink)
         sign(screen2,"A  B  C  D","QUICK QUIZ",mint,440,170)
@@ -156,21 +173,27 @@ function D.build(parent)
     -- The entry decal is a flat horizontal inlay, separate from the cylinder.
     local decal=at(m,"Entry floor graphic",Vector3.new(8,.025,8),0,.27,gate+4,navy)
     g.Parent=decal;label(g,"▶",.20,.13,.60,.59,mint,Enum.Font.GothamBlack);label(g,"NEXT SHOW",.05,.73,.9,.20,cream)
+    -- A clean floor directory at spawn points toward the activity wings.
+    for _,side in ipairs({-1,1}) do
+        local tile=at(m,"Studio directory inlay",Vector3.new(8.0,.035,3.4),side*12,.17,132,plum)
+        local sg=Instance.new("SurfaceGui");sg.Face=Enum.NormalId.Top;sg.CanvasSize=Vector2.new(460,180);sg.LightInfluence=0;sg.Parent=tile
+        label(sg,side<0 and "PRACTICE  •  DAILY  •  CLUB" or "PRIZES  •  CAREER  •  FRIENDS",.04,.10,.92,.80,side<0 and mint or gold,Enum.Font.GothamBlack)
+    end
     -- Welcome medallion and photo wall at the far end.
     disc(m,"Welcome medallion",15,.08,0,.11,136,gold:Lerp(plum,.32))
     disc(m,"Welcome inset",13.7,.12,0,.16,136,plum)
     local logo=at(m,"Welcome logo inlay",Vector3.new(8.5,.025,8.5),0,.23,136,plum)
     local logoGui=Instance.new("SurfaceGui");logoGui.Face=Enum.NormalId.Top;logoGui.CanvasSize=Vector2.new(500,500);logoGui.LightInfluence=0;logoGui.Parent=logo
     label(logoGui,"EZ",.10,.06,.8,.54,gold,Enum.Font.GothamBlack);label(logoGui,"TRIVIA",.06,.60,.88,.25,cream,Enum.Font.GothamBlack)
-    local welcome=p(m,"Welcome wall",Vector3.new(18,5,.3),CFrame.new(0,5.4,146.8),ink)
+    local welcome=p(m,"Welcome wall",Vector3.new(18,5,.3),CFrame.new(0,7.0,146.8),ink)
     sign(welcome,"WELCOME TO EZ TRIVIA","EXPLORE THE STUDIO • PLAY THE SHOW",mint,900,240)
     for _,x in ipairs({-12,12}) do
         at(m,"Photo wall column",Vector3.new(.55,8,.55),x,4.2,146.9,gold)
         neon(m,"Photo wall light",Vector3.new(.18,6.5,.18),CFrame.new(x,4.6,146.55),pink)
     end
     -- Photo wall has stepped metallic framing and a readable illuminated brand header.
-    at(finish,"Photo wall fascia",Vector3.new(29,.65,.34),0,8.15,146.62,plum,Enum.Material.Metal,false)
-    neon(finish,"Photo wall crown ribbon",Vector3.new(28,.15,.18),CFrame.new(0,8.51,146.35),gold)
+    at(finish,"Photo wall fascia",Vector3.new(29,.65,.34),0,9.85,146.62,plum,Enum.Material.Metal,false)
+    neon(finish,"Photo wall crown ribbon",Vector3.new(28,.15,.18),CFrame.new(0,10.21,146.35),gold)
     for _,side in ipairs({-1,1}) do
         for j=1,4 do neon(finish,"Photo wall light segment",Vector3.new(2.2,.17,.15),CFrame.new(side*(14+j*2.0),3.8+j*.44,146.44),j%2==0 and pink or mint) end
     end
@@ -190,7 +213,7 @@ function D.build(parent)
     at(m,"Quizzy antenna",Vector3.new(.14,.65,.14),robotX,5.28,robotZ,cream)
     at(m,"Quizzy antenna bulb",Vector3.new(.5,.5,.5),robotX,5.67,robotZ,mint,Enum.Material.Neon,false,Enum.PartType.Ball)
     for _,s in ipairs(Layout.Stations) do kiosk(m,s) end
-    local mascotAnchor=at(m,"Quizzy greeting",Vector3.new(.2,.2,.2),robotX,6.6,robotZ,navy);mascotAnchor.Transparency=1
+    local mascotAnchor=at(m,"Quizzy greeting",Vector3.new(.2,.2,.2),robotX,7.25,robotZ,navy);mascotAnchor.Transparency=1
     local bubble=Instance.new("BillboardGui");bubble.Size=UDim2.fromOffset(190,48);bubble.MaxDistance=30;bubble.LightInfluence=0;bubble.Parent=mascotAnchor
     local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=ink;bg.BorderSizePixel=0;bg.Parent=bubble
     local greeting=label(bg,"WELCOME, CONTESTANT!",.04,.07,.92,.86,cream,Enum.Font.GothamBlack)
@@ -239,11 +262,20 @@ function D.build(parent)
         neon(m,"Usher badge",Vector3.new(.35,.35,.10),CFrame.new(x,1.92,z+.60),gold)
     end
     -- Live broadcast wall faces the plaza; scores and questions use only public snapshots.
-    local boardCF=CFrame.lookAt(Vector3.new(36,7.5,118),Vector3.new(0,7.5,118))
-    local live=p(m,"Live show cinema",Vector3.new(22,10,.45),boardCF,ink)
-    neon(m,"Cinema marquee",Vector3.new(22.4,.25,.5),boardCF*CFrame.new(0,5.1,-.03),blue)
-    neon(m,"Cinema lower trim",Vector3.new(22.4,.2,.5),boardCF*CFrame.new(0,-5.1,-.03),gold)
-    local g2=Instance.new("SurfaceGui");g2.Face=Enum.NormalId.Front;g2.CanvasSize=Vector2.new(1000,470);g2.LightInfluence=0;g2.MaxDistance=80;g2.Parent=live
+    -- Relocate the vote/live board from behind the dressing-room kiosks to
+    -- the clear central entrance sightline. Tilt toward normal camera height.
+    local style=Layout.Signage
+    local boardPos=Vector3.new(0,style.showY,gate+style.showZOffset)
+    local boardCF=CFrame.lookAt(boardPos,boardPos+Vector3.new(0,-math.tan(math.rad(style.showTilt)),1))
+    for _,x in ipairs({-8.8,8.8}) do
+        at(m,"Broadcast truss",Vector3.new(.78,6.4,.85),x,17.8,gate,plum,Enum.Material.Metal)
+        neon(m,"Broadcast truss edge",Vector3.new(.18,5.4,.14),CFrame.new(x,17.9,gate+.49),blue)
+    end
+    local live=p(m,"Live show cinema",Vector3.new(style.showWidth,style.showHeight,.45),boardCF,ink)
+    neon(m,"Cinema marquee",Vector3.new(style.showWidth+.4,.25,.5),boardCF*CFrame.new(0,style.showHeight/2+.12,-.03),blue)
+    neon(m,"Cinema lower trim",Vector3.new(style.showWidth+.4,.2,.5),boardCF*CFrame.new(0,-style.showHeight/2-.12,-.03),gold)
+    for _,x in ipairs({-1,1}) do neon(m,"Cinema vertical trim",Vector3.new(.17,style.showHeight,.5),boardCF*CFrame.new(x*(style.showWidth/2+.12),0,-.03),mint) end
+    local g2=Instance.new("SurfaceGui");g2.Face=Enum.NormalId.Front;g2.CanvasSize=Vector2.new(1000,470);g2.LightInfluence=0;g2.MaxDistance=100;g2.Parent=live
     local panel=Instance.new("Frame");panel.Size=UDim2.fromScale(1,1);panel.BackgroundColor3=ink;panel.BorderSizePixel=0;panel.Parent=g2
     local liveTitle=label(panel,"LIVE FROM THE ARENA",.035,.02,.77,.13,gold,Enum.Font.GothamBlack)
     local liveClock=label(panel,"--",.83,.02,.13,.13,mint,Enum.Font.GothamBlack)
@@ -255,6 +287,8 @@ function D.build(parent)
         local hue=C(table.unpack(s.color));local cf=CFrame.lookAt(Vector3.new(s.x,0,s.z),Vector3.new(0,0,s.z))
         p(m,"Arcade cabinet",Vector3.new(3.5,4.3,2.1),cf*CFrame.new(0,2.15,.3),plum)
         p(m,"Cabinet top",Vector3.new(3.8,.65,2.4),cf*CFrame.new(0,4.5,.3),hue)
+        local header=p(m,s.name.." arcade header",Vector3.new(4.0,1.1,.22),cf*CFrame.new(0,5.65,.3)*CFrame.Angles(-math.rad(8),0,0),ink)
+        sign(header,s.name,"",hue,400,110)
         local screen=p(m,s.name,Vector3.new(3.25,1.65,.15),cf*CFrame.new(0,3.55,-.84),ink)
         sign(screen,s.name,s.id=="flags" and "3 FLAGS • 4 CHOICES" or "5 QUESTIONS • 9 SEC",hue,400,220)
         p(m,"Arcade controls",Vector3.new(3.7,.25,1.45),cf*CFrame.new(0,2.5,-1.0),cream)
