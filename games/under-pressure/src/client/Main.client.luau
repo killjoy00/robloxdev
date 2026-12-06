@@ -250,7 +250,7 @@ local function responsive()
  elseif compact then
   place(title,0,.015,1,.14,16);place(depth,0,.15,1,.20,23);place(info,0,.35,1,.13,13);place(status,.025,.48,.95,.17,12)
   place(track,.05,.65,.90,.035);place(lessonButton,.72,.015,.25,.14)
-  place(escape,.035,.69,.45,.29);place(stay,.515,.69,.45,.29);place(summary,.035,.68,.93,.30)
+  place(escape,.035,.68,.45,.31);place(stay,.515,.68,.45,.31);place(summary,.035,.68,.93,.31)
  else
   place(title,0,.01,1,.12,22);place(depth,0,.13,1,.17,30);place(info,0,.31,1,.15,17);place(status,0,.46,1,.16,16)
   place(track,.05,.63,.90,.035);place(lessonButton,.72,.015,.25,.12)
@@ -330,7 +330,6 @@ RunService.RenderStepped:Connect(function(dt)
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  social:resize(layout,inHarbor,active()==true)
- if active() and social.page=="deck" and social.wasWatching==false and social.panel.Visible and layout.short then social.panel.Visible=false end
  if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end

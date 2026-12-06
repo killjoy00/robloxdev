@@ -4,7 +4,7 @@ function M.plan(w,h)
  w=math.max(1,math.floor(w));h=math.max(1,math.floor(h))
  local compact=w<740 or h<500
  local short=compact and w>h and h<430
- local console=not compact and 228 or short and math.clamp(math.floor(h*.32),72,100) or math.clamp(math.floor(h*.26),120,162)
+ local console=not compact and 228 or short and math.clamp(math.floor(h*.32),72,100) or math.clamp(math.floor(h*.26),148,162)
  local harbor=not compact and 146 or short and 82 or 112
  local strip=compact and 40 or 49
  local top=compact and strip+4 or 176

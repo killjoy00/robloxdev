@@ -91,7 +91,7 @@ local ML=require("../src/shared/MobileLayout");local CL=require("../src/shared/C
 for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480},{768,1024},{1280,720}})do
  local w,h=size[1],size[2];local p=ML.plan(w,h)
  assert(p.console<h and p.sceneHeight>0)
- if p.compact then assert(p.sceneHeight>=h*.43,"mobile world squeezed");assert(p.console<=h*.34 or not p.short);assert(p.harbor<h*.46);assert(p.short and p.console*.65>=44 or not p.short)end
+ if p.compact then assert(p.sceneHeight>=h*.43,"mobile world squeezed");assert(p.console<=h*.34 or not p.short);assert(p.harbor<h*.46);assert(p.short and p.console*.65>=44 or not p.short and p.console*.31>=44)end
  for _,count in ipairs({1,3,8,12,32,100})do
   local roster={};for i=1,count do table.insert(roster,{id=tostring(i)})end
   local fit=ML.fit(CL.seats(roster),w/h,p.sceneHeight/h);assert(fit and fit.distance>=13 and fit.distance<350 and fit.y>0)
