@@ -1,4 +1,4 @@
--- Versioned profile data; numeric v1 personal bests migrate in place.
+-- Versioned career data; legacy numeric personal bests are merged without rewriting the old key.
 local Profile = {}
 local function integer(v)
     return type(v) == "number" and v == v and v >= 0 and v < math.huge and math.floor(v) or 0
@@ -14,6 +14,11 @@ function Profile.normalize(raw)
         end
         while #p.receipts>128 do table.remove(p.receipts,1) end
     end
+    return p
+end
+function Profile.withLegacy(raw, legacy)
+    local p=Profile.normalize(raw)
+    p.best=math.max(p.best,Profile.normalize(legacy).best)
     return p
 end
 function Profile.apply(raw, receipt, score, won)
