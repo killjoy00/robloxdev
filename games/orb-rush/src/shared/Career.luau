@@ -27,11 +27,21 @@ Career.Milestones={
     {id="wins10",name="Tenfold Champion",field="wins",goal=10,desc="Win 10 matches"},
     {id="deposits100",name="Vault Runner",field="deposits",goal=100,desc="Make 100 deposits"},
 }
+Career.Daily={
+    {id="daily_matches",name="Daily Rush",field="rounds",goal=2,xp=75},
+    {id="daily_bank",name="Daily Vault",field="points",goal=150,xp=100},
+    {id="daily_orbs",name="Daily Collector",field="orbs",goal=35,xp=75},
+}
+Career.Weekly={
+    {id="weekly_matches",name="Weekly Rush",field="rounds",goal=12,xp=300},
+    {id="weekly_bank",name="Weekly Vault",field="points",goal=1500,xp=350},
+    {id="weekly_deposits",name="Weekly Banker",field="deposits",goal=65,xp=250},
+}
 local function count(v)
     return type(v)=="number" and v==v and v>=0 and v<math.huge and math.min(1e9,math.floor(v)) or 0
 end
 function Career.xp(p)
-    return count(p.rounds)*50+count(p.points)+count(p.wins)*100
+    return count(p.rounds)*50+count(p.points)+count(p.wins)*100+count(p.challengeXP)
 end
 function Career.progress(p)
     local xp=Career.xp(p)
@@ -68,6 +78,43 @@ function Career.milestones(p)
         table.insert(rows,{id=m.id,name=m.name,desc=m.desc,value=value,goal=m.goal,done=value>=m.goal})
     end
     return rows
+end
+-- Day keys are UTC; week keys reset Monday UTC. No client-controlled timestamps.
+function Career.periods(unix)
+    local day=math.floor(unix/86400)
+    return day,math.floor((day+3)/7)
+end
+function Career.challengeRows(p,kind,key)
+    local catalog=kind=="daily" and Career.Daily or Career.Weekly
+    local bucket=type(p[kind])=="table" and p[kind][tostring(key)] or nil
+    bucket=type(bucket)=="table" and bucket or {}
+    local rows={}
+    for _,m in ipairs(catalog) do
+        local value=math.min(m.goal,count(bucket[m.field]))
+        table.insert(rows,{id=m.id,name=m.name,value=value,goal=m.goal,xp=m.xp,done=value>=m.goal})
+    end
+    return rows
+end
+function Career.recordChallenges(p,kind,key,score)
+    if type(key)~="number" or key~=math.floor(key) or key<0 then return 0 end
+    local catalog=kind=="daily" and Career.Daily or Career.Weekly
+    local buckets=p[kind]
+    local k=tostring(key)
+    local newest=key
+    for id in pairs(buckets) do newest=math.max(newest,tonumber(id) or key) end
+    -- Retain the newest 3 periods for delayed, previously unsettled receipts.
+    if key<newest-2 then return 0 end
+    local b=buckets[k] or {rounds=0,points=0,orbs=0,deposits=0}
+    local previous=table.clone(b)
+    b.rounds=count(b.rounds)+1; b.points=count(b.points)+count(score.bank)
+    b.orbs=count(b.orbs)+count(score.collected); b.deposits=count(b.deposits)+count(score.deposits)
+    buckets[k]=b
+    for id in pairs(buckets) do if (tonumber(id) or -1)<newest-2 then buckets[id]=nil end end
+    local xp=0
+    for _,m in ipairs(catalog) do
+        if count(previous[m.field])<m.goal and count(b[m.field])>=m.goal then xp+=m.xp end
+    end
+    return xp
 end
 function Career.unlockedBetween(before,after)
     local a,b=Career.progress(before).level,Career.progress(after).level
