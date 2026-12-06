@@ -8,6 +8,7 @@ local Tween=game:GetService("TweenService")
 local SoundService=game:GetService("SoundService")
 local player=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
+local Layout=require(RS.Shared:WaitForChild("Layout"))
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
 local fxEvent=RS:WaitForChild("OrbRushFX")
@@ -47,9 +48,9 @@ local function button(p,name,text,pos,size,color)
 end
 local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.new(.5,0))
 local topMax=Instance.new("UISizeConstraint"); topMax.MaxSize=Vector2.new(560,104); topMax.Parent=top
-local stage=label(top,"Stage","ORB RUSH",UDim2.new(0,12,0,6),UDim2.new(.50,-12,0,24),15,cyan,true,Enum.TextXAlignment.Left)
+local stage=label(top,"Stage","ORB RUSH",UDim2.new(0,10,0,6),UDim2.new(.50,-48,0,24),15,cyan,true,Enum.TextXAlignment.Left)
 local timer=label(top,"Timer","--",UDim2.new(.50,-36,0,4),UDim2.new(0,72,0,30),24,white,true)
-local rank=label(top,"Rank","",UDim2.new(.63,0,0,6),UDim2.new(.37,-12,0,24),15,gold,true,Enum.TextXAlignment.Right)
+local rank=label(top,"Rank","",UDim2.new(.50,38,0,6),UDim2.new(.50,-48,0,24),15,gold,true,Enum.TextXAlignment.Right)
 local bank=label(top,"Bank","BANK 0",UDim2.new(0,12,0,34),UDim2.new(.48,-12,0,24),20,gold,true,Enum.TextXAlignment.Left)
 local carry=label(top,"Carry","CARRY 0/12",UDim2.new(.5,0,0,34),UDim2.new(.50,-12,0,24),18,white,true,Enum.TextXAlignment.Right)
 local meter=Instance.new("Frame"); meter.Name="Carry meter"; meter.Position=UDim2.new(0,12,0,62); meter.Size=UDim2.new(1,-24,0,12); meter.BackgroundColor3=Color3.fromRGB(40,58,84); meter.BorderSizePixel=0; meter.ClipsDescendants=true; meter.Parent=top; rounded(meter,6)
@@ -78,7 +79,7 @@ local mapNames={stadium="Stadium",sky="Sky Circuit",temple="Lost Temple"}
 local mapInfo={stadium="Speed lanes",sky="Raised decks",temple="Ruins & ramps"}
 for i,id in ipairs(Rules.Maps) do
     local b=button(vote,id,mapNames[id],UDim2.new((i-1)/3,5,0,36),UDim2.new(1/3,-10,0,46))
-    b.TextSize=13
+    b.TextSize=13; b.TextWrapped=true
     b.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
     voteButtons[id]=b
 end
@@ -108,36 +109,56 @@ local showScores=false
 local showCareer=false
 local soundOn=true
 local compact=false
+local plan=nil
 local toastUntil=0
 local function flash(text,color)
     toast.Text=text; toast.TextColor3=color or gold; toast.Visible=true; toastUntil=workspace:GetServerTimeNow()+1.7
 end
+local function put(obj,r)
+    obj.AnchorPoint=Vector2.zero
+    obj.Position=UDim2.fromOffset(r.x,r.y)
+    obj.Size=UDim2.fromOffset(r.w,r.h)
+end
 local function layout()
     local cam=workspace.CurrentCamera
     if not cam then return end
-    local size=cam.ViewportSize
-    compact=size.X<760 or size.Y<570
-    local short=size.Y<480
-    top.Size=UDim2.new(compact and .96 or .80,0,0,104)
-    lead.Position=UDim2.new(1,-10,0,compact and 158 or 120)
-    dash.Position=UDim2.new(1,-16,1,UIS.TouchEnabled and (short and -116 or -153) or -25)
-    dash.Size=UDim2.fromOffset(compact and 76 or 88,compact and 54 or 60)
-    guide.Position=UDim2.new(.5,0,1,short and -10 or -22)
-    guide.Size=UDim2.fromOffset(compact and 180 or 236,42)
+    local size=gui.AbsoluteSize
+    if size.X<280 or size.Y<230 then size=cam.ViewportSize end
+    plan=Layout.plan(size.X,size.Y,UIS.TouchEnabled)
+    compact=plan.compact
+    local short=plan.short
+    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
+    topMax.MaxSize=Vector2.new(560,plan.top.h)
+    resultMax.MaxSize=Vector2.new(460,plan.result.h)
+    voteMax.MaxSize=Vector2.new(500,plan.vote.h)
+    stage.TextSize=short and 13 or 15; rank.TextSize=short and 13 or 15; timer.TextSize=short and 21 or 24
+    bank.Position=UDim2.fromOffset(10,short and 27 or 34)
+    bank.TextSize=short and 17 or 20
+    carry.Position=UDim2.new(.5,0,0,short and 27 or 34)
+    carry.TextSize=short and 16 or 18
+    meter.Position=UDim2.new(0,12,0,short and 53 or 62)
+    meter.Size=UDim2.new(1,-24,0,short and 8 or 12)
+    hint.Position=UDim2.new(0,10,0,short and 62 or 78)
+    hint.Size=UDim2.new(1,-20,0,19)
+    hint.TextSize=plan.top.w<360 and 12 or 13
     guideText.TextSize=compact and 12 or 14
-    vote.Position=UDim2.new(.5,0,0,short and 147 or 166)
-    result.Position=UDim2.new(.5,0,0,short and 124 or 166)
-    result.Size=UDim2.new(.94,0,0,short and 158 or 194)
-    resultMax.MaxSize=Vector2.new(460,short and 158 or 194)
-    for i,row in ipairs(podiumRows) do row.Position=UDim2.fromOffset(15,(short and 35 or 45)+(i-1)*(short and 23 or 27)) end
-    awards.Position=UDim2.new(0,10,0,short and 103 or 129)
-    haulAward.Position=UDim2.new(0,10,0,short and 126 or 154)
-    career.Position=UDim2.new(0,10,0,short and 150 or 191)
-    career.Size=UDim2.fromOffset(236,short and 154 or 192)
-    for i,row in ipairs(careerRows) do row.Position=UDim2.fromOffset(12,30+(i-1)*(short and 20 or 25)); row.Size=UDim2.new(1,-24,0,short and 20 or 24) end
-    saveLabel.Position=UDim2.fromOffset(12,short and 132 or 164)
-    careerToggle.Position=UDim2.new(0,10,0,short and 152 or 155)
-    topMax.MaxSize=Vector2.new(560,104)
+    voteSub.Position=UDim2.new(0,8,0,81)
+    for i,row in ipairs(podiumRows) do
+        row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
+        row.Size=UDim2.new(1,-30,0,short and 19 or 25)
+        row.TextSize=short and 13 or 16
+    end
+    winner.Position=UDim2.fromOffset(10,short and 3 or 10); winner.Size=UDim2.new(1,-20,0,short and 24 or 29)
+    winner.TextSize=short and 15 or 18
+    awards.Position=UDim2.new(0,10,0,short and 87 or 129)
+    awards.Size=UDim2.new(1,-20,0,short and 20 or 24)
+    haulAward.Position=UDim2.new(0,10,0,short and 107 or 154)
+    haulAward.Size=UDim2.new(1,-20,0,short and 20 or 23)
+    for i,row in ipairs(careerRows) do
+        row.Position=UDim2.fromOffset(12,30+(i-1)*(short and 18 or 25))
+        row.Size=UDim2.new(1,-24,0,short and 18 or 24)
+    end
+    saveLabel.Position=UDim2.fromOffset(12,short and 122 or 164)
 end
 local function visibility()
     if not state then return end
@@ -148,21 +169,27 @@ local function visibility()
     career.Visible=careerToggle.Visible and showCareer
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
-    if career.Visible and compact then career.Position=UDim2.new(.5,-118,0,153) else career.Position=UDim2.new(0,10,0,191) end
+    mute.Visible=state.phase~="RESULTS"
+    if showCareer then toast.Visible=false end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
-    guide.Visible=state.playing or (not state.inMatch and state.phase~="RESULTS" and state.tutorial<2)
+    guide.Visible=state.playing or (not showCareer and not state.inMatch and state.phase~="RESULTS" and state.tutorial<2 and (state.phase~="INTERMISSION" or not plan or plan.guideInLobby))
 end
 local function hookCamera()
     local cam=workspace.CurrentCamera
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() layout(); visibility() end) end
     layout(); visibility()
 end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera); hookCamera()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibility() end)
+hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility() end)
 local function requestDash()
-    if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then actionEvent:FireServer("dash") end
+    if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then
+        local char=player.Character; local hum=char and char:FindFirstChildOfClass("Humanoid")
+        actionEvent:FireServer("dash",hum and hum.MoveDirection or Vector3.zero)
+    end
 end
 dash.Activated:Connect(requestDash)
 CAS:BindAction("OrbRushDash",function(_,inputState)
@@ -235,7 +262,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         row.TextColor3=r and r.id==player.UserId and gold or white
     end
     for id,b in pairs(voteButtons) do
-        b.Text=mapNames[id].." ("..(s.counts[id] or 0)..")"
+        b.Text=mapNames[id].."\n"..(s.counts[id] or 0).." votes"
         b.BackgroundColor3=s.vote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
     end
     voteSub.Text=s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Tap to vote • ties rotate"
