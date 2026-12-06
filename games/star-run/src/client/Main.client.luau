@@ -66,7 +66,9 @@ local function button(parent,pos,size,label,fn,color)
     return b
 end
 local starport
+local qaActive=false;local liveState=nil;local qaAction=nil
 local function action(name,arg)
+    if qaActive then if qaAction then qaAction(name,arg) end;return end
     if starport and (name=="launch" or name=="launchShip" or name=="firstFlight" or name=="resumeFlight") then
         starport:depart(name,arg)
     else remote:FireServer(name,arg) end
@@ -1450,13 +1452,15 @@ starport=StarportClient.new(root,function(tab,key)
     elseif tab=="rivals" then rivalIndex=1
     elseif tab=="recovery" then tab="fleet" end
     hangarTab=tab;draw(latest)
-end,function(name,arg) remote:FireServer(name,arg) end,function(group,cycle)
+end,function(name,arg) if not qaActive then remote:FireServer(name,arg) end end,function(group,cycle)
     if cycle then Audio.cycle(audio,group);musicButton.Text=audioCaption("music");fxButton.Text=audioCaption("effects") end
     return Audio.label(audio,group)
 end,function(key,gain,pitch) Audio.play(audio,{key=key,group="ui",gain=gain,pitch=pitch,priority=3}) end)
 for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("CONNECTING...",nil)
 remote.OnClientEvent:Connect(function(s)
+    liveState=s
+    if qaActive then return end
     if latest and not latest.loading and not s.loading then
         local unlocked=Progression.unlocks(latest.profile,s.profile,Campaign,Meta)
         if not Choices.owned(latest.profile,"custodian_core") and Choices.owned(s.profile,"custodian_core") then table.insert(unlocked,{kind="ARTIFACT",name="Custodian Core",id="custodian_core"}) end
@@ -1478,8 +1482,68 @@ remote.OnClientEvent:Connect(function(s)
 
 end)
 task.spawn(function()
-    while not latest do action("ready"); task.wait(1) end
+    while not liveState do action("ready"); task.wait(1) end
 end)
+if RunService:IsStudio() then
+    local Fixtures=require(RS.Shared:WaitForChild("VisualFixtures"))
+    local QA=require(script.Parent:WaitForChild("VisualQA"))
+    local savedPending
+    local function resetPreview()
+        starport:cleanup();starport:leaveInspection()
+        starport:clearStylePreview();starport.nav:select(nil)
+        starport.panel=false;starport.custom=nil;starport.arcadeEnd=nil;starport.arcadeArea.Visible=false
+        starport.state=nil;oldRun=nil;presentation:clear()
+        ux.warp.left=0;ux.warp.panel.Visible=false
+        table.clear(ux.queue);ux.toast.Visible=false
+    end
+    local function showPreview(name)
+        if not qaActive then
+            if not liveState or liveState.loading or liveState.busy or liveState.blocked or liveState.run or liveState.suspended or starport.transition then return "Enter QA from an idle lobby." end
+            savedPending=table.clone(pendingAudio);table.clear(pendingAudio)
+            qaActive=true;starport.qaPreview=true
+        end
+        resetPreview()
+        local s,previous=Fixtures.build(name)
+        hangarTab=name=="Hangar upgrades" and "upgrades" or "fleet"
+        groupIndex=1;upgradePage=1;resultKey=nil
+        resultPage=name=="Damage dealt" and "dealt" or name=="Damage taken" and "taken" or "overview"
+        starport.panel=name=="Hangar upgrades"
+        draw(s)
+        if name=="Departure" then starport:depart("launch")
+        elseif previous then starport:arrive(previous,s);starport:visibility()
+        elseif name=="Gravity Hop" then starport:track("course")
+        elseif name=="Station map" then starport:openCustom("map") end
+        return "Preview: "..name.." • no server writes"
+    end
+    local function exitPreview()
+        if not qaActive then return "No active preview." end
+        resetPreview();qaActive=false;starport.qaPreview=false
+        root.Position=UDim2.fromScale(0,0);root.Size=UDim2.fromScale(1,1)
+        pendingAudio=savedPending or {}
+        if liveState then hangarTab="fleet";resultPage="overview";resultKey=nil;draw(liveState) end
+        return "Restored the actual Studio session."
+    end
+    qaAction=function(name,arg)
+        if not latest or not latest.run then return end
+        if name=="pause" and arg==true then showPreview("Paused build")
+        elseif name=="pause" and arg==false then showPreview("Combat")
+        elseif name=="speed" then latest.run.speed=arg;draw(latest)
+        elseif name=="hangar" then showPreview("Recovery") end
+    end
+    QA.attach(player:WaitForChild("PlayerGui"),root,starport,{
+        show=showPreview,exit=exitPreview,
+        size=function(w,h)
+            if not qaActive then return "Choose a preview first." end
+            if starport.transition or not root.Visible then return "Use Studio device emulation for station scenes." end
+            if w then
+                local parentSize=gui.AbsoluteSize
+                if parentSize.X<w or parentSize.Y<h then return "Viewport too small; use Studio device emulation." end
+                root.Position=UDim2.new(.5,-math.floor(w/2),.5,-math.floor(h/2));root.Size=UDim2.fromOffset(w,h)
+            else root.Position=UDim2.fromScale(0,0);root.Size=UDim2.fromScale(1,1) end
+            return w and ("Flight preview "..w.." × "..h) or "Actual device size"
+        end,
+    })
+end
 UIS.InputBegan:Connect(function(input,processed)
     if processed or not latest or not latest.run then return end
     local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four}
@@ -1491,7 +1555,7 @@ UIS.InputBegan:Connect(function(input,processed)
     elseif id and latest.run.phase=="combat" and latest.run.cooldowns[id]<=0 then action("cast",id) end
 end)
 RunService.RenderStepped:Connect(function(dt)
-    if latest and not latest.run and not latest.suspended and not latest.busy and not latest.loading and not latest.blocked and os.clock()-audioRetryAt>.8 then
+    if not qaActive and latest and not latest.run and not latest.suspended and not latest.busy and not latest.loading and not latest.blocked and os.clock()-audioRetryAt>.8 then
         for key,value in pairs(pendingAudio) do
             if latest.profile.settings[key]==value then pendingAudio[key]=nil else audioRetryAt=os.clock();action("preference",{key=key,value=value});break end
         end
