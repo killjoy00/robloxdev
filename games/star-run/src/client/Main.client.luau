@@ -321,7 +321,7 @@ end
 local function layoutFlight()
     local h,w=root.AbsoluteSize.Y,root.AbsoluteSize.X
     if h<=0 or w<=0 then return end
-    local l=FlightLayout.screen(w,h)
+    local l=FlightLayout.screen(w,h,latest and latest.run~=nil)
     local compact,narrow=l.compact,l.narrow
     local function fixed(label,size,single)
         Typography.fixed(label,size)
@@ -335,14 +335,17 @@ local function layoutFlight()
     fixed(linkText,compact and 13 or 16,true)
     fixed(xp,compact and 15 or 18,true);fixed(worldText,compact and 15 or 18,true)
     fixed(buildText,compact and 14 or 17,true);Typography.fixed(ux.pause,compact and 18 or 21)
-    convoyHUD.controls.Position=UDim2.new(.055,0,0,math.max(l.viewportTop,l.wingY));convoyHUD.controls.Size=UDim2.new(.89,0,0,26)
-    cue.Position=UDim2.new(.10,0,0,math.max(l.viewportTop,convoyHUD.controls.Visible and l.wingCueY or l.cueY));cue.Size=UDim2.new(.80,0,0,24)
+    local arena=FlightLayout.arena(l,latest and latest.run and latest.run.coop==true)
+    for _,pair in ipairs({{warning,arena.warning},{ux.charge,arena.charge},{bossTrack,arena.boss},{convoyHUD.root,arena.convoy},{convoyHUD.notice,arena.notice},{convoyHUD.raid,arena.raid},{convoyHUD.controls,arena.wing},{cue,arena.cue}}) do place(pair[1],pair[2]) end
+    local goalY=l.viewport.y+3
+    place(ux.goal,{x=l.margin,y=goalY,w=math.floor(l.usable*.72),h=compact and 38 or 48})
+    place(ux.guide,{x=l.margin+math.floor(l.usable*.72)+4,y=goalY,w=l.usable-math.floor(l.usable*.72)-4,h=compact and 38 or 48})
     fixed(warning,compact and 16 or 22,true);fixed(cue,compact and 14 or 17,true)
     for i,b in ipairs(activeButtons) do
         place(b,l.ability[i])
         local name,state=abilityNames[i],abilityStates[i]
         name.Position=UDim2.fromOffset(4,3);name.Size=UDim2.new(1,-8,0,l.abilityHeight-24)
-        name.TextWrapped=true;name.TextTruncate=Enum.TextTruncate.None
+        name.TextWrapped=l.abilityHeight>=52;name.TextTruncate=name.TextWrapped and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
         Typography.fixed(name,compact and 14 or (narrow and 16 or 19))
         state.Position=UDim2.new(0,4,1,-21);state.Size=UDim2.new(1,-8,0,15)
         fixed(state,compact and 13 or 14,true)
@@ -654,12 +657,12 @@ draw=function(s)
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
-    -- Keep essential warnings separate from the four-pilot team strip.
-    local convoyActive=r and r.coop and r.phase=="combat"
-    warning.Position=UDim2.fromScale(.12,convoyActive and .31 or .215)
-    bossTrack.Position=UDim2.fromScale(.18,convoyActive and .374 or .276)
-    local foot=FlightLayout.screen(root.AbsoluteSize.X,root.AbsoluteSize.Y)
-    cue.Position=UDim2.new(.10,0,0,math.max(foot.viewportTop,convoyHUD.controls.Visible and foot.wingCueY or foot.cueY))
+    -- Responsive arena overlays and flight sidebars are reapplied on phase changes.
+    layoutFlight()
+    local foot=FlightLayout.screen(root.AbsoluteSize.X,root.AbsoluteSize.Y,r~=nil)
+    local arena=FlightLayout.arena(foot,r and r.coop==true)
+    convoyHUD.notice.Visible=convoyHUD.notice.Visible and arena.roomForNotice
+    convoyHUD.raid.Visible=convoyHUD.raid.Visible and arena.roomForRaid
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
     ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "Confirm leave" or "Leave convoy") or "Pause"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
