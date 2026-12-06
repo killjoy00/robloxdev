@@ -354,14 +354,14 @@ for i=1,3 do
     voteButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.voteOptions and data.voteOptions[i]
-        if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id) end
+        if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id);Audio.event("vote") end
     end)
 end
 for i=1,4 do
     local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.modeOptions and data.modeOptions[i]
-        if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id) end
+        if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id);Audio.event("vote") end
     end)
 end
 local function otherLobbyDialog()
@@ -678,7 +678,9 @@ local function read()
         if data.phase=="question" and (Input.TouchEnabled or gui.AbsoluteSize.X<560) then viewMode="compact" end
     end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
-    Audio.setLobby(freeLobby());Audio.start()
+    Audio.setLobby(freeLobby())
+    if not freeLobby() then Audio.phase(key) elseif not daily.isLocked() then Audio.phase("studio") end
+    Audio.start()
     if changed and freeLobby() and data.phase=="results" then Audio.ambient("crowd") end
     eventLabel.Text=string.upper((data.mode=="survival" and "Survival Showdown" or data.mode=="rapid" and "Rapid Fire" or data.mode=="team" and "Team Showdown" or "Classic").." / "..(data.event or "Mixed"))
     local q=data.question
@@ -711,12 +713,13 @@ local function read()
         question.Text=string.upper(q.category)
         info.Text=data.mode=="survival" and "Three lives. A wrong or skipped answer costs one." or data.mode=="rapid" and "Nine seconds to pick. Five questions." or data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
         status.Text=s.competing and "GET READY" or "SPECTATOR • predict the answer"
-        if changed and not freeLobby() then Audio.play("intro") end
+        if changed and not freeLobby() then Audio.event("ready",key..":ready") end
     elseif isQuestion and q then
         eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
         question.Text=q.prompt
         status.Text=s.competing and "Choose a colored platform" or "SPECTATOR • tap an answer"
+        if changed and not freeLobby() then Audio.event("question",key..":start") end
     elseif isReveal and q then
         eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
         category.Text=string.upper(q.category)
@@ -738,7 +741,14 @@ local function read()
         end
         if changed then
             local prediction=(data.predictions or {})[tostring(player.UserId)]
-            if (r or prediction) and not freeLobby() then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
+            if (r or prediction) and not freeLobby() then
+                Audio.event("lock",key..":lock")
+                task.delay(.19,function()
+                    if prevKey~=key or freeLobby() then return end
+                    if r then Audio.result(r.selection,q.correct,s.streak,data.mode=="survival" and s.lives==0,data.teamSwing,key..":result")
+                    elseif prediction then Audio.event(prediction.correct and "correct" or "wrong",key..":result") end
+                end)
+            end
         end
     elseif isResults then
         eyebrow.Text="FINAL RESULTS"
@@ -759,10 +769,8 @@ local function read()
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
         if changed then
             showPodium(rows)
-            if won then celebrate();Audio.play("victory") end
-            if #(data.winners or {})>0 then
-                task.delay(won and 1.1 or .2,function() if data.phase=="results" then Audio.play("crowd") end end)
-            end
+            if won then celebrate();Audio.event("victory",key..":winner")
+            elseif s.active and not freeLobby() then Audio.event("finish",key..":finish") end
         end
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
@@ -812,7 +820,7 @@ Run.RenderStepped:Connect(function()
         lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or queued and (auto and "QUEUED • AUTO ON" or "QUEUED • ONE SHOW") or (auto and "SKIPPING NEXT • AUTO ON" or "EXPLORING"))
         return
     end
-    if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.play("tick") end
+    if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.timer(seconds) end
     if data.phase=="question" and own().competing then
         local char=player.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
