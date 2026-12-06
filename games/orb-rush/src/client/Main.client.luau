@@ -453,4 +453,5 @@ RunService.RenderStepped:Connect(function()
     elseif eventMarker then eventMarker:Destroy(); eventMarker=nil end
 end)
 career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false
+if RunService:IsStudio() then require(script.Parent:WaitForChild("StudioAudit")).start(gui,stateEvent,fxEvent) end
 actionEvent:FireServer("ready")
