@@ -28,7 +28,7 @@ function Match.targetUtility(profile,score,kind,distance,bankDistance,remaining)
     if travel+returnTime+1.0>=remaining then return -math.huge end
     -- Prefer high-value nearby pickups, but account for the return trip when almost full.
     local carryPenalty=(score.carry+value>=profile.threshold) and returnTime*.5 or returnTime*.12
-    return value*profile.bias/(.6+travel+carryPenalty)
+    return value^profile.bias/(.6+travel+carryPenalty)
 end
 -- Candidates use an assigned round slot; rotate equal-distance priority after each claim.
 -- Physical distance wins, except for a small numerical tolerance at equal distances.
