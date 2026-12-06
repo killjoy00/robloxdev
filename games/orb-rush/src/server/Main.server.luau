@@ -3,11 +3,14 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
+local Run=game:GetService("RunService")
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
+local Match=require(RS.Shared:WaitForChild("Match"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
-local store=DS:GetDataStore("OrbRushProfiles_v1")
+-- Local Studio playtests never touch the real profile store.
+local store=not Run:IsStudio() and DS:GetDataStore("OrbRushProfiles_v1") or nil
 local function remote(name)
     local r=Instance.new("RemoteEvent"); r.Name=name; r.Parent=RS; return r
 end
@@ -28,6 +31,7 @@ local seconds=0
 local round=0
 local endsAt=0
 local scores,participants,bots,votes={}, {}, {}, {}
+local seats,claimSerial,slots={},0,0
 local players={}
 local results={}
 local winnerText=""
@@ -52,6 +56,10 @@ end
 local saveWorker
 saveWorker=function(st)
     if st.saving or not st.loaded or #st.pending==0 then return end
+    if not store then
+        for _,entry in ipairs(st.pending) do st.committed=Profile.apply(st.committed,entry.id,entry.score,entry.won) end
+        table.clear(st.pending); return
+    end
     st.saving=true
     task.spawn(function()
         local failures=0
@@ -135,7 +143,7 @@ local function stateFor(p,rows,counts)
     stateEvent:FireClient(p,{
         phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
-        profile=profile,saveStatus=not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
+        profile=profile,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
@@ -175,7 +183,14 @@ local function onPlayer(p)
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
     task.spawn(function()
-        local ok,value=pcall(function() return store:GetAsync("p:"..p.UserId) end)
+        local ok,value=true,nil
+        if store then
+            for attempt=1,3 do
+                ok,value=pcall(function() return store:GetAsync("p:"..p.UserId) end)
+                if ok then break end
+                if attempt<3 then task.wait(attempt) end
+            end
+        end
         if ok then st.committed=Profile.normalize(value) else st.loadError=true; warn("Orb Rush career load failed for",p.UserId) end
         st.loaded=true; saveWorker(st)
         if players[p]==st then broadcast() end
@@ -191,7 +206,7 @@ Players.PlayerRemoving:Connect(function(p)
         if #st.pending>0 then retired[st]=true; saveWorker(st) end
         players[p]=nil
     end
-    if phase~="RESULTS" then scores[p.UserId]=nil; participants[p.UserId]=nil end
+    if phase~="RESULTS" then scores[p.UserId]=nil; participants[p.UserId]=nil; seats[p.UserId]=nil end
     votes[p.UserId]=nil
 end)
 task.spawn(function()
@@ -249,22 +264,25 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="vote" and phase=="INTERMISSION" and type(arg)=="string" and Arena.Maps[arg] then
         votes[p.UserId]=arg; broadcast()
-    elseif action=="dash" and phase=="PLAYING" and participants[p.UserId]==p then
+    elseif action=="dash" and Match.isActive(phase,t,endsAt) and participants[p.UserId]==p then
         local root,hum=rootFor(p)
         if not root or not hum or not st.accepted or not Rules.dashReady(t,st.nextDash,t>=st.rejectUntil) then return end
         if planar(root.Position-st.accepted).Magnitude>10 then return end
-        local d=planar(hum.MoveDirection)
-        if d.Magnitude<.1 then d=planar(root.CFrame.LookVector) end
+        -- The native MoveDirection is client-side; accept only a finite unit intent, not position or speed.
+        local d=planar(root.CFrame.LookVector)
+        if typeof(arg)=="Vector3" and arg.X==arg.X and arg.Z==arg.Z and math.abs(arg.X)<=1.01 and math.abs(arg.Z)<=1.01 then
+            local proposed=planar(arg); if proposed.Magnitude>.1 and proposed.Magnitude<=1.05 then d=proposed.Unit end
+        end
         if d.Magnitude<.1 then return end
         st.nextDash=t+Rules.DashCooldown; st.dashUntil=t+Rules.DashDuration
         hum.WalkSpeed=Rules.DashSpeed
         root.AssemblyLinearVelocity=d.Unit*Rules.DashSpeed+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
-        fx:FireClient(p,"dash",root.Position)
+        fx:FireClient(p,"dash",root.Position,d.Unit)
     end
 end)
 local function supplyLimit()
     local count=0; for _ in pairs(scores) do count+=1 end
-    return math.min(90,42+5*count)
+    return Match.supply(count)
 end
 local function clearSpot(pos,elevated)
     if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
@@ -278,7 +296,7 @@ local function clearSpot(pos,elevated)
     return true
 end
 local function spawnOrb(kind,spot,elevated)
-    if phase~="PLAYING" or not Rules.canSpawn(seconds) or #orbFolder:GetChildren()>=90 then return nil end
+    if not Match.isActive(phase,clock(),endsAt) or not Rules.canSpawn(Match.remaining(clock(),endsAt)) or #orbFolder:GetChildren()>=90 then return nil end
     local pos=spot
     if not pos then
         for _=1,24 do
@@ -290,7 +308,7 @@ local function spawnOrb(kind,spot,elevated)
         end
     end
     if not pos or not clearSpot(pos,elevated) then return nil end
-    local orb=Arena.orb(orbFolder,kind or Rules.kind(rng:NextNumber(),seconds),pos)
+    local orb=Arena.orb(orbFolder,kind or Rules.kind(rng:NextNumber(),Match.remaining(clock(),endsAt)),pos)
     orb:SetAttribute("Elevated",elevated==true)
     return orb
 end
@@ -311,10 +329,9 @@ local function deposit(id,s,pos,p,bot)
 end
 local function practice(p,st,root)
     if root.Position.Y< -8 or (planar(root.Position-Arena.Lobby).Magnitude>53) then place(p,lobbyPos(p)); return end
-    if st.tutorial==0 and (root.Position-Arena.PracticeOrb).Magnitude<5 then
-        st.tutorial=1; if p.Character then p.Character:SetAttribute("OrbRushCarry",1) end; fx:FireClient(p,"practice",1)
-    elseif st.tutorial==1 and planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8 then
-        st.tutorial=2; if p.Character then p.Character:SetAttribute("OrbRushCarry",0) end; fx:FireClient(p,"practice",2)
+    local step=Match.tutorialStep(st.tutorial,(root.Position-Arena.PracticeOrb).Magnitude<5,planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8)
+    if step~=st.tutorial then
+        st.tutorial=step; if p.Character then p.Character:SetAttribute("OrbRushCarry",step==1 and 1 or 0) end; fx:FireClient(p,"practice",step)
     end
 end
 task.spawn(function()
@@ -323,10 +340,11 @@ task.spawn(function()
         task.wait(.1)
         local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
         local contenders={}
+        local active=Match.isActive(phase,t,endsAt)
         for p,st in pairs(players) do
             local root,hum=rootFor(p)
             if root and hum then
-                if phase=="PLAYING" and participants[p.UserId]==p then
+                if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
                     if s and eligible(p,root,t) then
                         local speed=t<st.dashUntil and Rules.DashSpeed or (t<st.boostUntil and 34 or Rules.BaseSpeed)
@@ -343,39 +361,33 @@ task.spawn(function()
                                 end
                             end
                         end
-                        table.insert(contenders,{id=p.UserId,p=p,pos=root.Position,s=s})
+                        table.insert(contenders,{id=p.UserId,p=p,pos=root.Position,s=s,slot=seats[p.UserId]})
                     end
                 elseif phase=="COUNTDOWN" and participants[p.UserId]==p then
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
-                elseif phase~="RESULTS" then practice(p,st,root) end
+                elseif phase~="RESULTS" and not participants[p.UserId] then practice(p,st,root) end
             end
         end
-        if phase=="PLAYING" then
+        if active then
             for id,bot in pairs(bots) do
                 local s=scores[id]
-                Bots.step(bot,s,orbFolder,Arena.Bank,seconds,t,dt,map.folder)
-                table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s})
+                Bots.step(bot,s,orbFolder,Arena.Bank,Match.remaining(t,endsAt),t,dt,map.folder)
+                table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id]})
             end
             for _,orb in ipairs(orbFolder:GetChildren()) do
                 local kind=orb:GetAttribute("Kind")
                 local value=Rules.Orbs[kind]
-                local closest,bestDistance=nil,Rules.PickupRadius
-                if value then
-                    for _,c in ipairs(contenders) do
-                        local d=(c.pos-orb.Position).Magnitude
-                        if c.s.carry+value<=Rules.Capacity and (d<bestDistance or (d==bestDistance and closest and c.id<closest.id)) then
-                            closest,bestDistance=c,d
-                        end
-                    end
-                end
+                for _,c in ipairs(contenders) do c.distance=(c.pos-orb.Position).Magnitude end
+                local closest=Match.claim(contenders,kind,claimSerial,slots)
                 if closest and Rules.collect(closest.s,kind) then
+                    claimSerial+=1
                     local pos=orb.Position; orb:Destroy()
                     if closest.p then
                         carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                     else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
                     local thisRound=round
                     task.delay(.8,function()
-                        if phase=="PLAYING" and round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
+                        if Match.isActive(phase,clock(),endsAt) and round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
                     end)
                 end
             end
@@ -388,7 +400,7 @@ task.spawn(function()
     end
 end)
 local function intermission()
-    phase="INTERMISSION"; votes={}; scores={}; participants={}; bots={}; results={}
+    phase="INTERMISSION"; votes={}; scores={}; participants={}; bots={}; results={}; seats={}; claimSerial=0
     botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
     eventName=""; eventUntil=0; winnerText=""
     for p,st in pairs(players) do
@@ -409,7 +421,7 @@ local function begin()
     local roster=Players:GetPlayers()
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
-    local count=math.max(#roster,Rules.TargetPlayers)
+    local count=math.max(#roster,Rules.TargetPlayers); slots=count
     local function startPos(i)
         local a=(i-1)*2*math.pi/count
         return Vector3.new(math.cos(a)*27,3,math.sin(a)*27)
@@ -418,14 +430,14 @@ local function begin()
     for i,p in ipairs(roster) do
         local st=players[p]
         if st then
-            participants[p.UserId]=p; scores[p.UserId]=Rules.new()
+            participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
             st.roundSpawn=startPos(i); st.nextDash=0
             place(p,st.roundSpawn); carryVisual(p,scores[p.UserId])
         end
     end
     for i=1,math.max(0,Rules.TargetPlayers-#roster) do
         local b=Bots.create(botFolder,i,startPos(#roster+i))
-        bots[b.id]=b; scores[b.id]=Rules.new()
+        bots[b.id]=b; scores[b.id]=Rules.new(); seats[b.id]=#roster+i
     end
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
@@ -440,12 +452,10 @@ local function begin()
     local triggered={}
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock()))
-        for _,mark in ipairs({65,43,30,20}) do
-            if seconds<=mark and not triggered[mark] then
-                triggered[mark]=true
-                local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
-                wave(mark==30 and "ORB RUSH!" or "ORB SHOWER",pos,mark==30 and 12 or 8)
-            end
+        local e=Match.nextEvent(triggered,seconds)
+        if e then
+            local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
+            wave(e.at==30 and "ORB RUSH!" or "ORB SHOWER",pos,e.count)
         end
         broadcast(); task.wait(.25)
     end
@@ -459,7 +469,7 @@ local function finish()
         local p=participants[id]; local b=bots[id]
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
-    winnerText=best>0 and (table.concat(names,", ").." wins • "..best.." points") or "No points banked"
+    winnerText=best>0 and (#names>1 and "Shared victory • "..best.." points" or (names[1].." wins • "..best.." points")) or "No points banked"
     orbFolder:ClearAllChildren()
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
@@ -478,7 +488,7 @@ local function finish()
             if p and players[p] then place(p,lobby.podium[i]) elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
         end
     end
-    fx:FireAllClients("finish",winnerText)
+    fx:FireAllClients("finish",winnerText,best>0)
     while clock()<endsAt and next(players)~=nil do broadcast(); task.wait(.25) end
 end
 task.spawn(function()
