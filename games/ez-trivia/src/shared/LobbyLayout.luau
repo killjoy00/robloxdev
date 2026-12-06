@@ -21,8 +21,8 @@ L.Secrets={
 L.Stars={studio={x=-34,z=94},spotlight={x=12,z=91},podium={x=33,z=110},seats={x=-34,z=140},host={x=7,z=144}}
 -- Bottom-anchored ballot clear of the dock; no upper-left clickable controls.
 function L.voteGeometry(w,h,dockHeight)
-    local width=math.min(600,math.max(240,w-20))
-    local cols=width>=455 and 4 or 2
+    local width=math.min(600,math.max(180,w-20))
+    local cols=(width>=455 or (h<380 and width>=360)) and 4 or 2
     local rows=4/cols
     local gap=5
     local available=math.max(100,h-dockHeight-54)
