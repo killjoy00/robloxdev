@@ -1,15 +1,16 @@
 -- Client-only presentation state, no game or save mutations.
 local UX={}
+local Typography=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Typography"))
 function UX.new(root,C,button,box,text,outline,onGoal,onGuide)
     local u={queue={},clock=0,untilTime=0}
     u.goal=button(root,UDim2.fromScale(.065,.216),UDim2.fromScale(.65,.075),"NEXT FLIGHT",onGoal,C.green)
     u.goal.ZIndex=4;u.goal.TextXAlignment=Enum.TextXAlignment.Left
     local pad=Instance.new("UIPadding");pad.PaddingLeft=UDim.new(0,8);pad.PaddingRight=UDim.new(0,8);pad.Parent=u.goal
-    u.goal:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=13
+    Typography.set(u.goal,14,12)
     u.goalRail=box(u.goal,UDim2.fromScale(0,.92),UDim2.fromScale(1,.055),C.line);u.goalRail.ZIndex=5
     u.goalFill=box(u.goalRail,UDim2.fromScale(0,0),UDim2.fromScale(0,1),C.green);u.goalFill.ZIndex=6
     u.guide=button(root,UDim2.fromScale(.73,.216),UDim2.fromScale(.205,.075),"GUIDE",onGuide,C.cyan)
-    u.guide.ZIndex=4;u.guide.TextScaled=false;u.guide.TextSize=13;u.guide.TextWrapped=false;u.guide.TextTruncate=Enum.TextTruncate.AtEnd
+    u.guide.ZIndex=4;Typography.fixed(u.guide,13);u.guide.TextWrapped=false;u.guide.TextTruncate=Enum.TextTruncate.AtEnd
     u.toast=box(root,UDim2.fromScale(.08,.08),UDim2.fromScale(.84,.068),C.panel);u.toast.ZIndex=12;outline(u.toast,C.green)
     u.toastText=text(u.toast,UDim2.fromScale(.04,.04),UDim2.fromScale(.92,.92),"",17,C.green);u.toastText.ZIndex=13;u.toastText.TextXAlignment=Enum.TextXAlignment.Center
     u.toast.Visible=false;u.goal.Visible=false;u.guide.Visible=false
@@ -80,6 +81,7 @@ function UX.card(b,label)
     local multiline=label and string.find(label,"\n",1,true)~=nil
     b.TextXAlignment=multiline and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
     b.Font=multiline and Enum.Font.GothamMedium or Enum.Font.GothamBold
+    Typography.set(b,multiline and 15 or 17,12)
     pad.PaddingLeft=UDim.new(0,multiline and 10 or 4);pad.PaddingRight=UDim.new(0,multiline and 10 or 4)
     pad.PaddingTop=UDim.new(0,3);pad.PaddingBottom=UDim.new(0,3)
 end
