@@ -2,6 +2,7 @@
 local L={}
 L.Spawn={0,4,16}
 L.Recovery={-9,4,16}
+L.RecoveryBay={x=-20,y=1.7,z=24}
 -- One shared physical launch pad; the selected hull is rendered per player.
 L.Bay={x=0,y=4.6,z=-25,promptZ=-2,gateZ=-57.5,scale=3.65}
 L.Zones={
@@ -24,13 +25,24 @@ function L.liftTarget(direction,x,y,z)
     return direction=="liftUp" and L.Lift.upper or L.Lift.lower
 end
 -- Public navigation coordinates are presentation only; never authorize an action.
+-- A compact U-shaped obby wholly west of the observation mezzanine.
+-- The turning lane has no overhead deck or structural columns.
+L.Mezzanine={x=8,z=60,width=76,depth=20,bottom=10.95}
 L.Course={}
 for i=1,9 do
-    L.Course[i]={x=-63+(i-1)*8.4,z=62+((i%2)*3),top=.25+math.min(i-1,5)*.55}
+    local col=i<=5 and i-1 or 9-i
+    L.Course[i]={x=-73+col*8.4,z=i<=5 and 54 or 65,top=.25+math.min(i-1,5)*.45}
 end
 L.CourseWidth=5.2
 L.CourseDepth=4.8
 L.CourseLimit=60
+function L.courseNearby(x,z)
+    return x>=-79 and x<=-34 and z>=48 and z<=71
+end
+function L.courseUnderMezzanine(p)
+    local m=L.Mezzanine
+    return math.abs(p.x-m.x)<(L.CourseWidth+m.width)/2 and math.abs(p.z-m.z)<(L.CourseDepth+m.depth)/2
+end
 L.Stations={
     {id="engineering",tab="upgrades",name="ENGINEERING",hint="Permanent upgrades",x=-64,z=0,color={255,185,88}},
     {id="mission",tab="mission",name="MISSION CONTROL",hint="Campaign briefing",x=0,z=5,color={85,228,239}},
