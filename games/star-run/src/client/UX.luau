@@ -79,51 +79,59 @@ end
 -- measured content height inside a scrolling list; they never compress glyphs.
 local TextService=game:GetService("TextService")
 local cards=setmetatable({},{__mode="k"})
-local function cardLabel(b,font,size)
+local function cardLabel(b,font,size,color,name)
     local l=Instance.new("TextLabel")
-    l.BackgroundTransparency=1;l.Font=font;l.TextSize=size;l.TextScaled=false
+    l.Name=name;l.BackgroundTransparency=1;l.Font=font;l.TextSize=size;l.TextScaled=false;l.TextColor3=color
     l.TextStrokeTransparency=1;l.TextWrapped=true;l.TextXAlignment=Enum.TextXAlignment.Left
     l.TextYAlignment=Enum.TextYAlignment.Top;l.ZIndex=b.ZIndex+1;l.Visible=false;l.Parent=b
     return l
 end
 local function fitCard(b,c)
-    if not c.large or not c.label or c.label=="" then return end
+    if not c.large or not c.data then return end
     local w=math.floor(b.AbsoluteSize.X)-28
     if w<30 then return end
-    if c.width==w and c.rendered==c.label then return end
-    c.width=w;c.rendered=c.label
-    local heading,body=c.label:match("^([^\n]*)\n(.*)$")
-    heading=heading or c.label;body=body or ""
-    c.heading.Text=heading;c.body.Text=body
-    local hh=math.max(24,math.ceil(TextService:GetTextSize(heading,19,Enum.Font.SourceSansBold,Vector2.new(w,100000)).Y)+2)
-    local bh=body~="" and math.max(20,math.ceil(TextService:GetTextSize(body,17,Enum.Font.SourceSans,Vector2.new(w,100000)).Y)+4) or 0
-    c.heading.Position=UDim2.fromOffset(0,0);c.heading.Size=UDim2.new(1,0,0,hh)
-    c.body.Position=UDim2.fromOffset(0,hh+4);c.body.Size=UDim2.new(1,0,0,bh)
-    c.heading.Visible=true;c.body.Visible=body~=""
-    b.Size=UDim2.new(1,-10,0,math.max(54,hh+bh+(bh>0 and 4 or 0)+18))
+    local signature=table.concat({c.data.title,c.data.meta,c.data.body,c.data.hint},"\n")
+    if c.width==w and c.rendered==signature then return end
+    c.width=w;c.rendered=signature
+    local y=9
+    for _,entry in ipairs({{c.heading,c.data.title,20,Enum.Font.SourceSansBold},{c.meta,c.data.meta,16,Enum.Font.SourceSansBold},{c.body,c.data.body,17,Enum.Font.SourceSans},{c.hint,c.data.hint,16,Enum.Font.SourceSans}}) do
+        local l,value,size,font=table.unpack(entry)
+        l.Text=value;l.Visible=value~=""
+        if l.Visible then
+            local h=math.max(size+4,math.ceil(TextService:GetTextSize(value,size,font,Vector2.new(w,100000)).Y)+3)
+            l.Position=UDim2.fromOffset(14,y);l.Size=UDim2.new(1,-28,0,h);y+=h+3
+        end
+    end
+    b.Size=UDim2.new(1,-10,0,math.max(58,y+6))
 end
-function UX.card(b,label,large)
+function UX.card(b,label,large,info)
     local pad=b:FindFirstChildOfClass("UIPadding")
     if not pad then pad=Instance.new("UIPadding");pad.Parent=b end
     local c=cards[b]
     if large then
         if not c then
-            c={heading=cardLabel(b,Enum.Font.SourceSansBold,19),body=cardLabel(b,Enum.Font.SourceSans,17)}
+            local white=Color3.fromRGB(245,249,255);local accent=Color3.fromRGB(122,224,245)
+            c={heading=cardLabel(b,Enum.Font.SourceSansBold,20,white,"UpgradeTitle"),meta=cardLabel(b,Enum.Font.SourceSansBold,16,accent,"UpgradeMeta"),body=cardLabel(b,Enum.Font.SourceSans,17,white,"UpgradeDescription"),hint=cardLabel(b,Enum.Font.SourceSans,16,Color3.fromRGB(255,210,123),"UpgradeHint")}
             cards[b]=c
-            c.body.TextColor3=Color3.fromRGB(230,238,250)
-            b:GetPropertyChangedSignal("TextColor3"):Connect(function() c.heading.TextColor3=b.TextColor3 end)
             b:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitCard(b,c) end)
         end
         if not c.large then c.width=nil;c.rendered=nil end
-        c.large=true;c.label=label;c.heading.TextColor3=b.TextColor3
-        c.heading.Visible=label~=nil and label~="";c.body.Visible=c.heading.Visible and c.body.Text~=""
+        c.large=true
+        if label then
+            local head,body=label:match("^([^\n]*)\n(.*)$")
+            local fallback={title=head or label,meta="",body=body or "",hint=""}
+            c.data=info or fallback
+            c.data.meta=c.data.meta or "";c.data.body=c.data.body or "";c.data.hint=c.data.hint or ""
+            c.heading.TextColor3=Color3.fromRGB(245,249,255)
+            c.meta.TextColor3=c.data.locked and Color3.fromRGB(255,197,112) or Color3.fromRGB(122,224,245)
+        else c.data=nil end
+        for _,l in ipairs({c.heading,c.meta,c.body,c.hint}) do l.Visible=label~=nil and l.Text~="" end
         b.TextTransparency=1;b.TextWrapped=false;Typography.fixed(b,17)
-        pad.PaddingLeft=UDim.new(0,12);pad.PaddingRight=UDim.new(0,12)
-        pad.PaddingTop=UDim.new(0,9);pad.PaddingBottom=UDim.new(0,9)
+        pad.PaddingLeft=UDim.new();pad.PaddingRight=UDim.new();pad.PaddingTop=UDim.new();pad.PaddingBottom=UDim.new()
         fitCard(b,c)
         return
     end
-    if c then c.large=false;c.heading.Visible=false;c.body.Visible=false end
+    if c then c.large=false;c.data=nil;for _,l in ipairs({c.heading,c.meta,c.body,c.hint}) do l.Visible=false end end
     b.TextTransparency=0
     local multiline=label and string.find(label,"\n",1,true)~=nil
     b.TextWrapped=multiline==true
