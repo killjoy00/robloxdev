@@ -40,6 +40,21 @@ if [[ "$(jq -er .mode "$m")" == launch || "$(jq -er .mode "$m")" == audit ]]; th
   echo "STAR_RUN_READ_ONLY_AUDIT_COMPLETE"
   exit 0
 fi
+# Bounded read-only leaderboard audit. Do not retain or print player IDs.
+if [[ "$(jq -er .mode "$m")" == journey-audit ]]; then
+  mkdir -p "$o"
+  for store in StarRun_Hop_v1 StarRun_Campaign_v1 StarRun_Convoy_v1; do
+    body=$(mktemp)
+    code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" --get --data-urlencode 'orderBy=value desc' --data-urlencode 'maxPageSize=10' "$base/cloud/v2/universes/$u/ordered-data-stores/$store/scopes/global/entries" -o "$body" -w '%{http_code}')
+    echo "STAR_RUN_JOURNEY_BOARD $store HTTP=$code"
+    if [[ "$code" == 200 ]];then
+      jq -c '{sampleCount:(.orderedDataStoreEntries // .entries // []|length),hasMore:((.nextPageToken // "")!=""),values:[(.orderedDataStoreEntries // .entries // [])[]|.value]}' "$body"
+    else jq -c '{code,message,error}' "$body" || true;fi
+    rm -f "$body"
+  done
+  echo "STAR_RUN_JOURNEY_BOARD_AUDIT_COMPLETE"
+  exit 0
+fi
 if [[ "$(jq -er .mode "$m")" == metrics ]]; then
   end=$(date -u +%Y-%m-%dT00:00:00Z)
   start=$(date -u -d '14 days ago' +%Y-%m-%dT00:00:00Z)
