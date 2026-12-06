@@ -99,4 +99,5 @@ require("./continuation")
 require("./starport")
 require("./career")
 require("./convoy_ii")
+require("./typography")
 return true
