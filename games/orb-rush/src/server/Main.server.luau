@@ -7,6 +7,7 @@ local Run=game:GetService("RunService")
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
 local Match=require(RS.Shared:WaitForChild("Match"))
+local Career=require(RS.Shared:WaitForChild("Career"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 -- Local Studio playtests never touch the real profile store.
@@ -50,14 +51,14 @@ local function rootFor(p)
 end
 local function profileView(st)
     local p=st.committed
-    for _,receipt in ipairs(st.pending) do p=Profile.apply(p,receipt.id,receipt.score,receipt.won) end
+    for _,receipt in ipairs(st.pending) do p=Profile.applyOperation(p,receipt) end
     return p
 end
 local saveWorker
 saveWorker=function(st)
     if st.saving or not st.loaded or #st.pending==0 then return end
     if not store then
-        for _,entry in ipairs(st.pending) do st.committed=Profile.apply(st.committed,entry.id,entry.score,entry.won) end
+        for _,entry in ipairs(st.pending) do st.committed=Profile.applyOperation(st.committed,entry) end
         table.clear(st.pending); return
     end
     st.saving=true
@@ -67,7 +68,7 @@ saveWorker=function(st)
             local entry=st.pending[1]
             local ok,p=pcall(function()
                 return store:UpdateAsync("career:p:"..st.id,function(old)
-                    return Profile.apply(Profile.withLegacy(old,st.legacyBest),entry.id,entry.score,entry.won)
+                    return Profile.applyOperation(Profile.withLegacy(old,st.legacyBest),entry)
                 end)
             end)
             if ok and type(p)=="table" then
@@ -104,6 +105,14 @@ local function lobbyPos(p)
 end
 local function scoreFor(p)
     return scores[p.UserId]
+end
+local function syncCosmetics(p,st)
+    local char=p.Character
+    if not char then return end
+    local data=profileView(st)
+    char:SetAttribute("OrbRushTrail",Career.equipped(data,"trail"))
+    char:SetAttribute("OrbRushTitle",Career.equipped(data,"title"))
+    char:SetAttribute("OrbRushLevel",Career.progress(data).level)
 end
 local function carryVisual(p,s)
     if p.Character then p.Character:SetAttribute("OrbRushCarry",s and s.carry or 0) end
@@ -143,7 +152,7 @@ local function stateFor(p,rows,counts)
     stateEvent:FireClient(p,{
         phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
-        profile=profile,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
+        profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
@@ -170,7 +179,7 @@ local function onCharacter(p,c)
     local hum=c:WaitForChild("Humanoid",10)
     if not root or not hum or p.Character~=c or players[p]~=st then return end
     local destination=((phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p) and st.roundSpawn or lobbyPos(p)
-    place(p,destination); carryVisual(p,scoreFor(p))
+    place(p,destination); carryVisual(p,scoreFor(p)); syncCosmetics(p,st)
     if not participants[p.UserId] and st.tutorial==1 then c:SetAttribute("OrbRushCarry",1) end
     hum.Died:Connect(function()
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
@@ -178,7 +187,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={}}
+    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil}
     players[p]=st
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
@@ -199,7 +208,7 @@ local function onPlayer(p)
         st.committed=Profile.withLegacy(ok and value or nil,st.legacyBest)
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true; saveWorker(st)
-        if players[p]==st then broadcast() end
+        if players[p]==st then syncCosmetics(p,st); broadcast() end
     end)
     broadcast()
 end
@@ -264,11 +273,20 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" then return end
     st.actionAt[action]=t
     if action=="ready" then
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
-    elseif action=="vote" and phase=="INTERMISSION" and type(arg)=="string" and Arena.Maps[arg] then
+    elseif action=="queue" and (phase~="COUNTDOWN" and not (phase=="PLAYING" and participants[p.UserId]==p)) and type(arg)=="boolean" then
+        st.queued=arg; if not arg then votes[p.UserId]=nil end; broadcast()
+    elseif action=="equip" and not (phase=="PLAYING" and participants[p.UserId]==p) and phase~="COUNTDOWN" and st.loaded and not st.loadError then
+        if type(arg)~="table" or type(arg.slot)~="string" or type(arg.item)~="string" or #arg.slot>12 or #arg.item>24 then return end
+        local data=profileView(st)
+        if Career.canEquip(data,arg.slot,arg.item) and Career.equipped(data,arg.slot)~=arg.item then
+            table.insert(st.pending,{kind="equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
+            syncCosmetics(p,st); saveWorker(st); broadcast()
+        end
+    elseif action=="vote" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and Arena.Maps[arg] then
         votes[p.UserId]=arg; broadcast()
     elseif action=="dash" and Match.isActive(phase,t,endsAt) and participants[p.UserId]==p then
         local root,hum=rootFor(p)
@@ -405,26 +423,32 @@ task.spawn(function()
         end
     end
 end)
+local function anyQueued()
+    for _,st in pairs(players) do if st.queued then return true end end
+    return false
+end
 local function intermission()
     phase="INTERMISSION"; votes={}; scores={}; participants={}; bots={}; results={}; seats={}; claimSerial=0
     botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
     eventName=""; eventUntil=0; winnerText=""
     for p,st in pairs(players) do
-        place(p,lobbyPos(p)); st.nextDash=0; carryVisual(p,nil)
+        place(p,lobbyPos(p)); st.nextDash=0; st.reward=nil; carryVisual(p,nil)
         if p.Character and st.tutorial==1 then p.Character:SetAttribute("OrbRushCarry",1) end
     end
     endsAt=clock()+Rules.Intermission
     while clock()<endsAt do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
-        if next(players)==nil then return false end
+        if next(players)==nil or not anyQueued() then return false end
     end
-    return true
+    return anyQueued()
 end
 local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
     mapId=chosen; maps:ClearAllChildren(); map=Arena.build(maps,mapId)
-    local roster=Players:GetPlayers()
+    local roster={}
+    for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
+    if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
@@ -482,8 +506,12 @@ local function finish()
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
         if st and s then
-            table.insert(st.pending,{id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil})
-            saveWorker(st)
+            local before=profileView(st)
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil}
+            local after=Profile.applyOperation(before,entry)
+            table.insert(st.pending,entry)
+            st.reward={xp=Career.xp(after)-Career.xp(before),level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
+            syncCosmetics(p,st); saveWorker(st)
         end
     end
     for p,st in pairs(players) do
@@ -501,8 +529,13 @@ local function finish()
 end
 task.spawn(function()
     while true do
-        while next(players)==nil do
-            phase="WAITING"; seconds=0; task.wait(.5)
+        while not anyQueued() do
+            if phase~="WAITING" then
+                phase="WAITING"; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
+                for p,st in pairs(players) do place(p,lobbyPos(p)); carryVisual(p,nil); st.reward=nil end
+            end
+            if next(players)~=nil then broadcast() end
+            task.wait(.5)
         end
         if intermission() and next(players)~=nil then
             if begin() then finish() end
