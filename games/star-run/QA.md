@@ -1,0 +1,23 @@
+# Star/Run — visual acceptance checklist
+
+This branch includes a Studio-only QA inspector. Preview fixtures are synthetic; Studio server sessions use practice profiles, no production saves, purchases or leaderboard requests. The published client does not activate the inspector.
+
+## Run the preview
+1. Download the Star/Run place artifact from the PR's successful build workflow. Extract the ZIP and open the Roblox place in Roblox Studio.
+2. Press Play (F5). In the lobby, click **QA • F8** or press F8.
+3. Pick a fixture (Combat, Upgrade draft, Hangar upgrades, Paused build, Damage dealt, Damage taken, Run results, Departure, Recovery, Ship docking, Gravity Hop, Station map). Use the actual client UI and cinematics.
+4. Run **Audit current rendered text** and review Studio Output. A passing geometric audit is not a guarantee of visual quality; inspect actual text, spacing, alignment, clipping and controls.
+5. Use viewport presets for flight UI, and Studio's device emulator for whole-screen and lobby/cinematic checks. Hide QA for screenshots; F8 restores it.
+6. For Gravity Hop, run the course geometry audit and actually walk/jump from numbered pad 1 through 9. Check guidance, missed-jump reset and finish time. Studio practice does not post leaderboard results.
+7. Exit preview to restore the actual Studio session.
+
+## Release acceptance
+- Portrait and landscape: readable controls, no XP/world/pause/ability collisions; sufficient space to play.
+- Draft/hangar: title, ranks/cost, description and recommendations readable; scrolling and selection work.
+- Pause: resume, speed, build and damage views visible and usable.
+- Departure: recognizable ship lifts, shutter opens, ship travels through aperture; captions don't cover the action.
+- Recovery: capsule enters the station, approaches the recovery pad, brakes and docks; hold shot is understandable. Test skip and reduced-motion paths.
+- Gravity Hop: all nine pads physically reachable, unobstructed, in the correct order; timer and reset work. Production score posting requires separate live verification.
+- Test normal play, co-op and mobile device controls before declaring full verification.
+
+Record actual screenshots/video and observed failures in issue #71. CI tests pure layout rectangles, shot paths, synthetic fixtures and game logic; CI does not run the Roblox renderer or avatar physics. Do not treat CI alone as visual signoff.
