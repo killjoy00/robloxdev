@@ -132,7 +132,15 @@ function L.modal(width,height,kind)
         out.context=rect(inner,y,iw,contextH);y=y+contextH+5
     end
     local endY=mh-6
-    if kind=="pause" then
+    if kind=="results" then
+        local resumeH=tiny and 36 or 48
+        local bw=math.floor((iw-12)/4)
+        out.tabs={}
+        for i=1,4 do out.tabs[i]=rect(inner+(i-1)*(bw+4),y,bw,controlH) end
+        y=y+controlH+5
+        out.resume=rect(inner,endY-resumeH,iw,resumeH)
+        out.list=rect(inner,y,iw,math.max(1,out.resume.y-y-6))
+    elseif kind=="pause" then
         local resumeH=tiny and 36 or 48
         local bw=math.floor((iw-8)/3)
         if tiny then
