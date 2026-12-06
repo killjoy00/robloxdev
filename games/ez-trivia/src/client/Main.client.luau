@@ -345,15 +345,16 @@ player:GetAttributeChangedSignal("TriviaPartyCredits"):Connect(careerUpdate)
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.new(.5,0,1,-125),UDim2.fromOffset(320,185),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,1);votePanel.Visible=false;votePanel.Active=true;votePanel.ZIndex=30;outline(votePanel,gold,1.3)
+local voteScroll=Instance.new("ScrollingFrame");voteScroll.Name="VoteBody";voteScroll.BackgroundTransparency=1;voteScroll.BorderSizePixel=0;voteScroll.ScrollBarThickness=5;voteScroll.ScrollingDirection=Enum.ScrollingDirection.Y;voteScroll.CanvasSize=UDim2.new();voteScroll.ZIndex=31;voteScroll.Parent=votePanel
 local voteState={match=nil,open=false}
 local voteClose=control("CloseVote","CLOSE",votePanel);voteClose.ZIndex=32
 local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.15),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
 local voteButtons={}
 local modeButtons={}
-local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,15)
+local modeTitle=text(voteScroll,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,15)
 voteTitle.ZIndex=31;modeTitle.ZIndex=31
 for i=1,3 do
-    local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
+    local b=control("Vote"..i,"",voteScroll);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
     voteButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.voteOptions and data.voteOptions[i]
@@ -361,7 +362,7 @@ for i=1,3 do
     end)
 end
 for i=1,4 do
-    local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
+    local b=control("Mode"..i,"",voteScroll);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.modeOptions and data.modeOptions[i]
         if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id);Audio.event("vote") end
@@ -376,6 +377,7 @@ local function otherLobbyDialog()
 end
 local function setVoteVisible(value)
     votePanel.Visible=value==true
+    if not votePanel.Visible then quick.Visible=true end
     VoteChatGuard.set(votePanel.Visible)
     if not votePanel.Visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(votePanel) then GuiService.SelectedObject=nil end
 end
@@ -549,20 +551,21 @@ local function geometry()
     modeBtn.BackgroundColor3=C(92,73,40)
     local buttons={}
     for _,b in ipairs({modeBtn,camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local cols=width<560 and math.min(height<380 and width>=380 and 6 or 4,#buttons) or #buttons
-    local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
-    local buttonW=width<560 and 78 or 68
-    local barW=math.min(width-16,cols*(buttonW+4))
-    if mobile and not lobby then
-        barW=math.min(barW,math.floor(width*.55));score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32)
-    end
-    quick.Size=UDim2.fromOffset(barW,rows*35)
+    local touch=Input.TouchEnabled or width<560
+    local dock=LobbyLayout.quickGeometry(width,height,#buttons,touch,mobile and not lobby)
+    if mobile and not lobby then score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32) end
+    quick.Size=UDim2.fromOffset(dock.width,dock.height)
     for i,b in ipairs(buttons) do
-        local col=(i-1)%cols;local row=math.floor((i-1)/cols)
-        b.Position=UDim2.fromScale(col/cols+.006,row/rows+.025/rows);b.Size=UDim2.fromScale(1/cols-.012,.94/rows)
+        local col=(i-1)%dock.cols;local row=math.floor((i-1)/dock.cols)
+        b.Position=UDim2.fromOffset(math.floor(col*dock.width/dock.cols)+2,row*dock.rowHeight+2)
+        b.Size=UDim2.fromOffset(math.floor(dock.width/dock.cols)-4,dock.rowHeight-4)
     end
-    local ballot=LobbyLayout.voteGeometry(width,height,rows*35)
+    local ballot=LobbyLayout.voteGeometry(width,height,dock.height)
+    quick.Visible=not (votePanel.Visible and ballot.hideDock)
     votePanel.Position=UDim2.new(.5,0,1,-ballot.bottom);votePanel.Size=UDim2.fromOffset(ballot.width,ballot.height)
+    voteScroll.Position=UDim2.fromOffset(ballot.scroll.x,ballot.scroll.y)
+    voteScroll.Size=UDim2.fromOffset(ballot.scroll.w,ballot.scroll.h)
+    voteScroll.CanvasSize=UDim2.new(1,0,0,ballot.canvas);voteScroll.ScrollingEnabled=ballot.overflow
     local function placeBallot(obj,name)
         local r=ballot.rects[name];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
     end
