@@ -68,7 +68,7 @@ function L.modal(width,height,kind)
     local s=L.screen(width,height);local w,h=s.w,s.h
     local margin=s.narrow and 8 or 18
     local mw=math.min(w-margin*2,860)
-    local top=kind=="hangar" and (s.nav[1].y+s.nav[1].h+6) or 8
+    local top=kind=="hangar" and h>=340 and (s.nav[1].y+s.nav[1].h+6) or 8
     local bottom=kind=="hangar" and 64 or 8
     local mh=math.max(1,h-top-bottom)
     local x=math.floor((w-mw)/2)
