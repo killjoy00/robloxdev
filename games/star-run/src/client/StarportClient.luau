@@ -13,6 +13,7 @@ local Typography=require(shared:WaitForChild("Typography"))
 local Cinematics=require(shared:WaitForChild("StationCinematics"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
+local Progression=require(shared:WaitForChild("Progression"))
 local Choices=require(shared:WaitForChild("Choices"))
 local Art=require(shared:WaitForChild("ShipArt"))
 local Client={}
@@ -57,7 +58,12 @@ function Client.new(root,openExisting,send,settings,cue)
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
     rounded(self.status,Color3.fromRGB(86,116,140))
     self.cores=text(self.hud,UDim2.new(1,-132,0,12),UDim2.fromOffset(118,28),"CORES 0",white,16);self.cores.TextXAlignment=Enum.TextXAlignment.Right
-    self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"DIRECTORY",function() self:openCustom("map") end,white);Typography.set(self.mapButton,15)
+    self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"Directory",function() self:openCustom("map") end,white);Typography.set(self.mapButton,16)
+    self.nextStep=button(self.hud,UDim2.fromOffset(14,44),UDim2.fromOffset(142,42),"Upgrades",function()
+        if not Layout.available(self.state) then return end
+        local goal=Progression.starter(self.state.profile,Meta)
+        self:catalog("upgrades",goal and goal.id)
+    end,amber);Typography.fixed(self.nextStep,16);self.nextStep.Visible=false
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
     self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
@@ -284,7 +290,9 @@ function Client:openCustom(kind)
     if Panels.Kinds[kind] then Panels.open(self,kind);self:visibility();return end
     local s=self.state;local stats=s.profile.stats
     if kind=="hangar" then
-        self:content("HANGAR","Configure your ship, recruit pilots, install upgrades and equip artifacts. Your selected ship is waiting at the launch bay.",{{"SHIP & CREW CONFIGURATION",function() self:catalog("fleet",s.selectedShip) end},{"SHIP LIVERIES",function() self:openCustom("styles") end},{"PILOT OUTFITTER",function() self:openCustom("identity") end}})
+        self:content("HANGAR","Install permanent upgrades with earned Cores, configure your fleet, or customize your pilot and ship.",{{"Permanent upgrades",function() local goal=Progression.starter(s.profile,Meta);self:catalog("upgrades",goal and goal.id) end},{"Ship & crew",function() self:catalog("fleet",s.selectedShip) end},{"Customization",function() self:openCustom("customization") end}})
+    elseif kind=="customization" then
+        self:content("CUSTOMIZATION","Change your ship appearance or pilot identity. Cosmetics do not affect combat.",{{"Ship liveries",function() self:openCustom("styles") end},{"Pilot outfitter",function() self:openCustom("identity") end},{"Back to Hangar",function() self:openCustom("hangar") end}})
     elseif kind=="lounge" then
         self:content("LOUNGE","Take a break between flights. Gravity Hop and the observation lift are behind the concourse.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & SOCIAL",function() self:openCustom("social") end}})
     elseif kind=="social" then
@@ -519,12 +527,27 @@ function Client:update(s)
     if not s.run then
         self.cores.Text="CORES  "..s.profile.cores
         local intent,buttonLabel=Layout.launchIntent(s)
-        self.quick.Text=buttonLabel or "PREPARING..."
+        self.quick.Text=buttonLabel or "Preparing..."
+        local starter=Progression.starter(s.profile,Meta)
+        self.nextStep.Visible=Layout.available(s) and s.profile.firstFlightSeen==true
+        self.nextStep.Text=starter and ((starter.id=="hull" and "Hull" or starter.id=="damage" and "Weapons" or "Shield").." · "..starter.cost.." Cores") or "Upgrades"
+        self.nextStep.BackgroundColor3=starter and Color3.fromRGB(66,48,26) or dark
         self.quick.Active=intent~=nil;self.quick.AutoButtonColor=intent~=nil
         self.quick.BackgroundColor3=intent and cyan or Color3.fromRGB(92,115,132)
         self.status.Text=s.loading and "Connecting..." or s.blocked and "Profile unavailable" or s.busy and "Saving profile..." or s.suspended and "Saved flight ready" or s.practice and "Practice mode" or ""
         self.status.Visible=self.status.Text~=""
         if s.message and s.message~="" and (not previous or previous.message~=s.message) then self.tip.Text=s.message;self.tip.Visible=true;self.tipUntil=self.clock+5 end
+        if previous and previous.run and previous.run.phase=="ended" and not s.suspended and not s.blocked then
+            local goal=Progression.starter(s.profile,Meta)
+            if goal then
+                self.tip.Text="Next flight: "..goal.title.." ("..goal.cost.." Cores). Tap the upgrade shortcut.";self.tip.Visible=true;self.tipUntil=self.clock+20
+            elseif previous.run.firstFlight then
+                self.tip.Text="Ready for your first campaign. Start a run or visit the Hangar.";self.tip.Visible=true;self.tipUntil=self.clock+20
+            end
+        end
+        if previous and (s.profile.bestHop or 0)>0 and ((previous.profile.bestHop or 0)==0 or s.profile.bestHop<previous.profile.bestHop) then
+            self.courseMessage=string.format("Saved best %.2fs · leaderboard sync pending",s.profile.bestHop/1000);self.courseMessageUntil=self.clock+8
+        end
         if not self.transition then self:scan() end
 
     end
@@ -625,12 +648,13 @@ function Client:courseTick()
         self.courseLast=elapsed
         local best=not self.courseBest or elapsed<self.courseBest
         self.courseBest=math.min(self.courseBest or elapsed,elapsed)
-        self.courseMessage=string.format("%s %.2fs  /  Best %.2fs",best and "NEW BEST" or "FINISHED",elapsed,self.courseBest);self.courseMessageUntil=self.clock+8
+        local saved=self.state and self.state.profile.bestHop or 0
+        self.courseMessage=string.format("Session %.2fs · %s",elapsed,(saved>0 and elapsed*1000>=saved) and string.format("Saved best %.2fs",saved/1000) or (self.state and self.state.practice and "Practice only" or "Awaiting server record"));self.courseMessageUntil=self.clock+8
         self.cue("victory",.4,1.1)
     elseif event=="miss" or event=="timeout" or event=="fall" then
         self.courseMessage=event=="fall" and "Missed landing • return to START" or event=="miss" and "Checkpoint skipped • return to START" or "Time expired • return to START";self.courseMessageUntil=self.clock+5
     end
-    self.courseHud.Visible=true
+    self.courseHud.Visible=true;self.tip.Visible=false
     local port=workspace:FindFirstChild("StarportOne")
     local target=port and port:FindFirstChild("Gravity pad "..(self.course and self.course.index+1 or 1))
     if target then
@@ -642,7 +666,7 @@ function Client:courseTick()
         self.courseStatus.Text=string.format("%.2fs  •  jump to %02d",self.clock-self.course.started,self.course.index+1)
     else
         self.courseTitle.Text="GRAVITY HOP"
-        self.courseStatus.Text=self.courseMessageUntil and self.clock<self.courseMessageUntil and self.courseMessage or (self.courseBest and string.format("Session best %.2fs • stand on START",self.courseBest) or "Stand on START • jump in order")
+        self.courseStatus.Text=self.courseMessageUntil and self.clock<self.courseMessageUntil and self.courseMessage or ((self.state and self.state.profile.bestHop or 0)>0 and string.format("Saved best %.2fs • start at 1",self.state.profile.bestHop/1000) or (self.courseBest and string.format("Session best %.2fs • start at 1",self.courseBest) or "Stand on 1 • jump in order"))
     end
 end
 function Client:flyby(kind,id)
