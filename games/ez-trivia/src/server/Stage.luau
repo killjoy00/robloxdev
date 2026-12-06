@@ -343,7 +343,7 @@ function Stage:showLobby(data)
     else self.lobby.liveBody.Position=UDim2.fromScale(.045,.19);self.lobby.liveBody.Size=UDim2.fromScale(.91,.58) end
     local lines={}
     for _,row in ipairs(data.standings or {}) do if row.active and #lines<3 then table.insert(lines,row.name.."  •  "..(data.mode=="survival" and ((row.lives or 0).." lives") or (row.points.." pts"))) end end
-    self.lobby.liveScores.Text=#lines>0 and table.concat(lines,"  /  ") or "Take a seat or try the arcade!"
+    self.lobby.liveScores.Text=data.phase=="lobby" and (data.private and "PRIVATE SHOW • GET READY" or "USE VOTE / MODES TO CHOOSE THE NEXT SHOW") or #lines>0 and table.concat(lines,"  /  ") or "Take a seat or try the arcade!"
 end
 function Stage:clock(left)
     if self.lobby then
