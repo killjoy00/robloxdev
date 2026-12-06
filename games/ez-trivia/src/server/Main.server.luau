@@ -7,6 +7,7 @@ local Physics=game:GetService("PhysicsService")
 local R=require(RS.Shared.Rules)
 local Career=require(RS.Shared.Career)
 local Season=require(RS.Shared.Season)
+local Show=require(RS.Shared.ShowFlow)
 local Contestants=require(script.Parent.Contestants)
 local Stage=require(script.Parent.Stage)
 local Bots=require(script.Parent.Bots)
@@ -105,7 +106,7 @@ local function standings()
         local active=participants[id]==p
         local s=active and scores[id] or R.newScore()
         local ps=predictionStats[p] or {correct=0,total=0}
-        table.insert(rows,{id=id,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,active=active,competing=competing[id]==true and active,predictionCorrect=ps.correct,predictionCount=ps.total,team=teams[id],lives=lives[id],eliminated=mode=="survival" and active and (lives[id] or 0)==0})
+        table.insert(rows,{id=id,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,bestStreak=s.bestStreak,active=active,competing=competing[id]==true and active,predictionCorrect=ps.correct,predictionCount=ps.total,team=teams[id],lives=lives[id],eliminated=mode=="survival" and active and (lives[id] or 0)==0})
     end
     for _,bot in ipairs(Season.Bots) do
         if botIds[bot.id] then
@@ -214,7 +215,7 @@ local function applyProfile(p,old)
     p:SetAttribute("TriviaTitle",Career.title(Career.level(old.xp)))
     Badges.sync(p,old)
     cosmetics(p,old)
-    p:SetAttribute("TriviaTutorialSeen",old.tutorialSeen==true or (tonumber(old.games) or 0)>0)
+    p:SetAttribute("TriviaTutorialSeen",p:GetAttribute("TriviaTutorialSeen")==true or old.tutorialSeen==true or (tonumber(old.games) or 0)>0)
     local names={}
     for _,t in ipairs(Career.Trophies) do if old.trophies[t.id] then table.insert(names,t.id) end end
     p:SetAttribute("TriviaTrophies",table.concat(names,","))
@@ -616,6 +617,9 @@ while not closing do
         local won=participants[p.UserId]==p and table.find(winners,p.UserId)~=nil
         Contestants.update(p,won and "champion" or "idle",s)
         if not Rooms.private() and participants[p.UserId]==p and s and Modes.finish(mode,s,lives,p.UserId,playedRounds) then
+            -- First-show guidance ends immediately on a completed public
+            -- match; the existing record path persists tutorialSeen.
+            p:SetAttribute("TriviaTutorialSeen",true)
             Analytics.complete(p,matchId,mode)
             record(p,s,won,matchId,solo,flagCorrect[p.UserId] or 0,categoryResults[p.UserId] or {},event,mode)
         end
@@ -623,7 +627,7 @@ while not closing do
     local ranked=Season.podium(standings(),winners,mode,playedRounds)
     for rank,row in ipairs(ranked) do
         if rank>3 then break end
-        local x=({0,-6,6})[rank];local y=({1.2,.8,.5})[rank]
+        local slot=Show.PodiumSlots[rank];local x,y=slot.x,slot.height
         if row.bot then Bots.podium(row.id,Vector3.new(x,y+2.65,33),table.find(winners,row.id)~=nil)
         else
             local p=participants[row.id];local char=p and p.Character;local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -637,7 +641,7 @@ while not closing do
     end
     local podiumStyle=nil
     for _,id in ipairs(winners) do local p=participants[id];if p and p:GetAttribute("TriviaVictory")=="crownPodium" then podiumStyle="crownPodium";break end end
-    stage:ceremony(#winners>0,teamWinner,podiumStyle)
+    stage:ceremony(#winners>0,teamWinner,podiumStyle,ranked,winners,mode)
     deadline=currentTime()+R.ResultsSeconds
     publish("results",deadline,playedRounds,nil,false,winners);waitUntil(deadline)
 end
