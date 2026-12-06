@@ -1,0 +1,34 @@
+name: EZ Trivia local Studio QA build
+on:
+  pull_request:
+    paths:
+      - 'games/ez-trivia/**'
+      - '.github/workflows/ez-trivia-studio-qa.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'games/ez-trivia/**'
+      - '.github/workflows/ez-trivia-studio-qa.yml'
+permissions:
+  contents: read
+jobs:
+  local-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare pinned visual questions
+        run: bash games/ez-trivia/tools/prepare_flags.sh
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Build isolated local QA place (never publish)
+        run: |
+          mkdir -p qa-build
+          rojo build games/ez-trivia/qa.project.json --output qa-build/ez-trivia-local-qa.rbxl
+          test -s qa-build/ez-trivia-local-qa.rbxl
+          cp games/ez-trivia/tests/QA-STUDIO.md qa-build/
+          printf '%s\n' "$GITHUB_SHA" > qa-build/commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez-trivia-local-qa
+          path: qa-build/
+          retention-days: 14
