@@ -128,6 +128,11 @@ function D.station(root,s)
     return desk
 end
 function D.course(root,L)
+    -- Visually separate the course from the concourse; a missed jump lands
+    -- harmlessly on the deck. The next number is the only required route.
+    b(root,"Gravity Hop arena",43,.08,21,-57,.08,59,palette.ink,Enum.Material.SmoothPlastic,false)
+    for _,z in ipairs({49,69}) do b(root,"Gravity Hop boundary",43,.10,.18,-57,.15,z,palette.purple,N,false) end
+    for _,x in ipairs({-78.5,-35.5}) do b(root,"Gravity Hop boundary",.18,.10,20,x,.15,59,palette.purple,N,false) end
     for i,pt in ipairs(L.Course) do
         local c=i==1 and palette.mint or i==#L.Course and palette.amber or palette.purple
         local pad=b(root,"Gravity pad "..i,L.CourseWidth,.5,L.CourseDepth,pt.x,pt.top-.25,pt.z,palette.navy,MET,true)
@@ -140,7 +145,7 @@ function D.course(root,L)
         end
         b(root,"Gravity suspension",.85,math.max(.25,pt.top-.5),.85,pt.x,math.max(.125,(pt.top-.5)/2),pt.z,palette.silver,MET)
         if i==1 or i==#L.Course then
-            panel(root,"Course checkpoint "..i,5.8,1.9,pt.x,pt.top+3.1,pt.z-2.6,i==1 and "START" or "FINISH","GRAVITY HOP",c)
+            panel(root,"Course checkpoint "..i,6.7,2.1,pt.x,pt.top+3.5,pt.z+(i==1 and -3.2 or 3.2),i==1 and "START" or "FINISH",i==1 and "JUMP 1–9" or "TIME RECORDED",c,i==1 and Enum.NormalId.Back or Enum.NormalId.Front)
         end
     end
 end
