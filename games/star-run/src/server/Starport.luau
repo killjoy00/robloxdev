@@ -131,7 +131,10 @@ function Port.build()
     local arrivalPad=block("Arrival pad",13,.11,7,0,.14,Layout.Spawn[3],Color3.fromRGB(84,110,130),nil,false)
     local spawn=Instance.new("SpawnLocation");spawn.Name="Arrival";spawn.Size=Vector3.new(9,.2,6);spawn.Position=Vector3.new(0,.22,Layout.Spawn[3]);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=1;spawn.Parent=root
     -- Recovery scene remains away from the launch lane.
-    local pod=Art.escapePod(root);pod:ScaleTo(2.3);pod:PivotTo(CFrame.new(-25,1.7,48));pod.Name="Recovery capsule"
+    local recovery=Layout.RecoveryBay
+    block("Recovery landing pad",8,.14,8,recovery.x,.07,recovery.z,Color3.fromRGB(35,65,83),Enum.Material.Metal,false)
+    for _,dx in ipairs({-3.8,3.8}) do block("Recovery lane light",.16,.14,8,recovery.x+dx,.18,recovery.z,cyan,N,false) end
+    local pod=Art.escapePod(root);pod:ScaleTo(2.3);pod:PivotTo(CFrame.new(recovery.x,recovery.y,recovery.z)*CFrame.Angles(0,math.pi,0));pod.Name="Recovery capsule"
 
 end
 local function spawn(player,state)

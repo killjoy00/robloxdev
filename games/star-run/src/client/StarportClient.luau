@@ -27,14 +27,14 @@ local function new(class,parent,props)
 end
 local function rounded(o,c)
     new("UICorner",o,{CornerRadius=UDim.new(0,10)})
-    new("UIStroke",o,{Color=c or cyan,Transparency=.48,Thickness=1})
+    new("UIStroke",o,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=c or cyan,Transparency=.48,Thickness=1})
 end
 local function text(parent,pos,size,t,color,max,font)
-    local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=font or Enum.Font.GothamBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1})
+    local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=font or Enum.Font.SourceSansBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1})
     return Typography.set(l,max or 18)
 end
 local function button(parent,pos,size,t,fn,color)
-    local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=17,TextWrapped=true,BackgroundColor3=dark,BackgroundTransparency=0,BorderSizePixel=0})
+    local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=Enum.Font.SourceSansBold,TextScaled=false,TextSize=17,TextWrapped=true,BackgroundColor3=dark,BackgroundTransparency=0,BorderSizePixel=0})
     rounded(b,color);b.Activated:Connect(fn);return Typography.set(b,17)
 end
 local function frame(parent,pos,size)
@@ -50,7 +50,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
     -- The station's physical signage and launch action already provide context.
     -- Only show a small status chip when an exceptional state needs attention.
-    self.status=text(self.hud,UDim2.fromOffset(14,12),UDim2.new(.52,-14,0,30),"Connecting...",white,14,Enum.Font.GothamMedium)
+    self.status=text(self.hud,UDim2.fromOffset(14,12),UDim2.new(.52,-14,0,30),"Connecting...",white,14,Enum.Font.SourceSans)
     new("UISizeConstraint",self.status,{MaxSize=Vector2.new(210,30)})
     self.status.BackgroundColor3=dark;self.status.BackgroundTransparency=.08;self.status.TextWrapped=false
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
@@ -60,7 +60,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
     self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
-    self.tip=text(self.hud,UDim2.new(.5,0,1,-86),UDim2.new(.76,0,0,42),"",white,16,Enum.Font.GothamMedium)
+    self.tip=text(self.hud,UDim2.new(.5,0,1,-86),UDim2.new(.76,0,0,42),"",white,16,Enum.Font.SourceSans)
     self.tip.AnchorPoint=Vector2.new(.5,1);self.tip.BackgroundColor3=dark;self.tip.BackgroundTransparency=.05;self.tip.Visible=false
     new("UISizeConstraint",self.tip,{MaxSize=Vector2.new(510,42)});rounded(self.tip,Color3.fromRGB(86,116,140))
     self.courseHud=new("Frame",self.hud,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,1,-175),Size=UDim2.new(.55,0,0,70),BackgroundColor3=dark,BackgroundTransparency=.12,BorderSizePixel=0,Visible=false})
@@ -76,7 +76,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.modalTitle=text(self.modal,UDim2.fromOffset(18,10),UDim2.new(1,-88,0,54),"",white,22);self.modalTitle.TextXAlignment=Enum.TextXAlignment.Left
     button(self.modal,UDim2.new(1,-60,0,12),UDim2.fromOffset(44,44),"X",function() self:close() end,white)
     self.bodyScroll=new("ScrollingFrame",self.modal,{Position=UDim2.fromOffset(18,72),Size=UDim2.new(1,-36,1,-250),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ClipsDescendants=true})
-    self.body=text(self.bodyScroll,UDim2.fromOffset(0,0),UDim2.new(1,-12,0,0),"",white,18,Enum.Font.GothamMedium)
+    self.body=text(self.bodyScroll,UDim2.fromOffset(0,0),UDim2.new(1,-12,0,0),"",white,18,Enum.Font.SourceSans)
     self.body.AutomaticSize=Enum.AutomaticSize.Y;self.body.TextXAlignment=Enum.TextXAlignment.Left;self.body.TextYAlignment=Enum.TextYAlignment.Top
     Typography.fixed(self.body,16)
     self.buttons={}
@@ -87,11 +87,11 @@ function Client.new(root,openExisting,send,settings,cue)
     self.arcadeArea=new("Frame",self.modal,{Position=UDim2.fromOffset(18,124),Size=UDim2.new(1,-36,1,-144),BackgroundColor3=Color3.fromRGB(9,20,37),Visible=false,ClipsDescendants=true,BorderSizePixel=0});rounded(self.arcadeArea,cyan)
     self.target=button(self.arcadeArea,UDim2.fromScale(.2,.2),UDim2.fromScale(.22,.27),"TAP",function() self:hit() end,mint)
     self.cinema=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
-    self.cinemaTitle=text(self.cinema,UDim2.new(.10,0,0,20),UDim2.new(.80,0,0,60),"",cyan,26)
-    self.cinemaCaption=text(self.cinema,UDim2.new(.08,0,1,-122),UDim2.new(.84,0,0,48),"",white,18)
+    self.cinemaTitle=text(self.cinema,UDim2.new(.06,0,0,10),UDim2.new(.88,0,0,32),"",cyan,23)
+    self.cinemaCaption=text(self.cinema,UDim2.new(.06,0,1,-63),UDim2.new(.70,-20,0,38),"",white,17)
     self.cinemaCaption.BackgroundColor3=dark;self.cinemaCaption.BackgroundTransparency=.16;rounded(self.cinemaCaption,Color3.fromRGB(86,116,140))
-    self.skip=button(self.cinema,UDim2.new(1,-124,1,-64),UDim2.fromOffset(106,44),"SKIP",function() self:skipCinema() end,white)
-    self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.new(.10,0,1,-73),Size=UDim2.new(.80,0,0,4),BackgroundColor3=dark,BorderSizePixel=0})
+    self.skip=button(self.cinema,UDim2.new(1,-96,1,-63),UDim2.fromOffset(84,38),"Skip",function() self:skipCinema() end,white)
+    self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.new(.06,0,1,-18),Size=UDim2.new(.88,0,0,3),BackgroundColor3=dark,BorderSizePixel=0})
     self.cinemaProgress=new("Frame",self.cinemaRail,{Size=UDim2.fromScale(0,1),BackgroundColor3=cyan,BorderSizePixel=0})
     task.spawn(function()
         local event=RS:WaitForChild("StarportTraffic",15)
@@ -427,7 +427,7 @@ end
 function Client:commitDeparture()
     local t=self.transition
     if not t or t.kind~="depart" or t.sent then return end
-    t.sent=self.clock;self.cinemaCaption.Text="Establishing flight link..."
+    t.sent=self.clock;self.cinemaCaption.Text="Entering combat…"
     self.send(t.name,t.arg)
 end
 function Client:skipCinema()
@@ -443,14 +443,24 @@ function Client:arrive(previous,s)
     local identity=previous.personalIdentity or s.profile.identity or {}
     local ship=previous.shipId
     if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
-    local t={kind="arrive",start=self.clock,base=CFrame.new(-25,2.5,48)}
-    self.transition=t;self.cinema.BackgroundTransparency=.12
-    self.cinemaTitle.Text=dead and "PILOT RECOVERED" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
-    self.cinemaCaption.Text=dead and "Recovery capsule safely docked." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
+    local bay=dead and Layout.RecoveryBay or Layout.Bay
+    local t={kind="arrive",dead=dead,start=self.clock,duration=dead and 6.4 or 4.2,base=CFrame.new(bay.x,bay.y,bay.z)}
+    self.transition=t;self.cinema.BackgroundTransparency=1
+    self.cinemaTitle.Text=dead and "RECOVERY IN PROGRESS" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
+    self.cinemaCaption.Text=dead and "Escape capsule approaching Starport One." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
     if workspace.CurrentCamera then
         t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
         if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
-        t.model.Name="Local arrival";t.model:ScaleTo(2.1);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
+        t.model.Name="Local arrival";t.model:ScaleTo(dead and 2.3 or Layout.Bay.scale);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
+        local port=workspace:FindFirstChild("StarportOne")
+        local docked=dead and port and port:FindFirstChild("Recovery capsule") or (not dead and self.showcase)
+        if docked then
+            t.source=docked
+            for _,p in ipairs(docked:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
+        end
+        local initial=t.base.Position+Vector3.new(-9,dead and 9 or 8,-24)
+        t.model:PivotTo(CFrame.lookAt(initial,t.base.Position))
+        workspace.CurrentCamera.CFrame=CFrame.lookAt(initial+Vector3.new(9,5,10),initial)
         if previous.coop and previous.win then
             t.followers={}
             for _,m in ipairs(previous.convoy or {}) do
@@ -509,38 +519,60 @@ function Client:tick(dt)
         local elapsed=self.clock-t.start
         local camera=workspace.CurrentCamera
         if t.kind=="depart" then
-            local a=math.clamp(elapsed/3.2,0,1)
+            local a=math.clamp(elapsed/4.4,0,1)
             self.cinemaProgress.Size=UDim2.fromScale(a,1)
             if not t.sent then
                 self.cinemaCaption.Text=a<.22 and "Boarding "..Campaign.Ships[t.id].name or a<.48 and "Launch clearance • shutters opening" or a<.76 and "Thrusters online • departure vector locked" or "Cleared for hyperspace"
             end
             if t.model and camera then
-                local base=t.base.Position;local lift=math.clamp((a-.27)/.73,0,1)
-                local pos=base+Vector3.new(0,6*lift,-63*lift*lift)
+                local base=t.base.Position;local lift=math.clamp((a-.20)/.80,0,1)
+                local pos=base+Vector3.new(0,3.5*math.min(1,lift*2),-52*lift*lift)
                 t.model:PivotTo(CFrame.new(pos))
                 if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase*CFrame.new(0,15*math.clamp(a*3,0,1),0)) end
                 for _,p in ipairs(t.trails or {}) do p.Transparency=.72-.58*lift end
                 camera.CameraType=Enum.CameraType.Scriptable
-                camera.CFrame=CFrame.lookAt(base+Vector3.new(15-7*a,8+5*a,19-8*a),pos)
+                -- Side-follow camera starts beyond the physical launch marquee.
+                local cameraPos=pos+Vector3.new(13-4*a,6+2*a,10)
+                camera.CFrame=CFrame.lookAt(cameraPos,pos+Vector3.new(0,0,-2))
             end
-            self.cinema.BackgroundTransparency=t.model and (1-math.clamp((a-.72)*3.6,0,1)) or .18
+            self.cinema.BackgroundTransparency=t.model and (1-math.clamp((a-.94)*16.67,0,1)) or .18
             if a>=1 then self:commitDeparture() end
             if t.sent and self.clock-t.sent>9 and not (self.state and self.state.busy) then
                 self:cleanup();self.tip.Text="Flight not confirmed. Tap Start Run to retry.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
             end
         else
-            local a=math.clamp(elapsed/1.9,0,1)
+            local a=math.clamp(elapsed/t.duration,0,1)
             self.cinemaProgress.Size=UDim2.fromScale(a,1)
-            if t.model and camera then
-                local pos=t.base.Position+Vector3.new(0,11*(1-a)^2,-15*(1-a))
-                t.model:PivotTo(CFrame.new(pos))
-                for i,m in ipairs(t.followers or {}) do
-                    local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-a),i*3)
-                    m:PivotTo(CFrame.new(pos+offset))
-                end
-                camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(t.base.Position+Vector3.new(14,10,-15),pos)
+            local landing=math.clamp(a/(t.dead and .72 or .85),0,1)
+            local approach=1-(1-landing)^2
+            if t.dead then
+                self.cinemaTitle.Text=landing>=1 and "PILOT RECOVERED" or "RECOVERY IN PROGRESS"
+                self.cinemaCaption.Text=landing<.45 and "Escape capsule approaching Starport One." or landing<1 and "Braking for the recovery pad." or "Capsule safely docked. Welcome home, pilot."
             end
-            self.cinema.BackgroundTransparency=t.model and math.clamp(a*3,0,1) or .14
+            if t.model and camera then
+                local base=t.base.Position
+                local pos=base+Vector3.new(-9*(1-approach),9*(1-landing)^2,-24*(1-approach))
+                local direction=Vector3.new(9,0,24).Unit
+                local pose=CFrame.lookAt(pos,pos+direction)
+                if landing>=.8 then pose=pose:Lerp(CFrame.new(pos)*CFrame.Angles(0,t.dead and math.pi or 0,0),math.clamp((landing-.8)/.2,0,1)) end
+                t.model:PivotTo(pose)
+                for i,m in ipairs(t.followers or {}) do
+                    local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-landing),i*3)
+                    m:PivotTo(CFrame.lookAt(pos+offset,pos+offset+direction))
+                end
+                camera.CameraType=Enum.CameraType.Scriptable
+                local cameraPos=pos+Vector3.new(10-2*landing,5+1.5*landing,9)
+                local target=pos+Vector3.new(0,.4,0)
+                if t.dead and landing>=1 then
+                    local hold=math.clamp((a-.72)/.28,0,1)
+                    local char=Players.LocalPlayer.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart")
+                    if hrp and (hrp.Position-base).Magnitude<24 then
+                        target=target:Lerp(hrp.Position,.38*hold);cameraPos=cameraPos+Vector3.new(3,1,2)*hold
+                    end
+                end
+                camera.CFrame=CFrame.lookAt(cameraPos,target)
+            end
+            self.cinema.BackgroundTransparency=t.model and 1 or .18
             if a>=1 then self:cleanup();self:visibility() end
         end
     end
@@ -588,7 +620,7 @@ function Client:courseTick()
     local hum=char and char:FindFirstChildOfClass("Humanoid")
     if not rootPart or not hum or hum.Health<=0 then self.course=nil;self.courseHud.Visible=false;return end
     local p=rootPart.Position
-    if p.Z<55 or p.Z>71 or p.X<-75 or p.X>14 then
+    if not Layout.courseNearby(p.X,p.Z) then
         self.course=nil;self.courseHud.Visible=false;return
     end
     local pad=Layout.courseContact(p.X,p.Y,p.Z,hum.FloorMaterial~=Enum.Material.Air)

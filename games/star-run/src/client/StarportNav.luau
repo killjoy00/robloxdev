@@ -20,14 +20,14 @@ local function new(class,parent,props)
 end
 local function corner(o,c)
     new("UICorner",o,{CornerRadius=UDim.new(0,8)})
-    if c then new("UIStroke",o,{Color=c,Thickness=1,Transparency=.4}) end
+    if c then new("UIStroke",o,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=c,Thickness=1,Transparency=.4}) end
 end
 local function label(parent,pos,size,t,c,max,align)
-    local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=c or cream,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1,TextXAlignment=align or Enum.TextXAlignment.Center})
+    local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=c or cream,Font=Enum.Font.SourceSansBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1,TextXAlignment=align or Enum.TextXAlignment.Center})
     return Typography.set(l,max or 18)
 end
 local function button(parent,pos,size,t,c,fn)
-    local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,BackgroundColor3=slate,TextColor3=c or cream,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=16,TextWrapped=true,BorderSizePixel=0})
+    local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,BackgroundColor3=slate,TextColor3=c or cream,Font=Enum.Font.SourceSansBold,TextScaled=false,TextSize=16,TextWrapped=true,BorderSizePixel=0})
     corner(b,c);b.Activated:Connect(fn);return Typography.set(b,16)
 end
 local function rootPart()

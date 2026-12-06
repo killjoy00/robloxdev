@@ -20,11 +20,11 @@ function P.new(root,viewport,world,camera,C)
     self.banner=new("Frame",root,{Position=UDim2.fromScale(.09,.34),Size=UDim2.fromScale(.82,.12),BackgroundColor3=C.bg,BackgroundTransparency=.10,BorderSizePixel=0,Visible=false,ZIndex=16})
     new("UICorner",self.banner,{CornerRadius=UDim.new(0,10)})
     new("UIStroke",self.banner,{Color=C.cyan,Thickness=1,Transparency=.3})
-    self.title=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.04),Size=UDim2.fromScale(.94,.50),Font=Enum.Font.GothamBold,TextColor3=C.cyan,TextScaled=false,TextSize=23,TextTruncate=Enum.TextTruncate.AtEnd,BackgroundTransparency=1,ZIndex=17})
+    self.title=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.04),Size=UDim2.fromScale(.94,.50),Font=Enum.Font.SourceSansBold,TextColor3=C.cyan,TextScaled=false,TextSize=23,TextTruncate=Enum.TextTruncate.AtEnd,BackgroundTransparency=1,ZIndex=17})
     Typography.set(self.title,23,15)
-    self.sub=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.54),Size=UDim2.fromScale(.94,.39),Font=Enum.Font.GothamMedium,TextColor3=C.white,TextScaled=false,TextSize=15,TextWrapped=true,BackgroundTransparency=1,ZIndex=17})
+    self.sub=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.54),Size=UDim2.fromScale(.94,.39),Font=Enum.Font.SourceSans,TextColor3=C.white,TextScaled=false,TextSize=15,TextWrapped=true,BackgroundTransparency=1,ZIndex=17})
     Typography.set(self.sub,15,12)
-    self.skip=new("TextButton",root,{Position=UDim2.fromScale(.80,.75),Size=UDim2.fromScale(.145,.038),BackgroundColor3=C.panel,Text="SKIP VISUAL",TextColor3=C.white,TextScaled=false,TextSize=13,Font=Enum.Font.GothamBold,Visible=false,ZIndex=17,BorderSizePixel=0})
+    self.skip=new("TextButton",root,{Position=UDim2.fromScale(.80,.75),Size=UDim2.fromScale(.145,.038),BackgroundColor3=C.panel,Text="SKIP VISUAL",TextColor3=C.white,TextScaled=false,TextSize=13,Font=Enum.Font.SourceSansBold,Visible=false,ZIndex=17,BorderSizePixel=0})
     new("UICorner",self.skip,{CornerRadius=UDim.new(0,6)})
     self.skip.Activated:Connect(function() self:clear() end)
     self.banner.Size=UDim2.new(.82,0,0,100)
@@ -48,6 +48,13 @@ function P:begin(kind,duration,title,sub,color,roster)
     self.sequence={kind=kind,start=self.time,duration=duration}
     self.title.Text=title;self.title.TextColor3=color or self.C.cyan;self.sub.Text=sub
     self.banner.Visible=true;self.skip.Visible=true
+    if kind=="departure" then
+        self.banner.Position=UDim2.fromScale(.09,.065);self.banner.Size=UDim2.new(.82,0,0,56)
+        self.title.TextSize=19;Typography.fixed(self.title,19);Typography.fixed(self.sub,14)
+    else
+        self.banner.Position=UDim2.fromScale(.09,.34);self.banner.Size=UDim2.new(.82,0,0,100)
+        Typography.set(self.title,23,15);Typography.set(self.sub,15,12)
+    end
     if kind=="departure" and roster then
         local folder=new("Folder",self.world,{Name="DepartureFormation"})
         self.formation=folder
@@ -104,7 +111,7 @@ function P:tick(dt)
     end
     local count=self.low and 6 or 18
     for i,m in ipairs(self.marks) do
-        m.Visible=i<=count
+        m.Visible=t.kind~="departure" and i<=count
         if m.Visible then
             local angle=i*2.39996
             local radius=t.kind=="victory" and (.04+.40*a) or t.kind=="boss" and (.43-.30*a) or t.kind=="arrival" and (.12+.22*a) or (.07+.44*((a+i*.057)%1))

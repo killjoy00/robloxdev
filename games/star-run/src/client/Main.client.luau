@@ -6,6 +6,7 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("StarRunChannel")
 local Run=require(RS:WaitForChild("Shared"):WaitForChild("Run"))
 local Typography=require(RS:WaitForChild("Shared"):WaitForChild("Typography"))
+local FlightLayout=require(RS:WaitForChild("Shared"):WaitForChild("FlightLayout"))
 local Catalog=Run.Abilities
 local Build=Run.Build
 local Campaign=Run.Campaign
@@ -46,18 +47,18 @@ local function box(parent,pos,size,color)
     return new("Frame",parent,{Position=pos,Size=size,BackgroundColor3=color or C.panel,BorderSizePixel=0})
 end
 local function text(parent,pos,size,content,max,color)
-    local l=new("TextLabel",parent,{Position=pos,Size=size,BackgroundTransparency=1,Text=content,Font=Enum.Font.GothamMedium,TextStrokeTransparency=1,
+    local l=new("TextLabel",parent,{Position=pos,Size=size,BackgroundTransparency=1,Text=content,Font=Enum.Font.SourceSans,TextStrokeTransparency=1,
         TextColor3=color or C.white,TextScaled=false,TextSize=max or 22,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left})
     Typography.set(l,max or 22)
     return l
 end
 local function outline(o,color)
     new("UICorner",o,{CornerRadius=UDim.new(0,8)})
-    new("UIStroke",o,{Color=color or C.line,Thickness=1,Transparency=.12})
+    new("UIStroke",o,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=color or C.line,Thickness=1,Transparency=.28})
 end
 local function button(parent,pos,size,label,fn,color)
     local b=new("TextButton",parent,{Position=pos,Size=size,BackgroundColor3=C.panel,BorderSizePixel=0,Text=label,
-        TextColor3=color or C.white,Font=Enum.Font.GothamBold,TextWrapped=true,TextScaled=false,TextSize=17,AutoButtonColor=true})
+        TextColor3=color or C.white,Font=Enum.Font.SourceSansBold,TextWrapped=true,TextScaled=false,TextSize=17,AutoButtonColor=true})
     Typography.set(b,17)
     outline(b,color or C.line)
     -- Solid high-contrast buttons keep text sharp and avoid gradient-dimmed labels.
@@ -74,7 +75,7 @@ local gui=new("ScreenGui",player:WaitForChild("PlayerGui"),{Name="StarRun",Reset
 local root=box(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
 -- Keep the native ScreenGui text on solid, dark panels.
 local header=text(root,UDim2.fromScale(.045,.015),UDim2.fromScale(.69,.065),"STAR / RUN",30,C.cyan)
-header.Font=Enum.Font.GothamBold
+header.Font=Enum.Font.SourceSansBold
 local core=text(root,UDim2.fromScale(.73,.015),UDim2.fromScale(.23,.065),"CORES --",19,C.amber)
 core.TextXAlignment=Enum.TextXAlignment.Right
 local detail=text(root,UDim2.fromScale(.045,.082),UDim2.fromScale(.53,.047),"CONNECTING TO HANGAR",16,C.muted)
@@ -267,11 +268,11 @@ end,function()
     action(latest.profile.firstFlightSeen and "firstFlight" or "skipFirstFlight")
 end)
 ux.pod=Art.escapePod(world);ux.pod:PivotTo(hiddenPose)
-ux.pause=button(root,UDim2.fromScale(.76,.795),UDim2.fromScale(.195,.047),"BUILD / PAUSE",function()
+ux.pause=button(root,UDim2.fromScale(.76,.795),UDim2.fromScale(.195,.047),"Pause",function()
     if latest and latest.run and latest.run.coop then
         if os.clock()-leaveAt<3 and leaveAt>0 then action("coopExit");leaveAt=0 else leaveAt=os.clock();ux.pause.Text="LEAVE? TAP AGAIN" end
     else action("pause",true) end
-end,C.cyan);ux.pause.Visible=false;ux.pause.ZIndex=4;Typography.set(ux.pause,13)
+end,C.cyan);ux.pause.Visible=false;ux.pause.ZIndex=4;Typography.fixed(ux.pause,17)
 ux.warp=UX.warpBanner(root,C,box,text,outline)
 local fleetTab=button(root,UDim2.fromScale(.045,.137),UDim2.fromScale(.175,.06),"FLEET",function()
     hangarTab="fleet"
@@ -304,7 +305,7 @@ for i=1,4 do
         label.TextScaled=false;label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd
         label.TextXAlignment=Enum.TextXAlignment.Center;label.ZIndex=b.ZIndex+1
     end
-    name.Font=Enum.Font.GothamBold;name.TextSize=15;state.TextSize=12
+    name.Font=Enum.Font.SourceSansBold;name.TextSize=15;state.TextSize=12
     abilityNames[i]=name;abilityStates[i]=state
     local rail=box(b,UDim2.fromScale(.06,.90),UDim2.fromScale(.88,.055),C.line)
     local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
@@ -330,13 +331,20 @@ do
         shieldTrack.Position=UDim2.fromScale(.508,.136);shieldTrack.Size=UDim2.new(.447,0,0,compact and 15 or 20)
         fixed(hullLabel,compact and 12 or 15,true);fixed(shieldLabel,compact and 12 or 15,true)
         linkText.Position=UDim2.fromScale(.045,.181);linkText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(linkText,compact and 12 or 14,true)
-        viewport.Size=UDim2.fromScale(.91,compact and .548 or .566)
-        xp.Position=UDim2.fromScale(.045,compact and .765 or .783);xp.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(xp,compact and 12 or 15,true)
-        buildText.Position=UDim2.fromScale(.045,compact and .808 or .818);buildText.Size=UDim2.new(.91,0,0,compact and 14 or 18);fixed(buildText,compact and 12 or 14,true)
+        local foot=FlightLayout.footer(h)
+        viewport.Position=UDim2.new(.045,0,0,foot.viewportTop);viewport.Size=UDim2.new(.91,0,0,foot.viewportHeight)
+        xp.Position=UDim2.new(.045,0,0,foot.xpY);xp.Size=UDim2.new(.68,0,0,foot.textHeight);fixed(xp,compact and 14 or 16,true)
+        ux.xp.Position=UDim2.new(.045,0,0,foot.railY);ux.xp.Size=UDim2.new(.68,0,0,foot.railHeight)
+        buildText.Position=UDim2.new(.045,0,0,foot.buildY);buildText.Size=UDim2.new(.68,0,0,foot.textHeight);fixed(buildText,compact and 13 or 15,true)
+        ux.pause.Position=UDim2.new(.755,0,0,foot.xpY);ux.pause.Size=UDim2.new(.20,0,0,foot.footerHeight)
+        Typography.fixed(ux.pause,compact and 16 or 18)
+        convoyHUD.controls.Position=UDim2.new(.055,0,0,foot.wingY);convoyHUD.controls.Size=UDim2.new(.89,0,0,26)
+        cue.Position=UDim2.new(.10,0,0,convoyHUD.controls.Visible and foot.wingCueY or foot.cueY);cue.Size=UDim2.new(.80,0,0,24)
         fixed(warning,compact and 15 or 20,true);fixed(cue,compact and 13 or 16,true)
         for i,b in ipairs(activeButtons) do
-            fixed(abilityNames[i],compact and 12 or (w<450 and 13 or 16),true)
-            fixed(abilityStates[i],compact and 11 or (w<450 and 12 or 14),true)
+            b.Position=UDim2.new(.045+(i-1)*.23,0,0,foot.abilityY);b.Size=UDim2.new(.218,0,0,foot.abilityHeight)
+            fixed(abilityNames[i],compact and 14 or (w<450 and 15 or 18),true)
+            fixed(abilityStates[i],compact and 12 or (w<450 and 13 or 15),true)
         end
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout);layout()
@@ -345,7 +353,7 @@ end
 local overlay=box(root,UDim2.fromScale(.06,.225),UDim2.fromScale(.88,.69),C.bg)
 overlay.ZIndex=5; outline(overlay)
 local title=text(overlay,UDim2.fromScale(.05,.035),UDim2.fromScale(.90,.12),"HANGAR",30,C.cyan)
-title.Font=Enum.Font.GothamBold; title.ZIndex=6
+title.Font=Enum.Font.SourceSansBold; title.ZIndex=6
 local descBox=new("ScrollingFrame",overlay,{Position=UDim2.fromScale(.05,.155),Size=UDim2.fromScale(.90,.15),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=4,ScrollBarImageColor3=C.muted,ClipsDescendants=true,ZIndex=6})
 local desc=text(descBox,UDim2.fromOffset(0,0),UDim2.new(1,-8,0,0),"Loading profile...",16,C.white)
 desc.ZIndex=7;desc.AutomaticSize=Enum.AutomaticSize.Y;desc.TextYAlignment=Enum.TextYAlignment.Top
@@ -445,10 +453,14 @@ local function showResults(r,page,profile,settled)
 end
 local choices={}
 local callbacks={}
+local scrollCards=false
+local cardKey=nil
+local choiceScroll=new("ScrollingFrame",overlay,{Position=UDim2.new(.05,0,0,96),Size=UDim2.new(.90,0,1,-150),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=6,ScrollBarImageColor3=C.muted,ClipsDescendants=true,Visible=false,ZIndex=6})
+new("UIListLayout",choiceScroll,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
 for i=1,4 do
     local n=i
     local b=button(overlay,UDim2.fromScale(.05,.33+(i-1)*.155),UDim2.fromScale(.90,.13),"",function() if callbacks[n] then callbacks[n]() end end)
-    b.ZIndex=6; choices[i]=b
+    b.ZIndex=6;b.LayoutOrder=i; choices[i]=b
 end
 local primary=button(overlay,UDim2.fromScale(.05,.815),UDim2.fromScale(.90,.14),"LAUNCH",function() if callbacks[5] then callbacks[5]() end end,C.cyan)
 primary.ZIndex=6
@@ -466,7 +478,7 @@ for i,name in ipairs(Meta.Groups) do
     Typography.set(b,13)
 end
 local pilotTrait=text(overlay,UDim2.fromScale(.05,.18),UDim2.fromScale(.90,.13),"",30,C.purple)
-pilotTrait.ZIndex=7; pilotTrait.TextXAlignment=Enum.TextXAlignment.Center; pilotTrait.Font=Enum.Font.GothamBold; pilotTrait.Visible=false
+pilotTrait.ZIndex=7; pilotTrait.TextXAlignment=Enum.TextXAlignment.Center; pilotTrait.Font=Enum.Font.SourceSansBold; pilotTrait.Visible=false
 local portrait=new("ViewportFrame",overlay,{Position=UDim2.fromScale(.30,.17),Size=UDim2.fromScale(.40,.31),BackgroundColor3=C.panel,BorderSizePixel=0,ZIndex=7,Ambient=Color3.fromRGB(95,110,147),LightColor=C.white,Visible=false})
 outline(portrait,C.red)
 local portraitWorld=new("WorldModel",portrait,{})
@@ -608,7 +620,7 @@ local function setChoice(i,label,fn)
     local b=choices[i]
     b.Visible=label~=nil
     b.Text=label or ""
-    UX.card(b,label)
+    UX.card(b,label,scrollCards)
     callbacks[i]=fn
     b.Active=fn~=nil; b.AutoButtonColor=fn~=nil
 end
@@ -617,13 +629,14 @@ local function setPrimary(label,fn)
     primary.Text=label or ""
     local introSkip=label=="Skip intro"
     primary.TextWrapped=not introSkip
-    Typography.set(primary,introSkip and 16 or 17)
+    Typography.set(primary,introSkip and 16 or 18,14)
     primary.TextColor3=introSkip and C.muted or C.cyan
     primary.Active=fn~=nil; primary.AutoButtonColor=fn~=nil
     callbacks[5]=fn
 end
 local function setTool(i,label,fn)
     local b=tools[i]; b.Visible=label~=nil; b.Text=label or ""; callbacks[5+i]=fn; b.Active=fn~=nil; b.AutoButtonColor=fn~=nil; b.TextColor3=fn and C.cyan or C.muted
+    Typography.set(b,17,14)
 end
 draw=function(s)
     latest=s
@@ -637,9 +650,10 @@ draw=function(s)
     local convoyActive=r and r.coop and r.phase=="combat"
     warning.Position=UDim2.fromScale(.12,convoyActive and .31 or .215)
     bossTrack.Position=UDim2.fromScale(.18,convoyActive and .374 or .276)
-    cue.Position=UDim2.fromScale(.10,convoyHUD.controls.Visible and .653 or .716)
+    local foot=FlightLayout.footer(root.AbsoluteSize.Y)
+    cue.Position=UDim2.new(.10,0,0,convoyHUD.controls.Visible and foot.wingCueY or foot.cueY)
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
-    ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or r and ("BUILD / "..tostring(r.speed or 1).."x") or "BUILD / PAUSE"
+    ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "LEAVE? TAP AGAIN" or "LEAVE CONVOY") or "Pause"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
     if r and oldRun and (r.world~=oldRun.world or r.mode~=oldRun.mode or r.endlessDepth~=oldRun.endlessDepth) then UX.beginWarp(ux,Run.Expeditions.Specs[r.destination] and Run.Expeditions.Specs[r.destination].name or stage.name) end
     local preview=Campaign.ShipOrder[fleetIndex]
@@ -670,6 +684,8 @@ draw=function(s)
         end
     end
     for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
+    scrollCards=not s.blocked and not s.unsavedStart and ((r and r.phase=="draft" and not (r.coop and not r.coopCaptain)) or (not r and not s.suspended and hangarTab=="upgrades"))==true
+    choiceScroll.Visible=scrollCards
     local previewing=not r and not s.suspended and not s.blocked and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
     if math.abs(own:GetScale()-desiredScale)>.01 then own:ScaleTo(desiredScale) end
@@ -685,6 +701,8 @@ draw=function(s)
     overlay.Size=previewing and UDim2.fromScale(.88,.47) or UDim2.fromScale(.88,.69)
     descBox.Size=previewing and UDim2.fromScale(.9,.30) or UDim2.fromScale(.9,.15)
     descBox.Position=UDim2.fromScale(.05,.155)
+    title.Position=UDim2.fromScale(.05,.035);title.Size=UDim2.fromScale(.90,.12)
+    resultScroll.Position=UDim2.fromScale(.05,.29);resultScroll.Size=UDim2.fromScale(.90,.43)
     primary.Position=UDim2.fromScale(.05,.815); primary.Size=UDim2.fromScale(.90,.14)
     for _,b in ipairs(groupButtons) do b.Visible=false end
     pilotTrait.Visible=false
@@ -694,7 +712,12 @@ draw=function(s)
     setChoice(4,nil,nil)
     if not r or r.phase~="draft" or not oldRun or oldRun.phase~="draft" or oldRun.level~=r.level or oldRun.banishes~=r.banishes then removeMode=false end
     for i,b in ipairs(choices) do
-        b.Position=UDim2.fromScale(.05,.33+(i-1)*.155); b.Size=UDim2.fromScale(.90,.13)
+        if scrollCards then
+            if b.Parent~=choiceScroll then b.Parent=choiceScroll;b.Size=UDim2.new(1,-10,0,68) end
+        else
+            if b.Parent~=overlay then b.Parent=overlay end
+            b.Position=UDim2.fromScale(.05,.33+(i-1)*.155);b.Size=UDim2.fromScale(.90,.13)
+        end
     end
     core.Text=string.format("CORES %d",s.profile.cores)
     UX.tabs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab},hangarTab,C)
@@ -980,21 +1003,26 @@ draw=function(s)
             for i=1,4 do setChoice(i,nil,nil) end
             setPrimary("ENTER THE ARCHIVE",function() action("continueCampaign","enter") end)
         elseif r.phase=="paused" then
-            title.Text="FLIGHT PAUSED / BUILD";title.TextColor3=C.cyan
+            title.Text="Flight paused";title.TextColor3=C.cyan
             desc.Text=string.format("%s / Level %d  •  %s\n%s",stage.name,r.level,Campaign.Ships[r.shipId].name,s.busy and "Saving flight..." or (s.message and s.message:find("failed",1,true) and s.message or "Combat stopped. Inspect, change speed or suspend."))
+            overlay.Position=UDim2.fromScale(.06,.08);overlay.Size=UDim2.fromScale(.88,.88)
+            title.Position=UDim2.new(.05,0,0,6);title.Size=UDim2.new(.90,0,0,34)
+            descBox.Position=UDim2.new(.05,0,0,42);descBox.Size=UDim2.new(.90,0,0,42)
+            resultScroll.Position=UDim2.new(.05,0,0,90);resultScroll.Size=UDim2.new(.90,0,1,-180)
             resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false)
             for i=1,4 do setChoice(i,nil,nil) end
-            for i,v in ipairs({{"build","BUILD"},{"dealt","DEALT"},{"taken","TAKEN"}}) do
-                local key,label=v[1],v[2];choices[i].Position=UDim2.fromScale(.05+(i-1)*.305,.735);choices[i].Size=UDim2.fromScale(.29,.065)
-                setChoice(i,label,function() resultPage=key;draw(latest) end)
+            for i,v in ipairs({{"build","Build"},{"dealt","Dealt"},{"taken","Taken"}}) do
+                local key,label=v[1],v[2];choices[i].Position=UDim2.new(.05+(i-1)*.305,0,1,-82);choices[i].Size=UDim2.new(.29,0,0,34)
+                setChoice(i,label,function() resultPage=key;draw(latest) end);Typography.fixed(choices[i],18)
                 choices[i].TextColor3=(resultPage==key or (resultPage=="overview" and key=="build")) and C.cyan or C.muted
             end
-            primary.Position=UDim2.fromScale(.66,.835);primary.Size=UDim2.fromScale(.29,.12)
-            tools[1].Position=UDim2.fromScale(.05,.835);tools[1].Size=UDim2.fromScale(.28,.12)
-            tools[2].Position=UDim2.fromScale(.35,.835);tools[2].Size=UDim2.fromScale(.29,.12)
-            setTool(1,"SPEED "..tostring(r.speed or 1).."x",not s.busy and function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end or nil)
+            primary.Position=UDim2.new(.66,0,1,-42);primary.Size=UDim2.new(.29,0,0,36)
+            tools[1].Position=UDim2.new(.05,0,1,-42);tools[1].Size=UDim2.new(.28,0,0,36)
+            tools[2].Position=UDim2.new(.35,0,1,-42);tools[2].Size=UDim2.new(.29,0,0,36)
+            setTool(1,"Speed "..tostring(r.speed or 1).."x",not s.busy and function() local speeds={.5,1,2,3};local i=table.find(speeds,r.speed or 1) or 2;action("speed",speeds[i%#speeds+1]) end or nil)
             setTool(2,s.simulator and "EXIT SIMULATOR" or s.practice and "NO SAVES" or "SUSPEND & EXIT",s.simulator and function() action("simExit") end or not s.practice and not s.busy and function() action("suspend") end or nil)
-            setPrimary(s.busy and "SAVING..." or "RESUME",not s.busy and function() action("pause",false) end or nil)
+            setPrimary(s.busy and "Saving..." or "Resume",not s.busy and function() action("pause",false) end or nil)
+            Typography.fixed(tools[1],17);Typography.fixed(primary,18)
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "INCOMING SNIPER" or "FIRST FLIGHT"; title.TextColor3=C.cyan
             descBox.Size=UDim2.fromScale(.90,.23)
@@ -1086,7 +1114,7 @@ draw=function(s)
                 desc.Text=r.guideBeat=="weapon" and "Arc Coil is recommended: chain lightning hits multiple ships. Choose any weapon to continue." or "Upgrade your earlier weapon for a stronger attack. Or learn a different weapon to diversify."
             end
             for i=1,4 do
-                choices[i].Position=UDim2.fromScale(.05,.27+(i-1)*.125); choices[i].Size=UDim2.fromScale(.90,.113)
+                if not scrollCards then choices[i].Position=UDim2.fromScale(.05,.27+(i-1)*.125);choices[i].Size=UDim2.fromScale(.90,.113) end
                 local id=r.offers[i]
                 local found=nil
                 for _,u in ipairs(Run.Upgrades) do if u.id==id then found=u; break end end
@@ -1330,7 +1358,7 @@ draw=function(s)
             desc.Text=s.loading and "Loading profile..." or string.format("%d upgrades  /  Page %d of %d",#entries,upgradePage,pages)
             for i=1,3 do
                 local u=entries[(upgradePage-1)*3+i]
-                choices[i].Position=UDim2.fromScale(.05,.36+(i-1)*.125); choices[i].Size=UDim2.fromScale(.90,.115)
+                if not scrollCards then choices[i].Position=UDim2.fromScale(.05,.36+(i-1)*.125);choices[i].Size=UDim2.fromScale(.90,.115) end
                 if u then
                     local rank=s.profile.hangar[u.id] or 0
                     local price=Meta.price(u.id,rank)
@@ -1371,6 +1399,25 @@ draw=function(s)
         for i=1,3 do setTool(i,nil,nil) end
         setPrimary("LEAVE CONVOY",function() action("coopExit") end)
     end
+    if scrollCards then
+        overlay.Position=UDim2.fromScale(.06,.07);overlay.Size=UDim2.fromScale(.88,.89)
+        title.Position=UDim2.new(.05,0,0,6);title.Size=UDim2.new(.90,0,0,34)
+        local key
+        if r then
+            descBox.Position=UDim2.new(.05,0,0,42);descBox.Size=UDim2.new(.90,0,0,44)
+            choiceScroll.Position=UDim2.new(.05,0,0,92);choiceScroll.Size=UDim2.new(.90,0,1,-142)
+            for i,b in ipairs(tools) do b.Position=UDim2.new(.05+(i-1)*.305,0,1,-43);b.Size=UDim2.new(.29,0,0,36) end
+            key="draft:"..r.level..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
+        else
+            for i,b in ipairs(groupButtons) do b.Position=UDim2.new(.035+(i-1)*.187,0,0,44);b.Size=UDim2.new(.18,0,0,34) end
+            descBox.Position=UDim2.new(.05,0,0,82);descBox.Size=UDim2.new(.90,0,0,22)
+            choiceScroll.Position=UDim2.new(.05,0,0,110);choiceScroll.Size=UDim2.new(.90,0,1,-202)
+            for i,b in ipairs(tools) do b.Position=UDim2.new(.05+(i-1)*.305,0,1,-84);b.Size=UDim2.new(.29,0,0,34) end
+            primary.Position=UDim2.new(.05,0,1,-42);primary.Size=UDim2.new(.90,0,0,36)
+            key="hangar:"..groupIndex..":"..upgradePage
+        end
+        if key~=cardKey then choiceScroll.CanvasPosition=Vector2.new(0,0);cardKey=key end
+    else cardKey=nil end
     warning.BackgroundTransparency=warning.Text=="" and 1 or .08
     cue.BackgroundTransparency=cue.Text=="" and 1 or .08
     presentation:focus(r,choices,primary,activeButtons)
