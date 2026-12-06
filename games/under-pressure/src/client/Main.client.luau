@@ -91,10 +91,13 @@ local function update(new)
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
  if guide then guide.root.Visible=false end;if s.phase=="dive" or training then Passage.hide(passage)end;cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
- if not s.tutorial and (s.phase=="break" or s.phase=="finished") then social.panel.Visible=false end
+ -- SocialUI closes the drawer on phase transitions, not repeated snapshots.
  if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
- if k~=key then key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil end
+ if k~=key then
+  if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false end
+  key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil
+ end
  local p=me()
  zone.Text=s.phase=="lobby" and "READY ROOM" or Destinations.at(s.round).name
  local resolved=p and (p.status=="escaped" or p.status=="lost") and (s.phase=="break" or s.phase=="dive")
@@ -346,9 +349,9 @@ RunService.RenderStepped:Connect(function(dt)
  zone.Visible=not layout.compact;social.info.Visible=not layout.compact
  if layout.compact then social.liveFeed.Visible=false end
  Outcome.resize(outcome,layout,s.phase=="finished")
- panel.Visible=not (layout.compact and s.phase=="break" and outcome.frame.Visible)
- if layout.compact and social.panel.Visible and not active() and not outcome.frame.Visible then panel.Visible=false end
- if layout.compact and outcome.frame.Visible then outside.frame.Visible=false elseif layout.compact then outside.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true) end
+ local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome))
+ outcome.frame.Visible=showOutcome;panel.Visible=showConsole
+ if layout.compact then outside.frame.Visible=not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)) end
  cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
