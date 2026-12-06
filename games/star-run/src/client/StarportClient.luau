@@ -443,18 +443,18 @@ function Client:arrive(previous,s)
     local identity=previous.personalIdentity or s.profile.identity or {}
     local ship=previous.shipId
     if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
-    local bay=Layout.RecoveryBay
-    local t={kind="arrive",dead=dead,start=self.clock,duration=dead and 6.4 or 4.2,base=CFrame.new(bay.x,dead and bay.y or 4,bay.z)}
+    local bay=dead and Layout.RecoveryBay or Layout.Bay
+    local t={kind="arrive",dead=dead,start=self.clock,duration=dead and 6.4 or 4.2,base=CFrame.new(bay.x,bay.y,bay.z)}
     self.transition=t;self.cinema.BackgroundTransparency=1
     self.cinemaTitle.Text=dead and "RECOVERY IN PROGRESS" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
     self.cinemaCaption.Text=dead and "Escape capsule approaching Starport One." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
     if workspace.CurrentCamera then
         t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
         if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
-        t.model.Name="Local arrival";t.model:ScaleTo(dead and 2.3 or 2.1);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
+        t.model.Name="Local arrival";t.model:ScaleTo(dead and 2.3 or Layout.Bay.scale);workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
         local port=workspace:FindFirstChild("StarportOne")
-        local docked=port and port:FindFirstChild("Recovery capsule")
-        if dead and docked then
+        local docked=dead and port and port:FindFirstChild("Recovery capsule") or (not dead and self.showcase)
+        if docked then
             t.source=docked
             for _,p in ipairs(docked:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
         end
@@ -554,14 +554,23 @@ function Client:tick(dt)
                 local pos=base+Vector3.new(-9*(1-approach),9*(1-landing)^2,-24*(1-approach))
                 local direction=Vector3.new(9,0,24).Unit
                 local pose=CFrame.lookAt(pos,pos+direction)
-                if landing>=.8 then pose=pose:Lerp(CFrame.new(pos)*CFrame.Angles(0,math.pi,0),math.clamp((landing-.8)/.2,0,1)) end
+                if landing>=.8 then pose=pose:Lerp(CFrame.new(pos)*CFrame.Angles(0,t.dead and math.pi or 0,0),math.clamp((landing-.8)/.2,0,1)) end
                 t.model:PivotTo(pose)
                 for i,m in ipairs(t.followers or {}) do
                     local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-landing),i*3)
                     m:PivotTo(CFrame.lookAt(pos+offset,pos+offset+direction))
                 end
                 camera.CameraType=Enum.CameraType.Scriptable
-                camera.CFrame=CFrame.lookAt(pos+Vector3.new(10-2*landing,5+1.5*landing,9),pos+Vector3.new(0,.4,0))
+                local cameraPos=pos+Vector3.new(10-2*landing,5+1.5*landing,9)
+                local target=pos+Vector3.new(0,.4,0)
+                if t.dead and landing>=1 then
+                    local hold=math.clamp((a-.72)/.28,0,1)
+                    local char=Players.LocalPlayer.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart")
+                    if hrp and (hrp.Position-base).Magnitude<24 then
+                        target=target:Lerp(hrp.Position,.38*hold);cameraPos=cameraPos+Vector3.new(3,1,2)*hold
+                    end
+                end
+                camera.CFrame=CFrame.lookAt(cameraPos,target)
             end
             self.cinema.BackgroundTransparency=t.model and 1 or .18
             if a>=1 then self:cleanup();self:visibility() end
