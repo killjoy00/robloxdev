@@ -41,6 +41,88 @@ if [[ "$(jq -er .mode "$m")" == launch || "$(jq -er .mode "$m")" == audit ]]; th
   exit 0
 fi
 # Bounded read-only leaderboard audit. Do not retain or print player IDs.
+# Headless Roblox engine validation of the immutable published revision 38.
+# No SavePlaceAsync, data-store operations, purchases, network or player mutation.
+if [[ "$(jq -er .mode "$m")" == engine-audit ]]; then
+  mkdir -p "$o"
+  script=$(mktemp);body=$(mktemp)
+  cat > "$script" <<'LUA'
+local RS=game:GetService("ReplicatedStorage")
+local SSS=game:GetService("ServerScriptService")
+local Shared=assert(RS:FindFirstChild("Shared"))
+local Server=assert(SSS:FindFirstChild("GameServer"))
+local L=require(Shared.StarportLayout)
+local Cinematics=require(Shared.StationCinematics)
+local Port=require(Server.Starport)
+local station=workspace:FindFirstChild("StarportOne")
+if not station then Port.build();station=assert(workspace:FindFirstChild("StarportOne")) end
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={station};params.RespectCanCollide=true
+local blocked,missing,gaps={},{},{}
+for i,pad in ipairs(L.Course) do
+    local part=station:FindFirstChild("Gravity pad "..i)
+    if not part or not part.CanCollide then table.insert(missing,i) end
+    for _,x in ipairs({-1.6,0,1.6}) do
+        for _,z in ipairs({-1.4,0,1.4}) do
+            local point=Vector3.new(pad.x+x,pad.top+.12,pad.z+z)
+            local hit=workspace:Raycast(point,Vector3.new(0,8,0),params)
+            if hit then table.insert(blocked,{pad=i,part=hit.Instance.Name}) end
+            local down=workspace:Raycast(point,Vector3.new(0,-1,0),params)
+            if not down or down.Instance~=part then table.insert(missing,{pad=i,contact=down and down.Instance.Name or "none"}) end
+        end
+    end
+    if i>1 then
+        local gap,reach,ok=L.courseJump(L.Course[i-1],pad)
+        table.insert(gaps,{pad=i,gap=gap,reach=reach,ok=ok})
+    end
+end
+local gate=assert(station:FindFirstChild("LaunchGate"))
+local base=gate:GetPivot()
+local opaque={}
+for _,part in ipairs(station:GetDescendants()) do
+    if part:IsA("BasePart") and part.Transparency<.5 and part.CanQuery then table.insert(opaque,part) end
+end
+local visible=RaycastParams.new()
+visible.FilterType=Enum.RaycastFilterType.Include;visible.FilterDescendantsInstances=opaque
+local shots={}
+for _,kind in ipairs({"depart","recovery","returnShip"}) do
+    local hits={}
+    for i=0,math.floor(Cinematics.Durations[kind]*10) do
+        local shot=Cinematics.sample(kind,i/10)
+        gate:PivotTo(base*CFrame.new(0,16*shot.gate,0))
+        local cam=Vector3.new(table.unpack(shot.camera));local pos=Vector3.new(table.unpack(shot.p))+Vector3.new(0,.3,0)
+        local hit=workspace:Raycast(cam,pos-cam,visible)
+        if hit then table.insert(hits,{time=i/10,part=hit.Instance.Name}) end
+    end
+    shots[kind]={sampleCount=math.floor(Cinematics.Durations[kind]*10)+1,opaqueCenterRayHits=hits}
+end
+gate:PivotTo(base)
+local t=game:GetService("TextService")
+local font=Enum.Font.SourceSansBold
+local widths={}
+for _,label in ipairs({"Pause","Resume","Repair drones","Prism reversal","Reactor reboot","World 1/4"}) do
+    local bounds=t:GetTextSize(label,16,font,Vector2.new(80,1000))
+    table.insert(widths,{label=label,width=bounds.X,height=bounds.Y})
+end
+return {course={count=#L.Course,missing=missing,overhead=blocked,jumps=gaps},shots=shots,textMeasurement=widths,enginePlaceId=game.PlaceId,engineVersion=game.PlaceVersion}
+LUA
+  payload=$(jq -cn --rawfile script "$script" '{script:$script}')
+  code=$(curl -sS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" -H 'Content-Type: application/json' --data "$payload" "$base/cloud/v2/universes/$u/places/$p/versions/38/luau-execution-session-tasks" -o "$body" -w '%{http_code}')
+  echo "STAR_RUN_ENGINE_CREATE HTTP=$code"
+  if [[ "$code" != 2* ]]; then jq -c '{code,message,error}' "$body";rm -f "$script" "$body";exit 0;fi
+  taskpath=$(jq -er --arg u "$u" --arg p "$p" '.path|select(startswith("universes/"+$u+"/places/"+$p+"/versions/38/luau-execution-sessions/") and test("^[A-Za-z0-9/_-]+$"))' "$body")
+  echo "STAR_RUN_ENGINE_TASK $taskpath"
+  for i in $(seq 1 24); do
+    code=$(curl -sS --max-time 20 -H "x-api-key: $ROBLOX_API_KEY" "$base/cloud/v2/$taskpath" -o "$body" -w '%{http_code}')
+    if [[ "$code" != 200 ]];then echo "STAR_RUN_ENGINE_POLL HTTP=$code";jq -c '{code,message,error}' "$body";break;fi
+    state=$(jq -r '.state' "$body")
+    case "$state" in COMPLETE|FAILED|CANCELLED|CANCELED) break;;esac
+    sleep 3
+  done
+  echo "STAR_RUN_ENGINE_RESULT $(jq -c '{state,error,output}' "$body")"
+  rm -f "$script" "$body"
+  exit 0
+fi
 if [[ "$(jq -er .mode "$m")" == journey-audit ]]; then
   mkdir -p "$o"
   for store in StarRun_Hop_v1 StarRun_Campaign_v1 StarRun_Convoy_v1; do
