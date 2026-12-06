@@ -1,32 +1,364 @@
+-- Mobile-first presentation. All points, ability cooldowns and votes are server-owned.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local RunService=game:GetService("RunService")
+local CAS=game:GetService("ContextActionService")
+local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
+local SoundService=game:GetService("SoundService")
 local player=Players.LocalPlayer
-local event=RS:WaitForChild("OrbRushState")
-local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.Parent=player:WaitForChild("PlayerGui")
-local function card(name,pos,size)
-    local f=Instance.new("Frame"); f.Name=name; f.Position=pos; f.Size=size; f.BackgroundColor3=Color3.fromRGB(15,22,42); f.BackgroundTransparency=.15; f.BorderSizePixel=0; f.Parent=gui
-    local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,12); corner.Parent=f
-    local border=Instance.new("UIStroke"); border.Color=Color3.fromRGB(84,192,224); border.Transparency=.45; border.Parent=f
+local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
+local stateEvent=RS:WaitForChild("OrbRushState")
+local actionEvent=RS:WaitForChild("OrbRushAction")
+local fxEvent=RS:WaitForChild("OrbRushFX")
+local world=workspace:WaitForChild("Orb Rush World")
+local orbs=world:WaitForChild("Orbs")
+local bots=world:WaitForChild("Bots")
+player.CameraMinZoomDistance=7
+player.CameraMaxZoomDistance=30
+local white=Color3.fromRGB(241,249,255)
+local muted=Color3.fromRGB(173,194,219)
+local cyan=Color3.fromRGB(53,232,255)
+local gold=Color3.fromRGB(255,205,70)
+local purple=Color3.fromRGB(192,106,255)
+local dark=Color3.fromRGB(13,25,45)
+local colors={cyan=cyan,gold=gold,purple=purple}
+local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.Parent=player:WaitForChild("PlayerGui")
+local function rounded(p,r)
+    local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r or 10); c.Parent=p
+end
+local function card(name,pos,size,anchor,parent)
+    local f=Instance.new("Frame"); f.Name=name; f.Position=pos; f.Size=size; f.AnchorPoint=anchor or Vector2.zero
+    f.BackgroundColor3=dark; f.BackgroundTransparency=.10; f.BorderSizePixel=0; f.Parent=parent or gui
+    rounded(f,12)
+    local b=Instance.new("UIStroke"); b.Color=cyan; b.Transparency=.65; b.Thickness=1; b.Parent=f
     return f
 end
-local function label(parent,pos,size,content,color,max)
-    local l=Instance.new("TextLabel"); l.Position=pos; l.Size=size; l.Text=content; l.BackgroundTransparency=1; l.Font=Enum.Font.GothamBold; l.TextColor3=color; l.TextScaled=true; l.TextWrapped=true; l.Parent=parent
-    local limit=Instance.new("UITextSizeConstraint"); limit.MinTextSize=9; limit.MaxTextSize=max; limit.Parent=l
+local function label(p,name,text,pos,size,fontSize,color,bold,align)
+    local l=Instance.new("TextLabel"); l.Name=name; l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1
+    l.Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium; l.TextColor3=color or white; l.TextSize=fontSize
+    l.TextXAlignment=align or Enum.TextXAlignment.Center; l.TextTruncate=Enum.TextTruncate.AtEnd; l.Parent=p
     return l
 end
-local white=Color3.fromRGB(235,248,255); local cyan=Color3.fromRGB(67,229,255); local gold=Color3.fromRGB(255,207,79)
-local top=card("Round",UDim2.fromScale(.20,.018),UDim2.fromScale(.60,.15))
-local title=label(top,UDim2.fromScale(.03,.04),UDim2.fromScale(.94,.29),"ORB RUSH",cyan,24)
-local score=label(top,UDim2.fromScale(.03,.36),UDim2.fromScale(.94,.29),"BANK 0  •  CARRY 0/12",gold,21)
-local tip=label(top,UDim2.fromScale(.03,.69),UDim2.fromScale(.94,.27),"Collect glowing orbs. Bank at the gold center.",white,13)
-local rank=card("Ranking",UDim2.fromScale(.70,.185),UDim2.fromScale(.28,.18))
-local standings=label(rank,UDim2.fromScale(.04,.05),UDim2.fromScale(.92,.90),"LEADERS",white,14)
-standings.TextXAlignment=Enum.TextXAlignment.Left; standings.TextYAlignment=Enum.TextYAlignment.Top
-event.OnClientEvent:Connect(function(s)
-    title.Text=s.phase.."  /  "..s.seconds.."s"
-    score.Text="BANK "..s.bank.."   •   CARRY "..s.carry.."/12"
-    tip.Text=s.carry==12 and "CARRY FULL! Return to the gold bank." or s.result
-    local rows={"TOP SCORES  •  BEST "..s.best}
-    for i,v in ipairs(s.leaders) do table.insert(rows,i..". "..v.name.."  "..v.points) end
-    standings.Text=table.concat(rows,"\n")
+local function button(p,name,text,pos,size,color)
+    local b=Instance.new("TextButton"); b.Name=name; b.Text=text; b.Position=pos; b.Size=size; b.BackgroundColor3=color or Color3.fromRGB(37,58,87)
+    b.TextColor3=white; b.TextSize=14; b.Font=Enum.Font.GothamBold; b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=p
+    rounded(b,9); return b
+end
+local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.new(.5,0))
+local topMax=Instance.new("UISizeConstraint"); topMax.MaxSize=Vector2.new(560,104); topMax.Parent=top
+local stage=label(top,"Stage","ORB RUSH",UDim2.new(0,12,0,6),UDim2.new(.50,-12,0,24),15,cyan,true,Enum.TextXAlignment.Left)
+local timer=label(top,"Timer","--",UDim2.new(.50,-36,0,4),UDim2.new(0,72,0,30),24,white,true)
+local rank=label(top,"Rank","",UDim2.new(.63,0,0,6),UDim2.new(.37,-12,0,24),15,gold,true,Enum.TextXAlignment.Right)
+local bank=label(top,"Bank","BANK 0",UDim2.new(0,12,0,34),UDim2.new(.48,-12,0,24),20,gold,true,Enum.TextXAlignment.Left)
+local carry=label(top,"Carry","CARRY 0/12",UDim2.new(.5,0,0,34),UDim2.new(.50,-12,0,24),18,white,true,Enum.TextXAlignment.Right)
+local meter=Instance.new("Frame"); meter.Name="Carry meter"; meter.Position=UDim2.new(0,12,0,62); meter.Size=UDim2.new(1,-24,0,12); meter.BackgroundColor3=Color3.fromRGB(40,58,84); meter.BorderSizePixel=0; meter.ClipsDescendants=true; meter.Parent=top; rounded(meter,6)
+local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=cyan; fill.BorderSizePixel=0; fill.Parent=meter; rounded(fill,6)
+local hint=label(top,"Hint","Collect glowing orbs • bank at the gold circle",UDim2.new(0,12,0,78),UDim2.new(1,-24,0,20),13,muted,false)
+local toast=label(gui,"Feedback","",UDim2.new(.5,0,0,119),UDim2.new(.94,0,0,34),19,gold,true)
+toast.AnchorPoint=Vector2.new(.5,0); toast.TextStrokeTransparency=.3; toast.Visible=false
+local lead=card("Standings",UDim2.new(1,-10,0,120),UDim2.fromOffset(198,157),Vector2.new(1,0))
+label(lead,"Heading","LEADERS",UDim2.fromOffset(12,8),UDim2.new(1,-24,0,20),14,cyan,true,Enum.TextXAlignment.Left)
+local leaderRows={}
+for i=1,5 do
+    leaderRows[i]=label(lead,"Leader "..i,"",UDim2.fromOffset(12,29+(i-1)*23),UDim2.new(1,-24,0,22),14,white,false,Enum.TextXAlignment.Left)
+end
+local toggle=button(gui,"Standings toggle","Scores",UDim2.new(1,-10,0,118),UDim2.fromOffset(76,34))
+toggle.AnchorPoint=Vector2.new(1,0)
+local dash=button(gui,"Dash","DASH",UDim2.new(1,-18,1,-185),UDim2.fromOffset(88,60),Color3.fromRGB(22,114,151))
+dash.AnchorPoint=Vector2.new(1,1); dash.TextSize=17
+local dashSub=label(dash,"Cooldown","Q / X",UDim2.new(0,0,1,-18),UDim2.new(1,0,0,15),11,muted,false)
+local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.fromOffset(82,32))
+mute.TextSize=12
+local vote=card("Lobby vote",UDim2.new(.5,0,0,166),UDim2.new(.94,0,0,116),Vector2.new(.5,0))
+local voteMax=Instance.new("UISizeConstraint"); voteMax.MaxSize=Vector2.new(500,116); voteMax.Parent=vote
+label(vote,"Vote title","CHOOSE THE NEXT ARENA",UDim2.new(0,10,0,6),UDim2.new(1,-20,0,22),14,cyan,true)
+local voteButtons={}
+local mapNames={stadium="Stadium",sky="Sky Circuit",temple="Lost Temple"}
+local mapInfo={stadium="Speed lanes",sky="Raised decks",temple="Ruins & ramps"}
+for i,id in ipairs(Rules.Maps) do
+    local b=button(vote,id,mapNames[id],UDim2.new((i-1)/3,5,0,36),UDim2.new(1/3,-10,0,46))
+    b.TextSize=13
+    b.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
+    voteButtons[id]=b
+end
+local voteSub=label(vote,"Map info","Tap to vote • tied maps rotate",UDim2.new(0,8,0,86),UDim2.new(1,-16,0,22),12,muted,false)
+local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDim2.fromOffset(82,32))
+local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(236,192))
+label(career,"Title","YOUR CAREER",UDim2.fromOffset(12,8),UDim2.new(1,-24,0,22),14,cyan,true,Enum.TextXAlignment.Left)
+local careerRows={}
+for i=1,5 do
+    careerRows[i]=label(career,"Stat "..i,"",UDim2.fromOffset(12,35+(i-1)*25),UDim2.new(1,-24,0,24),14,white,false,Enum.TextXAlignment.Left)
+end
+local saveLabel=label(career,"Save status","",UDim2.fromOffset(12,164),UDim2.new(1,-24,0,18),12,muted,false,Enum.TextXAlignment.Left)
+local result=card("Round results",UDim2.new(.5,0,0,162),UDim2.new(.94,0,0,194),Vector2.new(.5,0))
+local resultMax=Instance.new("UISizeConstraint"); resultMax.MaxSize=Vector2.new(460,194); resultMax.Parent=result
+local winner=label(result,"Winner","ROUND COMPLETE",UDim2.new(0,12,0,10),UDim2.new(1,-24,0,29),18,gold,true)
+local podiumRows={}
+for i=1,3 do
+    podiumRows[i]=label(result,"Place "..i,"",UDim2.fromOffset(15,45+(i-1)*27),UDim2.new(1,-30,0,25),16,white,true)
+end
+local awards=label(result,"Awards","",UDim2.new(0,10,0,129),UDim2.new(1,-20,0,24),13,cyan,true)
+local haulAward=label(result,"Haul award","",UDim2.new(0,10,0,154),UDim2.new(1,-20,0,23),13,muted,false)
+local guide=card("Direction",UDim2.new(.5,0,1,-22),UDim2.fromOffset(236,48),Vector2.new(.5,1))
+local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,44),28,gold,true)
+local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
+local state=nil
+local showScores=false
+local showCareer=false
+local soundOn=true
+local compact=false
+local toastUntil=0
+local function flash(text,color)
+    toast.Text=text; toast.TextColor3=color or gold; toast.Visible=true; toastUntil=workspace:GetServerTimeNow()+1.7
+end
+local function layout()
+    local cam=workspace.CurrentCamera
+    if not cam then return end
+    local size=cam.ViewportSize
+    compact=size.X<760 or size.Y<570
+    local short=size.Y<450
+    top.Size=UDim2.new(compact and .96 or .80,0,0,104)
+    lead.Position=UDim2.new(1,-10,0,compact and 158 or 120)
+    dash.Position=UDim2.new(1,-16,1,UIS.TouchEnabled and (short and -116 or -153) or -25)
+    dash.Size=UDim2.fromOffset(compact and 76 or 88,compact and 54 or 60)
+    guide.Position=UDim2.new(.5,0,1,short and -10 or -22)
+    guide.Size=UDim2.fromOffset(compact and 180 or 236,42)
+    guideText.TextSize=compact and 12 or 14
+    vote.Position=UDim2.new(.5,0,0,short and 150 or 166)
+    result.Position=UDim2.new(.5,0,0,short and 150 or 166)
+    career.Position=UDim2.new(0,10,0,short and 191 or 191)
+    topMax.MaxSize=Vector2.new(560,104)
+end
+local function visibility()
+    if not state then return end
+    dash.Visible=state.playing
+    vote.Visible=state.phase=="INTERMISSION" and not showCareer
+    result.Visible=state.phase=="RESULTS"
+    careerToggle.Visible=not state.playing and state.phase~="RESULTS"
+    career.Visible=careerToggle.Visible and showCareer
+    toggle.Visible=state.playing and compact
+    lead.Visible=state.playing and (not compact or showScores)
+    guide.Visible=state.playing or (state.phase~="RESULTS" and state.tutorial<2)
+end
+local function hookCamera()
+    local cam=workspace.CurrentCamera
+    if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() layout(); visibility() end) end
+    layout(); visibility()
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera); hookCamera()
+toggle.Activated:Connect(function() showScores=not showScores; visibility() end)
+careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility() end)
+local function requestDash()
+    if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then actionEvent:FireServer("dash") end
+end
+dash.Activated:Connect(requestDash)
+CAS:BindAction("OrbRushDash",function(_,inputState)
+    if inputState==Enum.UserInputState.Begin and state and state.playing then requestDash(); return Enum.ContextActionResult.Sink end
+    return Enum.ContextActionResult.Pass
+end,false,Enum.KeyCode.Q,Enum.KeyCode.ButtonX)
+-- Self-contained audio: built-in Roblox sounds only, no unverified marketplace IDs.
+local function makeSound(name,path,volume)
+    local s=Instance.new("Sound"); s.Name=name; s.SoundId=path; s.Volume=volume; s.Parent=SoundService; return s
+end
+local ping="rbxasset://sounds/electronicpingshort.wav"
+local audio={
+    pickup=makeSound("Orb pickup",ping,.33),
+    bank=makeSound("Bank chime",ping,.6),
+    dash=makeSound("Dash","rbxasset://sounds/action_jump.mp3",.25),
+    countdown=makeSound("Countdown",ping,.32),
+    event=makeSound("Event chime",ping,.45),
+    finish=makeSound("Victory chime",ping,.6),
+    beat=makeSound("Rush pulse",ping,.075),
+}
+local function play(id,pitch)
+    local s=audio[id]; if soundOn and s then s.PlaybackSpeed=pitch or 1; s:Stop(); s:Play() end
+end
+mute.Activated:Connect(function()
+    soundOn=not soundOn; mute.Text=soundOn and "Sound on" or "Sound off"
+    if not soundOn then for _,s in pairs(audio) do s:Stop() end end
 end)
+local beatIndex=0
+task.spawn(function()
+    while gui.Parent do
+        if state and state.playing then
+            beatIndex+=1
+            local phrase={.70,.88,1.05,.88,.70,.88,1.18,1.05}
+            play("beat",phrase[(beatIndex-1)%#phrase+1])
+            task.wait(state.seconds<=10 and .19 or (state.seconds<=30 and .30 or .48))
+        else task.wait(.5) end
+    end
+end)
+local oldSecond=nil
+local oldRound=nil
+local oldPhase=nil
+stateEvent.OnClientEvent:Connect(function(s)
+    if oldPhase~=s.phase then
+        showScores=false
+        if s.playing or s.phase=="RESULTS" then showCareer=false end
+    end
+    state=s
+    stage.Text=s.playing and s.stage or (s.phase=="INTERMISSION" and "NEXT MATCH" or (s.phase=="PLAYING" and "SPECTATING" or s.phase))
+    stage.TextColor3=s.playing and (s.seconds<=10 and gold or (s.seconds<=30 and purple or cyan)) or cyan
+    timer.Text=string.format("%02d:%02d",math.floor(s.seconds/60),s.seconds%60)
+    rank.Text=s.playing and ("#"..s.rank.." / "..s.total) or ""
+    bank.Text=s.playing and ("BANK "..s.bank) or ("BEST "..s.profile.best)
+    carry.Text=s.playing and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or "PRACTICE")
+    local progress=s.playing and s.carry/s.capacity or (s.tutorial/2)
+    fill.BackgroundColor3=s.carry>=10 and gold or cyan
+    Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
+    if s.playing then
+        if s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
+        elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
+        elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
+        else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
+    elseif s.phase=="RESULTS" then hint.Text="Next match starts soon"
+    elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
+    elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
+    else hint.Text=s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena" end
+    for i,row in ipairs(leaderRows) do
+        local r=s.leaders[i]
+        row.Text=r and (i..". "..r.name.."  "..r.points) or ""
+        row.TextColor3=r and r.id==player.UserId and gold or white
+    end
+    for id,b in pairs(voteButtons) do
+        b.Text=mapNames[id].." ("..(s.counts[id] or 0)..")"
+        b.BackgroundColor3=s.vote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
+    end
+    voteSub.Text=s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Tap to vote • ties rotate"
+    local p=s.profile
+    careerRows[1].Text="Best: "..p.best.."   Wins: "..p.wins
+    careerRows[2].Text="Rounds: "..p.rounds
+    careerRows[3].Text="Orbs collected: "..p.orbs
+    careerRows[4].Text="Deposits: "..p.deposits
+    careerRows[5].Text="Points banked: "..p.points
+    saveLabel.Text=s.saveStatus
+    saveLabel.TextColor3=(s.saveStatus=="SAVE RETRY" or s.saveStatus=="UNSAVED" or s.saveStatus=="LOAD UNAVAILABLE") and gold or muted
+    winner.Text=s.winnerText
+    for i,row in ipairs(podiumRows) do
+        local r=s.results[i]
+        row.Text=r and ("#"..i.."  "..r.name.."  •  "..r.points) or ""
+        row.TextColor3=i==1 and gold or white
+    end
+    local most,largest=nil,nil
+    for _,r in ipairs(s.results) do
+        if not most or r.collected>most.collected then most=r end
+        if not largest or r.largest>largest.largest then largest=r end
+    end
+    awards.Text=most and most.collected>0 and ("Most orbs: "..most.name.." ("..most.collected..")") or ""
+    haulAward.Text=largest and largest.largest>0 and ("Largest deposit: "..largest.name.." ("..largest.largest..")") or ""
+    if s.playing and oldSecond~=s.seconds and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
+    if oldRound~=s.round and s.playing then flash("GO!",cyan); play("event",1.5) end
+    oldRound=s.round; oldSecond=s.seconds; oldPhase=s.phase
+    visibility()
+end)
+local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
+local flying={}
+local visuals={}
+local eventMarker=nil
+local function effectPart(name,kind,size,pos)
+    local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
+    p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
+    return p
+end
+local function ring(pos,color,size)
+    local p=effectPart("Pulse","gold",1,pos); p.Shape=Enum.PartType.Cylinder
+    p.CFrame=CFrame.new(pos.X,.55,pos.Z)*CFrame.Angles(0,0,math.pi/2)
+    p.Color=color; p.Size=Vector3.new(.15,2,2); p.Transparency=.42
+    local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
+    tween.Completed:Once(function() p:Destroy() end); tween:Play()
+end
+fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
+    if kind=="pickup" then
+        local part=effectPart("Magnetic pickup",a,1.25,b)
+        table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()})
+        flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
+    elseif kind=="bank" then
+        flash("+"..a.."  BANKED!",gold); ring(b,gold,22); play("bank",.85)
+        task.delay(.12,function() play("bank",1.3) end)
+    elseif kind=="dash" or kind=="speed" or kind=="jump" then
+        play("dash",kind=="jump" and 1.3 or 1)
+        ring(a,kind=="jump" and purple or cyan,10)
+    elseif kind=="lost" then flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
+    elseif kind=="event" then
+        if state and state.playing then flash(a,purple); play("event",1.1); ring(b,purple,24) end
+    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
+    elseif kind=="finish" then flash("ROUND COMPLETE",gold); play("finish",1.1)
+    end
+end)
+local function visualFor(model)
+    local v=visuals[model]
+    if not v then v={}; visuals[model]=v end
+    local amount=model:GetAttribute("OrbRushCarry") or 0
+    local count=math.ceil(amount/3)
+    while #v>count do table.remove(v):Destroy() end
+    while #v<count do table.insert(v,effectPart("Carried orb",amount>=10 and "gold" or "cyan",.68,Vector3.zero)) end
+    return v,amount
+end
+local last=0
+RunService.RenderStepped:Connect(function()
+    local t=workspace:GetServerTimeNow()
+    if toast.Visible and t>toastUntil then toast.Visible=false end
+    if state then
+        local cd=math.max(0,state.dashReadyAt-t)
+        dash.Text=cd>0 and string.format("%.1fs",cd) or "DASH"
+        dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
+        dashSub.Text=UIS.TouchEnabled and "BOOST" or "Q / X"
+        local remain=math.max(0,math.ceil(state.endsAt-t))
+        if state.phase=="PLAYING" or state.phase=="INTERMISSION" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
+    end
+    if t-last<1/24 then return end
+    last=t
+    local char=player.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    for i=#flying,1,-1 do
+        local e=flying[i]; local a=math.clamp((t-e.t)/.22,0,1)
+        if not root or a>=1 then e.part:Destroy(); table.remove(flying,i)
+        else e.part.Position=e.start:Lerp(root.Position,a*a) end
+    end
+    for _,orb in ipairs(orbs:GetChildren()) do
+        local y=orb:GetAttribute("OriginY")
+        if y then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
+    end
+    local active={}
+    for _,p in ipairs(Players:GetPlayers()) do if p.Character then active[p.Character]=true end end
+    for _,b in ipairs(bots:GetChildren()) do active[b]=true end
+    for model in pairs(active) do
+        local r=model:FindFirstChild("HumanoidRootPart")
+        if r then
+            local v,amount=visualFor(model)
+            for i,orb in ipairs(v) do
+                local a=t*2.4+i*math.pi*2/math.max(1,#v)
+                orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+math.sin(t*3+i)*.35,math.sin(a)*2.7)
+                orb.Color=amount>=10 and gold or (amount>=6 and purple or cyan)
+            end
+        end
+    end
+    for model,v in pairs(visuals) do
+        if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil end
+    end
+    if state and root and guide.Visible then
+        local target=nil; local name="BANK"
+        if state.playing then
+            if state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT" else target=Vector3.zero end
+        elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
+        elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK" end
+        local cam=workspace.CurrentCamera
+        if target and cam then
+            local delta=target-root.Position
+            local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
+            arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
+            guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).."m"
+        end
+    end
+    local show=state and state.playing and state.eventPos and t<state.eventUntil
+    if show then
+        if not eventMarker then
+            eventMarker=effectPart("Event beacon","purple",1,state.eventPos+Vector3.new(0,7,0))
+            eventMarker.Shape=Enum.PartType.Block; eventMarker.Size=Vector3.new(.5,14,.5); eventMarker.Transparency=.4
+        end
+        eventMarker.Position=state.eventPos+Vector3.new(0,7,0)
+    elseif eventMarker then eventMarker:Destroy(); eventMarker=nil end
+end)
+career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false
+actionEvent:FireServer("ready")
