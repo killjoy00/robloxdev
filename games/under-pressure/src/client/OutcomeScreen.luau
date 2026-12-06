@@ -105,7 +105,7 @@ function O.resize(self,plan,finished)
  if plan.compact then
   local top=plan.strip+4;local h=Mobile.outcomeHeight(plan)
   self.frame.Size=UDim2.new(.94,0,0,h);self.frame.Position=UDim2.new(.5,0,0,top+h/2);self.cap.MaxSize=Vector2.new(620,h)
-  self.close.Size=UDim2.fromOffset(88,40);self.close.Position=UDim2.new(1,-92,0,3);self.close.Text=finished and "Continue" or "Close";self.close.TextSize=14
+  self.close.Size=UDim2.fromOffset(88,44);self.close.Position=UDim2.new(1,-92,0,3);self.close.Text=finished and "Continue" or "Close";self.close.TextSize=14
   self.heading.Size=UDim2.new(.94,-88,.20,0);self.content.Position=UDim2.fromScale(.05,h<220 and .31 or .20);self.content.Size=UDim2.fromScale(.90,h<220 and .44 or .55)
   self.reactions.Size=UDim2.new(.96,0,0,40);self.reactions.Position=UDim2.new(.02,0,1,4)
  else

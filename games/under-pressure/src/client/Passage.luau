@@ -1,5 +1,6 @@
 -- Non-blocking transition viewport. No change to expedition timers or decisions.
 local RS=game:GetService("ReplicatedStorage");local Ship=require(RS.Shared:WaitForChild("ShipCatalog"));local Art=require(RS.Shared:WaitForChild("ShipArt"))
+local Mobile=require(RS.Shared:WaitForChild("MobileLayout"))
 local P={};local C=Color3.fromRGB
 local function text(parent,pos,size,value,px)
  local t=Instance.new("TextLabel");t.BackgroundTransparency=1;t.Position=pos;t.Size=size;t.Text=value;t.TextColor3=C(255,242,202);t.Font=Enum.Font.GothamBlack;t.TextWrapped=true;t.TextScaled=true;t.ZIndex=31;t.Parent=parent;local c=Instance.new("UITextSizeConstraint");c.MinTextSize=10;c.MaxTextSize=px;c.Parent=t;return t
@@ -14,7 +15,23 @@ function P.new(gui)
  local world=Instance.new("WorldModel");world.Parent=v;local cam=Instance.new("Camera");cam.FieldOfView=48;cam.CFrame=CFrame.lookAt(Vector3.new(0,5,22),Vector3.new(0,1,0));cam.Parent=v;v.CurrentCamera=cam
  local detail=text(root,UDim2.fromScale(.03,.83),UDim2.fromScale(.94,.14),"",17)
  local close=Instance.new("TextButton");close.Size=UDim2.fromOffset(30,30);close.Position=UDim2.new(1,-34,0,4);close.BackgroundColor3=C(45,105,124);close.TextColor3=C(255,244,216);close.Text="×";close.TextSize=24;close.Font=Enum.Font.GothamBold;close.ZIndex=32;close.Parent=root;close.Activated:Connect(function()root.Visible=false end)
- return {root=root,title=title,detail=detail,world=world,view=v,camera=cam,mode="",start=0,seen={},last=-100}
+ return {root=root,title=title,detail=detail,world=world,view=v,camera=cam,close=close,cap=size,mode="",start=0,seen={},last=-100}
+end
+function P.resize(self,plan)
+ if plan.compact then
+  local layout=Mobile.passage(plan)
+  self.root.Position=UDim2.fromScale(.5,.5);self.root.Size=UDim2.new(.96,0,0,layout.height);self.cap.MaxSize=Vector2.new(680,layout.height)
+  self.title.Position=UDim2.fromOffset(8,4);self.title.Size=UDim2.new(1,-68,0,40)
+  self.close.Position=UDim2.new(1,-48,0,2);self.close.Size=UDim2.fromOffset(44,44)
+  self.view.Position=UDim2.new(.02,0,0,layout.header);self.view.Size=UDim2.new(.96,0,0,layout.view)
+  self.detail.Position=UDim2.new(.03,0,0,layout.height-layout.footer+2);self.detail.Size=UDim2.new(.94,0,0,layout.footer-4)
+ else
+  self.root.Position=UDim2.fromScale(.5,.44);self.root.Size=UDim2.fromScale(.92,.45);self.cap.MaxSize=Vector2.new(680,340)
+  self.title.Position=UDim2.fromScale(.04,.02);self.title.Size=UDim2.fromScale(.85,.15)
+  self.close.Position=UDim2.new(1,-34,0,4);self.close.Size=UDim2.fromOffset(30,30)
+  self.view.Position=UDim2.fromScale(.03,.18);self.view.Size=UDim2.fromScale(.94,.63)
+  self.detail.Position=UDim2.fromScale(.03,.83);self.detail.Size=UDim2.fromScale(.94,.14)
+ end
 end
 function P.hide(self)self.root.Visible=false end
 function P.play(self,mode,data)

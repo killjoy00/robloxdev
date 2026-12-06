@@ -13,11 +13,11 @@ function G.new(gui,start,skip)
 end
 function G.resize(self,plan)
  local compact=plan.compact;local short=plan.short
- local h=short and 48 or compact and 106 or 150;self.buttonY=short and 3 or compact and 57 or 100
+ local h=short and 52 or compact and 108 or 150;self.buttonY=short and 3 or compact and 57 or 100
  self.root.Size=UDim2.new(short and .60 or .92,0,0,h);self.cap.MaxSize=Vector2.new(short and 440 or 600,h)
  self.heading.Visible=not short;self.heading.Position=UDim2.new(.03,0,0,3);self.heading.Size=UDim2.new(.94,0,0,short and 23 or compact and 23 or 32);self.heading.TextSize=compact and 14 or 19
  self.detail.Visible=not short;self.detail.Position=UDim2.new(.03,0,0,compact and 25 or 37);self.detail.Size=UDim2.new(.94,0,0,compact and 30 or 53);self.detail.TextSize=compact and 11 or 13
- for _,v in ipairs({self.start,self.skip})do v.Size=UDim2.new(.45,0,0,compact and 42 or 40);v.TextSize=compact and 12 or 14 end
+ for _,v in ipairs({self.start,self.skip})do v.Size=UDim2.new(.45,0,0,compact and 44 or 40);v.TextSize=compact and 12 or 14 end
  self.start.Text=short and "Guided dive" or "Try guided dive";if not self.complete then self.skip.Text=short and "Explore" or "Explore harbor"end
  self.start.Position=UDim2.new(.035,0,0,self.buttonY);self.skip.Position=UDim2.new(self.complete and .275 or .515,0,0,self.buttonY)
 end
