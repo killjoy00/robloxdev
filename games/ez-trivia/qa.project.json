@@ -1,0 +1,63 @@
+{
+  "name": "EZTriviaLocalQA",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "GameServer": {
+        "$className": "Folder",
+        "Stage": {
+          "$path": "src/server/Stage.luau"
+        },
+        "Themes": {
+          "$path": "src/server/Themes.luau"
+        },
+        "LobbyDecor": {
+          "$path": "src/server/LobbyDecor.luau"
+        },
+        "Host": {
+          "$path": "src/server/Host.luau"
+        },
+        "Bots": {
+          "$path": "src/server/Bots.luau"
+        },
+        "AnswerEffects": {
+          "$path": "src/server/AnswerEffects.luau"
+        },
+        "FlagPixels": {
+          "$path": "src/server/FlagPixels.luau"
+        },
+        "VisualPuzzles": {
+          "$path": "src/server/VisualPuzzles.luau"
+        },
+        "Questions": {
+          "$path": "src/server/Questions"
+        },
+        "StudioFixture": {
+          "$path": "tests/qa/StudioFixture.server.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "GameClient": {
+          "$path": "src/client"
+        },
+        "QAInspector": {
+          "$path": "tests/qa/QAInspector.client.luau"
+        }
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace"
+    }
+  }
+}
