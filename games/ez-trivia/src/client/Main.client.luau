@@ -660,6 +660,7 @@ local function showPodium(rows)
             card.botFace.Visible=row.bot==true
             if not row.bot then
                 task.spawn(function()
+                    if localQA then return end
                     local ok,uri=pcall(function() return Players:GetUserThumbnailAsync(row.id,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
                     if ok and podiumVersion==version then card.avatar.Image=uri end
                 end)
