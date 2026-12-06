@@ -53,7 +53,7 @@ for _ in $(seq 1 40); do
     case "$state" in COMPLETE) break;; FAILED|CANCELLED) jq -c '{state,error}' smoke-receipts/result.json;exit 1;; esac
     sleep 3
 done
-jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_ENGINE_SMOKE_PASS")) and (.output|tostring|contains("EZ_COMPLETE_MATCH_RULES_PASS")) and (.output|tostring|contains("EZ_AUDIO_PLAN_PASS")) and (.output|tostring|contains("EZ_GEOMETRY_BUDGET_PASS"))' smoke-receipts/result.json >/dev/null
+jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_ENGINE_SMOKE_PASS")) and (.output|tostring|contains("EZ_COMPLETE_MATCH_RULES_PASS")) and (.output|tostring|contains("EZ_AUDIO_PLAN_PASS")) and (.output|tostring|contains("EZ_GEOMETRY_BUDGET_PASS")) and (.output|tostring|contains("EZ_FIRST_SHOW_GUIDE_PASS")) and (.output|tostring|contains("EZ_WINNER_CEREMONY_ENGINE_PASS"))' smoke-receipts/result.json >/dev/null
 echo "EZ_ENGINE_SMOKE_VERIFIED $rev"
 jq -c '{state,output}' smoke-receipts/result.json
 
