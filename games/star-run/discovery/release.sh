@@ -43,6 +43,80 @@ fi
 # Bounded read-only leaderboard audit. Do not retain or print player IDs.
 # Headless Roblox engine validation of the immutable published revision 38.
 # No SavePlaceAsync, data-store operations, purchases, network or player mutation.
+# One-time, explicitly free badge provisioning; no paid retries or account changes.
+if [[ "$(jq -er .mode "$m")" == badges ]]; then
+  mkdir -p "$o"
+  public="https://badges.roblox.com/v1/universes/$u"
+  curl -fsS --max-time 30 "$public/badges?limit=100&sortOrder=Asc" -o "$o/badges-before.json"
+  jq -e '(.data|type)=="array" and ((.nextPageCursor // "")=="")' "$o/badges-before.json" >/dev/null
+  curl -fsS --max-time 30 "$public/free-badges-quota" -o "$o/quota.json"
+  echo "STAR_RUN_BADGE_QUOTA $(cat "$o/quota.json")"
+  quota=$(jq -er 'if type=="number" then . else (.freeBadgesQuota // .freeBadgeQuota // .freeBadges // .remaining // .quota // .remainingFreeBadges // .freeBadgesRemaining // empty) end | select(type=="number" and .>=0 and .<=5 and floor==.)' "$o/quota.json") || { echo "STAR_RUN_BADGE_QUOTA_UNRECOGNIZED";exit 0; }
+  creator=$(curl -fsS --max-time 30 "https://games.roblox.com/v1/games?universeIds=$u" | jq -er --arg p "$p" '.data[]|select((.rootPlaceId|tostring)==$p)|.creator.type|if .=="User" then 1 elif .=="Group" then 2 else empty end')
+  # Original geometric vector-style insignia. No downloaded art or extra uploads.
+  python3 - "$o" <<'PY'
+import sys, struct, zlib, math, os
+out=sys.argv[1]
+colors=[(58,209,242),(101,229,156),(255,197,83),(175,143,255),(255,128,105)]
+polys=[
+[(0,-.58),(.20,.12),(.43,.35),(.12,.27),(0,.53),(-.12,.27),(-.43,.35),(-.20,.12)],
+[(-.48,-.08),(-.13,.26),(.48,-.37),(.58,-.24),(-.13,.50),(-.60,.06)],
+[(0,-.55),(.16,-.15),(.58,-.13),(.26,.16),(.39,.57),(0,.34),(-.39,.57),(-.26,.16),(-.58,-.13),(-.16,-.15)],
+[(-.56,-.26),(-.27,-.53),(0,-.18),(.27,-.53),(.56,-.26),(.27,.50),(0,.22),(-.27,.50)],
+[(-.5,.40),(-.5,.13),(-.15,.13),(-.15,-.16),(.19,-.16),(.19,-.46),(.50,-.46),(.50,-.17),(.15,-.17),(.15,.12),(-.19,.12),(-.19,.40)]
+]
+def inside(x,y,p):
+    v=False
+    j=len(p)-1
+    for i in range(len(p)):
+        a,b=p[i];c,d=p[j]
+        if (b>y)!=(d>y) and x<(c-a)*(y-b)/(d-b)+a:v=not v
+        j=i
+    return v
+def chunk(t,b):return struct.pack(">I",len(b))+t+b+struct.pack(">I",zlib.crc32(t+b)&0xffffffff)
+n=256
+for i,(accent,poly) in enumerate(zip(colors,polys)):
+    data=bytearray()
+    for yy in range(n):
+        data.append(0)
+        for xx in range(n):
+            x=(xx+.5-n/2)/(n/2);y=(yy+.5-n/2)/(n/2);r=math.hypot(x,y)
+            if r>.96: rgb=(0,0,0,0)
+            elif r>.90: rgb=(*accent,255)
+            elif r>.81: rgb=(24,40,60,255)
+            elif r>.78: rgb=(*accent,255)
+            elif inside(x,y,poly): rgb=(242,249,255,255)
+            else: rgb=(12+int(12*(1-r)),24+int(17*(1-r)),43+int(25*(1-r)),255)
+            data.extend(rgb)
+    b=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack(">IIBBBBB",n,n,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(data,9))+chunk(b'IEND',b'')
+    open(os.path.join(out,f'badge-{i}.png'),'wb').write(b)
+PY
+  names=("First Flight" "First Sector" "Sector Champion" "Convoy Victory" "Gravity Hop")
+  descs=("Complete First Flight and recover your training grant." "Defeat the Harvester and clear your first campaign sector." "Clear all four sectors of the solo campaign." "Complete a victorious cooperative expedition." "Complete all nine Gravity Hop platforms in order.")
+  for i in 0 1 2 3 4; do
+    name=${names[$i]};desc=${descs[$i]}
+    # Existing name matches must also have the exact description and correct universe.
+    existing=$(jq -c --arg n "$name" '[.data[]|select(.name==$n)]' "$o/badges-before.json")
+    if [[ "$(jq length <<< "$existing")" != 0 ]]; then
+      jq -e --arg d "$desc" 'length==1 and .[0].description==$d and .[0].enabled==true' <<< "$existing" >/dev/null || { echo "STAR_RUN_BADGE_CONFLICT $name";exit 0; }
+      echo "STAR_RUN_BADGE_EXISTING $(jq -c '.[0]|{id,name,description,enabled}' <<< "$existing")"
+      continue
+    fi
+    if (( quota<=0 ));then echo "STAR_RUN_BADGE_NO_FREE_QUOTA $name";break;fi
+    body="$o/badge-result-$i.json"
+    code=$(curl -sS --max-time 45 -H "x-api-key: $ROBLOX_API_KEY" --form-string "name=$name" --form-string "description=$desc" --form-string "paymentSourceType=$creator" --form-string "expectedCost=0" --form-string "isActive=true" --form "files=@$o/badge-$i.png;type=image/png" "$base/legacy-badges/v1/universes/$u/badges" -o "$body" -w '%{http_code}')
+    echo "STAR_RUN_BADGE_CREATE $name HTTP=$code"
+    if [[ "$code" != 200 ]];then jq -c '{code,message,error,errors}' "$body" || true;break;fi
+    id=$(jq -er '.id|select(type=="number" and .>0)' "$body")
+    quota=$((quota-1))
+    curl -fsS --max-time 30 "https://badges.roblox.com/v1/badges/$id" -o "$o/badge-verified-$i.json"
+    jq -e --arg n "$name" --arg d "$desc" --arg u "$u" '.name==$n and .description==$d and .enabled==true and (.awardingUniverse.id|tostring)==$u' "$o/badge-verified-$i.json" >/dev/null || { echo "STAR_RUN_BADGE_READBACK_UNCONFIRMED $id";break; }
+    echo "STAR_RUN_BADGE_VERIFIED $(jq -c '{id,name,description,enabled,awardingUniverse}' "$o/badge-verified-$i.json")"
+  done
+  curl -fsS --max-time 30 "$public/badges?limit=100&sortOrder=Asc" -o "$o/badges-after.json"
+  echo "STAR_RUN_BADGES_FINAL $(jq -c '[.data[]|{id,name,description,enabled,awardingUniverse}]' "$o/badges-after.json")"
+  exit 0
+fi
 if [[ "$(jq -er .mode "$m")" == engine-audit ]]; then
   mkdir -p "$o"
   script=$(mktemp);body=$(mktemp)
