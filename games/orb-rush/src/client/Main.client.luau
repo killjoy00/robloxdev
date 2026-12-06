@@ -9,6 +9,8 @@ local SoundService=game:GetService("SoundService")
 local player=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS.Shared:WaitForChild("Layout"))
+local Career=require(RS.Shared:WaitForChild("Career"))
+local CareerPanel=require(script.Parent:WaitForChild("CareerPanel"))
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
 local fxEvent=RS:WaitForChild("OrbRushFX")
@@ -85,13 +87,9 @@ for i,id in ipairs(Rules.Maps) do
 end
 local voteSub=label(vote,"Map info","Tap to vote • tied maps rotate",UDim2.new(0,8,0,86),UDim2.new(1,-16,0,22),12,muted,false)
 local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDim2.fromOffset(82,32))
-local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(236,192))
-label(career,"Title","YOUR CAREER",UDim2.fromOffset(12,8),UDim2.new(1,-24,0,22),14,cyan,true,Enum.TextXAlignment.Left)
-local careerRows={}
-for i=1,5 do
-    careerRows[i]=label(career,"Stat "..i,"",UDim2.fromOffset(12,35+(i-1)*25),UDim2.new(1,-24,0,24),14,white,false,Enum.TextXAlignment.Left)
-end
-local saveLabel=label(career,"Save status","",UDim2.fromOffset(12,164),UDim2.new(1,-24,0,18),12,muted,false,Enum.TextXAlignment.Left)
+local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),UDim2.fromOffset(104,44))
+local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(360,320))
+local careerPanel=CareerPanel.create(career,actionEvent)
 local result=card("Round results",UDim2.new(.5,0,0,162),UDim2.new(.94,0,0,194),Vector2.new(.5,0))
 local resultMax=Instance.new("UISizeConstraint"); resultMax.MaxSize=Vector2.new(460,194); resultMax.Parent=result
 local winner=label(result,"Winner","ROUND COMPLETE",UDim2.new(0,12,0,10),UDim2.new(1,-24,0,29),18,gold,true)
@@ -127,7 +125,7 @@ local function layout()
     plan=Layout.plan(size.X,size.Y,UIS.TouchEnabled)
     compact=plan.compact
     local short=plan.short
-    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
+    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{queueToggle,plan.queueButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     voteMax.MaxSize=Vector2.new(500,plan.vote.h)
@@ -161,18 +159,17 @@ local function layout()
     awards.Size=UDim2.new(1,-20,0,short and 20 or 24)
     haulAward.Position=UDim2.new(0,10,0,short and 107 or 154)
     haulAward.Size=UDim2.new(1,-20,0,short and 20 or 23)
-    for i,row in ipairs(careerRows) do
-        row.Position=UDim2.fromOffset(12,30+(i-1)*(short and 18 or 25))
-        row.Size=UDim2.new(1,-24,0,short and 18 or 24)
-    end
-    saveLabel.Position=UDim2.fromOffset(12,short and 122 or 164)
+
 end
 local function visibility()
     if not state then return end
     dash.Visible=state.playing
-    vote.Visible=state.phase=="INTERMISSION" and not showCareer
+    vote.Visible=state.phase=="INTERMISSION" and state.queued and not showCareer
     result.Visible=state.phase=="RESULTS"
-    careerToggle.Visible=not state.inMatch and state.phase~="RESULTS"
+    careerToggle.Visible=not state.inMatch and state.phase~="RESULTS" and state.phase~="COUNTDOWN"
+    queueToggle.Visible=careerToggle.Visible
+    queueToggle.Text=state.queued and "Practice" or "Join next"
+    queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
@@ -192,6 +189,7 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibi
 hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility() end)
+queueToggle.Activated:Connect(function() if state and not state.inMatch then actionEvent:FireServer("queue",not state.queued) end end)
 local function requestDash()
     if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then
         local char=player.Character; local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -272,13 +270,13 @@ stateEvent.OnClientEvent:Connect(function(s)
         if s.inMatch or s.phase=="RESULTS" then showCareer=false end
     end
     state=s
-    stage.Text=s.playing and s.stage or (s.inMatch and "GET READY" or (s.phase=="INTERMISSION" and "NEXT MATCH" or ((s.phase=="PLAYING" or s.phase=="COUNTDOWN") and "SPECTATING" or s.phase)))
+    stage.Text=s.playing and s.stage or (s.inMatch and "GET READY" or (s.phase=="INTERMISSION" and "NEXT MATCH" or ((s.phase=="PLAYING" or s.phase=="COUNTDOWN") and "LOBBY" or s.phase)))
     stage.TextColor3=s.playing and (s.seconds<=10 and gold or (s.seconds<=30 and purple or cyan)) or cyan
     timer.Text=string.format("%02d:%02d",math.floor(s.seconds/60),s.seconds%60)
     rank.Text=s.playing and ("#"..s.rank.." / "..s.total) or ""
     bank.Text=s.inMatch and ("BANK "..s.bank) or ("BEST "..s.profile.best)
-    carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or "PRACTICE")
-    local progress=s.inMatch and s.carry/s.capacity or (s.tutorial/2)
+    carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
+    local progress=s.inMatch and s.carry/s.capacity or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or s.tutorial/2)
     fill.BackgroundColor3=s.carry>=10 and gold or cyan
     Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
     if s.playing then
@@ -287,10 +285,13 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text="Get ready • dash with Q / X or the on-screen button"
-    elseif s.phase=="RESULTS" then hint.Text="Next match starts soon"
+    elseif s.phase=="RESULTS" then
+        local reward=s.careerReward
+        if reward then hint.Text="+"..reward.xp.." XP  •  "..(reward.leveled and ("LEVEL UP!  "..reward.level) or ("Level "..reward.level))
+        else hint.Text="Next match starts soon" end
     elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
-    else hint.Text=s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena" end
+    else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
         local r=s.leaders[i]
         row.Text=r and (r.rank..". "..r.name.."  "..r.points) or ""
@@ -301,14 +302,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         b.BackgroundColor3=s.vote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
     end
     voteSub.Text=s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Tap to vote • ties rotate"
-    local p=s.profile
-    careerRows[1].Text="Best: "..p.best.."   Wins: "..p.wins
-    careerRows[2].Text="Rounds: "..p.rounds
-    careerRows[3].Text="Orbs collected: "..p.orbs
-    careerRows[4].Text="Deposits: "..p.deposits
-    careerRows[5].Text="Points banked: "..p.points
-    saveLabel.Text=s.saveStatus
-    saveLabel.TextColor3=(s.saveStatus=="SAVE RETRY" or s.saveStatus=="UNSAVED" or s.saveStatus=="LOAD UNAVAILABLE") and gold or muted
+    careerPanel:update(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
         local r=s.results[i]
@@ -323,7 +317,13 @@ stateEvent.OnClientEvent:Connect(function(s)
     awards.Text=most and most.collected>0 and ("Most orbs: "..most.name.." ("..most.collected..")") or ""
     haulAward.Text=largest and largest.largest>0 and ("Largest deposit: "..largest.name.." ("..largest.largest..")") or ""
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
+    if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then flash(s.mapName:upper(),cyan) end
     if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan); play("event",1.5) end
+    if s.phase=="RESULTS" and s.careerReward and s.careerReward.leveled then
+        local unlocks=s.careerReward.unlocks
+        hint.Text="LEVEL "..s.careerReward.level.."  •  +"..s.careerReward.xp.." XP"
+        if #unlocks>0 then hint.Text=hint.Text.."  •  New unlocks!" end
+    end
     oldRound=s.round; oldSecond=s.seconds; oldPhase=s.phase
     visibility()
 end)
@@ -452,6 +452,6 @@ RunService.RenderStepped:Connect(function()
         eventMarker.Position=state.eventPos+Vector3.new(0,7,0)
     elseif eventMarker then eventMarker:Destroy(); eventMarker=nil end
 end)
-career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false
+career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false; queueToggle.Visible=false
 if RunService:IsStudio() then require(script.Parent:WaitForChild("StudioAudit")).start(gui,stateEvent,fxEvent) end
 actionEvent:FireServer("ready")
