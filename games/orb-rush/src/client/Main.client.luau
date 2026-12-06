@@ -203,36 +203,64 @@ CAS:BindAction("OrbRushDash",function(_,inputState)
     if inputState==Enum.UserInputState.Begin and state and state.playing then requestDash(); return Enum.ContextActionResult.Sink end
     return Enum.ContextActionResult.Pass
 end,false,Enum.KeyCode.Q,Enum.KeyCode.ButtonX)
--- Self-contained audio: built-in Roblox sounds only, no unverified marketplace IDs.
-local function makeSound(name,path,volume)
-    local s=Instance.new("Sound"); s.Name=name; s.SoundId=path; s.Volume=volume; s.Parent=SoundService; return s
+-- Original adaptive arcade motif using local Roblox sound samples, no external
+-- asset permissions or unverified paid music. Separate effects and music buses.
+local musicBus=Instance.new("SoundGroup"); musicBus.Name="OrbRushMusic"; musicBus.Volume=.38; musicBus.Parent=SoundService
+local effectsBus=Instance.new("SoundGroup"); effectsBus.Name="OrbRushEffects"; effectsBus.Volume=.8; effectsBus.Parent=SoundService
+local function makeSound(name,path,volume,bus)
+    local s=Instance.new("Sound"); s.Name=name; s.SoundId=path; s.Volume=volume; s.SoundGroup=bus or effectsBus; s.Parent=SoundService; return s
 end
 local ping="rbxasset://sounds/electronicpingshort.wav"
 local audio={
-    pickup=makeSound("Orb pickup",ping,.33),
-    bank=makeSound("Bank chime",ping,.6),
-    dash=makeSound("Dash","rbxasset://sounds/action_jump.mp3",.25),
-    countdown=makeSound("Countdown",ping,.32),
-    event=makeSound("Event chime",ping,.45),
-    finish=makeSound("Victory chime",ping,.6),
-    beat=makeSound("Rush pulse",ping,.075),
+    pickup=makeSound("Orb pickup",ping,.42),
+    bank=makeSound("Bank chime",ping,.65),
+    dash=makeSound("Dash","rbxasset://sounds/action_jump.mp3",.30),
+    countdown=makeSound("Countdown",ping,.44),
+    event=makeSound("Event chime",ping,.55),
+    finish=makeSound("Victory chime",ping,.65),
+    bass=makeSound("Arcade bass",ping,.14,musicBus),
+    melody=makeSound("Arcade melody",ping,.11,musicBus),
+    percussion=makeSound("Arcade percussion","rbxasset://sounds/action_footsteps_plastic.mp3",.08,musicBus),
 }
 local function play(id,pitch)
-    local s=audio[id]; if soundOn and s then s.PlaybackSpeed=pitch or 1; s:Stop(); s:Play() end
+    local s=audio[id]
+    if soundOn and s then s.PlaybackSpeed=pitch or 1; s:Stop(); s:Play() end
+end
+local duckUntil=0
+local function cue(id,notes)
+    duckUntil=workspace:GetServerTimeNow()+.65
+    for i,n in ipairs(notes) do
+        task.delay((i-1)*.10,function() play(id,2^(n/12)) end)
+    end
 end
 mute.Activated:Connect(function()
     soundOn=not soundOn; mute.Text=soundOn and "Sound on" or "Sound off"
+    effectsBus.Volume=soundOn and .8 or 0
+    musicBus.Volume=soundOn and .38 or 0
     if not soundOn then for _,s in pairs(audio) do s:Stop() end end
 end)
+task.spawn(function()
+    local sounds={}; for _,s in pairs(audio) do table.insert(sounds,s) end
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync(sounds) end)
+end)
 local beatIndex=0
+local bassLine={-12,-12,-9,-9,-5,-5,-7,-7}
+local motif={0,7,3,10,5,12,7,3,0,5,8,12,10,7,5,3}
 task.spawn(function()
     while gui.Parent do
         if state and state.playing then
             beatIndex+=1
-            local phrase={.70,.88,1.05,.88,.70,.88,1.18,1.05}
-            play("beat",phrase[(beatIndex-1)%#phrase+1])
-            task.wait(state.seconds<=10 and .19 or (state.seconds<=30 and .30 or .48))
-        else task.wait(.5) end
+            local step=(beatIndex-1)%16+1
+            local rushed=state.seconds<=30
+            local final=state.seconds<=10
+            musicBus.Volume=soundOn and (workspace:GetServerTimeNow()<duckUntil and .13 or (final and .47 or .38)) or 0
+            if step%2==1 then play("bass",2^(bassLine[(math.floor((step-1)/2)%8)+1]/12)) end
+            if rushed or step%4~=0 then play("melody",2^(motif[step]/12)) end
+            if rushed and step%2==0 then play("percussion",final and 1.4 or 1.1) end
+            task.wait(final and .18 or (rushed and .26 or .37))
+        else
+            beatIndex=0; task.wait(.3)
+        end
     end
 end)
 local oldSecond=nil
@@ -321,8 +349,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()})
         flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
     elseif kind=="bank" then
-        flash("+"..a.."  BANKED!",gold); play("bank",.85)
-        task.delay(.12,function() play("bank",1.3) end)
+        flash("+"..a.."  BANKED!",gold); cue("bank",{0,7,12})
     elseif kind=="bankWorld" then
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
@@ -334,10 +361,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         ring(a,kind=="jump" and purple or cyan,10)
     elseif kind=="lost" then flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
     elseif kind=="event" then
-        if state and state.playing then flash(a,purple); play("event",1.1); ring(b,purple,24) end
+        if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
     elseif kind=="finish" then
-        flash("ROUND COMPLETE",gold); play("finish",b and 1.1 or .75)
+        flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         ring(Vector3.new(0,0,183),gold,28)
         for i=1,12 do
