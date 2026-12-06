@@ -253,10 +253,19 @@ local function record(p,s,won,id,wasSolo,flags,categories,matchEvent,matchMode)
         pending-=1
     end)
 end
+local function writeEnrollment(p,auto,once,skip)
+    p:SetAttribute("TriviaAutoJoin",auto==true)
+    p:SetAttribute("TriviaQueueOnce",once==true)
+    p:SetAttribute("TriviaSkipNext",skip==true)
+    p:SetAttribute("TriviaQueued",LobbyLayout.queued(auto,once,skip))
+end
 local function setupPlayer(p)
     if not Rooms.member(p) then return end
     local analyticsId=not Rooms.private() and Analytics.join(p) or nil
-    p:SetAttribute("TriviaTeam",0);p:SetAttribute("TriviaAutoJoin",true);p:SetAttribute("TriviaInLobby",true)
+    p:SetAttribute("TriviaTeam",0);p:SetAttribute("TriviaInLobby",true)
+    -- Keep the quick first-show onboarding, but never opt a new player into
+    -- repeatedly joining. They may leave this one-time queue at any point.
+    writeEnrollment(p,false,true,false)
     Contestants.bind(p)
     local function onCharacter(char)
         noBodyBlock(char)
@@ -315,10 +324,15 @@ end
 local function canQueue(p)
     return not closing and p.Parent==Players and not Rooms.private() and not Rooms.departing(p) and LobbyLayout.canQueue(currentPhase,activeParticipant(p))
 end
-local function setQueue(p,value)
-    if not canQueue(p) or not allowedRate(p,"queue",.4) then return end
-    p:SetAttribute("TriviaAutoJoin",value)
-    Lobby.notice(p,value and "You are queued for the next show." or "Explore the studio. Join a show whenever you like.")
+local function setQueue(p,kind,value)
+    if (kind~="queue" and kind~="autoJoin") or type(value)~="boolean" or not canQueue(p) or not allowedRate(p,kind,.4) then return end
+    local auto,once,skip=LobbyLayout.enrollment(p:GetAttribute("TriviaAutoJoin"),p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),kind,value)
+    writeEnrollment(p,auto,once,skip)
+    if kind=="queue" then
+        Lobby.notice(p,value and "Queued for one show. Auto-join unchanged." or auto and "Skipping the next show. Auto-join stays on." or "Left queue. Join a show whenever you like.")
+    else
+        Lobby.notice(p,value and "Auto-join on. Future shows join automatically." or once and "Auto-join off. Your one-show entry is still queued." or "Auto-join off. Join shows manually.")
+    end
 end
 local function lobbyAdmission(p)
     return not closing and not Rooms.private() and not Rooms.departing(p) and not Rooms.holding(p) and not Daily.busy(p) and (lobbyPhase() or not activeParticipant(p))
@@ -523,9 +537,21 @@ while not closing do
     event=room and Season.Events[room.settings.event] or Season.Events[selection];stage:theme(event.theme)
     local ids={}
     for _,p in ipairs(Players:GetPlayers()) do
-        if Rooms.member(p) and LobbyLayout.eligible(p:GetAttribute("TriviaAutoJoin"),Rooms.departing(p),Rooms.holding(p),Daily.busy(p),Lobby.busy(p)) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+        if Rooms.member(p) and LobbyLayout.eligible(p:GetAttribute("TriviaAutoJoin"),p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),Rooms.departing(p),Rooms.holding(p),Daily.busy(p),Lobby.busy(p),Rooms.private()) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
     end
-    if #ids==0 then matchNumber-=1;continue end
+    if #ids==0 then
+        -- No show ran, so a temporary skip expires at this attempted start;
+        -- manual entries blocked by an activity stay queued for the next show.
+        for _,p in ipairs(Players:GetPlayers()) do
+            local once,skip=LobbyLayout.advance(p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),false)
+            writeEnrollment(p,p:GetAttribute("TriviaAutoJoin"),once,skip)
+        end
+        matchNumber-=1;continue
+    end
+    for _,p in ipairs(Players:GetPlayers()) do
+        local once,skip=LobbyLayout.advance(p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),participants[p.UserId]==p)
+        writeEnrollment(p,p:GetAttribute("TriviaAutoJoin"),once,skip)
+    end
     table.sort(ids)
     solo=#ids==1
     local eligibleVotes={}

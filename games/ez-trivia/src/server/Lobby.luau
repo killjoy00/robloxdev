@@ -137,10 +137,10 @@ function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stat
         station(folder,"Back to studio",Vector3.new(room.exit.x,2,room.exit.z),C(95,230,197),Vector3.new(1,1,1),"Return",function(p) move(p,room.returnTo) end,nil,true)
     end
     station(folder,"Show entrance",Vector3.new(0,2.1,Layout.Gate.z+4),C(101,231,197),Vector3.new(1,1,1),"Join next show",function(p)
-        setQueue(p,true)
+        setQueue(p,"queue",true)
     end,canQueue,true)
-    local opt=station(folder,"Explore the studio",Vector3.new(12.5,1.3,124),C(174,132,255),Vector3.new(1.3,1.5,1.3),"Stay in lobby",function(p)
-        setQueue(p,false)
+    local opt=station(folder,"Explore the studio",Vector3.new(12.5,1.3,124),C(174,132,255),Vector3.new(1.3,1.5,1.3),"Leave next queue",function(p)
+        setQueue(p,"queue",false)
     end,canQueue,false)
     opt.Shape=Enum.PartType.Ball
     for _,id in ipairs(Prizes.Stars) do
@@ -155,8 +155,8 @@ function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stat
     end
     remote.OnServerEvent:Connect(function(p,kind,a,b,c)
         if kind=="close" then if sessions[p] then close(p) end;return end
-        if kind=="queue" then
-            if type(a)=="boolean" and canQueue(p) then setQueue(p,a) end
+        if kind=="queue" or kind=="autoJoin" then
+            if type(a)=="boolean" and canQueue(p) then setQueue(p,kind,a) end
             return
         end
         if not admitted(p) then return end

@@ -107,6 +107,55 @@ end
 fixture:Destroy()
 print("EZ_ANIMATED_PETS_ENGINE_PASS")
 print("EZ_SHOP_ENGINE_PASS")
+-- Use real Roblox text metrics on the longest retained prompts and answer choices.
+do
+    local TextService=game:GetService("TextService")
+    local Mobile=require(RS.Shared.MobileArenaLayout)
+    local Fit=require(RS.Shared.ArenaFraming)
+    local candidates={}
+    for _,group in ipairs(catalog) do
+        local prompt,answer=nil,nil
+        local maxPrompt,maxAnswer=0,0
+        for _,entry in ipairs(group.questions) do
+            if #entry[3]>maxPrompt then prompt=entry;maxPrompt=#entry[3] end
+            for _,a in ipairs(entry[4]) do if #a>maxAnswer then answer=entry;maxAnswer=#a end end
+        end
+        if prompt then table.insert(candidates,prompt) end
+        if answer and answer~=prompt then table.insert(candidates,answer) end
+    end
+    for _,v in ipairs({{320,510},{390,780},{844,350}}) do
+        for _,entry in ipairs(candidates) do
+            local function measure(key,width,size)
+                local content=key=="question" or key=="summaryQuestion"
+                local value=content and entry[3] or key=="info" and entry[6] or entry[4][tonumber(string.match(key,"%d+")) or 1]
+                local font=content and Enum.Font.GothamBlack or key=="info" and Enum.Font.GothamMedium or Enum.Font.GothamBold
+                return math.ceil(TextService:GetTextSize(value,size,font,Vector2.new(math.max(20,width),10000)).Y)+3
+            end
+            local g=Mobile.compute(v[1],v[2],"question","compact",entry[7]~=nil,measure)
+            for i=1,4 do local r=g.rects["answer"..i];assert(r.h-12>=measure("answer"..i,r.w-38,g.answerSize) and r.y+r.h<=g.canvas) end
+            assert(g.rects.question.h>=measure("question",g.rects.question.w-4,g.questionSize))
+            assert(g.overflow or g.canvas<=g.rects.scroll.h)
+        end
+        local g=Mobile.compute(v[1],v[2],"question","compact",false,function() return 24 end)
+        local f=v[2]/(2*math.tan(math.rad(32)))
+        local r=g.region
+        local xmin,xmax=(r.left-v[1]/2)/f,(r.right-v[1]/2)/f
+        local ymin,ymax=(v[2]/2-r.bottom)/f,(v[2]/2-r.top)/f
+        local d,sx,sy=Fit.fit(xmin,xmax,ymin,ymax)
+        for _,x in ipairs({-31,31}) do for _,z in ipairs({-31,31}) do
+            local px,py=Fit.project(x,7,z,d,sx,sy)
+            assert(px>=xmin-1e-5 and px<=xmax+1e-5 and py>=ymin-1e-5 and py<=ymax+1e-5)
+        end end
+    end
+    local Queue=require(RS.Shared.LobbyLayout)
+    local auto,once,skip=Queue.enrollment(false,false,false,"queue",true)
+    assert(not auto and once and not skip and Queue.queued(auto,once,skip))
+    once,skip=Queue.advance(once,skip,true);assert(not Queue.queued(auto,once,skip))
+    auto,once,skip=Queue.enrollment(true,false,false,"queue",false)
+    assert(auto and skip and not Queue.queued(auto,once,skip))
+end
+print("EZ_MOBILE_READABLE_ARENA_PASS")
+print("EZ_QUEUE_INDEPENDENCE_PASS")
 stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS"
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS"

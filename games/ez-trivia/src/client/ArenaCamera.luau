@@ -1,41 +1,76 @@
--- Stable elevated arena view with a native follow-camera opt-out.
+-- Stable elevated arena view; on touch displays fit the complete answer area
+-- into the part of the screen left clear by the question HUD.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
+local RS=game:GetService("ReplicatedStorage")
+local Fit=require(RS.Shared.ArenaFraming)
 local player=Players.LocalPlayer
 local C={}
 local enabled=true
 local phase="waiting"
 local active=false
 local originalFov=70
-local UserInput=game:GetService("UserInputService")
-local smoothTarget=nil
+local originalMode=Enum.FieldOfViewMode.Vertical
+local region=nil
+local regionKey=""
+local cachedKey=nil
+local fitted=nil
+local back=Vector3.new(0,math.sin(Fit.pitch),math.cos(Fit.pitch))
+local right=Vector3.xAxis
+local up=Vector3.new(0,math.cos(Fit.pitch),-math.sin(Fit.pitch))
 local function isLive() return phase=="intro" or phase=="question" or phase=="reveal" end
 function C.enabled() return enabled end
 function C.setEnabled(value) enabled=value==true end
 function C.phase(value) phase=value end
 function C.toggle() enabled=not enabled;return enabled end
+function C.setRegion(value)
+    local key=value and table.concat({value.left,value.top,value.right,value.bottom},":") or ""
+    if key~=regionKey then region=value;regionKey=key;cachedKey=nil end
+end
 player.CameraMinZoomDistance=7
 player.CameraMaxZoomDistance=55
+local function fit(camera)
+    -- Calibrate using Roblox's own projection, including the current GUI inset
+    -- and actual render resolution (safe viewport size can differ on notched phones).
+    camera.CFrame=CFrame.lookAt(back*100,Vector3.zero)
+    local center=camera:WorldToScreenPoint(Vector3.zero)
+    local px=camera:WorldToScreenPoint(right)
+    local py=camera:WorldToScreenPoint(up)
+    local fx=(px.X-center.X)*100
+    local fy=(center.Y-py.Y)*100
+    if fx<=1 or fy<=1 then return nil end
+    local r=region
+    local distance,sx,sy=Fit.fit((r.left-center.X)/fx,(r.right-center.X)/fx,(center.Y-r.bottom)/fy,(center.Y-r.top)/fy)
+    local shift=right*sx+up*sy
+    return CFrame.lookAt(back*distance+shift,shift)
+end
 Run:BindToRenderStep("EZTriviaArenaCamera",Enum.RenderPriority.Camera.Value+1,function()
     local camera=workspace.CurrentCamera
     if not camera then return end
     if enabled and isLive() then
-        if not active then originalFov=camera.FieldOfView;active=true;smoothTarget=nil end
+        if not active then
+            originalFov=camera.FieldOfView;originalMode=camera.FieldOfViewMode
+            active=true;cachedKey=nil
+        end
         camera.CameraType=Enum.CameraType.Scriptable
-        local viewport=camera.ViewportSize
-        local aspect=viewport.X/math.max(1,viewport.Y)
-        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        local target=Vector3.new(0,0,0)
-        local narrow=aspect<1.1
-        if narrow and root and math.abs(root.Position.X)<45 and math.abs(root.Position.Z)<45 then target=Vector3.new(root.Position.X*.22,0,root.Position.Z*.22) end
-        smoothTarget=smoothTarget and smoothTarget:Lerp(target,.13) or target
-        target=smoothTarget
-        local factor=narrow and math.clamp(1.1/math.max(.45,aspect),1,1.7) or 1
-        camera.FieldOfView=narrow and 64 or 60
-        camera.CFrame=CFrame.lookAt(target+Vector3.new(0,68,49)*factor,target)
-        camera.Focus=CFrame.new(target)
+        camera.FieldOfViewMode=Enum.FieldOfViewMode.Vertical
+        if region then
+            camera.FieldOfView=64
+            local viewport=camera.ViewportSize
+            local key=regionKey..":"..viewport.X..":"..viewport.Y
+            if key~=cachedKey then
+                fitted=fit(camera)
+                if fitted then cachedKey=key end
+            end
+            camera.CFrame=fitted or CFrame.lookAt(back*140,Vector3.zero)
+        else
+            camera.FieldOfView=60
+            camera.CFrame=CFrame.lookAt(Vector3.new(0,68,49),Vector3.zero)
+        end
+        camera.Focus=CFrame.new(Vector3.zero)
     elseif active then
-        active=false
+        active=false;cachedKey=nil
+        camera.FieldOfViewMode=originalMode
         camera.FieldOfView=originalFov
         local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if hum then camera.CameraSubject=hum end
