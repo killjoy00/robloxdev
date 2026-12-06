@@ -316,7 +316,7 @@ do
             end
         end
     end
-    local localRng=Comp.rng(24170)
+    local localRng=require("../src/shared/Competition").rng(24170)
     function localRng:NextNumber() return self:NextInteger(0,99999)/100000 end
     local notLast=0
     local novaWhenOthersRight,novaWrongWhenOthersRight=0,0
