@@ -1,0 +1,123 @@
+local RS=game:GetService("ReplicatedStorage")
+local Career=require(RS.Shared.Career)
+local Panel={}
+local white=Color3.fromRGB(241,249,255)
+local muted=Color3.fromRGB(173,194,219)
+local cyan=Color3.fromRGB(53,232,255)
+local gold=Color3.fromRGB(255,205,70)
+local function new(class,parent,props)
+    local obj=Instance.new(class)
+    for k,v in pairs(props) do obj[k]=v end
+    obj.Parent=parent
+    return obj
+end
+local function corner(obj,r)
+    new("UICorner",obj,{CornerRadius=UDim.new(0,r or 8)})
+end
+local function text(parent,value,size,color,bold)
+    return new("TextLabel",parent,{BackgroundTransparency=1,Text=value,TextColor3=color or white,TextSize=size or 14,Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
+end
+local function button(parent,value)
+    local b=new("TextButton",parent,{BackgroundColor3=Color3.fromRGB(37,58,87),TextColor3=white,Text=value,TextSize=13,TextWrapped=true,Font=Enum.Font.GothamBold,BorderSizePixel=0})
+    corner(b,8)
+    return b
+end
+function Panel.create(parent,remote)
+    local self={tab="Career",signature=nil,snapshot=nil}
+    local buttons={}
+    local tabs={"Career","Locker","Goals"}
+    for i,name in ipairs(tabs) do
+        local b=button(parent,name)
+        b.Position=UDim2.new((i-1)/3,5,0,6); b.Size=UDim2.new(1/3,-10,0,44)
+        buttons[name]=b
+        b.Activated:Connect(function()
+            self.tab=name; self.signature=nil; self:render(true)
+        end)
+    end
+    local scroll=new("ScrollingFrame",parent,{Name="Career content",Position=UDim2.fromOffset(8,56),Size=UDim2.new(1,-16,1,-80),BackgroundTransparency=1,ScrollBarThickness=5,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y})
+    new("UIListLayout",scroll,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
+    local status=text(parent,"Loading career",11,muted,false)
+    status.Position=UDim2.new(0,10,1,-22); status.Size=UDim2.new(1,-20,0,18)
+    local order=0
+    local function row(height)
+        order+=1
+        local f=new("Frame",scroll,{Name="Career row",Size=UDim2.new(1,-8,0,height),BackgroundColor3=Color3.fromRGB(25,43,65),BorderSizePixel=0,LayoutOrder=order})
+        corner(f,8); return f
+    end
+    local function line(value,color,bold)
+        local f=row(31)
+        local l=text(f,value,13,color,bold); l.Position=UDim2.fromOffset(10,0); l.Size=UDim2.new(1,-20,1,0)
+    end
+    local function bar(f,fraction,color,y)
+        local base=new("Frame",f,{Position=UDim2.new(0,10,0,y),Size=UDim2.new(1,-20,0,7),BackgroundColor3=Color3.fromRGB(54,70,97),BorderSizePixel=0,ClipsDescendants=true})
+        corner(base,4)
+        local fill=new("Frame",base,{Size=UDim2.fromScale(math.clamp(fraction,0,1),1),BackgroundColor3=color,BorderSizePixel=0})
+        corner(fill,4)
+    end
+    function self:render(reset)
+        if not self.snapshot then return end
+        local s=self.snapshot; local p=s.profile; local progress=p.progress
+        if not progress then return end
+        local sig=table.concat({self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,progress.xp},"|")
+        status.Text=s.saveStatus
+        status.TextColor3=(s.saveStatus=="SAVE RETRY" or s.saveStatus=="UNSAVED" or s.saveStatus=="LOAD UNAVAILABLE") and gold or muted
+        for name,b in pairs(buttons) do b.BackgroundColor3=name==self.tab and Color3.fromRGB(24,111,139) or Color3.fromRGB(37,58,87) end
+        if sig==self.signature then return end
+        self.signature=sig
+        local old=scroll.CanvasPosition
+        for _,child in ipairs(scroll:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
+        order=0
+        if self.tab=="Career" then
+            local f=row(74)
+            local title=Career.item("title",p.title)
+            local heading=text(f,"LEVEL "..progress.level.."  •  "..(title and title.name or "Rookie"),16,cyan,true)
+            heading.Position=UDim2.fromOffset(10,5); heading.Size=UDim2.new(1,-20,0,25)
+            local xp=text(f,progress.into.." / "..progress.needed.." XP to next level",12,white,false)
+            xp.Position=UDim2.fromOffset(10,31); xp.Size=UDim2.new(1,-20,0,18)
+            bar(f,progress.into/progress.needed,cyan,58)
+            line("Personal best: "..p.best,gold,true)
+            line("Matches: "..p.rounds.."     Wins: "..p.wins)
+            line("Orbs collected: "..p.orbs)
+            line("Deposits: "..p.deposits)
+            line("Lifetime banked: "..p.points)
+            line("Largest haul: "..p.largest)
+            line("XP and unlocks are cosmetic only",muted,false)
+        elseif self.tab=="Locker" then
+            for _,slot in ipairs({"trail","title"}) do
+                line(slot=="trail" and "ORB TRAILS" or "PLAYER TITLES",cyan,true)
+                for _,item in ipairs(Career.catalog(slot)) do
+                    local unlocked=progress.level>=item.level
+                    local equipped=p[slot]==item.id
+                    local f=row(52)
+                    local left=text(f,item.name,14,item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or white,true)
+                    left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-100,0,24)
+                    local sub=text(f,unlocked and "Unlocked" or ("Level "..item.level),12,muted,false)
+                    sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-100,0,19)
+                    local equip=button(f,equipped and "Equipped" or (unlocked and "Equip" or "Locked"))
+                    equip.Position=UDim2.new(1,-84,0,4); equip.Size=UDim2.fromOffset(80,44)
+                    equip.Active=unlocked and not equipped; equip.AutoButtonColor=equip.Active
+                    equip.BackgroundColor3=equipped and Color3.fromRGB(30,107,92) or Color3.fromRGB(37,58,87)
+                    equip.Activated:Connect(function()
+                        if equip.Active then remote:FireServer("equip",{slot=slot,item=item.id}) end
+                    end)
+                end
+            end
+        else
+            for _,m in ipairs(Career.milestones(p)) do
+                local f=row(70)
+                local heading=text(f,m.name..(m.done and "  ✓" or ""),14,m.done and gold or white,true)
+                heading.Position=UDim2.fromOffset(10,3); heading.Size=UDim2.new(1,-20,0,23)
+                local desc=text(f,m.desc.."  •  "..m.value.."/"..m.goal,12,muted,false)
+                desc.Position=UDim2.fromOffset(10,27); desc.Size=UDim2.new(1,-20,0,20)
+                bar(f,m.value/m.goal,m.done and gold or cyan,55)
+            end
+        end
+        scroll.CanvasPosition=reset and Vector2.zero or old
+    end
+    function self:update(snapshot)
+        self.snapshot=snapshot
+        self:render(false)
+    end
+    return self
+end
+return Panel
