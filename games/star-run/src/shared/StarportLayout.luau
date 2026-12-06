@@ -30,7 +30,7 @@ end
 L.Mezzanine={x=8,z=60,width=76,depth=20,bottom=10.95}
 L.Course={}
 for i=1,9 do
-    local col=i<=5 and i-1 or 9-i
+    local col=i<=5 and i-1 or 10-i
     L.Course[i]={x=-73+col*8.4,z=i<=5 and 54 or 65,top=.25+math.min(i-1,5)*.45}
 end
 L.CourseWidth=5.2
