@@ -35,13 +35,13 @@ local function animalPortrait(parent,q)
 end
 function S.new(gui,command,id)
  local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,accessory=1,pod=1,victory=1,nextReaction=0,unlocked={confetti=true}}
- local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
+ local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
  self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
  self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
  local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.ZIndex=5;panel.ClipsDescendants=true;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel;self.panelLimit=lim
  local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-58,0,23),15);self.heading=heading
- btn(panel,"X",UDim2.new(1,-44,0,3),UDim2.fromOffset(40,31),function()panel.Visible=false end)
+ self.close=btn(panel,"X",UDim2.new(1,-44,0,3),UDim2.fromOffset(40,31),function()panel.Visible=false end)
  self.pages={}
  local function page(name,scroll)local f=Instance.new(scroll and "ScrollingFrame" or "Frame");if scroll then f.CanvasSize=UDim2.new();f.AutomaticCanvasSize=Enum.AutomaticSize.Y;f.ScrollingDirection=Enum.ScrollingDirection.Y;f.ScrollBarThickness=4 end;f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,37);f.Size=UDim2.new(1,-16,1,-43);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
@@ -49,18 +49,29 @@ function S.new(gui,command,id)
  self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards"),events=page("events"),patron=page("patron")},command)
  function self:resize(plan,harbor,decision)
   self.compact=plan.compact
-  local k=plan.w..":"..plan.h..":"..tostring(harbor)..":"..tostring(decision)
+  local outside=self.state and (self.state.phase=="dive" or self.state.phase=="break") and not harbor
+  local k=plan.w..":"..plan.h..":"..tostring(harbor)..":"..tostring(decision)..":"..tostring(outside)
   if self.resizeKey==k then return end;self.resizeKey=k
   if plan.compact then
-   strip.Position=UDim2.new(.5,0,0,1);strip.Size=UDim2.new(.96,0,0,plan.strip);max.MaxSize=Vector2.new(820,plan.strip)
+   strip.AnchorPoint=Vector2.zero;strip.Position=UDim2.new(.02,0,0,1);strip.Size=UDim2.new(.96,outside and -108 or 0,0,plan.strip);max.MaxSize=Vector2.new(820,plan.strip)
    local top=harbor and 6 or plan.strip+4;local bottom=decision and plan.console+9 or 8
    local h=math.max(70,math.min(430,plan.h-top-bottom));panel.Position=UDim2.new(.5,0,0,top);panel.Size=UDim2.new(.96,0,0,h);lim.MaxSize=Vector2.new(620,h)
   else
    strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);max.MaxSize=Vector2.new(650,38)
    local h=harbor and math.clamp(plan.h-124,190,430) or 210;panel.Position=UDim2.new(.5,0,0,harbor and 110 or 149);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
   end
-  if self.lookBody then self.lookBody.Size=UDim2.new(1,-5,0,math.max(plan.compact and 244 or 1,panel.Size.Y.Offset-43)) end
-  if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,plan.compact and 46 or 0);self.helpLabel.Size=UDim2.new(.94,0,0,plan.compact and 136 or 164);self.helpLabel.TextSize=plan.compact and 12 or 14 end
+  local head=plan.compact and 50 or 37
+  self.close.Size=UDim2.fromOffset(plan.compact and 44 or 40,plan.compact and 44 or 31);self.close.Position=UDim2.new(1,-(plan.compact and 48 or 44),0,3)
+  self.heading.Size=UDim2.new(1,-58,0,plan.compact and 42 or 23)
+  for _,page in pairs(self.pages)do page.Position=UDim2.fromOffset(8,head);page.Size=UDim2.new(1,-16,1,-head-6)end
+  if self.lookBody then self.lookBody.Size=UDim2.new(1,-5,0,math.max(plan.compact and 270 or 1,panel.Size.Y.Offset-head-6)) end
+  if self.party then RescueParty.resize(self.party,plan)end
+  if self.chatButtons then
+   local tap=plan.compact and 44 or 25;for i,b in ipairs(self.chatButtons)do local col=(i-1)%4;local row=math.floor((i-1)/4);b.Position=UDim2.new(col*.25,2,0,row*(tap+3));b.Size=UDim2.new(.25,-4,0,tap)end
+   self.feed.Position=UDim2.fromOffset(4,math.ceil(#self.chatButtons/4)*(tap+3)+2)
+  end
+  if self.deckScroll then for _,b in ipairs(self.deckScroll:GetChildren())do if b:IsA("TextButton")then b.Size=UDim2.new(1,-8,0,plan.compact and 44 or 29)end end end
+  if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,plan.compact and 52 or 0);self.helpLabel.Size=UDim2.new(.94,0,0,plan.compact and 136 or 164);self.helpLabel.TextSize=plan.compact and 12 or 14 end
   for _,v in ipairs(strip:GetChildren())do if v:IsA("TextButton")then v.TextSize=plan.compact and 11 or 12 end end
  end
  function self:station(key)
@@ -82,8 +93,8 @@ function S.new(gui,command,id)
  self.careerButton=btn(strip,"Profile",UDim2.fromScale(0,0),UDim2.fromScale(.14,1),function()toggle("career","Your career & rivals")end)
  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
  self.party=RescueParty.new(deckScroll,id,function(code)if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)
- local chat=page("chat",true);local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
- for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*28),UDim2.new(.25,-4,0,25),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
+ local chat=page("chat",true);self.chatButtons={};local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
+ for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);self.chatButtons[i]=btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*28),UDim2.new(.25,-4,0,25),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
  self.feed=label(chat,"Say something to the crew!",UDim2.new(0,4,0,114),UDim2.new(1,-8,0,70),11);self.feed.TextYAlignment=Enum.TextYAlignment.Top
  local scores=page("scores");local scroll=Instance.new("ScrollingFrame");scroll.Size=UDim2.fromScale(1,1);scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.Parent=scores;local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,3);list.Parent=scroll;self.scoreScroll=scroll
  local lookPage=page("look",true);local look=Instance.new("Frame");look.Name="LockerContents";look.BackgroundTransparency=1;look.Size=UDim2.new(1,-5,0,167);look.Parent=lookPage;self.lookBody=look
@@ -151,7 +162,7 @@ function S:update(s)
   line(table.concat({cells[1],cells[2],cells[3]},"  •  "));line(table.concat({cells[4],cells[5],cells[6]},"  •  "))
   if self.watching then
    line("FOLLOW A DIVER • "..#aboard.." aboard",C(45,87,104))
-   for _,q in ipairs(aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "★ " or "")..q.name.." • Watch",UDim2.new(),UDim2.new(1,-8,0,29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(s);self.panel.Visible=false end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
+   for _,q in ipairs(aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "★ " or "")..q.name.." • Watch",UDim2.new(),UDim2.new(1,-8,0,self.compact and 44 or 29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(s);self.panel.Visible=false end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
    line("ESCAPED CREW",C(45,87,104));for _,q in ipairs(s.players) do if q.status=="escaped" then line(q.name.." • +"..q.earned.." pts"..((q.soloLaunchBonus or 0)>0 and " • Solo +1" or "")..((q.closeCallBonus or 0)>0 and " • Close Call +2" or ""),C(59,119,101))end end
   elseif s.logbook then local l=s.logbook;line("Expeditions "..l.matches.."  •  Wins/ties "..l.wins);line("Best "..l.best.." pts  •  Deepest "..l.deepest.." m");line("Solo escapes "..l.solos.."  •  Dives "..l.dives);line(s.logbookSaved and "Saved career • all completed modes" or "Session history • storage unavailable",C(45,87,104))
    for _,milestone in ipairs({{"First Expedition",l.matches>=1},{"Into the Abyss",l.deepest>=600},{"Last Aboard Legend",l.solos>=1},{"Captain",l.wins>=1},{"Veteran",l.dives>=60}}) do line((milestone[2] and "✓ " or "○ ")..milestone[1],milestone[2] and C(147,112,58) or C(58,103,117)) end

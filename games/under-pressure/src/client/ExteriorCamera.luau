@@ -10,7 +10,7 @@ local C=Color3.fromRGB
 local function part(parent,name,size,pos,color,shape)
  local p=Instance.new("Part");p.Name=name;p.Anchored=true;p.CanCollide=false;p.CanQuery=false;p.CanTouch=false;p.CastShadow=false;p.Material=Enum.Material.SmoothPlastic;p.Size=size;p.CFrame=CFrame.new(pos);p.Color=color;p.Shape=shape or Enum.PartType.Ball;p.Parent=parent;return p
 end
-function E.new(gui)
+function E.new(gui,id)
  local frame=Instance.new("Frame");frame.Name="OutsideCamera";frame.AnchorPoint=Vector2.new(0,1);frame.Position=UDim2.new(.035,0,.98,-237);frame.Size=UDim2.fromOffset(145,90);frame.BackgroundColor3=C(34,101,135);frame.Visible=false;frame.Parent=gui
  local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,10);c.Parent=frame
  local stroke=Instance.new("UIStroke");stroke.Color=C(152,222,220);stroke.Thickness=2;stroke.Parent=frame
@@ -23,33 +23,43 @@ function E.new(gui)
  part(sub,"Tail",Vector3.new(1.5,2.45,1.1),Vector3.new(-4.2,0,0),C(232,164,119))
  for _,x in ipairs({-2.45,0,2.45})do part(sub,"Porthole rim",Vector3.new(1.75,1.7,.45),Vector3.new(x,.18,1.15),C(251,229,181));part(sub,"Porthole",Vector3.new(1.36,1.33,.5),Vector3.new(x,.18,1.37),C(82,163,198));part(sub,"Glass gleam",Vector3.new(.45,.18,.12),Vector3.new(x-.2,.5,1.65),C(184,237,233))end
  local bubbles={};for i=1,15 do local q=part(world,"Sea bubble",Vector3.one*(.10+i%4*.055),Vector3.zero,C(202,243,235));q.Transparency=.38;bubbles[i]=q end
- local self={frame=frame,caption=caption,view=view,camera=camera,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=tostring(Players.LocalPlayer.UserId),burst={}}
+ local self={gui=gui,visible=false,frame=frame,caption=caption,view=view,camera=camera,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=id or tostring(Players.LocalPlayer.UserId),burst={}}
  for i=1,24 do local q=part(world,"Collapse bubble",Vector3.one*.15,Vector3.zero,C(198,242,230));q.Transparency=1;self.burst[i]=q end
  caption.Activated:Connect(function()self.collapsed=not self.collapsed;E.resize(self,self.plan)end)
  return self
 end
 function E.resize(self,plan)
  plan=plan or {compact=false,console=228,strip=49};self.plan=plan
- if plan.compact and not self.wasCompact then self.collapsed=true end
+ if plan.compact and not self.wasCompact then self.collapsed=not self.empty end
  self.wasCompact=plan.compact
- local compact=plan.compact;local head=compact and 30 or 20
- if compact and not self.collapsed then
+ local compact=plan.compact;local head=20
+ if compact then
   self.frame.AnchorPoint=Vector2.new(.5,0);self.frame.Position=UDim2.new(.5,0,0,plan.sceneTop)
   self.frame.Size=UDim2.fromOffset(math.min(620,math.floor(plan.w*.94)),plan.sceneHeight)
+  self.caption.Parent=self.gui;self.caption.Position=UDim2.new(.98,-104,0,self.ready and plan.sceneTop or 1);self.caption.Size=UDim2.fromOffset(104,44)
+  self.caption.BackgroundColor3=C(34,101,135);self.caption.BackgroundTransparency=.03;self.caption.TextSize=13;self.caption.ZIndex=6
+  self.view.Position=UDim2.fromOffset(0,0);self.view.Size=UDim2.fromScale(1,1)
  else
-  self.frame.AnchorPoint=compact and Vector2.new(1,0) or Vector2.new(0,1)
-  self.frame.Position=compact and UDim2.new(.985,0,0,plan.strip+5) or UDim2.new(.035,0,1,-plan.console-9)
-  self.frame.Size=UDim2.fromOffset(compact and 104 or 145,self.collapsed and head or 90)
+  self.frame.AnchorPoint=Vector2.new(0,1);self.frame.Position=UDim2.new(.035,0,1,-plan.console-9)
+  self.frame.Size=UDim2.fromOffset(145,self.collapsed and head or 90)
+  self.caption.Parent=self.frame;self.caption.Position=UDim2.fromOffset(0,0);self.caption.Size=UDim2.new(1,0,0,head);self.caption.BackgroundTransparency=1;self.caption.TextSize=10;self.caption.ZIndex=1
+  self.view.Position=UDim2.fromOffset(0,head);self.view.Size=UDim2.new(1,0,1,-head)
  end
- self.caption.Size=UDim2.new(1,0,0,head);self.caption.Text=self.collapsed and "OUTSIDE  ▸" or compact and "OUTSIDE  •  CABIN ▾" or "OUTSIDE  ▾"
- self.view.Position=UDim2.fromOffset(0,head);self.view.Size=UDim2.new(1,0,1,-head);self.view.Visible=not self.collapsed
+ self.caption.Text=self.collapsed and "OUTSIDE  ▸" or compact and "CABIN  ▸" or "OUTSIDE  ▾"
+ self.view.Visible=not self.collapsed;E.show(self,self.visible)
+end
+function E.show(self,visible)
+ self.visible=visible==true
+ self.frame.Visible=self.visible and (not self.wasCompact or not self.collapsed)
+ self.caption.Visible=self.visible
 end
 function E.setEmpty(self,empty)
  if self.empty==empty then return end;self.empty=empty
  if self.plan and self.plan.compact then self.collapsed=not empty;E.resize(self,self.plan) end
 end
 function E.update(self,s)
- self.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true);Worlds.set(self.worldArt,s.round)
+ local ready=s.phase=="lobby" or s.phase=="finished";if self.ready~=ready then self.ready=ready;E.resize(self,self.plan)end
+ E.show(self,s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true));Worlds.set(self.worldArt,s.round)
  local paint=Ship.catalog[s.ship] and s.ship or "classic";if self.paint~=paint then self.paint=paint;self.sub:Destroy();self.sub=ShipArt.create(self.world,Ship.catalog[paint])end
  local dive=s.match..":"..s.round;local key=dive..":"..tostring(s.last and s.last.depth)..":"..tostring(s.last and s.last.imploded)
  if key==self.key then return end;self.key=key

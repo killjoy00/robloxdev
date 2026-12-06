@@ -15,8 +15,8 @@ end
 local function part(parent,size,pos,color,shape)
  local p=Instance.new("Part");p.Size=size;p.Position=pos;p.Color=color;p.Shape=shape or Enum.PartType.Ball;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=parent;return p
 end
-function O.new(gui,react)
- local self={key="",at=0,art=nil,stage="",dismissed=false,stageAt=0,arts={},id=tostring(Players.LocalPlayer.UserId)}
+function O.new(gui,react,id)
+ local self={key="",at=0,art=nil,stage="",dismissed=false,stageAt=0,arts={},id=id or tostring(Players.LocalPlayer.UserId)}
  local frame=Instance.new("Frame");frame.Name="DiveOutcome";frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.36);frame.Size=UDim2.new(.94,0,.43,0);frame.BackgroundColor3=C(13,48,77);frame.Visible=false;frame.ZIndex=12;frame.Parent=gui
  local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(620,380);cap.Parent=frame
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,18);corner.Parent=frame
@@ -105,7 +105,7 @@ function O.resize(self,plan,finished)
  if plan.compact then
   local top=plan.strip+4;local h=Mobile.outcomeHeight(plan)
   self.frame.Size=UDim2.new(.94,0,0,h);self.frame.Position=UDim2.new(.5,0,0,top+h/2);self.cap.MaxSize=Vector2.new(620,h)
-  self.close.Size=UDim2.fromOffset(88,40);self.close.Position=UDim2.new(1,-92,0,3);self.close.Text=finished and "Continue" or "Close";self.close.TextSize=14
+  self.close.Size=UDim2.fromOffset(88,44);self.close.Position=UDim2.new(1,-92,0,3);self.close.Text=finished and "Continue" or "Close";self.close.TextSize=14
   self.heading.Size=UDim2.new(.94,-88,.20,0);self.content.Position=UDim2.fromScale(.05,h<220 and .31 or .20);self.content.Size=UDim2.fromScale(.90,h<220 and .44 or .55)
   self.reactions.Size=UDim2.new(.96,0,0,40);self.reactions.Position=UDim2.new(.02,0,1,4)
  else
