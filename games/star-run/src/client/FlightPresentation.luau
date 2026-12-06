@@ -47,7 +47,9 @@ function P:begin(kind,duration,title,sub,color,roster)
     if self.reduced then return end
     self.sequence={kind=kind,start=self.time,duration=duration}
     self.title.Text=title;self.title.TextColor3=color or self.C.cyan;self.sub.Text=sub
-    self.banner.Visible=true;self.skip.Visible=true
+    -- The combat HUD already announces arrivals, bosses and warp warnings.
+    -- Do not cover live combat with a second banner or floating skip control.
+    self.banner.Visible=kind=="departure";self.skip.Visible=kind=="departure"
     if kind=="departure" then
         self.banner.Position=UDim2.fromScale(.09,.065);self.banner.Size=UDim2.new(.82,0,0,56)
         self.title.TextSize=19;Typography.fixed(self.title,19);Typography.fixed(self.sub,14)
@@ -111,7 +113,7 @@ function P:tick(dt)
     end
     local count=self.low and 6 or 18
     for i,m in ipairs(self.marks) do
-        m.Visible=t.kind~="departure" and i<=count
+        m.Visible=t.kind=="victory" and i<=count
         if m.Visible then
             local angle=i*2.39996
             local radius=t.kind=="victory" and (.04+.40*a) or t.kind=="boss" and (.43-.30*a) or t.kind=="arrival" and (.12+.22*a) or (.07+.44*((a+i*.057)%1))
