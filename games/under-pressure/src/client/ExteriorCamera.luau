@@ -23,7 +23,7 @@ function E.new(gui)
  part(sub,"Tail",Vector3.new(1.5,2.45,1.1),Vector3.new(-4.2,0,0),C(232,164,119))
  for _,x in ipairs({-2.45,0,2.45})do part(sub,"Porthole rim",Vector3.new(1.75,1.7,.45),Vector3.new(x,.18,1.15),C(251,229,181));part(sub,"Porthole",Vector3.new(1.36,1.33,.5),Vector3.new(x,.18,1.37),C(82,163,198));part(sub,"Glass gleam",Vector3.new(.45,.18,.12),Vector3.new(x-.2,.5,1.65),C(184,237,233))end
  local bubbles={};for i=1,15 do local q=part(world,"Sea bubble",Vector3.one*(.10+i%4*.055),Vector3.zero,C(202,243,235));q.Transparency=.38;bubbles[i]=q end
- local self={frame=frame,caption=caption,view=view,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=tostring(Players.LocalPlayer.UserId),burst={}}
+ local self={frame=frame,caption=caption,view=view,camera=camera,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=tostring(Players.LocalPlayer.UserId),burst={}}
  for i=1,24 do local q=part(world,"Collapse bubble",Vector3.one*.15,Vector3.zero,C(198,242,230));q.Transparency=1;self.burst[i]=q end
  caption.Activated:Connect(function()self.collapsed=not self.collapsed;E.resize(self,self.plan)end)
  return self
@@ -32,12 +32,21 @@ function E.resize(self,plan)
  plan=plan or {compact=false,console=228,strip=49};self.plan=plan
  if plan.compact and not self.wasCompact then self.collapsed=true end
  self.wasCompact=plan.compact
- local compact=plan.compact;local head=compact and 28 or 20
- self.frame.AnchorPoint=compact and Vector2.new(1,0) or Vector2.new(0,1)
- self.frame.Position=compact and UDim2.new(.985,0,0,plan.strip+5) or UDim2.new(.035,0,1,-plan.console-9)
- self.frame.Size=UDim2.fromOffset(compact and 104 or 145,self.collapsed and head or compact and 78 or 90)
- self.caption.Size=UDim2.new(1,0,0,head);self.caption.Text=self.collapsed and "OUTSIDE  ▸" or "OUTSIDE  ▾"
+ local compact=plan.compact;local head=compact and 30 or 20
+ if compact and not self.collapsed then
+  self.frame.AnchorPoint=Vector2.new(.5,0);self.frame.Position=UDim2.new(.5,0,0,plan.sceneTop)
+  self.frame.Size=UDim2.fromOffset(math.min(620,math.floor(plan.w*.94)),plan.sceneHeight)
+ else
+  self.frame.AnchorPoint=compact and Vector2.new(1,0) or Vector2.new(0,1)
+  self.frame.Position=compact and UDim2.new(.985,0,0,plan.strip+5) or UDim2.new(.035,0,1,-plan.console-9)
+  self.frame.Size=UDim2.fromOffset(compact and 104 or 145,self.collapsed and head or 90)
+ end
+ self.caption.Size=UDim2.new(1,0,0,head);self.caption.Text=self.collapsed and "OUTSIDE  ▸" or compact and "OUTSIDE  •  CABIN ▾" or "OUTSIDE  ▾"
  self.view.Position=UDim2.fromOffset(0,head);self.view.Size=UDim2.new(1,0,1,-head);self.view.Visible=not self.collapsed
+end
+function E.setEmpty(self,empty)
+ if self.empty==empty then return end;self.empty=empty
+ if self.plan and self.plan.compact then self.collapsed=not empty;E.resize(self,self.plan) end
 end
 function E.update(self,s)
  self.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true);Worlds.set(self.worldArt,s.round)
@@ -55,6 +64,11 @@ end
 function E.frame(self,s,depth,reduced)
  local now=os.clock();if now-self.lastFrame<.06 then return end;self.lastFrame=now
  if not self.frame.Visible or self.collapsed then return end
+ if self.plan and self.plan.compact then
+  local size=self.view.AbsoluteSize;local aspect=math.max(.25,size.X/math.max(1,size.Y))
+  local tan=math.tan(math.rad(21.5));local dist=math.max(17,6/(tan*aspect)+2,4.6/tan+2)
+  self.camera.CFrame=CFrame.lookAt(Vector3.new(0,2,dist),Vector3.zero)
+ else self.camera.CFrame=CFrame.lookAt(Vector3.new(0,2,17),Vector3.zero) end
  local t=reduced and 0 or now;self.view.BackgroundColor3=Worlds.color(s.round,depth):Lerp(C(18,65,104),.26);Worlds.frame(self.worldArt,depth,reduced,now)
  local age=math.max(0,now-self.at);local collapse=D.collapse(age,reduced);local scale=self.failed and collapse.scale or 1
  self.sub:ScaleTo(scale);self.sub:PivotTo(CFrame.new(0,-.15+math.sin(t*1.4)*.17,0)*CFrame.Angles(0,0,-.08+math.sin(t*.7)*.03));if self.failed and not collapse.showHull then self.sub:PivotTo(CFrame.new(0,-35,0))end
