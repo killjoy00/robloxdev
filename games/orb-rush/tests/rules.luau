@@ -31,7 +31,7 @@ assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==
 assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="stadium")
 assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
 local legacy=P.normalize(25)
-assert(legacy.best==25 and legacy.rounds==0 and legacy.version==2)
+assert(legacy.best==25 and legacy.rounds==0 and legacy.version==3)
 local p=P.apply(25,"round-1",s,true)
 assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
 local dup=P.apply(p,"round-1",s,true)
@@ -80,12 +80,13 @@ for _,v in ipairs({{320,568,true},{360,640,true},{390,780,true},{568,280,true},{
     for key,value in pairs(layout) do
         if type(value)=="table" then assert(L.fits(value,w,h),key.." outside "..w.."x"..h) end
     end
-    for _,key in ipairs({"mute","careerButton","scoreButton","dash"}) do
+    for _,key in ipairs({"mute","careerButton","queueButton","scoreButton","dash"}) do
         local rect=layout[key]; assert(rect.w>=44 and rect.h>=44,key.." below touch minimum")
     end
     assert(not L.overlap(layout.top,layout.mute))
     assert(not L.overlap(layout.top,layout.result))
     assert(not L.overlap(layout.mute,layout.careerButton))
+    assert(not L.overlap(layout.careerButton,layout.queueButton))
     assert(not L.overlap(layout.mute,layout.scoreButton))
     assert(not L.overlap(layout.top,layout.dash))
     assert(not L.overlap(layout.lead,layout.dash))
@@ -95,3 +96,44 @@ for _,v in ipairs({{320,568,true},{360,640,true},{390,780,true},{568,280,true},{
 end
 print("ORB_MATCH_AND_VIEWPORT_PASS")
 require("./balance-sim").report()
+
+local C=require("../src/shared/Career")
+local zero=P.normalize(nil)
+assert(C.progress(zero).level==1 and C.progress(zero).needed==300)
+assert(C.progress({points=299}).level==1 and C.progress({points=300}).level==2)
+assert(C.progress({points=899}).level==2 and C.progress({points=900}).level==3)
+assert(not C.canEquip(zero,"trail","nova") and C.canEquip(zero,"trail","classic"))
+assert(not C.canEquip(zero,"garbage","classic") and not C.canEquip(zero,"title","nova"))
+local earned=P.normalize({version=2,rounds=2,points=200,wins=1,best=115})
+assert(C.progress(earned).level==2 and earned.best==115 and earned.title=="rookie")
+local equip={kind="equip",id="equip-1",slot="trail",item="ember"}
+local selected=P.applyOperation(earned,equip)
+assert(selected.trail=="ember" and selected.rounds==2 and selected.points==200)
+local locked=P.applyOperation(selected,{kind="equip",id="equip-2",slot="trail",item="prism"})
+assert(locked.trail=="ember" and not table.find(locked.receipts,"equip-2"))
+assert(P.applyOperation(selected,equip).trail=="ember" and #P.applyOperation(selected,equip).receipts==1)
+assert(P.normalize({trail="prism",title="legend"}).trail=="classic")
+local day,week=C.periods(0)
+assert(day==0 and week==0)
+assert(select(2,C.periods(4*86400))==1) -- Monday 1970-01-05
+local matchScore={bank=100,collected=20,deposits=6,largest=12}
+local m1={kind="round",id="mission-1",score=matchScore,won=false,day=100,week=14}
+local m2={kind="round",id="mission-2",score=matchScore,won=false,day=100,week=14}
+local first=P.applyOperation(zero,m1)
+assert(first.challengeXP==0 and first.daily["100"].rounds==1)
+local second=P.applyOperation(first,m2)
+assert(second.challengeXP==250 and second.rounds==2 and second.points==200)
+local read=P.public(second,100,14)
+assert(read.daily[1].done and read.daily[2].done and read.daily[3].done)
+assert(not read.weekly[1].done and read.progress.xp==550)
+assert(P.applyOperation(second,m2).challengeXP==250 and P.applyOperation(second,m2).rounds==2)
+local tomorrow=P.applyOperation(second,{kind="round",id="mission-3",score=matchScore,won=false,day=101,week=14})
+assert(tomorrow.daily["101"].rounds==1 and tomorrow.weekly["14"].rounds==3 and tomorrow.challengeXP==250)
+local late=P.applyOperation(tomorrow,{kind="round",id="mission-4",score=matchScore,won=false,day=100,week=14})
+assert(late.daily["100"].rounds==3 and late.challengeXP==250)
+local future=P.applyOperation(late,{kind="round",id="mission-5",score=matchScore,won=false,day=104,week=15})
+assert(future.daily["100"]==nil and future.daily["104"].rounds==1 and future.weekly["15"].rounds==1)
+assert(P.public(future,105,15).daily[1].value==0)
+assert(#C.unlockedBetween(zero,earned)==2)
+assert(C.milestones(second)[1].done and C.milestones(second)[3].done)
+print("ORB_CAREER_COSMETICS_MISSIONS_PASS")
