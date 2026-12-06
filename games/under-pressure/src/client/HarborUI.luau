@@ -50,8 +50,8 @@ function H.resize(self,plan)
  local short,compact=plan.short,plan.compact
  self.heading.Visible=not short
  if short then
-  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.18,4,.17,36)end
-  set(self.record,.745,4,.24,36);set(self.status,.02,44,.70,34);set(self.routeText,.02,44,.70,34);set(self.routeButton,.75,44,.235,34);set(self.leave,.75,44,.235,34)
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.15,4,.142,38)end
+  set(self.record,.617,4,.17,38);set(self.status,.02,44,.70,34);set(self.routeText,.02,44,.70,34);set(self.routeButton,.75,44,.235,34);set(self.leave,.75,44,.235,34)
  elseif compact then
   set(self.heading,.02,2,.64,27);set(self.record,.69,2,.29,28)
   for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,33,.226,36)end
@@ -107,7 +107,12 @@ function H.frame(self,s,id,now,blocked)
   self.badge.Text=selected.name.."\n"..(distance and distance.." studs" or "Board here");self.pin.Enabled=not blocked and not unavailable and not atBay
   self.routeButton.Text=self.canBoard and (self.boardBusy and "Boarding…" or "Board") or "Clear"
  else self.routeText.Text="Tap a berth above to find your submarine.";self.routeButton.Text="Crews" end
- self.status.Visible=not self.compact or own~=nil or hasNote or selected==nil;self.routeText.Visible=not self.compact or (selected~=nil and own==nil and not hasNote)
+ if self.short then
+  local expanded=own~=nil or selected~=nil or hasNote
+  local h=expanded and 82 or 48;self.root.Size=UDim2.new(.95,0,0,h);self.limit.MaxSize=Vector2.new(780,h)
+  self.status.Visible=expanded and (own~=nil or hasNote or selected==nil);self.routeText.Visible=expanded and selected~=nil and own==nil and not hasNote
+  self.routeButton.Position=UDim2.new(expanded and .75 or .80,0,0,expanded and 44 or 4);self.routeButton.Size=UDim2.new(expanded and .235 or .185,0,0,expanded and 34 or 38)
+ else self.status.Visible=not self.compact or own~=nil or hasNote or selected==nil;self.routeText.Visible=not self.compact or (selected~=nil and own==nil and not hasNote)end
  self.routeButton.Visible=not self.compact or own==nil or own.launching
  self.routeButton.BackgroundColor3=self.canBoard and C(62,150,112) or C(51,126,141)
 end

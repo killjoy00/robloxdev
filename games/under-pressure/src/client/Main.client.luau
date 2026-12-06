@@ -229,7 +229,7 @@ local function responsive()
  if key==layoutKey then return end
  layoutKey=key;layout=Mobile.plan(dims.X,dims.Y);cameraPose=nil
  local ok,rect=pcall(function()return GuiService:GetInsetArea(Enum.ScreenInsets.None)end)
- fullY=ok and rect.Min.Y or 0;fullH=ok and rect.Height or layout.h
+ fullY=ok and rect.Min.Y or 0;fullH=ok and (rect.Max.Y-rect.Min.Y) or layout.h
  if fullH<=0 then fullH=layout.h end
  local compact,short=layout.compact,layout.short
  panel.Position=UDim2.new(.5,0,1,-4);panel.Size=UDim2.new(compact and .97 or .94,0,0,layout.console);limit.MaxSize=Vector2.new(compact and 850 or 700,layout.console)
@@ -330,6 +330,7 @@ RunService.RenderStepped:Connect(function(dt)
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
  social:resize(layout,inHarbor,active()==true)
+ if active() and social.page=="deck" and social.wasWatching==false and social.panel.Visible and layout.short then social.panel.Visible=false end
  if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end
@@ -347,6 +348,7 @@ RunService.RenderStepped:Connect(function(dt)
  if layout.compact then social.liveFeed.Visible=false end
  Outcome.resize(outcome,layout,s.phase=="finished")
  panel.Visible=not (layout.compact and s.phase=="break" and outcome.frame.Visible)
+ if layout.compact and social.panel.Visible and not active() and not outcome.frame.Visible then panel.Visible=false end
  if layout.compact and outcome.frame.Visible then outside.frame.Visible=false elseif layout.compact then outside.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true) end
  cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
