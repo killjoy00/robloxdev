@@ -3,6 +3,7 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
+local Typography=require(shared:WaitForChild("Typography"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Progression=require(shared:WaitForChild("Progression"))
 local Meta=require(shared:WaitForChild("Meta"))
@@ -23,11 +24,11 @@ local function corner(o,c)
 end
 local function label(parent,pos,size,t,c,max,align)
     local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=c or cream,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1,TextXAlignment=align or Enum.TextXAlignment.Center})
-    return l
+    return Typography.set(l,max or 18)
 end
 local function button(parent,pos,size,t,c,fn)
     local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,BackgroundColor3=slate,TextColor3=c or cream,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=16,TextWrapped=true,BorderSizePixel=0})
-    corner(b,c);b.Activated:Connect(fn);return b
+    corner(b,c);b.Activated:Connect(fn);return Typography.set(b,16)
 end
 local function rootPart()
     local char=Players.LocalPlayer.Character
@@ -57,7 +58,7 @@ function Nav.new(parent,hud,track,close)
         local tint=Color3.fromRGB(table.unpack(c))
         local b=button(floor,mapPos(x,z),UDim2.fromScale(w,h),txt,tint,function() track(id) end)
         b.AnchorPoint=Vector2.new(.5,.5);b.TextColor3=cream
-        if id=="launch" then b.BackgroundColor3=cyan;b.TextColor3=ink;b.TextSize=18 end
+        if id=="launch" then b.BackgroundColor3=cyan;b.TextColor3=ink;Typography.set(b,18,13) end
         self.markers[id]=b
     end
     for _,s in ipairs(Layout.Zones) do
