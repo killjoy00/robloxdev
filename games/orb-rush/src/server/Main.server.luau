@@ -163,6 +163,7 @@ local function onCharacter(p,c)
     if not root or not hum or p.Character~=c or players[p]~=st then return end
     local destination=((phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p) and st.roundSpawn or lobbyPos(p)
     place(p,destination); carryVisual(p,scoreFor(p))
+    if not participants[p.UserId] and st.tutorial==1 then c:SetAttribute("OrbRushCarry",1) end
     hum.Died:Connect(function()
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
     end)
@@ -311,9 +312,9 @@ end
 local function practice(p,st,root)
     if root.Position.Y< -8 or (planar(root.Position-Arena.Lobby).Magnitude>53) then place(p,lobbyPos(p)); return end
     if st.tutorial==0 and (root.Position-Arena.PracticeOrb).Magnitude<5 then
-        st.tutorial=1; fx:FireClient(p,"practice",1)
+        st.tutorial=1; if p.Character then p.Character:SetAttribute("OrbRushCarry",1) end; fx:FireClient(p,"practice",1)
     elseif st.tutorial==1 and planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8 then
-        st.tutorial=2; fx:FireClient(p,"practice",2)
+        st.tutorial=2; if p.Character then p.Character:SetAttribute("OrbRushCarry",0) end; fx:FireClient(p,"practice",2)
     end
 end
 task.spawn(function()
@@ -332,7 +333,7 @@ task.spawn(function()
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         if t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
-                                if planar(root.Position-pad.pos).Magnitude<3.6 and root.Position.Y<6 then
+                                if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
                                     st.padAt=t+2
                                     if pad.kind=="jump" then
                                         root.AssemblyLinearVelocity=Vector3.new(root.AssemblyLinearVelocity.X,66,root.AssemblyLinearVelocity.Z)
@@ -390,7 +391,10 @@ local function intermission()
     phase="INTERMISSION"; votes={}; scores={}; participants={}; bots={}; results={}
     botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
     eventName=""; eventUntil=0; winnerText=""
-    for p,st in pairs(players) do place(p,lobbyPos(p)); st.nextDash=0; carryVisual(p,nil) end
+    for p,st in pairs(players) do
+        place(p,lobbyPos(p)); st.nextDash=0; carryVisual(p,nil)
+        if p.Character and st.tutorial==1 then p.Character:SetAttribute("OrbRushCarry",1) end
+    end
     endsAt=clock()+Rules.Intermission
     while clock()<endsAt do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
