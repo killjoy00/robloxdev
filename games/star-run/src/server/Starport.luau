@@ -65,8 +65,9 @@ function Port.build()
     root=Instance.new("Folder");root.Name="StarportOne";root.Parent=workspace
     -- Matte surfaces, restrained accents, and a direct sight line from arrival
     -- to the only launch bay. The background is intentionally quiet.
-    Lighting.Ambient=Color3.fromRGB(162,175,192);Lighting.OutdoorAmbient=Color3.fromRGB(145,161,187)
-    Lighting.Brightness=2.5;Lighting.ClockTime=14;Lighting.EnvironmentDiffuseScale=.72;Lighting.EnvironmentSpecularScale=.30;Lighting.ExposureCompensation=.05
+    -- Darker fill and controlled highlights retain shape, contrast and saturated accents.
+    Lighting.Ambient=Color3.fromRGB(86,101,128);Lighting.OutdoorAmbient=Color3.fromRGB(75,90,119)
+    Lighting.Brightness=1.85;Lighting.ClockTime=14;Lighting.EnvironmentDiffuseScale=.45;Lighting.EnvironmentSpecularScale=.50;Lighting.ExposureCompensation=-.14
     block("Station deck",Layout.Floor[1],1,Layout.Floor[2],0,-.5,0,Color3.fromRGB(40,54,73),Enum.Material.SmoothPlastic,true)
     -- Large, subtle floor sections instead of hundreds of checkerboard tiles.
     for x=-60,60,40 do for z=-54,54,36 do
@@ -75,14 +76,14 @@ function Port.build()
     block("Launch concourse",18,.08,60,0,.075,14,Color3.fromRGB(67,85,105))
     for _,side in ipairs({-1,1}) do
         block("Launch lane",.38,.12,59,side*9,.13,14,Color3.fromRGB(75,204,220),N)
-        block("Side bulkhead",1.5,23,144,side*81,11.5,0,Color3.fromRGB(171,188,204),nil,true)
+        block("Side bulkhead",1.5,23,144,side*81,11.5,0,Color3.fromRGB(113,139,164),nil,true)
         block("Side kickplate",1.6,3.2,143,side*80.9,1.6,0,dark)
         block("Side wall inset",1.6,8,143,side*80.8,11,0,Color3.fromRGB(75,94,117),nil,false)
     end
     for _,z in ipairs({5,40}) do
         block("Side access aisle",140,.065,9,0,.065,z,Color3.fromRGB(57,73,92))
     end
-    block("Arrival bulkhead",164,23,1.4,0,11.5,71,Color3.fromRGB(155,173,192),nil,true)
+    block("Arrival bulkhead",164,23,1.4,0,11.5,71,Color3.fromRGB(104,127,155),nil,true)
     local safety=block("Invisible safety barrier",164,20,1.5,0,10,-59,trim,nil,true);safety.Transparency=1
     local glass=block("Panoramic observation window",164,21,.6,0,10.5,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.92;glass.Reflectance=0
     block("Window header",164,1.6,2,0,21.6,-59,dark,nil,true)
