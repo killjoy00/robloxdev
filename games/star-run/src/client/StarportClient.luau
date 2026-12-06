@@ -10,6 +10,7 @@ local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
 local Typography=require(shared:WaitForChild("Typography"))
+local Cinematics=require(shared:WaitForChild("StationCinematics"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
 local Choices=require(shared:WaitForChild("Choices"))
@@ -88,8 +89,10 @@ function Client.new(root,openExisting,send,settings,cue)
     self.target=button(self.arcadeArea,UDim2.fromScale(.2,.2),UDim2.fromScale(.22,.27),"TAP",function() self:hit() end,mint)
     self.cinema=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
     self.cinemaTitle=text(self.cinema,UDim2.new(.06,0,0,10),UDim2.new(.88,0,0,32),"",cyan,23)
+    self.cinemaTitle.TextXAlignment=Enum.TextXAlignment.Left;Typography.fixed(self.cinemaTitle,21)
     self.cinemaCaption=text(self.cinema,UDim2.new(.06,0,1,-63),UDim2.new(.70,-20,0,38),"",white,17)
-    self.cinemaCaption.BackgroundColor3=dark;self.cinemaCaption.BackgroundTransparency=.16;rounded(self.cinemaCaption,Color3.fromRGB(86,116,140))
+    self.cinemaCaption.BackgroundColor3=dark;self.cinemaCaption.BackgroundTransparency=.10;rounded(self.cinemaCaption,Color3.fromRGB(86,116,140))
+    Typography.fixed(self.cinemaCaption,16)
     self.skip=button(self.cinema,UDim2.new(1,-96,1,-63),UDim2.fromOffset(84,38),"Skip",function() self:skipCinema() end,white)
     self.cinemaRail=new("Frame",self.cinema,{Position=UDim2.new(.06,0,1,-18),Size=UDim2.new(.88,0,0,3),BackgroundColor3=dark,BorderSizePixel=0})
     self.cinemaProgress=new("Frame",self.cinemaRail,{Size=UDim2.fromScale(0,1),BackgroundColor3=cyan,BorderSizePixel=0})
@@ -392,7 +395,38 @@ function Client:cleanup()
     for _,m in ipairs(t.followers or {}) do m:Destroy() end
     if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase) end
     if t.source and t.source.Parent then for _,p in ipairs(t.source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
-    self.transition=nil;self:restoreCamera()
+    self.transition=nil
+    local camera=workspace.CurrentCamera;if camera and t.savedFov then camera.FieldOfView=t.savedFov end
+    self:restoreCamera()
+end
+function Client:renderShot(t,elapsed)
+    local shot=Cinematics.sample(t.shot,elapsed)
+    self.cinemaProgress.Size=UDim2.fromScale(shot.progress,1)
+    self.cinemaCaption.Text=shot.caption
+    self.cinemaTitle.Visible=elapsed<1.8 or (t.dead and elapsed>=6.2)
+    if t.dead and elapsed>=6.2 then self.cinemaTitle.Text="PILOT RECOVERED" end
+    local camera=workspace.CurrentCamera
+    if t.model and camera then
+        local pos=Vector3.new(table.unpack(shot.p))
+        t.model:PivotTo(CFrame.new(pos)*CFrame.Angles(0,shot.yaw,0))
+        if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase*CFrame.new(0,16*shot.gate,0)) end
+        for _,p in ipairs(t.trails or {}) do p.Transparency=math.clamp(.86-.72*shot.thrust,0,1) end
+        for i,m in ipairs(t.followers or {}) do
+            local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.7,i*4)
+            m:PivotTo(CFrame.new(pos+offset)*CFrame.Angles(0,shot.yaw,0))
+        end
+        camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=shot.fov
+        local target=pos+Vector3.new(0,.3,0)
+        if t.dead and elapsed>=6.2 then
+            local char=Players.LocalPlayer.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart")
+            if hrp and (hrp.Position-pos).Magnitude<24 then
+                target=target:Lerp(hrp.Position,.35*math.clamp((elapsed-6.2)/2.2,0,1))
+            end
+        end
+        camera.CFrame=CFrame.lookAt(Vector3.new(table.unpack(shot.camera)),target)
+    end
+    self.cinema.BackgroundTransparency=t.model and 1-shot.fade or .18
+    return shot.done
 end
 function Client:depart(name,arg)
     local s=self.state
@@ -407,7 +441,7 @@ function Client:depart(name,arg)
     self.arcadeEnd=nil;self.panel=false;self.custom=nil;self.course=nil
     self.nav:select(nil)
     self.cue("start",.43,.91)
-    local t={kind="depart",name=name,arg=arg,start=self.clock,id=id}
+    local t={kind="depart",shot="depart",name=name,arg=arg,start=self.clock,id=id,savedFov=workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView}
     self.transition=t;self.cinema.BackgroundTransparency=1
     self.cinemaTitle.Text=name=="daily" and "DAILY CHALLENGE / "..s.daily.day or name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
     self.cinemaCaption.Text="Boarding "..Campaign.Ships[id].name.." · engines online"
@@ -420,6 +454,7 @@ function Client:depart(name,arg)
         for _,p in ipairs(source:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
         workspace.CurrentCamera.CameraType=Enum.CameraType.Scriptable
     end
+    if t.model then self:renderShot(t,0) end
     self:visibility()
     if s.profile.settings.reduced then self:commitDeparture() end
     return true
@@ -428,6 +463,7 @@ function Client:commitDeparture()
     local t=self.transition
     if not t or t.kind~="depart" or t.sent then return end
     t.sent=self.clock;self.cinemaCaption.Text="Entering combat…"
+    if self.qaPreview then self:cleanup();self:visibility();return end
     self.send(t.name,t.arg)
 end
 function Client:skipCinema()
@@ -443,8 +479,7 @@ function Client:arrive(previous,s)
     local identity=previous.personalIdentity or s.profile.identity or {}
     local ship=previous.shipId
     if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
-    local bay=dead and Layout.RecoveryBay or Layout.Bay
-    local t={kind="arrive",dead=dead,start=self.clock,duration=dead and 6.4 or 4.2,base=CFrame.new(bay.x,bay.y,bay.z)}
+    local t={kind="arrive",shot=dead and "recovery" or "returnShip",dead=dead,start=self.clock,savedFov=workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView}
     self.transition=t;self.cinema.BackgroundTransparency=1
     self.cinemaTitle.Text=dead and "RECOVERY IN PROGRESS" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
     self.cinemaCaption.Text=dead and "Escape capsule approaching Starport One." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
@@ -458,9 +493,8 @@ function Client:arrive(previous,s)
             t.source=docked
             for _,p in ipairs(docked:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=1 end end
         end
-        local initial=t.base.Position+Vector3.new(-9,dead and 9 or 8,-24)
-        t.model:PivotTo(CFrame.lookAt(initial,t.base.Position))
-        workspace.CurrentCamera.CFrame=CFrame.lookAt(initial+Vector3.new(9,5,10),initial)
+        t.gate=port and port:FindFirstChild("LaunchGate");if t.gate then t.gateBase=t.gate:GetPivot() end
+        t.trails={};for _,p in ipairs(t.model:GetDescendants()) do if p:IsA("BasePart") and p.Name=="EngineTrail" then table.insert(t.trails,p) end end
         if previous.coop and previous.win then
             t.followers={}
             for _,m in ipairs(previous.convoy or {}) do
@@ -472,6 +506,7 @@ function Client:arrive(previous,s)
             end
         end
     end
+    self:renderShot(t,0)
 end
 function Client:update(s)
     local previous=self.state
@@ -516,65 +551,13 @@ function Client:tick(dt)
     end
     local t=self.transition
     if t then
-        local elapsed=self.clock-t.start
-        local camera=workspace.CurrentCamera
+        local done=self:renderShot(t,self.clock-t.start)
         if t.kind=="depart" then
-            local a=math.clamp(elapsed/4.4,0,1)
-            self.cinemaProgress.Size=UDim2.fromScale(a,1)
-            if not t.sent then
-                self.cinemaCaption.Text=a<.22 and "Boarding "..Campaign.Ships[t.id].name or a<.48 and "Launch clearance • shutters opening" or a<.76 and "Thrusters online • departure vector locked" or "Cleared for hyperspace"
-            end
-            if t.model and camera then
-                local base=t.base.Position;local lift=math.clamp((a-.20)/.80,0,1)
-                local pos=base+Vector3.new(0,3.5*math.min(1,lift*2),-52*lift*lift)
-                t.model:PivotTo(CFrame.new(pos))
-                if t.gate and t.gate.Parent then t.gate:PivotTo(t.gateBase*CFrame.new(0,15*math.clamp(a*3,0,1),0)) end
-                for _,p in ipairs(t.trails or {}) do p.Transparency=.72-.58*lift end
-                camera.CameraType=Enum.CameraType.Scriptable
-                -- Side-follow camera starts beyond the physical launch marquee.
-                local cameraPos=pos+Vector3.new(13-4*a,6+2*a,10)
-                camera.CFrame=CFrame.lookAt(cameraPos,pos+Vector3.new(0,0,-2))
-            end
-            self.cinema.BackgroundTransparency=t.model and (1-math.clamp((a-.94)*16.67,0,1)) or .18
-            if a>=1 then self:commitDeparture() end
-            if t.sent and self.clock-t.sent>9 and not (self.state and self.state.busy) then
+            if done then self:commitDeparture() end
+            if t.sent and self.transition==t and self.clock-t.sent>9 and not (self.state and self.state.busy) then
                 self:cleanup();self.tip.Text="Flight not confirmed. Tap Start Run to retry.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
             end
-        else
-            local a=math.clamp(elapsed/t.duration,0,1)
-            self.cinemaProgress.Size=UDim2.fromScale(a,1)
-            local landing=math.clamp(a/(t.dead and .72 or .85),0,1)
-            local approach=1-(1-landing)^2
-            if t.dead then
-                self.cinemaTitle.Text=landing>=1 and "PILOT RECOVERED" or "RECOVERY IN PROGRESS"
-                self.cinemaCaption.Text=landing<.45 and "Escape capsule approaching Starport One." or landing<1 and "Braking for the recovery pad." or "Capsule safely docked. Welcome home, pilot."
-            end
-            if t.model and camera then
-                local base=t.base.Position
-                local pos=base+Vector3.new(-9*(1-approach),9*(1-landing)^2,-24*(1-approach))
-                local direction=Vector3.new(9,0,24).Unit
-                local pose=CFrame.lookAt(pos,pos+direction)
-                if landing>=.8 then pose=pose:Lerp(CFrame.new(pos)*CFrame.Angles(0,t.dead and math.pi or 0,0),math.clamp((landing-.8)/.2,0,1)) end
-                t.model:PivotTo(pose)
-                for i,m in ipairs(t.followers or {}) do
-                    local offset=Vector3.new((i%2==0 and 1 or -1)*(4+math.floor(i/2)*2),.6+2*(1-landing),i*3)
-                    m:PivotTo(CFrame.lookAt(pos+offset,pos+offset+direction))
-                end
-                camera.CameraType=Enum.CameraType.Scriptable
-                local cameraPos=pos+Vector3.new(10-2*landing,5+1.5*landing,9)
-                local target=pos+Vector3.new(0,.4,0)
-                if t.dead and landing>=1 then
-                    local hold=math.clamp((a-.72)/.28,0,1)
-                    local char=Players.LocalPlayer.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart")
-                    if hrp and (hrp.Position-base).Magnitude<24 then
-                        target=target:Lerp(hrp.Position,.38*hold);cameraPos=cameraPos+Vector3.new(3,1,2)*hold
-                    end
-                end
-                camera.CFrame=CFrame.lookAt(cameraPos,target)
-            end
-            self.cinema.BackgroundTransparency=t.model and 1 or .18
-            if a>=1 then self:cleanup();self:visibility() end
-        end
+        elseif done then self:cleanup();self:visibility() end
     end
     self:inspectionTick(dt)
     self.nav:update(dt,self.hud.Visible)
@@ -611,17 +594,17 @@ function Client:clearStylePreview()
 end
 function Client:courseTick()
     if not self.hud.Visible then
-        self.course=nil;self.courseHud.Visible=false;return
+        self.course=nil;self.courseHud.Visible=false;if self.courseHighlight then self.courseHighlight.Enabled=false end;return
     end
     if self.lastCourseSample and self.clock-self.lastCourseSample<.08 then return end
     self.lastCourseSample=self.clock
     local char=Players.LocalPlayer.Character
     local rootPart=char and char:FindFirstChild("HumanoidRootPart")
     local hum=char and char:FindFirstChildOfClass("Humanoid")
-    if not rootPart or not hum or hum.Health<=0 then self.course=nil;self.courseHud.Visible=false;return end
+    if not rootPart or not hum or hum.Health<=0 then self.course=nil;self.courseHud.Visible=false;if self.courseHighlight then self.courseHighlight.Enabled=false end;return end
     local p=rootPart.Position
     if not Layout.courseNearby(p.X,p.Z) then
-        self.course=nil;self.courseHud.Visible=false;return
+        self.course=nil;self.courseHud.Visible=false;if self.courseHighlight then self.courseHighlight.Enabled=false end;return
     end
     local pad=Layout.courseContact(p.X,p.Y,p.Z,hum.FloorMaterial~=Enum.Material.Air)
     if pad then
@@ -648,9 +631,15 @@ function Client:courseTick()
         self.courseMessage=event=="fall" and "Missed landing • return to START" or event=="miss" and "Checkpoint skipped • return to START" or "Time expired • return to START";self.courseMessageUntil=self.clock+5
     end
     self.courseHud.Visible=true
+    local port=workspace:FindFirstChild("StarportOne")
+    local target=port and port:FindFirstChild("Gravity pad "..(self.course and self.course.index+1 or 1))
+    if target then
+        if not self.courseHighlight then self.courseHighlight=new("Highlight",workspace,{Name="LocalGravityHopTarget",FillColor=Color3.fromRGB(106,229,248),OutlineColor=white,FillTransparency=.72,OutlineTransparency=.15,DepthMode=Enum.HighlightDepthMode.Occluded}) end
+        self.courseHighlight.Adornee=target;self.courseHighlight.Enabled=true
+    elseif self.courseHighlight then self.courseHighlight.Enabled=false end
     if self.course then
         self.courseTitle.Text="GRAVITY HOP  "..self.course.index.."/"..#Layout.Course
-        self.courseStatus.Text=string.format("%.2fs  •  next pad %02d",self.clock-self.course.started,self.course.index+1)
+        self.courseStatus.Text=string.format("%.2fs  •  jump to %02d",self.clock-self.course.started,self.course.index+1)
     else
         self.courseTitle.Text="GRAVITY HOP"
         self.courseStatus.Text=self.courseMessageUntil and self.clock<self.courseMessageUntil and self.courseMessage or (self.courseBest and string.format("Session best %.2fs • stand on START",self.courseBest) or "Stand on START • jump in order")

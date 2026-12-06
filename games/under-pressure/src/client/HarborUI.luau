@@ -38,10 +38,10 @@ function H.new(gui,leave,settings,help,board,crew,capture)
  local sound=button(options,"Sound on",UDim2.new(.05,0,0,38),UDim2.new(.44,0,0,38),function()settings("sound")end)
  local motion=button(options,"Motion full",UDim2.new(.51,0,0,38),UDim2.new(.44,0,0,38),function()settings("motion")end)
  local avatars=button(options,"Animal avatars on",UDim2.new(.05,0,0,84),UDim2.new(.9,0,0,36),function()settings("avatars")end)
- button(options,"How to play",UDim2.new(.05,0,0,128),UDim2.new(.58,0,0,34),function()options.Visible=false;help()end)
- button(options,"Close",UDim2.new(.66,0,0,128),UDim2.new(.29,0,0,34),function()options.Visible=false end)
- label(options,"Your diver look is cosmetic. Roblox controls stay the same.",UDim2.new(.04,0,0,168),UDim2.new(.92,0,0,26),11)
- self={root=root,heading=heading,record=record,limit=limit,status=status,leave=leaveButton,options=options,sound=sound,motion=motion,avatars=avatars,chips=chips,note="",noteAt=-100,noteDuration=5,found={},shellCount=0,lastFrame=-100,routeText=routeText,routeButton=routeButton,beacon=beacon,pin=pin,badge=badge,target=nil,canBoard=false};return self
+ local helpButton=button(options,"How to play",UDim2.new(.05,0,0,128),UDim2.new(.58,0,0,34),function()options.Visible=false;help()end)
+ local closeButton=button(options,"Close",UDim2.new(.66,0,0,128),UDim2.new(.29,0,0,34),function()options.Visible=false end)
+ local optionsNote=label(options,"Your diver look is cosmetic. Roblox controls stay the same.",UDim2.new(.04,0,0,168),UDim2.new(.92,0,0,26),11)
+ self={root=root,heading=heading,record=record,limit=limit,status=status,leave=leaveButton,options=options,optionsLimit=l,optionsNote=optionsNote,helpButton=helpButton,closeButton=closeButton,sound=sound,motion=motion,avatars=avatars,chips=chips,note="",noteAt=-100,noteDuration=5,found={},shellCount=0,lastFrame=-100,routeText=routeText,routeButton=routeButton,beacon=beacon,pin=pin,badge=badge,target=nil,canBoard=false};return self
 end
 function H.resize(self,plan)
  self.compact=plan.compact;self.short=plan.short
@@ -50,12 +50,12 @@ function H.resize(self,plan)
  local short,compact=plan.short,plan.compact
  self.heading.Visible=not short
  if short then
-  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.15,4,.142,38)end
-  set(self.record,.617,4,.17,38);set(self.status,.02,44,.70,34);set(self.routeText,.02,44,.70,34);set(self.routeButton,.75,44,.235,34);set(self.leave,.75,44,.235,34)
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.15,4,.142,44)end
+  set(self.record,.617,4,.17,44);set(self.status,.02,50,.70,44);set(self.routeText,.02,50,.70,44);set(self.routeButton,.75,50,.235,44);set(self.leave,.75,50,.235,44)
  elseif compact then
-  set(self.heading,.02,2,.64,27);set(self.record,.69,2,.29,28)
-  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,33,.226,36)end
-  set(self.status,.02,73,.70,36);set(self.routeText,.02,73,.70,36);set(self.routeButton,.75,73,.235,36);set(self.leave,.75,73,.235,36)
+  set(self.heading,.02,2,.64,44);set(self.record,.69,2,.29,44)
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,48,.226,44)end
+  set(self.status,.02,96,.70,44);set(self.routeText,.02,96,.70,44);set(self.routeButton,.75,96,.235,44);set(self.leave,.75,96,.235,44)
  else
   set(self.heading,.025,2,.61,22);set(self.record,.66,3,.31,22);set(self.status,.035,26,.93,32);set(self.leave,.74,26,.24,30)
   for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,60,.226,38)end
@@ -65,7 +65,16 @@ function H.resize(self,plan)
   local cap=obj:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=13;cap.Parent=obj;obj.TextScaled=compact;obj.TextWrapped=true
  end
  self.options.AnchorPoint=compact and Vector2.new(.5,.5) or Vector2.new(.5,0);self.options.Position=compact and UDim2.fromScale(.5,.5) or UDim2.new(.5,0,0,158)
- local sc=self.options:FindFirstChildOfClass("UIScale") or Instance.new("UIScale");sc.Scale=compact and math.min(1,math.max(.75,(plan.h-12)/202)) or 1;sc.Parent=self.options
+ local sc=self.options:FindFirstChildOfClass("UIScale");if sc then sc:Destroy()end
+ if compact then
+  self.options.Size=UDim2.new(.92,0,0,212);self.optionsLimit.MaxSize=Vector2.new(380,212)
+  set(self.sound,.05,32,.44,44);set(self.motion,.51,32,.44,44);set(self.avatars,.05,80,.90,44)
+  set(self.helpButton,.05,128,.58,44);set(self.closeButton,.66,128,.29,44);set(self.optionsNote,.04,176,.92,30)
+ else
+  self.options.Size=UDim2.new(.90,0,0,202);self.optionsLimit.MaxSize=Vector2.new(380,202)
+  set(self.sound,.05,38,.44,38);set(self.motion,.51,38,.44,38);set(self.avatars,.05,84,.90,36)
+  set(self.helpButton,.05,128,.58,34);set(self.closeButton,.66,128,.29,34);set(self.optionsNote,.04,168,.92,26)
+ end
  self.lastFrame=-100
 end
 function H.note(self,msg,duration)self.note=msg;self.noteAt=os.clock();self.noteDuration=duration or 5 end
@@ -109,9 +118,9 @@ function H.frame(self,s,id,now,blocked)
  else self.routeText.Text="Tap a berth above to find your submarine.";self.routeButton.Text="Crews" end
  if self.short then
   local expanded=own~=nil or selected~=nil or hasNote
-  local h=expanded and 82 or 48;self.root.Size=UDim2.new(.95,0,0,h);self.limit.MaxSize=Vector2.new(780,h)
+  local h=expanded and 98 or 52;self.root.Size=UDim2.new(.95,0,0,h);self.limit.MaxSize=Vector2.new(780,h)
   self.status.Visible=expanded and (own~=nil or hasNote or selected==nil);self.routeText.Visible=expanded and selected~=nil and own==nil and not hasNote
-  self.routeButton.Position=UDim2.new(expanded and .75 or .80,0,0,expanded and 44 or 4);self.routeButton.Size=UDim2.new(expanded and .235 or .185,0,0,expanded and 34 or 38)
+  self.routeButton.Position=UDim2.new(expanded and .75 or .80,0,0,expanded and 50 or 4);self.routeButton.Size=UDim2.new(expanded and .235 or .185,0,0,44)
  else self.status.Visible=not self.compact or own~=nil or hasNote or selected==nil;self.routeText.Visible=not self.compact or (selected~=nil and own==nil and not hasNote)end
  self.routeButton.Visible=not self.compact or own==nil or own.launching
  self.routeButton.BackgroundColor3=self.canBoard and C(62,150,112) or C(51,126,141)

@@ -3,7 +3,7 @@ local Analytics=game:GetService("AnalyticsService")
 local Players=game:GetService("Players")
 local T={}
 local function emit(player,fn)
-    if player.Parent~=Players then return end
+    if game:GetService("RunService"):IsStudio() or player.Parent~=Players then return end
     task.defer(function() pcall(fn) end)
 end
 function T.event(player,name,value)

@@ -1,4 +1,5 @@
 name: Publish Under Pressure
+# Revision 28 mobile acceptance fixes PR 91; owner-requested isolated release.
 # Phone-first cabin close-up and result polish PRs 86 and 88; owner-requested publication.
 # Phone-first visibility PR 82.
 # Authentic local gameplay capture assistant PR 81.

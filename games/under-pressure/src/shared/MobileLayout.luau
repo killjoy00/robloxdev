@@ -5,8 +5,8 @@ function M.plan(w,h)
  local compact=w<740 or h<500
  local short=compact and w>h and h<430
  local console=not compact and 228 or short and math.clamp(math.floor(h*.32),72,100) or math.clamp(math.floor(h*.26),148,162)
- local harbor=not compact and 146 or short and 82 or 112
- local strip=compact and 40 or 49
+ local harbor=not compact and 146 or short and 98 or 144
+ local strip=compact and 44 or 49
  local top=compact and strip+4 or 176
  local bottom=h-console-8
  return {w=w,h=h,compact=compact,short=short,console=console,harbor=harbor,strip=strip,sceneTop=top,sceneBottom=bottom,sceneHeight=math.max(1,bottom-top),sceneCenter=(top+bottom)/2}
@@ -66,6 +66,15 @@ function M.presentation(compact,phase,choosing,drawerOpen,outcomePending)
  local outcome=outcomePending and not drawerOpen and not choosing and (phase=="break" or phase=="finished")
  local console=not (compact and (outcome or (drawerOpen and not choosing)))
  return outcome==true,console
+end
+-- One larger transition viewport, with fixed touch-sized controls.
+function M.passage(plan)
+ local height=math.max(1,math.min(340,plan.h-12))
+ return {height=height,header=48,footer=42,view=math.max(1,height-90)}
+end
+function M.rescue(compact)
+ local tap=compact and 44 or 26
+ return {tap=tap,header=compact and 44 or 20,view=145,base=compact and 374 or 322,game=compact and 178 or 145}
 end
 function M.outcomeHeight(plan)
  return math.max(1,math.min(380,plan.h-plan.strip-4-8-44))

@@ -16,3 +16,8 @@ Automated pass requires rules/compile/Rojo and exact published place confirmatio
 | Audio and visuals | Lobby, arena and watch view; mute/unmute | Distinct lounge loop if approved, correct arena theme, no leaking audio or obstructed paths |
 | Analytics | Play a new session through first answer and second match | Events appear in Creator Hub; no duplicate steps |
 Do not spend Robux, mutate a user's live profile, or change visibility as part of unattended verification. Studio instructions: https://create.roblox.com/docs/studio/testing-modes.
+
+## Lobby readability follow-up
+- On a physical phone with Roblox global chat open, wait for the next-show ballot. Chat must disappear while voting; tap all category/mode buttons, close the ballot, and confirm prior chat state returns. Reopen using VOTE / MODES in the bottom dock. Check portrait and landscape; opening an activity or starting a match closes the ballot and restores chat. Verify gamepad navigation to the dock and ballot.
+- From spawn, central runner and the side stations, inspect the raised central live/vote screen, all six elevated kiosk marquees, front displays, counter labels and approach markers. Check signage at avatar eye height and with a normal third-person camera. No new collision or touch barriers.
+- In solo matches check that Nova sometimes moves before another bot and sometimes selects a wrong answer while another is correct. The displayed locked platform must agree with the score/reveal. Existing per-tier accuracy is unchanged.

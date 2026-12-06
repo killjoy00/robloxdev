@@ -28,6 +28,55 @@ for _,folder in ipairs({stage.model:FindFirstChild("Broadcast set dressing"),sta
     end
 end
 print("EZ_BROADCAST_POLISH_PASS")
+-- Verify actual built geometry, not merely the constants in the layout.
+do
+    local lobby=stage.lobby.model
+    local main=assert(lobby:FindFirstChild("Live show cinema"))
+    local arch=assert(lobby:FindFirstChild("Marquee crown"))
+    local function angles(part,eye,axis)
+        local min,max=math.huge,-math.huge
+        for _,x in ipairs({-.5,.5}) do for _,y in ipairs({-.5,.5}) do for _,z in ipairs({-.5,.5}) do
+            local v=part.CFrame:PointToWorldSpace(Vector3.new(x*part.Size.X,y*part.Size.Y,z*part.Size.Z))-eye
+            local angle=math.atan2(v.Y,math.max(.01,v:Dot(axis)))
+            min=math.min(min,angle);max=math.max(max,angle)
+        end end end
+        return min,max
+    end
+    assert(main.Position.Y>=20 and math.abs(main.Position.X)<.01 and main.CFrame.LookVector.Z>.95 and main.CFrame.LookVector.Y<0)
+    assert(not main.CanCollide and main:FindFirstChildOfClass("SurfaceGui"))
+    for _,z in ipairs({114,126,133,140}) do for _,y in ipairs({3.5,6,9}) do
+        local eye=Vector3.new(0,y,z)
+        local low=angles(main,eye,-Vector3.zAxis)
+        local _,top=angles(arch,eye,-Vector3.zAxis)
+        assert(low>top,"entrance header obscures main vote screen")
+    end end
+    local frontNames={practice="Arcade quiz screen",daily="Daily challenge clock",club="Club mission board"}
+    for _,s in ipairs(L.Stations) do
+        local rear=assert(lobby:FindFirstChild(s.name.." marquee"))
+        assert(rear:GetAttribute("StationId")==s.id and rear.Position.Y>=10.5 and rear.CFrame.LookVector.Y<0 and not rear.CanCollide)
+        assert(rear:FindFirstChildOfClass("SurfaceGui") and lobby:FindFirstChild(s.name.." counter label") and lobby:FindFirstChild(s.name.." approach marker"))
+        if frontNames[s.id] then
+            local front=assert(lobby:FindFirstChild(frontNames[s.id]))
+            local side=s.x>0 and 1 or -1
+            for _,distance in ipairs({7,12,20}) do for _,y in ipairs({3.5,6,9}) do
+                local eye=Vector3.new(s.x-side*distance,y,s.z)
+                local axis=Vector3.new(side,0,0)
+                local low=angles(rear,eye,axis)
+                local _,top=angles(front,eye,axis)
+                assert(low>top,s.id.." front display blocks rear marquee")
+            end end
+        end
+    end
+    local Season=require(RS.Shared.Season)
+    local wrongWhileOtherRight=0;local rng=Random.new(8801)
+    for _=1,1000 do
+        local choices=Season.botChoices({-1,-2,-3},"medium",2,rng)
+        if choices[-3]~=2 and (choices[-1]==2 or choices[-2]==2) then wrongWhileOtherRight+=1 end
+    end
+    assert(wrongWhileOtherRight>100)
+end
+print("EZ_LOBBY_SIGHTLINES_PASS")
+print("EZ_BOT_INDEPENDENCE_PASS")
 assert(stage.lobby.model:FindFirstChild("backstage foundation") and stage.lobby.model:FindFirstChild("vault foundation"))
 local spawn=stage.model:FindFirstChild("Studio arrival")
 assert(spawn and spawn:IsA("SpawnLocation") and L.contains(spawn.Position.X,spawn.Position.Z))
@@ -158,4 +207,4 @@ print("EZ_MOBILE_READABLE_ARENA_PASS")
 print("EZ_QUEUE_INDEPENDENCE_PASS")
 stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS"
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS","EZ_LOBBY_SIGHTLINES_PASS","EZ_BOT_INDEPENDENCE_PASS"

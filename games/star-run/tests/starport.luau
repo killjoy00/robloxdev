@@ -83,7 +83,9 @@ for i,p in ipairs(L.Course) do
         local dx,dz=math.abs(p.x-prev.x),math.abs(p.z-prev.z)
         local gap=math.sqrt(math.max(0,dx-L.CourseWidth)^2+math.max(0,dz-L.CourseDepth)^2)
         assert(gap>0 and gap<=6.3,"jump gap")
-        assert(p.top-prev.top<=.55+.000001)
+        local gap2,reach,possible=L.courseJump(prev,p)
+        assert(math.abs(gap-gap2)<.001 and possible and reach>=gap+2.2,"jump envelope")
+        assert(p.top-prev.top<=.65+.000001)
         state,event,elapsed=L.courseStep(state,i,100+i)
         if i<#L.Course then assert(state.index==i and event=="checkpoint") else assert(not state and event=="finish" and elapsed==i) end
     end

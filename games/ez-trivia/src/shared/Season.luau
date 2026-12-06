@@ -10,9 +10,9 @@ S.Events={
     {name="Roblox & Internet",theme="space",categories={"Roblox","Internet Culture","Gaming Culture"}},
 }
 S.Bots={
-    {id=-1,name="Bolt",personality="Fast & fearless",pace=.21,skill={easy=.85,medium=.58,hard=.29},color={85,166,255}},
+    {id=-1,name="Bolt",personality="Fast & fearless",pace=.30,skill={easy=.85,medium=.58,hard=.29},color={85,166,255}},
     {id=-2,name="Pip",personality="Cheerful wildcard",pace=.48,skill={easy=.70,medium=.50,hard=.32},color={255,170,88}},
-    {id=-3,name="Nova",personality="Patient strategist",pace=.69,skill={easy=.91,medium=.71,hard=.48},color={169,125,255}},
+    {id=-3,name="Nova",personality="Patient strategist",pace=.56,skill={easy=.91,medium=.71,hard=.48},color={169,125,255}},
 }
 function S.event(matchNumber)
     return S.Events[(math.max(1,matchNumber)-1)%#S.Events+1]
@@ -58,6 +58,22 @@ function S.botChoice(bot,tier,correct,rng)
     if rng:NextNumber() < (bot.skill[tier] or .5) then return correct end
     local n=rng:NextInteger(1,3)
     return n>=correct and n+1 or n
+end
+-- Decide all answers before any movement/timing draws. No bot reads another
+-- bot's selection, the player's choice, or the current answer distribution.
+function S.botChoices(ids,tier,correct,rng)
+    local choices={}
+    for _,bot in ipairs(S.Bots) do
+        if table.find(ids,bot.id) then choices[bot.id]=S.botChoice(bot,tier,correct,rng) end
+    end
+    return choices
+end
+function S.botTiming(bot,duration,rng)
+    -- Broadly overlapping thinking-time ranges preserve personalities without
+    -- always making Nova the last mover. Leave time to land before lock.
+    local travel=1.15+rng:NextNumber()*.40
+    local delay=math.clamp(duration*(bot.pace+(rng:NextNumber()-.5)*.48),.65,math.max(.65,duration-travel-1))
+    return delay,travel
 end
 function S.validPrediction(phase,competing,now,deadline,index,expected,answer)
     return phase=="question" and not competing and now<deadline and index==expected and type(answer)=="number" and answer%1==0 and answer>=1 and answer<=4
