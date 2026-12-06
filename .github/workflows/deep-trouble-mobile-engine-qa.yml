@@ -2,7 +2,7 @@ name: Deep Trouble read-only published mobile engine acceptance
 on:
   push:
     branches: [qa/deep-trouble-mobile]
-    paths: [".github/workflows/deep-trouble-mobile-engine-qa.yml", "games/under-pressure/tests/mobile-engine-acceptance.luau"]
+    paths: [".github/workflows/deep-trouble-mobile-engine-qa.yml", "games/under-pressure/tests/mobile-phase-engine-qa.luau"]
 permissions:
   contents: read
 concurrency:
@@ -30,7 +30,7 @@ jobs:
           api(){ curl -fsS --max-time 35 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
           api "https://apis.roblox.com/cloud/v2/universes/$u" > "$out/universe.json"
           jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$out/universe.json" >/dev/null
-          { printf 'local EXPECT_FIXED = %s\n' "$EXPECT_FIXED"; cat games/under-pressure/tests/mobile-engine-acceptance.luau; } > "$out/check.luau"
+          { printf 'local EXPECT_FIXED = %s\n' "$EXPECT_FIXED"; cat games/under-pressure/tests/mobile-phase-engine-qa.luau; } > "$out/check.luau"
           jq -n --rawfile script "$out/check.luau" '{script:$script,timeout:"90s"}' > "$out/request.json"
           api -X POST -H 'Content-Type: application/json' --data-binary @"$out/request.json" "https://apis.roblox.com/cloud/v2/universes/$u/places/$p/versions/$TARGET_REVISION/luau-execution-session-tasks" > "$out/task.json"
           path=$(jq -er .path "$out/task.json")
