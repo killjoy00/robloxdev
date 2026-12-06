@@ -11,6 +11,33 @@ function M.plan(w,h)
  local bottom=h-console-8
  return {w=w,h=h,compact=compact,short=short,console=console,harbor=harbor,strip=strip,sceneTop=top,sceneBottom=bottom,sceneHeight=math.max(1,bottom-top),sceneCenter=(top+bottom)/2}
 end
+-- Compact cabin is a clearly labeled close-up of real public roster members.
+-- The local diver is always featured; spectators may select a specific diver.
+-- Never use private choices or alter the authoritative roster.
+function M.stageLimit(aspect)
+ return aspect>=1.25 and 3 or 1
+end
+function M.stage(roster,own,watch,limit)
+ if not limit or #roster==0 then return roster end
+ local index=nil
+ if watch then for i,p in ipairs(roster)do if p.id==watch then return {p} end end end
+ for i,p in ipairs(roster)do if p.id==own then index=i;break end end
+ index=index or 1
+ if limit==1 then return {roster[index]} end
+ if #roster<=limit then return roster end
+ -- Center the featured actor, even when their public roster index is at an edge.
+ local left=index>1 and index-1 or #roster
+ local right=index<#roster and index+1 or 1
+ return {roster[left],roster[index],roster[right]}
+end
+-- Project the world into the core-safe band, not the full physical screen.
+-- safeTop is relative to the full viewport; reserve pixels for name tags.
+function M.cameraBand(plan,safeTop,fullHeight)
+ local h=math.max(1,fullHeight)
+ local center=math.clamp((safeTop+plan.sceneCenter)/h,.08,.92)
+ local fraction=math.clamp((plan.sceneHeight-24)/h,.16,.9)
+ return center,fraction
+end
 -- Fit the actual seats, not an arbitrary width designed for a desktop cabin.
 function M.fit(seats,aspect,clearFraction)
  if #seats==0 then return nil end
@@ -25,7 +52,7 @@ function M.fit(seats,aspect,clearFraction)
  local halfW=(maxX-minX)/2+1.4
  local halfH=(maxY-minY)/2+.8
  local depth=(maxZ-minZ)/2
- local dist=math.max(13,halfW/(tan*math.max(.35,aspect)*.9)+depth+2,halfH/(tan*math.clamp(clearFraction,.25,.9)*.90)+depth+2)
+ local dist=math.max(13,halfW/(tan*math.max(.35,aspect)*.9)+depth+2,halfH/(tan*math.clamp(clearFraction,.16,.9)*.90)+depth+2)
  return {x=(minX+maxX)/2,y=(minY+maxY)/2,z=(minZ+maxZ)/2,distance=dist}
 end
 -- Decisions outrank optional panels; routine snapshots must not dismiss a drawer.
