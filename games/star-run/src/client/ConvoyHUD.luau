@@ -7,11 +7,11 @@ function H.new(root,action,C)
     local panel=Instance.new("Frame");panel.Name="ConvoyStatus";panel.BackgroundColor3=C.bg;panel.BackgroundTransparency=.15;panel.BorderSizePixel=0;panel.Position=UDim2.fromScale(.055,.216);panel.Size=UDim2.fromScale(.89,.09);panel.Visible=false;panel.ZIndex=3;panel.Parent=root;corner(panel)
     local self={root=panel,action=action,rows={},perks={},C=C}
     local function label(parent,name,pos,size,color,max)
-        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=false;o.TextSize=max or 14;o.TextTruncate=Enum.TextTruncate.AtEnd;o.TextWrapped=false;o.Font=Enum.Font.GothamBold;o.ZIndex=4;o.Parent=parent
+        local o=Instance.new("TextLabel");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundTransparency=1;o.TextColor3=color;o.TextScaled=false;o.TextSize=max or 14;o.TextTruncate=Enum.TextTruncate.AtEnd;o.TextWrapped=false;o.Font=Enum.Font.SourceSansBold;o.ZIndex=4;o.Parent=parent
         return Typography.set(o,max or 14,math.min(max or 14,11))
     end
     local function button(parent,name,pos,size,color,fn)
-        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=false;o.TextSize=13;o.TextWrapped=true;o.Font=Enum.Font.GothamBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
+        local o=Instance.new("TextButton");o.Name=name;o.Position=pos;o.Size=size;o.BackgroundColor3=C.panel;o.BackgroundTransparency=.04;o.TextColor3=color;o.TextScaled=false;o.TextSize=13;o.TextWrapped=true;o.Font=Enum.Font.SourceSansBold;o.BorderSizePixel=0;o.ZIndex=5;o.Parent=parent;corner(o)
         o.Activated:Connect(fn);return Typography.set(o,14,12)
     end
     for i=1,4 do
