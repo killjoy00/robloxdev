@@ -20,6 +20,7 @@ local Drafts=Run.Drafts
 local Results=Run.Results
 local Art=require(script.Parent:WaitForChild("Art"))
 local FX=require(script.Parent:WaitForChild("Effects"))
+local Look=require(RS.Shared:WaitForChild("CombatLook"))
 local UX=require(script.Parent:WaitForChild("UX"))
 local Progression=require(RS:WaitForChild("Shared"):WaitForChild("Progression"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
@@ -576,8 +577,8 @@ local engineCueUntil=0
 local engineCue=""
 local pressureCueUntil=0
 local pressureCue=""
-local weaponFx={}
-local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
+local weaponFx={free={}}
+local weaponColors={pulse=C.cyan,seeker=Color3.fromRGB(120,220,255),arc=Color3.fromRGB(155,194,255),lance=Color3.fromRGB(185,154,255),execution=C.white,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
     if presentation.low and #weaponFx>=12 then return end
     if #weaponFx>=40 then return end
@@ -589,14 +590,14 @@ local function weaponFlash(event)
     local duration=event.kind=="prism_engine" and .40 or (event.kind=="lance" and .25 or ((event.kind=="arc" or event.kind=="storm") and .22 or .13))
     local function segment(from,to,w,col,alpha)
         if #weaponFx>=40 or (to-from).Magnitude<.03 then return end
-        local p=beamPart(col,w)
-        p.Size=Vector3.new(w,w,(to-from).Magnitude)
+        local p=table.remove(weaponFx.free) or beamPart(col,w)
+        p.Color=col;p.Size=Vector3.new(w,w,(to-from).Magnitude)
         p.CFrame=CFrame.lookAt((from+to)/2,to)
         p.Transparency=alpha
         table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
     end
-    if reduced then
-        segment(a,b,width,color,.5)
+    if reduced or presentation.low then
+        segment(a,b,width,color,.30)
     elseif event.kind=="arc" or event.kind=="storm" then
         local dir=(b-a).Unit
         local normal=Vector3.new(dir.Z,0,-dir.X)
@@ -610,7 +611,7 @@ local function weaponFlash(event)
         end
     else
         segment(a,b,width*2.8,color,.63)
-        segment(a,b,width,event.kind=="lance" and Color3.fromRGB(244,220,255) or color,.02)
+        segment(a,b,width,event.kind=="lance" and Color3.fromRGB(244,220,255) or color:Lerp(C.white,.30),.02)
         if event.kind=="lance" or event.kind=="prism_engine" then
             local normal=Vector3.new((b-a).Unit.Z,0,-(b-a).Unit.X)*.29
             segment(a+normal,b+normal,width*.36,C.white,.30)
@@ -627,7 +628,10 @@ local function reconcile(objects,items,create,removed)
             obj={instance=create(v),x=v.x,z=v.z-(v.incoming and 5 or 0),targetX=v.x,targetZ=v.z,kind=v.kind,hp=v.hp}
             objects[v.id]=obj
         end
-        if obj.hp and v.hp and v.hp<obj.hp then burst(obj.x,obj.z,C.amber,false) end
+        if obj.hp and v.hp and v.hp<obj.hp and visualTime-(obj.lastImpact or -1)>.13 then
+            obj.lastImpact=visualTime
+            if objects==enemies and not presentation.low then burst(obj.x,obj.z,Color3.fromRGB(238,232,185),false) end
+        end
         obj.hp=v.hp; obj.incoming=v.incoming; obj.protected=v.protected; obj.rivalMine=v.rivalMine; obj.fuse=v.fuse
         obj.targetX=v.x; obj.targetZ=v.z
     end
@@ -779,7 +783,10 @@ draw=function(s)
                 burst(0,12,C.green,true)
             end
         end
-        if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
+        if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then
+            bossIntro=2.5
+            if not presentation.low then for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,Color3.fromRGB(255,192,82),"arrival");break end end end
+        end
         if r.boss and oldRun and r.bossPhase~=oldRun.bossPhase and r.world==oldRun.world then
             if not presentation.low then for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,C.amber,"phase"); break end end end
         end
@@ -787,7 +794,7 @@ draw=function(s)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
         shieldLabel.Text=string.format("SHIELD  %d / %d",math.ceil(r.shield),r.maxShield)
-        xp.Text=r.mode=="archive" and "No XP" or string.format("XP %d/%d",r.xp,r.need)
+        xp.Text=r.mode=="archive" and "No XP" or (r.draftFlow and r.xp>=r.need and "Upgrade queued" or string.format("XP %d/%d",r.xp,r.need))
         worldText.Text=r.mode=="archive" and "Archive" or r.boss and "Boss" or r.mode=="endless" and ("Endless "..r.endlessDepth) or ("World "..r.world.."/4")
         if r.firstFlight then xp.Text="Training";worldText.Text=math.min(7,r.guideStage or 0).."/7" end
         local weapons,synergyNames,linkNames={},{},{}
@@ -896,7 +903,7 @@ draw=function(s)
             hitId=r.hitId
             hitFade=.30
             if r.lastHit=="hull" and not presentation.low then FX.emit(shockwaves,0,12,C.red,"impact")
-            elseif r.lastHit=="blocked" and not presentation.low then FX.emit(shockwaves,0,12,C.green,"impact") end
+            elseif r.lastHit=="blocked" and not presentation.low then FX.emit(shockwaves,0,12,C.green,"blocked") end
             hitFlash.Color=r.lastHit=="hull" and C.red or (r.lastHit=="blocked" and C.green or C.cyan)
         end
         if r.phase=="combat" and (r.boss or r.rival) then
@@ -979,19 +986,17 @@ draw=function(s)
             if bar then bar.Size=UDim2.fromScale(math.clamp(v.hp/v.maxHp,0,1),1) end
         end
         reconcile(bullets,r.bullets,function(v)
-            local heavy=Campaign.isHeavy(v.kind)
-            local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
-            local tint=presentation.highContrast and (heavy and Color3.fromRGB(255,230,40) or Color3.fromRGB(255,85,210)) or (v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red)))
-            if v.rivalMine then
-                local mine=part(world,Vector3.new(1.05,.64,1.05),C.amber,CFrame.new(v.x,.4,v.z),Enum.Material.Neon); mine.Shape=Enum.PartType.Ball; return mine
-            end
-            return part(world,(heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78))*(presentation.highContrast and 1.25 or 1),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
+            local spec=Look.projectile(v.rivalMine and "mine" or v.kind,"enemy",v.status,presentation.highContrast)
+            local p=part(world,Vector3.new(table.unpack(spec.size)),Color3.fromRGB(table.unpack(spec.color)),CFrame.new(v.x,.52,v.z),Enum.Material.Neon)
+            if spec.shape=="round" then p.Shape=Enum.PartType.Ball end
+            return p
         end)
         reconcile(friendlyShots,r.friendly,function(v)
-            local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard" or v.kind=="captured_missile"
-            local tint=(v.kind=="captured" or v.kind=="captured_missile" or v.kind=="salvage_sortie") and C.green or ((v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan))
-            return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),tint,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
-        end,function(o) burst(o.x,o.z,C.amber,false) end)
+            local spec=Look.projectile(v.kind,"friendly",nil,presentation.highContrast)
+            local p=part(world,Vector3.new(table.unpack(spec.size)),Color3.fromRGB(table.unpack(spec.color)),CFrame.new(v.x,.66,v.z),Enum.Material.Neon)
+            if spec.shape=="round" then p.Shape=Enum.PartType.Ball end
+            return p
+        end) -- No explosion on timeout or disappearing projectile; destruction events own impacts.
         reconcile(mines,r.mines,function(v)
             local p=part(world,Vector3.new(.78,.32,.78),C.purple,CFrame.new(v.x,.5,v.z),Enum.Material.Neon)
             p.Shape=Enum.PartType.Ball
@@ -1001,7 +1006,8 @@ draw=function(s)
             if event.id>lastDestroyEvent then
                 local tint=event.heavy and C.amber or C.red
                 wreckBurst(event.x,event.z,event.heavy); burst(event.x,event.z,tint,event.heavy)
-                FX.emit(shockwaves,event.x,event.z,tint,event.heavy and "boss" or "light"); lastDestroyEvent=event.id
+                if not reduced and (event.heavy or not presentation.low) then FX.emit(shockwaves,event.x,event.z,tint,event.heavy and "boss" or "light") end
+                lastDestroyEvent=event.id
             end
         end
         for _,event in ipairs(r.weaponEvents) do
@@ -1279,7 +1285,7 @@ draw=function(s)
         end
     else
         FX.clear(shockwaves)
-        for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
+        for i=#weaponFx,1,-1 do local fx=table.remove(weaponFx,i);fx.part.Transparency=1;table.insert(weaponFx.free,fx.part) end
         clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); clearObjects(capturedShips); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         if s.blocked or s.suspended then
             title.Text=s.blocked and "SAVE SESSION CLOSED" or "SUSPENDED FLIGHT";title.TextColor3=s.blocked and C.amber or C.cyan
@@ -1662,11 +1668,15 @@ RunService.RenderStepped:Connect(function(dt)
     animateEngines(own,0)
     local alpha=1-math.exp(-dt*14)
     for id,o in pairs(enemies) do
-        o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
+        local dx,dz=(o.targetX-o.x)*alpha,(o.targetZ-o.z)*alpha
+        o.x+=dx;o.z+=dz
         local isBoss=Campaign.isBoss(o.kind)
-        local yaw=math.sin(visualTime*2.1+id)*(isBoss and .035 or .14)
-        local bank=math.clamp((o.targetX-o.x)*.035,-.20,.20)
-        o.instance:PivotTo(CFrame.new(o.x,math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,yaw,bank))
+        local heading,bank=Look.motion(dx,dz,dt)
+        if isBoss then heading*=.22;bank*=.30 end
+        if reduced then heading=0;bank=0 end
+        o.heading=(o.heading or 0)+(heading-(o.heading or 0))*alpha
+        o.bank=(o.bank or 0)+(bank-(o.bank or 0))*alpha
+        o.instance:PivotTo(CFrame.new(o.x,reduced and 0 or math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,o.heading,o.bank))
         animateEngines(o.instance,id)
         if isBoss and r then Art.pose(o.instance,r.bossPhase,r.beam,visualTime) end
         local glow=o.instance:FindFirstChild("ArrivalGlow")
@@ -1716,7 +1726,7 @@ RunService.RenderStepped:Connect(function(dt)
     for i=#weaponFx,1,-1 do
         local fx=weaponFx[i]
         fx.left-=dt
-        if fx.left<=0 then fx.part:Destroy(); table.remove(weaponFx,i)
+        if fx.left<=0 then fx.part.Transparency=1;table.insert(weaponFx.free,fx.part);table.remove(weaponFx,i)
         else fx.part.Transparency=1-(1-fx.alpha)*fx.left/fx.life end
     end
     for i=#sparks,1,-1 do
