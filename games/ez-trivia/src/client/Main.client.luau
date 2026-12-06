@@ -15,6 +15,8 @@ local DailyUI=require(script.Parent:WaitForChild("DailyUI"))
 local ClubUI=require(script.Parent:WaitForChild("ClubUI"))
 local RoomUI=require(script.Parent:WaitForChild("RoomUI"))
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
+local LobbyLayout=require(RS.Shared:WaitForChild("LobbyLayout"))
+local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
@@ -170,6 +172,8 @@ local lobbyUI
 local openStation
 local queueBtn=control("QueueNext","JOIN NEXT",quick)
 local autoBtn=control("AutoJoin","AUTO: OFF",quick)
+local modeBtn=control("Modes","VOTE / MODES",quick)
+local dismissVote=function() end
 local lobbyBanner=frame(gui,"StudioWelcome",UDim2.new(.5,0,0,7),UDim2.new(.94,0,0,57),dark,12)
 lobbyBanner.AnchorPoint=Vector2.new(.5,0);capped(lobbyBanner,520,57);lobbyBanner.ZIndex=10;lobbyBanner.BackgroundTransparency=.08
 outline(lobbyBanner,gold,1)
@@ -177,9 +181,9 @@ local lobbyTitle=text(lobbyBanner,"Welcome",UDim2.fromScale(.03,.06),UDim2.fromS
 local lobbyStatus=text(lobbyBanner,"NextShow",UDim2.fromScale(.03,.50),UDim2.fromScale(.94,.42),"",ice,Enum.Font.GothamBold,14);lobbyStatus.ZIndex=11
 queueBtn.Activated:Connect(function() if lobbyUI then lobbyUI.queue(player:GetAttribute("TriviaQueued")~=true) end end)
 autoBtn.Activated:Connect(function() if lobbyUI then lobbyUI.autoJoin(player:GetAttribute("TriviaAutoJoin")~=true) end end)
-clubBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;rooms.hide();daily.hideIfIdle();club.open() end)
-roomBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();daily.hideIfIdle();rooms.open() end)
-dailyBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();rooms.hide();daily.open() end)
+clubBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide() end;rooms.hide();daily.hideIfIdle();club.open() end)
+roomBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide() end;club.hide();daily.hideIfIdle();rooms.open() end)
+dailyBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide() end;club.hide();rooms.hide();daily.open() end)
 camBtn.Activated:Connect(function()
     if inLobby() then
         if showLive() then watching=not watching;Camera.setEnabled(watching);if refreshView then refreshView() end end
@@ -192,8 +196,8 @@ outline(careerPanel,gold,1.5)
 local title=left(text(careerPanel,"CareerTitle",UDim2.fromScale(.035,.025),UDim2.fromScale(.74,.12),"YOUR CAREER",gold,Enum.Font.GothamBlack,24));title.ZIndex=21
 local close=control("Close","CLOSE",careerPanel);close.Position=UDim2.fromScale(.79,.035);close.Size=UDim2.fromScale(.18,.10);close.ZIndex=22
 close.Activated:Connect(function() careerPanel.Visible=false end)
-lobbyUI=LobbyUI.mount(gui,function() watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.open("prizes") end,function() watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.hide() end,function(id) if openStation then openStation(id) end end)
-practiceBtn.Activated:Connect(function() lobbyUI.open() end)
+lobbyUI=LobbyUI.mount(gui,function() dismissVote();watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.open("prizes") end,function() dismissVote();watching=false;if refreshView then refreshView() end;careerPanel.Visible=false;daily.hideIfIdle();rooms.hide();club.hide() end,function(id) if openStation then openStation(id) end end)
+practiceBtn.Activated:Connect(function() dismissVote();lobbyUI.open() end)
 local careerSummary=left(text(careerPanel,"Summary",UDim2.fromScale(.035,.15),UDim2.fromScale(.93,.18),"Loading profile…",ice,Enum.Font.GothamBold,20));careerSummary.ZIndex=21
 local trophyText=left(text(careerPanel,"Trophies",UDim2.fromScale(.035,.34),UDim2.fromScale(.93,.17),"Trophies",muted,Enum.Font.GothamMedium,15));trophyText.ZIndex=21
 local scroller=Instance.new("ScrollingFrame");scroller.Name="Wardrobe";scroller.Position=UDim2.fromScale(.035,.52);scroller.Size=UDim2.fromScale(.93,.45)
@@ -322,10 +326,10 @@ local function careerUpdate()
     if id>0 and not premium and careerPanel.Visible then getPrice() end
     updatePurchases()
 end
-careerBtn.Activated:Connect(function() lobbyUI.hide();club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
+careerBtn.Activated:Connect(function() dismissVote();lobbyUI.hide();club.hide();rooms.hide();daily.hideIfIdle();careerPanel.Visible=not careerPanel.Visible;careerUpdate();action:FireServer("premiumRefresh");if careerPanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end end)
 openStation=function(id)
     if daily.isLocked() or not inLobby() then return end
-    watching=false
+    dismissVote();watching=false
     if refreshView then refreshView() end
     lobbyUI.hide();careerPanel.Visible=false;club.hide();rooms.hide();daily.hideIfIdle()
     if id=="career" then careerPanel.Visible=true;careerUpdate();action:FireServer("premiumRefresh");if tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=close end
@@ -336,27 +340,54 @@ end
 for _,item in ipairs(ShopConfig.Passes) do player:GetAttributeChangedSignal(ShopConfig.attribute(item.key)):Connect(careerUpdate) end
 player:GetAttributeChangedSignal("TriviaPartyCredits"):Connect(careerUpdate)
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
-local votePanel=frame(gui,"CategoryVote",UDim2.fromScale(.5,.31),UDim2.fromScale(.86,.17),dark,10)
-votePanel.AnchorPoint=Vector2.new(.5,0);capped(votePanel,600,150);votePanel.Visible=false
+local votePanel=frame(gui,"CategoryVote",UDim2.new(.5,0,1,-125),UDim2.fromOffset(320,185),dark,10)
+votePanel.AnchorPoint=Vector2.new(.5,1);votePanel.Visible=false;votePanel.Active=true;votePanel.ZIndex=30;outline(votePanel,gold,1.3)
+local voteState={match=nil,open=false}
+local voteClose=control("CloseVote","CLOSE",votePanel);voteClose.ZIndex=32
 local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.15),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
 local voteButtons={}
 local modeButtons={}
-local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,13)
+local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,15)
+voteTitle.ZIndex=31;modeTitle.ZIndex=31
 for i=1,3 do
     local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
-    voteButtons[i]=b
+    voteButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.voteOptions and data.voteOptions[i]
         if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id) end
     end)
 end
 for i=1,4 do
-    local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b
+    local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.modeOptions and data.modeOptions[i]
         if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id) end
     end)
 end
+local function otherLobbyDialog()
+    for _,name in ipairs({"CareerPanel","DailyCompetition","Clubhouse","FriendsRoom","LobbyWarmup","RoomInvitation"}) do
+        local item=gui:FindFirstChild(name)
+        if item and item:IsA("GuiObject") and item.Visible then return true end
+    end
+    return false
+end
+local function setVoteVisible(value)
+    votePanel.Visible=value==true
+    VoteChatGuard.set(votePanel.Visible)
+    if not votePanel.Visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(votePanel) then GuiService.SelectedObject=nil end
+end
+dismissVote=function()
+    voteState.open=false;setVoteVisible(false)
+end
+voteClose.Activated:Connect(dismissVote)
+modeBtn.Activated:Connect(function()
+    if data.phase~="lobby" or data.private or daily.isLocked() then return end
+    if votePanel.Visible then dismissVote();return end
+    lobbyUI.hide();careerPanel.Visible=false;club.hide();rooms.hide();daily.hideIfIdle()
+    voteState.match=data.matchId;voteState.open=true
+    if refreshView then refreshView() end
+    if votePanel.Visible and tostring(Input:GetLastInputType()):find("Gamepad") then GuiService.SelectedObject=modeButtons[1] end
+end)
 local function updateVote()
     local selectedMode=player:GetAttribute("TriviaModeVoteMatch")==data.matchId and player:GetAttribute("TriviaModeVote") or nil
     for i,b in ipairs(modeButtons) do
@@ -503,10 +534,19 @@ local function geometry()
     camBtn.Text=inLobby() and (watching and "LOBBY VIEW" or "WATCH") or (Camera.enabled() and "ARENA" or "FOLLOW")
     helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
     lobbyUI.arena(active and not lobby)
-    votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
+    local canVote=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
+    modeBtn.Visible=canVote
+    if not canVote then dismissVote();voteState.match=nil
+    else
+        if voteState.match~=data.matchId then voteState.match=data.matchId;voteState.open=not otherLobbyDialog() end
+        if otherLobbyDialog() then voteState.open=false end
+        setVoteVisible(voteState.open)
+    end
+    modeBtn.Text=votePanel.Visible and "CLOSE VOTE" or "VOTE / MODES"
+    modeBtn.BackgroundColor3=C(92,73,40)
     local buttons={}
-    for _,b in ipairs({camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local cols=width<560 and math.min(4,#buttons) or #buttons
+    for _,b in ipairs({modeBtn,camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
+    local cols=width<560 and math.min(height<380 and width>=380 and 6 or 4,#buttons) or #buttons
     local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
     local buttonW=width<560 and 78 or 68
     local barW=math.min(width-16,cols*(buttonW+4))
@@ -518,8 +558,14 @@ local function geometry()
         local col=(i-1)%cols;local row=math.floor((i-1)/cols)
         b.Position=UDim2.fromScale(col/cols+.006,row/rows+.025/rows);b.Size=UDim2.fromScale(1/cols-.012,.94/rows)
     end
-    votePanel.Position=studio and UDim2.new(.5,0,0,70) or UDim2.fromScale(.5,.31)
-    votePanel.Size=studio and UDim2.new(.90,0,0,math.min(142,math.floor(height*.30))) or UDim2.fromScale(.90,.25)
+    local ballot=LobbyLayout.voteGeometry(width,height,rows*35)
+    votePanel.Position=UDim2.new(.5,0,1,-ballot.bottom);votePanel.Size=UDim2.fromOffset(ballot.width,ballot.height)
+    local function placeBallot(obj,name)
+        local r=ballot.rects[name];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
+    end
+    placeBallot(voteTitle,"title");placeBallot(voteClose,"close");placeBallot(modeTitle,"modeTitle")
+    for i,b in ipairs(voteButtons) do placeBallot(b,"theme"..i) end
+    for i,b in ipairs(modeButtons) do placeBallot(b,"mode"..i) end
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
     rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
@@ -539,7 +585,7 @@ end)
 Input.InputBegan:Connect(function(input,processed)
     if processed or daily.isLocked() then return end
     if input.KeyCode==Enum.KeyCode.ButtonR1 and (data.phase=="lobby" or data.phase=="waiting" or data.phase=="results") then
-        GuiService.SelectedObject=careerBtn.Visible and careerBtn or roomBtn.Visible and roomBtn or camBtn
+        GuiService.SelectedObject=modeBtn.Visible and modeBtn or careerBtn.Visible and careerBtn or roomBtn.Visible and roomBtn or camBtn
         return
     end
     if data.phase=="question" or data.phase=="intro" then
@@ -745,6 +791,10 @@ end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(geometry)
 player:GetAttributeChangedSignal("TriviaDailyBusy"):Connect(function() Camera.phase((player:GetAttribute("TriviaDailyBusy") or freeLobby()) and "waiting" or data.phase);geometry() end)
 player:GetAttributeChangedSignal("TriviaRoomSetup"):Connect(geometry)
+for _,name in ipairs({"CareerPanel","DailyCompetition","Clubhouse","FriendsRoom","LobbyWarmup","RoomInvitation"}) do
+    local dialog=gui:FindFirstChild(name)
+    if dialog and dialog:IsA("GuiObject") then dialog:GetPropertyChangedSignal("Visible"):Connect(function() if dialog.Visible then dismissVote() end end) end
+end
 geometry()
 read()
 Run.RenderStepped:Connect(function()

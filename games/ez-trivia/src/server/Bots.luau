@@ -63,20 +63,22 @@ function B.reset(ids)
         end
     end
 end
+local function destination(i,choice)
+    local target=R.Zones[choice]
+    return Vector3.new(target[1]+(i-2)*2.2,3.15,target[2])
+end
 function B.choose(q,ids,rng,duration)
     local token=generation
-    local choices={}
+    local choices=S.botChoices(ids,q.tier,q.correct,rng)
     for i,bot in ipairs(S.Bots) do
-        if table.find(ids,bot.id) then
-            local choice=S.botChoice(bot,q.tier,q.correct,rng);choices[bot.id]=choice
-            local target=R.Zones[choice]
-            local travel=bot.id==-1 and 1.05 or bot.id==-2 and 1.45 or 1.7
-            local delay=math.clamp(duration*bot.pace+(rng:NextNumber()-.5)*2,1,duration-travel-.7)
+        local choice=choices[bot.id]
+        if choice then
+            local delay,travel=S.botTiming(bot,duration,rng)
+            local dest=destination(i,choice)
             task.delay(math.max(.2,delay),function()
                 local m=active[bot.id]
                 if not m or generation~=token then return end
                 local start=m:GetPivot().Position
-                local dest=Vector3.new(target[1]+(i-2)*2.2,3.15,target[2])
                 local elapsed=0
                 local base={}
                 for _,n in ipairs({"Arm1","Arm2","Boot1","Boot2"}) do base[n]=m:GetPivot():ToObjectSpace(m[n].CFrame) end
@@ -102,9 +104,13 @@ end
 function B.reveal(choices,correct)
     generation+=1
     local serial=generation
-    for id,choice in pairs(choices) do
-        local m=active[id]
-        if m then
+    for i,bot in ipairs(S.Bots) do
+        local choice=choices[bot.id]
+        local m=active[bot.id]
+        if m and choice then
+            -- Even a stalled movement task must display the actual locked choice.
+            local dest=destination(i,choice)
+            if (m:GetPivot().Position-dest).Magnitude>.05 then m:PivotTo(CFrame.new(dest));rest(m) end
             m.Reveal.Enabled=true;m.Reveal.FillColor=choice==correct and C(86,244,159) or C(255,119,130);m.Reveal.OutlineColor=m.Reveal.FillColor
             task.spawn(function()
                 local origin=m:GetPivot()

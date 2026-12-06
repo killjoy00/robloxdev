@@ -249,6 +249,34 @@ do
     print("EZ_MOBILE_READABLE_ARENA_PASS")
 end
 
+do
+    local Lobby=require("../src/shared/LobbyLayout")
+    for _,v in ipairs({{320,510,105},{360,640,105},{390,780,105},{430,870,105},{640,300,35},{844,350,35},{480,300,70},{1024,700,35},{1920,1080,35}}) do
+        local w,h,dock=v[1],v[2],v[3]
+        local g=Lobby.voteGeometry(w,h,dock)
+        assert(g.width<=w-20 and g.height+g.bottom<=h and g.bottom>=dock+42)
+        for name,r in pairs(g.rects) do
+            assert(r.x>=0 and r.y>=0 and r.w>0 and r.h>0 and r.x+r.w<=g.width and r.y+r.h<=g.height,name.." outside ballot")
+            for other,s in pairs(g.rects) do
+                if name~=other then
+                    assert(r.x+r.w<=s.x or s.x+s.w<=r.x or r.y+r.h<=s.y or s.y+s.h<=r.y,name.." overlaps "..other)
+                end
+            end
+        end
+    end
+    local sign=Lobby.Signage
+    assert(sign.stationY-sign.stationHeight/2>8.8 and sign.showY-sign.showHeight/2>15.5)
+    -- Angles from the central aisle: even the tallest front display (6.5
+    -- studs) cannot cover the lower edge of the new rear marquee.
+    for _,distance in ipairs({7,12,20,25}) do
+        for _,eye in ipairs({3.5,6,9,12}) do
+            local rear=math.atan2(sign.stationY-sign.stationHeight/2-.2-eye,distance+sign.stationDepth+.6)
+            local front=math.atan2(6.5-eye,distance-.6)
+            assert(rear>front,"front kiosk obstructs rear signage")
+        end
+    end
+    print("EZ_LOBBY_BALLOT_LAYOUT_PASS")
+end
 local Season=require("../src/shared/Season")
 local Career=require("../src/shared/Career")
 function rng:NextNumber() return self:NextInteger(0,99999)/100000 end
@@ -267,6 +295,48 @@ for _,event in ipairs(Season.Events) do
         assert(visualCount==2 and flagsInMatch==1)
         if event.categories then assert(featured>=6) end
     end
+end
+do
+    -- Exhaust all correctness combinations, for all correct answer indices.
+    local ids={-1,-2,-3}
+    for _,tier in ipairs({"easy","medium","hard"}) do
+        for correct=1,4 do
+            for bits=0,7 do
+                local n=0
+                local fixture={}
+                function fixture:NextNumber()
+                    n+=1
+                    local right=math.floor(bits/2^(n-1))%2==1
+                    return right and 0 or .999
+                end
+                function fixture:NextInteger(a,b) return b end
+                local result=Season.botChoices(ids,tier,correct,fixture)
+                assert(n==3)
+                for i,id in ipairs(ids) do assert((result[id]==correct)==(math.floor(bits/2^(i-1))%2==1)) end
+            end
+        end
+    end
+    local localRng=require("../src/shared/Competition").rng(24170)
+    function localRng:NextNumber() return self:NextInteger(0,99999)/100000 end
+    local notLast=0
+    local novaWhenOthersRight,novaWrongWhenOthersRight=0,0
+    for _=1,4000 do
+        local choices=Season.botChoices(ids,"medium",2,localRng)
+        if choices[-1]==2 or choices[-2]==2 then
+            novaWhenOthersRight+=1
+            if choices[-3]~=2 then novaWrongWhenOthersRight+=1 end
+        end
+        local arrivals={}
+        for i,bot in ipairs(Season.Bots) do
+            local delay,travel=Season.botTiming(bot,9,localRng)
+            assert(delay>=.65 and delay+travel<=8.01)
+            arrivals[i]=delay+travel
+        end
+        if arrivals[3]<math.max(arrivals[1],arrivals[2]) then notLast+=1 end
+    end
+    local rate=novaWrongWhenOthersRight/novaWhenOthersRight
+    assert(rate>.22 and rate<.36 and notLast>500)
+    print("EZ_BOT_INDEPENDENCE_PASS",rate,notLast)
 end
 for _,bot in ipairs(Season.Bots) do
     assert(bot.id<0)
