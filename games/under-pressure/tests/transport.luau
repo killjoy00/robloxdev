@@ -116,7 +116,7 @@ local result,console=ML.presentation(true,"dive",true,true,true);assert(not resu
 result,console=ML.presentation(true,"dive",false,true,false);assert(not result and not console)
 for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local h=ML.outcomeHeight(plan)
- assert(h>=130 and plan.strip+4+h+44+8<=plan.h,"outcome clipped or too small")
+ assert(h>=130 and plan.strip+4+h+52+8<=plan.h,"outcome clipped or too small")
 end
 print("Phone result sizing, drawer coexistence and timed-choice priority passed")
 
@@ -150,3 +150,17 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  assert(plan.harbor<plan.h*.46)
 end
 print("Mobile transition scene and touch target budgets passed")
+
+-- Crew office targets and outcome geometry must fit both rotated layouts.
+for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
+ local plan=ML.plan(size[1],size[2]);local q=ML.resultLayout(plan)
+ assert(q.reactionH-4>=44 and q.h+plan.strip+4+4+q.reactionH+8<=plan.h)
+ assert(q.contentY>=48 and q.contentY+q.contentH<=q.h and q.detailY+q.detailH<=q.clockY and q.clockY+q.clockH<=q.h)
+ if not q.side then assert(q.contentY+q.contentH<=q.detailY)end
+ for _,hold in ipairs({false,true})do for _,count in ipairs({0,3,12,100})do
+  local c=ML.crewOffice(true,hold,count)
+  assert(c.tap>=44 and c.holdTap>=44 and c.findTap>=44 and c.codeTap>=44)
+  assert(c.first+c.tap<=c.holdY and (not hold or c.holdY+c.holdTap<=c.findY) and c.findY+c.findTap<=c.codeY and c.codeY+c.codeTap<=c.rosterY and c.rosterY+c.rosterH<=c.canvas)
+ end end
+end
+print("Mobile crew office and result layout preserve 44px touch targets and disjoint rows")

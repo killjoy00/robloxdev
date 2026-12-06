@@ -76,7 +76,36 @@ function M.rescue(compact)
  local tap=compact and 44 or 26
  return {tap=tap,header=compact and 44 or 20,view=145,base=compact and 374 or 322,game=compact and 178 or 145}
 end
+-- Scrollable crew office rows preserve touch size while yielding the screen.
+function M.crewOffice(compact,hold,rosterCount)
+ local header=compact and 38 or 20
+ local tap=compact and 44 or 31
+ local holdTap=compact and 44 or 27
+ local gap=4
+ local first=header+4
+ local holdY=first+tap+gap
+ local findY=holdY+(hold and holdTap+gap or 0)
+ local findTap=compact and 44 or 28
+ local codeY=findY+findTap+3
+ local codeTap=compact and 44 or 27
+ local rosterY=codeY+codeTap+5
+ local rosterH=math.max(86,math.ceil((rosterCount or 0)/3)*86)
+ return {header=header,tap=tap,first=first,holdY=holdY,holdTap=holdTap,findY=findY,findTap=findTap,codeY=codeY,codeTap=codeTap,rosterY=rosterY,rosterH=rosterH,canvas=rosterY+rosterH+4}
+end
 function M.outcomeHeight(plan)
- return math.max(1,math.min(380,plan.h-plan.strip-4-8-44))
+ return math.max(1,math.min(380,plan.h-plan.strip-4-8-52))
+end
+function M.resultLayout(plan)
+ local h=M.outcomeHeight(plan)
+ local side=plan.w>plan.h and h<220
+ local header=48
+ if side then
+  local contentH=math.max(1,h-header-4)
+  return {h=h,side=true,header=header,contentY=header,contentH=contentH,detailY=header,detailH=math.max(1,contentH-24),clockY=h-24,clockH=20,reactionH=48}
+ end
+ local detailH=math.min(68,math.max(32,math.floor(h*.18)))
+ local clockH=22
+ local detailY=h-clockH-detailH-6
+ return {h=h,side=false,header=header,contentY=header,contentH=math.max(1,detailY-header-3),detailY=detailY,detailH=detailH,clockY=h-clockH-3,clockH=clockH,reactionH=48}
 end
 return M

@@ -103,15 +103,21 @@ function O.resize(self,plan,finished)
  local key=plan.w..":"..plan.h..":"..tostring(finished)
  if self.resizeKey==key then return end;self.resizeKey=key
  if plan.compact then
-  local top=plan.strip+4;local h=Mobile.outcomeHeight(plan)
+  local top=plan.strip+4;local q=Mobile.resultLayout(plan);local h=q.h
   self.frame.Size=UDim2.new(.94,0,0,h);self.frame.Position=UDim2.new(.5,0,0,top+h/2);self.cap.MaxSize=Vector2.new(620,h)
   self.close.Size=UDim2.fromOffset(88,44);self.close.Position=UDim2.new(1,-92,0,3);self.close.Text=finished and "Continue" or "Close";self.close.TextSize=14
-  self.heading.Size=UDim2.new(.94,-88,.20,0);self.content.Position=UDim2.fromScale(.05,h<220 and .31 or .20);self.content.Size=UDim2.fromScale(.90,h<220 and .44 or .55)
-  self.reactions.Size=UDim2.new(.96,0,0,40);self.reactions.Position=UDim2.new(.02,0,1,4)
+  self.heading.Position=UDim2.new(.03,0,0,3);self.heading.Size=UDim2.new(.94,-92,0,44)
+  self.content.Position=UDim2.new(.03,0,0,q.contentY)
+  self.content.Size=UDim2.new(q.side and .55 or .94,0,0,q.contentH)
+  self.detail.Position=UDim2.new(q.side and .60 or .03,0,0,q.detailY)
+  self.detail.Size=UDim2.new(q.side and .37 or .94,0,0,q.detailH)
+  self.clock.Position=UDim2.new(q.side and .60 or .03,0,0,q.clockY)
+  self.clock.Size=UDim2.new(q.side and .37 or .94,0,0,q.clockH)
+  self.reactions.Size=UDim2.new(.96,0,0,q.reactionH);self.reactions.Position=UDim2.new(.02,0,1,4)
  else
   self.frame.Size=UDim2.new(.94,0,.43,0);self.frame.Position=UDim2.fromScale(.5,.36);self.cap.MaxSize=Vector2.new(620,380)
   self.close.Size=UDim2.fromOffset(29,29);self.close.Position=UDim2.new(1,-33,0,3);self.close.Text="×";self.close.TextSize=22
-  self.heading.Size=UDim2.fromScale(.94,.17);self.content.Position=UDim2.fromScale(.05,.20);self.content.Size=UDim2.fromScale(.90,.55);self.reactions.Size=UDim2.new(.96,0,0,28);self.reactions.Position=UDim2.new(.02,0,1,6)
+  self.heading.Position=UDim2.fromScale(.03,.02);self.heading.Size=UDim2.fromScale(.94,.17);self.content.Position=UDim2.fromScale(.05,.20);self.content.Size=UDim2.fromScale(.90,.55);self.detail.Position=UDim2.fromScale(.04,.76);self.detail.Size=UDim2.fromScale(.92,.14);self.clock.Position=UDim2.fromScale(.04,.91);self.clock.Size=UDim2.fromScale(.92,.075);self.reactions.Size=UDim2.new(.96,0,0,28);self.reactions.Position=UDim2.new(.02,0,1,6)
  end
 end
 function O.pending(self)

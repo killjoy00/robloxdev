@@ -4,6 +4,7 @@ local SocialService=game:GetService("SocialService")
 local Workspace=game:GetService("Workspace")
 local RS=game:GetService("ReplicatedStorage")
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
+local Mobile=require(RS.Shared:WaitForChild("MobileLayout"))
 local L={}
 local C=Color3.fromRGB
 local function round(x,r)local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r);c.Parent=x end
@@ -54,6 +55,23 @@ function L.new(parent,command,id,portrait,openLocker,react)
  self.grid=Instance.new("UIGridLayout");self.grid.CellSize=UDim2.new(.333,-5,0,82);self.grid.CellPadding=UDim2.fromOffset(4,4);self.grid.SortOrder=Enum.SortOrder.LayoutOrder;self.grid.Parent=self.scroll
  return self
 end
+function L.resize(self,plan)
+ self.compact=plan.compact
+ self.lastTick=-100
+ L.applyLayout(self)
+end
+function L.applyLayout(self)
+ local q=Mobile.crewOffice(self.compact,self.hold.Visible,self.rosterCount)
+ local function set(v,x,y,w,h) v.Position=UDim2.new(x,2,0,y);v.Size=UDim2.new(w,-4,0,h)end
+ self.status.Position=UDim2.fromOffset(2,0);self.status.Size=UDim2.new(1,-4,0,q.header)
+ for i,v in ipairs({self.invite,self.locker,self.wave})do set(v,(i-1)/3,q.first,1/3,q.tap)end
+ set(self.hold,0,q.holdY,1,q.holdTap)
+ for i,v in ipairs({self.find,self.mega,self.party})do set(v,(i-1)/3,q.findY,1/3,q.findTap)end
+ set(self.code,0,q.codeY,.65,q.codeTap);set(self.join,.65,q.codeY,.35,q.codeTap)
+ self.scroll.Position=UDim2.fromOffset(0,q.rosterY);self.scroll.Size=UDim2.new(1,-5,0,q.rosterH)
+ self.body.CanvasSize=UDim2.fromOffset(0,q.canvas)
+ self.code.TextSize=self.compact and 13 or 11
+end
 function L.frame(self)
  local s=self.state;if not s or not self.parent.Visible then return end
  local now=Workspace:GetServerTimeNow();if now-self.lastTick<.25 then return end;self.lastTick=now
@@ -61,10 +79,7 @@ function L.frame(self)
  local held=s.holdUntil and now<s.holdUntil
  self.hold.Visible=not s.harbor and s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
  self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Hold departure for friends (90s)"
- local y=self.hold.Visible and 91 or 59
- self.find.Position=UDim2.new(0,2,0,y);self.mega.Position=UDim2.new(.34,2,0,y);self.party.Position=UDim2.new(.67,2,0,y)
- self.code.Position=UDim2.fromOffset(2,y+31);self.join.Position=UDim2.new(.65,2,0,y+31)
- local rosterH=math.max(86,math.ceil((self.rosterCount or 0)/3)*86);self.scroll.Position=UDim2.fromOffset(0,y+62);self.scroll.Size=UDim2.new(1,-5,0,rosterH);self.body.CanvasSize=UDim2.fromOffset(0,y+62+rosterH+4)
+ L.applyLayout(self)
  if s.partyCode and self.code.Text=="" and not self.code:IsFocused() then self.code.Text=s.partyCode end
  local text=humans.." human"..(humans==1 and "" or "s")..(bots>0 and " + "..bots.." bots" or "").." • "..(humans+bots).."/"..(s.capacity or 100)
  if held then text=text.." • waiting for friends"
