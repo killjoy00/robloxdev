@@ -1,0 +1,45 @@
+-- Coordinates in actual usable ScreenGui pixels, not physical display pixels.
+-- Pure module so CI can verify small/large, portrait/landscape layout.
+local Layout={}
+local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floor(w),h=math.floor(h)} end
+function Layout.plan(w,h,touch)
+    w=math.max(280,w); h=math.max(230,h)
+    local short=h<390
+    local compact=w<760 or h<570 or touch
+    local topW=math.min(w-16,560)
+    local topH=short and 82 or 104
+    local y=topH+10
+    local panelY=y+48
+    local guideY=h-44
+    local voteW=math.min(w-16,500)
+    local resultW=math.min(w-16,460)
+    local resultH=short and 132 or 194
+    local careerW=math.min(w-16,280)
+    local careerH=short and 144 or 196
+    local dashW=compact and 76 or 88
+    local dashH=compact and 56 or 60
+    local dashY=touch and math.max(y+48,h-(short and 110 or 165)-dashH) or h-dashH-14
+    local guideW=math.min(compact and 182 or 236,w-16)
+    local voteY=short and y+46 or panelY
+    return {
+        compact=compact,short=short,guideInLobby=voteY+106<=guideY-4,
+        top=rect((w-topW)/2,6,topW,topH),
+        mute=rect(8,y,82,44),
+        careerButton=rect(94,y,82,44),
+        scoreButton=rect(w-84,y,76,44),
+        lead=rect(w-8-198,panelY,198,math.min(157,h-panelY-4)),
+        dash=rect(w-12-dashW,dashY,dashW,dashH),
+        toast=rect((w-math.min(w-16,340))/2,y+46,math.min(w-16,340),28),
+        guide=rect((w-guideW)/2,guideY,guideW,40),
+        vote=rect((w-voteW)/2,voteY,voteW,106),
+        career=rect((w-careerW)/2,math.min(panelY,h-careerH-4),careerW,careerH),
+        result=rect((w-resultW)/2,math.min(y+6,h-resultH-4),resultW,resultH),
+    }
+end
+function Layout.overlap(a,b)
+    return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
+end
+function Layout.fits(r,w,h)
+    return r.x>=0 and r.y>=0 and r.w>=0 and r.h>=0 and r.x+r.w<=w and r.y+r.h<=h
+end
+return Layout
