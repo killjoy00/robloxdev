@@ -172,6 +172,16 @@ local function broadcast()
     local lines={}
     for i=1,math.min(3,#bests) do table.insert(lines,i..". "..bests[i].name.."  "..bests[i].points) end
     lobby.board.Text=#lines>0 and table.concat(lines,"  |  ") or "Waiting for players"
+    if phase=="PLAYING" or phase=="COUNTDOWN" then
+        local leader=rows[1]
+        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(leader and ("\n#1 "..leader.name.." • "..leader.points) or "")
+    elseif phase=="RESULTS" then
+        lobby.live.Text=winnerText
+    elseif phase=="INTERMISSION" then
+        lobby.live.Text="Next match in "..seconds.."s • vote for an arena"
+    else
+        lobby.live.Text="Practice mode • join when ready"
+    end
 end
 local function onCharacter(p,c)
     local st=players[p]
