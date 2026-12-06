@@ -546,7 +546,7 @@ local function geometry()
     modeBtn.BackgroundColor3=C(92,73,40)
     local buttons={}
     for _,b in ipairs({modeBtn,camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local cols=width<560 and math.min(4,#buttons) or #buttons
+    local cols=width<560 and math.min(height<380 and width>=380 and 6 or 4,#buttons) or #buttons
     local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
     local buttonW=width<560 and 78 or 68
     local barW=math.min(width-16,cols*(buttonW+4))
