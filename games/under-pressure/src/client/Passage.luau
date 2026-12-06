@@ -18,6 +18,7 @@ function P.new(gui)
  return {root=root,title=title,detail=detail,world=world,view=v,camera=cam,close=close,cap=size,mode="",start=0,seen={},last=-100}
 end
 function P.resize(self,plan)
+ self.plan=plan
  if plan.compact then
   local layout=Mobile.passage(plan)
   self.root.Position=UDim2.fromScale(.5,.5);self.root.Size=UDim2.new(.96,0,0,layout.height);self.cap.MaxSize=Vector2.new(680,layout.height)
@@ -59,6 +60,11 @@ function P.frame(self,reduced)
  if reduced then x=leaving and 0 or 3;y=0 end
  local cf=CFrame.new(x,y,0)*CFrame.Angles(0,leaving and .12 or -.12,reduced and 0 or math.sin(age*3)*.035)
  self.ship:PivotTo(cf)
+ if self.plan and self.plan.compact then
+  local l=Mobile.passage(self.plan);local aspect=math.max(.35,math.min(680,self.plan.w*.96)*.96/l.view)
+  local tan=math.tan(math.rad(24));local dist=math.max(11,5.7/(tan*aspect)+2,3.0/tan+2)
+  self.camera.CFrame=CFrame.lookAt(Vector3.new(x,y+3.4,dist),Vector3.new(x,y+1,0))
+ else self.camera.CFrame=CFrame.lookAt(Vector3.new(0,5,22),Vector3.new(0,1,0)) end
  local hatch=leaving and math.clamp(age/.75,0,1) or math.clamp((age-2.4)/.8,0,1)
  self.hatch.CFrame=cf*self.hatchOffset*CFrame.Angles(0,0,reduced and 0 or (leaving and (1-hatch) or hatch)*1.05)
  self.view.BackgroundColor3=C(127,205,218):Lerp(C(37,119,157),leaving and e*.78 or (1-e)*.65)

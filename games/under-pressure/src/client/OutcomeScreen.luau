@@ -15,8 +15,8 @@ end
 local function part(parent,size,pos,color,shape)
  local p=Instance.new("Part");p.Size=size;p.Position=pos;p.Color=color;p.Shape=shape or Enum.PartType.Ball;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=parent;return p
 end
-function O.new(gui,react)
- local self={key="",at=0,art=nil,stage="",dismissed=false,stageAt=0,arts={},id=tostring(Players.LocalPlayer.UserId)}
+function O.new(gui,react,id)
+ local self={key="",at=0,art=nil,stage="",dismissed=false,stageAt=0,arts={},id=id or tostring(Players.LocalPlayer.UserId)}
  local frame=Instance.new("Frame");frame.Name="DiveOutcome";frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.36);frame.Size=UDim2.new(.94,0,.43,0);frame.BackgroundColor3=C(13,48,77);frame.Visible=false;frame.ZIndex=12;frame.Parent=gui
  local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(620,380);cap.Parent=frame
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,18);corner.Parent=frame
