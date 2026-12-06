@@ -25,8 +25,24 @@ end
 function L.canQueue(phase,participant)
     return not participant or phase=="waiting" or phase=="lobby" or phase=="results"
 end
-function L.eligible(autoJoin,departing,holding,daily,practice)
-    return autoJoin~=false and not departing and not holding and not daily and not practice
+-- Auto is a continuing preference; one-time entry is consumed by admission,
+-- and a skip expires at the next start boundary. Neither changes auto.
+function L.queued(auto,once,skip)
+    return once==true or (auto==true and skip~=true)
+end
+function L.enrollment(auto,once,skip,kind,value)
+    if kind=="queue" then
+        once=value==true;skip=value~=true
+    elseif kind=="autoJoin" then
+        auto=value==true
+    end
+    return auto==true,once==true,skip==true
+end
+function L.advance(once,skip,admitted)
+    return once==true and not admitted,false
+end
+function L.eligible(auto,once,skip,departing,holding,daily,practice,private)
+    return (private==true or L.queued(auto,once,skip)) and not departing and not holding and not daily and not practice
 end
 function L.spawn(index)
     return ((math.max(1,index)-1)%5-2)*3,L.Spawn.z+math.floor((math.max(1,index)-1)/5)%3*2
