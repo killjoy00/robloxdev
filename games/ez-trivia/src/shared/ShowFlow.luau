@@ -1,13 +1,15 @@
 -- Presentation only: never grants points, XP, rewards or enrollment.
 local S={}
+-- Viewed from the audience on the -Z side: second on the left, third on the right.
+S.PodiumSlots={{x=0,height=1.2},{x=6,height=.8},{x=-6,height=.5}}
 function S.tutorial(seen,override)
     if override~=nil then return override==true end
     return seen~=true
 end
 function S.welcome(queued,auto,private)
     if private then return "QUIZZY'S GUIDE","Private practice. Read, move, and stay on your answer." end
-    if queued then return "YOUR FIRST SHOW • STEP 1","You're queued for the next show! Vote or wait to start." end
-    return "YOUR FIRST SHOW • STEP 1","Tap JOIN NEXT to play one show. AUTO is optional."
+    if queued then return "FIRST SHOW • YOU'RE QUEUED","Read, run to A–D, and stay until the clock hits zero." end
+    return "FIRST SHOW • JOIN NEXT","Tap JOIN NEXT for one match. AUTO is optional."
 end
 function S.intro(mode,index,spec)
     if index==1 then
