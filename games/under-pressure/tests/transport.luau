@@ -119,3 +119,24 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480
  assert(h>=130 and plan.strip+4+h+44+8<=plan.h,"outcome clipped or too small")
 end
 print("Phone result sizing, drawer coexistence and timed-choice priority passed")
+
+-- A phone shows a readable close-up, not a miniature 100-diver crowd.
+for _,count in ipairs({1,2,3,4,8,12,32,100})do
+ local roster={};for i=1,count do table.insert(roster,{id=tostring(i)})end
+ for _,i in ipairs({1,math.ceil(count/2),count})do
+  for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
+   local plan=ML.plan(size[1],size[2]);local limit=ML.stageLimit(plan.w/plan.h)
+   local stage=ML.stage(roster,tostring(i),nil,limit)
+   assert(#stage==math.min(count,limit));assert(table.find(stage,roster[i]))
+   local seen={};for _,p in ipairs(stage)do assert(not seen[p.id]);seen[p.id]=true end
+   if count>limit and limit==3 then assert(stage[2]==roster[i])end
+   local watch=ML.stage(roster,"spectator",tostring(i),limit);assert(#watch==1 and watch[1]==roster[i])
+   local center,clear=ML.cameraBand(plan,36,plan.h+54)
+   assert(center>0 and center<1 and clear>=.16)
+   local fit=ML.fit(CL.seats(stage),plan.w/(plan.h+54),clear);assert(fit and fit.distance<75)
+   assert(#roster==count and ML.stage(roster,"spectator",nil,nil)==roster)
+  end
+ end
+end
+assert(#ML.stage({},"me",nil,3)==0)
+print("Phone close-up retains the local diver, selected spectator target, public count and safe viewport band")
