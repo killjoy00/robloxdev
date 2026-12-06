@@ -57,7 +57,7 @@ function S.new(gui,command,id)
    local top=harbor and 6 or plan.strip+4;local bottom=decision and plan.console+9 or 8
    local h=math.max(70,math.min(430,plan.h-top-bottom));panel.Position=UDim2.new(.5,0,0,top);panel.Size=UDim2.new(.96,0,0,h);lim.MaxSize=Vector2.new(620,h)
   else
-   strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);max.MaxSize=Vector2.new(650,38)
+   strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);max.MaxSize=Vector2.new(650,38)
    local h=harbor and math.clamp(plan.h-124,190,430) or 210;panel.Position=UDim2.new(.5,0,0,harbor and 110 or 149);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
   end
   local head=plan.compact and 50 or 37
@@ -66,6 +66,7 @@ function S.new(gui,command,id)
   for _,page in pairs(self.pages)do page.Position=UDim2.fromOffset(8,head);page.Size=UDim2.new(1,-16,1,-head-6)end
   if self.lookBody then self.lookBody.Size=UDim2.new(1,-5,0,math.max(plan.compact and 270 or 1,panel.Size.Y.Offset-head-6)) end
   if self.party then RescueParty.resize(self.party,plan)end
+  if self.lounge then LobbyUI.resize(self.lounge,plan)end
   if self.chatButtons then
    local tap=plan.compact and 44 or 25;for i,b in ipairs(self.chatButtons)do local col=(i-1)%4;local row=math.floor((i-1)/4);b.Position=UDim2.new(col*.25,2,0,row*(tap+3));b.Size=UDim2.new(.25,-4,0,tap)end
    self.feed.Position=UDim2.fromOffset(4,math.ceil(#self.chatButtons/4)*(tap+3)+2)
