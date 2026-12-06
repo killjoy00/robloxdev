@@ -111,7 +111,8 @@ function Q.attach(playerGui,root,station,callbacks)
     btn("Desktop (1280 × 720)",function() return callbacks.size(1280,720) end)
     btn("Actual device size",function() return callbacks.size() end)
     btn("Exit preview / restore lobby",callbacks.exit)
-    local function flip() panel.Visible=not panel.Visible end
+    btn("Hide QA for screenshot (F8 restores)",function() gui.Enabled=false;return "Hidden" end)
+    local function flip() if not gui.Enabled then gui.Enabled=true;panel.Visible=true else panel.Visible=not panel.Visible end end
     toggle.Activated:Connect(flip)
     UIS.InputBegan:Connect(function(input,processed) if not processed and input.KeyCode==Enum.KeyCode.F8 then flip() end end)
 end
