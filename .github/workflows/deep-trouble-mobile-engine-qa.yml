@@ -1,0 +1,54 @@
+name: Deep Trouble read-only published mobile engine acceptance
+on:
+  push:
+    branches: [qa/deep-trouble-mobile]
+    paths: [".github/workflows/deep-trouble-mobile-engine-qa.yml", "games/under-pressure/tests/mobile-engine-acceptance.luau"]
+permissions:
+  contents: read
+concurrency:
+  group: deep-trouble-mobile-engine-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/qa/deep-trouble-mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated read-only engine checks on exact published revision
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          TARGET_REVISION: "28"
+          EXPECT_FIXED: "false"
+        run: |
+          set -euo pipefail
+          test -n "$ROBLOX_API_KEY"
+          u=10780662763;p=111700655370661
+          [[ "$TARGET_REVISION" =~ ^[0-9]+$ ]]
+          mkdir -p mobile-engine-results
+          out=mobile-engine-results
+          api(){ curl -fsS --max-time 35 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
+          api "https://apis.roblox.com/cloud/v2/universes/$u" > "$out/universe.json"
+          jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' "$out/universe.json" >/dev/null
+          { printf 'local EXPECT_FIXED = %s\n' "$EXPECT_FIXED"; cat games/under-pressure/tests/mobile-engine-acceptance.luau; } > "$out/check.luau"
+          jq -n --rawfile script "$out/check.luau" '{script:$script,timeout:"90s"}' > "$out/request.json"
+          api -X POST -H 'Content-Type: application/json' --data-binary @"$out/request.json" "https://apis.roblox.com/cloud/v2/universes/$u/places/$p/versions/$TARGET_REVISION/luau-execution-session-tasks" > "$out/task.json"
+          path=$(jq -er .path "$out/task.json")
+          [[ "$path" == universes/"$u"/places/"$p"/versions/"$TARGET_REVISION"/luau-execution-sessions/*/tasks/* ]]
+          for i in $(seq 1 40); do
+            api "https://apis.roblox.com/cloud/v2/$path?view=FULL" > "$out/engine.json"
+            state=$(jq -r .state "$out/engine.json")
+            case "$state" in COMPLETE|FAILED|CANCELLED) break;;esac
+            sleep 3
+          done
+          jq -c '{state,output,error}' "$out/engine.json"
+          api "https://apis.roblox.com/cloud/v2/$path/logs" > "$out/logs.json" || true
+          test ! -s "$out/logs.json" || jq -c . "$out/logs.json"
+          jq -e '.state=="COMPLETE" and .error==null and (.output.results|tostring|contains("DT_MOBILE_ENGINE_COMPLETE"))' "$out/engine.json" >/dev/null
+          echo "DT_MOBILE_ENGINE_VERIFIED_REVISION=$TARGET_REVISION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-mobile-engine-evidence
+          path: mobile-engine-results/
+          if-no-files-found: warn
