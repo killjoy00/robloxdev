@@ -22,6 +22,7 @@ local function schedule(o,r)
         local sz=o.AbsoluteSize
         if sz.X<1 or sz.Y<1 then return end
         if o.Text=="" or r.minimum==r.preferred then
+            r.lastText=nil
             o.TextSize=r.preferred;return
         end
         local pad=o:FindFirstChildOfClass("UIPadding")
@@ -54,6 +55,7 @@ function T.set(o,preferred,minimum)
         end
         o.Destroying:Connect(function() r.dead=true;records[o]=nil end)
     else
+        if r.preferred~=preferred or r.minimum~=minimum then r.lastText=nil end
         r.preferred=preferred;r.minimum=minimum
     end
     schedule(o,r)
