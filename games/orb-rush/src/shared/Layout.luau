@@ -27,7 +27,7 @@ function Layout.plan(w,h,touch)
         mute=rect(8,y,82,44),
         careerButton=rect(94,y,82,44),
         scoreButton=rect(w-84,y,76,44),
-        lead=rect(w-8-198,panelY,198,math.min(157,h-panelY-4)),
+        lead=rect(compact and 8 or w-8-198,panelY,198,math.min(157,h-panelY-(compact and 48 or 4))),
         dash=rect(w-12-dashW,dashY,dashW,dashH),
         toast=rect((w-math.min(w-16,340))/2,y+46,math.min(w-16,340),28),
         guide=rect((w-guideW)/2,guideY,guideW,40),
