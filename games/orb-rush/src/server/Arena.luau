@@ -92,17 +92,46 @@ function Arena.build(parent,id)
         local zOffset=id=="sky" and side*11 or 0
         local height=id=="sky" and 6 or (id=="temple" and 3 or 4)
         local center=Vector3.new(x,height-.5,zOffset)
-        flat(map,"Elevated shortcut",center.X,center.Y,center.Z,11,1,24,theme.ground:Lerp(theme.accent,.28),Enum.Material.Metal,true)
+        if id=="sky" then
+            -- Two floating decks with a gap. The arena below remains a safe recovery route.
+            for direction=-1,1,2 do
+                flat(map,"Floating deck",x,height-.5,zOffset+direction*7.5,11,1,9,theme.ground:Lerp(theme.accent,.28),Enum.Material.Metal,true)
+                table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset+direction*7.5),elevated=true})
+                table.insert(pads,pad(map,Vector3.new(x,height,zOffset+direction*5),"jump"))
+            end
+        else
+            flat(map,"Elevated shortcut",center.X,center.Y,center.Z,11,1,24,theme.ground:Lerp(theme.accent,.28),id=="temple" and Enum.Material.Sandstone or Enum.Material.Metal,true)
+            table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset),elevated=true})
+        end
         for direction=-1,1,2 do
             local z=zOffset+direction*12
             ramp(map,Vector3.new(x,.35,z+direction*12),Vector3.new(x,height-.35,z),11,theme.ground:Lerp(theme.accent,.20))
-            flat(map,"Shortcut trim",x+side*5.4,height+.15,zOffset, .18,.3,24,theme.accent,Enum.Material.Neon,false)
+            if id=="sky" then
+                flat(map,"Deck trim",x+side*5.4,height+.15,zOffset+direction*7.5,.18,.3,9,theme.accent,Enum.Material.Neon,false)
+            else
+                flat(map,"Shortcut trim",x+side*5.4,height+.15,zOffset+direction*6,.18,.3,12,theme.accent,Enum.Material.Neon,false)
+            end
         end
-        table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset),elevated=true})
         table.insert(hotspots,Vector3.new(side*26,0,-23))
         table.insert(hotspots,Vector3.new(side*26,0,23))
-        table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
-        table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
+        if id=="temple" then
+            table.insert(pads,pad(map,Vector3.new(side*29,0,-37),"jump"))
+            table.insert(pads,pad(map,Vector3.new(side*15,0,35),"speed"))
+            for _,z in ipairs({-40,40}) do
+                flat(map,"Ruined stone gate",side*33,1.9,z,3.5,3.8,5,Color3.fromRGB(118,109,79),Enum.Material.Sandstone,true)
+                flat(map,"Ancient gold cap",side*33,4.1,z,4.2,.5,5.6,Arena.Colors.gold,Enum.Material.Metal,false)
+            end
+        elseif id=="sky" then
+            table.insert(pads,pad(map,Vector3.new(side*20,0,-38),"speed"))
+            table.insert(pads,pad(map,Vector3.new(side*28,0,34),"jump"))
+            flat(map,"Floating underdeck",side*42,-9,zOffset,16,3,36,theme.ground:Lerp(theme.accent,.35),Enum.Material.Metal,false)
+        else
+            table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
+            table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
+            for _,z in ipairs({-1,1}) do
+                flat(map,"Sprint lane",side*17,.032,z*25,8,.05,20,theme.accent,Enum.Material.Neon,false).Transparency=.7
+            end
+        end
         for z=-49,49,98 do
             local h=id=="temple" and 14 or (id=="sky" and 22 or 12)
             flat(map,"Landmark base",side*51,1,z,5,2,5,theme.ground:Lerp(white,.2),Enum.Material.Metal,true)
@@ -121,6 +150,28 @@ function Arena.build(parent,id)
             local z=side*(63+tier*4)
             flat(map,"Outer terrace",0,tier*2,z,110,2,4,theme.ground:Lerp(theme.accent,tier*.08),material,true)
             flat(map,"Terrace lighting",0,tier*2+1.05,z,110,.15,.3,theme.accent,Enum.Material.Neon,false)
+        end
+    end
+    if id=="temple" then
+        -- Monumental ruins and foliage are outside the competition deck.
+        for side=-1,1,2 do
+            for _,z in ipairs({-42,-18,18,42}) do
+                flat(map,"Temple column",side*64,5,z,3,10,3,Color3.fromRGB(138,128,92),Enum.Material.Sandstone,false)
+                local crown=flat(map,"Canopy",side*68,11,z,8,5,8,Color3.fromRGB(51,111,69),Enum.Material.Grass,false); crown.Shape=Enum.PartType.Ball
+            end
+        end
+    elseif id=="sky" then
+        for side=-1,1,2 do
+            for i=1,4 do
+                local cloud=flat(map,"Cloud island",side*(70+i*7),-10-i*2,(i-2.5)*25,17,5,12,Color3.fromRGB(198,220,249),Enum.Material.SmoothPlastic,false)
+                cloud.Shape=Enum.PartType.Ball; cloud.Transparency=.24
+            end
+        end
+    else
+        for side=-1,1,2 do
+            for i=1,5 do
+                flat(map,"Stadium banner",side*65,8,(i-3)*22,.3,6,10,theme.accent,Enum.Material.SmoothPlastic,false)
+            end
         end
     end
     local beam=Arena.bank(map,Arena.Bank,false)
