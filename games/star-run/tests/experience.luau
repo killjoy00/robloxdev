@@ -101,4 +101,5 @@ require("./career")
 require("./convoy_ii")
 require("./typography")
 require("./flight_layout")
+require("./player_experience")
 return true

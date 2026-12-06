@@ -60,6 +60,7 @@ function Panels.attach(client)
     end)
 end
 function Panels.request(client,kind)
+    if client.qaPreview then return end
     local c=client.career
     if c.channel and (not c.requestAt or client.clock-c.requestAt>2.2) then
         c.requestAt=client.clock

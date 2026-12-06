@@ -9,7 +9,7 @@ function H.sample(player,now)
     local char=player.Character;local hrp=char and char:FindFirstChild("HumanoidRootPart");local hum=char and char:FindFirstChildOfClass("Humanoid")
     if not hrp or not hum or hum.Health<=0 then states[player]=nil;return end
     local p=hrp.Position
-    if p.Z<55 or p.Z>71 or p.X<-75 or p.X>14 then states[player]=nil;return end
+    if not Layout.courseNearby(p.X,p.Z) then states[player]=nil;return end
     local st=states[player] or {};states[player]=st
     local old=st.pos
     if old and st.time and (p-old).Magnitude>math.max(8,30*(now-st.time)+3) then st.course=nil;st.padAt=nil end

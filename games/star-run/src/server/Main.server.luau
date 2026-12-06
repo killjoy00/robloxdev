@@ -77,7 +77,7 @@ local function send(player,s,sharedSnapshot)
         end
     end
     Telemetry.observe(player,s)
-    channel:FireClient(player,{profile=profile,squad={count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{profile=profile,squad={count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=RunService:IsStudio() and 0 or Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight,dailyDay=s.suspended.dailyDay,difficulty=s.suspended.difficulty} or nil,pendingPurchase=s.pendingPurchase~=nil,run=snapshot})
 end
 local function notifyQueue()
@@ -168,6 +168,10 @@ local function load(player)
     local s={loading=true,profile=clean(nil),owner=HttpService:GenerateGUID(false),ready=false,busy=false,practice=false,last=0,lastSave=0,sequence=0,message="",settled=false,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard"}
     sessions[player]=s
     Port.sync(player,false,false)
+    if RunService:IsStudio() then
+        s.practice=true;s.loading=false;s.profile=FlightStore.claim(s.profile,s.owner,DateTime.now().UnixTimestampMillis);selected(s)
+        s.message="Studio practice. Production saves disabled.";send(player,s);return
+    end
     task.spawn(function()
         -- Claim and read atomically. A departing server can no longer mutate this profile.
         local at=DateTime.now().UnixTimestampMillis
@@ -468,6 +472,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if s.coop then sendGroup(s.coop) else send(player,s) end
 end)
 boardChannel.OnServerEvent:Connect(function(player,kind)
+    if RunService:IsStudio() then return end
     local s=sessions[player]
     if not s or not s.ready or s.loading or s.blocked or s.run or not table.find({"daily","campaign","endless","hop","coop"},kind) then return end
     if s.boardBusy or (s.boardAt and os.clock()-s.boardAt<2) then return end
@@ -480,11 +485,13 @@ boardChannel.OnServerEvent:Connect(function(player,kind)
     end)
 end)
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,passId,purchased)
+    if RunService:IsStudio() then return end
     local s=sessions[player]
     if not s or not purchased or Product.passId<=0 or passId~=Product.passId then return end
     task.spawn(function() verifyPass(player,s);send(player,s) end)
 end)
 task.spawn(function()
+    if RunService:IsStudio() then return end
     while true do
         for _,kind in ipairs({"daily","campaign","endless","hop"}) do
             local day=kind=="daily" and daily().day or nil

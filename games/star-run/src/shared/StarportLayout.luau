@@ -3,6 +3,7 @@ local L={}
 L.Spawn={0,4,16}
 L.Recovery={-9,4,16}
 L.RecoveryBay={x=-20,y=1.7,z=24}
+L.LaunchAperture={halfWidth=15.5,height=13,z=-59}
 -- One shared physical launch pad; the selected hull is rendered per player.
 L.Bay={x=0,y=4.6,z=-25,promptZ=-2,gateZ=-57.5,scale=3.65}
 L.Zones={
@@ -28,16 +29,36 @@ end
 -- A compact U-shaped obby wholly west of the observation mezzanine.
 -- The turning lane has no overhead deck or structural columns.
 L.Mezzanine={x=8,z=60,width=76,depth=20,bottom=10.95}
-L.Course={}
-for i=1,9 do
-    local col=i<=5 and i-1 or 10-i
-    L.Course[i]={x=-73+col*8.4,z=i<=5 and 54 or 65,top=.25+math.min(i-1,5)*.45}
-end
-L.CourseWidth=5.2
-L.CourseDepth=4.8
+-- Wide introductory jumps, a rising section, a turn, then a descent.
+L.Course={
+    {x=-73,z=54,top=.35},
+    {x=-65,z=54,top=.75},
+    {x=-57,z=54,top=1.15},
+    {x=-48.5,z=54,top=1.75},
+    {x=-39.5,z=54,top=2.35},
+    {x=-39.5,z=64,top=2.75},
+    {x=-48.5,z=64,top=2.30},
+    {x=-57.5,z=64,top=1.65},
+    {x=-66,z=64,top=.85},
+}
+L.CourseWidth=5.6
+L.CourseDepth=5.2
 L.CourseLimit=60
+L.CoursePhysics={walkSpeed=18,jumpPower=50,gravity=196.2}
 function L.courseNearby(x,z)
-    return x>=-79 and x<=-34 and z>=48 and z<=71
+    return x>=-79 and x<=-34 and z>=48 and z<=70
+end
+-- Center-to-center gap is deliberately not used: the avatar can take off
+-- from a platform edge and must land with a small margin inside the next.
+function L.courseJump(a,b)
+    local dx,dz=math.abs(a.x-b.x),math.abs(a.z-b.z)
+    local edgeGap=math.sqrt(math.max(0,dx-L.CourseWidth)^2+math.max(0,dz-L.CourseDepth)^2)
+    local p=L.CoursePhysics;local rise=b.top-a.top
+    local discriminant=p.jumpPower^2-2*p.gravity*rise
+    if discriminant<0 then return edgeGap,0,false end
+    local time=(p.jumpPower+math.sqrt(discriminant))/p.gravity
+    local reach=p.walkSpeed*time
+    return edgeGap,reach,edgeGap+2.2<=reach
 end
 function L.courseUnderMezzanine(p)
     local m=L.Mezzanine

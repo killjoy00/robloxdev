@@ -85,7 +85,14 @@ function Port.build()
     end
     block("Arrival bulkhead",164,23,1.4,0,11.5,71,Color3.fromRGB(104,127,155),nil,true)
     local safety=block("Invisible safety barrier",164,20,1.5,0,10,-59,trim,nil,true);safety.Transparency=1
-    local glass=block("Panoramic observation window",164,21,.6,0,10.5,-59,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.92;glass.Reflectance=0
+    -- Preserve an invisible avatar safety barrier, but leave a real central
+    -- visual opening for the ship. The shutter alone covers the aperture.
+    local aperture=Layout.LaunchAperture
+    local wingWidth=(164-2*aperture.halfWidth)/2
+    for _,side in ipairs({-1,1}) do
+        local glass=block("Panoramic observation window",wingWidth,21,.6,side*(aperture.halfWidth+wingWidth/2),10.5,aperture.z,Color3.fromRGB(75,145,185),Enum.Material.Glass,true);glass.Transparency=.92;glass.Reflectance=0
+    end
+    block("Launch aperture upper bulkhead",2*aperture.halfWidth,21-aperture.height,1,0,(21+aperture.height)/2,aperture.z,dark,nil,true)
     block("Window header",164,1.6,2,0,21.6,-59,dark,nil,true)
     for _,x in ipairs({-80,-48,-19,19,48,80}) do block("Window mullion",1.2,22,1.7,x,11,-59,Color3.fromRGB(151,177,196),nil,true) end
     block("Outer space",420,200,2,0,45,-145,Color3.fromRGB(9,18,43))
@@ -97,7 +104,7 @@ function Port.build()
     -- The platform, terminal, gate, signs, and collision geometry are shared.
     Decor.launchBay(root,Layout)
     local gate=Instance.new("Model");gate.Name="LaunchGate";gate.Parent=root
-    local slab=part(gate,"Launch shutter",Vector3.new(31,13,1.2),Vector3.new(0,6.5,Layout.Bay.gateZ),dark,Enum.Material.Metal,false);gate.PrimaryPart=slab
+    local slab=part(gate,"Launch shutter",Vector3.new(2*aperture.halfWidth,aperture.height,1.2),Vector3.new(0,aperture.height/2,Layout.Bay.gateZ),dark,Enum.Material.Metal,false);gate.PrimaryPart=slab
     for j=1,4 do part(gate,"Shutter inset",Vector3.new(29.8,.20,.16),Vector3.new(0,j*2.75,Layout.Bay.gateZ+.67),trim,Enum.Material.SmoothPlastic,false) end
     part(gate,"Gate indicator",Vector3.new(27,.30,.20),Vector3.new(0,12.35,Layout.Bay.gateZ+.67),cyan,N)
     for _,s in ipairs(Layout.Zones) do
@@ -152,7 +159,8 @@ local function spawn(player,state)
             Wardrobe.apply(player,state.identity)
             local hum=char:FindFirstChildOfClass("Humanoid")
             if hum then
-                hum.WalkSpeed=18
+                hum.WalkSpeed=Layout.CoursePhysics.walkSpeed
+                hum.UseJumpPower=true;hum.JumpPower=Layout.CoursePhysics.jumpPower
                 hum.Died:Connect(function() task.delay(2,function() if sessions[player]==state and not state.active then spawn(player,state) end end) end)
             end
         else task.delay(3,function() if sessions[player]==state then spawn(player,state) end end) end
