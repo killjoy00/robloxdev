@@ -72,12 +72,17 @@ local state,event,elapsed=L.courseStep(nil,1,100)
 assert(event=="start" and state.index==1 and state.started==100)
 for i,p in ipairs(L.Course) do
     assert(p.top>0 and math.abs(p.x)+L.CourseWidth/2<L.Floor[1]/2 and math.abs(p.z)+L.CourseDepth/2<L.Floor[2]/2)
+    assert(L.courseNearby(p.x,p.z) and not L.courseUnderMezzanine(p),"clear overhead course")
+    -- Clearance from the rear structural column at (-58,59).
+    assert(math.abs(p.x+58)>L.CourseWidth/2+.9 or math.abs(p.z-59)>L.CourseDepth/2+1)
     assert(L.courseContact(p.x,p.top+3,p.z,true)==i)
     assert(not L.courseContact(p.x,p.top+3,p.z,false))
     assert(not L.courseContact(p.x,p.top+10,p.z,true))
     if i>1 then
         local prev=L.Course[i-1]
-        assert(p.x-prev.x>=L.CourseWidth and p.x-prev.x-L.CourseWidth<4)
+        local dx,dz=math.abs(p.x-prev.x),math.abs(p.z-prev.z)
+        local gap=math.sqrt(math.max(0,dx-L.CourseWidth)^2+math.max(0,dz-L.CourseDepth)^2)
+        assert(gap>0 and gap<=6.3,"jump gap")
         assert(p.top-prev.top<=.55+.000001)
         state,event,elapsed=L.courseStep(state,i,100+i)
         if i<#L.Course then assert(state.index==i and event=="checkpoint") else assert(not state and event=="finish" and elapsed==i) end
