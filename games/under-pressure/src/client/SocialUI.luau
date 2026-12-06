@@ -59,6 +59,7 @@ function S.new(gui,command,id)
    strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);max.MaxSize=Vector2.new(650,38)
    local h=harbor and math.clamp(plan.h-124,190,430) or 210;panel.Position=UDim2.new(.5,0,0,harbor and 110 or 149);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
   end
+  if self.lookBody then self.lookBody.Size=UDim2.new(1,-5,0,math.max(plan.compact and 244 or 1,panel.Size.Y.Offset-43)) end
   if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,plan.compact and 46 or 0);self.helpLabel.Size=UDim2.new(.94,0,0,plan.compact and 136 or 164);self.helpLabel.TextSize=plan.compact and 12 or 14 end
   for _,v in ipairs(strip:GetChildren())do if v:IsA("TextButton")then v.TextSize=plan.compact and 11 or 12 end end
  end
@@ -85,7 +86,7 @@ function S.new(gui,command,id)
  for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*28),UDim2.new(.25,-4,0,25),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
  self.feed=label(chat,"Say something to the crew!",UDim2.new(0,4,0,114),UDim2.new(1,-8,0,70),11);self.feed.TextYAlignment=Enum.TextYAlignment.Top
  local scores=page("scores");local scroll=Instance.new("ScrollingFrame");scroll.Size=UDim2.fromScale(1,1);scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.Parent=scores;local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,3);list.Parent=scroll;self.scoreScroll=scroll
- local look=page("look")
+ local lookPage=page("look",true);local look=Instance.new("Frame");look.Name="LockerContents";look.BackgroundTransparency=1;look.Size=UDim2.new(1,-5,0,167);look.Parent=lookPage;self.lookBody=look
  local preview=Instance.new("Frame");preview.Position=UDim2.fromScale(.02,.03);preview.Size=UDim2.fromScale(.39,.76);preview.BackgroundTransparency=1;preview.Parent=look
  local category=1;local options={{key="animal",title="Animal",values=Rules.animals},{key="suit",title="Suit",values=Rules.suits},{key="accessory",title="Gear",values=Rules.accessories},{key="pod",title="Pod",values=Rules.pods},{key="victory",title="Win",values=Rules.victories}}
  local tabButtons={};local choice=label(look,"",UDim2.fromScale(.57,.29),UDim2.fromScale(.28,.23),14)
