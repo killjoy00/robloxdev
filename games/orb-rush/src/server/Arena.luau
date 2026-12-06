@@ -271,6 +271,15 @@ function Arena.lobby(parent)
         Arena.sign(folder,"Podium rank",Vector3.new(x,h+3,z+14),tostring(i),"",white,100)
     end
     local board=Arena.sign(folder,"Career leaderboard",Vector3.new(0,10,z+24),"SERVER BESTS","Waiting for players",Arena.Colors.gold,350)
+    local live=Arena.sign(folder,"Live match",Vector3.new(-34,7,z+12),"LIVE ARENA","Waiting for next match",Arena.Colors.cyan,280)
+    live.TextWrapped=true; live.Size=UDim2.fromScale(1,.42)
+    flat(folder,"Live kiosk base",-34,.45,z+12,9,.9,4,Color3.fromRGB(38,58,88),Enum.Material.Metal,true)
+    flat(folder,"Live kiosk screen",-34,3.2,z+12,9,4.6,.7,Color3.fromRGB(23,47,67),Enum.Material.Metal,false)
+    flat(folder,"Live kiosk light",-34,5.7,z+12,9,.22,.9,Arena.Colors.cyan,Enum.Material.Neon,false)
+    local locker=flat(folder,"Locker station",34,2,z+12,8,4,4,Color3.fromRGB(38,58,88),Enum.Material.Metal,true)
+    flat(folder,"Locker station trim",34,4.2,z+12,8.4,.35,4.3,Arena.Colors.purple,Enum.Material.Neon,false)
+    Arena.sign(folder,"Locker sign",Vector3.new(34,6.5,z+12),"LOCKER","Equip earned titles & trails",Arena.Colors.purple,260)
+    local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Orb Rush"; prompt.HoldDuration=0; prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=locker
     for side=-1,1,2 do
         flat(folder,"Ceremony tower",side*15,4,z+24,1.7,8,1.7,Color3.fromRGB(47,65,93),Enum.Material.Metal,false)
         flat(folder,"Ceremony light",side*15,8.2,z+24,2.3,.4,2.3,Arena.Colors.gold,Enum.Material.Neon,false)
@@ -278,7 +287,7 @@ function Arena.lobby(parent)
     board.Size=UDim2.fromScale(1,.5)
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=.65; spawn.CanCollide=true; spawn.Parent=folder
-    return {folder=folder,podium=podium,board=board,spawn=spawn}
+    return {folder=folder,podium=podium,board=board,live=live,spawn=spawn}
 end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
