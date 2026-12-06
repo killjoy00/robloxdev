@@ -24,6 +24,10 @@ function C.new(gui,hooks)
  self.close=button(root,"Close",204,32,function()if self.state=="idle"then root.Visible=false end end)
  return self
 end
+function C.resize(self,plan)
+ self.root.Position=UDim2.fromScale(.5,.5)
+ local scale=self.root:FindFirstChildOfClass("UIScale") or Instance.new("UIScale");scale.Scale=math.min(1,math.max(.76,(plan.h-10)/244));scale.Parent=self.root
+end
 function C.busy(self)return self.state~="idle"end
 function C.open(self)
  if C.busy(self) then return end

@@ -25,8 +25,19 @@ function E.new(gui)
  local bubbles={};for i=1,15 do local q=part(world,"Sea bubble",Vector3.one*(.10+i%4*.055),Vector3.zero,C(202,243,235));q.Transparency=.38;bubbles[i]=q end
  local self={frame=frame,caption=caption,view=view,world=world,sub=sub,bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,collapsed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=tostring(Players.LocalPlayer.UserId),burst={}}
  for i=1,24 do local q=part(world,"Collapse bubble",Vector3.one*.15,Vector3.zero,C(198,242,230));q.Transparency=1;self.burst[i]=q end
- caption.Activated:Connect(function()self.collapsed=not self.collapsed;view.Visible=not self.collapsed;frame.Size=UDim2.fromOffset(145,self.collapsed and 20 or 90);caption.Text=self.collapsed and "OUTSIDE  ▸" or "OUTSIDE  ▾"end)
+ caption.Activated:Connect(function()self.collapsed=not self.collapsed;E.resize(self,self.plan)end)
  return self
+end
+function E.resize(self,plan)
+ plan=plan or {compact=false,console=228,strip=49};self.plan=plan
+ if plan.compact and not self.wasCompact then self.collapsed=true end
+ self.wasCompact=plan.compact
+ local compact=plan.compact;local head=compact and 28 or 20
+ self.frame.AnchorPoint=compact and Vector2.new(1,0) or Vector2.new(0,1)
+ self.frame.Position=compact and UDim2.new(.985,0,0,plan.strip+5) or UDim2.new(.035,0,1,-plan.console-9)
+ self.frame.Size=UDim2.fromOffset(compact and 104 or 145,self.collapsed and head or compact and 78 or 90)
+ self.caption.Size=UDim2.new(1,0,0,head);self.caption.Text=self.collapsed and "OUTSIDE  ▸" or "OUTSIDE  ▾"
+ self.view.Position=UDim2.fromOffset(0,head);self.view.Size=UDim2.new(1,0,1,-head);self.view.Visible=not self.collapsed
 end
 function E.update(self,s)
  self.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true);Worlds.set(self.worldArt,s.round)

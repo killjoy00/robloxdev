@@ -20,12 +20,12 @@ function O.new(gui,react)
  local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(620,380);cap.Parent=frame
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,18);corner.Parent=frame
  local stroke=Instance.new("UIStroke");stroke.Color=C(245,192,80);stroke.Thickness=3;stroke.Parent=frame
- self.frame=frame;self.heading=label(frame,"Heading",UDim2.fromScale(.03,.02),UDim2.fromScale(.94,.17),29);self.heading.ZIndex=13
+ self.frame=frame;self.cap=cap;self.heading=label(frame,"Heading",UDim2.fromScale(.03,.02),UDim2.fromScale(.94,.17),29);self.heading.ZIndex=13
  self.detail=label(frame,"Detail",UDim2.fromScale(.04,.76),UDim2.fromScale(.92,.22),19);self.detail.ZIndex=13;self.detail.Position=UDim2.fromScale(.04,.76);self.detail.Size=UDim2.fromScale(.92,.14)
  self.clock=label(frame,"NextDiveCountdown",UDim2.fromScale(.04,.91),UDim2.fromScale(.92,.075),15);self.clock.ZIndex=14;self.clock.TextColor3=C(150,235,213)
  local content=Instance.new("Frame");content.Position=UDim2.fromScale(.05,.20);content.Size=UDim2.fromScale(.90,.55);content.BackgroundTransparency=1;content.ZIndex=13;content.Parent=frame;self.content=content
  local close=Instance.new("TextButton");close.Name="Dismiss";close.Size=UDim2.fromOffset(29,29);close.Position=UDim2.new(1,-33,0,3);close.Text="×";close.TextSize=22;close.Font=Enum.Font.GothamBold;close.BackgroundColor3=C(33,80,107);close.TextColor3=C(255,255,245);close.ZIndex=15;close.Parent=frame;close.Activated:Connect(function()self.dismissed=true;frame.Visible=false end)
- local reactions=Instance.new("Frame");reactions.Size=UDim2.new(.96,0,0,28);reactions.Position=UDim2.new(.02,0,1,6);reactions.BackgroundColor3=C(17,57,84);reactions.ZIndex=14;reactions.Parent=frame
+ local reactions=Instance.new("Frame");self.reactions=reactions;reactions.Size=UDim2.new(.96,0,0,28);reactions.Position=UDim2.new(.02,0,1,6);reactions.BackgroundColor3=C(17,57,84);reactions.ZIndex=14;reactions.Parent=frame
  for i,item in ipairs({{"Cheer","cheer"},{"Respect","respect"},{"Dance","dance"},{"Wave","wave"}})do local button=Instance.new("TextButton");button.Size=UDim2.new(.25,-4,1,-4);button.Position=UDim2.new((i-1)*.25,2,0,2);button.Text=item[1];button.TextColor3=C(255,239,195);button.BackgroundColor3=C(32,106,124);button.Font=Enum.Font.GothamBold;button.TextSize=12;button.ZIndex=15;button.Parent=reactions;button.Activated:Connect(function()if self.state and (self.state.phase=="break" or self.state.phase=="finished") and os.clock()>=(self.nextReact or 0) then self.nextReact=os.clock()+1.6;react(item[2])end end)end
  return self
 end
@@ -97,6 +97,16 @@ local function nextDive(self)
  for _,r in ipairs(rows)do if r.rank==1 and #names<3 then table.insert(names,r.player.name)end end
  local lead=label(self.content,"Leader",UDim2.fromScale(.04,.50),UDim2.fromScale(.92,.42),20);lead.ZIndex=14;lead.Text=top>0 and ("Overall lead: "..table.concat(names,", ").." • "..top.." pts") or "A fresh chance to bank points"
  local h=Awards.highlights(self.state);self.detail.Text=h.solo and ("Last aboard legend: "..h.solo.player.name.." • +"..h.solo.value.." pts") or h.deepest and ("Deepest escape: "..h.deepest.player.name.." • "..h.deepest.value.."m") or ("Dive "..(self.state.round+1).." of 6  •  Everyone gets a fresh chance")
+end
+function O.resize(self,plan,finished)
+ local key=plan.w..":"..plan.h..":"..tostring(finished)
+ if self.resizeKey==key then return end;self.resizeKey=key
+ if plan.compact then
+  local top=plan.strip+4;local bottom=finished and plan.console+6 or 7;local h=math.max(66,math.min(380,plan.h-top-bottom-34))
+  self.frame.Size=UDim2.new(.94,0,0,h);self.frame.Position=UDim2.new(.5,0,0,top+h/2);self.cap.MaxSize=Vector2.new(620,h)
+ else
+  self.frame.Size=UDim2.new(.94,0,.43,0);self.frame.Position=UDim2.fromScale(.5,.36);self.cap.MaxSize=Vector2.new(620,380)
+ end
 end
 function O.update(self,s)
  self.state=s

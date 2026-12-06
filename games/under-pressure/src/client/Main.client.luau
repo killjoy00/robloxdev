@@ -4,10 +4,13 @@ local RunService=game:GetService("RunService")
 local TweenService=game:GetService("TweenService")
 local Workspace=game:GetService("Workspace")
 local player=Players.LocalPlayer
+local GuiService=game:GetService("GuiService")
+local Mobile=require(RS:WaitForChild("Shared"):WaitForChild("MobileLayout"))
+local layout=Mobile.plan(1024,768);local layoutKey="";local fullY,fullH=0,768
 local remotes=RS:WaitForChild("UnderPressure")
 local command=remotes:WaitForChild("Command")
 local event=remotes:WaitForChild("State")
-local gui=Instance.new("ScreenGui");gui.Name="UnderPressureHUD";gui.ResetOnSpawn=false;gui.Parent=player:WaitForChild("PlayerGui")
+local gui=Instance.new("ScreenGui");gui.Name="UnderPressureHUD";gui.ResetOnSpawn=false;gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets;gui.Parent=player:WaitForChild("PlayerGui")
 local panel=Instance.new("Frame");panel.Name="DiveConsole";panel.AnchorPoint=Vector2.new(.5,1);panel.Position=UDim2.fromScale(.5,.98);panel.Size=UDim2.new(.94,0,0,228);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panel.BackgroundTransparency=.025;panel.Parent=gui
 local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,22);corner.Parent=panel
 local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(700,228);limit.Parent=panel
@@ -84,7 +87,7 @@ local function update(new)
   inHarbor=true;if s.routeTarget and s.routeTarget.token~=port.routeToken and social.panel.Visible and social.page=="lounge" then social.panel.Visible=false end;HarborCrew.update(harborCrew,s);if s.homecoming then Passage.play(passage,"homecoming",s.homecoming)end;PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible;panel.Visible=false;zone.Visible=false;hullReadout.Visible=false;banner.Visible=false;summary.Visible=false;outside.frame.Visible=false;soundToggle.Visible=false;reduced.Visible=false;port.root.Visible=true
   social:update(s);social.strip.Visible=false;social.info.Visible=false;social.liveFeed.Visible=false;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible);local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root and s.logbook and port.trophyVersion~=s.privateVersion then port.trophyVersion=s.privateVersion;for _,v in ipairs(root:GetDescendants())do local k=v:GetAttribute("PersonalTrophy");if k and v:IsA("TextLabel")then v.Text=tostring(s.logbook[k] or 0)..(k=="deepest" and "m" or "")end end end;return
  end
- if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);social:harborSize(false,0);inHarbor=false;port.root.Visible=false;HarborUI.hide(port);port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
+ if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);inHarbor=false;port.root.Visible=false;HarborUI.hide(port);port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
  if guide then guide.root.Visible=false end;if s.phase=="dive" or training then Passage.hide(passage)end;cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
@@ -144,7 +147,7 @@ local function lessonLabels()
  if not s then return end
  lessonButton.Visible=not inHarbor and (training~=nil or s.phase=="lobby" or s.phase=="finished")
  lessonButton.Text=training and "Exit lesson" or completedLesson and "Replay lesson" or "First dive"
- title.Size=lessonButton.Visible and UDim2.fromScale(.70,.12) or UDim2.fromScale(1,.12)
+ if not layout.short then title.Size=lessonButton.Visible and UDim2.fromScale(.70,layout.compact and .14 or .12) or UDim2.fromScale(1,layout.compact and .14 or .12) end
  if not training then return end
  local p=me();local aboard=0;for _,q in ipairs(s.players)do if q.status=="aboard" then aboard+=1 end end
  info.Text="GUIDED DIVE  •  "..aboard.." aboard  •  "..(p and p.total or 0).." pts"
@@ -218,6 +221,53 @@ capture=CaptureAssistant.new(gui,{
  lessonFinished=function()return captureDemo and training and training.state.phase=="finished"end,
  finish=function()if captureDemo and training then endTraining()end end
 })
+-- Layout is applied on safe-area changes (including rotation), not from physical pixels.
+local function responsive()
+ local dims=gui.AbsoluteSize
+ if dims.X<1 or dims.Y<1 then return end
+ local key=math.floor(dims.X)..":"..math.floor(dims.Y)
+ if key==layoutKey then return end
+ layoutKey=key;layout=Mobile.plan(dims.X,dims.Y);cameraPose=nil
+ local ok,rect=pcall(function()return GuiService:GetInsetArea(Enum.ScreenInsets.None)end)
+ fullY=ok and rect.Min.Y or 0;fullH=ok and rect.Height or layout.h
+ if fullH<=0 then fullH=layout.h end
+ local compact,short=layout.compact,layout.short
+ panel.Position=UDim2.new(.5,0,1,-4);panel.Size=UDim2.new(compact and .97 or .94,0,0,layout.console);limit.MaxSize=Vector2.new(compact and 850 or 700,layout.console)
+ panel.BackgroundTransparency=compact and .10 or .025;corner.CornerRadius=UDim.new(0,compact and 11 or 22)
+ local function place(obj,x,y,w,h,px)
+  obj.Position=UDim2.fromScale(x,y);obj.Size=UDim2.fromScale(w,h)
+  if px then obj.TextSize=px end
+ end
+ for _,obj in ipairs({title,depth,info,status})do
+  local cap=obj:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint");cap.Parent=obj
+  cap.MinTextSize=10;cap.MaxTextSize=obj==depth and (short and 18 or compact and 23 or 30) or obj==title and (short and 13 or compact and 16 or 22) or (short and 12 or compact and 13 or obj==info and 17 or 16)
+  obj.TextScaled=compact;obj.TextWrapped=true
+ end
+ if short then
+  place(title,.018,.02,.40,.22,13);place(depth,.018,.25,.40,.27,18);place(info,.018,.52,.40,.19,12);place(status,.018,.71,.40,.27,12)
+  place(track,.445,.10,.29,.07);place(lessonButton,.75,.015,.23,.27)
+  place(escape,.435,.32,.26,.65);place(stay,.71,.32,.27,.65);place(summary,.435,.32,.545,.65)
+ elseif compact then
+  place(title,0,.015,1,.14,16);place(depth,0,.15,1,.20,23);place(info,0,.35,1,.13,13);place(status,.025,.48,.95,.17,12)
+  place(track,.05,.65,.90,.035);place(lessonButton,.72,.015,.25,.14)
+  place(escape,.035,.69,.45,.29);place(stay,.515,.69,.45,.29);place(summary,.035,.68,.93,.30)
+ else
+  place(title,0,.01,1,.12,22);place(depth,0,.13,1,.17,30);place(info,0,.31,1,.15,17);place(status,0,.46,1,.16,16)
+  place(track,.05,.63,.90,.035);place(lessonButton,.72,.015,.25,.12)
+  place(escape,.05,.72,.44,.22);place(stay,.51,.72,.44,.22);place(summary,.05,.695,.90,.265)
+ end
+ for _,obj in ipairs({escape,stay})do local lim=obj:FindFirstChildOfClass("UITextSizeConstraint");lim.MinTextSize=11;lim.MaxTextSize=compact and 16 or 23 end
+ banner.Position=UDim2.new(.5,0,0,compact and 42 or 176);banner.Size=UDim2.new(compact and .84 or .88,0,0,compact and 24 or 37);bc.MaxTextSize=compact and 14 or 26
+ -- Options are moved into the on-demand Help drawer rather than consuming the world view.
+ soundToggle.Parent=compact and social.pages.help or gui;reduced.Parent=compact and social.pages.help or gui
+ soundToggle.AnchorPoint=Vector2.zero;reduced.AnchorPoint=compact and Vector2.zero or Vector2.new(1,0)
+ soundToggle.Position=compact and UDim2.new(.04,0,0,4) or UDim2.new(1,-171,0,12);soundToggle.Size=compact and UDim2.new(.44,0,0,36) or UDim2.fromOffset(76,32)
+ reduced.Position=compact and UDim2.new(.52,0,0,4) or UDim2.new(1,-12,0,12);reduced.Size=compact and UDim2.new(.44,0,0,36) or UDim2.fromOffset(76,32)
+ HarborUI.resize(port,layout);Guide.resize(guide,layout);Exterior.resize(outside,layout);CaptureAssistant.resize(capture,layout)
+ social:resize(layout,inHarbor,active()==true)
+ if s then lessonLabels()end
+end
+responsive()
 local publicState=nil;local privateState=nil;local latestReactions=nil
 local function receiveLive(new)
  liveState=new
@@ -273,24 +323,31 @@ PromptService.PromptShown:Connect(function(prompt)
 end)
 local clientReadyMatch=nil;local readyRequestAt=-100;local readyInFlight=false;local lastStatePoll=-100
 RunService.RenderStepped:Connect(function(dt)
+ responsive()
  if not s and os.clock()-lastStatePoll>2 then lastStatePoll=os.clock();task.spawn(function()local ok,packet=pcall(function()return command:InvokeServer("state")end);if ok and packet then acceptPublic(packet.public);acceptPrivate(packet.private);compose(packet.ownChoice)end end)end
  if social.lounge then LobbyUI.frame(social.lounge)end
  if capture then CaptureAssistant.frame(capture)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
+ social:resize(layout,inHarbor,active()==true)
  if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end
   Passage.frame(passage,fx.reduced);HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture));port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
   harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible and not capture.root.Visible and not CaptureAssistant.busy(capture)
-  local camera=Workspace.CurrentCamera;if camera then social:harborSize(true,camera.ViewportSize.Y)end;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum and not CaptureAssistant.camera(capture,camera) then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
+  local camera=Workspace.CurrentCamera;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum and not CaptureAssistant.camera(capture,camera) then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
  end
  local remain=math.max(0,s.deadline-Workspace:GetServerTimeNow())
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
  Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
- local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=s.phase=="dive" or s.phase=="break"
+ local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=not layout.compact and (s.phase=="dive" or s.phase=="break")
+ zone.Visible=not layout.compact;social.info.Visible=not layout.compact
+ if layout.compact then social.liveFeed.Visible=false end
+ Outcome.resize(outcome,layout,s.phase=="finished")
+ panel.Visible=not (layout.compact and s.phase=="break" and outcome.frame.Visible)
+ if layout.compact and outcome.frame.Visible then outside.frame.Visible=false elseif layout.compact then outside.frame.Visible=s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true) end
  cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
@@ -308,7 +365,18 @@ RunService.RenderStepped:Connect(function(dt)
   if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
   local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(finalAngle,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
-  local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim);local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
+  if layout.compact then
+   local fit=Mobile.fit(focusSeat and {focusSeat} or cinematic.seats,math.max(.35,viewport.X/math.max(1,viewport.Y)),layout.sceneHeight/math.max(1,fullH))
+   if fit then aim=Vector3.new(fit.x,fit.y,fit.z);distance=fit.distance;pos=aim+Vector3.new(0,math.min(6,distance*.10),distance)end
+  end
+  local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim)
+  if layout.compact then
+   -- Aim the actual crew into the unobstructed band above the decision console.
+   local y=(layout.sceneCenter-fullY)/math.max(1,fullH)
+   local pitch=math.clamp(math.atan((.5-y)*2*math.tan(math.rad(34))),-.24,.24)
+   desired=desired*CFrame.Angles(-pitch,0,0)
+  end
+  local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
  end
  local launchDue=s.phase=="lobby" and s.arrival and s.arrival.due or s.phase=="finished" and s.rematch and s.rematch.due
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or launchDue and string.format("Diving in %ds",math.max(0,math.ceil(launchDue-Workspace:GetServerTimeNow()))) or s.phase=="finished" and "Six dives complete" or "Ready room"
