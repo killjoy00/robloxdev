@@ -5,6 +5,8 @@ local Tween=game:GetService("TweenService")
 local Http=game:GetService("HttpService")
 local R=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS.Shared:WaitForChild("ArenaLayout"))
+local MobileLayout=require(RS.Shared:WaitForChild("MobileArenaLayout"))
+local TextService=game:GetService("TextService")
 local Career=require(RS.Shared:WaitForChild("Career"))
 local FlagView=require(RS.Shared:WaitForChild("FlagView"))
 local Audio=require(script.Parent:WaitForChild("TriviaAudio"))
@@ -166,13 +168,15 @@ local roomBtn=control("Friends","FRIENDS",quick)
 local practiceBtn=control("Practice","PRACTICE",quick)
 local lobbyUI
 local openStation
-local queueBtn=control("AutoJoin","AUTO JOIN",quick)
+local queueBtn=control("QueueNext","JOIN NEXT",quick)
+local autoBtn=control("AutoJoin","AUTO: OFF",quick)
 local lobbyBanner=frame(gui,"StudioWelcome",UDim2.new(.5,0,0,7),UDim2.new(.94,0,0,57),dark,12)
 lobbyBanner.AnchorPoint=Vector2.new(.5,0);capped(lobbyBanner,520,57);lobbyBanner.ZIndex=10;lobbyBanner.BackgroundTransparency=.08
 outline(lobbyBanner,gold,1)
 local lobbyTitle=text(lobbyBanner,"Welcome",UDim2.fromScale(.03,.06),UDim2.fromScale(.94,.42),"SHOWTIME STUDIO",gold,Enum.Font.GothamBlack,19);lobbyTitle.ZIndex=11
 local lobbyStatus=text(lobbyBanner,"NextShow",UDim2.fromScale(.03,.50),UDim2.fromScale(.94,.42),"",ice,Enum.Font.GothamBold,14);lobbyStatus.ZIndex=11
-queueBtn.Activated:Connect(function() if lobbyUI then lobbyUI.queue(player:GetAttribute("TriviaAutoJoin")==false) end end)
+queueBtn.Activated:Connect(function() if lobbyUI then lobbyUI.queue(player:GetAttribute("TriviaQueued")~=true) end end)
+autoBtn.Activated:Connect(function() if lobbyUI then lobbyUI.autoJoin(player:GetAttribute("TriviaAutoJoin")~=true) end end)
 clubBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;rooms.hide();daily.hideIfIdle();club.open() end)
 roomBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();daily.hideIfIdle();rooms.open() end)
 dailyBtn.Activated:Connect(function() if lobbyUI then lobbyUI.hide() end;club.hide();rooms.hide();daily.open() end)
@@ -391,17 +395,49 @@ for i,card in ipairs(cards) do
         if data.phase=="question" then action:FireServer("predict",tostring(data.matchId)..":"..tostring(data.number),i) end
     end)
 end
+-- Only the mobile question body scrolls; timer, status and show/hide stay fixed.
+local scroll=Instance.new("ScrollingFrame")
+scroll.Name="ReadableQuestionBody";scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0
+scroll.ScrollingDirection=Enum.ScrollingDirection.Y;scroll.ScrollBarThickness=5
+scroll.ScrollBarImageColor3=gold;scroll.CanvasSize=UDim2.fromOffset(0,0)
+scroll.AutomaticCanvasSize=Enum.AutomaticSize.None;scroll.ClipsDescendants=true;scroll.Visible=false;scroll.Parent=panel
+local scrollNotice=text(panel,"ReadMore",UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),"SWIPE TO READ ALL TEXT",gold,Enum.Font.GothamBold,12)
+scrollNotice.Visible=false
+local bodyObjects={question,category,info,flag,table.unpack(cards)}
+local lastScrollQuestion=""
+local function measureMobile(key,width,size)
+    local label
+    if key=="question" or key=="summaryQuestion" then label=question
+    elseif key=="info" then label=info
+    else label=optionLabels[tonumber(string.match(key,"%d+")) or 1] end
+    local result=TextService:GetTextSize(label.Text,size,label.Font,Vector2.new(math.max(20,width),10000))
+    return math.ceil(result.Y)+3
+end
 local function geometry()
     local phase=data.phase
     local studio=freeLobby()
     local width,height=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
     if width<=0 or height<=0 then return end
     local visual=data.question and data.question.visual
-    local g=Layout.compute(width,height,phase,viewMode,visual~=nil)
+    local mobile=not studio and (phase=="question" or phase=="intro" or phase=="reveal") and (Input.TouchEnabled or width<560)
+    local g=mobile and MobileLayout.compute(width,height,phase,viewMode,visual~=nil,measureMobile) or Layout.compute(width,height,phase,viewMode,visual~=nil)
+    panel.AnchorPoint=mobile and g.side and Vector2.new(1,0) or Vector2.new(.5,0)
+    panel.Position=mobile and g.side and UDim2.new(1,-6,0,3) or UDim2.new(.5,0,0,3)
+    for _,obj in ipairs(bodyObjects) do local parent=mobile and scroll or panel;if obj.Parent~=parent then obj.Parent=parent end end
+    question.TextScaled=not mobile;info.TextScaled=not mobile;category.TextScaled=not mobile
+    if mobile then question.TextSize=g.questionSize;info.TextSize=g.answerSize;category.TextSize=12 end
+    scroll.Visible=mobile and not g.collapsed;scrollNotice.Visible=mobile and g.overflow
+    Camera.setRegion(mobile and g.region or nil)
     local function place(obj,key)
         local r=g.rects[key];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
     end
     panel.Size=UDim2.fromOffset(g.width,g.height)
+    if mobile then
+        place(scroll,"scroll");place(scrollNotice,"scrollNotice")
+        scroll.CanvasSize=UDim2.fromOffset(0,g.canvas);scroll.ScrollingEnabled=g.overflow
+        local key=tostring(data.matchId)..":"..phase..":"..tostring(data.number)
+        if key~=lastScrollQuestion then scroll.CanvasPosition=Vector2.zero;lastScrollQuestion=key end
+    else lastScrollQuestion="" end
     if data.mode=="team" then
         score.Size=UDim2.fromOffset(math.min(width-20,width<560 and math.floor(width*.76) or 390),36)
         points.Size=UDim2.fromScale(.64,.96);stats.Position=UDim2.fromScale(.67,.05);stats.Size=UDim2.fromScale(.31,.9)
@@ -425,15 +461,24 @@ local function geometry()
     end
     for i,card in ipairs(cards) do
         place(card,"answer"..i)
+        local label=optionLabels[i];local pill=card:FindFirstChild("LetterPill")
+        label.TextScaled=not mobile
+        if mobile then
+            label.TextSize=g.answerSize;label.Position=UDim2.fromOffset(32,5);label.Size=UDim2.new(1,-37,1,-10)
+            pill.Position=UDim2.new(0,4,.5,-13);pill.Size=UDim2.fromOffset(24,26)
+        else
+            label.Position=UDim2.fromScale(.205,.05);label.Size=UDim2.fromScale(.77,.9)
+            pill.Position=UDim2.fromScale(.025,.1);pill.Size=UDim2.fromScale(.15,.8)
+        end
         card.Visible=questionPhase==true and not g.collapsed
     end
     question.Visible=not g.collapsed
     info.Visible=not questionPhase and not g.collapsed
-    category.Visible=g.wide or not g.collapsed
-    toggle.Visible=live
-    expand.Visible=live and not g.collapsed
+    category.Visible=(not mobile and g.wide) or not g.collapsed
+    toggle.Visible=live or mobile
+    expand.Visible=(live or mobile) and not g.collapsed
     toggle.Text=g.collapsed and "SHOW" or "HIDE"
-    expand.Text=g.expanded and "SMALL" or "LARGE"
+    expand.Text=g.expanded and "SMALL" or mobile and "READ +" or "LARGE"
     panel.Visible=not studio;score.Visible=not studio
     resultPanel.Visible=phase=="results" and not studio
     lobbyBanner.Visible=studio
@@ -447,16 +492,21 @@ local function geometry()
     for _,r in ipairs(data.standings or {}) do if r.id==player.UserId and r.active and not r.eliminated then active=true;break end end
     practiceBtn.Visible=not data.private and not dailyBusy and not roomSetup and (lobby or not active)
     queueBtn.Visible=inLobby() and not data.private and not dailyBusy and not roomSetup and (not active or phase=="results" or phase=="lobby")
-    queueBtn.Text=player:GetAttribute("TriviaAutoJoin")==false and "JOIN SHOW" or "AUTO JOIN ON"
-    queueBtn.BackgroundColor3=player:GetAttribute("TriviaAutoJoin")==false and C(87,57,113) or C(36,117,100)
+    autoBtn.Visible=queueBtn.Visible
+    local queued=player:GetAttribute("TriviaQueued")==true
+    local auto=player:GetAttribute("TriviaAutoJoin")==true
+    queueBtn.Text=queued and "LEAVE QUEUE" or "JOIN NEXT"
+    queueBtn.BackgroundColor3=queued and C(36,117,100) or C(87,57,113)
+    autoBtn.Text=auto and "AUTO: ON" or "AUTO: OFF"
+    autoBtn.BackgroundColor3=auto and C(36,117,100) or C(50,67,99)
     camBtn.Visible=not inLobby() or showLive()
     camBtn.Text=inLobby() and (watching and "LOBBY VIEW" or "WATCH") or (Camera.enabled() and "ARENA" or "FOLLOW")
     helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
     lobbyUI.arena(active and not lobby)
     votePanel.Visible=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
     local buttons={}
-    for _,b in ipairs({camBtn,soundBtn,queueBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local cols=studio and width<560 and math.min(4,#buttons) or #buttons
+    for _,b in ipairs({camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
+    local cols=width<560 and math.min(4,#buttons) or #buttons
     local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
     local buttonW=width<560 and 78 or 68
     local barW=math.min(width-16,cols*(buttonW+4))
@@ -470,7 +520,7 @@ local function geometry()
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
     rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
-    if studio then hint.Visible=false end
+    if studio or mobile then hint.Visible=false end
     eventLabel.Visible=not studio and width>=850 and not live
     -- The viewport center and native touch-control corners remain unoccupied
     -- throughout all active question, intro and reveal phases.
@@ -574,7 +624,10 @@ local function read()
     data=new
     local key=tostring(data.matchId)..":"..data.phase..":"..tostring(data.number)
     local changed=key~=prevKey
-    if changed then phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1 end
+    if changed then
+        phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1
+        if data.phase=="question" and (Input.TouchEnabled or gui.AbsoluteSize.X<560) then viewMode="compact" end
+    end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
     Audio.setLobby(freeLobby());Audio.start()
     if changed and freeLobby() and data.phase=="results" then Audio.ambient("crowd") end
@@ -653,7 +706,7 @@ local function read()
             resultsTitle.Text=side>0 and (name.." TEAM  /  TOP SCORERS") or "TEAM SHOWDOWN  /  TOP SCORERS"
         else resultsTitle.Text=data.mode=="survival" and "SURVIVAL RESULTS" or data.mode=="rapid" and "RAPID FIRE RESULTS" or "FINAL STANDINGS" end
         question.TextColor3=gold
-        info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,data.mode=="survival" and s.attempts or data.total or R.Rounds,s.streak) or "You're up in the next match."
+        info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,data.mode=="survival" and s.attempts or data.total or R.Rounds,s.streak) or (player:GetAttribute("TriviaQueued")==true and "You are queued for the next show." or "Join the next show when ready.")
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
         if changed then
             showPodium(rows)
@@ -681,6 +734,7 @@ player:GetAttributeChangedSignal("TriviaInLobby"):Connect(function()
     read()
 end)
 player:GetAttributeChangedSignal("TriviaAutoJoin"):Connect(geometry)
+player:GetAttributeChangedSignal("TriviaQueued"):Connect(geometry)
 player:GetAttributeChangedSignal("TriviaBest"):Connect(scoreUpdate)
 player:GetAttributeChangedSignal("TriviaSave"):Connect(function()
     if data.phase=="results" then status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "") end
@@ -698,10 +752,11 @@ Run.RenderStepped:Connect(function()
     timer.TextColor3=remaining<=3 and coral or gold
     local seconds=math.ceil(remaining)
     if freeLobby() then
-        local auto=player:GetAttribute("TriviaAutoJoin")~=false
+        local auto=player:GetAttribute("TriviaAutoJoin")==true
+        local queued=player:GetAttribute("TriviaQueued")==true
         local busy=player:GetAttribute("TriviaDailyBusy")==true or player:GetAttribute("TriviaRoomSetup")==true
         local nextShow=data.phase=="lobby" and ("NEXT SHOW IN "..seconds.."s") or showLive() and "SHOW IN PROGRESS" or data.phase=="results" and "SHOW COMPLETE" or "STUDIO OPEN"
-        lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or auto and "AUTO JOIN ON" or "EXPLORING")
+        lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or queued and (auto and "QUEUED • AUTO ON" or "QUEUED • ONE SHOW") or (auto and "SKIPPING NEXT • AUTO ON" or "EXPLORING"))
         return
     end
     if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.play("tick") end
