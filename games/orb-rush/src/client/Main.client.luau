@@ -117,7 +117,7 @@ local function layout()
     if not cam then return end
     local size=cam.ViewportSize
     compact=size.X<760 or size.Y<570
-    local short=size.Y<450
+    local short=size.Y<480
     top.Size=UDim2.new(compact and .96 or .80,0,0,104)
     lead.Position=UDim2.new(1,-10,0,compact and 158 or 120)
     dash.Position=UDim2.new(1,-16,1,UIS.TouchEnabled and (short and -116 or -153) or -25)
@@ -125,9 +125,18 @@ local function layout()
     guide.Position=UDim2.new(.5,0,1,short and -10 or -22)
     guide.Size=UDim2.fromOffset(compact and 180 or 236,42)
     guideText.TextSize=compact and 12 or 14
-    vote.Position=UDim2.new(.5,0,0,short and 150 or 166)
-    result.Position=UDim2.new(.5,0,0,short and 150 or 166)
-    career.Position=UDim2.new(0,10,0,short and 191 or 191)
+    vote.Position=UDim2.new(.5,0,0,short and 147 or 166)
+    result.Position=UDim2.new(.5,0,0,short and 124 or 166)
+    result.Size=UDim2.new(.94,0,0,short and 158 or 194)
+    resultMax.MaxSize=Vector2.new(460,short and 158 or 194)
+    for i,row in ipairs(podiumRows) do row.Position=UDim2.fromOffset(15,(short and 35 or 45)+(i-1)*(short and 23 or 27)) end
+    awards.Position=UDim2.new(0,10,0,short and 103 or 129)
+    haulAward.Position=UDim2.new(0,10,0,short and 126 or 154)
+    career.Position=UDim2.new(0,10,0,short and 150 or 191)
+    career.Size=UDim2.fromOffset(236,short and 154 or 192)
+    for i,row in ipairs(careerRows) do row.Position=UDim2.fromOffset(12,30+(i-1)*(short and 20 or 25)); row.Size=UDim2.new(1,-24,0,short and 20 or 24) end
+    saveLabel.Position=UDim2.fromOffset(12,short and 132 or 164)
+    careerToggle.Position=UDim2.new(0,10,0,short and 152 or 155)
     topMax.MaxSize=Vector2.new(560,104)
 end
 local function visibility()
@@ -135,11 +144,14 @@ local function visibility()
     dash.Visible=state.playing
     vote.Visible=state.phase=="INTERMISSION" and not showCareer
     result.Visible=state.phase=="RESULTS"
-    careerToggle.Visible=not state.playing and state.phase~="RESULTS"
+    careerToggle.Visible=not state.inMatch and state.phase~="RESULTS"
     career.Visible=careerToggle.Visible and showCareer
+    careerToggle.Text=career.Visible and "Close" or "Career"
+    careerToggle.ZIndex=3
+    if career.Visible and compact then career.Position=UDim2.new(.5,-118,0,153) else career.Position=UDim2.new(0,10,0,191) end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
-    guide.Visible=state.playing or (state.phase~="RESULTS" and state.tutorial<2)
+    guide.Visible=state.playing or (not state.inMatch and state.phase~="RESULTS" and state.tutorial<2)
 end
 local function hookCamera()
     local cam=workspace.CurrentCamera
@@ -195,16 +207,16 @@ local oldPhase=nil
 stateEvent.OnClientEvent:Connect(function(s)
     if oldPhase~=s.phase then
         showScores=false
-        if s.playing or s.phase=="RESULTS" then showCareer=false end
+        if s.inMatch or s.phase=="RESULTS" then showCareer=false end
     end
     state=s
-    stage.Text=s.playing and s.stage or (s.phase=="INTERMISSION" and "NEXT MATCH" or (s.phase=="PLAYING" and "SPECTATING" or s.phase))
+    stage.Text=s.playing and s.stage or (s.inMatch and "GET READY" or (s.phase=="INTERMISSION" and "NEXT MATCH" or ((s.phase=="PLAYING" or s.phase=="COUNTDOWN") and "SPECTATING" or s.phase)))
     stage.TextColor3=s.playing and (s.seconds<=10 and gold or (s.seconds<=30 and purple or cyan)) or cyan
     timer.Text=string.format("%02d:%02d",math.floor(s.seconds/60),s.seconds%60)
     rank.Text=s.playing and ("#"..s.rank.." / "..s.total) or ""
-    bank.Text=s.playing and ("BANK "..s.bank) or ("BEST "..s.profile.best)
-    carry.Text=s.playing and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or "PRACTICE")
-    local progress=s.playing and s.carry/s.capacity or (s.tutorial/2)
+    bank.Text=s.inMatch and ("BANK "..s.bank) or ("BEST "..s.profile.best)
+    carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or "PRACTICE")
+    local progress=s.inMatch and s.carry/s.capacity or (s.tutorial/2)
     fill.BackgroundColor3=s.carry>=10 and gold or cyan
     Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
     if s.playing then
@@ -212,13 +224,14 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
+    elseif s.inMatch then hint.Text="Get ready • dash with Q / X or the on-screen button"
     elseif s.phase=="RESULTS" then hint.Text="Next match starts soon"
     elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
     else hint.Text=s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena" end
     for i,row in ipairs(leaderRows) do
         local r=s.leaders[i]
-        row.Text=r and (i..". "..r.name.."  "..r.points) or ""
+        row.Text=r and (r.rank..". "..r.name.."  "..r.points) or ""
         row.TextColor3=r and r.id==player.UserId and gold or white
     end
     for id,b in pairs(voteButtons) do
@@ -237,8 +250,8 @@ stateEvent.OnClientEvent:Connect(function(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
         local r=s.results[i]
-        row.Text=r and ("#"..i.."  "..r.name.."  •  "..r.points) or ""
-        row.TextColor3=i==1 and gold or white
+        row.Text=r and ("#"..r.rank.."  "..r.name.."  •  "..r.points) or ""
+        row.TextColor3=r and r.rank==1 and gold or white
     end
     local most,largest=nil,nil
     for _,r in ipairs(s.results) do
@@ -247,8 +260,8 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     awards.Text=most and most.collected>0 and ("Most orbs: "..most.name.." ("..most.collected..")") or ""
     haulAward.Text=largest and largest.largest>0 and ("Largest deposit: "..largest.name.." ("..largest.largest..")") or ""
-    if s.playing and oldSecond~=s.seconds and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
-    if oldRound~=s.round and s.playing then flash("GO!",cyan); play("event",1.5) end
+    if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
+    if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan); play("event",1.5) end
     oldRound=s.round; oldSecond=s.seconds; oldPhase=s.phase
     visibility()
 end)
@@ -274,8 +287,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()})
         flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
     elseif kind=="bank" then
-        flash("+"..a.."  BANKED!",gold); ring(b,gold,22); play("bank",.85)
+        flash("+"..a.."  BANKED!",gold); play("bank",.85)
         task.delay(.12,function() play("bank",1.3) end)
+    elseif kind=="bankWorld" then
+        if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
@@ -283,7 +298,15 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); play("event",1.1); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
-    elseif kind=="finish" then flash("ROUND COMPLETE",gold); play("finish",1.1)
+    elseif kind=="finish" then
+        flash("ROUND COMPLETE",gold); play("finish",1.1)
+        ring(Vector3.new(0,0,183),gold,28)
+        for i=1,12 do
+            local pos=Vector3.new(0,5,183); local spark=effectPart("Celebration",i%2==0 and "gold" or "cyan",.5,pos)
+            local angle=i*math.pi/6
+            local animation=Tween:Create(spark,TweenInfo.new(1.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+Vector3.new(math.cos(angle)*12,5+i%4,math.sin(angle)*12),Transparency=1})
+            animation.Completed:Once(function() spark:Destroy() end); animation:Play()
+        end
     end
 end)
 local function visualFor(model)
@@ -305,7 +328,7 @@ RunService.RenderStepped:Connect(function()
         dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
         dashSub.Text=UIS.TouchEnabled and "BOOST" or "Q / X"
         local remain=math.max(0,math.ceil(state.endsAt-t))
-        if state.phase=="PLAYING" or state.phase=="INTERMISSION" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
+        if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
     end
     if t-last<1/24 then return end
     last=t
@@ -351,6 +374,9 @@ RunService.RenderStepped:Connect(function()
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).."m"
         end
     end
+    local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
+    local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
+    if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
     local show=state and state.playing and state.eventPos and t<state.eventUntil
     if show then
         if not eventMarker then
