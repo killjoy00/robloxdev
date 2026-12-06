@@ -226,6 +226,55 @@ for _,key in ipairs({"studio","space","island","castle"}) do
     geometry[key]={instances=total,parts=parts,lights=lights}
     assert(parts<1200 and total<6500 and lights<90,"unexpected theme scene growth")
 end
+-- Actual published stage: labels agree with authoritative winners, effects
+-- remain noncolliding, the winner burst is absent for a draw, and cleanup
+-- removes the complete ceremony before another match.
+do
+    local Show=require(RS.Shared.ShowFlow)
+    local Season=require(RS.Shared.Season)
+    local rows={{id=101,name="A Winner",active=true,points=1250,attempts=10},{id=102,name="B Winner",active=true,points=1250,attempts=10},{id=103,name="Finalist",active=true,points=900,attempts=10}}
+    local winners={101,102}
+    local ranked=Season.podium(rows,winners,"classic",10)
+    stage:phase("results",nil,10,"classic");stage:standings(rows,winners,"classic",10)
+    assert(stage.podiumRankLabels[1].Text=="CO-WINNER" and stage.podiumRankLabels[2].Text=="CO-WINNER" and stage.podiumRankLabels[3].Text=="FINALIST")
+    for i,slot in ipairs(Show.PodiumSlots) do
+        local part=assert(stage.model:FindFirstChild("Podium "..i))
+        assert(math.abs(part.Position.X-slot.x)<.01 and math.abs(part.Size.Y-slot.height)<.01)
+        assert(stage.podiums[i].Text==ranked[i].name)
+        assert(stage.podiums[i].Parent.Adornee.Position.Y>=7.5)
+    end
+    stage:ceremony(true,0,"crownPodium",ranked,winners,"classic")
+    local folder=assert(stage.celebration)
+    local emitters,lights=0,0
+    for _,obj in ipairs(folder:GetDescendants()) do
+        if obj:IsA("BasePart") then assert(not obj.CanCollide and not obj.CanTouch and not obj.CanQuery)
+        elseif obj:IsA("ParticleEmitter") then assert(obj.Rate==0);emitters+=1
+        elseif obj:IsA("PointLight") then lights+=1 end
+    end
+    assert(emitters==2 and lights==5)
+    stage:phase("lobby",nil,0,"classic")
+    assert(not folder.Parent and not stage.celebration)
+    stage:phase("results",nil,10,"team");stage:standings(rows,{},"team",10)
+    stage:ceremony(false,0,nil,Season.podium(rows,{},"team",10),{},"team")
+    assert(stage.podiumRankLabels[1].Text=="TOP SCORER" and not stage.celebration:FindFirstChildWhichIsA("ParticleEmitter",true))
+    stage:phase("lobby",nil,0,"classic");assert(not stage.celebration)
+    assert(Show.tutorial(false,nil) and not Show.tutorial(true,nil) and Show.tutorial(true,true))
+    assert(Show.choice(2,R.Letters,1):find("B SELECTED",1,true))
+    assert(Show.reveal(2,1,0,R.Letters,"classic",nil,false)=="B LOCKED • ANSWER: A")
+    for _,v in ipairs({{320,480},{390,780},{570,240},{844,350},{1920,1080}}) do
+        local g=Show.resultLayout(v[1],v[2]);local r=g.region
+        local focal=v[2]/(2*math.tan(math.rad(27)))
+        local xmin,xmax=(r.left-v[1]/2)/focal,(r.right-v[1]/2)/focal
+        local ymin,ymax=(v[2]/2-r.bottom)/focal,(v[2]/2-r.top)/focal
+        local d,sx,sy=Show.fitPodium(xmin,xmax,ymin,ymax)
+        for _,x in ipairs({-9.5,9.5}) do for _,y in ipairs({-4,5}) do for _,z in ipairs({-3.5,3.5}) do
+            local px,py=Show.projectPodium(x,y,z,d,sx,sy)
+            assert(px>=xmin-1e-5 and px<=xmax+1e-5 and py>=ymin-1e-5 and py<=ymax+1e-5)
+        end end end
+    end
+end
+print("EZ_FIRST_SHOW_GUIDE_PASS")
+print("EZ_WINNER_CEREMONY_ENGINE_PASS")
 stage:stopPulse();stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS","EZ_LOBBY_SIGHTLINES_PASS","EZ_BOT_INDEPENDENCE_PASS","EZ_GEOMETRY_BUDGET_PASS",geometry,counts and "EZ_COMPLETE_MATCH_RULES_PASS" or "EZ_MATCH_CHECKS_NOT_REQUESTED",counts or {},cues and "EZ_AUDIO_PLAN_PASS" or "EZ_AUDIO_CHECKS_NOT_REQUESTED",cues or 0
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS","EZ_LOBBY_SIGHTLINES_PASS","EZ_BOT_INDEPENDENCE_PASS","EZ_GEOMETRY_BUDGET_PASS",geometry,"EZ_FIRST_SHOW_GUIDE_PASS","EZ_WINNER_CEREMONY_ENGINE_PASS",counts and "EZ_COMPLETE_MATCH_RULES_PASS" or "EZ_MATCH_CHECKS_NOT_REQUESTED",counts or {},cues and "EZ_AUDIO_PLAN_PASS" or "EZ_AUDIO_CHECKS_NOT_REQUESTED",cues or 0

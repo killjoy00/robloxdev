@@ -16,6 +16,8 @@ local ClubUI=require(script.Parent:WaitForChild("ClubUI"))
 local RoomUI=require(script.Parent:WaitForChild("RoomUI"))
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
 local LobbyLayout=require(RS.Shared:WaitForChild("LobbyLayout"))
+local Show=require(RS.Shared:WaitForChild("ShowFlow"))
+local Season=require(RS.Shared:WaitForChild("Season"))
 local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
@@ -104,19 +106,22 @@ for i=1,5 do
     local row=frame(board,"Rank"..i,UDim2.fromScale(.04,.18+(i-1)*.155),UDim2.fromScale(.92,.14),navy,6)
     rankLabels[i]={row=row,name=left(text(row,"Name",UDim2.fromScale(.035,.05),UDim2.fromScale(.66,.9),"",ice,Enum.Font.GothamBold,15)),score=text(row,"Score",UDim2.fromScale(.71,.05),UDim2.fromScale(.26,.9),"",gold,Enum.Font.GothamBold,16)}
 end
-local resultPanel=frame(gui,"Podium",UDim2.fromScale(.5,.51),UDim2.fromScale(.86,.31),dark,14)
-resultPanel.AnchorPoint=Vector2.new(.5,0);capped(resultPanel,690,245);outline(resultPanel,gold,1.5);resultPanel.Visible=false
-local resultsTitle=text(resultPanel,"Title",UDim2.fromScale(.03,.02),UDim2.fromScale(.94,.15),"FINAL STANDINGS",gold,Enum.Font.GothamBlack,19)
+local resultPanel=frame(gui,"Podium",UDim2.new(.5,0,0,4),UDim2.fromOffset(390,242),dark,14)
+resultPanel.AnchorPoint=Vector2.new(.5,0);outline(resultPanel,gold,1.5);resultPanel.Visible=false;resultPanel.BackgroundTransparency=.04
+local resultsTitle=text(resultPanel,"Title",UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),"FINAL STANDINGS",gold,Enum.Font.GothamBlack,20)
+local resultSummary=text(resultPanel,"YourResult",UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),"",ice,Enum.Font.GothamBold,15)
+local resultClock=text(resultPanel,"NextShowClock",UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),"",muted,Enum.Font.GothamMedium,13)
 local podium={}
 for i=1,3 do
     local card=frame(resultPanel,"Place"..i,UDim2.fromScale(.035+(i-1)*.315,.22),UDim2.fromScale(.30,.71),navy,10)
     local face=Instance.new("ImageLabel")
     face.Name="Avatar";face.BackgroundColor3=C(52,69,108);face.BorderSizePixel=0
-    face.Size=UDim2.fromScale(.43,.43);face.Position=UDim2.fromScale(.285,.07);face.ScaleType=Enum.ScaleType.Fit;face.Parent=card
+    face.Size=UDim2.fromScale(.39,.43);face.Position=UDim2.fromScale(.305,.18);face.ScaleType=Enum.ScaleType.Fit;face.Parent=card
     local circle=Instance.new("UICorner");circle.CornerRadius=UDim.new(1,0);circle.Parent=face
     local edge=outline(card,i==1 and gold or C(78,99,143),1.6)
     local botFace=text(face,"BotPortrait",UDim2.fromScale(.03,.10),UDim2.fromScale(.94,.80),"◉  ◉\nAI",dark,Enum.Font.GothamBlack,25);botFace.Visible=false
-    podium[i]={card=card,avatar=face,botFace=botFace,edge=edge,name=text(card,"Name",UDim2.fromScale(.025,.54),UDim2.fromScale(.95,.21),"",ice,Enum.Font.GothamBold,20),points=text(card,"Points",UDim2.fromScale(.025,.77),UDim2.fromScale(.95,.19),"",gold,Enum.Font.GothamBlack,20)}
+    local scale=Instance.new("UIScale");scale.Parent=card
+    podium[i]={card=card,avatar=face,botFace=botFace,edge=edge,scale=scale,label=text(card,"Placement",UDim2.fromScale(.025,.015),UDim2.fromScale(.95,.16),"",gold,Enum.Font.GothamBlack,13),name=text(card,"Name",UDim2.fromScale(.025,.60),UDim2.fromScale(.95,.20),"",ice,Enum.Font.GothamBold,16),points=text(card,"Points",UDim2.fromScale(.025,.81),UDim2.fromScale(.95,.17),"",gold,Enum.Font.GothamBlack,16)}
 end
 local confetti=Instance.new("Frame")
 confetti.Name="Celebration";confetti.BackgroundTransparency=1;confetti.Size=UDim2.fromScale(1,1);confetti.ClipsDescendants=true;confetti.ZIndex=10;confetti.Parent=gui
@@ -132,10 +137,11 @@ local function celebrate()
 end
 local data={phase="waiting"}
 local watching=false
+local resultsViewing=false
 local refreshView
 local function showLive() return data.phase=="intro" or data.phase=="question" or data.phase=="reveal" end
 local function inLobby() return player:GetAttribute("TriviaInLobby")~=false end
-local function freeLobby() return inLobby() and not (watching and showLive()) end
+local function freeLobby() return inLobby() and not (watching and showLive()) and not (data.phase=="results" and resultsViewing) end
 local lastTick=-1
 local lastChoiceAudio=0
 local flag=frame(panel,"VisualFlag",UDim2.fromOffset(0,0),UDim2.fromOffset(80,50),ice,0)
@@ -158,6 +164,9 @@ local function control(name,caption,parent)
 end
 local toggle=control("ToggleQuestionBoard","HIDE")
 local expand=control("ExpandQuestionBoard","LARGE")
+local resultAgain=control("PlayAgain","PLAY AGAIN",resultPanel)
+local resultClose=control("CloseResults","CLOSE",resultPanel)
+local resultSound=control("ResultSound","SOUND ON",resultPanel)
 local quick=frame(gui,"QuickControls",UDim2.new(.5,0,1,-42),UDim2.fromOffset(310,38),dark,5)
 quick.AnchorPoint=Vector2.new(.5,1);quick.BackgroundTransparency=.25
 local camBtn=control("Camera","ARENA",quick);camBtn.Size=UDim2.fromScale(.235,1)
@@ -187,11 +196,19 @@ clubBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide(
 roomBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide() end;club.hide();daily.hideIfIdle();rooms.open() end)
 dailyBtn.Activated:Connect(function() dismissVote();if lobbyUI then lobbyUI.hide() end;club.hide();rooms.hide();daily.open() end)
 camBtn.Activated:Connect(function()
+    if data.phase=="results" then
+        resultsViewing=not resultsViewing;Camera.setEnabled(true);if refreshView then refreshView() end;return
+    end
     if inLobby() then
         if showLive() then watching=not watching;Camera.setEnabled(watching);if refreshView then refreshView() end end
     else camBtn.Text=Camera.toggle() and "ARENA" or "FOLLOW" end
 end)
-soundBtn.Activated:Connect(function() soundBtn.Text=Audio.toggle() and "SOUND ON" or "MUTED" end)
+local function toggleSound() local label=Audio.toggle() and "SOUND ON" or "MUTED";soundBtn.Text=label;resultSound.Text=label end
+soundBtn.Activated:Connect(toggleSound);resultSound.Activated:Connect(toggleSound)
+resultAgain.Activated:Connect(function()
+    if data.phase=="results" and not data.private and lobbyUI and player:GetAttribute("TriviaQueued")~=true then lobbyUI.queue(true) end
+end)
+resultClose.Activated:Connect(function() resultsViewing=false;if refreshView then refreshView() end end)
 local careerPanel=frame(gui,"CareerPanel",UDim2.fromScale(.5,.5),UDim2.fromScale(.86,.51),dark,13)
 careerPanel.AnchorPoint=Vector2.new(.5,.5);capped(careerPanel,620,360);careerPanel.Visible=false;careerPanel.ZIndex=20
 outline(careerPanel,gold,1.5)
@@ -409,19 +426,37 @@ player:GetAttributeChangedSignal("TriviaVote"):Connect(updateVote)
 player:GetAttributeChangedSignal("TriviaModeVote"):Connect(updateVote)
 local helpBtn=control("Help","?",quick)
 helpBtn.Position=UDim2.fromScale(.82,0);helpBtn.Size=UDim2.fromScale(.18,1)
--- During gameplay replace the hidden career/daily slots with a tutorial toggle.
-local tutorial=player:GetAttribute("TriviaTutorialSeen")~=true
-local tutorialZoneSeen=false
-local hint=text(gui,"FirstMatchHint",UDim2.new(.5,0,1,-72),UDim2.new(.75,0,0,20),"",gold,Enum.Font.GothamBold,14)
-hint.AnchorPoint=Vector2.new(.5,1);hint.Visible=false
-helpBtn.Activated:Connect(function() tutorial=not tutorial;hint.Visible=tutorial end)
-local function tutorialText()
-    local tip=({lobby=data.private and "Private practice • no competitive rewards." or "Vote for a category or start your daily challenge.",intro="Read the category. Get ready to move!",question="Walk onto A, B, C or D. Stay there when the timer hits zero.",reveal="Green is correct. Keep a streak to earn bonus points.",results="Visit Career for XP, outfits and accessories."})[data.phase]
-    if data.phase=="question" and tutorialZoneSeen then tip="Good! You can change your answer until the timer ends." end
-    hint.Text=tip or "";hint.Visible=tutorial and tip~=nil and not daily.isLocked()
+-- First-show guide uses the real round/zone/reveal state, not a scripted answer.
+local tutorialOverride=nil
+local function tutorialOn() return Show.tutorial(player:GetAttribute("TriviaTutorialSeen"),tutorialOverride) end
+local tutorialMarker=Instance.new("Highlight")
+tutorialMarker.Name="LocalTutorialSelection";tutorialMarker.DepthMode=Enum.HighlightDepthMode.Occluded
+tutorialMarker.FillTransparency=.88;tutorialMarker.OutlineTransparency=.1;tutorialMarker.Enabled=false;tutorialMarker.Parent=workspace
+gui.Destroying:Connect(function() tutorialMarker:Destroy() end)
+local function guideZone(zone)
+    local arena=workspace:FindFirstChild("TriviaShowdown")
+    local pad=zone and arena and arena:FindFirstChild("Answer "..R.Letters[zone])
+    tutorialMarker.Adornee=pad
+    tutorialMarker.Enabled=tutorialOn() and data.phase=="question" and not freeLobby() and pad~=nil
+    if pad then tutorialMarker.FillColor=colors[zone];tutorialMarker.OutlineColor=colors[zone] end
 end
+local function tutorialText()
+    local enabled=tutorialOn()
+    helpBtn.Text=enabled and "GUIDE ON" or "GUIDE"
+    if freeLobby() and enabled and not daily.isLocked() then
+        local title,body=Show.welcome(player:GetAttribute("TriviaQueued")==true,player:GetAttribute("TriviaAutoJoin")==true,data.private)
+        lobbyTitle.Text=title;lobbyStatus.Text=body
+    else lobbyTitle.Text="SHOWTIME STUDIO" end
+    if not enabled or data.phase~="question" or freeLobby() then tutorialMarker.Enabled=false elseif currentZone then guideZone(currentZone) end
+end
+helpBtn.Activated:Connect(function()
+    tutorialOverride=not tutorialOn()
+    tutorialText()
+    if refreshView then refreshView() end
+end)
 player:GetAttributeChangedSignal("TriviaTutorialSeen"):Connect(function()
-    if player:GetAttribute("TriviaTutorialSeen") then tutorial=false;tutorialText() end
+    tutorialText()
+    if refreshView then refreshView() end
 end)
 local predictor={}
 for i,card in ipairs(cards) do
@@ -516,8 +551,10 @@ local function geometry()
     toggle.Text=g.collapsed and "SHOW" or "HIDE"
     expand.Text=g.expanded and "SMALL" or mobile and "READ +" or "LARGE"
     panel.Visible=not studio;score.Visible=not studio
-    resultPanel.Visible=phase=="results" and not studio
-    lobbyBanner.Visible=studio
+    local finale=phase=="results" and resultsViewing and not daily.isLocked() and not otherLobbyDialog()
+    resultPanel.Visible=finale
+    if finale then panel.Visible=false;score.Visible=false end
+    lobbyBanner.Visible=studio and not finale
     board.Visible=not studio and (phase=="lobby" or phase=="waiting") and width>=850
     local lobby=studio or phase=="lobby" or phase=="waiting" or phase=="results"
     local roomSetup=player:GetAttribute("TriviaRoomSetup")==true
@@ -527,7 +564,7 @@ local function geometry()
     local active=false
     for _,r in ipairs(data.standings or {}) do if r.id==player.UserId and r.active and not r.eliminated then active=true;break end end
     practiceBtn.Visible=not data.private and not dailyBusy and not roomSetup and (lobby or not active)
-    queueBtn.Visible=inLobby() and not data.private and not dailyBusy and not roomSetup and (not active or phase=="results" or phase=="lobby")
+    queueBtn.Visible=(inLobby() or phase=="results") and not data.private and not dailyBusy and not roomSetup and (not active or phase=="results" or phase=="lobby")
     autoBtn.Visible=queueBtn.Visible
     local queued=player:GetAttribute("TriviaQueued")==true
     local auto=player:GetAttribute("TriviaAutoJoin")==true
@@ -535,15 +572,15 @@ local function geometry()
     queueBtn.BackgroundColor3=queued and C(36,117,100) or C(87,57,113)
     autoBtn.Text=auto and "AUTO: ON" or "AUTO: OFF"
     autoBtn.BackgroundColor3=auto and C(36,117,100) or C(50,67,99)
-    camBtn.Visible=not inLobby() or showLive()
-    camBtn.Text=inLobby() and (watching and "LOBBY VIEW" or "WATCH") or (Camera.enabled() and "ARENA" or "FOLLOW")
-    helpBtn.Visible=not lobby and not roomSetup and not dailyBusy
+    camBtn.Visible=not inLobby() or showLive() or phase=="results"
+    camBtn.Text=phase=="results" and "RESULTS" or inLobby() and (watching and "LOBBY VIEW" or "WATCH") or (Camera.enabled() and "ARENA" or "FOLLOW")
+    helpBtn.Visible=phase~="results" and not roomSetup and not dailyBusy
     lobbyUI.arena(active and not lobby)
     local canVote=phase=="lobby" and not data.private and #(data.voteOptions or {})>0 and not dailyBusy and not roomSetup
     modeBtn.Visible=canVote
     if not canVote then dismissVote();voteState.match=nil
     else
-        if voteState.match~=data.matchId then voteState.match=data.matchId;voteState.open=not otherLobbyDialog() end
+        if voteState.match~=data.matchId then voteState.match=data.matchId;voteState.open=not tutorialOn() and not otherLobbyDialog() end
         if otherLobbyDialog() then voteState.open=false end
         setVoteVisible(voteState.open)
     end
@@ -561,7 +598,7 @@ local function geometry()
         b.Size=UDim2.fromOffset(math.floor(dock.width/dock.cols)-4,dock.rowHeight-4)
     end
     local ballot=LobbyLayout.voteGeometry(width,height,dock.height)
-    quick.Visible=not (votePanel.Visible and ballot.hideDock)
+    quick.Visible=not finale and not (votePanel.Visible and ballot.hideDock)
     votePanel.Position=UDim2.new(.5,0,1,-ballot.bottom);votePanel.Size=UDim2.fromOffset(ballot.width,ballot.height)
     voteScroll.Position=UDim2.fromOffset(ballot.scroll.x,ballot.scroll.y)
     voteScroll.Size=UDim2.fromOffset(ballot.scroll.w,ballot.scroll.h)
@@ -575,7 +612,22 @@ local function geometry()
     if not lobby then careerPanel.Visible=false;daily.hideIfIdle();club.hide() end
     rooms.phase(not lobby and not roomSetup)
     updateVote();tutorialText()
-    if studio or mobile then hint.Visible=false end
+    if finale then
+        local g=Show.resultLayout(width,height)
+        resultPanel.AnchorPoint=g.side and Vector2.new(1,0) or Vector2.new(.5,0)
+        resultPanel.Position=g.side and UDim2.new(1,-4,0,4) or UDim2.new(.5,0,0,4)
+        resultPanel.Size=UDim2.fromOffset(g.width,g.height)
+        local function put(obj,key) local r=g.rects[key];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h) end
+        put(resultsTitle,"title");put(resultSummary,"summary");put(resultClock,"clock")
+        for i,card in ipairs(podium) do put(card.card,"card"..i) end
+        put(resultAgain,"again");put(resultClose,"close");put(resultSound,"sound")
+        local queued=player:GetAttribute("TriviaQueued")==true
+        resultAgain.Text=data.private and "NEXT PRIVATE SHOW" or queued and "NEXT SHOW QUEUED" or "PLAY AGAIN"
+        resultAgain.Active=not data.private and not queued;resultAgain.AutoButtonColor=resultAgain.Active;resultAgain.Selectable=resultAgain.Active
+        resultSound.Text=Audio.enabled() and "SOUND ON" or "MUTED"
+        Camera.setPodiumRegion(g.region)
+    else Camera.setPodiumRegion(nil) end
+    if phase=="results" then Camera.phase(finale and "results" or "waiting") end
     eventLabel.Visible=not studio and width>=850 and not live
     -- The viewport center and native touch-control corners remain unoccupied
     -- throughout all active question, intro and reveal phases.
@@ -641,17 +693,18 @@ local function showPodium(rows)
     local version=podiumVersion
     local winnerSet={}
     for _,id in ipairs(data.winners or {}) do winnerSet[id]=true end
-    local ranked={}
-    for _,row in ipairs(rows) do if winnerSet[row.id] or row.attempts==(data.mode=="survival" and data.played or data.total or R.Rounds) then table.insert(ranked,row) end end
-    table.sort(ranked,function(a,b)
-        local aw,bw=winnerSet[a.id]==true,winnerSet[b.id]==true
-        if aw~=bw then return aw end
-        if a.points~=b.points then return a.points>b.points end
-        return a.id<b.id
-    end)
+    local ranked=Season.podium(rows,data.winners or {},data.mode,data.played)
     for i,card in ipairs(podium) do
-        local row=ranked[i];card.card.Visible=row~=nil
+        local row=ranked[i];card.card.Visible=false;card.scale.Scale=.92
         if row then
+            card.label.Text=Show.podiumLabel(row,data.winners or {},data.mode)
+            card.label.TextColor3=winnerSet[row.id] and gold or muted
+            local function reveal()
+                if podiumVersion~=version or data.phase~="results" then return end
+                card.card.Visible=true
+                Tween:Create(card.scale,TweenInfo.new(.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+            end
+            task.delay((3-i)*.32,reveal)
             card.edge.Color=winnerSet[row.id] and gold or C(78,99,143)
             card.name.Text=(winnerSet[row.id] and "★ " or "")..row.name
             card.points.Text=tostring(row.points).." PTS"
@@ -683,6 +736,13 @@ local function read()
     if changed then
         phaseLength=math.max(.1,(data.deadline or 0)-workspace:GetServerTimeNow());prevKey=key;currentZone=nil;lastTick=-1
         if data.phase=="question" and (Input.TouchEnabled or gui.AbsoluteSize.X<560) then viewMode="compact" end
+    end
+    if changed then
+        if data.phase=="results" then
+            local r=own()
+            resultsViewing=(r.active or not inLobby() or watching) and not daily.isLocked() and not otherLobbyDialog()
+            if resultsViewing then Camera.setEnabled(true) end
+        else resultsViewing=false end
     end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
     Audio.setLobby(freeLobby())
@@ -719,13 +779,14 @@ local function read()
         category.Text=string.upper(q.tier).."  /  "..(data.spec.tiebreak and "TIED LEADERS" or tostring(data.spec.multiplier).."× POINTS")
         question.Text=string.upper(q.category)
         info.Text=data.mode=="survival" and "Three lives. A wrong or skipped answer costs one." or data.mode=="rapid" and "Nine seconds to pick. Five questions." or data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
+        if tutorialOn() and s.competing then info.Text=Show.intro(data.mode,data.number,data.spec) end
         status.Text=s.competing and "GET READY" or "SPECTATOR • predict the answer"
         if changed and not freeLobby() then Audio.event("ready",key..":ready") end
     elseif isQuestion and q then
         eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
         question.Text=q.prompt
-        status.Text=s.competing and "Choose a colored platform" or "SPECTATOR • tap an answer"
+        status.Text=s.competing and (tutorialOn() and Show.choice(currentZone,R.Letters,data.number) or currentZone and ("CHOOSING "..R.Letters[currentZone].." / STAY UNTIL LOCK") or "Choose a colored platform") or "SPECTATOR • tap an answer"
         if changed and not freeLobby() then Audio.event("question",key..":start") end
     elseif isReveal and q then
         eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
@@ -746,6 +807,8 @@ local function read()
             if prediction then status.Text=(prediction.correct and "PREDICTION CORRECT" or "PREDICTION MISSED").." / "..prediction.points.." of "..prediction.total;status.TextColor3=prediction.correct and green or coral
             else status.Text="SPECTATOR • predict the next answer" end
         end
+        if tutorialOn() and r then status.Text=Show.reveal(r.selection,q.correct,r.earned,R.Letters,data.mode,s.lives,data.spec.tiebreak) end
+        guideZone(nil)
         if changed then
             local prediction=(data.predictions or {})[tostring(player.UserId)]
             if (r or prediction) and not freeLobby() then
@@ -771,13 +834,16 @@ local function read()
             category.Text=won and "YOUR TEAM WON" or "TEAM SHOWDOWN COMPLETE"
             resultsTitle.Text=side>0 and (name.." TEAM  /  TOP SCORERS") or "TEAM SHOWDOWN  /  TOP SCORERS"
         else resultsTitle.Text=data.mode=="survival" and "SURVIVAL RESULTS" or data.mode=="rapid" and "RAPID FIRE RESULTS" or "FINAL STANDINGS" end
+        resultsTitle.Text=Show.outcome(data.mode,data.winners or {},data.teamWinner,data.teamResult,player.UserId)
+        resultSummary.Text=Show.personal(s,data.private)
         question.TextColor3=gold
         info.Text=s.active and string.format("%d points  •  %d / %d correct  •  %d streak",s.points,s.correct,data.mode=="survival" and s.attempts or data.total or R.Rounds,s.streak) or (player:GetAttribute("TriviaQueued")==true and "You are queued for the next show." or "Join the next show when ready.")
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
         if changed then
             showPodium(rows)
-            if won then celebrate();Audio.event("victory",key..":winner")
-            elseif s.active and not freeLobby() then Audio.event("finish",key..":finish") end
+            if won and resultsViewing then
+                task.delay(.74,function() if prevKey==key and resultsViewing then celebrate();Audio.event("victory",key..":winner") end end)
+            elseif s.active and resultsViewing then Audio.event("finish",key..":finish") end
         end
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
@@ -808,7 +874,7 @@ player:GetAttributeChangedSignal("TriviaDailyBusy"):Connect(function() Camera.ph
 player:GetAttributeChangedSignal("TriviaRoomSetup"):Connect(geometry)
 for _,name in ipairs({"CareerPanel","DailyCompetition","Clubhouse","FriendsRoom","LobbyWarmup","RoomInvitation"}) do
     local dialog=gui:FindFirstChild(name)
-    if dialog and dialog:IsA("GuiObject") then dialog:GetPropertyChangedSignal("Visible"):Connect(function() if dialog.Visible then dismissVote() end end) end
+    if dialog and dialog:IsA("GuiObject") then dialog:GetPropertyChangedSignal("Visible"):Connect(function() if dialog.Visible then dismissVote();if resultsViewing then resultsViewing=false;geometry() end end end) end
 end
 geometry()
 read()
@@ -819,12 +885,17 @@ Run.RenderStepped:Connect(function()
     bar.BackgroundColor3=remaining<=3 and coral or gold
     timer.TextColor3=remaining<=3 and coral or gold
     local seconds=math.ceil(remaining)
+    if data.phase=="results" and resultsViewing then
+        resultClock.Text="NEXT SHOW IN "..seconds.."s  •  "..(data.private and "PRACTICE ONLY" or player:GetAttribute("TriviaSave") or "")
+    end
     if freeLobby() then
         local auto=player:GetAttribute("TriviaAutoJoin")==true
         local queued=player:GetAttribute("TriviaQueued")==true
         local busy=player:GetAttribute("TriviaDailyBusy")==true or player:GetAttribute("TriviaRoomSetup")==true
         local nextShow=data.phase=="lobby" and ("NEXT SHOW IN "..seconds.."s") or showLive() and "SHOW IN PROGRESS" or data.phase=="results" and "SHOW COMPLETE" or "STUDIO OPEN"
-        lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or queued and (auto and "QUEUED • AUTO ON" or "QUEUED • ONE SHOW") or (auto and "SKIPPING NEXT • AUTO ON" or "EXPLORING"))
+        if tutorialOn() and not busy and (data.phase=="lobby" or data.phase=="waiting") then
+            local title,body=Show.welcome(queued,auto,data.private);lobbyTitle.Text=title;lobbyStatus.Text=nextShow.." • "..body
+        else lobbyTitle.Text="SHOWTIME STUDIO";lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or queued and (auto and "QUEUED • AUTO ON" or "QUEUED • ONE SHOW") or (auto and "SKIPPING NEXT • AUTO ON" or "EXPLORING")) end
         return
     end
     if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.timer(seconds) end
@@ -835,16 +906,16 @@ Run.RenderStepped:Connect(function()
         if root then local p=root.Position;zone=R.zone(p.X,p.Y,p.Z) end
         if zone~=currentZone then
             currentZone=zone
-            if zone and tutorial and not tutorialZoneSeen then tutorialZoneSeen=true;tutorialText() end
+            guideZone(zone)
             if zone and os.clock()-lastChoiceAudio>.6 then Audio.buzzer(player:GetAttribute("TriviaBuzzer"));lastChoiceAudio=os.clock() end
             for i,s in ipairs(outlines) do
                 s.Thickness=i==zone and 3 or 1.4
                 cards[i].BackgroundColor3=i==zone and colors[i]:Lerp(navy,.55) or navy
             end
-            status.Text=zone and ("CHOOSING "..R.Letters[zone].."  /  STAY UNTIL LOCK") or "RUN TO AN ANSWER PLATFORM"
+            status.Text=tutorialOn() and Show.choice(zone,R.Letters,data.number) or zone and ("CHOOSING "..R.Letters[zone].."  /  STAY UNTIL LOCK") or "RUN TO AN ANSWER PLATFORM"
             status.TextColor3=zone and colors[zone] or ice
         end
-        if remaining<=0 then status.Text="LOCKING ANSWERS…" end
+        if remaining<=0 then status.Text="LOCKING ANSWERS…";guideZone(nil) end
     elseif data.phase=="question" then
         local token=tostring(data.matchId)..":"..tostring(data.number)
         local selected=player:GetAttribute("TriviaPredictionRound")==token and player:GetAttribute("TriviaPrediction") or nil

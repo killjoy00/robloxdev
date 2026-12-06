@@ -629,3 +629,67 @@ do
     assert(counts.classic==24 and counts.team==24 and counts.survival==24 and counts.rapid==24 and cues>=15)
     print("EZ_COMPLETE_MATCH_RULES_PASS",counts.classic,counts.team,counts.survival,counts.rapid,cues)
 end
+
+do
+    local Show=require("../src/shared/ShowFlow")
+    local Season=require("../src/shared/Season")
+    assert(Show.tutorial(nil,nil) and Show.tutorial(false,nil) and not Show.tutorial(true,nil))
+    assert(Show.tutorial(true,true) and not Show.tutorial(false,false))
+    local title,body=Show.welcome(false,false,false);assert(title:find("JOIN NEXT",1,true) and body:find("AUTO is optional",1,true))
+    title,body=Show.welcome(true,false,false);assert(title:find("QUEUED",1,true))
+    for _,mode in ipairs({"classic","team","rapid","survival"}) do
+        assert(Show.intro(mode,1,{}):find("STEP 1",1,true))
+        assert(Show.choice(nil,R.Letters,1):find("STEP 2",1,true))
+        for zone=1,4 do
+            assert(Show.choice(zone,R.Letters,1):find("STEP 3",1,true))
+            assert(Show.choice(zone,R.Letters,1):find(R.Letters[zone].." SELECTED",1,true))
+            assert(Show.reveal(zone,zone,125,R.Letters,mode,2,false):find("+125 PTS",1,true))
+            assert(Show.reveal(zone,zone%4+1,0,R.Letters,mode,2,false):find("ANSWER: "..R.Letters[zone%4+1],1,true))
+        end
+        assert(Show.reveal(0,1,0,R.Letters,mode,2,false):find("NO PICK",1,true))
+    end
+    assert(Show.reveal(2,1,0,R.Letters,"survival",0,false)=="OUT OF LIVES • WATCH OR EXPLORE")
+    assert(Show.reveal(1,1,0,R.Letters,"classic",nil,true)=="A LOCKED • CORRECT")
+    local t,won=Show.outcome("classic",{1},0,nil,1);assert(won and t=="YOU ARE THE CHAMPION!")
+    t,won=Show.outcome("classic",{1,2},0,nil,2);assert(won and t=="SHARED VICTORY")
+    t,won=Show.outcome("classic",{},0,nil,1);assert(not won and t:find("NO WINNER",1,true))
+    t,won=Show.outcome("team",{},0,"draw",1);assert(not won and t=="TEAM DRAW")
+    t,won=Show.outcome("team",{},0,"incomplete",1);assert(not won and t=="TEAM MATCH INCOMPLETE")
+    t,won=Show.outcome("team",{1,2},2,"win",2);assert(won and t=="BLUE TEAM WINS")
+    local rows={{id=1,active=true,attempts=10,points=1250},{id=2,active=true,attempts=10,points=1250},{id=3,active=true,attempts=10,points=900},{id=4,active=false,attempts=10,points=9999}}
+    local ranked=Season.podium(rows,{1,2},"classic",10)
+    assert(#ranked==3 and ranked[1].id==1 and ranked[2].id==2)
+    assert(Show.podiumLabel(ranked[1],{1,2},"classic")=="CO-WINNER")
+    assert(Show.podiumLabel(ranked[3],{1,2},"classic")=="FINALIST")
+    assert(Show.podiumLabel(ranked[1],{1},"team")=="TEAM WINNER")
+    assert(Show.podiumLabel(ranked[1],{},"classic")=="FINALIST")
+    assert(Show.podiumLabel(ranked[2],{1},"team")=="TOP SCORER")
+    assert(Show.PodiumSlots[2].x>0 and Show.PodiumSlots[3].x<0)
+    assert(Show.personal({active=true,points=125,correct=1,attempts=3,bestStreak=1},true):find("Practice",1,true))
+    for _,v in ipairs({{280,240},{320,480},{360,640},{390,780},{430,870},{480,300},{570,240},{640,300},{844,350},{1024,700},{1920,1080}}) do
+        local w,h=v[1],v[2]
+        local g=Show.resultLayout(w,h)
+        assert(g.width<=w-8 and g.height<=h-8)
+        for key,r in pairs(g.rects) do
+            assert(r.x>=0 and r.y>=0 and r.w>0 and r.h>0 and r.x+r.w<=g.width and r.y+r.h<=g.height,key.." outside results")
+            for other,s in pairs(g.rects) do
+                if key~=other then assert(r.x+r.w<=s.x or s.x+s.w<=r.x or r.y+r.h<=s.y or s.y+s.h<=r.y,key.." overlaps "..other) end
+            end
+        end
+        for _,key in ipairs({"again","close","sound"}) do local r=g.rects[key];assert(r.w>=44 and r.h>=44) end
+        local r=g.region;assert(r.right>r.left and r.bottom>r.top)
+        local f=h/(2*math.tan(math.rad(27)))
+        local xmin,xmax=(r.left-w/2)/f,(r.right-w/2)/f
+        local ymin,ymax=(h/2-r.bottom)/f,(h/2-r.top)/f
+        local d1,x1,y1=Show.fitPodium(xmin,xmax,ymin,ymax,.12)
+        local d2,x2,y2=Show.fitPodium(xmin,xmax,ymin,ymax,0)
+        for _,t in ipairs({0,.25,.5,.75,1}) do
+            for _,x in ipairs({-9.5,9.5}) do for _,y in ipairs({-4,5}) do for _,z in ipairs({-3.5,3.5}) do
+                local px,py=Show.projectPodium(x,y,z,d1+(d2-d1)*t,x1+(x2-x1)*t,y1+(y2-y1)*t)
+                assert(px>=xmin-1e-5 and px<=xmax+1e-5 and py>=ymin-1e-5 and py<=ymax+1e-5,"podium crop")
+            end end end
+        end
+    end
+    print("EZ_FIRST_SHOW_GUIDE_PASS")
+    print("EZ_WINNER_CEREMONY_LAYOUT_PASS")
+end
