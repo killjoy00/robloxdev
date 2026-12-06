@@ -3,6 +3,8 @@ local Run=game:GetService("RunService")
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Flags=require(RS.Shared.FlagView)
+local Audio=require(script.Parent.TriviaAudio)
+local Players=game:GetService("Players")
 local remote=RS:WaitForChild("EZTriviaDaily")
 local D={}
 local C=Color3.fromRGB
@@ -46,17 +48,27 @@ function D.mount(gui)
     leaders.Font=Enum.Font.GothamMedium;leaders.TextScaled=false;leaders.TextSize=16;leaders.AutomaticSize=Enum.AutomaticSize.Y;leaders.TextYAlignment=Enum.TextYAlignment.Top
     local buttons={}
     local state={phase="home"}
+    local sent=false;local lastCue="";local lastTick=-1
     local function locked() return state.phase=="question" or state.phase=="reveal" or state.phase=="saving" or state.phase=="starting" end
     for i=1,4 do
         local b=make(panel,"TextButton","Answer"..i,.035+((i-1)%2)*.47,.52+math.floor((i-1)/2)*.17,.455,.15,"",colors[i]:Lerp(navy,.55))
         buttons[i]=b
         b.Activated:Connect(function()
-            if state.phase=="question" and workspace:GetServerTimeNow()<state.deadline then
+            if state.phase=="question" and not sent and workspace:GetServerTimeNow()<state.deadline then
+                sent=true
+                Audio.buzzer(Players.LocalPlayer:GetAttribute("TriviaBuzzer"))
                 remote:FireServer("answer",state.token,state.index,i)
             end
         end)
     end
     local function render(s)
+        local cue=tostring(s.token or s.index or s.day or "")..":"..s.phase..":"..tostring(s.deadline or s.score or "")
+        if cue~=lastCue then
+            lastCue=cue;sent=false;lastTick=-1
+            if s.phase=="question" then Audio.event("question")
+            elseif s.phase=="reveal" then Audio.result(s.selected,s.question.correct,0,false,false)
+            elseif s.phase=="finished" then Audio.event(s.saved and "finish" or "notice") end
+        end
         state=s
         local active=locked()
         close.Visible=not active;start.Visible=s.phase=="home" and s.used==false
@@ -132,7 +144,9 @@ function D.mount(gui)
     end)
     Run.RenderStepped:Connect(function()
         if state.phase=="question" and state.deadline then
-            score.Text=tostring(state.score or 0).." PTS  •  "..math.ceil(math.max(0,state.deadline-workspace:GetServerTimeNow())).."s"
+            local seconds=math.ceil(math.max(0,state.deadline-workspace:GetServerTimeNow()))
+            score.Text=sent and "ANSWER SENT" or tostring(state.score or 0).." PTS  •  "..seconds.."s"
+            if seconds~=lastTick and seconds>=1 and seconds<=3 then lastTick=seconds;Audio.timer(seconds) end
         end
     end)
     return api
