@@ -16,6 +16,9 @@ function F.build(screen)
     run.weaponRanks.pulse=4;run.weaponRanks.arc=3;run.weaponRanks.seeker=2
     run.hull=math.floor(run.maxHull*.65);run.shield=math.floor(run.maxShield*.45)
     run.kills=42;run.t=123;run.worldT=32
+    Run.Results.deal(run,"pulse",2850);Run.Results.deal(run,"arc",1720);Run.Results.deal(run,"seeker",840)
+    Run.Results.take(run,"beam","boss",130,90);Run.Results.take(run,"ordnance","frigate",40,60)
+    Run.Results.cast(run,"aegis");Run.Results.cast(run,"mend")
     run.rerolls=2;run.banishes=1;run.skips=1
     if screen=="Combat" then
         -- Populate the same enemy model path used in the real renderer.
