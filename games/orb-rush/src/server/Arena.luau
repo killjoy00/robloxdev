@@ -1,0 +1,171 @@
+local Lighting = game:GetService("Lighting")
+local Arena = {}
+Arena.Bank = Vector3.new(0,0,0)
+Arena.Lobby = Vector3.new(0,0,165)
+Arena.PracticeOrb = Arena.Lobby + Vector3.new(-18,2.3,-5)
+Arena.PracticeBank = Arena.Lobby + Vector3.new(18,0,-5)
+Arena.Maps = {
+    stadium={name="Neon Stadium",sub="Speed lanes and center shortcuts",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
+    sky={name="Sky Circuit",sub="Floating decks and boost lanes",accent=Color3.fromRGB(125,169,255),ground=Color3.fromRGB(42,61,100)},
+    temple={name="Lost Temple",sub="Ancient ramps and golden ruins",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
+}
+Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
+local white=Color3.fromRGB(237,246,255)
+local function part(parent,name,size,cf,color,material,collide)
+    local p=Instance.new("Part")
+    p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
+    p.Anchored=true; p.CanCollide=collide~=false; p.CanTouch=false
+    p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
+    p.Parent=parent
+    return p
+end
+Arena.part=part
+local function flat(parent,name,x,y,z,sx,sy,sz,color,mat,collide)
+    return part(parent,name,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),color,mat,collide)
+end
+function Arena.sign(parent,name,position,heading,sub,color,worldSize)
+    local p=flat(parent,name,position.X,position.Y,position.Z,.2,.2,.2,color,nil,false)
+    p.Transparency=1; p.CanQuery=false
+    local b=Instance.new("BillboardGui")
+    b.Name="Sign"; b.Size=UDim2.fromOffset(worldSize or 260,76); b.MaxDistance=105; b.AlwaysOnTop=false; b.Parent=p
+    local title=Instance.new("TextLabel")
+    title.Size=UDim2.fromScale(1,.58); title.BackgroundTransparency=1; title.Font=Enum.Font.GothamBlack
+    title.TextSize=22; title.TextColor3=color; title.TextStrokeTransparency=.4; title.Text=heading; title.Parent=b
+    local line=Instance.new("TextLabel")
+    line.Position=UDim2.fromScale(0,.58); line.Size=UDim2.fromScale(1,.4); line.BackgroundTransparency=1
+    line.Font=Enum.Font.GothamMedium; line.TextSize=13; line.TextColor3=white; line.TextStrokeTransparency=.4; line.Text=sub; line.Parent=b
+    return line
+end
+local function disk(parent,name,center,radius,height,color,mat,collide)
+    local p=part(parent,name,Vector3.new(height,radius*2,radius*2),CFrame.new(center)*CFrame.Angles(0,0,math.pi/2),color,mat,collide)
+    p.Shape=Enum.PartType.Cylinder
+    return p
+end
+function Arena.bank(parent,center,practice)
+    disk(parent,"Bank foundation",center+Vector3.new(0,.15,0),10,.3,Color3.fromRGB(30,33,52),Enum.Material.Metal,true)
+    disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.Neon,false)
+    disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(93,66,29),Enum.Material.Metal,false)
+    for i=1,8 do
+        local a=i*math.pi/4
+        local pos=center+Vector3.new(math.cos(a)*9.3,2.25,math.sin(a)*9.3)
+        flat(parent,"Bank marker",pos.X,pos.Y,pos.Z,.48,4.5,.48,Arena.Colors.gold,Enum.Material.Neon,false)
+    end
+    Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
+    local beam=flat(parent,"Bank beacon",center.X,8,center.Z,.5,15,.5,Arena.Colors.gold,Enum.Material.Neon,false)
+    beam.Transparency=.55
+    return beam
+end
+local function pad(parent,pos,kind)
+    local color=kind=="jump" and Arena.Colors.purple or Arena.Colors.cyan
+    disk(parent,kind.." pad",pos+Vector3.new(0,.08,0),3.6,.14,color,Enum.Material.Neon,false)
+    Arena.sign(parent,kind.." marker",pos+Vector3.new(0,3.4,0),kind=="jump" and "JUMP" or "BOOST","",color,110)
+    return {pos=pos,kind=kind}
+end
+local function ramp(parent,from,to,width,color)
+    local mid=(from+to)/2
+    local length=(to-from).Magnitude
+    return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
+end
+function Arena.build(parent,id)
+    local theme=Arena.Maps[id]
+    local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
+    Lighting.ClockTime=id=="temple" and 14 or (id=="sky" and 16 or 19)
+    Lighting.Brightness=2.4; Lighting.Ambient=theme.ground:Lerp(white,.30)
+    Lighting.OutdoorAmbient=theme.ground:Lerp(white,.50)
+    flat(map,"Main competition deck",0,-1,0,116,2,116,theme.ground,Enum.Material.Slate,true)
+    flat(map,"Lower structure",0,-4,0,119,4,119,theme.ground:Lerp(Color3.new(0,0,0),.35),Enum.Material.Metal,true)
+    for _,side in ipairs({-1,1}) do
+        flat(map,"Boundary",side*58,1.5,0,1.8,3,116,theme.ground,Enum.Material.Metal,true)
+        flat(map,"Boundary",0,1.5,side*58,116,3,1.8,theme.ground,Enum.Material.Metal,true)
+        flat(map,"Rail",side*57,3.2,0,.35,.25,116,theme.accent,Enum.Material.Neon,false)
+        flat(map,"Rail",0,3.2,side*57,116,.25,.35,theme.accent,Enum.Material.Neon,false)
+    end
+    for i=-4,4 do
+        flat(map,"Grid line",i*12,.025,0,.08,.05,112,theme.accent,Enum.Material.SmoothPlastic,false).Transparency=.72
+        flat(map,"Grid line",0,.025,i*12,112,.05,.08,theme.accent,Enum.Material.SmoothPlastic,false).Transparency=.72
+    end
+    local pads,hotspots,spawns={}, {}, {}
+    local orbNodes={}
+    -- Core routes remain open. Side routes are raised, with ramps on both ends.
+    for side=-1,1,2 do
+        local x=side*42
+        local zOffset=id=="sky" and side*11 or 0
+        local height=id=="sky" and 6 or (id=="temple" and 3 or 4)
+        local center=Vector3.new(x,height-.5,zOffset)
+        flat(map,"Elevated shortcut",center.X,center.Y,center.Z,11,1,24,theme.ground:Lerp(theme.accent,.28),Enum.Material.Metal,true)
+        for direction=-1,1,2 do
+            local z=zOffset+direction*12
+            ramp(map,Vector3.new(x,.35,z+direction*12),Vector3.new(x,height-.35,z),11,theme.ground:Lerp(theme.accent,.20))
+            flat(map,"Shortcut trim",x+side*5.4,height+.15,zOffset, .18,.3,24,theme.accent,Enum.Material.Neon,false)
+        end
+        table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset),elevated=true})
+        table.insert(hotspots,Vector3.new(side*26,0,-23))
+        table.insert(hotspots,Vector3.new(side*26,0,23))
+        table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
+        table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
+        for z=-49,49,98 do
+            local h=id=="temple" and 14 or (id=="sky" and 22 or 12)
+            flat(map,"Landmark base",side*51,1,z,5,2,5,theme.ground:Lerp(white,.2),Enum.Material.Metal,true)
+            flat(map,"Landmark",side*51,h/2+2,z,2.5,h,2.5,theme.ground:Lerp(white,.18),Enum.Material.Metal,true)
+            flat(map,"Landmark crown",side*51,h+2,z,5,.65,5,theme.accent,Enum.Material.Neon,false)
+        end
+    end
+    for i=1,12 do
+        local a=(i-1)*math.pi/6
+        table.insert(spawns,Vector3.new(math.cos(a)*27,3,math.sin(a)*27))
+    end
+    -- Stadium seating / temple terraces / sky underdeck are non-gameplay scenery.
+    for side=-1,1,2 do
+        for tier=1,3 do
+            local material=id=="temple" and Enum.Material.Sandstone or Enum.Material.Metal
+            local z=side*(63+tier*4)
+            flat(map,"Outer terrace",0,tier*2,z,110,2,4,theme.ground:Lerp(theme.accent,tier*.08),material,true)
+            flat(map,"Terrace lighting",0,tier*2+1.05,z,110,.15,.3,theme.accent,Enum.Material.Neon,false)
+        end
+    end
+    local beam=Arena.bank(map,Arena.Bank,false)
+    Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
+    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam}
+end
+function Arena.lobby(parent)
+    local folder=Instance.new("Folder"); folder.Name="Orb Rush Lobby"; folder.Parent=parent
+    local z=Arena.Lobby.Z
+    flat(folder,"Lobby deck",0,-1,z,92,2,56,Color3.fromRGB(24,38,61),Enum.Material.Slate,true)
+    for side=-1,1,2 do
+        flat(folder,"Lobby wall",side*46,1.5,z,1,3,56,Color3.fromRGB(48,76,109),Enum.Material.Metal,true)
+        flat(folder,"Lobby wall",0,1.5,z+side*28,92,3,1,Color3.fromRGB(48,76,109),Enum.Material.Metal,true)
+        flat(folder,"Lobby light",side*45.5,3.1,z,.3,.3,56,Arena.Colors.cyan,Enum.Material.Neon,false)
+    end
+    Arena.sign(folder,"Welcome",Vector3.new(0,8,z-23),"ORB RUSH","Collect • Bank • Compete",Arena.Colors.cyan,320)
+    Arena.sign(folder,"Practice",Arena.PracticeOrb+Vector3.new(0,4,0),"PRACTICE ORB","Touch to collect",Arena.Colors.cyan,180)
+    Arena.bank(folder,Arena.PracticeBank,true)
+    local orb=flat(folder,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,2,2,2,Arena.Colors.cyan,Enum.Material.Neon,false)
+    orb.Shape=Enum.PartType.Ball
+    local podium={}
+    for i=1,3 do
+        local x=i==1 and 0 or (i==2 and -8 or 8)
+        local h=4-i
+        flat(folder,"Podium "..i,x,h/2,z+18,7,h,6,i==1 and Arena.Colors.gold or (i==2 and Arena.Colors.cyan or Arena.Colors.purple),Enum.Material.Metal,true)
+        podium[i]=Vector3.new(x,h+3,z+18)
+        Arena.sign(folder,"Podium rank",Vector3.new(x,h+3,z+14),tostring(i),"",white,100)
+    end
+    local board=Arena.sign(folder,"Career leaderboard",Vector3.new(0,9,z+25),"SERVER BESTS","Waiting for players",Arena.Colors.gold,350)
+    board.Size=UDim2.fromScale(1,.5)
+    local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
+    spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=.65; spawn.CanCollide=true; spawn.Parent=folder
+    return {folder=folder,podium=podium,board=board,spawn=spawn}
+end
+function Arena.orb(parent,kind,position)
+    local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
+    local p=flat(parent,kind.." orb",position.X,position.Y,position.Z,size,size,size,Arena.Colors[kind],Enum.Material.Neon,false)
+    p.Shape=Enum.PartType.Ball; p.CanQuery=false
+    p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
+    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Parent=p
+    local att=Instance.new("Attachment"); att.Parent=p
+    local emitter=Instance.new("ParticleEmitter")
+    emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"; emitter.Color=ColorSequence.new(p.Color); emitter.LightEmission=.8
+    emitter.Rate=kind=="cyan" and 0 or 3; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
+    emitter.Size=NumberSequence.new(.35,0); emitter.Parent=att
+    return p
+end
+return Arena
