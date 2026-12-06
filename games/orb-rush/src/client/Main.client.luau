@@ -330,15 +330,25 @@ end)
 local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
 local flying={}
 local visuals={}
+local decorations={}
 local eventMarker=nil
 local function effectPart(name,kind,size,pos)
     local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
     p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
     return p
 end
+local function burst(pos,color,count,distance)
+    for i=1,count do
+        local angle=i*math.pi*2/count
+        local spark=effectPart("Energy spark","gold",.32,pos); spark.Color=color
+        local delta=Vector3.new(math.cos(angle)*distance,1.5+(i%3),math.sin(angle)*distance)
+        local t=Tween:Create(spark,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+delta,Transparency=1,Size=Vector3.new(.08,.08,.08)})
+        t.Completed:Once(function() spark:Destroy() end); t:Play()
+    end
+end
 local function ring(pos,color,size)
     local p=effectPart("Pulse","gold",1,pos); p.Shape=Enum.PartType.Cylinder
-    p.CFrame=CFrame.new(pos.X,.55,pos.Z)*CFrame.Angles(0,0,math.pi/2)
+    p.CFrame=CFrame.new(pos.X,math.max(.55,pos.Y-2.45),pos.Z)*CFrame.Angles(0,0,math.pi/2)
     p.Color=color; p.Size=Vector3.new(.15,2,2); p.Transparency=.42
     local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
     tween.Completed:Once(function() p:Destroy() end); tween:Play()
@@ -350,6 +360,14 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
     elseif kind=="bank" then
         flash("+"..a.."  BANKED!",gold); cue("bank",{0,7,12})
+        local target=Vector3.new(0,3.5,0)
+        for i=1,math.min(8,a) do
+            local angle=i*math.pi/4
+            local spark=effectPart("Bank transfer","gold",.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2))
+            local animation=Tween:Create(spark,TweenInfo.new(.25+i*.025,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=target,Size=Vector3.new(.18,.18,.18),Transparency=.55})
+            animation.Completed:Once(function() spark:Destroy() end); animation:Play()
+        end
+        burst(target,gold,8,6)
     elseif kind=="bankWorld" then
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
@@ -359,6 +377,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         end
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
+        burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="lost" then flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
@@ -375,6 +394,36 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         end
     end
 end)
+local function clearDecoration(model)
+    local d=decorations[model]
+    if d then for _,obj in ipairs(d.parts) do obj:Destroy() end; decorations[model]=nil end
+end
+local function decorate(model,root,amount,t)
+    local trailId=model:GetAttribute("OrbRushTrail") or "classic"
+    local titleId=model:GetAttribute("OrbRushTitle") or "rookie"
+    local level=model:GetAttribute("OrbRushLevel") or 1
+    local item=Career.item("trail",trailId) or Career.Trails[1]
+    local color=Color3.fromRGB(table.unpack(item.rgb))
+    if item.style=="prism" then color=Color3.fromHSV((t*.12)%1,.65,1) end
+    local d=decorations[model]
+    if d and d.root~=root then clearDecoration(model); d=nil end
+    if not d then
+        local a=Instance.new("Attachment"); a.Name="Local Orb Trail A"; a.Position=Vector3.new(-.6,-.65,.6); a.Parent=root
+        local b=Instance.new("Attachment"); b.Name="Local Orb Trail B"; b.Position=Vector3.new(.6,-.65,.6); b.Parent=root
+        local trail=Instance.new("Trail"); trail.Name="OrbRush local trail"; trail.Attachment0=a; trail.Attachment1=b; trail.Lifetime=.28; trail.MinLength=.1
+        trail.LightEmission=.9; trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,1)}); trail.WidthScale=NumberSequence.new(1,0); trail.Enabled=false; trail.Parent=root
+        local tag=Instance.new("BillboardGui"); tag.Name="Local Career Title"; tag.Size=UDim2.fromOffset(158,22); tag.StudsOffset=Vector3.new(0,4.2,0); tag.MaxDistance=42; tag.AlwaysOnTop=false; tag.Parent=root
+        local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Font=Enum.Font.GothamBold; label.TextSize=12; label.TextStrokeTransparency=.35; label.TextTruncate=Enum.TextTruncate.AtEnd; label.Parent=tag
+        d={root=root,parts={a,b,trail,tag},trail=trail,tag=tag,label=label}; decorations[model]=d
+    end
+    d.trail.Color=ColorSequence.new(color)
+    d.trail.Enabled=amount>0 and root.AssemblyLinearVelocity.Magnitude>5
+    local title=Career.item("title",titleId)
+    d.label.Text="Lv "..level.."  •  "..(title and title.name or "Rookie")
+    d.label.TextColor3=color
+    d.tag.Enabled=state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil
+    return color,item.style
+end
 local function visualFor(model)
     local v=visuals[model]
     if not v then v={}; visuals[model]=v end
@@ -416,15 +465,20 @@ RunService.RenderStepped:Connect(function()
         local r=model:FindFirstChild("HumanoidRootPart")
         if r then
             local v,amount=visualFor(model)
+            local color,style=decorate(model,r,amount,t)
             for i,orb in ipairs(v) do
                 local a=t*2.4+i*math.pi*2/math.max(1,#v)
-                orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+math.sin(t*3+i)*.35,math.sin(a)*2.7)
-                orb.Color=amount>=10 and gold or (amount>=6 and purple or cyan)
+                if style=="comet" then
+                    orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+math.sin(t*3+i)*.35,2.2+(i-1)*.85))
+                else
+                    orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+math.sin(t*3+i)*.35,math.sin(a)*2.7)
+                end
+                orb.Color=style=="prism" and Color3.fromHSV((t*.12+i*.15)%1,.65,1) or color
             end
         end
     end
     for model,v in pairs(visuals) do
-        if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil end
+        if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil; clearDecoration(model) end
     end
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
