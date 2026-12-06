@@ -12,7 +12,7 @@ local function wrapped(s,w)
     local rows=math.ceil((32*s*.5)/w)
     return math.min(32*s*.5,w),rows*(s+2)
 end
-assert(T.choose(18,12,160,30,wrapped)==12)
+assert(T.choose(18,12,160,30,wrapped)==13)
 assert(T.choose(18,12,320,30,wrapped)==18)
 assert(T.choose(16,12,160,36,wrapped)==16)
 print("Typography: integer glyph fitting, narrow layouts, wrap height, readable floors and initialization passed")
