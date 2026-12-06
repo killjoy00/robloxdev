@@ -194,6 +194,12 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibi
 hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility() end)
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
+    if who~=player or prompt.Name~="OrbRushLockerPrompt" or not prompt:IsDescendantOf(world) then return end
+    if state and not state.inMatch and state.phase~="RESULTS" and state.phase~="COUNTDOWN" then
+        showCareer=true; careerPanel.tab="Locker"; careerPanel.signature=nil; careerPanel:render(true); visibility()
+    end
+end)
 queueToggle.Activated:Connect(function() if state and not state.inMatch then actionEvent:FireServer("queue",not state.queued) end end)
 local function requestDash()
     if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then
