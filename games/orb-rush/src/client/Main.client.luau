@@ -112,7 +112,7 @@ local compact=false
 local plan=nil
 local toastUntil=0
 local function flash(text,color)
-    toast.Text=text; toast.TextColor3=color or gold; toast.Visible=true; toastUntil=workspace:GetServerTimeNow()+1.7
+    toast.Text=text; toast.TextColor3=color or gold; toast.Visible=not showScores and not showCareer; toastUntil=workspace:GetServerTimeNow()+1.7
 end
 local function put(obj,r)
     obj.AnchorPoint=Vector2.zero
@@ -142,6 +142,13 @@ local function layout()
     hint.Size=UDim2.new(1,-20,0,19)
     hint.TextSize=plan.top.w<360 and 12 or 13
     guideText.TextSize=compact and 12 or 14
+    for i,row in ipairs(leaderRows) do
+        local height=short and 18 or 23
+        row.Position=UDim2.fromOffset(12,29+(i-1)*height)
+        row.Size=UDim2.new(1,-24,0,height)
+        row.Visible=29+i*height<=plan.lead.h
+        row.TextSize=short and 12 or 14
+    end
     voteSub.Position=UDim2.new(0,8,0,81)
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
@@ -183,7 +190,7 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibility() end)
 hookCamera()
-toggle.Activated:Connect(function() showScores=not showScores; visibility() end)
+toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility() end)
 local function requestDash()
     if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then
@@ -233,7 +240,7 @@ local oldRound=nil
 local oldPhase=nil
 stateEvent.OnClientEvent:Connect(function(s)
     if oldPhase~=s.phase then
-        showScores=false
+        showScores=false; toggle.Text="Scores"
         if s.inMatch or s.phase=="RESULTS" then showCareer=false end
     end
     state=s
@@ -319,6 +326,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="bankWorld" then
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
+        if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
+            local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+            if root then root.AssemblyLinearVelocity=Vector3.new(b.X*Rules.DashSpeed,root.AssemblyLinearVelocity.Y,b.Z*Rules.DashSpeed) end
+        end
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
     elseif kind=="lost" then flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
@@ -326,7 +337,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         if state and state.playing then flash(a,purple); play("event",1.1); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
     elseif kind=="finish" then
-        flash("ROUND COMPLETE",gold); play("finish",1.1)
+        flash("ROUND COMPLETE",gold); play("finish",b and 1.1 or .75)
+        if not b then return end
         ring(Vector3.new(0,0,183),gold,28)
         for i=1,12 do
             local pos=Vector3.new(0,5,183); local spark=effectPart("Celebration",i%2==0 and "gold" or "cyan",.5,pos)
@@ -398,7 +410,7 @@ RunService.RenderStepped:Connect(function()
             local delta=target-root.Position
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
-            guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).."m"
+            guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
         end
     end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
