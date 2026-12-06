@@ -17,9 +17,24 @@ function F.interval(level,policy)
     return p.gaps[level<=4 and 1 or level<=9 and 2 or 3]
 end
 function F.enable(s,policy)
-    if s.t~=0 or s.dailyDay or s.firstFlight or not s.parityProgression or not F.Policies[policy] then return false end
+    if s.t~=0 or s.dailyDay or s.firstFlight or s.draftFlow or not s.parityProgression or not F.Policies[policy] then return false end
     s.draftFlow=policy;s.draftFlowVersion=F.Version;s.lastDraftAt=-1000;s.need=F.need(s.level,policy)
+    -- Keep experience-based score and wing/drone power separate from actual card picks.
+    s.earnedLevel=s.level;s.earnedXP=0;s.earnedNeed=3
     return true
+end
+function F.earn(s,xp)
+    if not s.earnedLevel then return end
+    s.earnedXP+=xp
+    while s.earnedNeed<12 and s.earnedXP>=s.earnedNeed do
+        s.earnedXP-=s.earnedNeed;s.earnedLevel+=1;s.earnedNeed+=1
+    end
+    if s.earnedXP>=s.earnedNeed then
+        local n=math.floor(s.earnedXP/s.earnedNeed);s.earnedXP-=n*s.earnedNeed;s.earnedLevel+=n
+    end
+end
+function F.routePick(s)
+    if s.earnedLevel then s.earnedLevel+=1 end
 end
 function F.ready(s)
     if s.xp<s.need then return false end
