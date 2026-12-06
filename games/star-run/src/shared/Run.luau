@@ -288,7 +288,7 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
     if s.pilotId=="tactician" and not s.counterUsed and s.t<=s.counterUntil then s.counterUsed=true; s.counterPending=true; proc(s,"TACTICIAN COUNTER") end
     if s.guard>0 or (kind=="chaff" and active(s,"barrier")) then s.lastHit="blocked"; s.prevented+=d; s.results.blocked+=d; return end
     -- Training weapons hit less hard; actual hull loss and defeat still apply.
-    if s.firstFlight then d*=kind=="beam" and .35 or .08 end
+    if s.firstFlight then d*=kind=="beam" and .35 or .055 end
     if status or kind=="void" then d*=Passives.statusDamage(s) end
     if kind=="beam" or Campaign.isHeavy(kind) then d*=(1-.03*meta(s,"beam_plating"))*(1-Passives.bonus(s,"ablative",.03,.05,.05)) end
     if bossShot and kind~="beam" then d*=1-.05*meta(s,"point_defense") end
@@ -297,7 +297,7 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
         local reduction=.07*rankOf(s,"armor")+(s.linkFlags.reinforced_plating and .08 or 0)+(s.shipId=="bulwark" and .15 or 0)
         local after=math.max(d*.25,d*math.max(.5,1-reduction)-.12*meta(s,"armor")-Passives.extra(s,"armor",.65,1.10)); s.prevented+=d-after; d=after
     end
-    s.regen=s.firstFlight and 1.4 or (s.linkFlags.shield_cycle and 2.8 or 4)
+    s.regen=s.firstFlight and .65 or (s.linkFlags.shield_cycle and 2.8 or 4)
     local oldShield=s.shield
     local bypass=kind=="void" and d*.35 or 0
     local absorbed=math.min(s.shield,d-bypass)
