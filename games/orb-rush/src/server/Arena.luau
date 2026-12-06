@@ -15,6 +15,7 @@ local function part(parent,name,size,cf,color,material,collide)
     local p=Instance.new("Part")
     p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
     p.Anchored=true; p.CanCollide=collide~=false; p.CanTouch=false
+    if not p.CanCollide then p.CanQuery=false; p.CastShadow=false end
     p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
     p.Parent=parent
     return p
@@ -45,10 +46,24 @@ function Arena.bank(parent,center,practice)
     disk(parent,"Bank foundation",center+Vector3.new(0,.15,0),10,.3,Color3.fromRGB(30,33,52),Enum.Material.Metal,true)
     disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.Neon,false)
     disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(93,66,29),Enum.Material.Metal,false)
+    -- Segmented ring and inlaid energy channels stay below the player path.
+    for i=1,24 do
+        local a=(i-1)*math.pi/12
+        local pos=center+Vector3.new(math.cos(a)*10.6,.06,math.sin(a)*10.6)
+        local segment=part(parent,"Vault ring segment",Vector3.new(.7,.10,2.2),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
+        segment.Transparency=i%2==0 and .18 or .48
+    end
+    for i=1,6 do
+        local a=i*math.pi/3
+        local pos=center+Vector3.new(math.cos(a)*5.6,.49,math.sin(a)*5.6)
+        part(parent,"Vault channel",Vector3.new(3.0,.06,.17),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
+    end
     for i=1,8 do
         local a=i*math.pi/4
         local pos=center+Vector3.new(math.cos(a)*9.3,2.25,math.sin(a)*9.3)
         flat(parent,"Bank marker",pos.X,pos.Y,pos.Z,.48,4.5,.48,Arena.Colors.gold,Enum.Material.Neon,false)
+        flat(parent,"Vault marker foot",pos.X,.25,pos.Z,1.25,.5,1.25,Color3.fromRGB(56,50,60),Enum.Material.Metal,false)
+        flat(parent,"Vault marker crown",pos.X,4.7,pos.Z,.95,.45,.95,Arena.Colors.gold,Enum.Material.Neon,false)
     end
     Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
     local beam=flat(parent,"Bank beacon",center.X,8,center.Z,.5,15,.5,Arena.Colors.gold,Enum.Material.Neon,false)
@@ -58,6 +73,14 @@ end
 local function pad(parent,pos,kind)
     local color=kind=="jump" and Arena.Colors.purple or Arena.Colors.cyan
     disk(parent,kind.." pad",pos+Vector3.new(0,.08,0),3.6,.14,color,Enum.Material.Neon,false)
+    disk(parent,kind.." pad inset",pos+Vector3.new(0,.17,0),3.05,.05,Color3.fromRGB(25,38,64),Enum.Material.Metal,false)
+    for i=1,4 do
+        local a=i*math.pi/2
+        local arrow=pos+Vector3.new(math.cos(a)*1.55,.22,math.sin(a)*1.55)
+        for side=-1,1,2 do
+            part(parent,kind.." chevron",Vector3.new(1.25,.04,.24),CFrame.new(arrow)*CFrame.Angles(0,-a+side*.5,0)*CFrame.new(0,0,side*.30),color,Enum.Material.Neon,false)
+        end
+    end
     Arena.sign(parent,kind.." marker",pos+Vector3.new(0,3.4,0),kind=="jump" and "JUMP" or "BOOST","",color,110)
     return {pos=pos,kind=kind}
 end
@@ -72,6 +95,12 @@ function Arena.build(parent,id)
     Lighting.ClockTime=id=="temple" and 14 or (id=="sky" and 16 or 19)
     Lighting.Brightness=2.4; Lighting.Ambient=theme.ground:Lerp(white,.30)
     Lighting.OutdoorAmbient=theme.ground:Lerp(white,.50)
+    local bloom=Lighting:FindFirstChild("OrbRushBloom") or Instance.new("BloomEffect")
+    bloom.Name="OrbRushBloom"; bloom.Intensity=.18; bloom.Size=18; bloom.Threshold=1.45; bloom.Parent=Lighting
+    local atmosphere=Lighting:FindFirstChild("OrbRushAtmosphere") or Instance.new("Atmosphere")
+    atmosphere.Name="OrbRushAtmosphere"; atmosphere.Density=id=="sky" and .24 or .16; atmosphere.Haze=id=="temple" and .65 or .25
+    atmosphere.Color=id=="temple" and Color3.fromRGB(215,229,195) or Color3.fromRGB(190,215,255)
+    atmosphere.Decay=theme.ground:Lerp(white,.55); atmosphere.Glare=.04; atmosphere.Parent=Lighting
     flat(map,"Main competition deck",0,-1,0,116,2,116,theme.ground,Enum.Material.Slate,true)
     flat(map,"Lower structure",0,-4,0,119,4,119,theme.ground:Lerp(Color3.new(0,0,0),.35),Enum.Material.Metal,true)
     for _,side in ipairs({-1,1}) do
@@ -256,7 +285,11 @@ function Arena.orb(parent,kind,position)
     local p=flat(parent,kind.." orb",position.X,position.Y,position.Z,size,size,size,Arena.Colors[kind],Enum.Material.Neon,false)
     p.Shape=Enum.PartType.Ball; p.CanQuery=false
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
-    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Parent=p
+    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
+    if kind~="cyan" then
+        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(45,26); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=36; label.AlwaysOnTop=false; label.Parent=p
+        local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.2; value.Font=Enum.Font.GothamBlack; value.TextSize=16; value.Parent=label
+    end
     local att=Instance.new("Attachment"); att.Parent=p
     local emitter=Instance.new("ParticleEmitter")
     emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"; emitter.Color=ColorSequence.new(p.Color); emitter.LightEmission=.8
