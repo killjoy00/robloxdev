@@ -32,8 +32,8 @@ local function panel(parent,name,sx,sy,x,y,z,title,subtitle,c,face)
         l.Font=font;l.TextXAlignment=Enum.TextXAlignment.Center;l.TextYAlignment=Enum.TextYAlignment.Center;l.Parent=bg
         return l
     end
-    line("Title",title,.04,subtitle~="" and .54 or .92,h*(subtitle~="" and .43 or .68),c,Enum.Font.GothamBold,false)
-    local sub=line("Subtitle",subtitle,.60,.34,h*.25,palette.cream,Enum.Font.GothamMedium,true)
+    line("Title",title,.04,subtitle~="" and .54 or .92,h*(subtitle~="" and .43 or .68),c,Enum.Font.SourceSansBold,false)
+    local sub=line("Subtitle",subtitle,.60,.34,h*.25,palette.cream,Enum.Font.SourceSans,true)
     if string.sub(name,1,8)=="Ranking_" then
         sub.Position=UDim2.fromScale(.045,.37);sub.Size=UDim2.fromScale(.91,.59);sub.TextSize=math.floor(h*.13);sub.TextYAlignment=Enum.TextYAlignment.Top
         local titleLabel=bg:FindFirstChild("Title");titleLabel.Position=UDim2.fromScale(.045,.02);titleLabel.Size=UDim2.fromScale(.91,.32);titleLabel.TextSize=math.floor(h*.23)
@@ -133,7 +133,11 @@ function D.course(root,L)
         local pad=b(root,"Gravity pad "..i,L.CourseWidth,.5,L.CourseDepth,pt.x,pt.top-.25,pt.z,palette.navy,MET,true)
         local sign=Instance.new("SurfaceGui");sign.Face=Enum.NormalId.Top;sign.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;sign.CanvasSize=Vector2.new(256,256);sign.LightInfluence=0;sign.MaxDistance=40;sign.Parent=pad
         local n=Instance.new("TextLabel");n.Size=UDim2.fromScale(1,1);n.BackgroundTransparency=1;n.Text=tostring(i);n.Font=Enum.Font.SourceSansBold;n.TextSize=104;n.TextColor3=c;n.TextStrokeTransparency=1;n.Parent=sign
-        b(root,"Gravity pad rim",L.CourseWidth+.12,.10,L.CourseDepth+.12,pt.x,pt.top+.04,pt.z,c,N)
+        -- Four actual rim strips leave the numbered pad surface visible.
+        for _,side in ipairs({-1,1}) do
+            b(root,"Gravity pad rim",L.CourseWidth+.12,.10,.13,pt.x,pt.top+.04,pt.z+side*(L.CourseDepth/2),c,N)
+            b(root,"Gravity pad rim",.13,.10,L.CourseDepth,pt.x+side*(L.CourseWidth/2),pt.top+.04,pt.z,c,N)
+        end
         b(root,"Gravity suspension",.85,math.max(.25,pt.top-.5),.85,pt.x,math.max(.125,(pt.top-.5)/2),pt.z,palette.silver,MET)
         if i==1 or i==#L.Course then
             panel(root,"Course checkpoint "..i,5.8,1.9,pt.x,pt.top+3.1,pt.z-2.6,i==1 and "START" or "FINISH","GRAVITY HOP",c)
