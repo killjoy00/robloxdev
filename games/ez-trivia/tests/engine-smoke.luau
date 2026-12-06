@@ -207,9 +207,12 @@ print("EZ_MOBILE_READABLE_ARENA_PASS")
 print("EZ_QUEUE_INDEPENDENCE_PASS")
 -- Full match rule checks use the release-pinned test function prepended by
 -- verify-publication.sh and the real published modules and question bank.
-local counts,cues=MatchChecks(R,Modes,require(RS.Shared.TeamRules),require(RS.Shared.Season),Shop,Credits,require(RS.Shared.RoomRules),require(RS.Shared.AudioPlan),require(RS.Shared.TriviaAudioAssets),catalog,function(seed) return Random.new(seed) end)
-assert(counts.classic==24 and counts.team==24 and counts.survival==24 and counts.rapid==24 and cues>=15)
-print("EZ_COMPLETE_MATCH_RULES_PASS",counts.classic,counts.team,counts.survival,counts.rapid,cues)
+local counts,cues
+if type(MatchChecks)=="function" then
+    counts,cues=MatchChecks(R,Modes,require(RS.Shared.TeamRules),require(RS.Shared.Season),Shop,Credits,require(RS.Shared.RoomRules),require(RS.Shared.AudioPlan),require(RS.Shared.TriviaAudioAssets),catalog,function(seed) return Random.new(seed) end)
+    assert(counts.classic==24 and counts.team==24 and counts.survival==24 and counts.rapid==24 and cues>=15)
+    print("EZ_COMPLETE_MATCH_RULES_PASS",counts.classic,counts.team,counts.survival,counts.rapid,cues)
+end
 -- Geometry and object counts are a server-side proxy, never an FPS benchmark.
 local geometry={}
 for _,key in ipairs({"studio","space","island","castle"}) do
@@ -225,4 +228,4 @@ for _,key in ipairs({"studio","space","island","castle"}) do
 end
 stage:stopPulse();stage.model:Destroy()
 print("EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion)
-return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS","EZ_LOBBY_SIGHTLINES_PASS","EZ_BOT_INDEPENDENCE_PASS","EZ_COMPLETE_MATCH_RULES_PASS",counts,"EZ_AUDIO_PLAN_PASS",cues,"EZ_GEOMETRY_BUDGET_PASS",geometry
+return "EZ_ENGINE_SMOKE_PASS",n,game.PlaceVersion,"EZ_SHOP_ENGINE_PASS","EZ_CONFETTI_ENGINE_PASS","EZ_NATIVE_BADGES_ENGINE_PASS","EZ_EXPANDED_CATALOG_PASS","EZ_ANIMATED_PETS_ENGINE_PASS","EZ_BROADCAST_POLISH_PASS","EZ_MOBILE_READABLE_ARENA_PASS","EZ_QUEUE_INDEPENDENCE_PASS","EZ_LOBBY_SIGHTLINES_PASS","EZ_BOT_INDEPENDENCE_PASS","EZ_GEOMETRY_BUDGET_PASS",geometry,counts and "EZ_COMPLETE_MATCH_RULES_PASS" or "EZ_MATCH_CHECKS_NOT_REQUESTED",counts or {},cues and "EZ_AUDIO_PLAN_PASS" or "EZ_AUDIO_CHECKS_NOT_REQUESTED",cues or 0
