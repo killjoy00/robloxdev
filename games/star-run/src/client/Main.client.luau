@@ -762,7 +762,7 @@ draw=function(s)
     linkText.Visible=r~=nil
     overlay.Visible=s.blocked or s.unsavedStart or not r or (r.phase~="combat" and r.phase~="ejection")
     warning.Text=""
-    cue.Text=""
+    cue.Text="";cue.TextColor3=C.cyan
     bossTrack.Visible=false
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
@@ -859,13 +859,18 @@ draw=function(s)
                 cue.Text="PHASE "..r.bossPhase.." / "..(r.beam>0 and Run.Continuation.Attacks[r.bossPhase] or (r.archiveExposed and "ATTACK WINDOW" or ("NEXT LOCK "..string.format("%.1fs",r.archiveNext))))
                 cue.TextColor3=r.archiveExposed and C.green or C.amber
             elseif r.firstFlight and r.guideBeat=="harvester" then cue.Text="Evacuation alert · overload cannot be blocked";cue.TextColor3=C.amber
-            elseif r.beam>0 then cue.Text=r.firstFlight and "Activate Aegis before impact" or "BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION"
+            elseif r.beam>0 then
+                local early=not r.coop and not r.dailyDay and (s.profile.stats.finishedRuns or 0)<3
+                if (r.firstFlight or early) and table.find(r.slots,"aegis") then
+                    cue.Text=(r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
+                else cue.Text="BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION" end
             elseif r.firstFlight and r.guideDefenseAt and r.t-r.guideDefenseAt<3.2 then
                 cue.Text=r.guideDefense=="blocked" and "Beam blocked! Save Aegis for heavy attacks." or "Beam hit. Time Aegis before the next shot."
                 cue.TextColor3=r.guideDefense=="blocked" and C.green or C.amber
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and (string.upper(route.name).." / "..route.tag) or (stage.subtitle.." / "..stage.description)
-            elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then cue.Text="Auto-fire is active. Draft abilities and weapons."
+            elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then
+                cue.Text=(s.profile.stats.finishedRuns or 0)<3 and "Auto-fire · tap ready abilities below" or "Auto-fire · draft abilities and weapons"
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
             elseif r.boss and r.bossCue and r.bossCue~="" then
                 cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
