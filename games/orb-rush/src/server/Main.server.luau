@@ -66,8 +66,8 @@ saveWorker=function(st)
         while #st.pending>0 do
             local entry=st.pending[1]
             local ok,p=pcall(function()
-                return store:UpdateAsync("p:"..st.id,function(old)
-                    return Profile.apply(old,entry.id,entry.score,entry.won)
+                return store:UpdateAsync("career:p:"..st.id,function(old)
+                    return Profile.apply(Profile.withLegacy(old,st.legacyBest),entry.id,entry.score,entry.won)
                 end)
             end)
             if ok and type(p)=="table" then
@@ -178,20 +178,26 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={}}
+    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={}}
     players[p]=st
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
     task.spawn(function()
-        local ok,value=true,nil
-        if store then
+        local function read(key)
+            if not store then return true,nil end
+            local ok,value
             for attempt=1,3 do
-                ok,value=pcall(function() return store:GetAsync("p:"..p.UserId) end)
-                if ok then break end
+                ok,value=pcall(function() return store:GetAsync(key) end)
+                if ok then return ok,value end
                 if attempt<3 then task.wait(attempt) end
             end
+            return ok,value
         end
-        if ok then st.committed=Profile.normalize(value) else st.loadError=true; warn("Orb Rush career load failed for",p.UserId) end
+        local ok,value=read("career:p:"..p.UserId)
+        local legacyOK,legacy=read("p:"..p.UserId)
+        st.legacyBest=legacyOK and Profile.normalize(legacy).best or 0
+        st.committed=Profile.withLegacy(ok and value or nil,st.legacyBest)
+        if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true; saveWorker(st)
         if players[p]==st then broadcast() end
     end)
@@ -442,6 +448,7 @@ local function begin()
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
     end
+    if next(participants)==nil then return false end
     phase="PLAYING"; seconds=Rules.RoundSeconds; endsAt=clock()+Rules.RoundSeconds
     for _,p in pairs(participants) do
         local st=players[p]; if st then place(p,st.roundSpawn) end
@@ -459,6 +466,7 @@ local function begin()
         end
         broadcast(); task.wait(.25)
     end
+    return next(participants)~=nil
 end
 local function finish()
     phase="RESULTS"; seconds=0; endsAt=clock()+Rules.ResultsSeconds
@@ -497,8 +505,7 @@ task.spawn(function()
             phase="WAITING"; seconds=0; task.wait(.5)
         end
         if intermission() and next(players)~=nil then
-            begin()
-            finish()
+            if begin() then finish() end
         end
     end
 end)
