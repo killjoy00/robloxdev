@@ -58,7 +58,9 @@ function Panel.create(parent,remote)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local sig=table.concat({self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,progress.xp},"|")
+        local bits={self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,progress.xp}
+        for _,rows in ipairs({p.daily or {},p.weekly or {}}) do for _,m in ipairs(rows) do table.insert(bits,m.value) end end
+        local sig=table.concat(bits,"|")
         status.Text=s.saveStatus
         status.TextColor3=(s.saveStatus=="SAVE RETRY" or s.saveStatus=="UNSAVED" or s.saveStatus=="LOAD UNAVAILABLE") and gold or muted
         for name,b in pairs(buttons) do b.BackgroundColor3=name==self.tab and Color3.fromRGB(24,111,139) or Color3.fromRGB(37,58,87) end
@@ -103,6 +105,18 @@ function Panel.create(parent,remote)
                 end
             end
         else
+            for _,section in ipairs({{name="DAILY • resets 00:00 UTC",rows=p.daily or {}},{name="WEEKLY • resets Monday UTC",rows=p.weekly or {}}}) do
+                line(section.name,cyan,true)
+                for _,m in ipairs(section.rows) do
+                    local f=row(70)
+                    local heading=text(f,m.name..(m.done and "  ✓" or ""),14,m.done and gold or white,true)
+                    heading.Position=UDim2.fromOffset(10,3); heading.Size=UDim2.new(1,-20,0,23)
+                    local desc=text(f,m.value.."/"..m.goal.."  •  +"..m.xp.." XP"..(m.done and " earned" or ""),12,muted,false)
+                    desc.Position=UDim2.fromOffset(10,27); desc.Size=UDim2.new(1,-20,0,20)
+                    bar(f,m.value/m.goal,m.done and gold or cyan,55)
+                end
+            end
+            line("LIFETIME MILESTONES",cyan,true)
             for _,m in ipairs(Career.milestones(p)) do
                 local f=row(70)
                 local heading=text(f,m.name..(m.done and "  ✓" or ""),14,m.done and gold or white,true)
