@@ -20,6 +20,8 @@ local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
+-- The separate unpublished QA place never opens a commerce prompt.
+local localQA=Run:IsStudio() and game.PlaceId==0 and game.GameId==0 and RS:GetAttribute("EZTriviaLocalQA")==true
 local ShopConfig=require(RS.Shared.ShopConfig)
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
@@ -215,10 +217,10 @@ local shop=rowButton("ShowtimePack","STYLE PACK • Cosmetic only")
 local purchaseRows={}
 local function addPurchase(item,kind)
     local button=rowButton("Shop"..(item.key or "Party"),item.name.." • Checking availability…")
-    local row={item=item,kind=kind,button=button,last=-math.huge,price=nil,busy=false}
+    local row={item=item,kind=kind,button=button,last=-math.huge,price=localQA and item.price or nil,busy=false}
     table.insert(purchaseRows,row)
     button.Activated:Connect(function()
-        if not button.Active or not row.price or item.id<=0 then return end
+        if localQA or not button.Active or not row.price or item.id<=0 then return end
         if kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))~=true then
             pcall(function() Marketplace:PromptGamePassPurchase(player,item.id) end)
         elseif kind=="product" then pcall(function() Marketplace:PromptProductPurchase(player,item.id) end) end
@@ -234,7 +236,7 @@ local function updatePurchases()
         local item=row.item;local owned=row.kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))==true
         row.button.Text=item.name..(owned and " • OWNED" or row.price and (" • "..row.price.." ROBUX") or " • Not available")..(row.kind=="pass" and (" / "..item.description) or " / one celebration credit")
         row.button.Active=not owned and row.price~=nil;row.button.AutoButtonColor=row.button.Active
-        if careerPanel.Visible and not owned and not row.busy and item.id>0 and os.clock()-row.last>=30 then
+        if not localQA and careerPanel.Visible and not owned and not row.busy and item.id>0 and os.clock()-row.last>=30 then
             row.busy=true;row.last=os.clock()
             task.spawn(function()
                 local ok,data=pcall(function() return Marketplace:GetProductInfo(item.id,row.kind=="pass" and Enum.InfoType.GamePass or Enum.InfoType.Product) end)
@@ -266,13 +268,13 @@ local function addList(field,entries)
     end
 end
 addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("trail",Career.Trails);addList("pet",Career.Pets);addList("buzzer",Career.Buzzers);addList("entrance",Career.Entrances);addList("reaction",Career.Reactions)
-local passPrice=nil
-local seenPassId=0
+local passPrice=localQA and 99 or nil
+local seenPassId=localQA and 2110738456 or 0
 local lastPriceCheck=-math.huge
 local checkingPrice=false
 local function getPrice()
     local id=player:GetAttribute("TriviaPassId") or 0
-    if id<=0 or checkingPrice then return end
+    if localQA or id<=0 or checkingPrice then return end
     if id~=seenPassId then
         seenPassId=id;lastPriceCheck=-math.huge;passPrice=nil
     end
@@ -292,6 +294,7 @@ local function getPrice()
     end)
 end
 shop.Activated:Connect(function()
+    if localQA then return end
     local id=player:GetAttribute("TriviaPassId") or 0
     if id>0 and seenPassId==id and passPrice and not player:GetAttribute("TriviaPremium") then
         local ok=pcall(function() Marketplace:PromptGamePassPurchase(player,id) end)
