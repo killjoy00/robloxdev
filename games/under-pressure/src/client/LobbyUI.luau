@@ -14,7 +14,8 @@ local function button(parent,text,pos,size,cb)
  local q=Instance.new("TextButton");q.Position=pos;q.Size=size;q.BackgroundColor3=C(76,144,145);q.TextColor3=C(255,247,220);q.Font=Enum.Font.GothamBold;q.TextSize=12;q.TextWrapped=true;q.Text=text;q.Parent=parent;round(q,8);q.Activated:Connect(cb);return q
 end
 function L.new(parent,command,id,portrait,openLocker,react)
- local self={parent=parent,command=command,id=id,state=nil,key="",busy=false,inviteNote="",lastTick=-100,portrait=portrait}
+ local viewport=parent;parent=Instance.new("ScrollingFrame");parent.Name="CrewOfficeScroll";parent.Size=UDim2.fromScale(1,1);parent.BackgroundTransparency=1;parent.ScrollBarThickness=5;parent.ScrollingDirection=Enum.ScrollingDirection.Y;parent.CanvasSize=UDim2.fromOffset(0,240);parent.Parent=viewport
+ local self={parent=viewport,body=parent,command=command,id=id,state=nil,key="",busy=false,inviteNote="",lastTick=-100,portrait=portrait}
  self.status=label(parent,"Welcome aboard!",UDim2.fromOffset(0,0),UDim2.new(1,0,0,20),12)
  self.invite=button(parent,"Invite friends",UDim2.new(0,2,0,24),UDim2.new(.34,-4,0,31),function()
   if self.busy or not self.state or self.state.tutorial or (self.state.phase~="lobby" and self.state.phase~="finished")then return end
@@ -49,7 +50,7 @@ function L.new(parent,command,id,portrait,openLocker,react)
  self.party=button(parent,"Private party",UDim2.new(.67,2,0,90),UDim2.new(.33,-4,0,28),function()travel("createParty")end)
  self.code=Instance.new("TextBox");self.code.PlaceholderText="12-character crew code";self.code.Text="";self.code.ClearTextOnFocus=false;self.code.TextSize=11;self.code.TextColor3=C(232,246,226);self.code.BackgroundColor3=C(48,96,110);self.code.Size=UDim2.new(.65,-4,0,27);self.code.Position=UDim2.fromOffset(2,121);self.code.Parent=parent;round(self.code,7)
  self.join=button(parent,"Join",UDim2.new(.65,2,0,121),UDim2.new(.35,-4,0,27),function()travel("joinParty",self.code.Text)end)
- self.scroll=Instance.new("ScrollingFrame");self.scroll.Position=UDim2.fromOffset(0,153);self.scroll.Size=UDim2.new(1,0,1,-91);self.scroll.BackgroundTransparency=1;self.scroll.ScrollBarThickness=4;self.scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;self.scroll.CanvasSize=UDim2.new();self.scroll.Parent=parent
+ self.scroll=Instance.new("Frame");self.scroll.Position=UDim2.fromOffset(0,153);self.scroll.Size=UDim2.new(1,-5,0,86);self.scroll.BackgroundTransparency=1;self.scroll.Parent=parent
  self.grid=Instance.new("UIGridLayout");self.grid.CellSize=UDim2.new(.333,-5,0,82);self.grid.CellPadding=UDim2.fromOffset(4,4);self.grid.SortOrder=Enum.SortOrder.LayoutOrder;self.grid.Parent=self.scroll
  return self
 end
@@ -63,7 +64,7 @@ function L.frame(self)
  local y=self.hold.Visible and 91 or 59
  self.find.Position=UDim2.new(0,2,0,y);self.mega.Position=UDim2.new(.34,2,0,y);self.party.Position=UDim2.new(.67,2,0,y)
  self.code.Position=UDim2.fromOffset(2,y+31);self.join.Position=UDim2.new(.65,2,0,y+31)
- self.scroll.Position=UDim2.fromOffset(0,y+62);self.scroll.Size=UDim2.new(1,0,1,-(y+62))
+ local rosterH=math.max(86,math.ceil((self.rosterCount or 0)/3)*86);self.scroll.Position=UDim2.fromOffset(0,y+62);self.scroll.Size=UDim2.new(1,-5,0,rosterH);self.body.CanvasSize=UDim2.fromOffset(0,y+62+rosterH+4)
  if s.partyCode and self.code.Text=="" and not self.code:IsFocused() then self.code.Text=s.partyCode end
  local text=humans.." human"..(humans==1 and "" or "s")..(bots>0 and " + "..bots.." bots" or "").." • "..(humans+bots).."/"..(s.capacity or 100)
  if held then text=text.." • waiting for friends"
@@ -78,7 +79,7 @@ function L.update(self,s)
  if not self.parent.Visible then return end
  local roster={};for _,q in ipairs(s.players)do if q.connected~=false then table.insert(roster,q)end end
  table.sort(roster,function(a,b)if a.id==b.id then return false end;if a.id==self.id then return true elseif b.id==self.id then return false end;if a.id==s.host then return true elseif b.id==s.host then return false end;if a.bot~=b.bot then return not a.bot end;return a.id<b.id end)
- local bits={tostring(s.host)};for _,q in ipairs(roster)do table.insert(bits,table.concat({q.id,q.name,tostring(q.animal),tostring(q.suit),tostring(q.accessory),tostring(q.bot)},":"))end;local key=table.concat(bits,"|")
+ self.rosterCount=#roster;local bits={tostring(s.host)};for _,q in ipairs(roster)do table.insert(bits,table.concat({q.id,q.name,tostring(q.animal),tostring(q.suit),tostring(q.accessory),tostring(q.bot)},":"))end;local key=table.concat(bits,"|")
  if key~=self.key then
   self.key=key;for _,q in ipairs(self.scroll:GetChildren())do if q~=self.grid then q:Destroy()end end
   for i,q in ipairs(roster)do

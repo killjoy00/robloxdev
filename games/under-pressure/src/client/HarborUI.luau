@@ -10,7 +10,7 @@ function H.new(gui,leave,settings,help,board,crew,capture)
  local root=Instance.new("Frame");root.Name="HarborHUD";root.AnchorPoint=Vector2.new(.5,0);root.Position=UDim2.new(.5,0,0,7);root.Size=UDim2.new(.93,0,0,146);root.BackgroundColor3=C(24,75,95);root.Parent=gui;root.Visible=false;rounded(root,13)
  local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(620,146);limit.Parent=root
  local stroke=Instance.new("UIStroke");stroke.Color=C(128,194,182);stroke.Thickness=1.25;stroke.Parent=root
- label(root,"DIVE CLUB HARBOR",UDim2.new(.025,0,0,2),UDim2.new(.61,0,0,22),14)
+ local heading=label(root,"DIVE CLUB HARBOR",UDim2.new(.025,0,0,2),UDim2.new(.61,0,0,22),14)
  local record=button(root,"Record clip",UDim2.new(.66,0,0,3),UDim2.new(.31,0,0,22),capture);record.TextSize=11
  local status=label(root,"Visit the shops or board a submarine.",UDim2.new(.035,0,0,26),UDim2.new(.93,0,0,32),12)
  local leaveButton=button(root,"Leave sub",UDim2.new(.74,0,0,26),UDim2.new(.24,-4,0,30),leave);leaveButton.Visible=false
@@ -41,7 +41,32 @@ function H.new(gui,leave,settings,help,board,crew,capture)
  button(options,"How to play",UDim2.new(.05,0,0,128),UDim2.new(.58,0,0,34),function()options.Visible=false;help()end)
  button(options,"Close",UDim2.new(.66,0,0,128),UDim2.new(.29,0,0,34),function()options.Visible=false end)
  label(options,"Your diver look is cosmetic. Roblox controls stay the same.",UDim2.new(.04,0,0,168),UDim2.new(.92,0,0,26),11)
- self={root=root,status=status,leave=leaveButton,options=options,sound=sound,motion=motion,avatars=avatars,chips=chips,note="",noteAt=-100,noteDuration=5,found={},shellCount=0,lastFrame=-100,routeText=routeText,routeButton=routeButton,beacon=beacon,pin=pin,badge=badge,target=nil,canBoard=false};return self
+ self={root=root,heading=heading,record=record,limit=limit,status=status,leave=leaveButton,options=options,sound=sound,motion=motion,avatars=avatars,chips=chips,note="",noteAt=-100,noteDuration=5,found={},shellCount=0,lastFrame=-100,routeText=routeText,routeButton=routeButton,beacon=beacon,pin=pin,badge=badge,target=nil,canBoard=false};return self
+end
+function H.resize(self,plan)
+ self.compact=plan.compact;self.short=plan.short
+ self.root.Size=UDim2.new(.95,0,0,plan.harbor);self.limit.MaxSize=Vector2.new(plan.compact and 780 or 620,plan.harbor)
+ local function set(obj,x,y,w,h) obj.Position=UDim2.new(x,0,0,y);obj.Size=UDim2.new(w,0,0,h)end
+ local short,compact=plan.short,plan.compact
+ self.heading.Visible=not short
+ if short then
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.15,4,.142,38)end
+  set(self.record,.617,4,.17,38);set(self.status,.02,44,.70,34);set(self.routeText,.02,44,.70,34);set(self.routeButton,.75,44,.235,34);set(self.leave,.75,44,.235,34)
+ elseif compact then
+  set(self.heading,.02,2,.64,27);set(self.record,.69,2,.29,28)
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,33,.226,36)end
+  set(self.status,.02,73,.70,36);set(self.routeText,.02,73,.70,36);set(self.routeButton,.75,73,.235,36);set(self.leave,.75,73,.235,36)
+ else
+  set(self.heading,.025,2,.61,22);set(self.record,.66,3,.31,22);set(self.status,.035,26,.93,32);set(self.leave,.74,26,.24,30)
+  for i,key in ipairs({"kelp","coral","practice","mega"})do set(self.chips[key],.012+(i-1)*.25,60,.226,38)end
+  set(self.routeText,.025,101,.70,40);set(self.routeButton,.745,102,.23,38)
+ end
+ for _,obj in ipairs({self.status,self.routeText,self.record,self.routeButton,self.leave})do
+  local cap=obj:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=13;cap.Parent=obj;obj.TextScaled=compact;obj.TextWrapped=true
+ end
+ self.options.AnchorPoint=compact and Vector2.new(.5,.5) or Vector2.new(.5,0);self.options.Position=compact and UDim2.fromScale(.5,.5) or UDim2.new(.5,0,0,158)
+ local sc=self.options:FindFirstChildOfClass("UIScale") or Instance.new("UIScale");sc.Scale=compact and math.min(1,math.max(.75,(plan.h-12)/202)) or 1;sc.Parent=self.options
+ self.lastFrame=-100
 end
 function H.note(self,msg,duration)self.note=msg;self.noteAt=os.clock();self.noteDuration=duration or 5 end
 function H.collect(self,payload)
@@ -63,8 +88,9 @@ function H.frame(self,s,id,now,blocked)
    chip.Text=name.."\n"..next;chip.BackgroundColor3=aboard and C(161,133,65) or self.target==b.id and C(58,156,153) or b.open==false and C(64,91,107) or b.due and C(50,143,105) or C(54,116,126)
   end
  end
- self.leave.Visible=own~=nil and not own.launching;self.status.Size=self.leave.Visible and UDim2.new(.69,0,0,32) or UDim2.new(.93,0,0,32)
- if os.clock()-self.noteAt<self.noteDuration and self.note~="" then self.status.Text=self.note
+ self.leave.Visible=own~=nil and not own.launching;if not self.compact then self.status.Size=self.leave.Visible and UDim2.new(.69,0,0,32) or UDim2.new(.93,0,0,32)end
+ local hasNote=os.clock()-self.noteAt<self.noteDuration and self.note~=""
+ if hasNote then self.status.Text=self.note
  elseif own then self.status.Text=own.name.." • "..own.count.."/"..own.capacity.." • "..(own.launching and "Departing..." or own.due and ("Sails in "..math.max(0,math.ceil(own.due-now)).."s") or ("Need "..math.max(0,own.min-own.count).." more"))
  else self.status.Text="Visit the shops or board a sub."..(self.shellCount>0 and (" • Shells "..self.shellCount.."/5") or "")end
  self.canBoard=false;self.pin.Enabled=false
@@ -81,6 +107,13 @@ function H.frame(self,s,id,now,blocked)
   self.badge.Text=selected.name.."\n"..(distance and distance.." studs" or "Board here");self.pin.Enabled=not blocked and not unavailable and not atBay
   self.routeButton.Text=self.canBoard and (self.boardBusy and "Boarding…" or "Board") or "Clear"
  else self.routeText.Text="Tap a berth above to find your submarine.";self.routeButton.Text="Crews" end
+ if self.short then
+  local expanded=own~=nil or selected~=nil or hasNote
+  local h=expanded and 82 or 48;self.root.Size=UDim2.new(.95,0,0,h);self.limit.MaxSize=Vector2.new(780,h)
+  self.status.Visible=expanded and (own~=nil or hasNote or selected==nil);self.routeText.Visible=expanded and selected~=nil and own==nil and not hasNote
+  self.routeButton.Position=UDim2.new(expanded and .75 or .80,0,0,expanded and 44 or 4);self.routeButton.Size=UDim2.new(expanded and .235 or .185,0,0,expanded and 34 or 38)
+ else self.status.Visible=not self.compact or own~=nil or hasNote or selected==nil;self.routeText.Visible=not self.compact or (selected~=nil and own==nil and not hasNote)end
+ self.routeButton.Visible=not self.compact or own==nil or own.launching
  self.routeButton.BackgroundColor3=self.canBoard and C(62,150,112) or C(51,126,141)
 end
 function H.hide(self)self.pin.Enabled=false;self.target=nil;self.canBoard=false end
