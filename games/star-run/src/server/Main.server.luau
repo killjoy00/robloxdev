@@ -120,6 +120,7 @@ local function launchGroup(player,s)
     local hangar=Meta.defaults();hangar.hull=4;hangar.shield=4;hangar.damage=4;hangar.fire_rate=3;hangar.ability_power=3;hangar.rerolls=2
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
+    assert(Run.enableDraftFlow(run,"balanced"))
     run.paint=roster[1].paint
     local g={id=HttpService:GenerateGUID(false),run=run,members=members,disconnected={},startAt=os.clock()+3.8}
     run.phase="coopDeparture";run.departureRemaining=3.8
@@ -428,6 +429,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         unqueue(player)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
+        assert(Run.enableDraftFlow(s.run,"balanced"))
         s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
     elseif (action=="launch" or action=="launchShip") then
         local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
@@ -436,7 +438,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         local run
         if not s.profile.firstFlightSeen then run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
-        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run) end
+        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run);assert(Run.enableDraftFlow(run,"balanced")) end
         start(player,s,run)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
