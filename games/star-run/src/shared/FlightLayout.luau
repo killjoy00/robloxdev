@@ -99,7 +99,7 @@ function L.arena(s,convoy)
         raid=rect(x+4,warningY+58,w-8,18),
         wing=rect(x+4,y+h-28,w-8,26),
         cue=rect(x+4,y+h-(convoy and 54 or 26),w-8,24),
-        roomForNotice=h>=150,roomForRaid=h>=170,
+        roomForNotice=warningY+56<=y+h-(convoy and 54 or 26)-2,roomForRaid=warningY+76<=y+h-(convoy and 54 or 26)-2,
     }
 end
 function L.footer(height) return L.screen(640,height) end
