@@ -25,3 +25,6 @@ Use a non-owner test account, a second authorized friend account and a physical 
 - **Real client:** actual play, interaction, audio playback, performance and service outcomes. Only this can close physical-device and purchase/award/private-room acceptance.
 
 No release is a full visual/live PASS solely because the first two tiers are green.
+
+## Known code-review finding addressed in this release
+The original lobby dock used 35-pixel rows and the vote close button was 25 pixels high. These are now 44-pixel minimum tap targets on supported mobile viewports; the ballot has a fixed Close button and scrollable content, and the dock is temporarily hidden when the ballot needs the full short-screen height. Actual hit testing remains a client acceptance item.
