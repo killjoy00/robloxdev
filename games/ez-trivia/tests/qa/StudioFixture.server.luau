@@ -9,6 +9,7 @@ local Http=game:GetService("HttpService")
 local R=require(RS.Shared.Rules)
 local Modes=require(RS.Shared.Modes)
 local Season=require(RS.Shared.Season)
+local Show=require(RS.Shared.ShowFlow)
 local Layout=require(RS.Shared.LobbyLayout)
 local Shop=require(RS.Shared.ShopConfig)
 local stage=require(script.Parent.Stage).new()
@@ -46,7 +47,7 @@ local daily=remote("EZTriviaDaily")
 local lobby=remote("EZTriviaLobby")
 local rooms=remote("EZTriviaRooms")
 local qa=remote("EZTriviaQA")
-local fixtureNames={"Lobby","Vote","Classic intro","Long question","Flag question","Diagram question","Correct reveal","Wrong reveal","Classic results","Team question","Team results","Survival question","Eliminated","Rapid question","Rapid results","Daily home","Daily question","Daily reveal","Daily finished","Practice question","Lightning question","Flag Quest","Arcade complete","Career","Club","Gallery","Friends","Private practice"}
+local fixtureNames={"First welcome","First intro","First question","First correct","First missed","First no pick","Shared victory","No winner","Team draw","Survival results","Lobby","Vote","Classic intro","Long question","Flag question","Diagram question","Correct reveal","Wrong reveal","Classic results","Team question","Team results","Survival question","Eliminated","Rapid question","Rapid results","Daily home","Daily question","Daily reveal","Daily finished","Practice question","Lightning question","Flag Quest","Arcade complete","Career","Club","Gallery","Friends","Private practice"}
 local allowed={};for _,name in ipairs(fixtureNames) do allowed[name]=true end
 local serial=0
 local current="Lobby"
@@ -80,21 +81,24 @@ local function sendRoom(p,private)
 end
 local function show(name)
     current=name;serial+=1
-    local isArena=string.find(name,"question",1,true)~=nil and not (name=="Daily question" or name=="Practice question" or name=="Lightning question") or string.find(name,"results",1,true)~=nil or name=="Classic intro" or name=="Correct reveal" or name=="Wrong reveal" or name=="Eliminated" or name=="Private practice"
+    local first=name:sub(1,6)=="First "
+    local finale=name=="Shared victory" or name=="No winner" or name=="Team draw" or name=="Survival results"
+    local isArena=finale or (first and name~="First welcome") or string.find(name,"question",1,true)~=nil and not (name=="Daily question" or name=="Practice question" or name=="Lightning question") or string.find(name,"results",1,true)~=nil or name=="Classic intro" or name=="Correct reveal" or name=="Wrong reveal" or name=="Eliminated" or name=="Private practice"
     local mode=string.find(name,"Team",1,true) and "team" or (string.find(name,"Survival",1,true) or name=="Eliminated") and "survival" or string.find(name,"Rapid",1,true) and "rapid" or "classic"
-    local phase=name=="Vote" and "lobby" or isArena and (name=="Classic intro" and "intro" or string.find(name,"results",1,true) and "results" or (name=="Correct reveal" or name=="Wrong reveal" or name=="Eliminated") and "reveal" or "question") or "waiting"
+    local phase=(name=="Vote" or name=="First welcome") and "lobby" or isArena and ((name=="Classic intro" or name=="First intro") and "intro" or (finale or string.find(name,"results",1,true)) and "results" or (name=="Correct reveal" or name=="Wrong reveal" or name=="Eliminated" or name=="First correct" or name=="First missed" or name=="First no pick") and "reveal" or "question") or "waiting"
     local q=name=="Flag question" and flag or name=="Diagram question" and diagram or long
-    local index=phase=="results" and Modes.rounds(mode) or mode=="rapid" and 3 or 6
+    local index=first and 1 or phase=="results" and Modes.rounds(mode) or mode=="rapid" and 3 or 6
     local data={phase=phase,mode=mode,deadline=workspace:GetServerTimeNow()+120,number=isArena and index or 0,total=Modes.rounds(mode),played=index,standings={},winners={},matchId="local-qa-"..serial,event=Season.Events[1].name,theme="studio",private=name=="Private practice",spec=Modes.spec(mode,index,R.roundSpec(index))}
     if phase=="lobby" then data.voteOptions={{id=1,name=Season.Events[1].name},{id=3,name=Season.Events[3].name},{id=4,name=Season.Events[4].name}};data.modeOptions={};for _,id in ipairs(Modes.Order) do table.insert(data.modeOptions,{id=id,name=Modes.Names[id]}) end end
     if isArena and phase~="results" then data.question=phase=="intro" and {tier=q.tier,category=q.category} or R.public(q,phase=="reveal") end
     if phase=="reveal" then data.results={};data.distribution={1,1,0,2};data.skipped=0 end
     for i,p in ipairs(Players:GetPlayers()) do
+        p:SetAttribute("TriviaTutorialSeen",not first)
         move(p,not isArena,i)
-        local row={id=p.UserId,name=p.DisplayName,points=phase=="results" and 1480 or 625,correct=phase=="results" and 8 or 4,streak=3,attempts=phase=="results" and index or index-1,active=isArena,competing=isArena and phase=="question",team=i%2+1,lives=name=="Eliminated" and 0 or 2,eliminated=name=="Eliminated"}
+        local row={id=p.UserId,name=p.DisplayName,points=phase=="results" and 1480 or 625,correct=phase=="results" and 8 or 4,streak=3,attempts=phase=="results" and index or index-1,active=isArena,competing=isArena and (phase=="question" or phase=="intro" or phase=="reveal"),team=i%2+1,lives=name=="Eliminated" and 0 or 2,eliminated=name=="Eliminated"}
         table.insert(data.standings,row)
-        if phase=="results" then table.insert(data.winners,p.UserId) end
-        if phase=="reveal" then data.results[tostring(p.UserId)]={selection=name=="Correct reveal" and q.correct or q.correct%4+1,earned=name=="Correct reveal" and 150 or 0} end
+        if phase=="results" and name~="No winner" and name~="Team draw" then table.insert(data.winners,p.UserId) end
+        if phase=="reveal" then local right=name=="Correct reveal" or name=="First correct";data.results[tostring(p.UserId)]={selection=right and q.correct or name=="First no pick" and 0 or q.correct%4+1,earned=right and 150 or 0} end
         -- Close prior mock activity before sending a different fixture.
         daily:FireClient(p,{phase="finished",score=0,correct=0,saved=false,message="LOCAL QA — no save"})
         lobby:FireClient(p,{phase="closed"})
@@ -105,12 +109,22 @@ local function show(name)
             Bots.spawn()
             for _,b in ipairs(Season.Bots) do table.insert(data.standings,{id=b.id-1000,name=b.name.." (AI)",points=450-b.id*25,correct=3,streak=1,attempts=phase=="results" and index or index-1,active=true,competing=phase=="question",bot=true,lives=2}) end
             if phase=="reveal" then local picks={[ -1 ]=q.correct,[-2]=q.correct%4+1,[-3]=q.correct};Bots.reveal(picks,q.correct) end
-        else Bots.clear();data.team={{average=625,size=2,points=1250,finishers=2},{average=490,size=1,points=490,finishers=1}};data.teamWinner=1;data.teamResult="win" end
+            if name=="Shared victory" then table.insert(data.winners,Season.Bots[1].id-1000);for _,r in ipairs(data.standings) do if r.id==Season.Bots[1].id-1000 then r.points=1480 end end end
+        else Bots.clear();data.team={{average=625,size=2,points=1250,finishers=2},{average=490,size=1,points=490,finishers=1}};data.teamWinner=name=="Team draw" and 0 or 1;data.teamResult=name=="Team draw" and "draw" or "win" end
     else Bots.clear() end
     stage:phase(phase,isArena and q or nil,isArena and index or 0,mode)
     if phase=="reveal" then stage:distribution(data.distribution,0,q.correct) end
     stage:standings(data.standings,phase=="results" and data.winners or nil,mode,index)
-    if data.team then stage:teamScore(data.team,phase,1,"win",nil) end
+    if data.team then stage:teamScore(data.team,phase,data.teamWinner,data.teamResult,nil) end
+    if phase=="results" then
+        local ranked=Season.podium(data.standings,data.winners,mode,index)
+        for i=1,math.min(3,#ranked) do
+            local row,slot=ranked[i],Show.PodiumSlots[i]
+            if row.bot then Bots.podium(row.id+1000,Vector3.new(slot.x,slot.height+2.65,33),table.find(data.winners,row.id)~=nil)
+            else local p=Players:GetPlayerByUserId(row.id);if p and p.Character then p.Character:PivotTo(CFrame.lookAt(Vector3.new(slot.x,slot.height+3.2,33),Vector3.new(slot.x,slot.height+3.2,25))) end end
+        end
+        stage:ceremony(#data.winners>0,data.teamWinner,nil,ranked,data.winners,mode)
+    end
     stage:showLobby(data);stage:clock(120)
     snapshot.Value=Http:JSONEncode(data)
     -- Let the client process the explicit dialog reset before opening a new
