@@ -174,6 +174,32 @@ function Arena.build(parent,id)
             end
         end
     end
+    -- Identity landmarks outside the movement footprint; never affect route raycasts.
+    for side=-1,1,2 do
+        if id=="stadium" then
+            for i=1,6 do
+                local x=(i-3.5)*16
+                flat(map,"Spectator platform",x,5,side*76,13,2,5,Color3.fromRGB(45,60,92),Enum.Material.Metal,false)
+                for j=1,5 do
+                    flat(map,"Crowd light",x+(j-3)*2,6.5,side*76,1,1,1,({theme.accent,Arena.Colors.gold,Arena.Colors.purple})[(i+j)%3+1],Enum.Material.Neon,false).Transparency=.28
+                end
+            end
+            flat(map,"Stadium truss",0,17,side*63,116,.8,1.6,theme.accent,Enum.Material.Neon,false)
+        elseif id=="temple" then
+            for i=1,3 do
+                flat(map,"Temple terrace",side*(65+i*3),i*1.4,0,5,i*2.8,78,Color3.fromRGB(105,100,75),Enum.Material.Sandstone,false)
+            end
+            for _,z in ipairs({-47,47}) do
+                flat(map,"Ruin lintel",side*64,10,z,11,1.4,4,Color3.fromRGB(138,128,92),Enum.Material.Sandstone,false)
+            end
+        else
+            for i=1,4 do
+                local x=(i-2.5)*24
+                flat(map,"Sky antenna",x,12,side*64,.55,19,.55,theme.accent,Enum.Material.Metal,false)
+                local sphere=flat(map,"Sky antenna light",x,21.5,side*64,2,2,2,theme.accent,Enum.Material.Neon,false); sphere.Shape=Enum.PartType.Ball
+            end
+        end
+    end
     local beam=Arena.bank(map,Arena.Bank,false)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam}
@@ -187,7 +213,22 @@ function Arena.lobby(parent)
         flat(folder,"Lobby wall",0,1.5,z+side*28,92,3,1,Color3.fromRGB(48,76,109),Enum.Material.Metal,true)
         flat(folder,"Lobby light",side*45.5,3.1,z,.3,.3,56,Arena.Colors.cyan,Enum.Material.Neon,false)
     end
-    Arena.sign(folder,"Welcome",Vector3.new(0,8,z-23),"ORB RUSH","Collect • Bank • Compete",Arena.Colors.cyan,320)
+    -- Lobby architecture and a clear, unobstructed practice lane.
+    for side=-1,1,2 do
+        flat(folder,"Arrival tower",side*12,5,z-20,2.4,10,2.4,Color3.fromRGB(43,67,96),Enum.Material.Metal,false)
+        flat(folder,"Arrival light",side*12,10.4,z-20,2.7,.45,2.7,Arena.Colors.cyan,Enum.Material.Neon,false)
+        flat(folder,"Arrival trim",side*12,5,z-18.7,.22,8,.22,Arena.Colors.cyan,Enum.Material.Neon,false)
+        flat(folder,"Practice floor lane",side*10,.035,z-5,12,.07,6,side<0 and Arena.Colors.cyan or Arena.Colors.gold,Enum.Material.SmoothPlastic,false).Transparency=.78
+    end
+    flat(folder,"Arrival marquee",0,10.5,z-20,27,1.2,1.8,Color3.fromRGB(39,70,100),Enum.Material.Metal,false)
+    for i=1,5 do
+        local x=-12+(i-1)*6
+        flat(folder,"Practice arrow shaft",x,.075,z-5,2.8,.07,.26,Arena.Colors.gold,Enum.Material.Neon,false)
+        for side=-1,1,2 do
+            part(folder,"Practice arrow head",Vector3.new(1.4,.07,.26),CFrame.new(x+.9,.075,z-5+side*.38)*CFrame.Angles(0,side*.6,0),Arena.Colors.gold,Enum.Material.Neon,false)
+        end
+    end
+    Arena.sign(folder,"Welcome",Vector3.new(0,8,z-18),"ORB RUSH","Collect • Bank • Compete",Arena.Colors.cyan,320)
     Arena.sign(folder,"Practice",Arena.PracticeOrb+Vector3.new(0,4,0),"PRACTICE ORB","Touch to collect",Arena.Colors.cyan,180)
     Arena.bank(folder,Arena.PracticeBank,true)
     local orb=flat(folder,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,2,2,2,Arena.Colors.cyan,Enum.Material.Neon,false)
@@ -200,7 +241,11 @@ function Arena.lobby(parent)
         podium[i]=Vector3.new(x,h+3,z+18)
         Arena.sign(folder,"Podium rank",Vector3.new(x,h+3,z+14),tostring(i),"",white,100)
     end
-    local board=Arena.sign(folder,"Career leaderboard",Vector3.new(0,9,z+25),"SERVER BESTS","Waiting for players",Arena.Colors.gold,350)
+    local board=Arena.sign(folder,"Career leaderboard",Vector3.new(0,10,z+24),"SERVER BESTS","Waiting for players",Arena.Colors.gold,350)
+    for side=-1,1,2 do
+        flat(folder,"Ceremony tower",side*15,4,z+24,1.7,8,1.7,Color3.fromRGB(47,65,93),Enum.Material.Metal,false)
+        flat(folder,"Ceremony light",side*15,8.2,z+24,2.3,.4,2.3,Arena.Colors.gold,Enum.Material.Neon,false)
+    end
     board.Size=UDim2.fromScale(1,.5)
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=.65; spawn.CanCollide=true; spawn.Parent=folder
