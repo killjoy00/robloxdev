@@ -98,12 +98,12 @@ local function show(name)
         -- Close prior mock activity before sending a different fixture.
         daily:FireClient(p,{phase="finished",score=0,correct=0,saved=false,message="LOCAL QA — no save"})
         lobby:FireClient(p,{phase="closed"})
-        qa:FireClient(p,"closeDialogs")
+        qa:FireClient(p,"closeDialogs",serial)
     end
     if isArena then
         if mode~="team" then
             Bots.spawn()
-            for _,b in ipairs(Season.Bots) do table.insert(data.standings,{id=b.id,name=b.name.." (AI)",points=450-b.id*25,correct=3,streak=1,attempts=phase=="results" and index or index-1,active=true,competing=phase=="question",bot=true,lives=2}) end
+            for _,b in ipairs(Season.Bots) do table.insert(data.standings,{id=b.id-1000,name=b.name.." (AI)",points=450-b.id*25,correct=3,streak=1,attempts=phase=="results" and index or index-1,active=true,competing=phase=="question",bot=true,lives=2}) end
             if phase=="reveal" then local picks={[ -1 ]=q.correct,[-2]=q.correct%4+1,[-3]=q.correct};Bots.reveal(picks,q.correct) end
         else Bots.clear();data.team={{average=625,size=2,points=1250,finishers=2},{average=490,size=1,points=490,finishers=1}};data.teamWinner=1;data.teamResult="win" end
     else Bots.clear() end
@@ -113,6 +113,9 @@ local function show(name)
     if data.team then stage:teamScore(data.team,phase,1,"win",nil) end
     stage:showLobby(data);stage:clock(120)
     snapshot.Value=Http:JSONEncode(data)
+    -- Let the client process the explicit dialog reset before opening a new
+    -- fixture. A rapid newer selection supersedes this delivery.
+    local token=serial;task.wait(.20);if token~=serial then return end
     for _,p in ipairs(Players:GetPlayers()) do
         if name=="Daily home" then sendHome(p)
         elseif name=="Daily question" then daily:FireClient(p,{phase="question",question=R.public(long,false),index=4,score=450,deadline=data.deadline,token="qa",spec=R.roundSpec(4)})
