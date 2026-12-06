@@ -16,6 +16,16 @@ assert(Profile.apply(completed,"firstFlight","replay",true).cores==15 and Profil
 local legacy=Profile.clean({cores=17,stats={finishedRuns=3}})
 assert(legacy.firstFlightSeen and legacy.firstFlightRewarded and Profile.apply(legacy,"firstFlight","old",true).cores==17)
 assert(Progression.next(completed,C,M).tab=="upgrades")
+local first=assert(Progression.starter(completed,M));assert(first.id=="hull" and first.cost==7)
+local starter=assert(Profile.apply(completed,"purchase","starter-hull",first.id));assert(starter.cores==8 and starter.hangar.hull==1)
+local second=assert(Progression.starter(starter,M));assert(second.id=="damage" and second.cost==7)
+local upgraded=assert(Profile.apply(starter,"purchase","starter-weapon",second.id));assert(upgraded.cores==1 and upgraded.hangar.damage==1 and not Progression.starter(upgraded,M))
+for _,u in ipairs(M.Hangar) do
+    local group,page=Progression.upgradeLocation(M,u.id)
+    local items={};for _,v in ipairs(M.Hangar) do if v.group==M.Groups[group] then table.insert(items,v.id) end end
+    local index=assert(table.find(items,u.id));assert(math.ceil(index/3)==page)
+end
+assert(not Progression.starter(legacy,M))
 assert(#Progression.unlocks(skipped,completed,C,M)==1)
 local after=Profile.clean(completed);after.stats.maxWorld=1
 local entries=Progression.unlocks(completed,after,C,M)
@@ -83,6 +93,7 @@ for _,defend in ipairs({false,true}) do
             assert(s.phase=="ended" and s.guideBeat=="ejection" and s.t>=67 and s.t<=74 and s.hull==0 and s.stageClears==0 and not s.win and s.cores==15,"scripted ending")
             assert(Run.reward(s).firstFlight and Run.reward(s).cores==15 and Run.reward(s).maxWorld==nil)
             local snap=Run.snapshot(s);assert(snap.firstFlight and snap.guideBeat=="ejection" and snap.results and snap.results.totalTaken>0)
+            assert((snap.results.taken.training_overload or 0)>0 and snap.guideDefense==(defend and "blocked" or "hit") and snap.guideDefenseAt>0,"training outcome")
             total+=1
         end
     end
