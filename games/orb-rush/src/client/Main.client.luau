@@ -57,6 +57,10 @@ local bank=label(top,"Bank","BANK 0",UDim2.new(0,12,0,34),UDim2.new(.48,-12,0,24
 local carry=label(top,"Carry","CARRY 0/12",UDim2.new(.5,0,0,34),UDim2.new(.50,-12,0,24),18,white,true,Enum.TextXAlignment.Right)
 local meter=Instance.new("Frame"); meter.Name="Carry meter"; meter.Position=UDim2.new(0,12,0,62); meter.Size=UDim2.new(1,-24,0,12); meter.BackgroundColor3=Color3.fromRGB(40,58,84); meter.BorderSizePixel=0; meter.ClipsDescendants=true; meter.Parent=top; rounded(meter,6)
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=cyan; fill.BorderSizePixel=0; fill.Parent=meter; rounded(fill,6)
+local carryTicks={}
+for i=1,Rules.Capacity-1 do
+    local tick=Instance.new("Frame"); tick.Name="Capacity tick"; tick.Position=UDim2.new(i/Rules.Capacity,-1,0,0); tick.Size=UDim2.new(0,2,1,0); tick.BackgroundColor3=dark; tick.BackgroundTransparency=.28; tick.BorderSizePixel=0; tick.ZIndex=3; tick.Parent=meter; table.insert(carryTicks,tick)
+end
 local hint=label(top,"Hint","Collect glowing orbs • bank at the gold circle",UDim2.new(0,12,0,78),UDim2.new(1,-24,0,20),13,muted,false)
 local toast=label(gui,"Feedback","",UDim2.new(.5,0,0,119),UDim2.new(.94,0,0,34),19,gold,true)
 toast.AnchorPoint=Vector2.new(.5,0); toast.TextStrokeTransparency=.3; toast.Visible=false
@@ -71,6 +75,7 @@ toggle.AnchorPoint=Vector2.new(1,0)
 local dash=button(gui,"Dash","DASH",UDim2.new(1,-18,1,-185),UDim2.fromOffset(88,60),Color3.fromRGB(22,114,151))
 dash.AnchorPoint=Vector2.new(1,1); dash.TextSize=17
 local dashSub=label(dash,"Cooldown","Q / X",UDim2.new(0,0,1,-18),UDim2.new(1,0,0,15),11,muted,false)
+local dashCharge=Instance.new("Frame"); dashCharge.Name="Dash charge"; dashCharge.Position=UDim2.new(0,6,1,-5); dashCharge.Size=UDim2.new(1,-12,0,3); dashCharge.BackgroundColor3=cyan; dashCharge.BorderSizePixel=0; dashCharge.Parent=dash; rounded(dashCharge,2)
 local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.fromOffset(82,32))
 mute.TextSize=12
 local vote=card("Lobby vote",UDim2.new(.5,0,0,166),UDim2.new(.94,0,0,116),Vector2.new(.5,0))
@@ -277,7 +282,8 @@ stateEvent.OnClientEvent:Connect(function(s)
     bank.Text=s.inMatch and ("BANK "..s.bank) or ("BEST "..s.profile.best)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
     local progress=s.inMatch and s.carry/s.capacity or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or s.tutorial/2)
-    fill.BackgroundColor3=s.carry>=10 and gold or cyan
+    fill.BackgroundColor3=s.inMatch and s.carry>=10 and gold or cyan
+    for _,tick in ipairs(carryTicks) do tick.Visible=s.inMatch end
     Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
     if s.playing then
         if s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
@@ -442,6 +448,7 @@ RunService.RenderStepped:Connect(function()
         dash.Text=cd>0 and string.format("%.1fs",cd) or "DASH"
         dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
         dashSub.Text=UIS.TouchEnabled and "BOOST" or "Q / X"
+        dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
     end
@@ -483,7 +490,21 @@ RunService.RenderStepped:Connect(function()
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
         if state.playing then
-            if state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT" else target=Vector3.zero end
+            if state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
+            elseif state.carry>0 and (state.carry>=7 or state.seconds<=10) then target=Vector3.zero
+            else
+                local nearest,nearestDistance=nil,math.huge
+                for _,orb in ipairs(orbs:GetChildren()) do
+                    local kind=orb:GetAttribute("Kind"); local value=Rules.Orbs[kind]
+                    if value and value+state.carry<=state.capacity then
+                        local delta=orb.Position-root.Position
+                        local dist=Vector3.new(delta.X,0,delta.Z).Magnitude+math.abs(delta.Y)*2
+                        if dist<nearestDistance then nearest,nearestDistance=orb,dist end
+                    end
+                end
+                if nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
+                else target=Vector3.zero end
+            end
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
         elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK" end
         local cam=workspace.CurrentCamera
@@ -492,6 +513,8 @@ RunService.RenderStepped:Connect(function()
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
+            local color=(name=="BANK" or name=="PRACTICE BANK") and gold or (name=="ORB EVENT" and purple or cyan)
+            arrow.TextColor3=color; guideText.TextColor3=color
         end
     end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
