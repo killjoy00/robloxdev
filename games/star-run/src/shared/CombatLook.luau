@@ -1,0 +1,47 @@
+-- Pure combat visual language: hostile objects never share friendly projectile hues.
+-- Geometry is cosmetic only; authoritative collision and flight timing remain in Run.
+local L={}
+local hostile={
+    chaff={size={.29,.28,.92},color={255,104,126},shape="round"},
+    ordnance={size={.54,.40,1.65},color={255,188,73},shape="solid"},
+    mine={size={.80,.45,.80},color={255,188,73},shape="round"},
+    slag={size={.57,.40,1.45},color={255,147,65},shape="solid"},
+    void={size={.40,.32,1.15},color={246,102,223},shape="round"},
+}
+local status={
+    ion={255,145,194},corrosion={255,198,81},disrupt={239,121,231},heat={255,133,76},gravity={239,121,231},
+}
+function L.projectile(kind,affiliation,condition,contrast)
+    if affiliation=="enemy" then
+        local spec=hostile[kind] or hostile.chaff
+        local heavy=kind=="ordnance" or kind=="mine" or kind=="slag"
+        return {size=spec.size,color=contrast and (heavy and {255,235,55} or {255,92,220}) or (status[condition] or spec.color),shape=spec.shape,heavy=heavy}
+    end
+    local missile=kind=="rocket" or kind=="seeker" or kind=="seeker_shard" or kind=="captured_missile"
+    local ally=kind=="captured" or kind=="captured_missile" or kind=="salvage_sortie"
+    local special=kind=="turret" or kind=="ace"
+    return {size=missile and {.36,.30,1.46} or {.24,.22,.95},color=ally and {100,255,185} or special and {153,186,255} or missile and {122,226,255} or {76,226,255},shape=missile and "solid" or "round",heavy=missile}
+end
+L.Styles={
+    light={priority=1,life=.38,radius=3.6,core=1.65,segments=8,fragments=0},
+    impact={priority=1,life=.26,radius=2.0,core=.9,segments=6,fragments=0},
+    blocked={priority=2,life=.44,radius=3.5,core=.75,segments=8,fragments=0},
+    shield={priority=3,life=.68,radius=5.5,core=1.1,segments=12,fragments=6},
+    arrival={priority=3,life=.78,radius=7.8,core=1.5,segments=12,fragments=0},
+    phase={priority=4,life=.83,radius=10,core=2.7,segments=12,fragments=6},
+    boss={priority=5,life=1.25,radius=13.2,core=5.0,segments=12,fragments=6},
+}
+function L.slot(slots,style)
+    local spec=assert(L.Styles[style]);local pick
+    for i,v in ipairs(slots) do
+        if v.left<=0 then return i end
+        if v.priority<=spec.priority and (not pick or v.priority<slots[pick].priority or (v.priority==slots[pick].priority and v.left<slots[pick].left)) then pick=i end
+    end
+    return pick
+end
+function L.motion(dx,dz,dt)
+    local speed=math.sqrt(dx*dx+dz*dz)/math.max(dt,.016)
+    local lateral=math.clamp(dx/math.max(.3,math.abs(dz)+.25),-1,1)
+    return math.clamp(lateral*.32,-.32,.32),math.clamp(lateral*.22,-.22,.22),speed
+end
+return L
