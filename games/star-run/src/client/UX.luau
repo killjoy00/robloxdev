@@ -62,7 +62,7 @@ function UX.warpBanner(root,C,box,text,outline)
     local panel=box(root,UDim2.fromScale(.10,.39),UDim2.fromScale(.80,.15),C.bg)
     panel.ZIndex=9;outline(panel,C.cyan);panel.Visible=false
     local label=text(panel,UDim2.fromScale(.05,.09),UDim2.fromScale(.90,.82),"",24,C.cyan)
-    label.ZIndex=10;label.TextXAlignment=Enum.TextXAlignment.Center;label.Font=Enum.Font.GothamBold
+    label.ZIndex=10;label.TextXAlignment=Enum.TextXAlignment.Center;label.Font=Enum.Font.SourceSansBold
     return {panel=panel,label=label,left=0}
 end
 function UX.beginWarp(u,name)
@@ -75,13 +75,61 @@ function UX.tickWarp(u,dt)
     u.warp.label.TextTransparency=1-math.min(1,u.warp.left*3)
     u.warp.panel.Visible=u.warp.left>0
 end
-function UX.card(b,label)
+-- Upgrade cards use two independent, readable text blocks and grow to their
+-- measured content height inside a scrolling list; they never compress glyphs.
+local TextService=game:GetService("TextService")
+local cards=setmetatable({},{__mode="k"})
+local function cardLabel(b,font,size)
+    local l=Instance.new("TextLabel")
+    l.BackgroundTransparency=1;l.Font=font;l.TextSize=size;l.TextScaled=false
+    l.TextStrokeTransparency=1;l.TextWrapped=true;l.TextXAlignment=Enum.TextXAlignment.Left
+    l.TextYAlignment=Enum.TextYAlignment.Top;l.ZIndex=b.ZIndex+1;l.Visible=false;l.Parent=b
+    return l
+end
+local function fitCard(b,c)
+    if not c.large or not c.label or c.label=="" then return end
+    local w=math.floor(b.AbsoluteSize.X)-28
+    if w<30 then return end
+    if c.width==w and c.rendered==c.label then return end
+    c.width=w;c.rendered=c.label
+    local heading,body=c.label:match("^([^\n]*)\n(.*)$")
+    heading=heading or c.label;body=body or ""
+    c.heading.Text=heading;c.body.Text=body
+    local hh=math.max(24,math.ceil(TextService:GetTextSize(heading,19,Enum.Font.SourceSansBold,Vector2.new(w,100000)).Y)+2)
+    local bh=body~="" and math.max(20,math.ceil(TextService:GetTextSize(body,17,Enum.Font.SourceSans,Vector2.new(w,100000)).Y)+4) or 0
+    c.heading.Position=UDim2.fromOffset(0,0);c.heading.Size=UDim2.new(1,0,0,hh)
+    c.body.Position=UDim2.fromOffset(0,hh+4);c.body.Size=UDim2.new(1,0,0,bh)
+    c.heading.Visible=true;c.body.Visible=body~=""
+    b.Size=UDim2.new(1,-10,0,math.max(54,hh+bh+(bh>0 and 4 or 0)+18))
+end
+function UX.card(b,label,large)
     local pad=b:FindFirstChildOfClass("UIPadding")
     if not pad then pad=Instance.new("UIPadding");pad.Parent=b end
+    local c=cards[b]
+    if large then
+        if not c then
+            c={heading=cardLabel(b,Enum.Font.SourceSansBold,19),body=cardLabel(b,Enum.Font.SourceSans,17)}
+            cards[b]=c
+            c.body.TextColor3=Color3.fromRGB(230,238,250)
+            b:GetPropertyChangedSignal("TextColor3"):Connect(function() c.heading.TextColor3=b.TextColor3 end)
+            b:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitCard(b,c) end)
+        end
+        if not c.large then c.width=nil;c.rendered=nil end
+        c.large=true;c.label=label;c.heading.TextColor3=b.TextColor3
+        c.heading.Visible=label~=nil and label~="";c.body.Visible=c.heading.Visible and c.body.Text~=""
+        b.TextTransparency=1;b.TextWrapped=false;Typography.fixed(b,17)
+        pad.PaddingLeft=UDim.new(0,12);pad.PaddingRight=UDim.new(0,12)
+        pad.PaddingTop=UDim.new(0,9);pad.PaddingBottom=UDim.new(0,9)
+        fitCard(b,c)
+        return
+    end
+    if c then c.large=false;c.heading.Visible=false;c.body.Visible=false end
+    b.TextTransparency=0
     local multiline=label and string.find(label,"\n",1,true)~=nil
+    b.TextWrapped=multiline==true
     b.TextXAlignment=multiline and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-    b.Font=multiline and Enum.Font.GothamMedium or Enum.Font.GothamBold
-    Typography.set(b,multiline and 15 or 17,12)
+    b.Font=multiline and Enum.Font.SourceSans or Enum.Font.SourceSansBold
+    Typography.set(b,multiline and 16 or 18,14)
     pad.PaddingLeft=UDim.new(0,multiline and 10 or 4);pad.PaddingRight=UDim.new(0,multiline and 10 or 4)
     pad.PaddingTop=UDim.new(0,3);pad.PaddingBottom=UDim.new(0,3)
 end
