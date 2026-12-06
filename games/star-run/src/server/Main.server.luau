@@ -29,6 +29,7 @@ local Telemetry=require(script.Parent:WaitForChild("Telemetry"))
 local queue,groups={},{}
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Boards=require(script.Parent:WaitForChild("Boards"))
+local Achievements=require(script.Parent:WaitForChild("AwardAchievements"))
 local Hop=require(script.Parent:WaitForChild("Hop"))
 local boardChannel=Instance.new("RemoteEvent");boardChannel.Name="StarRunBoards";boardChannel.Parent=RS
 local dailySetup
@@ -181,6 +182,7 @@ local function load(player)
         if ok and data then
             s.profile=clean(data);selected(s)
             Boards.sync(player.UserId,s.profile)
+            Achievements.sync(player,s.profile)
             if s.profile.flight then
                 local restored,run,id,sequence,tick=pcall(Checkpoint.restore,s.profile.flight)
                 if restored and Campaign.Ships[run.shipId] and Meta.Pilots[run.pilotId] and Run.Choices.Artifacts[run.artifactId] then
@@ -250,6 +252,7 @@ local function transact(player,s,operation,id,value,synchronous)
         s.busy=false
         if ok and result then
             s.profile=clean(result)
+            if not s.practice then Achievements.sync(player,s.profile) end
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
             if operation=="reward" or operation=="dailyReward" or operation=="coopReward" or operation=="firstFlight" then
                 s.settled=true
@@ -329,7 +332,7 @@ local function flush(player,s)
     s.flushed=true
 end
 Players.PlayerRemoving:Connect(function(player)
-    Port.remove(player);Hop.remove(player)
+    Port.remove(player);Hop.remove(player);Achievements.remove(player)
     local s=sessions[player];if not s then return end
     unqueue(player)
     Telemetry.disconnect(player,s)
