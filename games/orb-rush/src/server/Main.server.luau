@@ -141,7 +141,8 @@ local function stateFor(p,rows,counts)
     local s=scoreFor(p) or Rules.new()
     local rank=0
     for i,r in ipairs(rows) do if r.id==p.UserId then rank=r.rank; break end end
-    local profile=Profile.public(profileView(st))
+    local day,week=Career.periods(os.time())
+    local profile=Profile.public(profileView(st),day,week)
     local tutorial=st.tutorial
     local inMatch=(phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p
     local playing=phase=="PLAYING" and inMatch
@@ -507,10 +508,11 @@ local function finish()
         local st=players[p]; local s=scores[id]
         if st and s then
             local before=profileView(st)
-            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil}
+            local day,week=Career.periods(os.time())
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week}
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
-            st.reward={xp=Career.xp(after)-Career.xp(before),level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
+            st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
             syncCosmetics(p,st); saveWorker(st)
         end
     end
