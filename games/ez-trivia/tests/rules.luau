@@ -614,3 +614,11 @@ do
     for _,earned in pairs(a) do assert(earned) end
     print("Paid entitlements isolated by pass, purchased selections retained, durable celebration receipts, five badge criteria passed")
 end
+
+-- Complete shared-rule match scenarios (not live client matches).
+do
+    local Checks=require("./qa/MatchChecks")
+    local counts,cues=Checks(R,require("../src/shared/Modes"),require("../src/shared/TeamRules"),Season,require("../src/shared/ShopConfig"),require("../src/shared/PartyCredits"),require("../src/shared/RoomRules"),require("../src/shared/AudioPlan"),audio,categories,function(seed) return require("../src/shared/Competition").rng(seed) end)
+    assert(counts.classic==24 and counts.team==24 and counts.survival==24 and counts.rapid==24 and cues>=15)
+    print("EZ_COMPLETE_MATCH_RULES_PASS",counts.classic,counts.team,counts.survival,counts.rapid,cues)
+end
