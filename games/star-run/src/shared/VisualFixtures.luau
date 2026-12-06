@@ -2,11 +2,31 @@
 local Run=if script then require(script.Parent.Run) else require("./Run")
 local Profile=if script then require(script.Parent.Profile) else require("./Profile")
 local F={}
-F.Screens={"Combat","Upgrade draft","Hangar upgrades","Paused build","Damage dealt","Damage taken","Run results","Departure","Recovery","Ship docking","Gravity Hop","Station map"}
+F.Screens={"First Flight","Training beam","Training draft","Training debrief","Combat","Upgrade draft","Hangar upgrades","Paused build","Damage dealt","Damage taken","Run results","Departure","Recovery","Ship docking","Gravity Hop","Station map"}
 local catalog=Run.Abilities
 function F.build(screen)
     local p=Profile.clean({cores=25,firstFlightSeen=true,firstFlightRewarded=true,hangar={hull=2,shield=1,rerolls=1,banishes=1,skips=1}})
     local s={profile=p,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard",passId=0,practice=true,premium=false,settled=true,loading=false,blocked=false,busy=false,squad={count=0,joined=false,captain=false},daily={day="2026-12-06",ship="vanguard",pilot="rookie",grade="Standard",share=10,best=0,paid=false},message=""}
+    if string.sub(screen,1,8)=="Training" or screen=="First Flight" then
+        local training=Run.newFirstFlight(5401,true)
+        s.profile=Profile.clean(nil);s.settled=false
+        if screen~="First Flight" then
+            assert(Run.guide(training,"continue"))
+            for _=1,1000 do
+                if screen=="Training beam" and training.phase=="guide" then break end
+                if screen=="Training draft" and training.phase=="draft" then break end
+                if training.phase=="ended" then break end
+                if training.phase=="guide" then assert(Run.guide(training,"aegis"))
+                elseif training.phase=="draft" then assert(Run.choose(training,training.offers[1]))
+                elseif training.phase=="evolution" then assert(Run.evolve(training,Run.Arsenal.Evolutions[training.evolutionWeapon][1].id))
+                else Run.step(training,.1) end
+            end
+        end
+        if screen=="Training debrief" then
+            assert(training.phase=="ended");s.profile=assert(Profile.apply(s.profile,"firstFlight","preview",true));s.settled=true
+        end
+        s.run=Run.snapshot(training);return s,nil
+    end
     local run=Run.new(5401,p.hangar,"vanguard","rookie",nil,"standard",true)
     run.level=12;run.xp=24;run.need=45;run.world=2;run.stageClears=1
     run.slots={"aegis","mend","prism","jammer"}

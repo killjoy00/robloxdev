@@ -1,0 +1,157 @@
+-- Deterministic end-to-end engine journeys; never inject kills, hull or boss HP.
+-- Combat advances at normal speed. Menu time is represented by a fixed allowance.
+local Run=require("../src/shared/Run")
+local Profile=require("../src/shared/Profile")
+local Career=require("../src/shared/Career")
+local Progression=require("../src/shared/Progression")
+local L=require("../src/shared/StarportLayout")
+local Meta=Run.Meta
+local C=Run.Convoy
+local seeds={41,77,135,271,543,1087,2149,4093}
+local priority={arc=110,pulse=80,seeker=75,lance=70,mend=100,capacitor=90,nova=95,aegis=85,emp=65,hull=60,shield=58,regen=48,damage=55,munitions=50,targeting=52,autoloader=50,rate=55}
+local function pick(s,reactive)
+    local choices=table.clone(s.offers)
+    if reactive then
+        table.sort(choices,function(a,b)
+            local function score(id)
+                if id=="repair" then return s.hull<s.maxHull*.6 and 150 or 0 end
+                local rank=s.weaponRanks[id] or s.abilityRanks[id] or 0
+                return (priority[id] or 20)+((rank>0 and rank<10) and 30 or 0)
+            end
+            local x,y=score(a),score(b);return x==y and a<b or x>y
+        end)
+    end
+    for _,id in ipairs(choices) do if Run.choose(s,id) then return true end end
+    return false
+end
+local function cast(s,reactive)
+    if not reactive then return end
+    for _,id in ipairs(table.clone(s.slots)) do
+        if (s.cooldowns[id] or 0)<=0 then
+            local spec=Run.Abilities.ById[id]
+            local defense=(spec.role=="defense" or spec.role=="control")
+            local support=spec.role=="support"
+            local danger=s.beam>0 and s.beam<=1.2
+            if not danger then for _,b in ipairs(s.bullets) do if math.abs(b.x)<6 and b.z>4 and b.z<14 then danger=true;break end end end
+            if (defense and danger) or (support and (s.hull<s.maxHull*.72 or s.shield<s.maxShield*.5)) or (not defense and not support and #s.enemies>0) then Run.cast(s,id) end
+        end
+    end
+    if s.convoy then
+        for _,m in ipairs(s.convoy) do
+            if m.active and not m.captain and not m.downed then
+                for _,key in ipairs({"arc","weapons","shield","mend","barrage"}) do if m.points>0 then C.draft(s,m.id,key) end end
+                for id in pairs(m.abilityRanks) do
+                    if C.cooldown(m,id)<=0 and (#s.enemies>0) and (id=="barrage" or (id=="mend" and m.hull<m.maxHull*.75) or (id=="aegis" and (s.beam>0 or m.shield<m.maxShield*.5))) then Run.convoyCast(s,m.id,id) end
+                end
+                for _,other in ipairs(s.convoy) do if other.downed and m.rescues>0 then Run.convoyRescue(s,m.id,other.id) end end
+            end
+        end
+    end
+end
+local function play(s,reactive,budget)
+    local wall,decisions=0,0
+    local firstDraft,firstBoss=nil,nil
+    while wall<budget and s.phase~="ended" do
+        local phase=s.phase
+        if phase=="combat" or phase=="ejection" then
+            if phase=="combat" then cast(s,reactive) end
+            Run.step(s,.1);wall+=.1
+            if s.boss and not firstBoss then firstBoss=s.t end
+        else
+            decisions+=1;wall+=4
+            if phase=="guide" then assert(Run.guide(s,s.guideBeat=="aegis" and reactive and "aegis" or "continue"))
+            elseif phase=="draft" then firstDraft=firstDraft or s.t;assert(pick(s,reactive),"no legal draft")
+            elseif phase=="fusionSwap" then local options=Run.Drafts.swapTargets(s,s.pendingSwap,Run.Abilities);assert(options[1] and Run.resolveSwap(s,options[1]))
+            elseif phase=="fusionChoice" then assert(Run.resolveFusion(s,"fuse"))
+            elseif phase=="evolution" then assert(Run.evolve(s,Run.Arsenal.Evolutions[s.evolutionWeapon][1].id))
+            elseif phase=="rivalIntro" or phase=="rivalVictory" then assert(Run.continueRival(s))
+            elseif phase=="merchant" then assert(Run.merchant(s,"leave"))
+            elseif phase=="signal" then assert(Run.signal(s,"ignore"))
+            elseif phase=="intermission" then
+                if #s.prototypeOffers>0 then
+                    if reactive then assert(Run.prototype(s,s.prototypeOffers[1])) else assert(Run.skipPrototype(s)) end
+                elseif #s.mutationOffers>0 then assert(Run.skipMutation(s))
+                elseif s.expeditions and not s.pendingDestination then assert(Run.chooseDestination(s,s.routeOffers[1]))
+                else assert(Run.advance(s)) end
+            elseif phase=="campaignChoice" then assert(Run.continueCampaign(s,"finish"))
+            else error("Unhandled phase "..phase) end
+        end
+        assert(s.hull>=0 and s.shield>=0 and #s.slots<=4)
+    end
+    return {wall=wall,decisions=decisions,firstDraft=firstDraft,firstBoss=firstBoss,worlds=s.stageClears,ended=s.phase=="ended",win=s.win==true,cores=s.cores,kills=s.kills,level=s.level,seconds=s.t}
+end
+local function buy(p,id,receipt)
+    local price=assert(Meta.price(id,p.hangar[id]))
+    if p.cores<price then return p,false end
+    local next=assert(Profile.apply(p,"purchase",receipt,id));assert(next.cores==p.cores-price)
+    return next,true
+end
+local function rollup(label,rows)
+    local n=#rows;local sum={wall=0,seconds=0,worlds=0,cores=0,kills=0,level=0,decisions=0}
+    local ended,wins,bosses,drafts,firstDraft=0,0,0,0,0
+    for _,r in ipairs(rows) do
+        for k in pairs(sum) do sum[k]+=r[k] or 0 end
+        ended+=r.ended and 1 or 0;wins+=r.win and 1 or 0;bosses+=r.firstBoss and 1 or 0
+        if r.firstDraft then drafts+=1;firstDraft+=r.firstDraft end
+    end
+    print(string.format("JOURNEY %s n=%d ended=%d wins=%d boss=%d avg_worlds=%.2f avg_combat=%.1f avg_cores=%.1f avg_kills=%.1f avg_level=%.1f first_draft=%.1f (%d/%d) avg_decisions=%.1f",label,n,ended,wins,bosses,sum.worlds/n,sum.seconds/n,sum.cores/n,sum.kills/n,sum.level/n,drafts>0 and firstDraft/drafts or 0,drafts,n,sum.decisions/n))
+end
+local raw,starter,passive,veteran,coop={},{},{},{},{}
+local sessionTotals={runs=0,worlds=0,wins=0,buys=0,cores=0}
+for _,seed in ipairs(seeds) do
+    local p=Profile.clean(nil)
+    local training=Run.newFirstFlight(seed,true);local intro=play(training,true,110)
+    assert(intro.ended and training.guideBeat=="ejection" and intro.cores==15)
+    p=assert(Profile.apply(p,"firstFlight","train-"..seed,true));assert(p.cores==15)
+    local naked=Run.new(seed,{},"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(naked)
+    table.insert(raw,play(naked,true,700))
+    local bought; p,bought=buy(p,"hull","hull-"..seed);assert(bought);p,bought=buy(p,"damage","damage-"..seed);assert(bought)
+    local s=Run.new(seed,p.hangar,"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(s)
+    table.insert(starter,play(s,true,700))
+    local novice=Run.new(seed,p.hangar,"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(novice)
+    table.insert(passive,play(novice,false,700))
+    -- Simulate 15 minutes of repeat attempts including training/menu/cinematic time.
+    local remaining=900-intro.wall-15
+    local attempt=0
+    while remaining>40 do
+        attempt+=1
+        local nextRun=Run.new(seed+attempt*7919,p.hangar,"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(nextRun)
+        local result=play(nextRun,true,remaining);remaining-=result.wall+15
+        if not result.ended then break end
+        sessionTotals.runs+=1;sessionTotals.worlds+=result.worlds;sessionTotals.wins+=result.win and 1 or 0
+        local reward=assert(Run.reward(nextRun));local rid="journey-"..seed.."-"..attempt
+        reward.record=Career.summary(nextRun,rid,"2026-12-06");reward.seen=nextRun.seenEnemies
+        p=assert(Profile.apply(p,"reward",rid,reward))
+        assert(Profile.apply(p,"reward",rid,reward).cores==p.cores,"duplicate reward")
+        for i=1,2 do
+            local goal=Progression.recommendUpgrade(p,Meta);if not goal then break end
+            p,bought=buy(p,goal.id,rid.."-buy-"..i);if bought then sessionTotals.buys+=1 end
+        end
+    end
+    sessionTotals.cores+=p.cores
+    -- No forced transitions: use legitimate fully trained profile for full-campaign stress.
+    local ranks={};for _,u in ipairs(Meta.Hangar) do ranks[u.id]=u.max end
+    local strong=Run.new(seed,ranks,"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(strong)
+    table.insert(veteran,play(strong,true,1800))
+    local group=Run.new(seed,ranks,"vanguard","rookie",nil,"standard",true)
+    assert(Run.configureConvoy(group,{{id=1,shipId="vanguard",pilotId="rookie"},{id=2,shipId="kestrel",pilotId="ace"},{id=3,shipId="bulwark",pilotId="engineer"},{id=4,shipId="haven",pilotId="rookie"}}))
+    table.insert(coop,play(group,true,1800))
+end
+local soloCompleted,coopCompleted=0,0
+for _,r in ipairs(veteran) do if r.ended and r.win and r.worlds==4 then soloCompleted+=1 end end
+for _,r in ipairs(coop) do if r.ended and r.win and r.worlds==4 then coopCompleted+=1 end end
+assert(soloCompleted>0 and coopCompleted>0,"natural four-sector completion missing")
+print(string.format("JOURNEY full four-sector completion solo=%d/%d convoy=%d/%d",soloCompleted,#veteran,coopCompleted,#coop))
+rollup("fresh-reactive",raw);rollup("starter-reactive",starter);rollup("starter-passive",passive);rollup("veteran-solo",veteran);rollup("veteran-convoy",coop)
+print(string.format("JOURNEY 15min n=%d completed_runs=%d total_worlds=%d wins=%d purchases=%d remaining_cores=%d",#seeds,sessionTotals.runs,sessionTotals.worlds,sessionTotals.wins,sessionTotals.buys,sessionTotals.cores))
+-- Headless ordered contact + save receipt; no claim of actual physics or live leaderboard.
+local state,event,elapsed
+for i,pad in ipairs(L.Course) do
+    assert(L.courseNearby(pad.x,pad.z) and L.courseContact(pad.x,pad.top+3,pad.z,true)==i)
+    state,event,elapsed=L.courseStep(state,i,100+(i-1)*.8,false)
+end
+assert(event=="finish" and elapsed>6 and elapsed<7)
+local h=assert(Profile.apply(Profile.clean(nil),"hopRecord","hop-1",math.floor(elapsed*1000+.5)))
+assert(h.bestHop==6400 and Profile.apply(h,"hopRecord","hop-2",9000).bestHop==6400)
+print("JOURNEY ordered Gravity Hop checkpoint and best-only profile receipt passed; live leaderboard not exercised")
+return true
