@@ -159,7 +159,7 @@ local h=assert(Profile.apply(Profile.clean(nil),"hopRecord","hop-1",math.floor(e
 assert(h.bestHop==6400 and Profile.apply(h,"hopRecord","hop-2",9000).bestHop==6400)
 print("JOURNEY ordered Gravity Hop checkpoint and best-only profile receipt passed; live leaderboard not exercised")
 -- Paired pacing evaluation with the same seeds, ranks, casting and draft policy.
-for _,policy in ipairs({"balanced","relaxed"}) do
+for _,policy in ipairs({"legacy","balanced","relaxed"}) do
     local cases={fresh={},starter={},veteran={},convoy={}}
     for _,seed in ipairs(seeds) do
         local starterRanks={hull=1,damage=1}
@@ -169,10 +169,16 @@ for _,policy in ipairs({"balanced","relaxed"}) do
             if name=="convoy" then
                 assert(Run.configureConvoy(s,{{id=1,shipId="vanguard",pilotId="rookie"},{id=2,shipId="kestrel",pilotId="ace"},{id=3,shipId="bulwark",pilotId="engineer"},{id=4,shipId="haven",pilotId="rookie"}}))
             else Run.enableExpeditions(s) end
-            assert(Run.enableDraftFlow(s,policy))
+            if policy~="legacy" then assert(Run.enableDraftFlow(s,policy)) end
             table.insert(cases[name],play(s,true,1800))
         end
     end
     for _,name in ipairs({"fresh","starter","veteran","convoy"}) do rollup("FLOW-"..policy.."-"..name,cases[name]) end
+    if policy=="balanced" then
+        for _,name in ipairs({"veteran","convoy"}) do
+            for _,row in ipairs(cases[name]) do assert(row.ended and row.win and row.worlds==4 and row.drafts<=60,"paced veteran completion or cadence regression") end
+        end
+        for _,row in ipairs(cases.starter) do assert(row.firstBoss and row.firstDraft<20,"starter onboarding regression") end
+    end
 end
 return true
