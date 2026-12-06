@@ -18,7 +18,7 @@ jobs:
       - name: Run isolated read-only engine checks on exact published revision
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          TARGET_REVISION: "29"
+          TARGET_REVISION: "30"
           EXPECT_FIXED: "true"
         run: |
           set -euo pipefail
@@ -52,3 +52,37 @@ jobs:
           name: deep-trouble-mobile-engine-evidence
           path: mobile-engine-results/
           if-no-files-found: warn
+
+  studio-kit:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/qa/deep-trouble-mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 45cb353a5deadcf1ad474799eaa93960bc864ca8
+          path: published-source
+      - name: Install pinned Luau compiler
+        run: |
+          curl -fsSL --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo "/tmp/luau" >> "$GITHUB_PATH"
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Build exact-revision local-only Studio QA places
+        run: |
+          set -euo pipefail
+          test "$(git -C published-source rev-parse HEAD)" = 45cb353a5deadcf1ad474799eaa93960bc864ca8
+          # Reuse the reviewed isolated capture bootstrap; alter only the pin in a temporary copy.
+          sed -e 's/^REVISION="24"$/REVISION="30"/' -e 's/^SOURCE="45d1c603ebfaaba770b3d021120df49f5374e985"$/SOURCE="45cb353a5deadcf1ad474799eaa93960bc864ca8"/' published-source/games/under-pressure/listing/capture/prepare.py > /tmp/dt-prepare.py
+          python3 /tmp/dt-prepare.py published-source mobile-studio-kit
+          cp games/under-pressure/tests/STUDIO-MOBILE-QA.md games/under-pressure/tests/studio-client-probe.luau mobile-studio-kit/
+          jq -e '.revision=="30" and .source_sha=="45cb353a5deadcf1ad474799eaa93960bc864ca8" and .capture_status=="NOT_RECORDED" and (.places|length)==2 and all(.places[]; .publish_allowed==false and .live_data==false)' mobile-studio-kit/capture-provenance.json >/dev/null
+          luau-compile mobile-studio-kit/studio-client-probe.luau >/dev/null
+          echo "DT_STUDIO_KIT_READY_REVISION=30"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deep-trouble-revision-30-mobile-studio-kit
+          path: mobile-studio-kit/
+          retention-days: 30
+          if-no-files-found: error

@@ -47,6 +47,13 @@ social:update(snap());social:resize(plan,false,false)
 check(social.panel.Visible and social.pages.lounge.Visible,"crew drawer unavailable")
 note("crew_invite_height",social.lounge.invite.Size.Y.Offset)
 note("crew_join_height",social.lounge.join.Size.Y.Offset)
+if EXPECT_FIXED then
+ for _,v in ipairs({social.lounge.invite,social.lounge.join,social.lounge.code,social.lounge.find,social.lounge.mega,social.lounge.party,social.lounge.locker,social.lounge.wave,social.lounge.hold})do check(v.Size.Y.Offset>=44,"crew office touch target below 44px")end
+ social:resize(M.plan(1280,720),false,false)
+ check(social.strip.AnchorPoint==Vector2.new(.5,0),"desktop header anchor not restored")
+ social:resize(plan,false,false)
+ check(social.strip.AnchorPoint==Vector2.zero,"mobile header anchor not restored")
+end
 social.panel.Visible=false
 assert(R.start(state,id,W:GetServerTimeNow()))
 local escapes,losses,rounds,rotation=0,0,0,0
@@ -84,6 +91,12 @@ for round=1,6 do
  check(exterior.failed,"outside scene missed implosion")
  local reaction=outcome.reactions:FindFirstChildOfClass("TextButton")
  note("result_reaction_height",outcome.reactions.Size.Y.Offset+reaction.Size.Y.Offset)
+ if EXPECT_FIXED then
+  check(outcome.reactions.Size.Y.Offset+reaction.Size.Y.Offset>=44,"result reaction target below 44px")
+  check(outcome.content.Position.Y.Offset>=48 and outcome.detail.Size.Y.Offset>0 and outcome.clock.Size.Y.Offset>=20,"result geometry invalid")
+  O.resize(outcome,M.plan(390,650),finished);check(outcome.content.Size.X.Scale>=.90,"portrait result still split")
+  O.resize(outcome,plan,finished);check(outcome.content.Size.X.Scale<=.60,"landscape result not split")
+ end
  -- Drive actual award/recap view stages, preserving Rules record and outcomes.
  if not finished then
   local present=table.clone(s);present.deadline=W:GetServerTimeNow()+12;O.update(outcome,present);O.frame(outcome,false)
