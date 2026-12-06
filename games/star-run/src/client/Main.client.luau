@@ -636,6 +636,7 @@ local function setPrimary(label,fn)
 end
 local function setTool(i,label,fn)
     local b=tools[i]; b.Visible=label~=nil; b.Text=label or ""; callbacks[5+i]=fn; b.Active=fn~=nil; b.AutoButtonColor=fn~=nil; b.TextColor3=fn and C.cyan or C.muted
+    Typography.set(b,17,14)
 end
 draw=function(s)
     latest=s
