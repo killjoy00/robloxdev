@@ -132,11 +132,16 @@ for _,seed in ipairs(seeds) do
     -- No forced transitions: use legitimate fully trained profile for full-campaign stress.
     local ranks={};for _,u in ipairs(Meta.Hangar) do ranks[u.id]=u.max end
     local strong=Run.new(seed,ranks,"vanguard","rookie",nil,"standard",true);Run.enableExpeditions(strong)
-    table.insert(veteran,play(strong,true,700))
+    table.insert(veteran,play(strong,true,1800))
     local group=Run.new(seed,ranks,"vanguard","rookie",nil,"standard",true)
     assert(Run.configureConvoy(group,{{id=1,shipId="vanguard",pilotId="rookie"},{id=2,shipId="kestrel",pilotId="ace"},{id=3,shipId="bulwark",pilotId="engineer"},{id=4,shipId="haven",pilotId="rookie"}}))
-    table.insert(coop,play(group,true,700))
+    table.insert(coop,play(group,true,1800))
 end
+local soloCompleted,coopCompleted=0,0
+for _,r in ipairs(veteran) do if r.ended and r.win and r.worlds==4 then soloCompleted+=1 end end
+for _,r in ipairs(coop) do if r.ended and r.win and r.worlds==4 then coopCompleted+=1 end end
+assert(soloCompleted>0 and coopCompleted>0,"natural four-sector completion missing")
+print(string.format("JOURNEY full four-sector completion solo=%d/%d convoy=%d/%d",soloCompleted,#veteran,coopCompleted,#coop))
 rollup("fresh-reactive",raw);rollup("starter-reactive",starter);rollup("starter-passive",passive);rollup("veteran-solo",veteran);rollup("veteran-convoy",coop)
 print(string.format("JOURNEY 15min n=%d completed_runs=%d total_worlds=%d wins=%d purchases=%d remaining_cores=%d",#seeds,sessionTotals.runs,sessionTotals.worlds,sessionTotals.wins,sessionTotals.buys,sessionTotals.cores))
 -- Headless ordered contact + save receipt; no claim of actual physics or live leaderboard.
