@@ -13,12 +13,31 @@ function P.recommendUpgrade(profile,Meta)
     if best then return {title="Upgrade "..best.name,description=best.description.." / "..Meta.price(best.id,profile.hangar[best.id] or 0).." Cores",progress=1,tab="upgrades",group=best.group,id=best.id} end
     return nil
 end
+-- A short starter route spends the recovery grant on tangible offense and defense.
+-- It is optional, never an automatic purchase, and never changes prices or rewards.
+function P.starter(profile,Meta)
+    if not profile.firstFlightSeen or (profile.stats.finishedRuns or 0)>=3 then return nil end
+    for _,id in ipairs({"hull","damage","shield"}) do
+        if (profile.hangar[id] or 0)==0 then
+            local cost=Meta.price(id,0);local item=Meta.ById[id]
+            if cost and profile.cores>=cost then
+                return {title="Upgrade "..item.name,description=item.description,cost=cost,progress=1,tab="upgrades",group=item.group,id=id}
+            end
+        end
+    end
+    return nil
+end
+function P.upgradeLocation(Meta,id)
+    local u=Meta.ById[id];if not u then return 1,1 end
+    local index=0
+    for _,item in ipairs(Meta.Hangar) do
+        if item.group==u.group then index+=1;if item.id==id then return table.find(Meta.Groups,u.group) or 1,math.ceil(index/3) end end
+    end
+    return 1,1
+end
 function P.next(profile,Campaign,Meta)
     if not profile.firstFlightSeen then return {title="First Flight",description="Learn to defend and draft in a real combat run.",progress=0} end
-    if (profile.hangar.hull or 0)==0 then
-        local price=Meta.price("hull",0)
-        if price and profile.cores>=price then return {title="Upgrade your hull",description= "Hull plating: +12 starting hull for "..price.." Cores.",progress=1,tab="upgrades",group="Hull",id="hull"} end
-    end
+    local starter=P.starter(profile,Meta);if starter then return starter end
     local best=nil
     local function consider(spec,kind,owned)
         if owned then return end
