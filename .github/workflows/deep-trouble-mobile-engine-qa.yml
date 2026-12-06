@@ -18,8 +18,8 @@ jobs:
       - name: Run isolated read-only engine checks on exact published revision
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          TARGET_REVISION: "28"
-          EXPECT_FIXED: "false"
+          TARGET_REVISION: "29"
+          EXPECT_FIXED: "true"
         run: |
           set -euo pipefail
           test -n "$ROBLOX_API_KEY"
