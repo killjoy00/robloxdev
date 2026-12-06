@@ -251,14 +251,21 @@ end
 
 do
     local Lobby=require("../src/shared/LobbyLayout")
-    for _,v in ipairs({{320,510,105},{360,640,105},{390,780,105},{430,870,105},{640,300,35},{844,350,35},{480,300,70},{1024,700,35},{1920,1080,35}}) do
-        local w,h,dock=v[1],v[2],v[3]
-        local g=Lobby.voteGeometry(w,h,dock)
-        assert(g.width<=w-20 and g.height+g.bottom<=h and g.bottom>=dock+42)
+    for _,v in ipairs({{280,240},{320,510},{360,640},{390,780},{430,870},{570,240},{640,300},{844,350},{480,300},{1024,700},{1920,1080}}) do
+        local w,h=v[1],v[2]
+        local dock=Lobby.quickGeometry(w,h,9,true,false)
+        assert(dock.rowHeight-4>=44 and math.floor(dock.width/dock.cols)-4>=44)
+        local g=Lobby.voteGeometry(w,h,dock.height)
+        assert(g.width<=w-20 and g.height+g.bottom<=h and g.scroll.h>=44)
+        assert(g.hideDock and g.bottom==8 or not g.hideDock and g.bottom>=dock.height+42)
         for name,r in pairs(g.rects) do
-            assert(r.x>=0 and r.y>=0 and r.w>0 and r.h>0 and r.x+r.w<=g.width and r.y+r.h<=g.height,name.." outside ballot")
+            local header=name=="title" or name=="close"
+            local limit=header and g.scroll.y or g.canvas
+            assert(r.x>=0 and r.y>=0 and r.w>0 and r.h>0 and r.x+r.w<=g.width and r.y+r.h<=limit,name.." outside ballot")
+            if name=="close" or name:match("^theme") or name:match("^mode%d") then assert(r.w>=44 and r.h>=44,name.." touch target too small") end
             for other,s in pairs(g.rects) do
-                if name~=other then
+                local otherHeader=other=="title" or other=="close"
+                if name~=other and header==otherHeader then
                     assert(r.x+r.w<=s.x or s.x+s.w<=r.x or r.y+r.h<=s.y or s.y+s.h<=r.y,name.." overlaps "..other)
                 end
             end
