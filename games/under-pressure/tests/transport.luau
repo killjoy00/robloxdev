@@ -99,3 +99,23 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480
 end
 assert(ML.plan(667,284).short and ML.plan(390,650).compact and not ML.plan(1280,720).compact)
 print("Phone safe-area budgets, touch decision height and actual-seat camera fit passed for 1–100 divers")
+
+-- Phone result presentation and drawer lifecycle: a new active choice takes
+-- precedence, but reaction/private/profile snapshots do not close menus.
+assert(ML.closeForDecision(true,"4:2:3:dive","4:2:4:dive",true))
+assert(not ML.closeForDecision(true,"4:2:3:dive","4:2:3:dive",true))
+assert(not ML.closeForDecision(true,"4:2:3:dive","4:2:4:dive",false))
+assert(not ML.closeForDecision(false,"4:2:3:dive","4:2:4:dive",true))
+for _,phase in ipairs({"break","finished"})do
+ local result,console=ML.presentation(true,phase,false,false,true);assert(result and not console)
+ result,console=ML.presentation(true,phase,false,true,true);assert(not result and not console)
+ result,console=ML.presentation(true,phase,false,false,false);assert(not result and console)
+ result,console=ML.presentation(false,phase,false,false,true);assert(result and console)
+end
+local result,console=ML.presentation(true,"dive",true,true,true);assert(not result and console)
+result,console=ML.presentation(true,"dive",false,true,false);assert(not result and not console)
+for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480}})do
+ local plan=ML.plan(size[1],size[2]);local h=ML.outcomeHeight(plan)
+ assert(h>=130 and plan.strip+4+h+44+8<=plan.h,"outcome clipped or too small")
+end
+print("Phone result sizing, drawer coexistence and timed-choice priority passed")
