@@ -268,7 +268,6 @@ local function shield(s,value)
     s.shield=math.min(s.maxShield,s.shield+value)
 end
 local function lifeCheck(s,reason)
-    if s.firstFlight then s.hull=math.max(1,s.hull); return end
     if s.hull<=0 and meta(s,"second_wind")>0 and not s.secondWindUsed then
         s.secondWindUsed=true; s.hull=s.maxHull*(.25+.15*(meta(s,"second_wind")-1)); s.guard=math.max(s.guard,1.5); proc(s,"SECOND WIND")
     end
@@ -288,7 +287,8 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
     s.hitId+=1
     if s.pilotId=="tactician" and not s.counterUsed and s.t<=s.counterUntil then s.counterUsed=true; s.counterPending=true; proc(s,"TACTICIAN COUNTER") end
     if s.guard>0 or (kind=="chaff" and active(s,"barrier")) then s.lastHit="blocked"; s.prevented+=d; s.results.blocked+=d; return end
-    if s.firstFlight then d*=.20 end
+    -- Training weapons hit less hard; actual hull loss and defeat still apply.
+    if s.firstFlight then d*=kind=="beam" and .35 or .08 end
     if status or kind=="void" then d*=Passives.statusDamage(s) end
     if kind=="beam" or Campaign.isHeavy(kind) then d*=(1-.03*meta(s,"beam_plating"))*(1-Passives.bonus(s,"ablative",.03,.05,.05)) end
     if bossShot and kind~="beam" then d*=1-.05*meta(s,"point_defense") end
@@ -297,7 +297,7 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
         local reduction=.07*rankOf(s,"armor")+(s.linkFlags.reinforced_plating and .08 or 0)+(s.shipId=="bulwark" and .15 or 0)
         local after=math.max(d*.25,d*math.max(.5,1-reduction)-.12*meta(s,"armor")-Passives.extra(s,"armor",.65,1.10)); s.prevented+=d-after; d=after
     end
-    s.regen=s.linkFlags.shield_cycle and 2.8 or 4
+    s.regen=s.firstFlight and 1.4 or (s.linkFlags.shield_cycle and 2.8 or 4)
     local oldShield=s.shield
     local bypass=kind=="void" and d*.35 or 0
     local absorbed=math.min(s.shield,d-bypass)
@@ -1300,7 +1300,8 @@ local function fireWeapon(s,id,rank)
     end
 end
 -- The first flight shares real simulation, movement, guns and ability casts.
--- Only its scripted beats, incoming damage multiplier and settlement differ.
+-- Training has reduced incoming damage and faster shield recovery, not invulnerability.
+-- The Harvester overload is a scripted narrative ending; ordinary hits can still defeat the ship.
 function Run.guide(s,value)
     if not s.firstFlight or s.phase~="guide" then return false end
     if value~="continue" and not (value=="aegis" and s.guideBeat=="aegis") then return false end
@@ -1453,7 +1454,7 @@ function Run.step(s,dt)
     if s.shipId=="haven" then heal(s,dt*.25) end
     if meta(s,"repair")>0 then heal(s,dt*(meta(s,"repair")==1 and .15 or .20*meta(s,"repair"))) end
     if s.regen<=0 and (s.statuses.ion or 0)<=0 then
-        shield(s,dt*((3+(meta(s,"regen")==1 and .25 or .30*meta(s,"regen"))+(s.pilotId=="engineer" and .8 or 0))*(1+.15*rankOf(s,"regen"))+Passives.extra(s,"regen",.55,1.0))*(s.linkFlags.shield_cycle and 1.4 or 1)*(s.synergyFlags.fortress and 1.6 or 1)*(Engines.tier(s,"fortress_reactor")>=1 and 1.05 or 1)*(s.prototypes.bastion_lattice and 1.85 or 1))
+        shield(s,(s.firstFlight and 2 or 1)*dt*((3+(meta(s,"regen")==1 and .25 or .30*meta(s,"regen"))+(s.pilotId=="engineer" and .8 or 0))*(1+.15*rankOf(s,"regen"))+Passives.extra(s,"regen",.55,1.0))*(s.linkFlags.shield_cycle and 1.4 or 1)*(s.synergyFlags.fortress and 1.6 or 1)*(Engines.tier(s,"fortress_reactor")>=1 and 1.05 or 1)*(s.prototypes.bastion_lattice and 1.85 or 1))
     end
     local slow=active(s,"chrono") and .42 or 1
     local bulletSlow=active(s,"stasis") and 0 or slow*(s.synergyFlags.control and .88 or 1)
@@ -1630,6 +1631,7 @@ function Run.step(s,dt)
         s.beam=math.max(0,s.beam-dt*slow)
         if s.beam<=0 then
             s.guideBeam=false; s.guideSniper=nil; s.bossEmitters={}; s.beamEvent+=1; s.lastBeam="fired"; hurt(s,38,"beam",nil,false,"sniper")
+            if s.phase=="ended" then return end
         end
     end
     if s.rivalBeam and s.beam>0 then
