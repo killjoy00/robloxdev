@@ -47,15 +47,17 @@ function Client.new(root,openExisting,send,settings,cue)
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
-    -- Sparse native-pixel HUD. Start Run is the only prominent action.
-    local banner=new("Frame",self.hud,{Position=UDim2.fromOffset(14,12),Size=UDim2.new(.57,-14,0,72),BackgroundColor3=dark,BackgroundTransparency=.04,BorderSizePixel=0})
-    new("UISizeConstraint",banner,{MaxSize=Vector2.new(350,72)});rounded(banner,Color3.fromRGB(86,116,140))
-    self.header=text(banner,UDim2.fromOffset(12,6),UDim2.new(1,-24,0,28),"STARPORT ONE",white,20);self.header.TextXAlignment=Enum.TextXAlignment.Left
-    self.status=text(banner,UDim2.fromOffset(12,34),UDim2.new(1,-24,0,33),"Your ship is ahead.",muted,15,Enum.Font.GothamMedium);self.status.TextXAlignment=Enum.TextXAlignment.Left
+    -- The station's physical signage and launch action already provide context.
+    -- Only show a small status chip when an exceptional state needs attention.
+    self.status=text(self.hud,UDim2.fromOffset(14,12),UDim2.new(.52,-14,0,30),"Connecting...",white,14,Enum.Font.GothamMedium)
+    new("UISizeConstraint",self.status,{MaxSize=Vector2.new(210,30)})
+    self.status.BackgroundColor3=dark;self.status.BackgroundTransparency=.08;self.status.TextWrapped=false
+    self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
+    rounded(self.status,Color3.fromRGB(86,116,140))
     self.cores=text(self.hud,UDim2.new(1,-132,0,12),UDim2.fromOffset(118,28),"CORES 0",white,16);self.cores.TextXAlignment=Enum.TextXAlignment.Right
     self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"DIRECTORY",function() self:openCustom("map") end,white);self.mapButton.TextSize=15
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
-    self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;self.quick.TextSize=22
+    self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;self.quick.TextSize=19;self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
     self.tip=text(self.hud,UDim2.new(.5,0,1,-86),UDim2.new(.76,0,0,42),"",white,16,Enum.Font.GothamMedium)
     self.tip.AnchorPoint=Vector2.new(.5,1);self.tip.BackgroundColor3=dark;self.tip.BackgroundTransparency=.05;self.tip.Visible=false
@@ -473,8 +475,8 @@ function Client:update(s)
         self.quick.Text=buttonLabel or "PREPARING..."
         self.quick.Active=intent~=nil;self.quick.AutoButtonColor=intent~=nil
         self.quick.BackgroundColor3=intent and cyan or Color3.fromRGB(92,115,132)
-        local ship=Campaign.Ships[self:currentShip()] or Campaign.Ships.vanguard
-        self.status.Text=s.loading and "Connecting..." or s.suspended and "Saved flight ready" or s.busy and "Saving profile..." or (ship.name.."  •  "..(s.practice and "Practice" or not s.profile.firstFlightSeen and "First flight" or "Ready to fly"))
+        self.status.Text=s.loading and "Connecting..." or s.blocked and "Profile unavailable" or s.busy and "Saving profile..." or s.suspended and "Saved flight ready" or s.practice and "Practice mode" or ""
+        self.status.Visible=self.status.Text~=""
         if s.message and s.message~="" and (not previous or previous.message~=s.message) then self.tip.Text=s.message;self.tip.Visible=true;self.tipUntil=self.clock+5 end
         if not self.transition then self:scan() end
 
