@@ -43,6 +43,8 @@ assert(P.apply(second,"round-3",better,false).best==31)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).best==0)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).rounds==2)
 assert(P.public(second).receipts==nil)
+assert(P.withLegacy(second,44).best==44 and P.withLegacy(second,44).rounds==2)
+assert(P.withLegacy(second,8).best==25 and P.withLegacy(nil,22).best==22)
 print("Orb Rush: capacity, banking, forfeited carry, stages, odds, ranking, votes, dash cooldown and profile receipt migration passed")
 
 local M=require("../src/shared/Match")
@@ -86,6 +88,7 @@ for _,v in ipairs({{320,568,true},{360,640,true},{390,780,true},{568,280,true},{
     assert(not L.overlap(layout.mute,layout.careerButton))
     assert(not L.overlap(layout.mute,layout.scoreButton))
     assert(not L.overlap(layout.top,layout.dash))
+    assert(not L.overlap(layout.lead,layout.dash))
     assert(not L.overlap(layout.top,layout.guide))
     assert(not L.overlap(layout.dash,layout.guide))
     if layout.guideInLobby then assert(not L.overlap(layout.vote,layout.guide)) end
