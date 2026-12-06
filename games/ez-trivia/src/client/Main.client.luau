@@ -20,6 +20,8 @@ local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
+-- The separate unpublished QA place never opens a commerce prompt.
+local localQA=Run:IsStudio() and game.PlaceId==0 and game.GameId==0 and RS:GetAttribute("EZTriviaLocalQA")==true
 local ShopConfig=require(RS.Shared.ShopConfig)
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
@@ -215,10 +217,10 @@ local shop=rowButton("ShowtimePack","STYLE PACK • Cosmetic only")
 local purchaseRows={}
 local function addPurchase(item,kind)
     local button=rowButton("Shop"..(item.key or "Party"),item.name.." • Checking availability…")
-    local row={item=item,kind=kind,button=button,last=-math.huge,price=nil,busy=false}
+    local row={item=item,kind=kind,button=button,last=-math.huge,price=localQA and item.price or nil,busy=false}
     table.insert(purchaseRows,row)
     button.Activated:Connect(function()
-        if not button.Active or not row.price or item.id<=0 then return end
+        if localQA or not button.Active or not row.price or item.id<=0 then return end
         if kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))~=true then
             pcall(function() Marketplace:PromptGamePassPurchase(player,item.id) end)
         elseif kind=="product" then pcall(function() Marketplace:PromptProductPurchase(player,item.id) end) end
@@ -234,7 +236,7 @@ local function updatePurchases()
         local item=row.item;local owned=row.kind=="pass" and player:GetAttribute(ShopConfig.attribute(item.key))==true
         row.button.Text=item.name..(owned and " • OWNED" or row.price and (" • "..row.price.." ROBUX") or " • Not available")..(row.kind=="pass" and (" / "..item.description) or " / one celebration credit")
         row.button.Active=not owned and row.price~=nil;row.button.AutoButtonColor=row.button.Active
-        if careerPanel.Visible and not owned and not row.busy and item.id>0 and os.clock()-row.last>=30 then
+        if not localQA and careerPanel.Visible and not owned and not row.busy and item.id>0 and os.clock()-row.last>=30 then
             row.busy=true;row.last=os.clock()
             task.spawn(function()
                 local ok,data=pcall(function() return Marketplace:GetProductInfo(item.id,row.kind=="pass" and Enum.InfoType.GamePass or Enum.InfoType.Product) end)
@@ -266,13 +268,13 @@ local function addList(field,entries)
     end
 end
 addList("outfit",Career.Outfits);addList("accessory",Career.Accessories);addList("victory",Career.Victories);addList("trail",Career.Trails);addList("pet",Career.Pets);addList("buzzer",Career.Buzzers);addList("entrance",Career.Entrances);addList("reaction",Career.Reactions)
-local passPrice=nil
-local seenPassId=0
+local passPrice=localQA and 99 or nil
+local seenPassId=localQA and 2110738456 or 0
 local lastPriceCheck=-math.huge
 local checkingPrice=false
 local function getPrice()
     local id=player:GetAttribute("TriviaPassId") or 0
-    if id<=0 or checkingPrice then return end
+    if localQA or id<=0 or checkingPrice then return end
     if id~=seenPassId then
         seenPassId=id;lastPriceCheck=-math.huge;passPrice=nil
     end
@@ -292,6 +294,7 @@ local function getPrice()
     end)
 end
 shop.Activated:Connect(function()
+    if localQA then return end
     local id=player:GetAttribute("TriviaPassId") or 0
     if id>0 and seenPassId==id and passPrice and not player:GetAttribute("TriviaPremium") then
         local ok=pcall(function() Marketplace:PromptGamePassPurchase(player,id) end)
@@ -342,26 +345,27 @@ player:GetAttributeChangedSignal("TriviaPartyCredits"):Connect(careerUpdate)
 for _,attr in ipairs({"TriviaXP","TriviaLevel","TriviaOutfit","TriviaAccessory","TriviaVictory","TriviaTrail","TriviaPet","TriviaBuzzer","TriviaEntrance","TriviaPremium","TriviaPassId","TriviaTrophies","TriviaSave","TriviaWins","TriviaBotWins","TriviaClub"}) do player:GetAttributeChangedSignal(attr):Connect(careerUpdate) end
 local votePanel=frame(gui,"CategoryVote",UDim2.new(.5,0,1,-125),UDim2.fromOffset(320,185),dark,10)
 votePanel.AnchorPoint=Vector2.new(.5,1);votePanel.Visible=false;votePanel.Active=true;votePanel.ZIndex=30;outline(votePanel,gold,1.3)
+local voteScroll=Instance.new("ScrollingFrame");voteScroll.Name="VoteBody";voteScroll.BackgroundTransparency=1;voteScroll.BorderSizePixel=0;voteScroll.ScrollBarThickness=5;voteScroll.ScrollingDirection=Enum.ScrollingDirection.Y;voteScroll.CanvasSize=UDim2.new();voteScroll.ZIndex=31;voteScroll.Parent=votePanel
 local voteState={match=nil,open=false}
 local voteClose=control("CloseVote","CLOSE",votePanel);voteClose.ZIndex=32
 local voteTitle=text(votePanel,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.15),"VOTE FOR THE NEXT SHOW",gold,Enum.Font.GothamBlack,16)
 local voteButtons={}
 local modeButtons={}
-local modeTitle=text(votePanel,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,15)
+local modeTitle=text(voteScroll,"ModeTitle",UDim2.fromScale(.04,.51),UDim2.fromScale(.92,.15),"CHOOSE A GAME MODE",gold,Enum.Font.GothamBlack,15)
 voteTitle.ZIndex=31;modeTitle.ZIndex=31
 for i=1,3 do
-    local b=control("Vote"..i,"",votePanel);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
+    local b=control("Vote"..i,"",voteScroll);b.Position=UDim2.fromScale(.035+(i-1)*.315,.21);b.Size=UDim2.fromScale(.30,.27)
     voteButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.voteOptions and data.voteOptions[i]
-        if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id) end
+        if data.phase=="lobby" and item then action:FireServer("vote",data.matchId,item.id);Audio.event("vote") end
     end)
 end
 for i=1,4 do
-    local b=control("Mode"..i,"",votePanel);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
+    local b=control("Mode"..i,"",voteScroll);b.Position=UDim2.fromScale(.025+(i-1)*.242,.69);b.Size=UDim2.fromScale(.235,.28);modeButtons[i]=b;b.ZIndex=32;b.TextWrapped=true
     b.Activated:Connect(function()
         local item=data.modeOptions and data.modeOptions[i]
-        if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id) end
+        if data.phase=="lobby" and item then action:FireServer("modeVote",data.matchId,item.id);Audio.event("vote") end
     end)
 end
 local function otherLobbyDialog()
@@ -373,6 +377,7 @@ local function otherLobbyDialog()
 end
 local function setVoteVisible(value)
     votePanel.Visible=value==true
+    if not votePanel.Visible then quick.Visible=true end
     VoteChatGuard.set(votePanel.Visible)
     if not votePanel.Visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(votePanel) then GuiService.SelectedObject=nil end
 end
@@ -546,20 +551,21 @@ local function geometry()
     modeBtn.BackgroundColor3=C(92,73,40)
     local buttons={}
     for _,b in ipairs({modeBtn,camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local cols=width<560 and math.min(height<380 and width>=380 and 6 or 4,#buttons) or #buttons
-    local rows=math.max(1,math.ceil(#buttons/math.max(1,cols)))
-    local buttonW=width<560 and 78 or 68
-    local barW=math.min(width-16,cols*(buttonW+4))
-    if mobile and not lobby then
-        barW=math.min(barW,math.floor(width*.55));score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32)
-    end
-    quick.Size=UDim2.fromOffset(barW,rows*35)
+    local touch=Input.TouchEnabled or width<560
+    local dock=LobbyLayout.quickGeometry(width,height,#buttons,touch,mobile and not lobby)
+    if mobile and not lobby then score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32) end
+    quick.Size=UDim2.fromOffset(dock.width,dock.height)
     for i,b in ipairs(buttons) do
-        local col=(i-1)%cols;local row=math.floor((i-1)/cols)
-        b.Position=UDim2.fromScale(col/cols+.006,row/rows+.025/rows);b.Size=UDim2.fromScale(1/cols-.012,.94/rows)
+        local col=(i-1)%dock.cols;local row=math.floor((i-1)/dock.cols)
+        b.Position=UDim2.fromOffset(math.floor(col*dock.width/dock.cols)+2,row*dock.rowHeight+2)
+        b.Size=UDim2.fromOffset(math.floor(dock.width/dock.cols)-4,dock.rowHeight-4)
     end
-    local ballot=LobbyLayout.voteGeometry(width,height,rows*35)
+    local ballot=LobbyLayout.voteGeometry(width,height,dock.height)
+    quick.Visible=not (votePanel.Visible and ballot.hideDock)
     votePanel.Position=UDim2.new(.5,0,1,-ballot.bottom);votePanel.Size=UDim2.fromOffset(ballot.width,ballot.height)
+    voteScroll.Position=UDim2.fromOffset(ballot.scroll.x,ballot.scroll.y)
+    voteScroll.Size=UDim2.fromOffset(ballot.scroll.w,ballot.scroll.h)
+    voteScroll.CanvasSize=UDim2.new(1,0,0,ballot.canvas);voteScroll.ScrollingEnabled=ballot.overflow
     local function placeBallot(obj,name)
         local r=ballot.rects[name];obj.Position=UDim2.fromOffset(r.x,r.y);obj.Size=UDim2.fromOffset(r.w,r.h)
     end
@@ -654,6 +660,7 @@ local function showPodium(rows)
             card.botFace.Visible=row.bot==true
             if not row.bot then
                 task.spawn(function()
+                    if localQA then return end
                     local ok,uri=pcall(function() return Players:GetUserThumbnailAsync(row.id,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
                     if ok and podiumVersion==version then card.avatar.Image=uri end
                 end)
@@ -678,7 +685,9 @@ local function read()
         if data.phase=="question" and (Input.TouchEnabled or gui.AbsoluteSize.X<560) then viewMode="compact" end
     end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
-    Audio.setLobby(freeLobby());Audio.start()
+    Audio.setLobby(freeLobby())
+    if not freeLobby() then Audio.phase(key) elseif not daily.isLocked() then Audio.phase("studio") end
+    Audio.start()
     if changed and freeLobby() and data.phase=="results" then Audio.ambient("crowd") end
     eventLabel.Text=string.upper((data.mode=="survival" and "Survival Showdown" or data.mode=="rapid" and "Rapid Fire" or data.mode=="team" and "Team Showdown" or "Classic").." / "..(data.event or "Mixed"))
     local q=data.question
@@ -711,12 +720,13 @@ local function read()
         question.Text=string.upper(q.category)
         info.Text=data.mode=="survival" and "Three lives. A wrong or skipped answer costs one." or data.mode=="rapid" and "Nine seconds to pick. Five questions." or data.spec.speed and "Think fast. Shorter clock!" or data.spec.tiebreak and "One more question to break the tie." or "Get ready to choose a platform."
         status.Text=s.competing and "GET READY" or "SPECTATOR • predict the answer"
-        if changed and not freeLobby() then Audio.play("intro") end
+        if changed and not freeLobby() then Audio.event("ready",key..":ready") end
     elseif isQuestion and q then
         eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
         question.Text=q.prompt
         status.Text=s.competing and "Choose a colored platform" or "SPECTATOR • tap an answer"
+        if changed and not freeLobby() then Audio.event("question",key..":start") end
     elseif isReveal and q then
         eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
         category.Text=string.upper(q.category)
@@ -738,7 +748,14 @@ local function read()
         end
         if changed then
             local prediction=(data.predictions or {})[tostring(player.UserId)]
-            if (r or prediction) and not freeLobby() then Audio.play((r and r.selection==q.correct or prediction and prediction.correct) and "correct" or "wrong") end
+            if (r or prediction) and not freeLobby() then
+                Audio.event("lock",key..":lock")
+                task.delay(.19,function()
+                    if prevKey~=key or freeLobby() then return end
+                    if r then Audio.result(r.selection,q.correct,s.streak,data.mode=="survival" and s.lives==0,data.teamSwing,key..":result")
+                    elseif prediction then Audio.event(prediction.correct and "correct" or "wrong",key..":result") end
+                end)
+            end
         end
     elseif isResults then
         eyebrow.Text="FINAL RESULTS"
@@ -759,10 +776,8 @@ local function read()
         status.Text="NEXT MATCH SOON  /  "..(player:GetAttribute("TriviaSave") or "")
         if changed then
             showPodium(rows)
-            if won then celebrate();Audio.play("victory") end
-            if #(data.winners or {})>0 then
-                task.delay(won and 1.1 or .2,function() if data.phase=="results" then Audio.play("crowd") end end)
-            end
+            if won then celebrate();Audio.event("victory",key..":winner")
+            elseif s.active and not freeLobby() then Audio.event("finish",key..":finish") end
         end
     else
         eyebrow.Text="EZ TRIVIA / SHOWDOWN"
@@ -812,7 +827,7 @@ Run.RenderStepped:Connect(function()
         lobbyStatus.Text=nextShow.."  •  "..(busy and "ACTIVITY IN PROGRESS" or queued and (auto and "QUEUED • AUTO ON" or "QUEUED • ONE SHOW") or (auto and "SKIPPING NEXT • AUTO ON" or "EXPLORING"))
         return
     end
-    if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.play("tick") end
+    if data.phase=="question" and seconds>=1 and seconds<=3 and seconds~=lastTick then lastTick=seconds;Audio.timer(seconds) end
     if data.phase=="question" and own().competing then
         local char=player.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")

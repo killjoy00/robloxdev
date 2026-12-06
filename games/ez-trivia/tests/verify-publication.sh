@@ -33,12 +33,13 @@ rev=$(sed -nE 's/.*Published revision ([0-9]+).*/\1/p' smoke-receipts/publicatio
 echo "EZ_EXACT_PUBLICATION $rev $run"
 # Version-specific ephemeral execution: no save, DataStore mutation, or place publishing.
 endpoint="$base/cloud/v2/universes/$u/places/$p/versions/$rev/luau-execution-session-tasks"
-jq -n --rawfile script games/ez-trivia/tests/engine-smoke.luau '{script:$script,timeout:"60s"}' > smoke-receipts/request.json
+{ printf 'local MatchChecks=(function()\n'; cat games/ez-trivia/tests/qa/MatchChecks.luau; printf '\nend)()\n'; cat games/ez-trivia/tests/engine-smoke.luau; } > smoke-receipts/combined.luau
+jq -n --rawfile script smoke-receipts/combined.luau '{script:$script,timeout:"60s"}' > smoke-receipts/request.json
 code=$(api -X POST -H 'Content-Type: application/json' --data-binary @smoke-receipts/request.json "$endpoint" -o smoke-receipts/task.json -w '%{http_code}')
 if [[ "$code" == 401 || "$code" == 403 ]]; then
     echo "EZ_ENGINE_SMOKE_BLOCKED HTTP $code (missing Luau execution permission)"
     jq -c '{code,message,errors}' smoke-receipts/task.json
-    exit 0
+    exit 1
 fi
 [[ "$code" == 2* ]] || { echo "::error::Engine task HTTP $code";jq -c '{code,message,errors}' smoke-receipts/task.json;exit 1; }
 path=$(jq -er .path smoke-receipts/task.json)
@@ -46,12 +47,14 @@ path=$(jq -er .path smoke-receipts/task.json)
 [[ "$path" == universes/"$u"/places/"$p"/versions/"$rev"/luau-execution-sessions/*/tasks/* ]]
 for _ in $(seq 1 40); do
     code=$(api "$base/cloud/v2/$path?view=FULL" -o smoke-receipts/result.json -w '%{http_code}')
-    if [[ "$code" == 401 || "$code" == 403 ]]; then echo "EZ_ENGINE_SMOKE_BLOCKED HTTP $code (missing task read permission)";exit 0;fi
+    if [[ "$code" == 401 || "$code" == 403 ]]; then echo "EZ_ENGINE_SMOKE_BLOCKED HTTP $code (missing task read permission)";exit 1;fi
     test "$code" = 200
     state=$(jq -r .state smoke-receipts/result.json)
     case "$state" in COMPLETE) break;; FAILED|CANCELLED) jq -c '{state,error}' smoke-receipts/result.json;exit 1;; esac
     sleep 3
 done
-jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_ENGINE_SMOKE_PASS"))' smoke-receipts/result.json >/dev/null
+jq -e '.state=="COMPLETE" and (.output|tostring|contains("EZ_ENGINE_SMOKE_PASS")) and (.output|tostring|contains("EZ_COMPLETE_MATCH_RULES_PASS")) and (.output|tostring|contains("EZ_AUDIO_PLAN_PASS")) and (.output|tostring|contains("EZ_GEOMETRY_BUDGET_PASS"))' smoke-receipts/result.json >/dev/null
 echo "EZ_ENGINE_SMOKE_VERIFIED $rev"
 jq -c '{state,output}' smoke-receipts/result.json
+
+bash games/ez-trivia/tests/verify-live-metadata.sh

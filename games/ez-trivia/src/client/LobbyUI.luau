@@ -38,7 +38,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
         version+=1;local v=version;toast.Text=text;toast.Visible=true
         task.delay(3,function() if version==v then toast.Visible=false end end)
     end
-    local state={phase="closed"};local buttons={};local clicked=false
+    local state={phase="closed"};local buttons={};local clicked=false;local lastCue=""
     for i=1,4 do
         local b=control(panel,"TextButton","Answer"..i,"",.035+((i-1)%2)*.47,.49+math.floor((i-1)/2)*.18,.455,.16);buttons[i]=b
         b.Activated:Connect(function()
@@ -51,7 +51,7 @@ function M.mount(gui,openPrizes,onOpen,onStation)
     end
     local function hide(tell)
         if tell and panel.Visible and state.phase~="complete" then remote:FireServer("close") end
-        panel.Visible=false;state={phase="closed"};clicked=false
+        panel.Visible=false;state={phase="closed"};clicked=false;lastCue=""
         if Gui.SelectedObject and Gui.SelectedObject:IsDescendantOf(panel) then Gui.SelectedObject=nil end
     end
     local api={}
@@ -75,6 +75,13 @@ function M.mount(gui,openPrizes,onOpen,onStation)
         if s.phase~="question" and s.phase~="reveal" and s.phase~="complete" then return end
         if not panel.Visible then onOpen() end
         panel.Visible=true;state=s;clicked=false
+        local cue=tostring(s.token or s.index or s.total)..":"..s.phase..":"..tostring(s.deadline or s.selected or s.correct)
+        if cue~=lastCue then
+            lastCue=cue
+            if s.phase=="question" then Audio.event("question")
+            elseif s.phase=="reveal" then Audio.result(s.selected,s.question.correct,0,false,false)
+            elseif s.phase=="complete" then Audio.event(s.perfect and "victory" or "finish") end
+        end
         local done=s.phase=="complete"
         retry.Visible=done;prizes.Visible=done
         local gameName=s.game=="lightning" and "LIGHTNING QUIZ" or s.game=="flags" and "FLAG QUEST" or "WARM-UP"
