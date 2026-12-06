@@ -431,7 +431,8 @@ local tutorialOverride=nil
 local function tutorialOn() return Show.tutorial(player:GetAttribute("TriviaTutorialSeen"),tutorialOverride) end
 local tutorialMarker=Instance.new("Highlight")
 tutorialMarker.Name="LocalTutorialSelection";tutorialMarker.DepthMode=Enum.HighlightDepthMode.Occluded
-tutorialMarker.FillTransparency=.88;tutorialMarker.OutlineTransparency=.1;tutorialMarker.Enabled=false;tutorialMarker.Parent=gui
+tutorialMarker.FillTransparency=.88;tutorialMarker.OutlineTransparency=.1;tutorialMarker.Enabled=false;tutorialMarker.Parent=workspace
+gui.Destroying:Connect(function() tutorialMarker:Destroy() end)
 local function guideZone(zone)
     local arena=workspace:FindFirstChild("TriviaShowdown")
     local pad=zone and arena and arena:FindFirstChild("Answer "..R.Letters[zone])
@@ -446,7 +447,7 @@ local function tutorialText()
         local title,body=Show.welcome(player:GetAttribute("TriviaQueued")==true,player:GetAttribute("TriviaAutoJoin")==true,data.private)
         lobbyTitle.Text=title;lobbyStatus.Text=body
     else lobbyTitle.Text="SHOWTIME STUDIO" end
-    if not enabled or data.phase~="question" or freeLobby() then tutorialMarker.Enabled=false end
+    if not enabled or data.phase~="question" or freeLobby() then tutorialMarker.Enabled=false elseif currentZone then guideZone(currentZone) end
 end
 helpBtn.Activated:Connect(function()
     tutorialOverride=not tutorialOn()
@@ -740,6 +741,7 @@ local function read()
         if data.phase=="results" then
             local r=own()
             resultsViewing=(r.active or not inLobby() or watching) and not daily.isLocked() and not otherLobbyDialog()
+            if resultsViewing then Camera.setEnabled(true) end
         else resultsViewing=false end
     end
     Camera.phase((daily.isLocked() or freeLobby()) and "waiting" or data.phase)
