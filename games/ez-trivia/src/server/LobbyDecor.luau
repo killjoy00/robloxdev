@@ -31,8 +31,9 @@ local function sign(part,title,sub,color,w,h)
     local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Front;g.CanvasSize=Vector2.new(w or 500,h or 180);g.LightInfluence=0;g.MaxDistance=85;g.Parent=part
     local bg=Instance.new("Frame");bg.Size=UDim2.fromScale(1,1);bg.BackgroundColor3=ink;bg.BorderSizePixel=0;bg.Parent=g
     local stroke=Instance.new("UIStroke");stroke.Color=color;stroke.Thickness=3;stroke.Parent=bg
-    local titleLabel=label(bg,title,.045,.065,.91,.57,color,Enum.Font.GothamBlack)
-    local subLabel=label(bg,sub,.05,.66,.9,.26,cream)
+    local hasSub=sub~=""
+    local titleLabel=label(bg,title,.045,hasSub and .065 or .06,.91,hasSub and .57 or .88,color,Enum.Font.GothamBlack)
+    local subLabel=label(bg,sub,.05,.66,.9,.26,cream);subLabel.Visible=hasSub
     return titleLabel,subLabel
 end
 local function front(cf,x,y,z) return cf*CFrame.new(x,y,z) end
@@ -188,8 +189,8 @@ function D.build(parent)
     local welcome=p(m,"Welcome wall",Vector3.new(18,5,.3),CFrame.new(0,7.0,146.8),ink)
     sign(welcome,"WELCOME TO EZ TRIVIA","EXPLORE THE STUDIO • PLAY THE SHOW",mint,900,240)
     for _,x in ipairs({-12,12}) do
-        at(m,"Photo wall column",Vector3.new(.55,8,.55),x,4.2,146.9,gold)
-        neon(m,"Photo wall light",Vector3.new(.18,6.5,.18),CFrame.new(x,4.6,146.55),pink)
+        at(m,"Photo wall column",Vector3.new(.55,10.3,.55),x,5.25,146.9,gold)
+        neon(m,"Photo wall light",Vector3.new(.18,8.8,.18),CFrame.new(x,5.7,146.55),pink)
     end
     -- Photo wall has stepped metallic framing and a readable illuminated brand header.
     at(finish,"Photo wall fascia",Vector3.new(29,.65,.34),0,9.85,146.62,plum,Enum.Material.Metal,false)
@@ -290,7 +291,7 @@ function D.build(parent)
         local header=p(m,s.name.." arcade header",Vector3.new(4.0,1.1,.22),cf*CFrame.new(0,5.65,.3)*CFrame.Angles(-math.rad(8),0,0),ink)
         sign(header,s.name,"",hue,400,110)
         local screen=p(m,s.name,Vector3.new(3.25,1.65,.15),cf*CFrame.new(0,3.55,-.84),ink)
-        sign(screen,s.name,s.id=="flags" and "3 FLAGS • 4 CHOICES" or "5 QUESTIONS • 9 SEC",hue,400,220)
+        sign(screen,s.id=="flags" and "3 FLAGS" or "5 QUESTIONS",s.id=="flags" and "4 CHOICES • PLAY" or "9 SEC • PLAY",hue,400,220)
         p(m,"Arcade controls",Vector3.new(3.7,.25,1.45),cf*CFrame.new(0,2.5,-1.0),cream)
         for i,col in ipairs({blue,pink,mint,gold}) do neon(m,"Arcade key",Vector3.new(.42,.16,.42),cf*CFrame.new((i-2.5)*.61,2.71,-1.2),col) end
         neon(m,"Cabinet lower light",Vector3.new(3.2,.2,.14),cf*CFrame.new(0,.55,-.84),hue)
