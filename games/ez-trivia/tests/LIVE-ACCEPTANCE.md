@@ -3,12 +3,12 @@ Automated pass requires rules/compile/Rojo and exact published place confirmatio
 
 | Check | Procedure | Expected |
 |---|---|---|
-| 2-client desktop | Studio Server & Clients, 2 clients; launch from lobby | Both spawn in studio; auto-join, opt-out and rejoin; no obstructed answer pads |
+| 2-client desktop | Studio Server & Clients, 2 clients; launch from lobby | Both spawn with one first-show entry and auto OFF; leave queue, join one show, turn AUTO ON separately, skip one show and resume automatically; no obstructed answer pads |
 | 3-client team | Vote Team with 3, split 2/1; one disconnects | Fixed starting-slot normalization; empty team incomplete; no duplicate team wins |
 | Survival | Vote Survival; deliberately miss 3 times; correct remaining contestants | Lives decrement on server lock, elimination returns to lobby, simultaneous last-life ties resolve correctly, spectators can watch; no classic record pollution |
 | Rapid | Vote Rapid Fire | 5 short distinct text questions, 9-second timer; score and podium after Q5; no classic leaderboard changes |
 | Arcade & secrets | Perfect warm-up, Lightning, Flag Quest; find stars, enter both rooms, rejoin | Visuals readable; prizes once and persisted, vault locked until 5 stars, exit returns to lobby |
-| Mobile | Studio Device Simulator phone portrait and landscape; actual phone if available | HUD, voting, prompts, gallery and flag pixels fit; movement and answer lanes unobstructed |
+| Mobile | Studio Device Simulator phone portrait and landscape; actual phone if available | Portrait: text above all four visible pads. Landscape: text beside all four visible pads. Long answers wrap and scroll without hiding text; READ +, HIDE, resize, native joystick and jump work. Flag/diagram art remains visible. Test a long question and complete a full match on each orientation. |
 | Controller | Controller Emulator and actual controller | Native movement; RB focus, X/Y question size, prompt activation, close dialogs |
 | Purchase | Non-owner account opens Career, prompts 99-Robux Showtime Style Pack; cancel first; use approved test account for actual purchase only if owner authorizes spending | Cancel grants nothing. Verified paid ownership grants exact existing premium cosmetics only, persisted after reconnect |
 | Multiplayer persistence | Complete public match, earn prize, reconnect another server | All existing profile data retained, receipts idempotent, mode stats and cosmetics correct |
