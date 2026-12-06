@@ -9,6 +9,7 @@ local Panels=require(script.Parent:WaitForChild("StarportCareer"))
 local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
+local Typography=require(shared:WaitForChild("Typography"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
 local Choices=require(shared:WaitForChild("Choices"))
@@ -30,11 +31,11 @@ local function rounded(o,c)
 end
 local function text(parent,pos,size,t,color,max,font)
     local l=new("TextLabel",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=font or Enum.Font.GothamBold,TextScaled=false,TextSize=max or 18,TextWrapped=true,BackgroundTransparency=1})
-    return l
+    return Typography.set(l,max or 18)
 end
 local function button(parent,pos,size,t,fn,color)
     local b=new("TextButton",parent,{Position=pos,Size=size,Text=t,TextColor3=color or white,Font=Enum.Font.GothamBold,TextScaled=false,TextSize=17,TextWrapped=true,BackgroundColor3=dark,BackgroundTransparency=0,BorderSizePixel=0})
-    rounded(b,color);b.Activated:Connect(fn);return b
+    rounded(b,color);b.Activated:Connect(fn);return Typography.set(b,17)
 end
 local function frame(parent,pos,size)
     return new("Frame",parent,{Position=pos,Size=size,BackgroundTransparency=1,BorderSizePixel=0})
@@ -55,9 +56,9 @@ function Client.new(root,openExisting,send,settings,cue)
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
     rounded(self.status,Color3.fromRGB(86,116,140))
     self.cores=text(self.hud,UDim2.new(1,-132,0,12),UDim2.fromOffset(118,28),"CORES 0",white,16);self.cores.TextXAlignment=Enum.TextXAlignment.Right
-    self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"DIRECTORY",function() self:openCustom("map") end,white);self.mapButton.TextSize=15
+    self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"DIRECTORY",function() self:openCustom("map") end,white);Typography.set(self.mapButton,15)
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
-    self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;self.quick.TextSize=19;self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
+    self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
     self.tip=text(self.hud,UDim2.new(.5,0,1,-86),UDim2.new(.76,0,0,42),"",white,16,Enum.Font.GothamMedium)
     self.tip.AnchorPoint=Vector2.new(.5,1);self.tip.BackgroundColor3=dark;self.tip.BackgroundTransparency=.05;self.tip.Visible=false
@@ -77,6 +78,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.bodyScroll=new("ScrollingFrame",self.modal,{Position=UDim2.fromOffset(18,72),Size=UDim2.new(1,-36,1,-250),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ClipsDescendants=true})
     self.body=text(self.bodyScroll,UDim2.fromOffset(0,0),UDim2.new(1,-12,0,0),"",white,18,Enum.Font.GothamMedium)
     self.body.AutomaticSize=Enum.AutomaticSize.Y;self.body.TextXAlignment=Enum.TextXAlignment.Left;self.body.TextYAlignment=Enum.TextYAlignment.Top
+    Typography.fixed(self.body,16)
     self.buttons={}
     for i=1,3 do
         local b=button(self.modal,UDim2.new(0,18,1,-(4-i)*56-10),UDim2.new(1,-36,0,48),"",function() local f=self.handlers and self.handlers[i];if f then f() end end,white)
