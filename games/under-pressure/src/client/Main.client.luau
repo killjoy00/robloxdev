@@ -90,12 +90,12 @@ local function update(new)
  if inHarbor then Passage.hide(passage);HarborView.leave(harborView);HarborCrew.setActive(harborCrew,false);inHarbor=false;port.root.Visible=false;HarborUI.hide(port);port.options.Visible=false;social.panel.Visible=false;cameraPose=nil;panel.Visible=true;zone.Visible=true;social.info.Visible=true;soundToggle.Visible=true;reduced.Visible=true end
  PromptService.Enabled=false;social.strip.Visible=true
  Effects.update(fx,s)
- if guide then guide.root.Visible=false end;if s.phase=="dive" or training then Passage.hide(passage)end;cinematic:update(s);social:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
+ if guide then guide.root.Visible=false end;if s.phase=="dive" or training then Passage.hide(passage)end;social:update(s);cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil);cinematic:update(s);Exterior.update(outside,s);Audio.update(audio,s,id);Outcome.update(outcome,s)
  -- SocialUI closes the drawer on phase transitions, not repeated snapshots.
  if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then
-  if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false end
+  if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false;outside.collapsed=true;Exterior.resize(outside,layout) end
   key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil
  end
  local p=me()
@@ -231,8 +231,8 @@ local function responsive()
  local key=math.floor(dims.X)..":"..math.floor(dims.Y)
  if key==layoutKey then return end
  layoutKey=key;layout=Mobile.plan(dims.X,dims.Y);cameraPose=nil
- local ok,rect=pcall(function()return GuiService:GetInsetArea(Enum.ScreenInsets.None)end)
- fullY=ok and rect.Min.Y or 0;fullH=ok and (rect.Max.Y-rect.Min.Y) or layout.h
+ local ok,rect,safe=pcall(function()return GuiService:GetInsetArea(Enum.ScreenInsets.None),GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)end)
+ fullY=ok and math.max(0,safe.Min.Y-rect.Min.Y) or 0;fullH=ok and (rect.Max.Y-rect.Min.Y) or layout.h
  if fullH<=0 then fullH=layout.h end
  local compact,short=layout.compact,layout.short
  panel.Position=UDim2.new(.5,0,1,-4);panel.Size=UDim2.new(compact and .97 or .94,0,0,layout.console);limit.MaxSize=Vector2.new(compact and 850 or 700,layout.console)
@@ -351,7 +351,8 @@ RunService.RenderStepped:Connect(function(dt)
  Outcome.resize(outcome,layout,s.phase=="finished")
  local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome))
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
- if layout.compact then outside.frame.Visible=not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)) end
+ if cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil) then cinematic:update(s);cameraPose=nil end
+ if layout.compact then Exterior.setEmpty(outside,#cinematic.seats==0);outside.frame.Visible=not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)) end
  cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
@@ -370,17 +371,18 @@ RunService.RenderStepped:Connect(function(dt)
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
   local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(finalAngle,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
   if layout.compact then
-   local fit=Mobile.fit(focusSeat and {focusSeat} or cinematic.seats,math.max(.35,viewport.X/math.max(1,viewport.Y)),layout.sceneHeight/math.max(1,fullH))
+   local _,clear=Mobile.cameraBand(layout,fullY,fullH)
+    local fit=Mobile.fit(cinematic.seats,aspect,clear)
    if fit then aim=Vector3.new(fit.x,fit.y,fit.z);distance=fit.distance;pos=aim+Vector3.new(0,math.min(6,distance*.10),distance)end
   end
   local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim)
   if layout.compact then
    -- Aim the actual crew into the unobstructed band above the decision console.
-   local y=(layout.sceneCenter-fullY)/math.max(1,fullH)
+   local y=Mobile.cameraBand(layout,fullY,fullH)
    local pitch=math.clamp(math.atan((.5-y)*2*math.tan(math.rad(34))),-.24,.24)
    desired=desired*CFrame.Angles(-pitch,0,0)
   end
-  local dk=tostring(s.match)..":"..tostring(s.round);if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
+  local dk=tostring(s.match)..":"..tostring(s.round)..(layout.compact and ":"..tostring(#cinematic.seats)..":"..tostring(cinematic.stageFocus) or "");if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
  end
  local launchDue=s.phase=="lobby" and s.arrival and s.arrival.due or s.phase=="finished" and s.rematch and s.rematch.due
  depth.Text=s.phase=="dive" and string.format("%dm  /  %.1fs",math.floor(s.depth+fraction*100),remain) or s.phase=="break" and string.format("Next dive %.1fs",remain) or launchDue and string.format("Diving in %ds",math.max(0,math.ceil(launchDue-Workspace:GetServerTimeNow()))) or s.phase=="finished" and "Six dives complete" or "Ready room"
@@ -392,8 +394,13 @@ RunService.RenderStepped:Connect(function(dt)
   escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
   panel.BackgroundColor3=Color3.fromRGB(244,244,226):Lerp(Color3.fromRGB(250,225,205),math.clamp((s.depth-300)/400,0,1))
   panelStroke.Color=s.depth>=500 and Color3.fromRGB(223,146,116) or Color3.fromRGB(102,165,164)
-  if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (#cinematic.seats==1 and "You are last aboard. Your call." or #cinematic.seats<=4 and ("Final "..#cinematic.seats.." — who dares?") or "Stay or bank your points?") end
+  if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (cinematic.total==1 and "You are last aboard. Your call." or cinematic.total<=4 and ("Final "..cinematic.total.." — who dares?") or "Stay or bank your points?") end
  else panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
+ end
+ if layout.compact and s.phase=="dive" and cinematic.total>#cinematic.seats then
+  title.Text=(active() and "Your cabin" or "Crew close-up").." • "..#cinematic.seats.." of "..cinematic.total
+ elseif layout.compact and s.phase=="dive" then
+  local total=cinematic.total;title.Text=total==1 and "last aboard." or total==2 and "head to head." or total==3 and "final three." or total==4 and "final four." or "deep trouble."
  end
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
  -- Acknowledge only after the cabin, HUD and camera have rendered a frame.

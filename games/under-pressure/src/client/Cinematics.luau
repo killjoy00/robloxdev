@@ -4,6 +4,7 @@ local Players=game:GetService("Players")
 local TweenService=game:GetService("TweenService")
 local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
+local Mobile=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MobileLayout"))
 local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
 local Themes=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CabinThemes"))
 local Decor=require(script.Parent:WaitForChild("CabinDecor"))
@@ -61,6 +62,13 @@ function F.new(interior)
  self.sea=interior:FindFirstChild("Distant sea",true)
  return setmetatable(self,{__index=F})
 end
+function F.configure(self,compact,aspect,watch)
+ local limit=compact and Mobile.stageLimit(aspect) or nil
+ local focus=compact and watch or nil
+ if self.stageLimit==limit and self.stageFocus==focus then return false end
+ self.stageLimit=limit;self.stageFocus=focus;self.renderRevision=nil
+ return true
+end
 function F.update(self,s)
  local depth=s.depth or 100
  self.zone=depth>=600 and 4 or depth>=400 and 3 or depth>=200 and 2 or 1
@@ -71,10 +79,11 @@ function F.update(self,s)
  self.stress=math.clamp((depth-100)/600,0,1)
  local revision=tostring(s.match)..":"..tostring(s.revision)
  if revision==self.renderRevision then return end;self.renderRevision=revision
- local roster=Layout.roster(s)
- local seats=Layout.seats(roster);self.seats=seats
- local active={}
+ local roster=Layout.roster(s);self.total=#roster
  local id=tostring(Players.LocalPlayer.UserId)
+ local staged=Mobile.stage(roster,id,self.stageFocus,self.stageLimit)
+ local seats=Layout.seats(staged);self.seats=seats
+ local active={}
  local rowData={}
  for _,seat in ipairs(seats) do
   local p=seat.player;active[p.id]=true
@@ -82,7 +91,7 @@ function F.update(self,s)
   if self.crew[p.id] and self.crew[p.id].appearance~=appearance then self.crew[p.id].model:Destroy();self.crew[p.id]=nil end
   if not self.crew[p.id] then self.crew[p.id]=Animal.create(self.root,p.id,p.name,kind,color,p.id==id,p.accessory);self.crew[p.id].appearance=appearance end
   local rig=self.crew[p.id];local k=seat.x..":"..seat.y..":"..seat.z..":"..seat.scale
-  if not rig.drawSeat then rig.drawSeat=seat;rig.targetKey=k;rig.model:ScaleTo(seat.scale);rig.scale=seat.scale;Animal.pose(rig,seat,0,self.stress,true,#seats)
+  if not rig.drawSeat or (self.stageLimit and rig.targetKey~=k) then rig.fromSeat=nil;rig.drawSeat=seat;rig.targetKey=k;rig.model:ScaleTo(seat.scale);rig.scale=seat.scale;Animal.pose(rig,seat,0,self.stress,true,#seats)
   elseif rig.targetKey~=k then rig.fromSeat=rig.drawSeat;rig.targetKey=k;rig.seatChanged=os.clock()end
   local row=rowData[seat.row]
   if not row then rowData[seat.row]={seat=seat,min=seat.x,max=seat.x} else row.min=math.min(row.min,seat.x);row.max=math.max(row.max,seat.x)end
@@ -113,10 +122,10 @@ function F.update(self,s)
   table.insert(self.benches,bench)
  end
  end
- self.root:SetAttribute("RenderedCrewCount",#seats)
- local few=s.phase=="dive" and #seats>=1 and #seats<=4
+ self.root:SetAttribute("RenderedCrewCount",#seats);self.root:SetAttribute("PublicCrewCount",self.total)
+ local few=s.phase=="dive" and self.total>=1 and self.total<=4
  self.finalFew=few;self.paint=s.ship or "classic"
- for _,seat in ipairs(seats) do local rig=self.crew[seat.player.id];local light=rig.model.PrimaryPart:FindFirstChild("FinalSurvivorSpotlight");if few then if not light then light=Instance.new("PointLight");light.Name="FinalSurvivorSpotlight";light.Color=C(255,222,152);light.Parent=rig.model.PrimaryPart end;light.Brightness=#seats==1 and 2.1 or 1.25;light.Range=#seats==1 and 21 or 14 elseif light then light:Destroy()end end
+ for _,seat in ipairs(seats) do local rig=self.crew[seat.player.id];local light=rig.model.PrimaryPart:FindFirstChild("FinalSurvivorSpotlight");if few then if not light then light=Instance.new("PointLight");light.Name="FinalSurvivorSpotlight";light.Color=C(255,222,152);light.Parent=rig.model.PrimaryPart end;light.Brightness=self.total==1 and 2.1 or 1.25;light.Range=self.total==1 and 21 or 14 elseif light then light:Destroy()end end
 end
 function F.frame(self,reduced,depth)
  local t=os.clock()
