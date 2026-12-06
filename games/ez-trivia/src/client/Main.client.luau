@@ -786,7 +786,7 @@ local function read()
         eyebrow.Text=data.spec.tiebreak and "TIEBREAKER" or string.format("Q %02d / %02d",data.number,data.total)
         category.Text=string.upper(q.category).."  /  "..string.upper(q.tier)
         question.Text=q.prompt
-        status.Text=s.competing and (tutorialOn() and Show.choice(nil,R.Letters,data.number) or "Choose a colored platform") or "SPECTATOR • tap an answer"
+        status.Text=s.competing and (tutorialOn() and Show.choice(currentZone,R.Letters,data.number) or currentZone and ("CHOOSING "..R.Letters[currentZone].." / STAY UNTIL LOCK") or "Choose a colored platform") or "SPECTATOR • tap an answer"
         if changed and not freeLobby() then Audio.event("question",key..":start") end
     elseif isReveal and q then
         eyebrow.Text=data.teamSwing and ((data.teamSwing==1 and "RED" or "BLUE").." TAKES LEAD!") or "THE ANSWER IS"
