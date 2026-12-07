@@ -31,7 +31,7 @@ modules=[
 ]
 chunks=['''local __Presentation={create=function() return {enabled=true} end}
 local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
-local __CharacterMotion={start=function() return {setEnabled=function() end} end}''']
+local __CharacterMotion={start=function() return {setEnabled=function() end,setDistance=function() end} end}''']
 for name,path,replacements in modules:
     code=(root/path).read_text()
     for old,new in replacements.items():
