@@ -3,7 +3,7 @@
 local AssetService=game:GetService("AssetService")
 local Run=game:GetService("RunService")
 local M={}
-M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346}
+M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346,["runner-shoulder"]=121530222536543,["runner-upper-arm"]=75919040633629,["runner-gauntlet"]=89069570183313,["runner-thigh"]=85680012349882,["runner-shin"]=98787235979114,["runner-boot"]=112809922927334,["vault-receiver"]=92317872230855,["arcade-gateway"]=81442503827228}
 local cache={}
 local loading=false
 local nextAttempt=0
@@ -28,7 +28,7 @@ function M.preload()
     if loading or now<nextAttempt then return end
     loading=true; nextAttempt=now+15
     task.spawn(function()
-        for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor"}) do
+        for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor","runner-shoulder","runner-upper-arm","runner-gauntlet","runner-thigh","runner-shin","runner-boot","vault-receiver","arcade-gateway"}) do
             if cache[name] then continue end
             local id=M.IDs[name]
             local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
