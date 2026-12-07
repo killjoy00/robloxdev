@@ -8,18 +8,18 @@ local UI=require(script.Parent.UI)
 local white,muted,cyan,gold=UI.color.white,UI.color.muted,UI.color.cyan,UI.color.gold
 local new,corner=UI.new,UI.round
 local function text(parent,value,size,color,bold)
-    return new("TextLabel",parent,{BackgroundTransparency=1,Text=value,TextColor3=color or white,TextSize=size or 14,Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
+    return new("TextLabel",parent,{BackgroundTransparency=1,Text=value,TextColor3=color or white,TextSize=size or 14,Font=bold and UI.font.heading or UI.font.body,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
 end
 local function button(parent,value)
-    local b=new("TextButton",parent,{BackgroundColor3=UI.color.button,TextColor3=white,Text=value,TextSize=13,TextWrapped=true,Font=Enum.Font.GothamBold,BorderSizePixel=0})
-    corner(b,UI.radius.control); UI.edge(b,UI.color.stroke,.62); UI.finish(b,true)
+    local b=new("TextButton",parent,{BackgroundColor3=UI.color.button,TextColor3=white,Text=value,TextSize=13,TextWrapped=true,Font=UI.font.heading,BorderSizePixel=0})
+    corner(b,UI.radius.control); UI.edge(b,UI.color.stroke,.82)
     return b
 end
 function Panel.create(parent,remote,presentation)
     local self={tab="Career",slot="trail",signature=nil,snapshot=nil}
     local preview=Preview.create(parent)
-    local title=text(parent,"RUNNER PROFILE",16,cyan,true); title.Font=UI.font.display
-    local subtitle=text(parent,"CAREER / LOCKER / GOALS",10,muted,true)
+    local title=text(parent,"Runner profile",16,cyan,true); title.Font=UI.font.display
+    local subtitle=text(parent,"Career / Locker / Goals",10,muted,true)
     local buttons={}
     local tabs={"Career","Locker","Goals","Ranks"}
     for i,name in ipairs(tabs) do
