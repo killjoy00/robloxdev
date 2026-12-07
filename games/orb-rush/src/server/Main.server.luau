@@ -131,6 +131,7 @@ local function syncCosmetics(p,st)
     char:SetAttribute("OrbRushLevel",Career.progress(data).level)
     char:SetAttribute("OrbRushTeam",teams[p.UserId] or "")
     char:SetAttribute("OrbRushCelebration",Career.equipped(data,"celebration"))
+    char:SetAttribute("OrbRushAura",Career.equipped(data,"aura"))
 end
 local function carryVisual(p,s)
     if p.Character then p.Character:SetAttribute("OrbRushCarry",s and s.carry or 0) end
@@ -172,7 +173,7 @@ local function stateFor(p,rows,counts)
     local leaders={}
     for i=1,math.min(#rows,5) do leaders[i]=rows[i] end
     stateEvent:FireClient(p,{
-        phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
+        phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=boards:snapshot(),team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
@@ -324,9 +325,10 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     elseif action=="queue" and (phase~="COUNTDOWN" and not (phase=="PLAYING" and participants[p.UserId]==p)) and type(arg)=="boolean" then
         st.queued=arg; if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else st.activity=nil; st.activityContact=nil end; broadcast()
     elseif action=="activity" and not st.queued and not participants[p.UserId] and type(arg)=="string" and Arcade.Activities[arg] then
+        if t-(st.activityStartedAt or -100)<1 then return end
         local root=rootFor(p); local station=lobby.activities[arg]
         if not root or (root.Position-station.start).Magnitude>12 then return end
-        st.activity=Arcade.activityStart(arg,t,rng:NextInteger(1,2147483646),st.activityBests[arg]); st.activityContact=nil
+        st.activityStartedAt=t; st.activity=Arcade.activityStart(arg,t,rng:NextInteger(1,2147483646),st.activityBests[arg]); st.activityContact=nil
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil
         fx:FireClient(p,"activityStart",Arcade.Activities[arg].name); broadcast()
     elseif action=="mode" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and Arcade.ModeInfo[arg] then
@@ -414,7 +416,7 @@ local function deposit(id,s,pos,p,bot,bankTarget)
 end
 local function practice(p,st,root)
     local relative=root.Position-Arena.Lobby
-    if root.Position.Y< -8 or math.abs(relative.X)>48 or relative.Z< -30 or relative.Z>76 then
+    if root.Position.Y< -8 or relative.Y>26 or math.abs(relative.X)>48 or relative.Z< -30 or relative.Z>76 then
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil; place(p,lobbyPos(p)); return
     end
     if not st.queued then
@@ -672,7 +674,10 @@ task.spawn(function()
         while not anyQueued() do
             if phase~="WAITING" then
                 phase="WAITING"; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
-                for p,st in pairs(players) do place(p,lobbyPos(p)); carryVisual(p,nil); st.reward=nil end
+                for p,st in pairs(players) do
+                    if st.queued or (rootFor(p) and math.abs((rootFor(p).Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
+                    st.reward=nil; syncCosmetics(p,st)
+                end
             end
             if next(players)~=nil then broadcast() end
             task.wait(.5)
