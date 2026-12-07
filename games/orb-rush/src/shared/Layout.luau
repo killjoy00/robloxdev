@@ -13,7 +13,8 @@ function Layout.plan(w,h,touch)
     local guideY=h-44
     local voteW=math.min(w-16,500)
     local resultW=math.min(w-16,460)
-    local resultH=short and 132 or 194
+    local expandedResult=h>=500
+    local resultH=short and 132 or (expandedResult and 256 or 194)
     local careerW=math.min(w-16,440)
     local careerH=math.min(500,math.max(86,h-panelY-4))
     local narrow=w<310
@@ -38,12 +39,13 @@ function Layout.plan(w,h,touch)
         toastW=math.min(toastW,w-dashW-28); toastX=8
     end
     local expandedVote=h>=440
-    local voteH=expandedVote and 178 or 112
+    local lobbyDetail=h>=550
+    local voteH=expandedVote and (lobbyDetail and 218 or 178) or 112
     local voteY=math.min(short and y+46 or panelY,h-voteH-4)
     local voteOverlay=voteY<y+44
     if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
