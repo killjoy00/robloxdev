@@ -15,14 +15,18 @@ modules=[
     ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Career","src/shared/Career.luau",{}),
     ("Profile","src/shared/Profile.luau",{'if script then require(script.Parent.Career) else require("./Career")':"Career",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
-    ("CosmeticPreview","src/client/CosmeticPreview.luau",{}),
-    ("CareerPanel","src/client/CareerPanel.luau",{"require(RS.Shared.Career)":"Career","require(RS.Shared.Experience)":"Experience","require(script.Parent.CosmeticPreview)":"CosmeticPreview"}),
-    ("MiniMap","src/client/MiniMap.luau",{}),
-    ("HudView","src/client/HudView.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Arcade)":"Arcade","require(script.Parent.CareerPanel)":"CareerPanel","require(script.Parent.MiniMap)":"MiniMap","require(script.Parent.Presentation)":"Presentation","require(script.Parent.PlayerCamera)":"PlayerCamera","require(script.Parent.CharacterMotion)":"CharacterMotion"}),
+    ("UI","src/client/UI.luau",{}),
+    ("ArenaTile","src/client/ArenaTile.luau",{"require(script.Parent.UI)":"UI"}),
+    ("CosmeticPreview","src/client/CosmeticPreview.luau",{"require(script.Parent.UI)":"UI"}),
+    ("CareerPanel","src/client/CareerPanel.luau",{"require(RS.Shared.Career)":"Career","require(RS.Shared.Experience)":"Experience","require(script.Parent.CosmeticPreview)":"CosmeticPreview","require(script.Parent.UI)":"UI"}),
+    ("MiniMap","src/client/MiniMap.luau",{"require(script.Parent.UI)":"UI"}),
+    ("HudView","src/client/HudView.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Arcade)":"Arcade","require(script.Parent.CareerPanel)":"CareerPanel","require(script.Parent.MiniMap)":"MiniMap","require(script.Parent.Presentation)":"Presentation","require(script.Parent.PlayerCamera)":"PlayerCamera","require(script.Parent.CharacterMotion)":"CharacterMotion","require(script.Parent.UI)":"UI","require(script.Parent.ArenaTile)":"ArenaTile"}),
     ("HudLayout","src/client/HudLayout.luau",{}),
     ("EffectPool","src/client/EffectPool.luau",{}),
+    ("OrbArt","src/client/OrbArt.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
+    ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(script.Parent.EffectPool)":"EffectPool"}),
     ("Guidance","src/client/Guidance.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Experience)":"Experience"}),
-    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool"}),
+    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms"}),
 ]
 chunks=['''local __Presentation={create=function() return {enabled=true} end}
 local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
