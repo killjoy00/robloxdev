@@ -244,7 +244,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.id==player.UserId and gold or white))) or white
     end
     for id,b in pairs(voteButtons) do
-        view.mapTiles[id](s.counts[id] or 0,s.vote==id)
+        view.mapTiles[id].update(s.counts[id] or 0,s.vote==id)
     end
     for id,btn in pairs(modeButtons) do
         btn.Text=Arcade.ModeInfo[id].name.."\n"..(s.modeCounts[id] or 0).." votes"
