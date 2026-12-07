@@ -10,7 +10,7 @@ function Map.create(gui)
         local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(shape=="square" and 0 or 1,shape=="square" and 2 or 0); c.Parent=p; points[id]=p
     end
     local cyan=Color3.fromRGB(53,232,255); local gold=Color3.fromRGB(255,205,70); local purple=Color3.fromRGB(192,106,255)
-    dot("You",cyan,7); dot("Vault",gold,10,"square"); dot("Relay",gold,7,"square"); dot("Event",purple,9); dot("Charge",cyan,7,"square")
+    dot("You",cyan,7); dot("Vault",gold,10,"square"); dot("Relay",gold,7,"square"); dot("Event",purple,9); dot("Charge",cyan,7,"square"); dot("Mechanism",Color3.fromRGB(115,237,170),8,"square")
     for i=1,6 do dot("Landmark "..i,Color3.fromRGB(144,167,187),4,"square") end
     local function position(id,pos)
         local p=points[id]
@@ -26,6 +26,7 @@ function Map.create(gui)
         position("Relay",state.relayPos and now<state.relayUntil and state.relayPos or nil)
         position("Event",state.eventPos and now<state.eventUntil and state.eventPos or nil)
         position("Charge",state.chargePos and not state.chargeUsed and now<state.chargeUntil and state.chargePos or nil)
+        position("Mechanism",state.mechanism and state.mechanism.active and state.mechanism.pos or nil)
         for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.pos or nil) end
     end
     return {frame=frame,update=Map.update}
