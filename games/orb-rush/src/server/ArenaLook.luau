@@ -48,6 +48,17 @@ function Look.decorate(map,id,theme,part,sign)
     end
     local base=theme.ground:Lerp(white,.12)
     local deep=theme.ground:Lerp(Color3.new(0,0,0),.20)
+    for side=-1,1,2 do
+        local anchor=p("Atmospheric detail emitter",side*62,6,-28,.2,.2,.2,theme.accent)
+        anchor.Transparency=1; anchor:SetAttribute("DetailDistance",100); anchor:SetAttribute("SceneEmitter",true); Tags:AddTag(anchor,"OrbRushSceneDetail")
+        local a=Instance.new("Attachment"); a.Parent=anchor
+        local emitter=Instance.new("ParticleEmitter"); emitter.Name="Arena atmosphere"; emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"
+        emitter.Color=ColorSequence.new(theme.accent:Lerp(white,.45)); emitter.Rate=id=="reactor" and 2 or 1
+        emitter.Lifetime=NumberRange.new(2.2,3.2); emitter.Speed=NumberRange.new(.45,1.5); emitter.SpreadAngle=Vector2.new(30,30)
+        emitter.LightEmission=.65; emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.45,.36),NumberSequenceKeypoint.new(1,.04)})
+        emitter.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.35,.38),NumberSequenceKeypoint.new(1,1)})
+        emitter.Enabled=false; emitter.Parent=a
+    end
     -- Pair of asymmetrical landmark silhouettes at the outer corners, not on the field.
     if id=="stadium" then
         for side=-1,1,2 do
