@@ -14,7 +14,10 @@ function Visual.create(ctx)
     local white,cyan,gold,purple,colors=ctx.white,ctx.cyan,ctx.gold,ctx.purple,ctx.colors
 local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
 local transient=Pool.new(localFX,96)
+local persistent=Pool.new(localFX,160)
+local orbArt=require(script.Parent.OrbArt).create(localFX)
 local flying={}
+local deposits={}
 local visuals={}
 local decorations={}
 local eventMarker=nil
@@ -67,14 +70,20 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         pickupChain=0
         flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3); cue("bank",{0,7,12})
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
-        for i=1,math.min(8,a) do
+        local amount=math.min(10,math.max(2,math.floor(a*budget.particles)))
+        for i=1,amount do
             local angle=i*math.pi/4
             local spark=transient:acquire("Bank transfer",gold,.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2)); if not spark then break end
-            local animation=Tween:Create(spark,TweenInfo.new(.25+i*.025,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=target,Size=Vector3.new(.18,.18,.18),Transparency=.55})
-            animation.Completed:Once(function() transient:release(spark) end); animation:Play()
+            table.insert(deposits,{part=spark,start=spark.Position,target=target,t=workspace:GetServerTimeNow(),duration=.36+i*.025,angle=angle})
         end
         burst(target,gold,8,6)
         ring(target,gold,math.min(28,12+a)); bank.TextColor3=white
+        local pillar=transient:acquire("Deposit energy column",gold,.6,target)
+        if pillar then
+            pillar.Shape=Enum.PartType.Cylinder; pillar.CFrame=CFrame.new(target)*CFrame.Angles(0,0,math.pi/2); pillar.Size=Vector3.new(1,.8,.8); pillar.Transparency=.28
+            local tween=Tween:Create(pillar,TweenInfo.new(.48,Enum.EasingStyle.Quad),{Size=Vector3.new(12,.25,.25),Transparency=1})
+            tween.Completed:Once(function() transient:release(pillar) end); tween:Play()
+        end
         task.delay(.18,function() if bank.Parent then bank.TextColor3=gold end end)
     elseif kind=="bankWorld" then
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
@@ -149,7 +158,7 @@ local function clearDecoration(model)
     local d=decorations[model]
     if d then
         for _,obj in ipairs(d.parts) do obj:Destroy() end
-        for _,obj in ipairs(d.auraParts or {}) do obj:Destroy() end
+        for _,obj in ipairs(d.auraParts or {}) do persistent:release(obj) end
         decorations[model]=nil
     end
 end
@@ -187,8 +196,11 @@ local function decorate(model,root,amount,t,state)
     local camera=workspace.CurrentCamera
     local showAura=aura and aura.rgb and camera and (root.Position-camera.CFrame.Position).Magnitude<65
     local count=showAura and budget.auraCount or 0
-    while #d.auraParts>count do table.remove(d.auraParts):Destroy() end
-    while #d.auraParts<count do table.insert(d.auraParts,effectPart("Wearable aura","cyan",.30,root.Position)) end
+    while #d.auraParts>count do persistent:release(table.remove(d.auraParts)) end
+    while #d.auraParts<count do
+        local p=persistent:acquire("Wearable aura",cyan,.30,root.Position); if not p then break end
+        table.insert(d.auraParts,p)
+    end
     if showAura then
         for i,spark in ipairs(d.auraParts) do
             local angle=t*(aura.style=="pulse" and 1.5 or 2.2)+i*math.pi/2
@@ -205,8 +217,11 @@ local function visualFor(model)
     if not v then v={}; visuals[model]=v end
     local amount=model:GetAttribute("OrbRushCarry") or 0
     local count=math.clamp(math.ceil(amount/3),0,4)
-    while #v>count do table.remove(v):Destroy() end
-    while #v<count do table.insert(v,effectPart("Carried orb",amount>=10 and "gold" or "cyan",.68,Vector3.zero)) end
+    while #v>count do persistent:release(table.remove(v)) end
+    while #v<count do
+        local p=persistent:acquire("Carried orb",amount>=10 and gold or cyan,.68,Vector3.zero); if not p then break end
+        table.insert(v,p)
+    end
     return v,amount
 end
     local self={}
@@ -232,13 +247,16 @@ end
         if not root or a>=1 then transient:release(e.part); table.remove(flying,i)
         else e.part.Position=e.start:Lerp(root.Position,a*a) end
     end
-    for _,orb in ipairs(orbs:GetChildren()) do
-        local y=orb:GetAttribute("OriginY")
-        if y and focus and (orb.Position-focus).Magnitude<budget.orbDistance then
-            local bob=motion and math.sin(t*3+orb.Position.X*.08)*.24 or 0
-            orb.Position=Vector3.new(orb.Position.X,y+bob,orb.Position.Z)
+    for i=#deposits,1,-1 do
+        local e=deposits[i]; local u=math.clamp((t-e.t)/e.duration,0,1)
+        if u>=1 then transient:release(e.part); table.remove(deposits,i) else
+            local arc=math.sin(u*math.pi)
+            e.part.Position=e.start:Lerp(e.target,u*u)+Vector3.new(math.cos(e.angle+u*4)*arc*1.8,arc*4,math.sin(e.angle+u*4)*arc*1.8)
+            local size=.65*(1-u)+.12; e.part.Size=Vector3.new(size,size,size)
+            e.part.Transparency=u*.7
         end
     end
+    orbArt.update(orbs,focus,t,budget,motion)
     if t>=nextModelsAt then
         nextModelsAt=t+.35; table.clear(activeModels)
         for _,p in ipairs(Players:GetPlayers()) do if p.Character then activeModels[p.Character]=true end end
@@ -263,7 +281,7 @@ end
         end
     end
     for model,v in pairs(visuals) do
-        if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil; clearDecoration(model) end
+        if not active[model] then for _,p in ipairs(v) do persistent:release(p) end; visuals[model]=nil; clearDecoration(model) end
     end
     for model in pairs(decorations) do if not active[model] then clearDecoration(model) end end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
