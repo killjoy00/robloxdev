@@ -1,4 +1,5 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
+local LobbyArt=require(script.Parent:WaitForChild("LobbyArt"))
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
@@ -485,6 +486,7 @@ function Arena.lobby(parent)
         local seat=Instance.new("Seat"); seat.Name="Lounge seat"; seat.Size=Vector3.new(3,1,3); seat.CFrame=CFrame.new(0,1.4,z+36+i*7)*CFrame.Angles(0,(i%2)*math.pi,0); seat.Anchored=true; seat.Material=Enum.Material.SmoothPlastic; seat.Color=Color3.fromRGB(51,82,110); seat.Parent=annex
         flat(annex,"Seat pedestal",0,.45,z+36+i*7,2.3,.9,2.3,Color3.fromRGB(39,55,79),Enum.Material.Metal,false)
     end
+    LobbyArt.decorate(folder,z,part,Arena.sign,Arena.Colors)
     return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
 function Arena.orb(parent,kind,position)
