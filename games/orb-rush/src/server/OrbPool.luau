@@ -1,14 +1,17 @@
 -- Bounded per-kind pool; only parented roots are authoritative collectibles.
 local Arena=require(script.Parent.Arena)
+local Ledger=require(game:GetService("ReplicatedStorage").Shared.PoolLedger)
 local Pool={}
 function Pool.create(folder,limit)
-    local self={free={cyan={},gold={},purple={}},count=0,serial=0}
+    local self={serial=0}
+    local ledger=Ledger.new(limit,{"cyan","gold","purple"},function(orb) orb:Destroy() end)
+    self.ledger=ledger
     function self.acquire(kind,pos,elevated)
-        local list=self.free[kind]
-        if not list then return nil end
-        local orb=table.remove(list)
-        if orb then
-            self.count-=1
+        if not ledger.free[kind] then return nil end
+        local reused=true
+        local orb=ledger.take(kind,function() reused=false; return Arena.orb(nil,kind,pos) end)
+        if not orb then return nil end
+        if reused then
             local cf=CFrame.new(pos)*CFrame.Angles(0,0,kind=="gold" and math.pi/4 or 0)
             local shell={}
             for _,p in ipairs(orb:GetDescendants()) do
@@ -21,19 +24,17 @@ function Pool.create(folder,limit)
             orb.CFrame=cf
             for _,e in ipairs(shell) do e.p.CFrame=cf*e.offset; e.p.Anchored=false; e.weld.Enabled=true end
             orb:SetAttribute("OriginY",pos.Y)
-        else orb=Arena.orb(nil,kind,pos) end
+        end
         self.serial+=1
         orb:SetAttribute("Generation",self.serial)
         orb:SetAttribute("Elevated",elevated==true)
         orb.Parent=folder
+        Arena.refreshOrbArt(orb)
         return orb
     end
     function self.release(orb)
-        if orb.Parent~=folder then return end
-        local kind=orb:GetAttribute("Kind")
+        if orb.Parent~=folder or not ledger.release(orb) then return end
         orb.Parent=nil
-        local list=self.free[kind]
-        if list and self.count<limit then table.insert(list,orb); self.count+=1 else orb:Destroy() end
     end
     function self.clear()
         for _,orb in ipairs(folder:GetChildren()) do self.release(orb) end
