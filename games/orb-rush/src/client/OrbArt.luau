@@ -39,6 +39,7 @@ function A.create(parent)
                 if e and e.generation~=generation then for _,p in ipairs(e.parts) do pool:release(p) end; e=nil end
                 if not e then e={generation=generation,parts={}}; entries[orb]=e end
                 local n=kind=="cyan" and 1 or (kind=="gold" and 2 or 3)
+                if quality.avatarDistance<=48 then n=math.min(n,2) end
                 if not motion then n=1 end
                 while #e.parts>n do pool:release(table.remove(e.parts)) end
                 while #e.parts<n do
@@ -49,12 +50,12 @@ function A.create(parent)
                 local spin=motion and t*(kind=="purple" and 1.8 or 2.6) or 0
                 for i,p in ipairs(e.parts) do
                     local a=spin+(i-1)*math.pi*2/n
-                    local radius=orb.Size.X*.64
+                    local radius=orb.Size.X*.73
                     local offset=Vector3.new(math.cos(a)*radius,kind=="cyan" and .35 or math.sin(a*2)*.35,math.sin(a)*radius)
                     p.Shape=kind=="cyan" and Enum.PartType.Ball or Enum.PartType.Block
-                    p.Size=kind=="cyan" and Vector3.new(.28,.28,.28) or (kind=="gold" and Vector3.new(.18,.65,.18) or Vector3.new(.31,.68,.31))
+                    p.Size=kind=="cyan" and Vector3.new(.16,.16,.16) or (kind=="gold" and Vector3.new(.12,.30,.12) or Vector3.new(.18,.36,.18))
                     p.CFrame=CFrame.new(orb.Position+offset)*CFrame.Angles(a*.6,a,math.pi/4)
-                    p.Transparency=.12
+                    p.Transparency=.25
                 end
             end
         end
