@@ -353,6 +353,24 @@ function Arena.build(parent,id)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
+function Arena.modeArt(map,mode)
+    local specs={
+        solo={title="SOLO RUSH",sub="YOUR BANK • YOUR SCORE",color=Arena.Colors.cyan},
+        teams={title="TEAM RUSH",sub="CYAN + GOLD • BANK FOR YOUR TEAM",color=Color3.fromRGB(116,226,170)},
+        vault={title="VAULT HUNT",sub="FOLLOW THE ACTIVE GOLD VAULT",color=Arena.Colors.gold},
+        haul={title="FULL HAUL",sub="FILL 12 • BANK COMPLETE LOADS",color=Arena.Colors.purple}
+    }
+    local spec=specs[mode] or specs.solo
+    local folder=Instance.new("Folder"); folder.Name="Mode visual identity"; folder.Parent=map.folder
+    for side=-1,1,2 do
+        Arena.sign(folder,"Mode marquee",Vector3.new(side*56,8,0),spec.title,spec.sub,spec.color,300)
+        for i=1,6 do
+            local color=mode=="teams" and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
+            local z=-30+(i-1)*12
+            flat(folder,"Mode fascia",side*57.1,2.6,z,.18,.20,8,color,Enum.Material.Neon,false).Transparency=.30
+        end
+    end
+end
 function Arena.setVault(map,pos)
     if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
     local atCenter=pos==Arena.Bank
