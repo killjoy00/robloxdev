@@ -338,10 +338,27 @@ end
 local function deposit(id,s,pos,p,bot,bankTarget)
     local amount=Rules.deposit(s)
     if amount==0 then return end
-    if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget) else bot.model:SetAttribute("OrbRushCarry",0) end
+    if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget)
+    else bot.model:SetAttribute("OrbRushCarry",0); Bots.pose(bot,"bank",clock()) end
     fx:FireAllClients("bankWorld",bankTarget or pos,amount)
 end
 local LobbyPractice=require(script.Parent:WaitForChild("LobbyPractice"))
+-- Smooth mechanism motion independently of the 10 Hz score arbitration.
+local lastMechanic=0
+Run.Heartbeat:Connect(function()
+    local t=clock()
+    if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30 then return end
+    lastMechanic=t
+    local roots={}
+    for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
+    for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
+    StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots)
+    for _,p in pairs(participants) do
+        local root=rootFor(p); local st=players[p]
+        if root and st then StageMechanics.carry(map.mechanism,root,st) end
+    end
+    for _,bot in pairs(bots) do StageMechanics.carryBot(map.mechanism,bot) end
+end)
 task.spawn(function()
     local last=clock()
     while true do
@@ -349,19 +366,12 @@ task.spawn(function()
         local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
         local contenders={}
         local active=Match.isActive(phase,t,endsAt)
-        if active then
-            updateVault(Match.remaining(t,endsAt),true)
-            local roots={}
-            for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
-            for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
-            StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots)
-        end
+        if active then updateVault(Match.remaining(t,endsAt),true) end
         for p,st in pairs(players) do
             local root,hum=rootFor(p)
             if root and hum then
                 if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
-                    StageMechanics.carry(map.mechanism,root,st)
                     if s and eligible(p,root,t) then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
@@ -400,6 +410,7 @@ task.spawn(function()
                 local s=scores[id]
                 local bankTarget=mode=="vault" and vaultPos or Arena.Bank
                 if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
+                StageMechanics.boostBot(map.mechanism,bot,t)
                 Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode)
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id]})
@@ -555,7 +566,9 @@ local function finish()
             local p=participants[row.id]; local b=bots[row.id]
             if p and players[p] then
                 place(p,lobby.podium[i]); if table.find(winners,row.id) then pose(p,"victory") end
-            elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
+            elseif b then
+                b.model:PivotTo(CFrame.new(lobby.podium[i])); if table.find(winners,row.id) then Bots.pose(b,"victory",clock()) end
+            end
         end
     end
     local celebration="burst"
@@ -564,7 +577,10 @@ local function finish()
         if p and players[p] and table.find(winners,row.id) then celebration=Career.equipped(profileView(players[p]),"celebration"); break end
     end
     fx:FireAllClients("finish",winnerText,best>0,celebration)
-    while clock()<endsAt and next(players)~=nil do broadcast(); task.wait(.25) end
+    while clock()<endsAt and next(players)~=nil do
+        for _,bot in pairs(bots) do if bot.model.Parent then Bots.animateIdle(bot,clock()) end end
+        broadcast(); task.wait(.25)
+    end
 end
 task.spawn(function()
     while true do
