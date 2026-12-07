@@ -12,7 +12,7 @@ function Scene.create(world)
             local found={}
             for _,p in ipairs(Tags:GetTagged("OrbRushSceneDetail")) do
                 if p:IsA("BasePart") and p:IsDescendantOf(world) then
-                    found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110}
+                    found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110,emitter=p:GetAttribute("SceneEmitter") and p:FindFirstChildWhichIsA("ParticleEmitter",true) or nil}
                 end
             end
             for p,e in pairs(entries) do if not found[p] and p.Parent then p.LocalTransparencyModifier=0; if e.kind then p.CFrame=e.base end end end
@@ -24,6 +24,7 @@ function Scene.create(world)
                 local limit=quality.avatarDistance<=48 and e.threshold*.58 or (quality.avatarDistance<=72 and e.threshold*.80 or e.threshold)
                 local hidden=distance>limit
                 p.LocalTransparencyModifier=hidden and 1 or 0
+                if e.emitter then e.emitter.Enabled=not hidden and motion and quality.particles>.3 end
                 if e.kind and not hidden and motion then
                     if e.kind=="rotor" then p.CFrame=e.base*CFrame.Angles(0,t*.7,0)
                     elseif e.kind=="float" then p.CFrame=e.base+Vector3.new(0,.5*math.sin(t*.8+e.base.Position.X),0)
