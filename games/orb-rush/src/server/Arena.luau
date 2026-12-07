@@ -1,4 +1,4 @@
-local Lighting = game:GetService("Lighting")
+local Look=require(script.Parent:WaitForChild("ArenaLook"))
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
@@ -106,15 +106,7 @@ end
 function Arena.build(parent,id)
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
-    Lighting.ClockTime=({temple=14,sky=16,reactor=22,frost=8,harbor=17.5})[id] or 19
-    Lighting.Brightness=2.4; Lighting.Ambient=theme.ground:Lerp(white,.30)
-    Lighting.OutdoorAmbient=theme.ground:Lerp(white,.50)
-    local bloom=Lighting:FindFirstChild("OrbRushBloom") or Instance.new("BloomEffect")
-    bloom.Name="OrbRushBloom"; bloom.Intensity=.18; bloom.Size=18; bloom.Threshold=1.45; bloom.Parent=Lighting
-    local atmosphere=Lighting:FindFirstChild("OrbRushAtmosphere") or Instance.new("Atmosphere")
-    atmosphere.Name="OrbRushAtmosphere"; atmosphere.Density=id=="sky" and .24 or .16; atmosphere.Haze=id=="temple" and .65 or .25
-    atmosphere.Color=id=="temple" and Color3.fromRGB(215,229,195) or Color3.fromRGB(190,215,255)
-    atmosphere.Decay=theme.ground:Lerp(white,.55); atmosphere.Glare=.04; atmosphere.Parent=Lighting
+    Look.light(id,theme)
     flat(map,"Main competition deck",0,-1,0,116,2,116,theme.ground,Enum.Material.Slate,true)
     flat(map,"Lower structure",0,-4,0,119,4,119,theme.ground:Lerp(Color3.new(0,0,0),.35),Enum.Material.Metal,true)
     for _,side in ipairs({-1,1}) do
@@ -260,7 +252,7 @@ function Arena.build(parent,id)
                 local z=(i-2.5)*26
                 disk(map,"Reactor tower",Vector3.new(side*66,7,z),5,14,Color3.fromRGB(70,65,73),Enum.Material.Metal,false)
                 disk(map,"Core glow",Vector3.new(side*66,14.2,z),4.7,.4,theme.accent,Enum.Material.Neon,false)
-                flat(map,"Energy conduit",side*66,12,0,2,1,108,theme.accent,Enum.Material.Neon,false).Transparency=.35
+                if i==1 then flat(map,"Energy conduit",side*66,12,0,2,1,108,theme.accent,Enum.Material.Neon,false).Transparency=.35 end
             end
         end
     elseif id=="frost" then
@@ -335,6 +327,7 @@ function Arena.build(parent,id)
             end
         end
     end
+    Look.decorate(map,id,theme,part,Arena.sign)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
