@@ -56,11 +56,11 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         if part then table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()}) end
         local t=workspace:GetServerTimeNow()
         pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
-        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
+        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a],a=="purple" and 2 or 1); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
         if a=="purple" then burst(b,purple,6,3) end
     elseif kind=="bank" then
         pickupChain=0
-        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold); cue("bank",{0,7,12})
+        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3); cue("bank",{0,7,12})
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         for i=1,math.min(8,a) do
             local angle=i*math.pi/4
@@ -76,7 +76,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
             cameraFX.dashUntil=workspace:GetServerTimeNow()+.35
-            for i=1,5 do
+            local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
+            for i=1,motion and 5 or 1 do
                 local pos=a-b*i*1.7
                 local streak=transient:acquire("Dash streak",cyan,.28,pos)
                 if streak then
@@ -91,18 +92,18 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
-    elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold)
-    elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
+    elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
+    elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125),3)
     elseif kind=="event" then
-        if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
+        if state and state.playing then flash(a,purple,2); cue("event",{0,3,7,12}); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • match queued"),cyan); play("bank",1.2)
     elseif kind=="relay" then
         if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
     elseif kind=="vaultMove" then
-        if state and state.playing then flash("VAULT MOVED • follow gold",gold); cue("event",{0,7,12}); ring(a,gold,20) end
+        if state and state.playing then flash("VAULT MOVED • follow gold",gold,3); cue("event",{0,7,12}); ring(a,gold,20) end
     elseif kind=="chargeOpen" then
         if state and state.playing then flash("DASH RECHARGE OPEN",cyan); cue("event",{0,5,12}); ring(a,cyan,12) end
-    elseif kind=="recharged" then flash("DASH RECHARGED",cyan); burst(a,cyan,8,4); cue("bank",{0,12})
+    elseif kind=="recharged" then flash("DASH RECHARGED",cyan,2); burst(a,cyan,8,4); cue("bank",{0,12})
     elseif kind=="activityStart" then flash(a.." • GO!",cyan); cue("event",{0,7,12})
     elseif kind=="activityStep" then flash(a.."/"..b.." targets",cyan); play("pickup",1+a*.05)
     elseif kind=="activityTimeout" then flash(a.." • time up",gold); play("finish",.75)
@@ -219,7 +220,10 @@ end
     end
     for _,orb in ipairs(orbs:GetChildren()) do
         local y=orb:GetAttribute("OriginY")
-        if y and root and (orb.Position-root.Position).Magnitude<70 then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
+        if y and root and (orb.Position-root.Position).Magnitude<70 then
+            local bob=motion and math.sin(t*3+orb.Position.X*.08)*.24 or 0
+            orb.Position=Vector3.new(orb.Position.X,y+bob,orb.Position.Z)
+        end
     end
     local active={}
     for _,p in ipairs(Players:GetPlayers()) do if p.Character then active[p.Character]=true end end
@@ -249,7 +253,7 @@ end
     local activityTarget=state and not state.inMatch and state.activityTarget and state.activity and t<state.activity.deadline
     if activityTarget then
         if not activityMarker then activityMarker=effectPart("Arcade target","cyan",2,state.activityTarget) end
-        activityMarker.Position=state.activityTarget+Vector3.new(0,math.sin(t*5)*.25,0)
+        activityMarker.Position=state.activityTarget+Vector3.new(0,motion and math.sin(t*5)*.25 or 0,0)
     elseif activityMarker then activityMarker:Destroy(); activityMarker=nil end
     local charge=state and state.playing and state.chargePos and t<state.chargeUntil and not state.chargeUsed
     if charge then
@@ -262,7 +266,7 @@ end
         chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))*CFrame.Angles(0,0,math.pi/2)
         chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="CHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
-    local trialTarget=state and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and (state.trial.next>1 or state.tutorial>=2)
+    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and state.trial
     if trialTarget then
         if not trialMarker then
             trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)
