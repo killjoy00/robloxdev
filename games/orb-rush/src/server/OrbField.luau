@@ -5,11 +5,13 @@ local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Arcade=require(RS.Shared.Arcade)
 local Experience=require(RS.Shared.Experience)
-local Arena=require(script.Parent.Arena)
+local Pool=require(script.Parent.OrbPool)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context)
     local self={}
+    local pool=Pool.create(orbFolder,90)
+    self.clear=pool.clear
     function self.supply(scores)
         local count=0; for _ in pairs(scores) do count+=1 end
         return Match.supply(count)
@@ -37,9 +39,7 @@ function Field.create(orbFolder,rng,context)
             end
         end
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
-        local orb=Arena.orb(orbFolder,kind or Rules.kind(rng:NextNumber(),remaining),pos)
-        orb:SetAttribute("Elevated",elevated==true)
-        return orb
+        return pool.acquire(kind or Rules.kind(rng:NextNumber(),remaining),pos,elevated)
     end
     function self.wave(spec,pos,count)
         local turn=rng:NextInteger(0,3)
@@ -76,7 +76,7 @@ function Field.create(orbFolder,rng,context)
             local closest=Match.claim(contenders,kind,serial,slots)
             if closest and Rules.collect(closest.s,kind) then
                 serial+=1
-                local pos=orb.Position; orb:Destroy()
+                local pos=orb.Position; pool.release(orb)
                 onCollect(closest,kind,pos,value)
             end
         end
