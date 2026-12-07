@@ -215,12 +215,20 @@ local function visibility()
     queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
     local modal=career.Visible and plan and plan.short
-    top.Visible=not modal
+    local tinyVote=vote.Visible and plan and plan.tiny
+    top.Visible=not modal and not tinyVote
     if modal then
         careerToggle.Position=UDim2.fromOffset(8,4); careerToggle.Size=UDim2.fromOffset(104,44)
         career.Position=UDim2.fromOffset(8,52); career.Size=UDim2.fromOffset(plan.w-16,plan.h-60)
         queueToggle.Visible=false
     elseif plan then put(careerToggle,plan.careerButton); put(career,plan.career) end
+    if plan then
+        put(queueToggle,plan.queueButton); put(mute,plan.mute); put(vote,plan.vote)
+        if tinyVote then
+            careerToggle.Position=UDim2.fromOffset(plan.careerButton.x,4); queueToggle.Position=UDim2.fromOffset(plan.queueButton.x,4); mute.Position=UDim2.fromOffset(plan.mute.x,4)
+            vote.Position=UDim2.fromOffset(plan.vote.x,54)
+        end
+    end
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
     mute.Visible=not result.Visible and not modal
@@ -427,6 +435,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         btn.BackgroundColor3=s.modeVote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
     end
     voteSub.Text=votePage==3 and (s.modeVote and Arcade.ModeInfo[s.modeVote].goal or "Choose a mode • ties solo") or (s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Arena ties rotate • mode ties solo")
+    if plan and plan.tiny and vote.Visible then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
     careerPanel:update(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
