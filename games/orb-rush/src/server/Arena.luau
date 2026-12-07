@@ -535,8 +535,11 @@ function Arena.lobby(parent)
     return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
 function Arena.refreshOrbArt(orb)
-    if orb:GetAttribute("Kind")~="purple" then return end
-    if Imported.attachRare(orb) then
+    local kind=orb:GetAttribute("Kind")
+    if Imported.attachOrb(orb,kind) then
+        local fallback=orb:FindFirstChild("Rare orb halo")
+        if fallback then fallback:Destroy() end
+    elseif kind=="purple" and Imported.attachRare(orb) then
         local fallback=orb:FindFirstChild("Rare orb halo")
         if fallback then fallback:Destroy() end
     end
@@ -549,19 +552,19 @@ function Arena.orb(parent,kind,position)
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
     -- Shell geometry is a non-colliding visual child, never a second pickup.
     local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
-    local imported=kind=="purple" and Imported.attachRare(p)
+    local imported=Imported.attachOrb(p,kind) or (kind=="purple" and Imported.attachRare(p))
     if kind~="cyan" and not imported then
         local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
     end
-    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
+    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.65; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
     if kind~="cyan" then
-        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(45,26); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=36; label.AlwaysOnTop=false; label.Parent=p
-        local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.2; value.Font=Enum.Font.GothamBlack; value.TextSize=16; value.Parent=label
+        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(42,22); label.StudsOffset=Vector3.new(0,1.7,0); label.MaxDistance=32; label.AlwaysOnTop=false; label.Parent=p
+        local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.2; value.Font=Enum.Font.GothamMedium; value.TextSize=15; value.Parent=label
     end
     local att=Instance.new("Attachment"); att.Parent=p
     local emitter=Instance.new("ParticleEmitter")
     emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"; emitter.Color=ColorSequence.new(p.Color); emitter.LightEmission=.8
-    emitter.Rate=kind=="cyan" and 0 or 3; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
+    emitter.Rate=kind=="cyan" and 0 or 1; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
     emitter.Size=NumberSequence.new(.35,0); emitter.Parent=att
     return p
 end
