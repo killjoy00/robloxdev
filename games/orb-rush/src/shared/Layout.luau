@@ -24,6 +24,10 @@ function Layout.plan(w,h,touch)
     local dashY=touch and math.max(y+48,h-(short and 110 or 165)-dashH) or h-dashH-14
     local tiny=w<310 and h<300
     local guideW=math.min(compact and 182 or 236,w-16,tiny and w-dashW-28 or math.huge)
+    local guideX=tiny and 8 or (w-guideW)/2
+    if guideY<dashY+dashH and dashY<guideY+40 and guideX+guideW>w-12-dashW then
+        guideX=8; guideW=math.min(guideW,w-dashW-28)
+    end
     local leadW=math.min(198,tiny and w-dashW-28 or math.huge)
     local leadY=short and 54 or panelY
     local leadH=math.min(157,h-leadY-(short and 8 or (compact and 48 or 4)))
@@ -48,7 +52,7 @@ function Layout.plan(w,h,touch)
         lead=rect(compact and 8 or w-8-leadW,leadY,leadW,leadH),
         dash=rect(w-12-dashW,dashY,dashW,dashH),
         toast=rect(toastX,toastY,toastW,28),
-        guide=rect(tiny and 8 or (w-guideW)/2,guideY,guideW,40),
+        guide=rect(guideX,guideY,guideW,40),
         vote=rect((w-voteW)/2,voteY,voteW,voteH),
         career=rect((w-careerW)/2,panelY,careerW,careerH),
         result=rect((w-resultW)/2,math.min(y+6,h-resultH-4),resultW,resultH),
