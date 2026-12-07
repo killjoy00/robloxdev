@@ -11,7 +11,7 @@ function Practice.step(p,st,root,lobby,clock,place,lobbyPos,fx)
     if root.Position.Y< -8 or relative.Y>26 or math.abs(relative.X)>48 or relative.Z< -30 or relative.Z>76 then
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil; place(p,lobbyPos(p)); return
     end
-    if not st.queued then
+    if not st.queued and st.tutorial>=3 then
         local activity=st.activity
         if activity and activity.start then
             local station=lobby.activities[activity.kind]
