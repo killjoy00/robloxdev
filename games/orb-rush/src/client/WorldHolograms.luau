@@ -8,6 +8,7 @@ local gold=Color3.fromRGB(255,205,70)
 local violet=Color3.fromRGB(192,106,255)
 function H.create(parent)
     local pool=Pool.new(parent,40)
+    local demonstration=require(script.Parent.TrainingDemonstration).create(parent)
     local currentKey=""
     local parts={}
     local marker=Instance.new("Part"); marker.Name="Local instruction beacon"; marker.Size=Vector3.new(.2,.2,.2)
@@ -29,6 +30,7 @@ function H.create(parent)
         if key~=currentKey then
             currentKey=key; resize(0,cyan)
         end
+        if lesson~=nil and lesson~=false then demonstration.update(lesson,state,root,t,motion) else demonstration.hide() end
         if preview and t<preview.untilAt+.25 then
             marker.Parent=parent; marker.Position=preview.pos+Vector3.new(0,3,0)
             text.Text=preview.name.."\nAREA PREVIEW • "..math.max(0,math.ceil(preview.untilAt-t)).."s"; text.TextColor3=violet
