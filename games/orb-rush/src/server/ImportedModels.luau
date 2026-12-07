@@ -6,6 +6,7 @@ local M={}
 M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346}
 local cache={}
 local loading=false
+local nextAttempt=0
 local function sanitize(loaded)
     local model=Instance.new("Model")
     local count=0
@@ -23,10 +24,12 @@ local function sanitize(loaded)
     return model
 end
 function M.preload()
-    if loading then return end
-    loading=true
+    local now=os.clock()
+    if loading or now<nextAttempt then return end
+    loading=true; nextAttempt=now+15
     task.spawn(function()
         for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor"}) do
+            if cache[name] then continue end
             local id=M.IDs[name]
             local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
             if ok and loaded then
@@ -35,6 +38,7 @@ function M.preload()
                 else warn("Orb Rush model contained no renderable MeshParts",name,id) end
             else warn("Orb Rush model unavailable; retaining procedural fallback",name,id) end
         end
+        loading=false
     end)
 end
 function M.clone(name,parent,center,targetWidth,targetHeight,tint)
@@ -61,6 +65,7 @@ end
 function M.attachRare(root)
     -- This imported model is presentation-only. The original orb remains
     -- the sole authoritative collectible and distance-check position.
+    if root:FindFirstChild("Imported rare") then return true end
     local model=M.clone("rare",root,root.Position-Vector3.new(0,root.Size.Y*.57,0),root.Size.X*1.16,root.Size.Y*1.25)
     if not model then return false end
     for _,p in ipairs(model:GetChildren()) do
