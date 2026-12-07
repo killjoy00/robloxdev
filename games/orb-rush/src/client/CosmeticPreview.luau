@@ -1,11 +1,9 @@
 -- One on-demand 3D cosmetic preview. No avatar fetches, remotes or animation loop.
 -- Locked items can be inspected without equipping or altering profile state.
 local Preview={}
-local white=Color3.fromRGB(241,249,255)
-local cyan=Color3.fromRGB(53,232,255)
-local function new(class,parent,props)
-    local o=Instance.new(class); for k,v in pairs(props) do o[k]=v end; o.Parent=parent; return o
-end
+local UI=require(script.Parent.UI)
+local white,cyan=UI.color.white,UI.color.cyan
+local new=UI.new
 local function button(parent,name,x,w)
     local b=new("TextButton",parent,{Name=name,Text=name,Position=UDim2.new(x,4,1,-48),Size=UDim2.new(w,-8,0,44),BackgroundColor3=Color3.fromRGB(32,76,105),TextColor3=white,Font=Enum.Font.GothamBold,TextSize=13,BorderSizePixel=0,ZIndex=12})
     new("UICorner",b,{CornerRadius=UDim.new(0,8)}); return b
