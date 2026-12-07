@@ -45,6 +45,14 @@ function S.build(parent,id,theme,part,sign)
         end
         route.status=make("Flow signal",Vector3.new(1.2,3,.5),Vector3.new(4,1.5,0),cyan,Enum.Material.Neon,false)
     end
+    route.segments={}
+    for i=1,5 do
+        local segment=make("Route timer segment",Vector3.new(.75,.24,.36),Vector3.new((i-3)*.92,6.0,-.5),theme.accent,Enum.Material.Neon,false)
+        table.insert(route.segments,segment)
+    end
+    if route.gate then
+        route.gateTrim=make("Gate luminous lintel",Vector3.new(6.6,.38,.45),Vector3.new(0,4.4,-.82),theme.accent,Enum.Material.Neon,false)
+    end
     return route
 end
 function S.step(route,elapsed,roots)
@@ -58,7 +66,9 @@ function S.step(route,elapsed,roots)
         local nextPos=route.origin+Vector3.new(Rules.shuttle(cfg,elapsed),route.deckTop-.5,0)
         route.previous=previous; route.delta=nextPos-previous
         route.deck.Position=nextPos; route.strip.Position=nextPos+Vector3.new(0,.55,0)
-        route.label.Text="Moving platform • board at either end"
+        local status,eta=Rules.shuttleStatus(cfg,elapsed)
+        route.displayStatus=status; seconds=eta
+        route.label.Text=status=="BOARD" and ("BOARD NOW • departs "..eta.."s") or ("SHUTTLE ARRIVES "..eta.."s")
     elseif route.gate then
         local occupied=false
         for _,root in ipairs(roots) do
@@ -70,12 +80,19 @@ function S.step(route,elapsed,roots)
         route.gate.CanCollide=not open; route.gate.CanQuery=not open
         route.gate.Transparency=open and .78 or .05
         route.status.Color=open and cyan or gold
+        route.displayStatus=hold and "SAFE HOLD" or (open and "OPEN" or "CLOSED")
+        route.gateTrim.Position=route.origin+Vector3.new(0,open and 5.05 or 4.4,-.82)
+        route.gateTrim.Color=open and cyan or gold
         route.label.Text=hold and "SAFE HOLD • closes when clear" or (open and ("OPEN • "..seconds.."s") or ("CLOSED • "..seconds.."s • use side path"))
     else
+        route.displayStatus=open and "ACTIVE" or "CHARGING"
         route.status.Color=open and cyan or muted
         route.lane.Transparency=open and .34 or .81
         route.label.Text=open and ("BOOST ACTIVE • "..seconds.."s") or ("CHARGING • "..seconds.."s")
     end
+    route.seconds=seconds
+    local lit=math.clamp(math.ceil(seconds/math.max(1,cfg.period)*5),1,5)
+    for i,p in ipairs(route.segments) do p.Color=i<=lit and (route.active and cyan or gold) or muted; p.Transparency=i<=lit and .12 or .72 end
     route.lastElapsed=elapsed
 end
 function S.carry(route,root,st)
