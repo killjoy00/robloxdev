@@ -42,11 +42,11 @@ function C.create(gui,action)
     end
     for i,id in ipairs(Rules.Maps) do
         local entry=tile(id,names[id],"0 votes",accents[id],i,6); mapButtons[id]=entry
-        entry.button.Activated:Connect(function() if self.eligible then action:FireServer("vote",id) end end)
+        entry.button.Activated:Connect(function() self.choose("arena",id) end)
     end
     for i,id in ipairs(Arcade.ModeOrder) do
         local entry=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],i,4); modeButtons[id]=entry
-        entry.button.Activated:Connect(function() if self.eligible then action:FireServer("mode",id) end end)
+        entry.button.Activated:Connect(function() self.choose("mode",id) end)
     end
     local footer=UI.label(panel,"Vote status","Pick one of each",UDim2.fromOffset(5,141),UDim2.new(1,-10,0,16),11,c.muted,false)
     footer.ZIndex=11
@@ -54,6 +54,17 @@ function C.create(gui,action)
         for _,entry in pairs(mapButtons) do entry.button.Visible=self.page=="arena" end
         for _,entry in pairs(modeButtons) do entry.button.Visible=self.page=="mode" end
         for key,b in pairs(tabs) do b.BackgroundColor3=self.page==key and c.selected or c.button end
+    end
+    function self.choose(category,id)
+        if not self.eligible or not self.opened or self.page~=category then return false end
+        if category=="arena" and mapButtons[id] then action:FireServer("vote",id); return true end
+        if category=="mode" and modeButtons[id] then action:FireServer("mode",id); return true end
+        return false
+    end
+    function self.setPage(key)
+        if not tabs[key] then return end
+        self.page=key; page()
+        if self.lastState then self.update(self.lastState) end
     end
     function self.layout(plan)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
@@ -95,7 +106,7 @@ function C.create(gui,action)
         tabs.mode.Text=state.modeVote and "Mode ✓" or "Mode"
         footer.Text=self.page=="arena" and (state.vote and names[state.vote].." selected" or "Choose an arena") or (state.modeVote and B.modeNames[state.modeVote].." selected" or "Choose a mode")
     end
-    for key,b in pairs(tabs) do b.Activated:Connect(function() self.page=key; page(); if self.lastState then self.update(self.lastState) end end) end
+    for key,b in pairs(tabs) do b.Activated:Connect(function() self.setPage(key) end) end
     open.Activated:Connect(function() self.setOpen(not self.opened) end)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
