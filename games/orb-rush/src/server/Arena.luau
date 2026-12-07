@@ -1,4 +1,5 @@
 local Lighting = game:GetService("Lighting")
+local Tags=game:GetService("CollectionService")
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
@@ -14,6 +15,7 @@ Arena.Maps = {
 }
 Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
 local white=Color3.fromRGB(237,246,255)
+local pulsing={["Bank beacon"]=true,["Vault ring segment"]=true,["Core glow"]=true,["Crane tip"]=true,["Sky antenna light"]=true,["Arrival light"]=true,["Ceremony light"]=true,["Landmark crown"]=true}
 local function part(parent,name,size,cf,color,material,collide)
     local p=Instance.new("Part")
     p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
@@ -21,6 +23,7 @@ local function part(parent,name,size,cf,color,material,collide)
     if not p.CanCollide then p.CanQuery=false; p.CastShadow=false end
     p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
     p.Parent=parent
+    if pulsing[name] and not p.CanCollide then Tags:AddTag(p,"OrbRushAmbientLight") end
     return p
 end
 Arena.part=part
