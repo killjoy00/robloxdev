@@ -44,12 +44,14 @@ function V.create(button,id)
     local accent=shades[id]
     local picture=UI.new("ViewportFrame",button,{Name="Arena miniature",BackgroundColor3=UI.color.dark,BorderSizePixel=0,
         Ambient=Color3.fromRGB(168,185,210),LightColor=UI.color.white,LightDirection=Vector3.new(-1,-1,-1),Visible=false})
-    UI.round(picture,6); miniature(picture,id,accent)
+    UI.round(picture,6)
+    local built=false
     local name=UI.label(button,"Arena name",names[id],UDim2.fromOffset(3,3),UDim2.new(1,-6,0,26),12,UI.color.white,true)
     name.TextWrapped=true; name.TextTruncate=Enum.TextTruncate.None
     local count=UI.label(button,"Votes","0 votes",UDim2.fromOffset(3,29),UDim2.new(1,-6,0,13),10,UI.color.muted,false)
     local self={}
     function self.layout(expanded)
+        if expanded and not built then miniature(picture,id,accent); built=true end
         picture.Visible=expanded
         picture.Position=UDim2.fromOffset(4,4); picture.Size=UDim2.new(1,-8,0,60)
         name.Position=UDim2.fromOffset(3,expanded and 66 or 2)
