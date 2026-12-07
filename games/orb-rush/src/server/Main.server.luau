@@ -8,6 +8,7 @@ local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
 local Match=require(RS.Shared:WaitForChild("Match"))
 local Career=require(RS.Shared:WaitForChild("Career"))
+local Modes=require(RS.Shared:WaitForChild("Modes"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 -- Local Studio playtests never touch the real profile store.
@@ -33,6 +34,8 @@ local round=0
 local endsAt=0
 local scores,participants,bots,votes={}, {}, {}, {}
 local seats,claimSerial,slots={},0,0
+local mode,modeVotes,teams,departed="solo",{}, {}, {cyan=0,gold=0}
+local relayPos,relayUntil=nil,0
 local players={}
 local results={}
 local winnerText=""
@@ -113,6 +116,7 @@ local function syncCosmetics(p,st)
     char:SetAttribute("OrbRushTrail",Career.equipped(data,"trail"))
     char:SetAttribute("OrbRushTitle",Career.equipped(data,"title"))
     char:SetAttribute("OrbRushLevel",Career.progress(data).level)
+    char:SetAttribute("OrbRushTeam",teams[p.UserId] or "")
 end
 local function carryVisual(p,s)
     if p.Character then p.Character:SetAttribute("OrbRushCarry",s and s.carry or 0) end
@@ -131,7 +135,7 @@ local function ranking()
         if p or bot then
             local prev=rows[#rows]
             local rank=prev and prev.points==r.bank and prev.rank or #rows+1
-            table.insert(rows,{id=r.id,name=p and p.DisplayName or bot.name,bot=bot~=nil,rank=rank,points=r.bank,collected=r.collected,largest=r.largest})
+            table.insert(rows,{id=r.id,name=p and p.DisplayName or bot.name,bot=bot~=nil,rank=rank,points=r.bank,collected=r.collected,largest=r.largest,team=teams[r.id]})
         end
     end
     return rows
@@ -144,6 +148,8 @@ local function stateFor(p,rows,counts)
     local day,week=Career.periods(os.time())
     local profile=Profile.public(profileView(st),day,week)
     local tutorial=st.tutorial
+    local _,modeCounts=Modes.choose(modeVotes)
+    local teamScores=Modes.totals(scores,teams,departed)
     local inMatch=(phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p
     local playing=phase=="PLAYING" and inMatch
     local currentEvent=clock()<eventUntil and eventName or ""
@@ -154,7 +160,7 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
-        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],
+        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,trial=st.trial,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
         winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,
@@ -174,7 +180,8 @@ local function broadcast()
     lobby.board.Text=#lines>0 and table.concat(lines,"  |  ") or "Waiting for players"
     if phase=="PLAYING" or phase=="COUNTDOWN" then
         local leader=rows[1]
-        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(leader and ("\n#1 "..leader.name.." • "..leader.points) or "")
+        local teamScore=Modes.totals(scores,teams,departed)
+        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(mode=="teams" and ("\nCyan "..teamScore.cyan.." : "..teamScore.gold.." Gold") or (leader and ("\n#1 "..leader.name.." • "..leader.points) or ""))
     elseif phase=="RESULTS" then
         lobby.live.Text=winnerText
     elseif phase=="INTERMISSION" then
@@ -191,6 +198,7 @@ local function onCharacter(p,c)
     if not root or not hum or p.Character~=c or players[p]~=st then return end
     local destination=((phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p) and st.roundSpawn or lobbyPos(p)
     place(p,destination); carryVisual(p,scoreFor(p)); syncCosmetics(p,st)
+    st.trial={next=1,best=st.trial.best or 0,finished=0}; st.trialContact=nil
     if not participants[p.UserId] and st.tutorial==1 then c:SetAttribute("OrbRushCarry",1) end
     hum.Died:Connect(function()
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
@@ -198,7 +206,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil}
+    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
@@ -232,8 +240,12 @@ Players.PlayerRemoving:Connect(function(p)
         if #st.pending>0 then retired[st]=true; saveWorker(st) end
         players[p]=nil
     end
-    if phase~="RESULTS" then scores[p.UserId]=nil; participants[p.UserId]=nil; seats[p.UserId]=nil end
-    votes[p.UserId]=nil
+    if phase~="RESULTS" then
+        local id=p.UserId; local team=teams[id]
+        if mode=="teams" and team and scores[id] then departed[team]+=scores[id].bank end
+        scores[id]=nil; participants[id]=nil; seats[id]=nil; teams[id]=nil
+    end
+    votes[p.UserId]=nil; modeVotes[p.UserId]=nil
 end)
 task.spawn(function()
     while true do
@@ -284,12 +296,14 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" then return end
     st.actionAt[action]=t
     if action=="ready" then
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and (phase~="COUNTDOWN" and not (phase=="PLAYING" and participants[p.UserId]==p)) and type(arg)=="boolean" then
-        st.queued=arg; if not arg then votes[p.UserId]=nil end; broadcast()
+        st.queued=arg; if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil end; broadcast()
+    elseif action=="mode" and phase=="INTERMISSION" and st.queued and (arg=="solo" or arg=="teams") then
+        modeVotes[p.UserId]=arg; broadcast()
     elseif action=="equip" and not (phase=="PLAYING" and participants[p.UserId]==p) and phase~="COUNTDOWN" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.slot)~="string" or type(arg.item)~="string" or #arg.slot>12 or #arg.item>24 then return end
         local data=profileView(st)
@@ -356,14 +370,30 @@ local function wave(name,pos,count)
     end
     fx:FireAllClients("event",name,pos)
 end
-local function deposit(id,s,pos,p,bot)
+local function deposit(id,s,pos,p,bot,bankTarget)
     local amount=Rules.deposit(s)
     if amount==0 then return end
-    if p then carryVisual(p,s); fx:FireClient(p,"bank",amount,pos) else bot.model:SetAttribute("OrbRushCarry",0) end
-    fx:FireAllClients("bankWorld",pos,amount)
+    if p then carryVisual(p,s); fx:FireClient(p,"bank",amount,pos,bankTarget) else bot.model:SetAttribute("OrbRushCarry",0) end
+    fx:FireAllClients("bankWorld",bankTarget or pos,amount)
 end
 local function practice(p,st,root)
-    if root.Position.Y< -8 or (planar(root.Position-Arena.Lobby).Magnitude>53) then place(p,lobbyPos(p)); return end
+    if root.Position.Y< -8 or (planar(root.Position-Arena.Lobby).Magnitude>53) then
+        st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; place(p,lobbyPos(p)); return
+    end
+    if not st.queued then
+        local contact=nil
+        for i,point in ipairs(lobby.checkpoints) do
+            if (point-root.Position).Magnitude<2.6 then contact=i; break end
+        end
+        if contact and st.trialContact~=contact then
+            local old=st.trial
+            local nextRun,finished=Modes.checkpoint(old,contact,#lobby.checkpoints,clock())
+            st.trial=nextRun
+            if finished then fx:FireClient(p,"trialFinish",nextRun.finished,nextRun.best)
+            elseif nextRun~=old then fx:FireClient(p,"trialStep",contact,#lobby.checkpoints) end
+        end
+        st.trialContact=contact
+    end
     local step=Match.tutorialStep(st.tutorial,(root.Position-Arena.PracticeOrb).Magnitude<5,planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8)
     if step~=st.tutorial then
         st.tutorial=step; if p.Character then p.Character:SetAttribute("OrbRushCarry",step==1 and 1 or 0) end; fx:FireClient(p,"practice",step)
@@ -406,7 +436,9 @@ task.spawn(function()
         if active then
             for id,bot in pairs(bots) do
                 local s=scores[id]
-                Bots.step(bot,s,orbFolder,Arena.Bank,Match.remaining(t,endsAt),t,dt,map.folder)
+                local bankTarget=Arena.Bank
+                if relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder)
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id]})
             end
             for _,orb in ipairs(orbFolder:GetChildren()) do
@@ -427,8 +459,14 @@ task.spawn(function()
                 end
             end
             for _,c in ipairs(contenders) do
-                if c.s.carry>0 and planar(c.pos).Magnitude<=Rules.BankRadius and c.pos.Y<8 and c.pos.Y> -1 then
-                    deposit(c.id,c.s,c.pos,c.p,c.bot)
+                if c.s.carry>0 then
+                    local relayOpen=relayPos~=nil and t<relayUntil
+                    local distance=planar(c.pos-Arena.Bank).Magnitude
+                    local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
+                    if Modes.canBank(distance,c.pos.Y,relayDistance,c.pos.Y,relayOpen) then
+                        local target=distance<=Rules.BankRadius and Arena.Bank or relayPos
+                        deposit(c.id,c.s,c.pos,c.p,c.bot,target)
+                    end
                 end
             end
         end
@@ -439,11 +477,11 @@ local function anyQueued()
     return false
 end
 local function intermission()
-    phase="INTERMISSION"; votes={}; scores={}; participants={}; bots={}; results={}; seats={}; claimSerial=0
+    phase="INTERMISSION"; votes={}; modeVotes={}; scores={}; participants={}; bots={}; results={}; seats={}; teams={}; departed={cyan=0,gold=0}; claimSerial=0; relayPos=nil; relayUntil=0
     botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
     eventName=""; eventUntil=0; winnerText=""
     for p,st in pairs(players) do
-        place(p,lobbyPos(p)); st.nextDash=0; st.reward=nil; carryVisual(p,nil)
+        if st.queued then place(p,lobbyPos(p)) end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
         if p.Character and st.tutorial==1 then p.Character:SetAttribute("OrbRushCarry",1) end
     end
     endsAt=clock()+Rules.Intermission
@@ -456,7 +494,7 @@ end
 local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
-    mapId=chosen; maps:ClearAllChildren(); map=Arena.build(maps,mapId)
+    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId)
     local roster={}
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
     if #roster==0 then return false end
@@ -472,13 +510,15 @@ local function begin()
         local st=players[p]
         if st then
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
-            st.roundSpawn=startPos(i); st.nextDash=0
-            place(p,st.roundSpawn); carryVisual(p,scores[p.UserId])
+            if mode=="teams" then teams[p.UserId]=Modes.team(i) end
+            st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil
+            place(p,st.roundSpawn); carryVisual(p,scores[p.UserId]); syncCosmetics(p,st)
         end
     end
     for i=1,math.max(0,Rules.TargetPlayers-#roster) do
         local b=Bots.create(botFolder,i,startPos(#roster+i))
         bots[b.id]=b; scores[b.id]=Rules.new(); seats[b.id]=#roster+i
+        if mode=="teams" then teams[b.id]=Modes.team(#roster+i); b.model:SetAttribute("OrbRushTeam",teams[b.id]) end
     end
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
@@ -498,6 +538,7 @@ local function begin()
         if e then
             local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
             wave(e.at==30 and "ORB RUSH!" or "ORB SHOWER",pos,e.count)
+            if e.at==43 then relayPos=pos; relayUntil=clock()+12; fx:FireAllClients("relay",pos,relayUntil) end
         end
         broadcast(); task.wait(.25)
     end
@@ -507,12 +548,17 @@ local function finish()
     phase="RESULTS"; seconds=0; endsAt=clock()+Rules.ResultsSeconds
     results=ranking()
     local winners,best=Rules.winners(scores)
+    local teamTotals,winningTeams
+    if mode=="teams" then winners,best,teamTotals,winningTeams=Modes.winners(scores,teams,departed) end
     local names={}
     for _,id in ipairs(winners) do
         local p=participants[id]; local b=bots[id]
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
-    winnerText=best>0 and (#names>1 and "Shared victory • "..best.." points" or (names[1].." wins • "..best.." points")) or "No points banked"
+    if mode=="teams" and best>0 then
+        winnerText=(winningTeams.cyan and winningTeams.gold and "Team tie" or (winningTeams.cyan and "Cyan wins" or "Gold wins")).." • "..teamTotals.cyan.." : "..teamTotals.gold
+    else winnerText=best>0 and (#names>1 and "Shared victory • "..best.." points" or (names[1].." wins • "..best.." points")) or "No points banked" end
+    relayPos=nil; relayUntil=0
     orbFolder:ClearAllChildren()
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
@@ -527,7 +573,7 @@ local function finish()
         end
     end
     for p,st in pairs(players) do
-        carryVisual(p,nil); place(p,lobbyPos(p))
+        if participants[p.UserId]==p then carryVisual(p,nil); place(p,lobbyPos(p)) end
     end
     for i=1,math.min(3,#results) do
         local row=results[i]
@@ -543,7 +589,7 @@ task.spawn(function()
     while true do
         while not anyQueued() do
             if phase~="WAITING" then
-                phase="WAITING"; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
+                phase="WAITING"; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
                 for p,st in pairs(players) do place(p,lobbyPos(p)); carryVisual(p,nil); st.reward=nil end
             end
             if next(players)~=nil then broadcast() end
