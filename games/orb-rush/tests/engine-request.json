@@ -1,0 +1,4 @@
+{
+  "batch": "polish-v1",
+  "scope": "ephemeral candidate modules only; no place publication or persistence"
+}
