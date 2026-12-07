@@ -82,6 +82,8 @@ for i,id in ipairs(Arcade.ModeOrder) do
     btn.Activated:Connect(function() actionEvent:FireServer("mode",id) end)
 end
 updateVotePage()
+local lobbyStrip=label(vote,"Lobby queue status","QUEUED",UDim2.fromOffset(8,181),UDim2.new(1,-16,0,29),12,cyan,true)
+lobbyStrip.BackgroundColor3=c.panel; lobbyStrip.BackgroundTransparency=.12; rounded(lobbyStrip,6); lobbyStrip.Visible=false
 local voteSub=label(vote,"Map info","Vote for an arena and mode",UDim2.new(0,8,0,96),UDim2.new(1,-16,0,16),11,muted,false)
 local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDim2.fromOffset(82,32))
 local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),UDim2.fromOffset(104,44))
@@ -105,9 +107,17 @@ local awards=label(result,"Awards","",UDim2.new(0,10,0,129),UDim2.new(1,-20,0,24
 local haulAward=label(result,"Haul award","",UDim2.new(0,10,0,154),UDim2.new(1,-20,0,23),13,muted,false)
 local resultPersonal=label(result,"Personal reward","",UDim2.new(0,10,1,-24),UDim2.new(1,-20,0,22),13,gold,true)
 resultPersonal.BackgroundColor3=c.panel; resultPersonal.BackgroundTransparency=.12; rounded(resultPersonal,5)
+local resultMetrics={}
+for i,caption in ipairs({"BANKED","ORBS","BEST DEPOSIT"}) do
+    local tile=UI.new("Frame",result,{Name=caption,Position=UDim2.new((i-1)/3,7,0,169),Size=UDim2.new(1/3,-14,0,54),BackgroundColor3=c.panel,BorderSizePixel=0,Visible=false})
+    rounded(tile,7); UI.edge(tile,c.stroke,.74)
+    label(tile,"Caption",caption,UDim2.fromOffset(4,3),UDim2.new(1,-8,0,14),10,muted,true)
+    local value=label(tile,"Value","—",UDim2.fromOffset(4,17),UDim2.new(1,-8,0,31),21,i==1 and gold or white,true); value.Font=UI.font.display
+    resultMetrics[i]=tile
+end
 local guide=card("Direction",UDim2.new(.5,0,1,-22),UDim2.fromOffset(236,48),Vector2.new(.5,1))
 local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,44),28,gold,true)
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
-    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,voteMax=voteMax,voteButtons=voteButtons,modeButtons=modeButtons,voteTabs=voteTabs,mapNames=mapNames,mapInfo=mapInfo,mapTiles=mapTiles,modeColors=UI.mode,modeOrder=Arcade.ModeOrder,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,guide=guide,arrow=arrow,guideText=guideText,votePage=function() return votePage end}
+    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,voteMax=voteMax,voteButtons=voteButtons,modeButtons=modeButtons,voteTabs=voteTabs,mapNames=mapNames,mapInfo=mapInfo,mapTiles=mapTiles,modeColors=UI.mode,modeOrder=Arcade.ModeOrder,ui=UI,voteSub=voteSub,lobbyStrip=lobbyStrip,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText,votePage=function() return votePage end}
 end
 return View
