@@ -13,5 +13,7 @@
     "temple-relic-low",
     "utility-station",
     "utility-station-low"
-  ]
+  ],
+  "revision": 2,
+  "note": "Revision 1 could not pass generator validation (96-triangle kiosk below minimum); corrected generation preflight completed by independent topology reproduction; do not rerun creation if partial receipts exist."
 }
