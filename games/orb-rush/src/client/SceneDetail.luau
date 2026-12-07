@@ -22,10 +22,12 @@ function Scene.create(world)
             if p.Parent then
                 local distance=focus and (e.base.Position-focus).Magnitude or math.huge
                 local limit=quality.avatarDistance<=48 and e.threshold*.58 or (quality.avatarDistance<=72 and e.threshold*.80 or e.threshold)
-                local hidden=distance>limit
-                p.LocalTransparencyModifier=hidden and 1 or 0
-                if e.emitter then e.emitter.Enabled=not hidden and motion and quality.particles>.3 end
-                if e.kind and not hidden and motion then
+                -- Three visual levels: near animated, mid static/fading, far hidden.
+                local fade=math.clamp((distance-limit*.82)/math.max(1,limit*.18),0,1)
+                local near=distance<limit*.66
+                p.LocalTransparencyModifier=fade
+                if e.emitter then e.emitter.Enabled=near and motion and quality.particles>.3 end
+                if e.kind and near and motion then
                     if e.kind=="rotor" then p.CFrame=e.base*CFrame.Angles(0,t*.7,0)
                     elseif e.kind=="float" then p.CFrame=e.base+Vector3.new(0,.5*math.sin(t*.8+e.base.Position.X),0)
                     elseif e.kind=="water" then p.CFrame=e.base+Vector3.new(0,.07*math.sin(t*1.4),0)
