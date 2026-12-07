@@ -5,6 +5,7 @@ local Run=game:GetService("RunService")
 local P=require(game:GetService("ReplicatedStorage").Shared.PresentationRules)
 local Audio={}
 local IDs={lobby="122021305389817",match="111364284419693",rush="96938352210826",pickup="83915882074139",rare="127283280164557",bank="140620752603409",dash="77564714465712",countdown="122146017045762",event="77199587572860",finish="135798634976014"}
+local ArenaIDs={stadium="85810469384278",sky="132422707501406",temple="80187525712380",reactor="101453022811097",frost="103111860781374",harbor="74086454293125"}
 function Audio.create(gui)
     local state=nil
     local prefs={sound=true,music=true}
@@ -28,6 +29,8 @@ function Audio.create(gui)
         cursors[id]=0
     end
     local tracks={lobby=original("lobby",0,musicBus,true),match=original("match",0,musicBus,true),rush=original("rush",0,musicBus,true)}
+    local arenaTracks={}
+    for id,asset in pairs(ArenaIDs) do arenaTracks[id]=sound("Orb Rush "..id.." arrangement","rbxassetid://"..asset,0,musicBus,true) end
     local fallbackMusic=sound("Orb Rush fallback motif",ping,.10,musicBus,false)
     local dead=false
     local duckUntil=0
@@ -87,18 +90,21 @@ function Audio.create(gui)
         local position=active and playing and math.max(0,90-(state.endsAt-now)) or nil
         -- Start the stem at the base track's timeline, including when it is silent.
         track(tracks.lobby,lobbyMix*.58,step,nil,false)
-        track(tracks.match,matchMix*.68,step,position,active==true)
-        track(tracks.rush,rushMix*.65,step,tracks.match.IsPlaying and tracks.match.TimePosition or position,active==true)
+        local chosen=state and arenaTracks[state.mapId]
+        local base=chosen and chosen.IsLoaded and chosen or tracks.match
+        for _,s in pairs(arenaTracks) do track(s,s==base and matchMix*.68 or 0,step,s==base and position or nil,s==base and active==true) end
+        track(tracks.match,base==tracks.match and matchMix*.68 or 0,step,position,base==tracks.match and active==true)
+        track(tracks.rush,rushMix*.65,step,base.IsPlaying and base.TimePosition or position,active==true)
         if active and now>=nextSync then
             nextSync=now+1
-            if tracks.match.IsPlaying and tracks.rush.IsPlaying and tracks.rush.TimeLength>0 then
-                local expected=tracks.match.TimePosition%tracks.rush.TimeLength
+            if base.IsPlaying and tracks.rush.IsPlaying and tracks.rush.TimeLength>0 then
+                local expected=base.TimePosition%tracks.rush.TimeLength
                 local drift=math.abs(tracks.rush.TimePosition-expected)
                 if math.min(drift,math.abs(tracks.rush.TimeLength-drift))>.15 then tracks.rush.TimePosition=expected end
             end
         end
         musicBus.Volume+=( (enabled and (now<duckUntil and .20 or .52) or 0)-musicBus.Volume)*P.smoothAlpha(step,8)
-        if active and not tracks.match.IsLoaded and now>=nextBeat then
+        if active and not base.IsLoaded and now>=nextBeat then
             nextBeat=now+(seconds<=10 and .22 or .42)
             fallbackStep=fallbackStep%8+1
             fallbackMusic.PlaybackSpeed=2^(({0,7,3,10,5,12,7,3})[fallbackStep]/12)
@@ -116,6 +122,7 @@ function Audio.create(gui)
         end
         if not prefs.sound or not prefs.music then
             for _,s in pairs(tracks) do stop(s) end
+            for _,s in pairs(arenaTracks) do stop(s) end
             fallbackMusic:Stop()
         end
     end
