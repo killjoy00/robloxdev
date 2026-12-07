@@ -31,11 +31,12 @@ function Bots.create(parent,index,pos)
     return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,pos=pos,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     if not bot.model.Parent then return end
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
+    if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.Capacity end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if not shouldBank and (now>=bot.retarget or not bot.target or not bot.target.Parent) then
         bot.retarget=now+profile.think
@@ -50,7 +51,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder)
         end
         bot.target=best
         for orb,untilTime in pairs(bot.avoid) do if not orb.Parent or now>=untilTime then bot.avoid[orb]=nil end end
-        if not best and score.carry>0 then shouldBank=true; bot.banking=true end
+        if not best and score.carry>0 and (mode~="haul" or remaining<=10) then shouldBank=true; bot.banking=true end
     end
     local dest=shouldBank and bank or (bot.target and bot.target.Parent and bot.target.Position or bank)
     local diff=planar(dest-bot.pos)
