@@ -10,11 +10,11 @@ local MiniMap=require(script.Parent.MiniMap)
 local View={}
 function View.create(player,actionEvent,bots)
 local UI=require(script.Parent.UI)
-local ArenaTile=require(script.Parent.ArenaTile)
+local QuickPlay=require(script.Parent.QuickPlay)
 local c=UI.color
 local white,muted,cyan,gold,purple,dark=c.white,c.muted,c.cyan,c.gold,c.purple,c.dark
 local colors={cyan=cyan,gold=gold,purple=purple}
-local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.Parent=player:WaitForChild("PlayerGui")
+local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets; gui.ClipToDeviceSafeArea=true; gui.Parent=player:WaitForChild("PlayerGui")
 local rounded,label,button=UI.round,UI.label,UI.button
 local function card(name,pos,size,anchor,parent) return UI.card(parent or gui,name,pos,size,anchor) end
 local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.new(.5,0))
@@ -54,39 +54,10 @@ local dashSub=label(dash,"Cooldown","Q / X",UDim2.new(0,0,1,-18),UDim2.new(1,0,0
 local dashCharge=Instance.new("Frame"); dashCharge.Name="Dash charge"; dashCharge.Position=UDim2.new(0,6,1,-5); dashCharge.Size=UDim2.new(1,-12,0,3); dashCharge.BackgroundColor3=cyan; dashCharge.BorderSizePixel=0; dashCharge.Parent=dash; rounded(dashCharge,2)
 local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.fromOffset(82,32))
 mute.TextSize=12
-local vote=card("Lobby vote",UDim2.new(.5,0,0,166),UDim2.new(.94,0,0,116),Vector2.new(.5,0))
-local voteMax=Instance.new("UISizeConstraint"); voteMax.MaxSize=Vector2.new(500,116); voteMax.Parent=vote
-local voteButtons,modeButtons,voteTabs,mapTiles={},{},{},{}
-local mapNames={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
-local mapInfo={stadium="Pulse boost lane",sky="Moving sky shuttle",temple="Timed ruin gate",reactor="Coolant conveyor",frost="Ice glide lane",harbor="Moving cargo shuttle"}
-local votePage=1
-local function updateVotePage()
-    for i,id in ipairs(Rules.Maps) do voteButtons[id].Visible=votePage==math.ceil(i/3) end
-    for _,btn in pairs(modeButtons) do btn.Visible=votePage==3 end
-    for i,btn in ipairs(voteTabs) do btn.BackgroundColor3=votePage==i and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87) end
-end
-for i,name in ipairs({"Arenas 1–3","Arenas 4–6","Modes"}) do
-    local btn=button(vote,"Vote tab "..i,name,UDim2.new((i-1)/3,5,0,4),UDim2.new(1/3,-10,0,44))
-    btn.TextSize=12; voteTabs[i]=btn
-    btn.Activated:Connect(function() votePage=i; updateVotePage() end)
-end
-for i,id in ipairs(Rules.Maps) do
-    local btn=button(vote,id,mapNames[id],UDim2.new(((i-1)%3)/3,5,0,52),UDim2.new(1/3,-10,0,44))
-    btn.TextSize=12; btn.TextWrapped=true
-    btn.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
-    voteButtons[id]=btn; mapTiles[id]=ArenaTile.create(btn,id)
-end
-for i,id in ipairs(Arcade.ModeOrder) do
-    local btn=button(vote,id,Arcade.ModeInfo[id].name,UDim2.new((i-1)/4,3,0,52),UDim2.new(.25,-6,0,44))
-    btn.TextSize=11; btn.TextWrapped=true; modeButtons[id]=btn
-    btn.Activated:Connect(function() actionEvent:FireServer("mode",id) end)
-end
-updateVotePage()
-local lobbyStrip=label(vote,"Lobby queue status","QUEUED",UDim2.fromOffset(8,181),UDim2.new(1,-16,0,29),12,cyan,true)
-lobbyStrip.BackgroundColor3=c.panel; lobbyStrip.BackgroundTransparency=.12; rounded(lobbyStrip,6); lobbyStrip.Visible=false
-local voteSub=label(vote,"Map info","Vote for an arena and mode",UDim2.new(0,8,0,96),UDim2.new(1,-16,0,16),11,muted,false)
-local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDim2.fromOffset(82,32))
-local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),UDim2.fromOffset(104,44))
+local quickPlay=QuickPlay.create(gui,actionEvent)
+local vote=quickPlay.panel
+local careerToggle,queueToggle=quickPlay.profile,quickPlay.queue
+local voteSub=quickPlay.footer
 local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(360,320))
 local presentation=Presentation.create(player,gui)
 local cameraFX=PlayerCamera.create(player,bots)
@@ -118,6 +89,6 @@ end
 local guide=card("Direction",UDim2.new(.5,0,1,-22),UDim2.fromOffset(236,48),Vector2.new(.5,1))
 local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,44),28,gold,true)
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
-    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,voteMax=voteMax,voteButtons=voteButtons,modeButtons=modeButtons,voteTabs=voteTabs,mapNames=mapNames,mapInfo=mapInfo,mapTiles=mapTiles,modeColors=UI.mode,modeOrder=Arcade.ModeOrder,ui=UI,voteSub=voteSub,lobbyStrip=lobbyStrip,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText,votePage=function() return votePage end}
+    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,quickPlay=quickPlay,modeColors=UI.mode,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText}
 end
 return View
