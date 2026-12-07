@@ -315,58 +315,15 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         end
     end
 end)
-local function supplyLimit()
-    local count=0; for _ in pairs(scores) do count+=1 end
-    return Match.supply(count)
-end
-local function clearSpot(pos,elevated)
-    if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
-    if not elevated then
-        local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
-        params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
-        local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
-        if not hit or math.abs(hit.Position.Y)>.6 then return false end
-    end
-    for _,orb in ipairs(orbFolder:GetChildren()) do if (orb.Position-pos).Magnitude<3 then return false end end
-    return true
-end
-local function spawnOrb(kind,spot,elevated)
-    if not Match.isActive(phase,clock(),endsAt) or not Rules.canSpawn(Match.remaining(clock(),endsAt)) or #orbFolder:GetChildren()>=90 then return nil end
-    local pos=spot
-    if not pos then
-        for _=1,24 do
-            local x,z=rng:NextNumber(-51,51),rng:NextNumber(-51,51)
-            local candidate=Vector3.new(x,2.1,z)
-            if math.abs(x)<35 or math.abs(x)>49 then
-                if clearSpot(candidate) then pos=candidate; break end
-            end
-        end
-    end
-    if not pos or not clearSpot(pos,elevated) then return nil end
-    local orb=Arena.orb(orbFolder,kind or Rules.kind(rng:NextNumber(),Match.remaining(clock(),endsAt)),pos)
-    orb:SetAttribute("Elevated",elevated==true)
-    return orb
-end
+local field=require(script.Parent:WaitForChild("OrbField")).create(orbFolder,rng,function()
+    local t=clock()
+    return map,phase,Match.remaining(t,endsAt),Match.isActive(phase,t,endsAt)
+end)
+local function supplyLimit() return field.supply(scores) end
+local spawnOrb=field.spawn
 local function wave(spec,pos,count)
     eventName=spec.name; eventPos=pos; eventUntil=clock()+8
-    local turn=rng:NextInteger(0,3)
-    for i=1,count do
-        local x,z=Experience.eventOffset(spec.pattern,i,count)
-        if x==nil then x,z=Arcade.formation(spec.pattern,i,count,turn) else
-            local a=turn*math.pi/2; x,z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
-        end
-        local kind=i%3==0 and "purple" or "gold"
-        local candidate=pos+Vector3.new(x,2.1,z)
-        local placed=spawnOrb(kind,candidate,false)
-        -- The intended formation can intersect a ramp or occupied point. Retry
-        -- nearby clear spots rather than silently dropping most of the event.
-        if not placed then
-            for j=1,6 do
-                local angle=(j-1)*math.pi/3+i*.7
-                if spawnOrb(kind,candidate+Vector3.new(math.cos(angle)*3.3,0,math.sin(angle)*3.3),false) then break end
-            end
-        end
-    end
+    field.wave(spec,pos,count)
     fx:FireAllClients("event",spec.name,pos)
 end
 local function updateVault(remaining,announce)
@@ -493,29 +450,17 @@ task.spawn(function()
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id]})
             end
-            for _,orb in ipairs(orbFolder:GetChildren()) do
-                local kind=orb:GetAttribute("Kind")
-                local value=Rules.Orbs[kind]
-                for _,c in ipairs(contenders) do
-                    c.distance=(c.pos-orb.Position).Magnitude
-                    if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.Capacity then
-                        local st=players[c.p]
-                        if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.Capacity-c.s.carry) end
-                    end
-                end
-                local closest=Match.claim(contenders,kind,claimSerial,slots)
-                if closest and Rules.collect(closest.s,kind) then
-                    claimSerial+=1
-                    local pos=orb.Position; orb:Destroy()
-                    if closest.p then
-                        carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
-                    else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
-                    local thisRound=round
-                    task.delay(.8,function()
-                        if Match.isActive(phase,clock(),endsAt) and round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
-                    end)
-                end
-            end
+            claimSerial=field.collect(contenders,claimSerial,slots,function(c,value)
+                local st=players[c.p]
+                if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.Capacity-c.s.carry) end
+            end,function(closest,kind,pos,value)
+                if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
+                else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
+                local thisRound=round
+                task.delay(.8,function()
+                    if Match.isActive(phase,clock(),endsAt) and round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
+                end)
+            end)
             for _,c in ipairs(contenders) do
                 if c.s.carry>0 then
                     local primary=mode=="vault" and vaultPos or Arena.Bank
