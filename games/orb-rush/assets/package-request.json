@@ -1,0 +1,4 @@
+{
+  "batch": "development-store-v2",
+  "scope": "local render and artifact only"
+}
