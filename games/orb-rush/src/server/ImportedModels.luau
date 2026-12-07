@@ -1,7 +1,9 @@
 -- Approved original GLB model assets. Load once, sanitize, then clone.
 -- No third-party assets, runtime EditableMesh toggle, or trusted asset scripts.
 local AssetService=game:GetService("AssetService")
-local Run=game:GetService("RunService")
+local RS=game:GetService("ReplicatedStorage")
+local Tags=game:GetService("CollectionService")
+local coarseTemplates=Instance.new("Folder"); coarseTemplates.Name="OrbRushCoarseMeshes"; coarseTemplates.Parent=RS
 local M={}
 M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346,["runner-shoulder"]=121530222536543,["runner-upper-arm"]=75919040633629,["runner-gauntlet"]=89069570183313,["runner-thigh"]=85680012349882,["runner-shin"]=98787235979114,["runner-boot"]=112809922927334,["vault-receiver"]=92317872230855,["arcade-gateway"]=81442503827228}
 local cache={}
@@ -35,7 +37,12 @@ function M.preload()
             local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
             if ok and loaded then
                 local clean=sanitize(loaded); loaded:Destroy()
-                if clean then cache[name]=clean; ready:Fire(name); print("ORB_RUSH_MESH_READY",name,id,#clean:GetChildren())
+                if clean then
+                    cache[name]=clean
+                    if string.sub(name,-4)=="-low" then
+                        local copy=clean:Clone(); copy.Name=name; copy.Parent=coarseTemplates
+                    end
+                    ready:Fire(name); print("ORB_RUSH_MESH_READY",name,id,#clean:GetChildren())
                 else warn("Orb Rush model contained no renderable MeshParts",name,id) end
             else warn("Orb Rush model unavailable; retaining procedural fallback",name,id) end
         end
@@ -74,6 +81,22 @@ function M.clone(name,parent,center,targetWidth,targetHeight,tint)
     end
     clone.Parent=parent
     return clone
+end
+-- Static scenic models only. Normalize the pivot before yaw, then publish
+-- the exact oriented bounding frame for the client coarse replacement.
+function M.landmark(name,parent,center,width,height,tint,yaw)
+    local model=M.clone(name,parent,center,width,height,tint)
+    if not model then return nil end
+    local cf,size=model:GetBoundingBox()
+    model.WorldPivot=CFrame.new(cf.Position)
+    model:PivotTo(model:GetPivot()*CFrame.Angles(0,yaw or 0,0))
+    model:SetAttribute("OrbRushLODKey",name)
+    model:SetAttribute("OrbRushLODFrame",model:GetPivot())
+    model:SetAttribute("OrbRushLODSize",size)
+    model:SetAttribute("OrbRushLODParts",#model:GetChildren())
+    model:SetAttribute("OrbRushLODTint",tint)
+    Tags:AddTag(model,"OrbRushMeshLOD")
+    return model
 end
 function M.attachRare(root)
     -- This imported model is presentation-only. The original orb remains
