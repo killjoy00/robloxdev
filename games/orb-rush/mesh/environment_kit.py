@@ -64,6 +64,7 @@ def kiosk(low=False):
     block(m,(0,4.2,0),(4.65,1.8,1.7),1)
     block(m,(0,4.2,-.90),(4.05,1.32,.10),0)
     block(m,(0,4.3,-.99),(3.6,.72,.08),3)
+    for side in (-1,1): block(m,(side*1.82,.76,0),(.70,.24,1.8),1)
     if not low:
         for i in range(7): block(m,((i-3)*.48,3.67,-.99),(.26,.14,.08),2 if i%2==0 else 3)
         for side in (-1,1):
