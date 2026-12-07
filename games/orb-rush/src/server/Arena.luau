@@ -1,4 +1,5 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
+local Signature=require(script.Parent:WaitForChild("SignatureArt"))
 local LobbyArt=require(script.Parent:WaitForChild("LobbyArt"))
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
@@ -81,7 +82,12 @@ function Arena.bank(parent,center,practice)
         flat(parent,"Vault marker foot",pos.X,.25,pos.Z,1.25,.5,1.25,Color3.fromRGB(56,50,60),Enum.Material.Metal,false)
         flat(parent,"Vault marker crown",pos.X,4.7,pos.Z,.95,.45,.95,Arena.Colors.gold,Enum.Material.Neon,false)
     end
-    if not practice then ArtKit.vault(parent,part,center,Arena.Colors.gold) end
+    if not practice then
+        ArtKit.vault(parent,part,center,Arena.Colors.gold)
+        Imported.whenReady("vault-receiver",parent,function()
+            if not parent:FindFirstChild("Imported vault-receiver") then Imported.clone("vault-receiver",parent,center+Vector3.new(0,.43,0),4.8,.52,Arena.Colors.gold) end
+        end)
+    end
     Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
     local beam=flat(parent,"Bank beacon",center.X,8,center.Z,.5,15,.5,Arena.Colors.gold,Enum.Material.Neon,false)
     beam.Transparency=.55
@@ -125,7 +131,9 @@ function Arena.build(parent,id)
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
     Look.light(id,theme)
-    flat(map,"Main competition deck",0,-1,0,116,2,116,theme.ground,Enum.Material.Slate,true)
+    local floorColor,markColor=Signature.palette(id)
+    -- Retain the original Slate collision/physical material on every map.
+    flat(map,"Main competition deck",0,-1,0,116,2,116,floorColor,Enum.Material.Slate,true)
     flat(map,"Lower structure",0,-4,0,119,4,119,theme.ground:Lerp(Color3.new(0,0,0),.35),Enum.Material.Metal,true)
     for _,side in ipairs({-1,1}) do
         flat(map,"Boundary",side*58,1.5,0,1.8,3,116,theme.ground,Enum.Material.Metal,true)
@@ -134,9 +142,10 @@ function Arena.build(parent,id)
         flat(map,"Rail",0,3.2,side*57,116,.25,.35,theme.accent,Enum.Material.Neon,false)
     end
     for i=-4,4 do
-        flat(map,"Grid line",i*12,.025,0,.08,.05,112,theme.accent,Enum.Material.SmoothPlastic,false).Transparency=.72
-        flat(map,"Grid line",0,.025,i*12,112,.05,.08,theme.accent,Enum.Material.SmoothPlastic,false).Transparency=.72
+        flat(map,"Grid line",i*12,.025,0,.08,.05,112,markColor,Enum.Material.SmoothPlastic,false).Transparency=.86
+        flat(map,"Grid line",0,.025,i*12,112,.05,.08,markColor,Enum.Material.SmoothPlastic,false).Transparency=.86
     end
+    Signature.field(map,id,theme,part)
     local pads,hotspots,spawns={}, {}, {}
     local orbNodes={}
     -- Core routes remain open. Side routes are raised, with ramps on both ends.
@@ -347,13 +356,13 @@ function Arena.build(parent,id)
     end
     Look.decorate(map,id,theme,part,Arena.sign)
     local sceneKey=({stadium="stadium-arch",sky="sky-engine",temple="temple-portal",reactor="reactor-core",frost="frost-crystal",harbor="harbor-crane"})[id]
-    for side=-1,1,2 do
-        local pos=Vector3.new(side*72, id=="sky" and -6 or 0, -36)
-        local landmark=Imported.clone(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent)
-        if landmark then
-            local cf=landmark:GetPivot(); landmark:PivotTo(cf*CFrame.Angles(0,side*math.pi/2,0))
+    Imported.whenReady(sceneKey,map,function()
+        for side=-1,1,2 do
+            local pos=Vector3.new(side*72,id=="sky" and -6 or 0,-36)
+            local landmark=Imported.clone(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent)
+            if landmark then landmark:PivotTo(landmark:GetPivot()*CFrame.Angles(0,side*math.pi/2,0)) end
         end
-    end
+    end)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
