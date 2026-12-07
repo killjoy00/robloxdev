@@ -554,3 +554,53 @@ for _,v in ipairs({{280,230,true},{320,230,true},{360,260,true},{390,270,true},{
     if plan.expandedVote then assert(52+55+51<=162 and 162+14<=plan.vote.h) end
 end
 print("ORB_ARTICULATED_GAIT_AND_HUD_COMPOSITION_PASS")
+
+-- Environment v4 presentation contracts: no simulated matches or balancing.
+local LODRules=require("../src/shared/MeshLodRules")
+for _,setting in ipairs({{false,false},{false,true},{true,true},{true,false}}) do
+    local low,touch=setting[1],setting[2]
+    local close,far=LODRules.thresholds(low,touch)
+    assert(close<far)
+    assert(not LODRules.coarse(close,false,low,touch))
+    assert(not LODRules.coarse(close,true,low,touch))
+    assert(LODRules.coarse(far,false,low,touch))
+    assert(LODRules.coarse((close+far)/2,true,low,touch))
+    assert(not LODRules.coarse((close+far)/2,false,low,touch))
+end
+assert(LODRules.scale({8,6,4},{4,4,2})==1.5)
+local seen={}
+for personality=1,6 do
+    local pose=Choreo.victory(personality,.45)
+    local signature=string.format("%.3f/%.3f/%.3f/%.3f/%.3f",pose.left,pose.right,pose.leftElbow,pose.rightElbow,pose.body)
+    assert(not seen[signature],"duplicate victory style"); seen[signature]=true
+    for _,endpoint in ipairs({0,1}) do for _,v in pairs(Choreo.victory(personality,endpoint)) do assert(v==0) end end
+    for i=0,200 do
+        local phase=i/200*2*math.pi
+        local z,lift=Choreo.foot(phase,1,personality)
+        assert(math.abs(z)<1 and lift>=0 and lift<.60)
+        local sample=Choreo.runSample(phase,.8,.2,-.2,i/200,"victory",personality,5)
+        assert(sample.pitch==sample.pitch and math.abs(sample.pitch)<1)
+    end
+end
+local Screen=require("../src/shared/ScreenComposition")
+local p0=P.normalize(nil)
+for _,slot in ipairs(Screen.Slots) do
+    local unlocked,total=Screen.collection(p0,slot)
+    assert(unlocked>=1 and unlocked<=total)
+end
+assert(Screen.nextUnlock(p0).level==2)
+local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
+local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
+local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
+assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
+assert(Screen.result(nil,nil)==nil)
+for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{844,350},{1280,720},{1920,1080}}) do
+    local layout=L.plan(v[1],v[2],true)
+    if layout.expandedResult then
+        assert(layout.result.h>=256 and 169+54<=layout.result.h-24)
+    end
+    if layout.lobbyDetail then assert(layout.vote.h>=218 and 181+29<=layout.vote.h) end
+    assert(L.fits(layout.result,v[1],v[2]) and L.fits(layout.vote,v[1],v[2]))
+    assert(not L.overlap(layout.top,layout.result))
+end
+print("ORB_ENVIRONMENT_LOD_PERSONALITY_UI_PASS")
