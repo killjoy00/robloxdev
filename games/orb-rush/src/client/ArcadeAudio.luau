@@ -69,6 +69,7 @@ function Audio.create(gui)
     local fallbackStep=0
     local elapsed=0
     local nextSync=0
+    local syncedRound=nil
     local connection
     connection=Run.Heartbeat:Connect(function(dt)
         if not gui.Parent then
@@ -95,6 +96,14 @@ function Audio.create(gui)
         for _,s in pairs(arenaTracks) do track(s,s==base and matchMix*.68 or 0,step,s==base and position or nil,s==base and active==true) end
         track(tracks.match,base==tracks.match and matchMix*.68 or 0,step,position,base==tracks.match and active==true)
         track(tracks.rush,rushMix*.65,step,base.IsPlaying and base.TimePosition or position,active==true)
+        -- Countdown playback may have started before the round clock. Align
+        -- both layers once to authoritative match elapsed time at GO.
+        if active and playing and state.round~=syncedRound and base.IsLoaded and base.TimeLength>0 then
+            syncedRound=state.round
+            base.TimePosition=(position or 0)%base.TimeLength
+            if tracks.rush.IsLoaded and tracks.rush.TimeLength>0 then tracks.rush.TimePosition=(position or 0)%tracks.rush.TimeLength end
+            nextSync=now+1
+        end
         if active and now>=nextSync then
             nextSync=now+1
             if base.IsPlaying and tracks.rush.IsPlaying and tracks.rush.TimeLength>0 then
@@ -104,8 +113,9 @@ function Audio.create(gui)
             end
         end
         musicBus.Volume+=( (enabled and (now<duckUntil and .20 or .52) or 0)-musicBus.Volume)*P.smoothAlpha(step,8)
-        if active and not base.IsLoaded and now>=nextBeat then
-            nextBeat=now+(seconds<=10 and .22 or .42)
+        local desired=active and base or tracks.lobby
+        if enabled and not desired.IsLoaded and now>=nextBeat then
+            nextBeat=now+(playing and seconds<=10 and .22 or (playing and .42 or .65))
             fallbackStep=fallbackStep%8+1
             fallbackMusic.PlaybackSpeed=2^(({0,7,3,10,5,12,7,3})[fallbackStep]/12)
             fallbackMusic:Stop(); fallbackMusic:Play()
