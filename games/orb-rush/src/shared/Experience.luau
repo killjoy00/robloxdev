@@ -6,7 +6,6 @@ E.Settings={sound=true,music=true,motion=true,minimap=true,largeText=false}
 function E.settings(raw)
     local out={}
     for key,default in pairs(E.Settings) do
-        local value=type(raw)=="table" and raw[key]
         if type(raw)=="table" and type(raw[key])=="boolean" then out[key]=raw[key] else out[key]=default end
     end
     return out
@@ -60,21 +59,12 @@ function E.speed(now,dashEnd,boostEnd)
 end
 -- Integrate the actual ability windows rather than applying the last instantaneous
 -- speed to the entire sample; avoids rejecting legitimate boost/dash transitions.
-function E.travelBudget(from,to,dashEnd,boostEnd)
+function E.travelBudget(from,to,dashEnd,boostEnd,dashStart,boostStart)
+    local function overlap(a,b,c,d) return math.max(0,math.min(b,d)-math.max(a,c)) end
     local duration=math.max(0,to-from)
-    local dash=math.clamp(dashEnd-from,0,duration)
-    local boost=math.clamp(boostEnd-from-dash,0,duration-dash)
-    return dash*R.DashSpeed+boost*34+(duration-dash-boost)*R.BaseSpeed
-end
-function E.collectionStatus(profile)
-    local result={}
-    for _,set in ipairs({
-        {id="starter",name="Arcade Essentials",level=3,reward="arcade"},
-        {id="solar",name="Solar Collection",level=10,reward="solar_master"},
-        {id="legend",name="Legend Collection",level=14,reward="legend_master"},
-    }) do
-        table.insert(result,set)
-    end
-    return result
+    local dash=overlap(from,to,dashStart or from,dashEnd)
+    local boost=overlap(from,to,boostStart or from,boostEnd)
+    local both=overlap(math.max(from,dashStart or from),math.min(to,dashEnd),boostStart or from,boostEnd)
+    return duration*R.BaseSpeed+dash*(R.DashSpeed-R.BaseSpeed)+(boost-both)*(34-R.BaseSpeed)
 end
 return E
