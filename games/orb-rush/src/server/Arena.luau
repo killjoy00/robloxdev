@@ -60,6 +60,7 @@ local function disk(parent,name,center,radius,height,color,mat,collide)
     return p
 end
 function Arena.bank(parent,center,practice)
+    if not practice then parent:SetAttribute("OrbRushVaultActive",true) end
     disk(parent,"Bank foundation",center+Vector3.new(0,.15,0),10,.3,Color3.fromRGB(30,33,52),Enum.Material.Metal,true)
     disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.Neon,false)
     disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(93,66,29),Enum.Material.Metal,false)
@@ -86,7 +87,17 @@ function Arena.bank(parent,center,practice)
     if not practice then
         ArtKit.vault(parent,part,center,Arena.Colors.gold)
         Imported.whenReady("vault-receiver",parent,function()
-            if not parent:FindFirstChild("Imported vault-receiver") then Imported.clone("vault-receiver",parent,center+Vector3.new(0,.43,0),4.8,.52,Arena.Colors.gold) end
+            if parent:FindFirstChild("Imported vault-receiver") then return end
+            local receiver=Imported.clone("vault-receiver",parent,center+Vector3.new(0,.43,0),4.8,.52,Arena.Colors.gold)
+            -- Async visual completion cannot make an inactive center bank appear open.
+            if receiver then
+                for _,p in ipairs(receiver:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        p:SetAttribute("VaultAlpha",p.Transparency)
+                        if parent:GetAttribute("OrbRushVaultActive")==false then p.Transparency=1 end
+                    end
+                end
+            end
         end)
     end
     Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
@@ -388,6 +399,7 @@ end
 function Arena.setVault(map,pos)
     if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
     local atCenter=pos==Arena.Bank
+    map.centerBank:SetAttribute("OrbRushVaultActive",atCenter)
     for _,part in ipairs(map.centerBank:GetDescendants()) do
         if part:IsA("BasePart") and not part.CanCollide then
             if part:GetAttribute("VaultAlpha")==nil then part:SetAttribute("VaultAlpha",part.Transparency) end
