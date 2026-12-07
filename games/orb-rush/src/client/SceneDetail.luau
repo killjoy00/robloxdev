@@ -1,0 +1,38 @@
+-- Non-authoritative local scene animation and distance-based detail policy.
+-- Never move collision geometry or an authoritative collectible root.
+local Tags=game:GetService("CollectionService")
+local Scene={}
+function Scene.create(world)
+    local entries={}
+    local nextScan=0
+    local self={}
+    function self.update(t,focus,quality,motion)
+        if t>=nextScan then
+            nextScan=t+.8
+            local found={}
+            for _,p in ipairs(Tags:GetTagged("OrbRushSceneDetail")) do
+                if p:IsA("BasePart") and p:IsDescendantOf(world) then
+                    found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110}
+                end
+            end
+            for p,e in pairs(entries) do if not found[p] and p.Parent then p.LocalTransparencyModifier=0; if e.kind then p.CFrame=e.base end end end
+            entries=found
+        end
+        for p,e in pairs(entries) do
+            if p.Parent then
+                local distance=focus and (e.base.Position-focus).Magnitude or math.huge
+                local limit=quality.avatarDistance<=48 and e.threshold*.58 or (quality.avatarDistance<=72 and e.threshold*.80 or e.threshold)
+                local hidden=distance>limit
+                p.LocalTransparencyModifier=hidden and 1 or 0
+                if e.kind and not hidden and motion then
+                    if e.kind=="rotor" then p.CFrame=e.base*CFrame.Angles(0,t*.7,0)
+                    elseif e.kind=="float" then p.CFrame=e.base+Vector3.new(0,.5*math.sin(t*.8+e.base.Position.X),0)
+                    elseif e.kind=="water" then p.CFrame=e.base+Vector3.new(0,.07*math.sin(t*1.4),0)
+                    elseif e.kind=="sweep" then p.CFrame=e.base*CFrame.Angles(0,math.sin(t*.5)*.55,0) end
+                elseif e.kind and p.CFrame~=e.base then p.CFrame=e.base end
+            end
+        end
+    end
+    return self
+end
+return Scene
