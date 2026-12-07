@@ -1,7 +1,6 @@
 -- Local 3D teaching and event-preview holograms. No pickup or scoring authority.
 local RS=game:GetService("ReplicatedStorage")
-local Arcade=require(RS.Shared.Arcade)
-local Experience=require(RS.Shared.Experience)
+local Formation=require(RS.Shared.EventFormation)
 local Pool=require(script.Parent.EffectPool)
 local H={}
 local cyan=Color3.fromRGB(53,232,255)
@@ -32,12 +31,10 @@ function H.create(parent)
         end
         if preview and t<preview.untilAt+.25 then
             marker.Parent=parent; marker.Position=preview.pos+Vector3.new(0,3,0)
-            text.Text=preview.name.."\nIN "..math.max(0,math.ceil(preview.untilAt-t)).."s"; text.TextColor3=violet
+            text.Text=preview.name.."\nAREA PREVIEW • "..math.max(0,math.ceil(preview.untilAt-t)).."s"; text.TextColor3=violet
             resize(preview.count,violet)
             for i,p in ipairs(parts) do
-                local x,z=Experience.eventOffset(preview.pattern,i,preview.count)
-                if x==nil then x,z=Arcade.formation(preview.pattern,i,preview.count,preview.turn)
-                else local a=preview.turn*math.pi/2; x,z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a) end
+                local x,z=Formation.offset(preview.pattern,i,preview.count,preview.turn)
                 local alpha=motion and (.45+.25*math.sin(t*6+i*.7)) or .5
                 p.Color=i%3==0 and violet or gold; p.Shape=Enum.PartType.Cylinder; p.Size=Vector3.new(.06,2.3,2.3)
                 p.CFrame=CFrame.new(preview.pos+Vector3.new(x,.17,z))*CFrame.Angles(0,0,math.pi/2); p.Transparency=alpha
