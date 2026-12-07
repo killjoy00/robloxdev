@@ -2,6 +2,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Career=require(RS.Shared.Career)
 local Experience=require(RS.Shared.Experience)
 local Panel={}
+local Preview=require(script.Parent.CosmeticPreview)
 local white=Color3.fromRGB(241,249,255)
 local muted=Color3.fromRGB(173,194,219)
 local cyan=Color3.fromRGB(53,232,255)
@@ -25,6 +26,7 @@ local function button(parent,value)
 end
 function Panel.create(parent,remote,presentation)
     local self={tab="Career",signature=nil,snapshot=nil}
+    local preview=Preview.create(parent)
     local buttons={}
     local tabs={"Career","Locker","Goals","Ranks"}
     for i,name in ipairs(tabs) do
@@ -32,7 +34,7 @@ function Panel.create(parent,remote,presentation)
         b.Position=UDim2.new((i-1)/#tabs,4,0,6); b.Size=UDim2.new(1/#tabs,-8,0,44)
         buttons[name]=b
         b.Activated:Connect(function()
-            self.tab=name; self.signature=nil; self:render(true)
+            preview:hide(); self.tab=name; self.signature=nil; self:render(true)
         end)
     end
     local scroll=new("ScrollingFrame",parent,{Name="Career content",Position=UDim2.fromOffset(8,56),Size=UDim2.new(1,-16,1,-80),BackgroundTransparency=1,ScrollBarThickness=5,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y})
@@ -111,13 +113,15 @@ function Panel.create(parent,remote,presentation)
                 for _,item in ipairs(Career.catalog(slot)) do
                     local unlocked=Career.canEquip(p,slot,item.id)
                     local equipped=p[slot]==item.id
-                    local f=row(52)
+                    local f=row(94)
                     local left=text(f,item.name,14,item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or white,true)
-                    left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-100,0,24)
+                    left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-20,0,24)
                     local sub=text(f,unlocked and "Unlocked" or (item.season and "Season goal" or (item.collection and "Complete collection" or ("Level "..item.level))),12,muted,false)
-                    sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-100,0,19)
+                    sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-20,0,19)
                     local equip=button(f,equipped and "Equipped" or (unlocked and "Equip" or "Locked"))
-                    equip.Position=UDim2.new(1,-84,0,4); equip.Size=UDim2.fromOffset(80,44)
+                    equip.Position=UDim2.new(.5,3,0,46); equip.Size=UDim2.new(.5,-9,0,44)
+                    local inspect=button(f,"Preview"); inspect.Position=UDim2.fromOffset(6,46); inspect.Size=UDim2.new(.5,-9,0,44)
+                    inspect.Activated:Connect(function() preview:show(slot,item,unlocked,equipped) end)
                     equip.Active=unlocked and not equipped; equip.AutoButtonColor=equip.Active
                     equip.BackgroundColor3=equipped and Color3.fromRGB(30,107,92) or Color3.fromRGB(37,58,87)
                     equip.Activated:Connect(function()
