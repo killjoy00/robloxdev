@@ -65,6 +65,7 @@ function M.attachRare(root)
     if not model then return false end
     for _,p in ipairs(model:GetChildren()) do
         if p:IsA("MeshPart") then
+            p:SetAttribute("OrbRushOrbOffset",root.CFrame:ToObjectSpace(p.CFrame))
             p.Massless=true; p.Anchored=false
             local w=Instance.new("WeldConstraint"); w.Part0=root; w.Part1=p; w.Parent=p
         end
