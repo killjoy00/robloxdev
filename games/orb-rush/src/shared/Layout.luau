@@ -16,6 +16,9 @@ function Layout.plan(w,h,touch)
     local resultH=short and 132 or 194
     local careerW=math.min(w-16,360)
     local careerH=math.min(400,math.max(86,h-panelY-4))
+    local narrow=w<310
+    local utilityW=narrow and 72 or 82
+    local queueW=narrow and 94 or 104
     local dashW=compact and 76 or 88
     local dashH=compact and 56 or 60
     local dashY=touch and math.max(y+48,h-(short and 110 or 165)-dashH) or h-dashH-14
@@ -24,9 +27,9 @@ function Layout.plan(w,h,touch)
     return {
         compact=compact,short=short,guideInLobby=voteY+106<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
-        mute=rect(8,y,82,44),
-        careerButton=rect(94,y,82,44),
-        queueButton=rect(w-8-104,y,104,44),
+        mute=rect(8,y,utilityW,44),
+        careerButton=rect(12+utilityW,y,utilityW,44),
+        queueButton=rect(w-8-queueW,y,queueW,44),
         scoreButton=rect(w-84,y,76,44),
         lead=rect(compact and 8 or w-8-198,panelY,198,math.min(157,h-panelY-(compact and 48 or 4))),
         dash=rect(w-12-dashW,dashY,dashW,dashH),
