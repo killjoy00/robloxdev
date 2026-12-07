@@ -10,8 +10,8 @@ local function text(parent,value,size,color,bold)
     return new("TextLabel",parent,{BackgroundTransparency=1,Text=value,TextColor3=color or white,TextSize=size or 14,Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
 end
 local function button(parent,value)
-    local b=new("TextButton",parent,{BackgroundColor3=Color3.fromRGB(37,58,87),TextColor3=white,Text=value,TextSize=13,TextWrapped=true,Font=Enum.Font.GothamBold,BorderSizePixel=0})
-    corner(b,8)
+    local b=new("TextButton",parent,{BackgroundColor3=UI.color.button,TextColor3=white,Text=value,TextSize=13,TextWrapped=true,Font=Enum.Font.GothamBold,BorderSizePixel=0})
+    corner(b,UI.radius.control); UI.edge(b,UI.color.stroke,.62); UI.finish(b,true)
     return b
 end
 function Panel.create(parent,remote,presentation)
@@ -34,18 +34,29 @@ function Panel.create(parent,remote,presentation)
     local order=0
     local function row(height)
         order+=1
-        local f=new("Frame",scroll,{Name="Career row",Size=UDim2.new(1,-8,0,height),BackgroundColor3=Color3.fromRGB(25,43,65),BorderSizePixel=0,LayoutOrder=order})
-        corner(f,8); return f
+        local f=new("Frame",scroll,{Name="Career row",Size=UDim2.new(1,-8,0,height),BackgroundColor3=UI.color.panel,BorderSizePixel=0,LayoutOrder=order})
+        corner(f,UI.radius.row); UI.edge(f,UI.color.stroke,.82); return f
     end
     local function line(value,color,bold)
-        local f=row(31)
-        local l=text(f,value,13,color,bold); l.Position=UDim2.fromOffset(10,0); l.Size=UDim2.new(1,-20,1,0)
+        local f=row(bold and 33 or 31)
+        if bold then f.BackgroundColor3=UI.color.dark end
+        local l=text(f,value,bold and 13 or 14,color,bold); l.Position=UDim2.fromOffset(10,0); l.Size=UDim2.new(1,-20,1,0)
     end
     local function bar(f,fraction,color,y)
         local base=new("Frame",f,{Position=UDim2.new(0,10,0,y),Size=UDim2.new(1,-20,0,7),BackgroundColor3=Color3.fromRGB(54,70,97),BorderSizePixel=0,ClipsDescendants=true})
         corner(base,4)
         local fill=new("Frame",base,{Size=UDim2.fromScale(math.clamp(fraction,0,1),1),BackgroundColor3=color,BorderSizePixel=0})
         corner(fill,4)
+    end
+    local function metrics(items)
+        local f=row(62)
+        for i,m in ipairs(items) do
+            local x=(i-1)/#items
+            local tile=new("Frame",f,{Name=m[1],Position=UDim2.new(x,4,0,4),Size=UDim2.new(1/#items,-8,1,-8),BackgroundColor3=UI.color.dark,BorderSizePixel=0})
+            corner(tile,6)
+            local caption=text(tile,m[1],10,muted,true); caption.Position=UDim2.fromOffset(7,4); caption.Size=UDim2.new(1,-14,0,15)
+            local number=text(tile,tostring(m[2]),21,m[3] or white,true); number.Font=UI.font.display; number.Position=UDim2.fromOffset(7,20); number.Size=UDim2.new(1,-14,0,27)
+        end
     end
     function self:render(reset)
         if not self.snapshot then return end
@@ -73,28 +84,28 @@ function Panel.create(parent,remote,presentation)
         for _,child in ipairs(scroll:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
         order=0
         if self.tab=="Career" then
-            local f=row(74)
+            local f=row(84)
+            UI.finish(f,true); UI.edge(f,cyan,.48)
             local title=Career.item("title",p.title)
             local heading=text(f,"LEVEL "..progress.level.."  •  "..(title and title.name or "Rookie"),16,cyan,true)
-            heading.Position=UDim2.fromOffset(10,5); heading.Size=UDim2.new(1,-20,0,25)
+            heading.Font=UI.font.display; heading.TextSize=19; heading.Position=UDim2.fromOffset(10,5); heading.Size=UDim2.new(1,-20,0,29)
             local xp=text(f,progress.into.." / "..progress.needed.." XP to next level",12,white,false)
-            xp.Position=UDim2.fromOffset(10,31); xp.Size=UDim2.new(1,-20,0,18)
-            bar(f,progress.into/progress.needed,cyan,58)
-            line("Personal best: "..p.best,gold,true)
-            line("Ranked solo best: "..p.soloBest)
-            line("Matches: "..p.rounds.."     Wins: "..p.wins)
-            line("Orbs collected: "..p.orbs)
-            line("Deposits: "..p.deposits)
-            line("Lifetime banked: "..p.points)
-            line("Largest haul: "..p.largest)
+            xp.Position=UDim2.fromOffset(10,36); xp.Size=UDim2.new(1,-20,0,20)
+            bar(f,progress.into/progress.needed,cyan,66)
+            line("PERSONAL RECORDS",cyan,true)
+            metrics({{"PERSONAL BEST",p.best,gold},{"RANKED SOLO",p.soloBest}})
+            metrics({{"MATCHES",p.rounds},{"WINS",p.wins,UI.color.success}})
+            line("LIFETIME TOTALS",cyan,true)
+            metrics({{"ORBS",p.orbs},{"DEPOSITS",p.deposits}})
+            metrics({{"BANKED",p.points,gold},{"LARGEST HAUL",p.largest}})
             line("XP and unlocks are cosmetic only",muted,false)
             line("SETTINGS • saved to profile",cyan,true)
-            for _,setting in ipairs({{"sound","All sound"},{"music","Arena music"},{"motion","Camera effects"},{"minimap","Arena minimap"},{"largeText","Larger HUD text"},{"lowGraphics","Low graphics mode"}}) do
+            for _,setting in ipairs({{"sound","All sound"},{"music","Arena music"},{"motion","Motion & camera"},{"minimap","Arena minimap"},{"largeText","Larger HUD text"},{"lowGraphics","Low graphics mode"}}) do
                 local key,name=setting[1],setting[2]
                 local f=row(52)
                 local caption=text(f,name,13,white,true); caption.Position=UDim2.fromOffset(10,0); caption.Size=UDim2.new(1,-110,1,0)
                 local value=p.settings[key]
-                local control=button(f,value and "On" or "Off"); control.Position=UDim2.new(1,-94,0,4); control.Size=UDim2.fromOffset(84,44)
+                local control=button(f,value and "ON" or "OFF"); control.BackgroundColor3=value and UI.color.selected or UI.color.button; control.TextColor3=value and UI.color.cyan or muted; control.Position=UDim2.new(1,-94,0,4); control.Size=UDim2.fromOffset(84,44)
                 control.Activated:Connect(function() remote:FireServer("settings",{key=key,value=not value}) end)
             end
         elseif self.tab=="Locker" then
@@ -113,7 +124,8 @@ function Panel.create(parent,remote,presentation)
                     local inspect=button(f,"Preview"); inspect.Position=UDim2.fromOffset(6,46); inspect.Size=UDim2.new(.5,-9,0,44)
                     inspect.Activated:Connect(function() preview:show(slot,item,unlocked,equipped) end)
                     equip.Active=unlocked and not equipped; equip.AutoButtonColor=equip.Active
-                    equip.BackgroundColor3=equipped and Color3.fromRGB(30,107,92) or Color3.fromRGB(37,58,87)
+                    equip.BackgroundColor3=equipped and Color3.fromRGB(30,107,92) or UI.color.button
+                    equip.TextColor3=equipped and UI.color.success or (unlocked and white or muted)
                     equip.Activated:Connect(function()
                         if equip.Active then remote:FireServer("equip",{slot=slot,item=item.id}) end
                     end)
@@ -171,6 +183,7 @@ function Panel.create(parent,remote,presentation)
     end
     function self:update(snapshot)
         self.snapshot=snapshot
+        preview:setMotion(snapshot.profile.settings.motion)
         self:render(false)
     end
     return self
