@@ -171,7 +171,8 @@ local function decorate(model,root,amount,t,state)
     local level=model:GetAttribute("OrbRushLevel") or 1
     local item=Career.item("trail",trailId) or Career.Trails[1]
     local color=Color3.fromRGB(table.unpack(item.rgb))
-    if item.style=="prism" then color=Color3.fromHSV((t*.12)%1,.65,1) end
+    local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
+    if item.style=="prism" then color=Color3.fromHSV(motion and (t*.12)%1 or .72,.65,1) end
     local d=decorations[model]
     if d and d.root~=root then clearDecoration(model); d=nil end
     if not d then
@@ -192,7 +193,7 @@ local function decorate(model,root,amount,t,state)
     d.label.Text=teamVisible and (team=="cyan" and "CYAN TEAM" or "GOLD TEAM") or ("Lv "..level.."  •  "..(title and title.name or "Rookie"))
     d.label.TextColor3=teamVisible and (team=="cyan" and cyan or gold) or color
     d.tag.Enabled=teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil)
-    d.outline.Enabled=teamVisible==true
+    d.outline.Enabled=teamVisible==true and model:GetAttribute("OrbRushLocalProxy")~=true
     if teamVisible then d.outline.OutlineColor=team=="cyan" and cyan or gold; d.outline.FillColor=d.outline.OutlineColor end
     local auraId=model:GetAttribute("OrbRushAura") or "none"
     local aura=Career.item("aura",auraId)
@@ -253,7 +254,7 @@ end
     for i=#deposits,1,-1 do
         local e=deposits[i]; local u=math.clamp((t-e.t)/e.duration,0,1)
         if u>=1 then transient:release(e.part); table.remove(deposits,i) else
-            local arc=math.sin(u*math.pi)
+            local arc=motion and math.sin(u*math.pi) or 0
             e.part.Position=e.start:Lerp(e.target,u*u)+Vector3.new(math.cos(e.angle+u*4)*arc*1.8,arc*4,math.sin(e.angle+u*4)*arc*1.8)
             local size=.65*(1-u)+.12; e.part.Size=Vector3.new(size,size,size)
             e.part.Transparency=u*.7
@@ -275,12 +276,13 @@ end
             local color,style=decorate(model,r,amount,t,state)
             for i,orb in ipairs(v) do
                 local a=(motion and t*2.4 or 0)+i*math.pi*2/math.max(1,#v)
+                local bob=motion and math.sin(t*3+i)*.35 or 0
                 if style=="comet" then
-                    orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+math.sin(t*3+i)*.35,2.2+(i-1)*.85))
+                    orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+bob,2.2+(i-1)*.85))
                 else
-                    orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+math.sin(t*3+i)*.35,math.sin(a)*2.7)
+                    orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+bob,math.sin(a)*2.7)
                 end
-                orb.Color=style=="prism" and Color3.fromHSV((t*.12+i*.15)%1,.65,1) or color
+                orb.Color=style=="prism" and Color3.fromHSV(((motion and t*.12 or 0)+i*.15)%1,.65,1) or color
             end
         end
     end
