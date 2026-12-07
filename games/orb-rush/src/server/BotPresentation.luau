@@ -5,6 +5,7 @@ local Match=require(RS.Shared.Match)
 local Imported=require(script.Parent.ImportedModels)
 local Visual={}
 local names={"Nova","Bolt","Comet","Pixel","Echo","Dash"}
+local personalities={"Ace","Sprinter","Explorer","Tinkerer","Navigator","Racer"}
 local colors={Color3.fromRGB(255,105,113),Color3.fromRGB(113,209,255),Color3.fromRGB(255,184,70),Color3.fromRGB(178,127,255),Color3.fromRGB(101,228,155),Color3.fromRGB(242,136,216)}
 local function piece(model,name,size,color,offset,shape)
     local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Color=color; p.Material=Enum.Material.SmoothPlastic
@@ -38,9 +39,10 @@ function Visual.create(parent,index,pos)
         local cuff=piece(model,"Arm cuff",Vector3.new(.81,.30,.84),Color3.fromRGB(38,55,78),arm.Position-Vector3.new(0,.45,0)); cuff.Material=Enum.Material.Metal
         cuff:SetAttribute("BotCuffSide",side)
     end
-    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(120,28); gui.StudsOffset=Vector3.new(0,3,0); gui.MaxDistance=65; gui.Parent=root
-    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
-    model:SetAttribute("OrbRushPersonality",({"Ace","Sprinter","Explorer","Tinkerer","Navigator","Racer"})[index])
+    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(132,37); gui.StudsOffset=Vector3.new(0,3,0); gui.MaxDistance=65; gui.Parent=root
+    local t=Instance.new("TextLabel"); t.Size=UDim2.new(1,0,0,21); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
+    local subtitle=Instance.new("TextLabel"); subtitle.Size=UDim2.new(1,0,0,15); subtitle.Position=UDim2.fromOffset(0,21); subtitle.BackgroundTransparency=1; subtitle.Text=personalities[index]:upper(); subtitle.TextColor3=Color3.fromRGB(195,218,236); subtitle.TextStrokeTransparency=.35; subtitle.Font=Enum.Font.GothamMedium; subtitle.TextSize=10; subtitle.Parent=gui
+    model:SetAttribute("OrbRushPersonality",personalities[index])
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
     return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,helmet=helmet,helmetOffset=helmetOffset,armor=armor,armorOffset=armorOffset,pos=pos,personality=index,runBlend=0,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
