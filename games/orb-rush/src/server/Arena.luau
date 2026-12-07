@@ -30,6 +30,9 @@ local function part(parent,name,size,cf,color,material,collide)
     p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
     p.Parent=parent
     if pulsing[name] and not p.CanCollide then Tags:AddTag(p,"OrbRushAmbientLight") end
+    if not p.CanCollide and ({["Grid line"]=true,["Crowd light"]=true,["Carved band"]=true,["Heat vent"]=true,["Container rib"]=true,["Perimeter inset"]=true,["Wall data stripe"]=true})[name] then
+        p:SetAttribute("DetailDistance",95); Tags:AddTag(p,"OrbRushSceneDetail")
+    end
     return p
 end
 Arena.part=part
