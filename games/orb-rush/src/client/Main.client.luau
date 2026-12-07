@@ -315,11 +315,11 @@ RunService.RenderStepped:Connect(function(dt)
     if qualitySignature~=sig then qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion) end
     local camera=workspace.CurrentCamera
     local focus=camera and camera.CFrame.Position
-    interpolation.update(dt,t,focus,quality,prefs.motion)
-    if t-last<1/quality.hz then return end
-    last=t
     local char=player.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
+    interpolation.update(dt,t,focus,quality,prefs.motion,root,state)
+    if t-last<1/quality.hz then return end
+    last=t
     sceneDetail.update(t,focus,quality,prefs.motion)
     worldVisuals.update(state,t,root,prefs.motion,quality)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
