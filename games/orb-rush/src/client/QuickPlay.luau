@@ -6,6 +6,7 @@ local B=require(RS.Shared.TrialBallot)
 local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
+local shortNames={stadium="Stadium",sky="Sky Circuit",temple="Temple",reactor="Reactor",frost="Frost",harbor="Harbor"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 function C.create(gui,action)
     local c=UI.color
@@ -20,10 +21,10 @@ function C.create(gui,action)
     panel.Visible=false; panel.ZIndex=10
     local tabs={}
     for i,key in ipairs({"arena","mode"}) do
-        local b=UI.button(panel,key,key=="arena" and "Arena" or "Mode",UDim2.new((i-1)*.36,4,0,3),UDim2.new(.36,-5,0,41))
+        local b=UI.button(panel,key,key=="arena" and "Arena" or "Mode",UDim2.new((i-1)*.36,4,0,3),UDim2.new(.36,-5,0,44))
         b.ZIndex=11; tabs[key]=b
     end
-    local close=UI.button(panel,"Close voting","Close",UDim2.new(.72,3,0,3),UDim2.new(.28,-7,0,41))
+    local close=UI.button(panel,"Close voting","Close",UDim2.new(.72,3,0,3),UDim2.new(.28,-7,0,44))
     close.ZIndex=11
     local mapButtons,modeButtons={},{}
     local function tile(id,heading,caption,accent,i,n)
@@ -56,7 +57,8 @@ function C.create(gui,action)
     function self.layout(plan)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,plan.dock); put(panel,plan.panel)
-        self.replacesDock=plan.replacesDock
+        self.replacesDock=plan.replacesDock; self.narrow=plan.panel.w<355
+        if self.lastState then self.update(self.lastState) end
     end
     function self.setOpen(value)
         self.opened=value==true and self.eligible
@@ -64,6 +66,7 @@ function C.create(gui,action)
         if self.changed then self.changed(self.opened) end
     end
     function self.update(state)
+        self.lastState=state
         self.eligible=state.phase=="INTERMISSION" and state.queued
         if not self.eligible and self.opened then self.setOpen(false) end
         open.Text=B.stateText(state)
@@ -74,7 +77,7 @@ function C.create(gui,action)
         queue.BackgroundColor3=state.queued and c.button or c.selected
         for id,e in pairs(mapButtons) do
             local picked=state.vote==id
-            e.title.Text=(picked and "✓ " or "")..e.heading
+            e.title.Text=(picked and "✓ " or "")..(self.narrow and shortNames[id] or e.heading)
             e.sub.Text=tostring((state.counts or {})[id] or 0).." votes"
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
@@ -89,7 +92,7 @@ function C.create(gui,action)
         tabs.mode.Text=state.modeVote and "Mode ✓" or "Mode"
         footer.Text=self.page=="arena" and (state.vote and names[state.vote].." selected" or "Choose an arena") or (state.modeVote and B.modeNames[state.modeVote].." selected" or "Choose a mode")
     end
-    for key,b in pairs(tabs) do b.Activated:Connect(function() self.page=key; page() end) end
+    for key,b in pairs(tabs) do b.Activated:Connect(function() self.page=key; page(); if self.lastState then self.update(self.lastState) end end) end
     open.Activated:Connect(function() self.setOpen(not self.opened) end)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
