@@ -7,7 +7,7 @@ test "${GITHUB_RUN_ATTEMPT:-}" = 1
 p=130425295935465
 u=10780662936
 jq -e --arg p "$p" --arg u "$u" '.games[]|select(.id=="orb-rush" and .place_id==$p and .universe_id==$u)' games.json >/dev/null
-jq -e '.batch=="orb-environment-v4" and .models==["stadium-arch-low","sky-engine-low","temple-portal-low","reactor-core-low","frost-crystal-low","harbor-crane-low","transit-kiosk","transit-kiosk-low","temple-relic","temple-relic-low","utility-station","utility-station-low"]' games/orb-rush/mesh/environment-request.json >/dev/null
+jq -e '.batch=="orb-environment-v4" and .revision==2 and .models==["stadium-arch-low","sky-engine-low","temple-portal-low","reactor-core-low","frost-crystal-low","harbor-crane-low","transit-kiosk","transit-kiosk-low","temple-relic","temple-relic-low","utility-station","utility-station-low"]' games/orb-rush/mesh/environment-request.json >/dev/null
 out=orb-environment-output
 base=https://apis.roblox.com
 metadata=$(curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p")
@@ -17,9 +17,12 @@ if [[ -z "$creator" ]]; then
 fi
 test -n "$creator"
 echo '{}' > "$out/assets.json"
+# Validate the entire batch before any irreversible asset creation.
 for name in stadium-arch-low sky-engine-low temple-portal-low reactor-core-low frost-crystal-low harbor-crane-low transit-kiosk transit-kiosk-low temple-relic temple-relic-low utility-station utility-station-low; do
   test -s "$out/$name.glb"
   test "$(sha256sum "$out/$name.glb" | cut -d' ' -f1)" = "$(jq -er --arg n "$name" '.[$n].sha256' "$out/geometry.json")"
+done
+for name in stadium-arch-low sky-engine-low temple-portal-low reactor-core-low frost-crystal-low harbor-crane-low transit-kiosk transit-kiosk-low temple-relic temple-relic-low utility-station utility-station-low; do
   request=$(jq -cn --arg n "Orb Rush $name environment v4" --argjson creator "$creator" '{assetType:"Model",displayName:$n,description:"Original Orb Rush architecture or coarse mesh resolution",creationContext:{creator:$creator,expectedPrice:0}}')
   code=$(curl -sS --max-time 60 -o "$out/$name-operation.json" -w '%{http_code}' -H "x-api-key: $ROBLOX_API_KEY" --form "request=$request;type=application/json" --form "fileContent=@$out/$name.glb;type=model/gltf-binary" "$base/assets/v1/assets")
   if [[ "$code" != 2* ]]; then echo "::error::Model $name creation HTTP $code"; jq -c '{code,message,error}' "$out/$name-operation.json" || true; exit 1; fi
