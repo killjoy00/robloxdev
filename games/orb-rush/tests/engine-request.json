@@ -1,4 +1,4 @@
 {
-  "batch": "hud-fix-v1",
-  "scope": "ephemeral candidate arena and real HUD widget contracts; no publication or persistence"
+  "batch": "hud-fix-v2",
+  "scope": "final small-screen overlay and analyzer negative control; ephemeral arena and UI contracts, no publication or persistence"
 }
