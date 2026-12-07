@@ -10,6 +10,7 @@ local Match=require(RS.Shared:WaitForChild("Match"))
 local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
+local Experience=require(RS.Shared:WaitForChild("Experience"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
@@ -44,6 +45,7 @@ local vaultLeg,vaultPos=-1,Arena.Bank
 local players={}
 local results={}
 local winnerText=""
+local eventPlan={}
 local eventName=""
 local eventPos=nil
 local eventUntil=0
@@ -101,7 +103,7 @@ saveWorker=function(st)
 end
 local function resetMotion(st,position)
     st.accepted=position; st.sampleAt=clock(); st.windowPos=position; st.windowAt=st.sampleAt
-    st.dashUntil=0; st.boostUntil=0; st.padAt=0; st.rejectUntil=0
+    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.rejectUntil=0
 end
 local function place(p,pos)
     local st=players[p]
@@ -120,7 +122,7 @@ local function lobbyPos(p)
     return Arena.Lobby+Vector3.new((i%3-1)*5,3,(math.floor(i/3)-1)*5)
 end
 local function scoreFor(p)
-    return scores[p.UserId]
+    return participants[p.UserId]==p and scores[p.UserId] or nil
 end
 local function syncCosmetics(p,st)
     local char=p.Character
@@ -162,7 +164,12 @@ local function stateFor(p,rows,counts)
     for i,r in ipairs(rows) do if r.id==p.UserId then rank=r.rank; break end end
     local day,week=Career.periods(os.time())
     local season=Career.season(os.time())
-    local profile=Profile.public(profileView(st),day,week,season)
+    local profile
+    local nowTime=clock()
+    if not st.publicProfile or nowTime>=(st.profileRefreshAt or 0) or st.lastProfilePhase~=phase then
+        st.publicProfile=Profile.public(profileView(st),day,week,season); st.profileRefreshAt=nowTime+1; st.lastProfilePhase=phase
+    end
+    profile=st.publicProfile
     local tutorial=st.tutorial
     local _,modeCounts=Modes.choose(modeVotes)
     local teamScores=Modes.totals(scores,teams,departed)
@@ -179,7 +186,7 @@ local function stateFor(p,rows,counts)
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=boards:snapshot(),team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,
     })
 end
 local function broadcast()
@@ -188,7 +195,7 @@ local function broadcast()
     local _,counts=Rules.mapVote(votes,mapId)
     local bests={}
     for p,st in pairs(players) do
-        table.insert(bests,{name=p.DisplayName,points=profileView(st).best})
+        table.insert(bests,{name=p.DisplayName,points=st.publicProfile and st.publicProfile.best or st.committed.best})
         stateFor(p,rows,counts)
     end
     table.sort(bests,function(a,b) return a.points==b.points and a.name<b.name or a.points>b.points end)
@@ -223,7 +230,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
@@ -248,7 +255,9 @@ local function onPlayer(p)
             for key in pairs(st.committed.soloWeeks) do if tonumber(key)~=week then reconcileBoards(st,tonumber(key)) end end
         end
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
-        st.loaded=true; saveWorker(st)
+        st.loaded=true
+        if st.committed.tutorialDone then st.tutorial=3; if not st.queueTouched then st.queued=true end end
+        saveWorker(st)
         if players[p]==st then syncCosmetics(p,st); broadcast() end
     end)
     broadcast()
@@ -296,10 +305,10 @@ local function eligible(p,root,t)
         lose(p,"Out of bounds"); place(p,st.roundSpawn); st.rejectUntil=t+.5; return false
     end
     local dt=math.clamp(t-st.sampleAt,.05,.65)
-    local limit=(t<st.dashUntil and Rules.DashSpeed or (t<st.boostUntil and 34 or Rules.BaseSpeed))
+    local limit=Experience.speed(t,st.dashUntil,st.boostUntil)
     local delta=planar(pos-st.accepted).Magnitude
     local windowDt=t-st.windowAt
-    local tooFast=delta>limit*dt+5
+    local tooFast=delta>Experience.travelBudget(t-dt,t,st.dashUntil,st.boostUntil)+5
     if windowDt>=.6 then
         tooFast=tooFast or planar(pos-st.windowPos).Magnitude>math.max(limit,34)*windowDt+8
         st.windowPos=pos; st.windowAt=t
@@ -318,13 +327,18 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" and action~="activity" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" and action~="activity" and action~="settings" then return end
     st.actionAt[action]=t
     if action=="ready" then
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and (phase~="COUNTDOWN" and not (phase=="PLAYING" and participants[p.UserId]==p)) and type(arg)=="boolean" then
-        st.queued=arg; if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else st.activity=nil; st.activityContact=nil end; broadcast()
-    elseif action=="activity" and not st.queued and not participants[p.UserId] and type(arg)=="string" and Arcade.Activities[arg] then
+        st.queueTouched=true; st.queued=arg; if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else st.activity=nil; st.activityContact=nil end; broadcast()
+    elseif action=="settings" and st.loaded and not st.loadError then
+        if type(arg)~="table" or type(arg.key)~="string" or Experience.Settings[arg.key]==nil or type(arg.value)~="boolean" then return end
+        if profileView(st).settings[arg.key]~=arg.value then
+            table.insert(st.pending,{kind="settings",key=arg.key,value=arg.value}); st.profileRefreshAt=0; saveWorker(st); broadcast()
+        end
+    elseif action=="activity" and not st.queued and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] then
         if t-(st.activityStartedAt or -100)<1 then return end
         local root=rootFor(p); local station=lobby.activities[arg]
         if not root or (root.Position-station.start).Magnitude>12 then return end
@@ -338,24 +352,30 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local data=profileView(st)
         if Career.canEquip(data,arg.slot,arg.item) and Career.equipped(data,arg.slot)~=arg.item then
             table.insert(st.pending,{kind="equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
-            syncCosmetics(p,st); saveWorker(st); broadcast()
+            st.profileRefreshAt=0; syncCosmetics(p,st); saveWorker(st); broadcast()
         end
     elseif action=="vote" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and Arena.Maps[arg] then
         votes[p.UserId]=arg; broadcast()
-    elseif action=="dash" and Match.isActive(phase,t,endsAt) and participants[p.UserId]==p then
+    elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then
         local root,hum=rootFor(p)
         if not root or not hum or not st.accepted or not Rules.dashReady(t,st.nextDash,t>=st.rejectUntil) then return end
-        if planar(root.Position-st.accepted).Magnitude>10 then return end
+        local training=participants[p.UserId]~=p
+        if not training and planar(root.Position-st.accepted).Magnitude>10 then return end
+        if training and (root.Position-Arena.Lobby).Magnitude>32 then return end
         -- The native MoveDirection is client-side; accept only a finite unit intent, not position or speed.
         local d=planar(root.CFrame.LookVector)
         if typeof(arg)=="Vector3" and arg.X==arg.X and arg.Z==arg.Z and math.abs(arg.X)<=1.01 and math.abs(arg.Z)<=1.01 then
             local proposed=planar(arg); if proposed.Magnitude>.1 and proposed.Magnitude<=1.05 then d=proposed.Unit end
         end
         if d.Magnitude<.1 then return end
-        st.nextDash=t+Rules.DashCooldown; st.dashUntil=t+Rules.DashDuration
+        st.nextDash=t+Rules.DashCooldown; st.dashUntil=t+Rules.DashDuration; st.dashStart=t
         hum.WalkSpeed=Rules.DashSpeed
         root.AssemblyLinearVelocity=d.Unit*Rules.DashSpeed+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
         fx:FireClient(p,"dash",root.Position,d.Unit)
+        if training then
+            st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
+            table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
+        end
     end
 end)
 local function supplyLimit()
@@ -394,7 +414,10 @@ local function wave(spec,pos,count)
     eventName=spec.name; eventPos=pos; eventUntil=clock()+8
     local turn=rng:NextInteger(0,3)
     for i=1,count do
-        local x,z=Arcade.formation(spec.pattern,i,count,turn)
+        local x,z=Experience.eventOffset(spec.pattern,i,count)
+        if x==nil then x,z=Arcade.formation(spec.pattern,i,count,turn) else
+            local a=turn*math.pi/2; x,z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
+        end
         local kind=i%3==0 and "purple" or "gold"
         local candidate=pos+Vector3.new(x,2.1,z)
         local placed=spawnOrb(kind,candidate,false)
@@ -464,7 +487,9 @@ local function practice(p,st,root)
         end
         st.trialContact=contact
     end
-    local step=Match.tutorialStep(st.tutorial,(root.Position-Arena.PracticeOrb).Magnitude<5,planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8)
+    local step=st.tutorial
+    if (root.Position-Arena.PracticeOrb).Magnitude<5 then step=Experience.tutorial(step,"pickup") end
+    if planar(root.Position-Arena.PracticeBank).Magnitude<8 and math.abs(root.Position.Y)<8 then step=Experience.tutorial(step,"bank") end
     if step~=st.tutorial then
         st.tutorial=step; if p.Character then p.Character:SetAttribute("OrbRushCarry",step==1 and 1 or 0) end; fx:FireClient(p,"practice",step)
     end
@@ -483,7 +508,7 @@ task.spawn(function()
                 if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
                     if s and eligible(p,root,t) then
-                        local speed=t<st.dashUntil and Rules.DashSpeed or (t<st.boostUntil and 34 or Rules.BaseSpeed)
+                        local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         if t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
@@ -492,7 +517,11 @@ task.spawn(function()
                                     if pad.kind=="jump" then
                                         root.AssemblyLinearVelocity=Vector3.new(root.AssemblyLinearVelocity.X,66,root.AssemblyLinearVelocity.Z)
                                         hum:ChangeState(Enum.HumanoidStateType.Jumping)
-                                    else st.boostUntil=t+1.25; hum.WalkSpeed=34 end
+                                    else
+                                        st.boostUntil=t+1.25; st.boostStart=t; hum.WalkSpeed=34
+                                        local direction=planar(root.AssemblyLinearVelocity)
+                                        if direction.Magnitude>.5 then root.AssemblyLinearVelocity=direction.Unit*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
+                                    end
                                     fx:FireClient(p,pad.kind,root.Position); break
                                 end
                             end
@@ -504,7 +533,10 @@ task.spawn(function()
                     end
                 elseif phase=="COUNTDOWN" and participants[p.UserId]==p then
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
-                elseif not participants[p.UserId] then practice(p,st,root) end
+                elseif participants[p.UserId]~=p then
+                    hum.WalkSpeed=Experience.speed(t,st.dashUntil,st.boostUntil)
+                    practice(p,st,root)
+                end
             end
         end
         if active then
@@ -575,6 +607,7 @@ local function begin()
     if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
+    eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646))
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     local function startPos(i)
         local a=(i-1)*2*math.pi/count
@@ -612,7 +645,7 @@ local function begin()
         local e=Match.nextEvent(triggered,seconds)
         if e then
             local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
-            wave(Arcade.Events[e.at],pos,e.count)
+            wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count)
             if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
                 chargePos=map.vaults[rng:NextInteger(1,#map.vaults)]; chargeUntil=clock()+10; chargeUsed={}
                 fx:FireAllClients("chargeOpen",chargePos,chargeUntil)
@@ -654,6 +687,7 @@ local function finish()
             local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season,mode=mode}
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
+            st.profileRefreshAt=0
             st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
             syncCosmetics(p,st); saveWorker(st)
         end
@@ -662,8 +696,12 @@ local function finish()
         if participants[p.UserId]==p then carryVisual(p,nil); place(p,lobbyPos(p)) end
     end
     for i=1,math.min(3,#results) do
-        local row=results[i]
-        if row.objective>0 then
+        local podiumRows=results
+        if mode=="teams" and best>0 then
+            podiumRows={}; for _,r in ipairs(results) do if table.find(winners,r.id) then table.insert(podiumRows,r) end end
+        end
+        local row=podiumRows[i]
+        if row and row.objective>0 then
             local p=participants[row.id]; local b=bots[row.id]
             if p and players[p] then place(p,lobby.podium[i]) elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
         end
