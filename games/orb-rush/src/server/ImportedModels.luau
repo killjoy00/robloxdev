@@ -10,7 +10,7 @@ M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-
 -- Verified environment-v4 model IDs; exact source receipts in mesh/environment-receipt.json.
 M.EnvironmentIDs={["stadium-arch-low"]=114833502328741,["sky-engine-low"]=117889484060488,["temple-portal-low"]=126471911920842,["reactor-core-low"]=135723520923512,["frost-crystal-low"]=89622136080605,["harbor-crane-low"]=89077513397654,["transit-kiosk"]=112792033562108,["transit-kiosk-low"]=72686406448582,["temple-relic"]=119470649410699,["temple-relic-low"]=108310593256194,["utility-station"]=75714335541177,["utility-station-low"]=103237600007490}
 for name,id in pairs(M.EnvironmentIDs) do M.IDs[name]=id end
-M.TrialIDs={}
+M.TrialIDs={["spark-orb"]=105001026456879,["sun-orb"]=118640073175401,["nova-orb"]=70407693418724,["companion-head"]=97128870173580,["companion-torso"]=125550464365145,["companion-shoulder"]=87203164052420,["companion-hand"]=98868399875469,["companion-boot"]=98864871289310}
 for name,id in pairs(M.TrialIDs) do M.IDs[name]=id end
 local cache={}
 local ready=Instance.new("BindableEvent")
