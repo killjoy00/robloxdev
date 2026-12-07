@@ -487,3 +487,26 @@ for _,v in ipairs({{280,230},{300,280},{360,440},{390,780},{844,350},{1280,720}}
     assert(52+cardH<=footer and footer+14<=plan.vote.h)
 end
 print("ORB_POOL_HARD_CAP_AND_BALLOT_LAYOUT_PASS")
+
+local Form=require("../src/shared/EventFormation")
+for _,pattern in ipairs({"lanes","ring","spiral","trail","cross","double"}) do
+    for i=1,12 do
+        local x,z=Form.offset(pattern,i,12,0)
+        local x1,z1=Form.offset(pattern,i,12,1)
+        assert(math.abs(x1+z)<1e-5 and math.abs(z1-x)<1e-5,"formation rotation")
+        assert(x==x and z==z and math.abs(x)<30 and math.abs(z)<30)
+    end
+end
+local Demo=require("../src/shared/TutorialDemo")
+assert(not Demo.sample(0,0,true).carry and Demo.sample(0,2,true).carry)
+assert(Demo.sample(1,0,true).carry and not Demo.sample(1,2,true).carry)
+assert(Demo.sample(1,2.2,true).transfer==1)
+assert(Demo.sample(2,.7,true).progress==0 and Demo.sample(2,1.3,true).progress==1)
+for step=0,2 do
+    local still=Demo.sample(step,0,false)
+    for _,t in ipairs({0,1,3,10,100}) do
+        local sample=Demo.sample(step,t,false)
+        assert(sample.progress==still.progress and sample.stride==still.stride and sample.transfer==still.transfer)
+    end
+end
+print("ORB_SHARED_FORMATION_AND_TRAINING_DEMO_PASS")
