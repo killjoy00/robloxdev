@@ -65,48 +65,8 @@ local function rootFor(p)
     if h and r and h.Health>0 then return r,h end
     return nil,nil
 end
-local function profileView(st)
-    local p=st.committed
-    for _,receipt in ipairs(st.pending) do p=Profile.applyOperation(p,receipt) end
-    return p
-end
-local function reconcileBoards(st,week)
-    local data=st.committed
-    boards:record(st.id,st.name,data.soloBest,week,data.soloWeeks[tostring(week)] or 0)
-end
-local saveWorker
-saveWorker=function(st)
-    if st.saving or not st.loaded or #st.pending==0 then return end
-    if not store then
-        for _,entry in ipairs(st.pending) do
-            st.committed=Profile.applyOperation(st.committed,entry)
-            if entry.mode=="solo" then reconcileBoards(st,entry.week) end
-        end
-        table.clear(st.pending); return
-    end
-    st.saving=true
-    task.spawn(function()
-        local failures=0
-        while #st.pending>0 do
-            local entry=st.pending[1]
-            local ok,p=pcall(function()
-                return store:UpdateAsync("career:p:"..st.id,function(old)
-                    return Profile.applyOperation(Profile.withLegacy(old,st.legacyBest),entry)
-                end)
-            end)
-            if ok and type(p)=="table" then
-                st.committed=Profile.normalize(p); table.remove(st.pending,1); failures=0; st.saveError=false; st.loadError=false
-                if entry.mode=="solo" then reconcileBoards(st,entry.week) end
-            else
-                failures+=1; st.saveError=true
-                warn("Orb Rush career save failed for",st.id,"attempt",failures)
-                if failures>=4 then break end
-                task.wait(2^failures)
-            end
-        end
-        st.saving=false
-    end)
-end
+local careerStore=require(script.Parent:WaitForChild("CareerStore")).create(store,boards)
+local profileView,saveWorker,reconcileBoards=careerStore.view,careerStore.save,careerStore.reconcileBoards
 local function resetMotion(st,position)
     st.accepted=position; st.sampleAt=clock(); st.windowPos=position; st.windowAt=st.sampleAt
     st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.mechanicAt=0; st.rejectUntil=0
@@ -251,16 +211,7 @@ local function onPlayer(p)
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
     task.spawn(function()
-        local function read(key)
-            if not store then return true,nil end
-            local ok,value
-            for attempt=1,3 do
-                ok,value=pcall(function() return store:GetAsync(key) end)
-                if ok then return ok,value end
-                if attempt<3 then task.wait(attempt) end
-            end
-            return ok,value
-        end
+        local read=careerStore.read
         local ok,value=read("career:p:"..p.UserId)
         local legacyOK,legacy=read("p:"..p.UserId)
         st.legacyBest=legacyOK and Profile.normalize(legacy).best or 0
