@@ -24,13 +24,14 @@ modules=[
     ("HudLayout","src/client/HudLayout.luau",{'require(game:GetService("ReplicatedStorage").Shared.Layout)':"Layout"}),
     ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
+    ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("OrbArt","src/client/OrbArt.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Experience) else require("./Experience")':"Experience",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
     ("TutorialDemo","src/shared/TutorialDemo.luau",{}),
     ("TrainingDemonstration","src/client/TrainingDemonstration.luau",{'require(game:GetService("ReplicatedStorage").Shared.TutorialDemo)':"TutorialDemo"}),
     ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.EventFormation)":"EventFormation","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.TrainingDemonstration)":"TrainingDemonstration"}),
     ("Guidance","src/client/Guidance.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Experience)":"Experience"}),
-    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms"}),
+    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms","require(script.Parent.SignatureFX)":"SignatureFX"}),
 ]
 chunks=['''local __Presentation={create=function() return {enabled=true} end}
 local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
