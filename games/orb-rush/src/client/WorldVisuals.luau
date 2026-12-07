@@ -133,7 +133,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="finish" then
         if not state or not state.wasParticipant then return end
         pickupChain=0
-        flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
+        local localWon=state.careerReward and state.careerReward.won
+        flash("ROUND COMPLETE",gold); cue("finish",localWon and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=Vector3.new(0,5,183)
         signatureFX.victory(center,stamp,budget.particles,motion)
