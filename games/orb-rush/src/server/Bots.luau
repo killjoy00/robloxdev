@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
+local Nav=require(script.Parent:WaitForChild("BotNavigation"))
 local Bots={}
 local names={"Nova","Bolt","Comet","Pixel","Echo","Dash"}
 local colors={Color3.fromRGB(255,105,113),Color3.fromRGB(113,209,255),Color3.fromRGB(255,184,70),Color3.fromRGB(178,127,255),Color3.fromRGB(101,228,155),Color3.fromRGB(242,136,216)}
@@ -38,13 +39,14 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
     if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.Capacity end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
-    if not shouldBank and (now>=bot.retarget or not bot.target or not bot.target.Parent) then
+    local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed
+    if not shouldBank and ((now>=bot.retarget and not pursuingElevation) or not bot.target or not bot.target.Parent) then
         bot.retarget=now+profile.think
         local best,utility=nil,-math.huge
         for _,orb in ipairs(orbs:GetChildren()) do
             local kind=orb:GetAttribute("Kind")
-            if not orb:GetAttribute("Elevated") and (bot.avoid[orb] or 0)<=now then
-                local dist=planar(orb.Position-bot.pos).Magnitude
+            if (bot.avoid[orb] or 0)<=now then
+                local dist=planar(orb.Position-bot.pos).Magnitude+math.abs(orb.Position.Y-bot.pos.Y)*2
                 local u=Match.targetUtility(profile,score,kind,dist,planar(orb.Position-bank).Magnitude,remaining)
                 if u>utility then best,utility=orb,u end
             end
@@ -53,7 +55,10 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
         for orb,untilTime in pairs(bot.avoid) do if not orb.Parent or now>=untilTime then bot.avoid[orb]=nil end end
         if not best and score.carry>0 and (mode~="haul" or remaining<=10) then shouldBank=true; bot.banking=true end
     end
-    local dest=shouldBank and bank or (bot.target and bot.target.Parent and bot.target.Position or bank)
+    local goal=shouldBank and bank or (bot.target and bot.target.Parent and bot.target.Position or bank)
+    local elevated=not shouldBank and bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated")
+    local dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65)
+    if failed and elevated then bot.avoid[bot.target]=now+8; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
     local diff=planar(dest-bot.pos)
     if diff.Magnitude<.35 then return end
     local dir=diff.Unit
@@ -83,9 +88,9 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     end
     local progress=bestPos and (diff.Magnitude-planar(dest-bestPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
-    if bot.stuck>1.2 then
+    if bot.stuck>1.8 then
         if bot.target then bot.avoid[bot.target]=now+5; bot.target=nil; bot.retarget=0 end
-        bot.stuck=0
+        Nav.reset(bot); bot.stuck=0
     end
     if not bestPos then bot.retarget=0; return end
     local facing=planar(bestPos-current)
