@@ -16,6 +16,7 @@ local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; loc
 local transient=Pool.new(localFX,96)
 local persistent=Pool.new(localFX,160)
 local signatureFX=require(script.Parent.SignatureFX).create(localFX)
+local effectRound,effectPhase=nil,nil
 local orbArt=require(script.Parent.OrbArt).create(localFX)
 local holograms=require(script.Parent.WorldHolograms).create(localFX)
 local flying={}
@@ -59,7 +60,7 @@ local function ring(pos,color,size)
     local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
     tween.Completed:Once(function() transient:release(p) end); tween:Play()
 end
-fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
+fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
     local state=getState()
     local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
     local stamp=workspace:GetServerTimeNow()
@@ -133,7 +134,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="finish" then
         if not state or not state.wasParticipant then return end
         pickupChain=0
-        local localWon=state.careerReward and state.careerReward.won
+        local localWon=d==true
         flash("ROUND COMPLETE",gold); cue("finish",localWon and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=Vector3.new(0,5,183)
@@ -230,6 +231,10 @@ end
     local self={}
     function self.update(state,t,root,motion,quality)
     if quality then budget=quality end
+    if state then
+        if effectRound~=nil and (state.round~=effectRound or (state.phase~=effectPhase and (state.phase=="WAITING" or state.phase=="INTERMISSION"))) then signatureFX.clear() end
+        effectRound=state.round; effectPhase=state.phase
+    end
     signatureFX.update(t,motion)
     local camera=workspace.CurrentCamera
     local focus=camera and camera.CFrame.Position or (root and root.Position)
