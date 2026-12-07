@@ -48,6 +48,9 @@ function FX.create(parent)
     function self.victory(pos,t,budget,motion)
         start("victory",pos,Vector3.zero,gold,motion and math.max(5,math.floor(22*budget)) or 5,1.10,t,motion)
     end
+    function self.clear()
+        for i=#events,1,-1 do release(table.remove(events,i)) end
+    end
     function self.update(t,motion)
         for i=#events,1,-1 do
             local e=events[i]
@@ -56,6 +59,7 @@ function FX.create(parent)
                 local activeMotion=motion and e.motion
                 local progress=activeMotion and (1-(1-u)^2) or .55
                 local alpha=.12+.88*u*u
+                local age=activeMotion and u or .55
                 local n=#e.parts
                 for j,p in ipairs(e.parts) do
                     local a,b,width
@@ -66,8 +70,8 @@ function FX.create(parent)
                         local z=(math.ceil(j/2)-1)*1.25
                         local offset=side*lane*(.7+progress*.38)+Vector3.new(0,.25+(.13*(j%3)),0)
                         a=e.position-e.dir*(z+1.2*progress)+offset
-                        b=a-e.dir*(3.2*(1-u)+.35)
-                        width=.17*(1-u)+.045
+                        b=a-e.dir*(3.2*(1-age)+.35)
+                        width=.17*(1-age)+.045
                     elseif e.kind=="bank" then
                         local radius=1.1+5.5*progress
                         local y=.3+math.sin(progress*math.pi)*(1.5+(j%3)*.6)
@@ -75,20 +79,20 @@ function FX.create(parent)
                         local aa=angle+progress*.7
                         a=center+Vector3.new(math.cos(aa)*radius,y,math.sin(aa)*radius)
                         b=center+Vector3.new(math.cos(aa+TAU/n*.68)*radius,y+.08,math.sin(aa+TAU/n*.68)*radius)
-                        width=.16*(1-u)+.05
+                        width=.16*(1-age)+.05
                     elseif e.kind=="rare" then
                         local spin=angle+progress*.7
                         local radius=.85+progress*3.2
                         local offset=Vector3.new(math.cos(spin),math.sin(angle*3)*.4,math.sin(spin))
                         a=e.position+offset*radius
-                        b=a+offset*(.85*(1-u)+.20)+Vector3.new(0,.45*(1-u),0)
-                        width=.18*(1-u)+.06
+                        b=a+offset*(.85*(1-age)+.20)+Vector3.new(0,.45*(1-age),0)
+                        width=.18*(1-age)+.06
                     else
                         local radius=2+progress*8
                         local y=1+math.sin(progress*math.pi)*(4+(j%4)*1.4)
                         a=e.position+Vector3.new(math.cos(angle)*radius,y,math.sin(angle)*radius)
-                        b=a+Vector3.new(math.cos(angle)*.85,1.2*(1-u)+.2,math.sin(angle)*.85)
-                        width=.2*(1-u)+.07
+                        b=a+Vector3.new(math.cos(angle)*.85,1.2*(1-age)+.2,math.sin(angle)*.85)
+                        width=.2*(1-age)+.07
                     end
                     line(p,a,b,width,alpha)
                 end
