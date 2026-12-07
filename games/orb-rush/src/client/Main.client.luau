@@ -199,6 +199,8 @@ stateEvent.OnClientEvent:Connect(function(s)
         stage.Text=s.mode=="vault" and "VAULT HUNT" or "FULL HAUL"
         rank.Text=s.mode=="haul" and ("#"..s.rank.." • "..s.fullHauls.." hauls") or ("#"..s.rank.." / "..s.total)
     end
+    local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
+    if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
     bank.Text=s.inMatch and (s.mode=="haul" and ("HAULS "..s.fullHauls) or ("BANK "..s.bank)) or ("BEST "..s.profile.best)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and s.wasParticipant and ("SCORE "..s.objective) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
@@ -219,7 +221,8 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
         elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
-        elseif s.mechanism and s.mechanism.active then hint.Text=s.mechanism.name.." ACTIVE • cyan +1  gold +3  purple +5"
+        elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
+        elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
@@ -241,12 +244,12 @@ stateEvent.OnClientEvent:Connect(function(s)
         row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.id==player.UserId and gold or white))) or white
     end
     for id,b in pairs(voteButtons) do
-        b.Text=mapNames[id].."\n"..(s.counts[id] or 0).." votes"
-        b.BackgroundColor3=s.vote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
+        view.mapTiles[id](s.counts[id] or 0,s.vote==id)
     end
     for id,btn in pairs(modeButtons) do
         btn.Text=Arcade.ModeInfo[id].name.."\n"..(s.modeCounts[id] or 0).." votes"
-        btn.BackgroundColor3=s.modeVote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
+        btn.BackgroundColor3=s.modeVote==id and view.modeColors[id]:Lerp(dark,.62) or Color3.fromRGB(37,58,87)
+        btn.TextColor3=s.modeVote==id and view.modeColors[id] or white
     end
     voteSub.Text=view.votePage()==3 and (s.modeVote and Arcade.ModeInfo[s.modeVote].goal or "Choose a mode • ties solo") or (s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Arena ties rotate • mode ties solo")
     if plan and plan.tiny and vote.Visible then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
@@ -304,7 +307,7 @@ RunService.RenderStepped:Connect(function(dt)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
         timer.TextColor3=state.playing and remain<=10 and gold or white
-        timerRule.BackgroundColor3=state.playing and remain<=10 and gold or cyan
+        timerRule.BackgroundColor3=state.playing and remain<=10 and gold or (state.inMatch and view.modeColors[state.mode] or cyan)
         timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end
