@@ -6,6 +6,7 @@ local CAS=game:GetService("ContextActionService")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
 local SoundService=game:GetService("SoundService")
+local Tags=game:GetService("CollectionService")
 local player=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS.Shared:WaitForChild("Layout"))
@@ -375,6 +376,8 @@ local relayMarker=nil
 local trialMarker=nil
 local pickupChain=0
 local lastPickupAt=0
+local ambient={}
+local ambientRefresh=0
 local function effectPart(name,kind,size,pos)
     local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
     p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
@@ -474,7 +477,8 @@ local function decorate(model,root,amount,t)
         trail.LightEmission=.9; trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,1)}); trail.WidthScale=NumberSequence.new(1,0); trail.Enabled=false; trail.Parent=root
         local tag=Instance.new("BillboardGui"); tag.Name="Local Career Title"; tag.Size=UDim2.fromOffset(158,22); tag.StudsOffset=Vector3.new(0,4.2,0); tag.MaxDistance=42; tag.AlwaysOnTop=false; tag.Parent=root
         local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Font=Enum.Font.GothamBold; label.TextSize=12; label.TextStrokeTransparency=.35; label.TextTruncate=Enum.TextTruncate.AtEnd; label.Parent=tag
-        d={root=root,parts={a,b,trail,tag},trail=trail,tag=tag,label=label}; decorations[model]=d
+        local outline=Instance.new("Highlight"); outline.Name="Team outline"; outline.Adornee=model; outline.DepthMode=Enum.HighlightDepthMode.Occluded; outline.FillTransparency=.96; outline.OutlineTransparency=.30; outline.Enabled=false; outline.Parent=model
+        d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline}; decorations[model]=d
     end
     d.trail.Color=ColorSequence.new(color)
     d.trail.Enabled=amount>0 and root.AssemblyLinearVelocity.Magnitude>5
@@ -484,6 +488,8 @@ local function decorate(model,root,amount,t)
     d.label.Text=teamVisible and (team=="cyan" and "CYAN TEAM" or "GOLD TEAM") or ("Lv "..level.."  •  "..(title and title.name or "Rookie"))
     d.label.TextColor3=teamVisible and (team=="cyan" and cyan or gold) or color
     d.tag.Enabled=teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil)
+    d.outline.Enabled=teamVisible==true
+    if teamVisible then d.outline.OutlineColor=team=="cyan" and cyan or gold; d.outline.FillColor=d.outline.OutlineColor end
     return color,item.style
 end
 local function visualFor(model)
@@ -510,6 +516,17 @@ RunService.RenderStepped:Connect(function()
     end
     if t-last<1/24 then return end
     last=t
+    if t>=ambientRefresh then
+        ambientRefresh=t+1
+        local found={}
+        for _,part in ipairs(Tags:GetTagged("OrbRushAmbientLight")) do
+            if part:IsA("BasePart") and part:IsDescendantOf(world) then found[part]=ambient[part] or part.Transparency end
+        end
+        ambient=found
+    end
+    for part,base in pairs(ambient) do
+        if part.Parent then part.Transparency=math.clamp(base+.12*math.sin(t*1.8+part.Position.X*.07+part.Position.Z*.05),0,.85) end
+    end
     local char=player.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
     for i=#flying,1,-1 do
