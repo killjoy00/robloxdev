@@ -24,12 +24,14 @@ local function shell(model,name,key,size,color,pos,shape,neutral)
     local result={part=p,art=nil,offset=nil}
     local function attach()
         if result.art or not p.Parent then return end
-        local art=Imported.clone(key,model,p.Position-Vector3.new(0,size.Y/2,0),math.max(size.X,size.Z),size.Y,neutral and nil or color)
+        local tint=color; if neutral then tint=nil end
+        local art=Imported.clone(key,model,p.Position-Vector3.new(0,size.Y/2,0),math.max(size.X,size.Z),size.Y,tint)
         if not art then return end
         local center=art:GetBoundingBox()
         -- Center the actual silhouette on its rig pivot, not the floor.
-        art:PivotTo(art:GetPivot()+p.Position-center.Position)
-        result.offset=p.CFrame:ToObjectSpace(art:GetPivot())
+        art.WorldPivot=CFrame.new(center.Position)
+        art:PivotTo(p.CFrame)
+        result.offset=CFrame.identity
         result.art=art; p.Transparency=1
         for _,mesh in ipairs(art:GetDescendants()) do if mesh:IsA("BasePart") then Tags:AddTag(mesh,"OrbRushInterpolate") end end
     end
