@@ -9,13 +9,16 @@ out=Path(sys.argv[1])
 modules=[
     ("MechanicRules","src/shared/MechanicRules.luau",{}),
     ("MotionPose","src/shared/MotionPose.luau",{}),
-    ("Routes","src/server/ArenaRoutes.luau",{}),
+    ("RoutePlan","src/shared/RoutePlan.luau",{}),
+    ("Routes","src/server/ArenaRoutes.luau",{'require(game:GetService("ReplicatedStorage").Shared.RoutePlan)':"RoutePlan"}),
     ("ArtKit","src/server/ArtKit.luau",{}),
     ("Imported","src/server/ImportedModels.luau",{}),
     ("StageMechanics","src/server/StageMechanics.luau",{"require(RS.Shared.MechanicRules)":"MechanicRules"}),
     ("ArenaLook","src/server/ArenaLook.luau",{}),
+    ("LobbyArt","src/server/LobbyArt.luau",{}),
     ("Arena","src/server/Arena.luau",{
         'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
+        'require(script.Parent:WaitForChild("LobbyArt"))':"LobbyArt",
         'require(script.Parent:WaitForChild("ArenaRoutes"))':"Routes",
         'require(script.Parent:WaitForChild("ArtKit"))':"ArtKit",
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
