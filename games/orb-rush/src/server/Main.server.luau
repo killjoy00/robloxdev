@@ -316,7 +316,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local training=participants[p.UserId]~=p
         local direction=Movement.dash(st,root,hum,t,arg,training,Arena.Lobby)
         if not direction then return end
-        pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction)
+        pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction,t)
         if training then
             st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
             table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
