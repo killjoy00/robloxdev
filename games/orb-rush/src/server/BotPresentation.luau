@@ -89,7 +89,7 @@ function Visual.animate(bot,cf,moving,dt,now)
     local age=now-(bot.poseAt or -100)
     if not duration[event] or age<0 or age>=duration[event] then event=nil; age=0 end
     if not event and (bot.boostUntil or 0)>now then event="dash"; age=math.max(0,.28-(bot.boostUntil-now)) end
-    local normalized=event and age/duration[event] or 0
+    local normalized=event and math.clamp(age/duration[event],0,1) or 0
     local sample=Motion.runSample(bot.stride,bot.runBlend,bot.visualTurn,math.clamp((bot.visualSpeed-oldSpeed)/6,-1,1),normalized,event,bot.personality,now)
     local victory=sample.victory
     local torso=cf*CFrame.new(0,sample.bob,0)*CFrame.Angles(sample.pitch,sample.twist,sample.roll)
