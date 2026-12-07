@@ -308,8 +308,7 @@ local worldVisuals=require(script.Parent:WaitForChild("WorldVisuals")).create({
     flash=flash,play=play,cue=cue,cameraFX=cameraFX,bank=bank,white=white,cyan=cyan,gold=gold,purple=purple,colors=colors,
 })
 local last=0
-local nextGuideAt=0
-local cachedTarget,cachedName=nil,""
+local guidance=require(script.Parent:WaitForChild("Guidance")).create(orbs,guide,arrow,guideText,cyan,gold,purple)
 RunService.RenderStepped:Connect(function(dt)
     cameraFX:update(dt,state)
     local t=workspace:GetServerTimeNow()
@@ -333,52 +332,7 @@ RunService.RenderStepped:Connect(function(dt)
     local root=char and char:FindFirstChild("HumanoidRootPart")
     worldVisuals.update(state,t,root,prefs.motion)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
-    if state and root and guide.Visible then
-        local target=nil; local name="BANK"
-        if t>=nextGuideAt then
-        nextGuideAt=t+.20
-        if state.playing then
-            if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.vaultPos; name="ACTIVE VAULT"
-            elseif state.mode=="haul" and state.carry==Rules.Capacity then
-                target=Vector3.zero
-                if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
-            elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
-            elseif state.mode~="haul" and Experience.canDeposit(state.mode,state.carry,state.seconds) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
-            elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
-            elseif Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
-            else
-                local nearest,nearestDistance=nil,math.huge
-                for _,orb in ipairs(orbs:GetChildren()) do
-                    local kind=orb:GetAttribute("Kind"); local value=Rules.Orbs[kind]
-                    if value and value+state.carry<=state.capacity then
-                        local delta=orb.Position-root.Position
-                        local dist=Vector3.new(delta.X,0,delta.Z).Magnitude+math.abs(delta.Y)*2
-                        if dist<nearestDistance then nearest,nearestDistance=orb,dist end
-                    end
-                end
-                if nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
-                elseif Experience.canDeposit(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
-                else name="FIND FITTING ORBS" end
-            end
-        elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
-        elseif not state.queued and state.trialTarget and (state.trial.next>1 or state.tutorial>=2) then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
-        elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
-        elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK"
-        elseif state.tutorial==2 then name="PRESS DASH" end
-        cachedTarget,cachedName=target,name
-        end
-        target,name=cachedTarget,cachedName
-        local cam=workspace.CurrentCamera
-        if target and cam then
-            local delta=target-root.Position
-            local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
-            arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
-            guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT") and gold or (name=="ORB EVENT" and purple or cyan)
-            arrow.TextColor3=color; guideText.TextColor3=color
-        else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
-    end
-
+    guidance.update(state,root,t)
 end)
 career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false; queueToggle.Visible=false
 if RunService:IsStudio() then require(script.Parent:WaitForChild("StudioAudit")).start(gui,stateEvent,fxEvent) end
