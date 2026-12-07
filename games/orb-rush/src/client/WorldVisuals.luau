@@ -16,6 +16,7 @@ local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; loc
 local transient=Pool.new(localFX,96)
 local persistent=Pool.new(localFX,160)
 local orbArt=require(script.Parent.OrbArt).create(localFX)
+local holograms=require(script.Parent.WorldHolograms).create(localFX)
 local flying={}
 local deposits={}
 local visuals={}
@@ -114,6 +115,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125),3)
+    elseif kind=="eventPreview" then
+        if state and state.playing then flash(a.." INCOMING",purple,2); play("event",.85) end
     elseif kind=="event" then
         if state and state.playing then flash(a,purple,2); cue("event",{0,3,7,12}); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • match queued"),cyan); play("bank",1.2)
@@ -257,6 +260,7 @@ end
         end
     end
     orbArt.update(orbs,focus,t,budget,motion)
+    holograms.update(state,root,t,motion)
     if t>=nextModelsAt then
         nextModelsAt=t+.35; table.clear(activeModels)
         for _,p in ipairs(Players:GetPlayers()) do if p.Character then activeModels[p.Character]=true end end
