@@ -90,7 +90,8 @@ function Visual.animate(bot,cf,moving,dt,now)
     if not duration[event] or age<0 or age>=duration[event] then event=nil; age=0 end
     if not event and (bot.boostUntil or 0)>now then event="dash"; age=math.max(0,.28-(bot.boostUntil-now)) end
     local normalized=event and age/duration[event] or 0
-    local sample=Motion.runSample(bot.stride,bot.runBlend,bot.visualTurn,math.clamp((bot.visualSpeed-oldSpeed)/6,-1,1),normalized,event)
+    local sample=Motion.runSample(bot.stride,bot.runBlend,bot.visualTurn,math.clamp((bot.visualSpeed-oldSpeed)/6,-1,1),normalized,event,bot.personality,now)
+    local victory=sample.victory
     local torso=cf*CFrame.new(0,sample.bob,0)*CFrame.Angles(sample.pitch,sample.twist,sample.roll)
     move(bot.body,torso*CFrame.new(0,.1,0))
     local headCF=torso*CFrame.new(0,1.7,0)*CFrame.Angles(sample.headPitch,-sample.twist*.65,0)
@@ -100,18 +101,18 @@ function Visual.animate(bot,cf,moving,dt,now)
     for _,side in ipairs(bot.sides) do
         local sign=side.sign
         local shoulder=torso*CFrame.new(sign*1.24,.64,0)
-        local swing=sign*sample.arm+.75*sample.dash-1.18*sample.bank-1.65*sample.cheer+sign*sample.cheerWave
-        local arm=shoulder*CFrame.Angles(swing,sign*.08*sample.bank,sign*(.11+.24*sample.bank+.42*sample.cheer))
+        local swing=sign*sample.arm+.75*sample.dash-1.18*sample.bank+(sign<0 and victory.left or victory.right)
+        local arm=shoulder*CFrame.Angles(swing,sign*.08*sample.bank,sign*(.11+.24*sample.bank+victory.wide))
         move(side.shoulder,shoulder*CFrame.Angles(swing*.28,0,sign*.15))
         move(side.upper,arm*CFrame.new(0,-.43,0))
         local elbow=arm*CFrame.new(0,-.86,0)
         side.elbow.CFrame=elbow
-        local forearm=elbow*CFrame.Angles(-sample.elbow-.38*sample.bank-.20*sample.cheer,0,0)
+        local forearm=elbow*CFrame.Angles(-sample.elbow-.38*sample.bank+(sign<0 and victory.leftElbow or victory.rightElbow),0,0)
         move(side.gauntlet,forearm*CFrame.new(0,-.41,0))
         local phase=bot.stride+(sign==1 and math.pi or 0)
-        local z,lift=Motion.foot(phase,bot.runBlend)
+        local z,lift=Motion.foot(phase,bot.runBlend,bot.personality)
         z=z+sign*.18*sample.dash
-        lift=lift+.10*sample.bank
+        lift=lift+.10*sample.bank+victory.kneel
         local a,b=.99,1.01
         local hip=cf*CFrame.new(sign*.54,-.58+sample.bob*.4,0)
         local kneeAngle,flex=Motion.leg(-1.94+lift-sample.bob*.4,z,a,b)
