@@ -24,6 +24,13 @@ function M.shuttle(config,elapsed)
     end
     return x*12
 end
+function M.shuttleStatus(config,elapsed)
+    local phase=(math.max(0,elapsed)%config.period)/config.period
+    if phase<.12 then return "BOARD",math.ceil((.12-phase)*config.period) end
+    if phase<.50 then return "ARRIVING",math.ceil((.50-phase)*config.period) end
+    if phase<.62 then return "BOARD",math.ceil((.62-phase)*config.period) end
+    return "ARRIVING",math.ceil((1-phase)*config.period)
+end
 function M.onDeck(dx,dy,dz,halfX,halfZ)
     return math.abs(dx)<=halfX-.45 and math.abs(dz)<=halfZ-.45 and dy>=1.8 and dy<=4.4
 end
