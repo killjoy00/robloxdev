@@ -24,17 +24,18 @@ function H.apply(view,plan,prefs)
     local extra=prefs.largeText and 2 or 0
     stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
     timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
-    local captionY=short and 27 or 34
-    local numberY=short and 37 or 45
+    local captionY=short and 26 or 33
+    local numberY=short and 36 or 43
     view.bankCaption.Position=UDim2.fromOffset(12,captionY)
     view.carryCaption.Position=UDim2.new(.5,0,0,captionY)
+    view.bankCaption.Size=UDim2.new(.48,-12,0,short and 9 or 10); view.carryCaption.Size=UDim2.new(.5,-12,0,short and 9 or 10)
     view.bankCaption.TextSize=short and 9 or 10; view.carryCaption.TextSize=short and 9 or 10
-    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=UDim2.new(.48,-12,0,short and 15 or 17)
-    bank.TextSize=(short and 16 or 20)+extra
-    carry.Position=UDim2.new(.5,0,0,numberY); carry.Size=UDim2.new(.50,-12,0,short and 15 or 17)
-    carry.TextSize=(short and 16 or 19)+extra
+    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=UDim2.new(.48,-12,0,short and 16 or 20)
+    bank.TextSize=short and 16 or (20+extra)
+    carry.Position=UDim2.new(.5,0,0,numberY); carry.Size=UDim2.new(.50,-12,0,short and 16 or 20)
+    carry.TextSize=short and 16 or (19+extra)
     timer.Size=UDim2.fromOffset(72,short and 23 or 28)
-    meter.Position=UDim2.new(0,12,0,short and 53 or 62)
+    meter.Position=UDim2.new(0,12,0,short and 53 or 64)
     meter.Size=UDim2.new(1,-24,0,short and 8 or 12)
     hint.Position=UDim2.new(0,10,0,short and 62 or 78)
     hint.Size=UDim2.new(1,-20,0,19)
