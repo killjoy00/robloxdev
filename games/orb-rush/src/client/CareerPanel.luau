@@ -3,19 +3,9 @@ local Career=require(RS.Shared.Career)
 local Experience=require(RS.Shared.Experience)
 local Panel={}
 local Preview=require(script.Parent.CosmeticPreview)
-local white=Color3.fromRGB(241,249,255)
-local muted=Color3.fromRGB(173,194,219)
-local cyan=Color3.fromRGB(53,232,255)
-local gold=Color3.fromRGB(255,205,70)
-local function new(class,parent,props)
-    local obj=Instance.new(class)
-    for k,v in pairs(props) do obj[k]=v end
-    obj.Parent=parent
-    return obj
-end
-local function corner(obj,r)
-    new("UICorner",obj,{CornerRadius=UDim.new(0,r or 8)})
-end
+local UI=require(script.Parent.UI)
+local white,muted,cyan,gold=UI.color.white,UI.color.muted,UI.color.cyan,UI.color.gold
+local new,corner=UI.new,UI.round
 local function text(parent,value,size,color,bold)
     return new("TextLabel",parent,{BackgroundTransparency=1,Text=value,TextColor3=color or white,TextSize=size or 14,Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
 end
