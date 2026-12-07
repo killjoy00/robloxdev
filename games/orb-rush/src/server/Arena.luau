@@ -239,7 +239,7 @@ function Arena.build(parent,id)
                 cloud.Shape=Enum.PartType.Ball; cloud.Transparency=.24
             end
         end
-    else
+    elseif id=="stadium" then
         for side=-1,1,2 do
             for i=1,5 do
                 flat(map,"Stadium banner",side*65,8,(i-3)*22,.3,6,10,theme.accent,Enum.Material.SmoothPlastic,false)
@@ -264,7 +264,7 @@ function Arena.build(parent,id)
             for _,z in ipairs({-47,47}) do
                 flat(map,"Ruin lintel",side*64,10,z,11,1.4,4,Color3.fromRGB(138,128,92),Enum.Material.Sandstone,false)
             end
-        else
+        elseif id=="sky" then
             for i=1,4 do
                 local x=(i-2.5)*24
                 flat(map,"Sky antenna",x,12,side*64,.55,19,.55,theme.accent,Enum.Material.Metal,false)
