@@ -121,6 +121,7 @@ local function ramp(parent,from,to,width,color)
     return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
 end
 function Arena.build(parent,id)
+    Imported.preload()
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
     Look.light(id,theme)
@@ -509,6 +510,13 @@ function Arena.lobby(parent)
     end
     LobbyArt.decorate(folder,z,part,Arena.sign,Arena.Colors)
     return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
+end
+function Arena.refreshOrbArt(orb)
+    if orb:GetAttribute("Kind")~="purple" then return end
+    if Imported.attachRare(orb) then
+        local fallback=orb:FindFirstChild("Rare orb halo")
+        if fallback then fallback:Destroy() end
+    end
 end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
