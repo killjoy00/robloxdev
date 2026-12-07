@@ -1,4 +1,5 @@
 -- Authored, theme-specific route geometry. Central bank/spawns stay clear.
+local Plan=require(game:GetService("ReplicatedStorage").Shared.RoutePlan)
 local Routes={}
 function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     local landmarks={}
@@ -63,6 +64,20 @@ function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
             for j=-1,1 do block("Container rib",x+j*2.4,1.6,z-3.55,.18,3.1,.12,Enum.Material.Metal,false,theme.accent) end
         end
         table.insert(landmarks,{name="Container slalom",pos=Vector3.new(0,0,-42)})
+    end
+    for _,link in ipairs(Plan.connectors(id)) do
+        if link.bridge then
+            local pos=Vector3.new(table.unpack(link.bridge)); local size=Vector3.new(table.unpack(link.size))
+            part(map,"Sky connector",size,CFrame.new(pos),theme.ground:Lerp(theme.accent,.25),Enum.Material.Metal,true)
+            for side=-1,1,2 do part(map,"Sky connector edge",Vector3.new(.18,.14,size.Z),CFrame.new(pos+Vector3.new(side*2.35,.58,0)),theme.accent,Enum.Material.Neon,false) end
+        else
+            local from=Vector3.new(table.unpack(link.from)); local to=Vector3.new(table.unpack(link.to))
+            local surface=ramp(map,from,to,link.width,theme.ground:Lerp(theme.accent,.26))
+            for side=-1,1,2 do
+                part(map,"Connector rail light",Vector3.new(.16,.12,surface.Size.Z),surface.CFrame*CFrame.new(side*(link.width/2-.2),.59,0),theme.accent,Enum.Material.Neon,false)
+            end
+            table.insert(landmarks,{name="Interior connector",pos=to})
+        end
     end
     return landmarks
 end
