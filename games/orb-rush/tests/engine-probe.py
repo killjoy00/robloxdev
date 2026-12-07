@@ -17,10 +17,12 @@ modules=[
     ("StageMechanics","src/server/StageMechanics.luau",{"require(RS.Shared.MechanicRules)":"MechanicRules"}),
     ("ArenaLook","src/server/ArenaLook.luau",{}),
     ("SignatureArt","src/server/SignatureArt.luau",{}),
+    ("EnvironmentStory","src/server/EnvironmentStory.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
     ("LobbyArt","src/server/LobbyArt.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
     ("Arena","src/server/Arena.luau",{
         'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
         'require(script.Parent:WaitForChild("SignatureArt"))':"SignatureArt",
+        'require(script.Parent:WaitForChild("EnvironmentStory"))':"EnvironmentStory",
         'require(script.Parent:WaitForChild("LobbyArt"))':"LobbyArt",
         'require(script.Parent:WaitForChild("ArenaRoutes"))':"Routes",
         'require(script.Parent:WaitForChild("ArtKit"))':"ArtKit",
