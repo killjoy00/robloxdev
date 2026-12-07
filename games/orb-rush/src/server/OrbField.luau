@@ -3,8 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
-local Arcade=require(RS.Shared.Arcade)
-local Experience=require(RS.Shared.Experience)
+local Formation=require(RS.Shared.EventFormation)
 local Pool=require(script.Parent.OrbPool)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
@@ -45,10 +44,7 @@ function Field.create(orbFolder,rng,context)
         local turn=previewTurn or rng:NextInteger(0,3)
         local placed=0
         for i=1,count do
-            local x,z=Experience.eventOffset(spec.pattern,i,count)
-            if x==nil then x,z=Arcade.formation(spec.pattern,i,count,turn) else
-                local a=turn*math.pi/2; x,z=x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
-            end
+            local x,z=Formation.offset(spec.pattern,i,count,turn)
             local kind=i%3==0 and "purple" or "gold"
             local candidate=pos+Vector3.new(x,2.1,z)
             local orb=self.spawn(kind,candidate,false)
