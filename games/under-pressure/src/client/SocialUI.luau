@@ -110,7 +110,7 @@ function S.new(gui,command,id)
  end
  local function refresh()
   local opt=options[category];choice.Text=category==5 and Rules.victoryNames[opt.values[self[opt.key]]] or string.upper(opt.values[self[opt.key]]);choice.BackgroundTransparency=0;choice.BackgroundColor3=category==2 and colors[self.suit] or C(222,235,218);choice.TextColor3=C(38,68,83);rounded(choice,8)
-  local v=Rules.victories[self.victory];local allowed=canWear();local requirement=Cosmetics.requirement(opt.key,opt.values[self[opt.key]],self.state and self.state.logbook or {});summary.Text=requirement and ((Cosmetics.allowed(self.unlocked,opt.key,opt.values[self[opt.key]]) and "Unlocked • " or "Locked • ")..requirement) or category==5 and ((allowed and "Unlocked • " or "Locked • ")..Rules.victoryRequirements[v]) or icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod];if equip then equip.Active=allowed;equip.Text=allowed and "Wear this look" or "Locked look";equip.BackgroundColor3=allowed and C(61,119,132) or C(111,130,134)end
+  local v=Rules.victories[self.victory];local allowed=canWear();local requirement=Cosmetics.requirement(opt.key,opt.values[self[opt.key]],self.state and self.state.logbook or {});summary.Text=requirement and ((Cosmetics.allowed(self.unlocked,opt.key,opt.values[self[opt.key]]) and "Unlocked • " or "Locked • ")..requirement) or category==5 and ((allowed and "Unlocked • " or "Locked • ")..Rules.victoryRequirements[v]) or icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod];if equip then equip.Active=allowed and not self.equipBusy;equip.Text=self.equipBusy and "Saving…" or allowed and "Wear this look" or "Locked look";equip.BackgroundColor3=allowed and C(61,119,132) or C(111,130,134)end
   for i,b in ipairs(tabButtons) do b.BackgroundColor3=i==category and C(235,206,143) or C(42,99,114);b.TextColor3=i==category and C(38,68,83) or C(244,250,232);b.Text=(i==category and "✓ " or "")..options[i].title end
   preview:ClearAllChildren();self.victoryPreview=nil
   local q={id="preview",name="",animal=Rules.animals[self.animal],suit=Rules.suits[self.suit],accessory=Rules.accessories[self.accessory],pod=Rules.pods[self.pod]}
@@ -124,7 +124,16 @@ function S.new(gui,command,id)
  local function move(delta)local o=options[category];self[o.key]=(self[o.key]-1+delta)%#o.values+1;refresh()end
  local prev=btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);local nextChoice=btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end);prev.Name="PreviousCosmetic";nextChoice.Name="NextCosmetic"
  local random=btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then local available={};for j,value in ipairs(o.values)do if Cosmetics.allowed(self.unlocked,o.key,value) then table.insert(available,j)end end;self[o.key]=available[math.random(#available)]end end;refresh()end)
- equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not canWear() then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then if self.page=="look" then panel.Visible=false end else summary.Text="Look could not be saved. Try again." end end);refresh()
+ equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()
+  if self.equipBusy or not canWear() then return end
+  self.equipBusy=true;equip.Active=false;equip.Text="Saving…"
+  local args={Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],Rules.victories[self.victory]}
+  task.spawn(function()
+   local ok,accepted=pcall(function()return command:InvokeServer("identity",table.unpack(args))end)
+   self.equipBusy=false;refresh()
+   if ok and accepted then if self.page=="look" then panel.Visible=false end else summary.Text="Look could not be saved. Try again." end
+  end)
+ end);refresh()
  self.layoutLocker=function(plan,available)
   if plan.compact then
    local g=Mobile.locker(math.min(plan.w*.96-24,620-24))
@@ -209,7 +218,8 @@ function S:update(s)
    local a,c=Layout.kind(q.id,q.animal,q.suit);local line=Instance.new("Frame");line.Name="ScoreRow";line.Size=UDim2.new(1,-8,0,48);line.BackgroundColor3=C(225,237,224);line.Parent=self.scoreScroll;rounded(line,7)
    local stripe=Instance.new("Frame");stripe.BackgroundColor3=colors[c];stripe.BorderSizePixel=0;stripe.Size=UDim2.fromOffset(5,48);stripe.Parent=line;rounded(stripe,3)
    local delta=q.previousRank and q.previousRank-q.displayRank or 0
-   local rankName=label(line,"#"..q.displayRank.."  "..q.name..(q.id==self.id and " (you)" or ""),UDim2.new(0,10,0,0),UDim2.new(1,-128,1,0),13);rankName.TextColor3=C(25,48,60);rankName.TextXAlignment=Enum.TextXAlignment.Left;rankName.TextWrapped=true;rankName.TextTruncate=Enum.TextTruncate.AtEnd
+   local rankName=label(line,"#"..q.displayRank.."  "..(q.id==self.id and "YOU • " or "")..q.name,UDim2.new(0,10,0,0),UDim2.new(1,-128,0,26),13);rankName.TextColor3=C(25,48,60);rankName.TextXAlignment=Enum.TextXAlignment.Left;rankName.TextWrapped=false;rankName.TextTruncate=Enum.TextTruncate.AtEnd
+   local species=label(line,icons[a] or a,UDim2.new(0,10,0,26),UDim2.new(1,-128,0,20),11);species.TextColor3=C(49,78,86);species.TextXAlignment=Enum.TextXAlignment.Left
    local score=label(line,q.total.." pts  "..(s.phase=="break" and (delta>0 and "↑"..delta or delta<0 and "↓"..(-delta) or "") or "").."\n"..q.status,UDim2.new(1,-115,0,0),UDim2.fromOffset(108,48),13);score.Name="ScoreAndStatus";score.TextColor3=C(25,48,60);score.TextXAlignment=Enum.TextXAlignment.Right
   end
   if final then for _,award in ipairs({{"deepest","Deepest Diver"},{"early","Early Bird"},{"implosions","Deep Trouble"},{"soloEscapes","Last Aboard Legend"},{"closeCalls","Close Call Champion"},{"soloLaunches","Lone Launch Legend"}}) do

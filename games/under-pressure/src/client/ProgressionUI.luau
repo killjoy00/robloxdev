@@ -10,7 +10,7 @@ local function label(p,txt,h,col)
  local l=Instance.new("TextLabel");l.Size=UDim2.new(1,-8,0,h);l.BackgroundColor3=col or C(48,103,119);l.TextColor3=C(251,242,205);l.Text=txt;l.TextSize=14;l.TextWrapped=true;l.Font=Enum.Font.GothamBold;l.Parent=p;rounded(l);if txt~="" then l.AutomaticSize=Enum.AutomaticSize.Y;local cap=Instance.new("UISizeConstraint");cap.MinSize=Vector2.new(0,math.max(h,44));cap.Parent=l;local pad=Instance.new("UIPadding");pad.PaddingTop=UDim.new(0,6);pad.PaddingBottom=UDim.new(0,6);pad.PaddingLeft=UDim.new(0,8);pad.PaddingRight=UDim.new(0,8);pad.Parent=l end;return l
 end
 local function button(p,txt,cb)
- local b=Instance.new("TextButton");b.Size=UDim2.new(1,-8,0,44);b.AutomaticSize=Enum.AutomaticSize.Y;b.BackgroundColor3=C(38,99,105);b.TextColor3=C(255,245,211);b.Font=Enum.Font.GothamBold;b.TextSize=14;b.TextWrapped=true;b.Text=txt;b.Parent=p;rounded(b);b.Activated:Connect(cb);return b
+ local b=Instance.new("TextButton");b.Size=UDim2.new(1,-8,0,44);b.AutomaticSize=Enum.AutomaticSize.Y;b.BackgroundColor3=C(38,99,105);b.TextColor3=C(255,245,211);b.Font=Enum.Font.GothamBold;b.TextSize=14;b.TextWrapped=true;b.Text=txt;b.Parent=p;rounded(b);local cap=Instance.new("UISizeConstraint");cap.MinSize=Vector2.new(0,44);cap.Parent=b;b.Activated:Connect(cb);return b
 end
 local function scroll(p)
  local s=Instance.new("ScrollingFrame");s.Size=UDim2.fromScale(1,1);s.BackgroundTransparency=1;s.ScrollBarThickness=6;s.AutomaticCanvasSize=Enum.AutomaticSize.Y;s.CanvasSize=UDim2.new();s.Parent=p;local l=Instance.new("UIListLayout");l.Padding=UDim.new(0,5);l.Parent=s;return s
