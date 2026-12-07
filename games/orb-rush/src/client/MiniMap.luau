@@ -1,35 +1,60 @@
--- Optional lightweight local minimap. No remote requests or world geometry cloning.
-local Map={}
+-- Lightweight radar with orientation, active/preview event marks and bank symbols.
+-- No replicated geometry, remotes or extra scoring information.
 local UI=require(script.Parent.UI)
+local Map={}
 function Map.create(gui)
-    local frame=Instance.new("Frame"); frame.Name="Arena minimap"; frame.BackgroundColor3=UI.color.dark; frame.BackgroundTransparency=.24; frame.BorderSizePixel=0; frame.ClipsDescendants=true; frame.Visible=false; frame.Parent=gui
-    local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,10); corner.Parent=frame
-    local border=Instance.new("UIStroke"); border.Color=UI.color.stroke; border.Transparency=.5; border.Parent=frame
+    local frame=UI.card(gui,"Arena minimap",UDim2.fromOffset(8,170),UDim2.fromOffset(104,104))
+    frame.ClipsDescendants=true; frame.Visible=false
+    local c=UI.color
+    local heading=UI.label(frame,"Radar heading","RADAR  •  N",UDim2.fromOffset(4,1),UDim2.new(1,-8,0,13),9,c.muted,true)
+    local plot=UI.new("Frame",frame,{Name="Map plot",Position=UDim2.fromOffset(6,16),Size=UDim2.new(1,-12,1,-22),BackgroundColor3=c.panel,BorderSizePixel=0,ClipsDescendants=true})
+    UI.round(plot,4); UI.edge(plot,c.stroke,.60)
+    for i=1,3 do
+        local fraction=i/4
+        UI.new("Frame",plot,{Name="Grid",Position=UDim2.new(fraction,0,0,0),Size=UDim2.new(0,1,1,0),BackgroundColor3=c.stroke,BackgroundTransparency=.80,BorderSizePixel=0})
+        UI.new("Frame",plot,{Name="Grid",Position=UDim2.new(0,0,fraction,0),Size=UDim2.new(1,0,0,1),BackgroundColor3=c.stroke,BackgroundTransparency=.80,BorderSizePixel=0})
+    end
     local points={}
     local function dot(id,color,size,shape)
-        local p=Instance.new("Frame"); p.Name=id; p.AnchorPoint=Vector2.new(.5,.5); p.Size=UDim2.fromOffset(size,size); p.BackgroundColor3=color; p.BorderSizePixel=0; p.Visible=false; p.Parent=frame
-        local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(shape=="square" and 0 or 1,shape=="square" and 2 or 0); c.Parent=p; points[id]=p
+        local p=UI.new("Frame",plot,{Name=id,AnchorPoint=Vector2.new(.5,.5),Size=UDim2.fromOffset(size,size),BackgroundColor3=color,
+            BorderSizePixel=0,Visible=false,ZIndex=3})
+        UI.round(p,shape=="circle" and size or 2)
+        if shape=="outline" then p.BackgroundTransparency=1; UI.edge(p,color,.05,1.5) end
+        points[id]=p
+        return p
     end
-    local cyan=UI.color.cyan; local gold=UI.color.gold; local purple=UI.color.purple
-    dot("You",cyan,7); dot("Vault",gold,10,"square"); dot("Relay",gold,7,"square"); dot("Event",purple,9); dot("Charge",cyan,7,"square"); dot("Mechanism",Color3.fromRGB(115,237,170),8,"square")
-    for i=1,6 do dot("Landmark "..i,Color3.fromRGB(144,167,187),4,"square") end
+    local you=dot("You",c.cyan,8,"square"); you.ZIndex=6
+    local headingArrow=UI.label(you,"Direction","▲",UDim2.fromOffset(-4,-5),UDim2.fromOffset(16,17),12,c.white,true); headingArrow.ZIndex=7
+    dot("Vault",c.gold,9,"square").Rotation=45
+    dot("Relay",c.gold,7,"outline").Rotation=45
+    dot("Event",c.purple,9,"circle")
+    dot("Incoming",c.purple,12,"outline")
+    dot("Charge",c.cyan,6,"square")
+    dot("Mechanism",c.success,7,"outline")
+    for i=1,6 do dot("Landmark "..i,c.stroke,4,"square").ZIndex=2 end
     local function position(id,pos)
         local p=points[id]
         p.Visible=pos~=nil
-        if pos then p.Position=UDim2.fromScale(math.clamp(.5+pos.X/124,.05,.95),math.clamp(.5+pos.Z/124,.05,.95)) end
+        if pos then p.Position=UDim2.fromScale(math.clamp(.5+pos.X/124,.07,.93),math.clamp(.5+pos.Z/124,.07,.93)) end
     end
-    function Map.update(state,root,now)
+    local function update(state,root,now)
         local show=state and state.playing and root
         frame.Visible=show~=nil and show~=false
         if not show then return end
         position("You",root.Position)
+        local direction=root.CFrame.LookVector
+        headingArrow.Rotation=math.deg(math.atan2(direction.X,-direction.Z))
         position("Vault",state.mode=="vault" and state.vaultPos or Vector3.zero)
         position("Relay",state.relayPos and now<state.relayUntil and state.relayPos or nil)
         position("Event",state.eventPos and now<state.eventUntil and state.eventPos or nil)
+        position("Incoming",state.eventPreview and now<state.eventPreview.untilAt and state.eventPreview.pos or nil)
         position("Charge",state.chargePos and not state.chargeUsed and now<state.chargeUntil and state.chargePos or nil)
-        position("Mechanism",state.mechanism and state.mechanism.active and state.mechanism.pos or nil)
+        position("Mechanism",state.mechanism and state.mechanism.pos or nil)
+        if state.mechanism then points.Mechanism.BackgroundTransparency=state.mechanism.active and .18 or 1 end
         for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.pos or nil) end
+        heading.Text=state.eventPreview and "EVENT SOON" or "RADAR  •  N"
+        heading.TextColor3=state.eventPreview and c.purple or c.muted
     end
-    return {frame=frame,update=Map.update}
+    return {frame=frame,update=update}
 end
 return Map
