@@ -1,5 +1,6 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
 local Signature=require(script.Parent:WaitForChild("SignatureArt"))
+local Story=require(script.Parent:WaitForChild("EnvironmentStory"))
 local LobbyArt=require(script.Parent:WaitForChild("LobbyArt"))
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
@@ -355,12 +356,12 @@ function Arena.build(parent,id)
         end
     end
     Look.decorate(map,id,theme,part,Arena.sign)
+    Story.decorate(map,id,theme,part,Arena.sign)
     local sceneKey=({stadium="stadium-arch",sky="sky-engine",temple="temple-portal",reactor="reactor-core",frost="frost-crystal",harbor="harbor-crane"})[id]
     Imported.whenReady(sceneKey,map,function()
         for side=-1,1,2 do
             local pos=Vector3.new(side*72,id=="sky" and -6 or 0,-36)
-            local landmark=Imported.clone(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent)
-            if landmark then landmark:PivotTo(landmark:GetPivot()*CFrame.Angles(0,side*math.pi/2,0)) end
+            Imported.landmark(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent,side*math.pi/2)
         end
     end)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
