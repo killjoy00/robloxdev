@@ -92,7 +92,7 @@ function Preview.create(parent)
         cameraAt(); overlay.Visible=true
     end
     function self:setMotion(value) self.motion=value==true end
-    local connection=Run.RenderStepped:Connect(function()
+    local connection=Run.Heartbeat:Connect(function()
         if not overlay.Visible then return end
         local t=self.motion and os.clock() or 0
         for i,e in ipairs(self.animated) do
