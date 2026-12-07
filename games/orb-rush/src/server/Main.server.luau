@@ -508,9 +508,13 @@ local function finish()
         if p and players[p] and table.find(winners,row.id) then celebration=Career.equipped(profileView(players[p]),"celebration"); break end
     end
     fx:FireAllClients("finish",winnerText,best>0,celebration)
+    local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do
-        for _,bot in pairs(bots) do if bot.model.Parent then Bots.animateIdle(bot,clock()) end end
-        broadcast(); task.wait(.25)
+        local now=clock()
+        -- Pose choreography needs a finer clock than network score snapshots.
+        for _,bot in pairs(bots) do if bot.model.Parent then Bots.animateIdle(bot,now) end end
+        if now>=nextResultsBroadcast then broadcast(); nextResultsBroadcast=now+.25 end
+        task.wait(.05)
     end
 end
 task.spawn(function()
