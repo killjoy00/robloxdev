@@ -22,7 +22,7 @@ local function button(parent,value)
     corner(b,8)
     return b
 end
-function Panel.create(parent,remote)
+function Panel.create(parent,remote,presentation)
     local self={tab="Career",signature=nil,snapshot=nil}
     local buttons={}
     local tabs={"Career","Locker","Goals","Ranks"}
@@ -58,7 +58,7 @@ function Panel.create(parent,remote)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,progress.xp}
+        local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
         if self.tab=="Ranks" and s.rankings then
@@ -94,9 +94,13 @@ function Panel.create(parent,remote)
             line("Lifetime banked: "..p.points)
             line("Largest haul: "..p.largest)
             line("XP and unlocks are cosmetic only",muted,false)
+            local f=row(52)
+            local caption=text(f,"Camera sequences",13,white,true); caption.Position=UDim2.fromOffset(10,0); caption.Size=UDim2.new(1,-110,1,0)
+            local motion=button(f,presentation.enabled and "On" or "Off"); motion.Position=UDim2.new(1,-94,0,4); motion.Size=UDim2.fromOffset(84,44)
+            motion.Activated:Connect(function() presentation:setEnabled(not presentation.enabled); self.signature=nil; self:render(false) end)
         elseif self.tab=="Locker" then
-            for _,slot in ipairs({"trail","title","celebration"}) do
-                line(slot=="trail" and "ORB TRAILS" or (slot=="title" and "PLAYER TITLES" or "VICTORY CELEBRATIONS"),cyan,true)
+            for _,slot in ipairs({"trail","title","celebration","aura"}) do
+                line(slot=="trail" and "ORB TRAILS" or (slot=="title" and "PLAYER TITLES" or (slot=="aura" and "WEARABLE AURAS" or "VICTORY CELEBRATIONS")),cyan,true)
                 for _,item in ipairs(Career.catalog(slot)) do
                     local unlocked=Career.canEquip(p,slot,item.id)
                     local equipped=p[slot]==item.id
