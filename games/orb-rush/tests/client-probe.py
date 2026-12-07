@@ -25,7 +25,8 @@ modules=[
     ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
     ("OrbArt","src/client/OrbArt.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
-    ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(script.Parent.EffectPool)":"EffectPool"}),
+    ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Experience) else require("./Experience")':"Experience",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
+    ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.EventFormation)":"EventFormation","require(script.Parent.EffectPool)":"EffectPool"}),
     ("Guidance","src/client/Guidance.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Experience)":"Experience"}),
     ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms"}),
 ]
