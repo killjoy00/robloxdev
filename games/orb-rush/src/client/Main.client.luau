@@ -149,8 +149,12 @@ CAS:BindAction("OrbRushCloseMenu",function(_,input)
     if showCareer or showScores or cameraFX.watching then showCareer=false; showScores=false; cameraFX:restore(); GuiService.SelectedObject=nil; visibility(); return Enum.ContextActionResult.Sink end
     return Enum.ContextActionResult.Pass
 end,false,Enum.KeyCode.ButtonB)
+local lastDashIntent=-100
 local function requestDash()
     if state and (state.playing or (not state.inMatch and not state.queued and state.tutorial==2)) and workspace:GetServerTimeNow()>=state.dashReadyAt then
+        local t=workspace:GetServerTimeNow()
+        if t-lastDashIntent<.22 then return end
+        lastDashIntent=t; cameraFX:anticipateDash()
         local char=player.Character; local hum=char and char:FindFirstChildOfClass("Humanoid")
         actionEvent:FireServer("dash",hum and hum.MoveDirection or Vector3.zero)
     end
@@ -290,7 +294,7 @@ RunService.RenderStepped:Connect(function(dt)
         local cd=math.max(0,state.dashReadyAt-t)
         dash.Text=cd>0 and string.format("%.1fs",cd) or "DASH"
         dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
-        dashSub.Text=UIS.TouchEnabled and "BOOST" or "Q / X"
+        dashSub.Text=UIS.TouchEnabled and (cd>0 and "RECHARGE" or "READY") or "Q / X"
         dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
