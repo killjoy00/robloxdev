@@ -2,6 +2,9 @@ local Lighting = game:GetService("Lighting")
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
+local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
+local Imported=require(script.Parent:WaitForChild("ImportedModels"))
+Imported.preload()
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
@@ -54,8 +57,9 @@ function Arena.bank(parent,center,practice)
     disk(parent,"Bank foundation",center+Vector3.new(0,.15,0),10,.3,Color3.fromRGB(30,33,52),Enum.Material.Metal,true)
     disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.Neon,false)
     disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(93,66,29),Enum.Material.Metal,false)
-    -- Segmented ring and inlaid energy channels stay below the player path.
-    for i=1,24 do
+    local imported=not practice and Imported.clone("vault",parent,center+Vector3.new(0,.08,0),22.3,.86,Arena.Colors.gold)
+    -- Collision stays identical. Imported rim replaces the older segmented shell.
+    for i=1,imported and 0 or 24 do
         local a=(i-1)*math.pi/12
         local pos=center+Vector3.new(math.cos(a)*10.6,.06,math.sin(a)*10.6)
         local segment=part(parent,"Vault ring segment",Vector3.new(.7,.10,2.2),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
@@ -279,8 +283,13 @@ function Arena.build(parent,id)
             end
         end
     end
-    for side=-1,1,2 do ArtKit.pylon(map,part,Vector3.new(side*73,0,0),9,theme.accent,theme.ground) end
+    for side=-1,1,2 do
+        local position=Vector3.new(side*73,0,0)
+        if not Imported.clone("pylon",map,position,5,9,theme.accent) then ArtKit.pylon(map,part,position,9,theme.accent,theme.ground) end
+    end
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
+    local mechanism=StageMechanics.build(map,id,theme,part,Arena.sign)
+    table.insert(landmarks,{name=mechanism.config.label,pos=mechanism.origin})
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
     local beam=Arena.bank(centerBank,Arena.Bank,false)
     -- Scene silhouettes, material detail and illuminated floor markings are decorative only.
@@ -327,7 +336,7 @@ function Arena.build(parent,id)
         end
     end
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
-    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
+    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
 function Arena.setVault(map,pos)
     if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
@@ -340,7 +349,9 @@ function Arena.setVault(map,pos)
     end
     if atCenter then return end
     local folder=Instance.new("Folder"); folder.Name="Active roaming vault"; folder.Parent=map.folder; map.activeVault=folder
-    disk(folder,"Vault ring",pos+Vector3.new(0,.09,0),9,.14,Arena.Colors.gold,Enum.Material.Neon,false).Transparency=.28
+    if not Imported.clone("vault",folder,pos+Vector3.new(0,.04,0),18,.64,Arena.Colors.gold) then
+        disk(folder,"Vault ring",pos+Vector3.new(0,.09,0),9,.14,Arena.Colors.gold,Enum.Material.Neon,false).Transparency=.28
+    end
     disk(folder,"Vault inset",pos+Vector3.new(0,.18,0),7.8,.08,Color3.fromRGB(84,66,38),Enum.Material.Metal,false).Transparency=.24
     for i=1,8 do
         local a=i*math.pi/4; local p=pos+Vector3.new(math.cos(a)*9.2,2,math.sin(a)*9.2)
@@ -469,7 +480,8 @@ function Arena.orb(parent,kind,position)
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
     -- Shell geometry is a non-colliding visual child, never a second pickup.
     local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
-    if kind~="cyan" then
+    local imported=kind=="purple" and Imported.attachRare(p)
+    if kind~="cyan" and not imported then
         local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
     end
     local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
