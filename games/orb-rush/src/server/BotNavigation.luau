@@ -23,7 +23,7 @@ function Nav.destination(bot,goal,now,needsPath)
     if not nav.pending and now>=(nav.retryAt or 0) then
         nav.pending=true; nav.retryAt=now+1.4
         local start=bot.pos-Vector3.new(0,2.5,0)
-        local finish=goal-Vector3.new(0,1.5,0)
+        local finish=Vector3.new(goal.X,math.max(.5,goal.Y-1.5),goal.Z)
         task.spawn(function()
             local path=Pathfinding:CreatePath({AgentRadius=1.5,AgentHeight=4,AgentCanJump=false,WaypointSpacing=4})
             local ok=pcall(function() path:ComputeAsync(start,finish) end)
