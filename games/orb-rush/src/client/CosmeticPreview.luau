@@ -11,7 +11,7 @@ local function button(parent,name,x,w)
     new("UICorner",b,{CornerRadius=UDim.new(0,8)}); return b
 end
 function Preview.create(parent)
-    local self={angle=.55}
+    local self={angle=math.pi+.55}
     local overlay=new("Frame",parent,{Name="Cosmetic preview",Position=UDim2.fromOffset(4,4),Size=UDim2.new(1,-8,1,-8),BackgroundColor3=Color3.fromRGB(12,25,43),BorderSizePixel=0,ZIndex=10,Visible=false,Active=true,ClipsDescendants=true})
     new("UICorner",overlay,{CornerRadius=UDim.new(0,12)})
     local title=new("TextLabel",overlay,{Name="Preview title",Position=UDim2.fromOffset(7,3),Size=UDim2.new(1,-14,0,27),TextColor3=white,BackgroundTransparency=1,TextSize=16,Font=Enum.Font.GothamBold,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=12})
@@ -21,7 +21,9 @@ function Preview.create(parent)
     local camera=new("Camera",viewport,{FieldOfView=37}); viewport.CurrentCamera=camera
     local world=new("WorldModel",viewport,{Name="Preview world"})
     local function cameraAt()
-        camera.CFrame=CFrame.lookAt(Vector3.new(math.sin(self.angle)*12,5.0,math.cos(self.angle)*12),Vector3.new(0,2.5,0))
+        local aspect=viewport.AbsoluteSize.X/math.max(1,viewport.AbsoluteSize.Y)
+        local distance=aspect>0 and aspect<1 and math.min(19,12/aspect) or 12
+        camera.CFrame=CFrame.lookAt(Vector3.new(math.sin(self.angle)*distance,5.0,math.cos(self.angle)*distance),Vector3.new(0,2.5,0))
     end
     button(overlay,"Rotate left",0,1/3).Activated:Connect(function() self.angle-=math.pi/6; cameraAt() end)
     button(overlay,"Rotate right",1/3,1/3).Activated:Connect(function() self.angle+=math.pi/6; cameraAt() end)
@@ -34,7 +36,7 @@ function Preview.create(parent)
         world:ClearAllChildren()
         title.Text=item.name
         subtitle.Text=equipped and "EQUIPPED • preview" or (unlocked and "UNLOCKED • preview" or "LOCKED • preview only")
-        self.angle=.55
+        self.angle=math.pi+.55
         local color=item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or Color3.fromRGB(255,205,70)
         local model=new("Model",world,{Name="Orb Rush mannequin"})
         local function part(name,size,cf,c,shape,mat)
@@ -75,6 +77,7 @@ function Preview.create(parent)
         end
         cameraAt(); overlay.Visible=true
     end
+    viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if overlay.Visible then cameraAt() end end)
     parent:GetPropertyChangedSignal("Visible"):Connect(function() if not parent.Visible then self:hide() end end)
     return self
 end
