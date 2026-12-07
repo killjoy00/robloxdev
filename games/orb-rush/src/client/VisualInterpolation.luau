@@ -118,6 +118,7 @@ function I.create(world)
                     e.offset=e.offset:Lerp(target:ToObjectSpace(source.CFrame),alpha)
                     proxy.CFrame=g.cf*e.offset
                     if proxy.Color~=source.Color then proxy.Color=source.Color end
+                    if proxy.Size~=source.Size then proxy.Size=source.Size end
                     if proxy.Transparency~=source.Transparency then proxy.Transparency=source.Transparency end
                 end
                 if g.outline then

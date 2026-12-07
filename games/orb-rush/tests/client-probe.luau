@@ -7,7 +7,8 @@ local bots=Instance.new("Folder"); bots.Name="Bots"; bots.Parent=folder
 local char=Instance.new("Model"); char.Parent=folder
 local root=Instance.new("Part"); root.Name="HumanoidRootPart"; root.Anchored=true; root.Position=Vector3.new(0,100,0); root.Parent=char
 local player={Character=char,UserId=101,WaitForChild=function(_,name) assert(name=="PlayerGui"); return guiParent end}
-local action={FireServer=function() end}
+local sends={}
+local action={FireServer=function(_,kind,id) table.insert(sends,{kind,id}) end}
 local view=__HudView.create(player,action,bots)
 assert(view.meter and view.meter.Parent==view.top and view.fill.Parent==view.meter,"missing real carry meter export")
 assert(view.toastStroke.Parent==view.toast)
@@ -22,7 +23,10 @@ for _,size in ipairs(sizes) do
         assert(view.meter.Size.Y.Offset==(p.short and 8 or 12))
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
-        assert(bottom(view.voteSub)<=p.vote.h,"vote footer overflow")
+        local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
+        assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
+        assert(view.quickPlay.dock.Size.Y.Offset==44)
+        assert(view.quickPlay.panel.Size.Y.Offset==160)
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset
         assert(bottom(view.awards)<=footer,"awards/personal overlap")
         if view.haulAward.Visible then
@@ -37,6 +41,25 @@ for _,size in ipairs(sizes) do
         layouts+=1
     end
 end
+local quick=view.quickPlay
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,counts={},modeCounts={}})
+assert(not quick.opened and not quick.panel.Visible,"ballot must not automatically take over the screen")
+quick.setOpen(true); assert(quick.panel.Visible)
+for _,id in ipairs(__Rules.Maps) do
+    assert(quick.maps[id].button.Visible and quick.choose("arena",id))
+    assert(sends[#sends][1]=="vote" and sends[#sends][2]==id)
+end
+assert(not quick.choose("mode","solo"))
+quick.setPage("mode")
+for _,id in ipairs(__Arcade.ModeOrder) do
+    assert(quick.modes[id].button.Visible and quick.choose("mode",id))
+    assert(sends[#sends][1]=="mode" and sends[#sends][2]==id)
+end
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=4,counts={sky=1},modeCounts={solo=1},vote="sky",modeVote="solo"})
+assert(string.find(quick.tabs.arena.Text,"✓",1,true) and string.find(quick.tabs.mode.Text,"✓",1,true))
+quick.update({phase="COUNTDOWN",queued=true,tutorial=3,seconds=3})
+assert(not quick.opened and not quick.panel.Visible and not quick.choose("mode","solo"))
+quick.setPage("arena")
 local held=view.meter; view.meter=nil
 local ok,err=pcall(function() __HudLayout.apply(view,__Layout.plan(360,640,true),{}) end)
 assert(not ok and string.find(tostring(err),"HudView must export carry meter",1,true),"missing-export regression must fail explicitly")

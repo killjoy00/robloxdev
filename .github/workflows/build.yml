@@ -63,6 +63,7 @@ jobs:
         run: |
           python3 games/orb-rush/tests/check-globals.py
           python3 games/orb-rush/mesh/check-environment.py
+          python3 games/orb-rush/mesh/check-trial.py
           # Compile the deferred test harnesses only. No Roblox engine execution.
           python3 games/orb-rush/tests/engine-probe.py /tmp/orb-engine-probe.luau
           python3 games/orb-rush/tests/client-probe.py /tmp/orb-client-probe.luau

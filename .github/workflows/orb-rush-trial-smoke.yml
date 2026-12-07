@@ -1,0 +1,28 @@
+name: Orb Rush trial smoke
+on:
+  push:
+    branches: [orb-rush/trial-polish]
+    paths: [games/orb-rush/tests/trial-smoke-request.json]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [engine, client]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check exact smoke request
+        run: jq -e '.scope=="trial-feedback" and .isolated==true and .publish==false' games/orb-rush/tests/trial-smoke-request.json
+      - name: Run isolated instance construction checks
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/tests/trial-smoke.sh "${{ matrix.probe }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-trial-${{ matrix.probe }}-smoke
+          path: orb-${{ matrix.probe }}-result/

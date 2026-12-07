@@ -1,76 +1,80 @@
--- Read-only ephemeral task against the existing Orb Rush place context.
+-- Isolated engine construction probe. No SavePlaceAsync, persistence, players,
+-- live match simulation, scoring changes or publication.
 assert(game.PlaceId==130425295935465 and game.GameId==10780662936,"wrong place")
-local folder=Instance.new("Folder"); folder.Name="OrbRushPolishEphemeralProbe"; folder.Parent=workspace
-local deadline=os.clock()+25
+local folder=Instance.new("Folder"); folder.Name="OrbRushTrialEphemeralProbe"; folder.Parent=workspace
+local names={"spark-orb","sun-orb","nova-orb","companion-head","companion-torso","companion-shoulder","companion-hand","companion-boot"}
 local loaded={}
+local deadline=os.clock()+55
 repeat
-    for _,name in ipairs({"vault","pylon","rare"}) do
+    for _,name in ipairs(names) do
         if not loaded[name] then
             local clone=__Imported.clone(name,folder,Vector3.new(0,100,0),5,9)
             if clone then
-                local meshCount=0
+                local count=0
                 for _,p in ipairs(clone:GetDescendants()) do
                     if p:IsA("MeshPart") then
-                        meshCount+=1; assert(not p.CanCollide and not p.CanQuery and not p.CanTouch,"mesh collision")
+                        count+=1; assert(not p.CanCollide and not p.CanTouch and not p.CanQuery)
                     end
-                    assert(not p:IsA("LuaSourceContainer"),"script retained")
+                    assert(not p:IsA("LuaSourceContainer"),"untrusted script retained")
                 end
-                assert(meshCount>0,"no MeshParts")
-                loaded[name]=meshCount; clone:Destroy()
+                assert(count>0,name); loaded[name]=count; clone:Destroy()
             end
         end
     end
-    if loaded.vault and loaded.pylon and loaded.rare then break end
-    task.wait(.4)
+    local n=0; for _ in pairs(loaded) do n+=1 end
+    if n==#names then break end
+    task.wait(.35)
 until os.clock()>=deadline
-assert(loaded.vault and loaded.pylon and loaded.rare,"missing mesh model: "..game:GetService("HttpService"):JSONEncode(loaded))
-local counts={}
-for _,id in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do
-    local map=__Arena.build(folder,id)
-    assert(map.mechanism and map.folder.Parent==folder,id)
-    local meshCount=0
-    for _,p in ipairs(map.folder:GetDescendants()) do if p:IsA("MeshPart") then meshCount+=1 end end
-    assert(meshCount>=3,id.." mesh not integrated")
-    local r=map.mechanism
-    __StageMechanics.step(r,0,{})
-    if r.gate then
-        assert(not r.gate.CanCollide and r.active,"gate open")
-        __StageMechanics.step(r,8,{})
-        assert(r.gate.CanCollide and not r.active,"gate close")
-        local dummy=Instance.new("Part"); dummy.Position=r.origin+Vector3.new(0,3,0)
-        __StageMechanics.step(r,8,{dummy})
-        assert(not r.gate.CanCollide and r.active,"gate occupied hold")
-        dummy:Destroy()
-    elseif r.deck then
-        __StageMechanics.step(r,3,{})
-        local from=r.deck.Position
-        local dummy=Instance.new("Part"); dummy.Anchored=true; dummy.Position=from+Vector3.new(0,3.5,0); dummy.Parent=folder
-        local st={accepted=dummy.Position,windowPos=dummy.Position}
-        __StageMechanics.step(r,3.1,{dummy})
-        assert(r.delta.Magnitude>0 and r.delta.Magnitude<3,"shuttle delta")
-        local before=dummy.Position
-        __StageMechanics.carry(r,dummy,st)
-        assert((dummy.Position-before-r.delta).Magnitude<.01,"shuttle transport")
-        assert((st.accepted-dummy.Position).Magnitude<.01,"transport credit")
-        dummy:Destroy()
-    else
-        assert(r.active,"boost initially active")
-        __StageMechanics.step(r,r.config.open+.2,{})
-        assert(not r.active,"boost recharge")
-    end
-    counts[id]=meshCount
-    map.folder:Destroy()
+for _,name in ipairs(names) do assert(loaded[name],"asset not loadable: "..name) end
+local lobby=__Arena.lobby(folder)
+local parts,billboards,displays,prompts=0,0,0,0
+for _,obj in ipairs(lobby.folder:GetDescendants()) do
+    if obj:IsA("BasePart") then parts+=1
+    elseif obj:IsA("BillboardGui") then billboards+=1
+    elseif obj:IsA("SurfaceGui") then displays+=1
+    elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-local orbFolder=Instance.new("Folder"); orbFolder.Parent=folder
-local orb=__Arena.orb(orbFolder,"purple",Vector3.new(0,100,0))
-assert(orb:IsA("BasePart") and orb:GetAttribute("Kind")=="purple")
-assert(orb.Transparency==1 and orb:FindFirstChild("Imported rare"),"rare mesh not attached")
-for _,p in ipairs(orb:GetDescendants()) do
-    if p:IsA("MeshPart") then
-        assert(not p.CanCollide and not p.CanQuery and p:FindFirstChildOfClass("WeldConstraint"),"rare mesh attachment")
-    end
+assert(parts<=120 and billboards<=9 and displays==3 and prompts==3,"lobby clutter or lost destinations")
+assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
+assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
+assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
+assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Imported spark-orb"))
+local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
+local pool=__OrbPool.create(orbFolder,3)
+for _,kind in ipairs({"cyan","gold","purple"}) do
+    local orb=pool.acquire(kind,Vector3.new(0,100,0),false)
+    local key=({cyan="spark-orb",gold="sun-orb",purple="nova-orb"})[kind]
+    assert(orb:IsA("BasePart") and orb:GetAttribute("Kind")==kind)
+    assert(orb.Transparency==1 and orb:FindFirstChild("Imported "..key),"missing new orb "..kind)
+    local old=orb:GetAttribute("Generation")
+    pool.release(orb)
+    local new=pool.acquire(kind,Vector3.new(12,103,-7),true)
+    assert(new==orb and new:GetAttribute("Generation")>old and new:GetAttribute("Elevated")==true)
+    assert((orb.Position-Vector3.new(12,103,-7)).Magnitude<.01)
+    for _,p in ipairs(new:GetDescendants()) do if p:IsA("MeshPart") then
+        assert(not p.CanCollide and not p.CanQuery and not p.CanTouch and p:FindFirstChildOfClass("WeldConstraint"))
+        local offset=p:GetAttribute("OrbRushOrbOffset")
+        assert(offset and (p.Position-(new.CFrame*offset).Position).Magnitude<.1,"pooled mesh offset")
+    end end
+    pool.release(new)
 end
-local pose=__MotionPose.sample(20,1,"dash",.18)
-assert(pose.root[1]<-.3 and pose.ls[1]>.5,"dash pose")
+assert(#orbFolder:GetChildren()==0 and pool.ledger.total==3)
+local bots=Instance.new("Folder"); bots.Parent=folder
+for i=1,6 do
+    local pos=Vector3.new(i*12,100,0)
+    local bot=__BotPresentation.create(bots,i,pos)
+    assert(bot.head.art and bot.body.art and #bot.eyes==2 and bot.mouth)
+    for _,side in ipairs(bot.sides) do assert(side.shoulder.art and side.gauntlet.art and side.boot.art) end
+    local cf=CFrame.new(pos+Vector3.new(1,0,2))*CFrame.Angles(0,1,0)
+    bot.model:PivotTo(cf)
+    __BotPresentation.animate(bot,cf,true,.1,100)
+    __BotPresentation.pose(bot,"victory",100)
+    __BotPresentation.animate(bot,cf,false,.1,101)
+    for _,p in ipairs(bot.model:GetDescendants()) do if p:IsA("BasePart") then
+        assert(not p.CanCollide and not p.CanQuery and not p.CanTouch)
+    end end
+    assert(bot.eyes[1].Transparency==0 and bot.eyes[2].Transparency==0 and bot.visor.Transparency==1)
+    bot.model:Destroy()
+end
 folder:Destroy()
-return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,counts
+return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6}

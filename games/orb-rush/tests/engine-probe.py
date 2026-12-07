@@ -7,6 +7,9 @@ import sys
 root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
+    ("Rules","src/shared/Rules.luau",{}),
+    ("Match","src/shared/Match.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("MechanicRules","src/shared/MechanicRules.luau",{}),
     ("RunnerChoreography","src/shared/RunnerChoreography.luau",{}),
     ("MotionPose","src/shared/MotionPose.luau",{'if script then require(script.Parent.RunnerChoreography) else require("./RunnerChoreography")':"RunnerChoreography"}),
@@ -29,6 +32,8 @@ modules=[
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
         'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
     }),
+    ("OrbPool","src/server/OrbPool.luau",{"require(script.Parent.Arena)":"Arena",'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
+    ("BotPresentation","src/server/BotPresentation.luau",{"require(RS.Shared.Match)":"Match","require(RS.Shared.RunnerChoreography)":"RunnerChoreography","require(script.Parent.ImportedModels)":"Imported"}),
 ]
 chunks=[]
 for name,path,replacements in modules:

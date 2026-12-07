@@ -17,12 +17,27 @@ local function piece(model,name,size,color,offset,shape)
     p.CFrame=CFrame.new(offset); p.Parent=model
     return p
 end
-local function shell(model,name,key,size,color,pos,shape)
-    local p=piece(model,name,size,color,pos,shape)
-    local art=Imported.clone(key,model,pos-Vector3.new(0,size.Y/2,0),math.max(size.X,size.Z),size.Y,color)
-    local offset=art and p.CFrame:ToObjectSpace(art:GetPivot())
-    if art then p.Transparency=1 end
-    return {part=p,art=art,offset=offset}
+local ceramic=Color3.fromRGB(217,231,244)
+local graphite=Color3.fromRGB(30,42,58)
+local function shell(model,name,key,size,color,pos,shape,neutral)
+    local p=piece(model,name,size,color,pos,shape or Enum.PartType.Ball)
+    local result={part=p,art=nil,offset=nil}
+    local function attach()
+        if result.art or not p.Parent then return end
+        local tint=color; if neutral then tint=nil end
+        local art=Imported.clone(key,model,p.Position-Vector3.new(0,size.Y/2,0),math.max(size.X,size.Z),size.Y,tint)
+        if not art then return end
+        local center=art:GetBoundingBox()
+        -- Center the actual silhouette on its rig pivot, not the floor.
+        art.WorldPivot=CFrame.new(center.Position)
+        art:PivotTo(p.CFrame)
+        result.offset=CFrame.identity
+        result.art=art; p.Transparency=1
+        for _,mesh in ipairs(art:GetDescendants()) do if mesh:IsA("BasePart") then Tags:AddTag(mesh,"OrbRushInterpolate") end end
+    end
+    attach()
+    if not result.art then Imported.whenReady(key,model,attach) end
+    return result
 end
 local function move(s,cf)
     s.part.CFrame=cf
@@ -36,34 +51,42 @@ function Visual.create(parent,index,pos)
     local color=colors[index]
     local model=Instance.new("Model"); model.Name=names[index].." [BOT]"
     local root=piece(model,"HumanoidRootPart",Vector3.new(2,2,1),color,Vector3.zero); root.Transparency=1; model.PrimaryPart=root
-    local body=shell(model,"Body","runner-armor",Vector3.new(2.1,1.8,1.35),color,Vector3.new(0,.1,0))
-    local head=shell(model,"Head","runner-helmet",Vector3.new(1.65,1.4,1.65),Color3.fromRGB(224,238,255),Vector3.new(0,1.7,0),Enum.PartType.Ball)
-    local visor=piece(model,"Visor",Vector3.new(1.25,.36,.25),color,Vector3.new(0,1.72,-.76)); visor.Material=Enum.Material.Neon
+    local body=shell(model,"Body","companion-torso",Vector3.new(2.0,1.80,1.48),ceramic,Vector3.new(0,.12,0),Enum.PartType.Ball,true)
+    local head=shell(model,"Head","companion-head",Vector3.new(2.10,1.50,1.90),ceramic,Vector3.new(0,1.73,0),Enum.PartType.Ball,true)
+    -- The dark glass mask and animated eyes make the bot readable even before
+    -- a mesh is streamed. The imported head already contains its own mask.
+    local visor=piece(model,"Face glass",Vector3.new(1.58,.86,.56),graphite,Vector3.new(0,1.70,-.56),Enum.PartType.Ball)
+    visor.Material=Enum.Material.Glass; visor.Reflectance=.08
     if head.art then visor.Transparency=1 end
-    local chest=piece(model,"Chest core",Vector3.new(.6,.6,.18),color,Vector3.new(0,.25,-.76),Enum.PartType.Ball); chest.Material=Enum.Material.Neon
+    local eyes={}
+    for i,sign in ipairs({-1,1}) do
+        local eye=piece(model,"Expression eye "..i,Vector3.new(.27,.36,.11),color,Vector3.new(sign*.30,1.76,-.91),Enum.PartType.Ball)
+        eye.Material=Enum.Material.Neon; eyes[i]=eye
+    end
+    local mouth=piece(model,"Expression smile",Vector3.new(.30,.075,.075),color,Vector3.new(0,1.44,-.90),Enum.PartType.Ball); mouth.Material=Enum.Material.Neon
+    local chest=piece(model,"Chest core",Vector3.new(.40,.40,.14),color,Vector3.new(0,.26,-.73),Enum.PartType.Ball); chest.Material=Enum.Material.Neon
     local sides={}
     for _,sign in ipairs({-1,1}) do
         local x=sign*1.28
         local side={
             sign=sign,
-            shoulder=shell(model,"Shoulder","runner-shoulder",Vector3.new(.92,.70,.80),color,Vector3.new(x,.62,0),Enum.PartType.Ball),
-            upper=shell(model,"Upper arm","runner-upper-arm",Vector3.new(.70,.84,.68),color,Vector3.new(x,.05,0)),
-            gauntlet=shell(model,"Gauntlet","runner-gauntlet",Vector3.new(.74,.82,.82),color,Vector3.new(x,-.77,0)),
+            shoulder=shell(model,"Shoulder","companion-shoulder",Vector3.new(.96,.72,.90),ceramic,Vector3.new(x,.62,0),Enum.PartType.Ball,true),
+            upper=shell(model,"Upper arm","runner-upper-arm",Vector3.new(.58,.84,.60),ceramic,Vector3.new(x,.05,0)),
+            gauntlet=shell(model,"Gauntlet","companion-hand",Vector3.new(.75,.82,.74),ceramic,Vector3.new(x,-.77,0),Enum.PartType.Ball,true),
             elbow=joint(model,"Elbow bearing",.39,Vector3.new(x,-.4,0)),
-            thigh=shell(model,"Thigh","runner-thigh",Vector3.new(.78,.98,.76),color,Vector3.new(sign*.54,-1.08,0)),
-            shin=shell(model,"Shin","runner-shin",Vector3.new(.76,.96,.82),color,Vector3.new(sign*.54,-2.04,0)),
+            thigh=shell(model,"Thigh","runner-thigh",Vector3.new(.73,.98,.73),ceramic,Vector3.new(sign*.54,-1.08,0)),
+            shin=shell(model,"Shin","runner-shin",Vector3.new(.73,.96,.76),ceramic,Vector3.new(sign*.54,-2.04,0)),
             knee=joint(model,"Knee bearing",.46,Vector3.new(sign*.54,-1.56,0)),
-            boot=shell(model,"Boot","runner-boot",Vector3.new(.82,.53,1.22),dark,Vector3.new(sign*.54,-2.62,-.10)),
+            boot=shell(model,"Boot","companion-boot",Vector3.new(.86,.60,1.32),ceramic,Vector3.new(sign*.54,-2.62,-.10),Enum.PartType.Ball,true),
         }
         table.insert(sides,side)
     end
-    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(140,39); gui.StudsOffset=Vector3.new(0,3.1,0); gui.MaxDistance=65; gui.Parent=root
-    local t=Instance.new("TextLabel"); t.Size=UDim2.new(1,0,0,22); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
-    local subtitle=Instance.new("TextLabel"); subtitle.Size=UDim2.new(1,0,0,15); subtitle.Position=UDim2.fromOffset(0,22); subtitle.BackgroundTransparency=1; subtitle.Text=personalities[index]:upper(); subtitle.TextColor3=Color3.fromRGB(195,218,236); subtitle.TextStrokeTransparency=.35; subtitle.Font=Enum.Font.GothamMedium; subtitle.TextSize=10; subtitle.Parent=gui
+    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=44; gui.Parent=root
+    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=13; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",personalities[index])
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,chest=chest,sides=sides,pos=pos,personality=index,runBlend=0,
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,sides=sides,pos=pos,personality=index,runBlend=0,
         profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
 end
 local duration={dash=.36,bank=.58,victory=3.6}
@@ -94,10 +117,21 @@ function Visual.animate(bot,cf,moving,dt,now)
     local victory=sample.victory
     local torso=cf*CFrame.new(0,sample.bob,0)*CFrame.Angles(sample.pitch,sample.twist,sample.roll)
     move(bot.body,torso*CFrame.new(0,.1,0))
-    local headCF=torso*CFrame.new(0,1.7,0)*CFrame.Angles(sample.headPitch,-sample.twist*.65,0)
+    local headCF=torso*CFrame.new(0,1.73,0)*CFrame.Angles(sample.headPitch,-sample.twist*.65,0)
     move(bot.head,headCF)
-    bot.visor.CFrame=headCF*CFrame.new(0,.02,-.76)
-    bot.chest.CFrame=torso*CFrame.new(0,.25,-.76)
+    bot.visor.CFrame=headCF*CFrame.new(0,-.03,-.56)
+    bot.visor.Transparency=bot.head.art and 1 or 0
+    local blink=(now+bot.personality*.73)%4.8
+    local openness=blink<.13 and (.20+.80*math.abs(blink-.065)/.065) or 1
+    local height=.36*openness*(1-.38*sample.dash)
+    for i,eye in ipairs(bot.eyes) do
+        local sign=i==1 and -1 or 1
+        eye.Size=Vector3.new(.27,height,.11)
+        eye.CFrame=headCF*CFrame.new(sign*.30,.03,-.93)*CFrame.Angles(0,sign*.10,sign*(.13*sample.cheer-.17*sample.dash))
+    end
+    bot.mouth.Size=Vector3.new(.25+.20*sample.cheer,.075+.035*sample.cheer,.075)
+    bot.mouth.CFrame=headCF*CFrame.new(0,-.29,-.92)
+    bot.chest.CFrame=torso*CFrame.new(0,.26,-.78)
     for _,side in ipairs(bot.sides) do
         local sign=side.sign
         local shoulder=torso*CFrame.new(sign*1.24,.64,0)
