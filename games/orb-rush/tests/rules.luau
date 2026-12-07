@@ -441,3 +441,49 @@ local brakePose=Pose.sample(0,0,nil,0,-1,-1)
 assert(turnPose.root[1]<0 and turnPose.root[3]>0)
 assert(brakePose.root[1]>0 and brakePose.root[3]<0)
 print("ORB_ROUTE_PREVIEW_MECHANISM_MOTION_CONTRACT_PASS")
+
+-- Test the actual shared pool ledger, without Roblox or gameplay execution.
+local Ledger=require("../src/shared/PoolLedger")
+local created,destroyed=0,0
+local function create() created+=1; return {serial=created} end
+local pool=Ledger.new(5,{"cyan","gold","purple"},function(item)
+    assert(not item.destroyed); item.destroyed=true; destroyed+=1
+end)
+local one=pool.take("cyan",create)
+local two=pool.take("gold",create)
+local three=pool.take("purple",create)
+local four=pool.take("gold",create)
+local five=pool.take("purple",create)
+assert(pool.total==5 and pool.activeCount()==5 and pool.idle==0)
+assert(pool.take("cyan",create)==nil,"must not evict an active item")
+assert(pool.release(one) and not pool.release(one),"duplicate release")
+assert(pool.take("cyan",create)==one and created==5,"same-kind reuse")
+assert(pool.release(two))
+local six=pool.take("cyan",create)
+assert(six~=two and two.destroyed and destroyed==1)
+assert(pool.total==5 and pool.activeCount()==5)
+assert(pool.release(three) and pool.release(four) and pool.release(five))
+pool.destroyIdle()
+assert(pool.total==2 and pool.idle==0 and pool.activeCount()==2)
+assert(not one.destroyed and not six.destroyed)
+assert(pool.release(one) and pool.release(six))
+pool.destroyIdle(); assert(pool.total==0 and destroyed==created)
+-- Under repeated changing rarity composition, total cannot exceed the cap.
+local many=Ledger.new(90,{"cyan","gold","purple"},function(item) assert(not item.destroyed); item.destroyed=true end)
+for i=1,25 do
+    local batch={}
+    local kind=({"cyan","gold","purple"})[(i-1)%3+1]
+    for _=1,90 do table.insert(batch,many.take(kind,create)) end
+    assert(many.total==90 and many.activeCount()==90 and not many.take(kind,create))
+    for _,item in ipairs(batch) do assert(many.release(item)) end
+    assert(many.idle==90 and many.activeCount()==0)
+end
+for _,v in ipairs({{280,230},{300,280},{360,440},{390,780},{844,350},{1280,720}}) do
+    local plan=L.plan(v[1],v[2],true)
+    assert(L.fits(plan.vote,v[1],v[2]))
+    assert(plan.expandedVote==(v[2]>=440))
+    local cardH=plan.expandedVote and 110 or 44
+    local footer=plan.expandedVote and 162 or 96
+    assert(52+cardH<=footer and footer+14<=plan.vote.h)
+end
+print("ORB_POOL_HARD_CAP_AND_BALLOT_LAYOUT_PASS")
