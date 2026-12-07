@@ -7,7 +7,7 @@ test "${GITHUB_RUN_ATTEMPT:-}" = 1
 p=130425295935465
 u=10780662936
 jq -e --arg p "$p" --arg u "$u" '.games[]|select(.id=="orb-rush" and .place_id==$p and .universe_id==$u)' games.json >/dev/null
-jq -e '.batch=="orb-environment-v4" and .revision==2 and .models==["stadium-arch-low","sky-engine-low","temple-portal-low","reactor-core-low","frost-crystal-low","harbor-crane-low","transit-kiosk","transit-kiosk-low","temple-relic","temple-relic-low","utility-station","utility-station-low"]' games/orb-rush/mesh/environment-request.json >/dev/null
+jq -e '.batch=="orb-environment-v4" and .revision==3 and .previous_run==47900827493 and .models==["stadium-arch-low","sky-engine-low","temple-portal-low","reactor-core-low","frost-crystal-low","harbor-crane-low","transit-kiosk","transit-kiosk-low","temple-relic","temple-relic-low","utility-station","utility-station-low"]' games/orb-rush/mesh/environment-request.json >/dev/null
 out=orb-environment-output
 base=https://apis.roblox.com
 metadata=$(curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$p")
