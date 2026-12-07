@@ -75,7 +75,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
-            cameraFX.dashUntil=workspace:GetServerTimeNow()+.35
+            local now=workspace:GetServerTimeNow()
+            local started=type(c)=="number" and c or now
+            cameraFX.anticipateUntil=0
+            cameraFX.dashUntil=math.max(now,started+Rules.DashDuration)
             local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
             for i=1,motion and 5 or 1 do
                 local pos=a-b*i*1.7
@@ -87,7 +90,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
                 end
             end
             local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
-            if root then root.AssemblyLinearVelocity=Vector3.new(b.X*Rules.DashSpeed,root.AssemblyLinearVelocity.Y,b.Z*Rules.DashSpeed) end
+            -- Mirror only a fresh, server-authorized impulse on the network owner.
+            if root and now>=started-.05 and now-started<Rules.DashDuration*.7 and state and (state.playing or (not state.inMatch and state.tutorial==2)) then
+                root.AssemblyLinearVelocity=Vector3.new(b.X*Rules.DashSpeed,root.AssemblyLinearVelocity.Y,b.Z*Rules.DashSpeed)
+            end
         end
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
