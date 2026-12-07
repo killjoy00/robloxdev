@@ -66,6 +66,8 @@ function H.apply(view,plan,prefs)
     end
     voteSub.Position=UDim2.new(0,8,0,plan.expandedVote and 162 or 96)
     voteSub.Size=UDim2.new(1,-16,0,14); voteSub.TextSize=plan.tiny and 10 or 11
+    view.lobbyStrip.Position=UDim2.fromOffset(8,181)
+    view.lobbyStrip.Size=UDim2.new(1,-16,0,29); view.lobbyStrip.Visible=plan.lobbyDetail
     toast.TextSize=plan.tiny and 12 or 15
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
@@ -79,6 +81,7 @@ function H.apply(view,plan,prefs)
     haulAward.Position=UDim2.new(0,10,0,short and 107 or 145)
     haulAward.Size=UDim2.new(1,-20,0,18)
     haulAward.Visible=not short
+    for _,tile in ipairs(view.resultMetrics) do tile.Visible=plan.expandedResult end
     resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
 
 end
