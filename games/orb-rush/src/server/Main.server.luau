@@ -67,14 +67,11 @@ local function rootFor(p)
 end
 local careerStore=require(script.Parent:WaitForChild("CareerStore")).create(store,boards)
 local profileView,saveWorker,reconcileBoards=careerStore.view,careerStore.save,careerStore.reconcileBoards
-local function resetMotion(st,position)
-    st.accepted=position; st.sampleAt=clock(); st.windowPos=position; st.windowAt=st.sampleAt
-    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.mechanicAt=0; st.rejectUntil=0
-end
+local Movement=require(script.Parent:WaitForChild("Movement"))
 local function place(p,pos)
     local st=players[p]
     if not st then return end
-    st.spawn=pos; resetMotion(st,pos)
+    st.spawn=pos; Movement.reset(st,pos,clock())
     local root,hum=rootFor(p)
     if root and hum then
         p.Character:PivotTo(CFrame.new(pos,Vector3.new(0,pos.Y,0)==pos and pos+Vector3.new(0,0,-1) or Vector3.new(0,pos.Y,0)))
@@ -269,29 +266,7 @@ game:BindToClose(function()
     end
 end)
 local function eligible(p,root,t)
-    local st=players[p]
-    if not st or not root or not st.accepted then return false end
-    local pos=root.Position
-    if math.abs(pos.X)>61 or math.abs(pos.Z)>61 or pos.Y< -8 or pos.Y>35 then
-        lose(p,"Out of bounds"); place(p,st.roundSpawn); st.rejectUntil=t+.5; return false
-    end
-    local dt=math.clamp(t-st.sampleAt,.05,.65)
-    local limit=Experience.speed(t,st.dashUntil,st.boostUntil)
-    local delta=planar(pos-st.accepted).Magnitude
-    local windowDt=t-st.windowAt
-    local tooFast=delta>Experience.travelBudget(t-dt,t,st.dashUntil,st.boostUntil,st.dashStart,st.boostStart)+5
-    if windowDt>=.6 then
-        tooFast=tooFast or planar(pos-st.windowPos).Magnitude>math.max(34*windowDt,Experience.travelBudget(st.windowAt,t,st.dashUntil,st.boostUntil,st.dashStart,st.boostStart))+8
-        st.windowPos=pos; st.windowAt=t
-    end
-    if tooFast then
-        local corrected=st.accepted
-        p.Character:PivotTo(CFrame.new(corrected)); root.AssemblyLinearVelocity=Vector3.zero
-        resetMotion(st,corrected); st.rejectUntil=t+.7
-        return false
-    end
-    st.accepted=pos; st.sampleAt=t
-    return t>=st.rejectUntil
+    return Movement.eligible(players[p],p,root,t,lose,place)
 end
 actionEvent.OnServerEvent:Connect(function(p,action,arg)
     local st=players[p]
@@ -330,20 +305,10 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         votes[p.UserId]=arg; broadcast()
     elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then
         local root,hum=rootFor(p)
-        if not root or not hum or not st.accepted or not Rules.dashReady(t,st.nextDash,t>=st.rejectUntil) then return end
         local training=participants[p.UserId]~=p
-        if not training and planar(root.Position-st.accepted).Magnitude>10 then return end
-        if training and (root.Position-Arena.Lobby).Magnitude>32 then return end
-        -- The native MoveDirection is client-side; accept only a finite unit intent, not position or speed.
-        local d=planar(root.CFrame.LookVector)
-        if typeof(arg)=="Vector3" and arg.X==arg.X and arg.Z==arg.Z and math.abs(arg.X)<=1.01 and math.abs(arg.Z)<=1.01 then
-            local proposed=planar(arg); if proposed.Magnitude>.1 and proposed.Magnitude<=1.05 then d=proposed.Unit end
-        end
-        if d.Magnitude<.1 then return end
-        st.nextDash=t+Rules.DashCooldown; st.dashUntil=t+Rules.DashDuration; st.dashStart=t
-        hum.WalkSpeed=Rules.DashSpeed
-        root.AssemblyLinearVelocity=d.Unit*Rules.DashSpeed+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
-        pose(p,"dash"); fx:FireClient(p,"dash",root.Position,d.Unit)
+        local direction=Movement.dash(st,root,hum,t,arg,training,Arena.Lobby)
+        if not direction then return end
+        pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction)
         if training then
             st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
             table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
