@@ -8,6 +8,8 @@ Career.Trails={
     {id="nova",name="Nova",level=5,rgb={192,106,255},style="comet"},
     {id="royal",name="Royal",level=8,rgb={255,205,70},style="orbit"},
     {id="prism",name="Prism",level=12,rgb={167,209,255},style="prism"},
+    {id="electric",name="Electric Blue",level=7,rgb={84,152,255},style="comet"},
+    {id="sunburst",name="Sunburst",level=10,rgb={255,211,110},style="orbit"},
     {id="winter",name="Winterlight",season="winter",rgb={180,236,255},style="comet"},
     {id="bloom",name="Bloom",season="bloom",rgb={255,148,213},style="orbit"},
     {id="solar",name="Solar Flare",season="solar",rgb={255,177,71},style="comet"},
@@ -20,12 +22,22 @@ Career.Titles={
     {id="ace",name="Arena Ace",level=5},
     {id="champion",name="Rush Champion",level=8},
     {id="legend",name="Orb Legend",level=12},
+    {id="navigator",name="Vault Navigator",level=7},
+    {id="master",name="Rush Master",level=10},
 }
 Career.Celebrations={
     {id="burst",name="Starburst",level=1},
     {id="rings",name="Victory Rings",level=3},
     {id="comet",name="Comet Shower",level=5},
     {id="prism",name="Prism Finale",level=8},
+    {id="supernova",name="Supernova",level=10},
+}
+Career.Auras={
+    {id="none",name="No aura",level=1},
+    {id="pulse",name="Cyan Pulse",level=4,rgb={83,231,255},style="pulse"},
+    {id="halo",name="Solar Halo",level=6,rgb={255,211,95},style="halo"},
+    {id="stars",name="Nebula Stars",level=10,rgb={199,128,255},style="stars"},
+    {id="spectrum",name="Spectrum",level=14,rgb={165,228,255},style="spectrum"},
 }
 Career.Seasons={
     {id="winter",name="Winterlight",event="WINTERLIGHT RELAY",goal=500},
@@ -71,6 +83,7 @@ function Career.catalog(slot)
     if slot=="trail" then return Career.Trails end
     if slot=="title" then return Career.Titles end
     if slot=="celebration" then return Career.Celebrations end
+    if slot=="aura" then return Career.Auras end
     return nil
 end
 function Career.item(slot,id)
@@ -162,7 +175,7 @@ end
 function Career.unlockedBetween(before,after)
     local a,b=Career.progress(before).level,Career.progress(after).level
     local result={}
-    for _,slot in ipairs({"trail","title","celebration"}) do
+    for _,slot in ipairs({"trail","title","celebration","aura"}) do
         for _,item in ipairs(Career.catalog(slot)) do
             if (item.season and Career.canEquip(after,slot,item.id) and not Career.canEquip(before,slot,item.id)) or (item.level and item.level>a and item.level<=b) then table.insert(result,item.name.." "..slot) end
         end
