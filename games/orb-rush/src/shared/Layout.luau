@@ -45,7 +45,7 @@ function Layout.plan(w,h,touch)
     local voteOverlay=voteY<y+44
     if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,touch=touch,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
