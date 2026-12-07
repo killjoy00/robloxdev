@@ -1,6 +1,7 @@
 -- Apply real HUD widget geometry using the explicit view contract.
 local H={}
 local Layout=require(game:GetService("ReplicatedStorage").Shared.Layout)
+local Ballot=require(game:GetService("ReplicatedStorage").Shared.TrialBallot)
 function H.put(obj,r)
     obj.AnchorPoint=Vector2.zero
     obj.Position=UDim2.fromOffset(r.x,r.y)
@@ -11,17 +12,17 @@ function H.apply(view,plan,prefs)
     assert(view.meter and view.meter:IsA("Frame"),"HudView must export carry meter")
     local minimap,spectate,top,lead,dash,guide,vote,result=view.minimap,view.spectate,view.top,view.lead,view.dash,view.guide,view.vote,view.result
     local career,careerToggle,queueToggle,toggle,mute,toast,topMax,resultMax=view.career,view.careerToggle,view.queueToggle,view.toggle,view.mute,view.toast,view.topMax,view.resultMax
-    local voteMax,stage,rank,timer,timerRule,bank,carry,meter=view.voteMax,view.stage,view.rank,view.timer,view.timerRule,view.bank,view.carry,view.meter
+    local stage,rank,timer,timerRule,bank,carry,meter=view.stage,view.rank,view.timer,view.timerRule,view.bank,view.carry,view.meter
     local hint,guideText,leaderRows,voteSub,podiumRows,winner,awards,haulAward=view.hint,view.guideText,view.leaderRows,view.voteSub,view.podiumRows,view.winner,view.awards,view.haulAward
     local resultPersonal=view.resultPersonal
     local short=plan.short
     local mm=short and 76 or 104
     minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
     spectate.Position=UDim2.fromOffset(8,plan.top.h+62)
-    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{queueToggle,plan.queueButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
+    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{result,plan.result},{career,plan.career},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
-    voteMax.MaxSize=Vector2.new(500,plan.vote.h)
+    view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
     local extra=prefs.largeText and 2 or 0
     stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
     timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
@@ -49,25 +50,6 @@ function H.apply(view,plan,prefs)
         row.Visible=29+i*height<=plan.lead.h
         view.ui.resizeScoreRow(row,height,false,prefs.largeText)
     end
-    for id,tile in pairs(view.mapTiles) do
-        local btn=view.voteButtons[id]
-        btn.Size=UDim2.new(1/3,-10,0,plan.expandedVote and 110 or 44)
-        tile.layout(plan.expandedVote)
-    end
-    for i,id in ipairs(view.modeOrder) do
-        local btn=view.modeButtons[id]
-        if plan.expandedVote then
-            btn.Position=UDim2.new(((i-1)%2)/2,5,0,52+math.floor((i-1)/2)*55)
-            btn.Size=UDim2.new(.5,-10,0,51); btn.TextSize=14
-        else
-            btn.Position=UDim2.new((i-1)/4,3,0,52)
-            btn.Size=UDim2.new(.25,-6,0,44); btn.TextSize=11
-        end
-    end
-    voteSub.Position=UDim2.new(0,8,0,plan.expandedVote and 162 or 96)
-    voteSub.Size=UDim2.new(1,-16,0,14); voteSub.TextSize=plan.tiny and 10 or 11
-    view.lobbyStrip.Position=UDim2.fromOffset(8,181)
-    view.lobbyStrip.Size=UDim2.new(1,-16,0,29); view.lobbyStrip.Visible=plan.lobbyDetail
     toast.TextSize=plan.tiny and 12 or 15
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
