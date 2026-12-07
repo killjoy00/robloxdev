@@ -1,0 +1,75 @@
+-- Approved original GLB model assets. Load once, sanitize, then clone.
+-- No third-party assets, runtime EditableMesh toggle, or trusted asset scripts.
+local AssetService=game:GetService("AssetService")
+local Run=game:GetService("RunService")
+local M={}
+M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737}
+local cache={}
+local loading=false
+local function sanitize(loaded)
+    local model=Instance.new("Model")
+    local count=0
+    for _,object in ipairs(loaded:GetDescendants()) do
+        if object:IsA("MeshPart") and count<24 then
+            local p=object:Clone()
+            for _,child in ipairs(p:GetChildren()) do
+                if not (child:IsA("SurfaceAppearance") or child:IsA("Decal") or child:IsA("Texture")) then child:Destroy() end
+            end
+            p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+            p.Parent=model; count+=1
+        end
+    end
+    if count==0 then model:Destroy(); return nil end
+    return model
+end
+function M.preload()
+    if loading then return end
+    loading=true
+    task.spawn(function()
+        for _,name in ipairs({"vault","pylon","rare"}) do
+            local id=M.IDs[name]
+            local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
+            if ok and loaded then
+                local clean=sanitize(loaded); loaded:Destroy()
+                if clean then cache[name]=clean; print("ORB_RUSH_MESH_READY",name,id,#clean:GetChildren())
+                else warn("Orb Rush model contained no renderable MeshParts",name,id) end
+            else warn("Orb Rush model unavailable; retaining procedural fallback",name,id) end
+        end
+    end)
+end
+function M.clone(name,parent,center,targetWidth,targetHeight,tint)
+    local template=cache[name]
+    if not template then return nil end
+    local clone=template:Clone()
+    clone.Name="Imported "..name
+    local _,size=clone:GetBoundingBox()
+    if size.X<=0 or size.Y<=0 or size.Z<=0 then clone:Destroy(); return nil end
+    local scale=targetWidth/math.max(size.X,size.Z)
+    if targetHeight then scale=math.min(scale,targetHeight/size.Y) end
+    clone:ScaleTo(scale)
+    local cf,bounds=clone:GetBoundingBox()
+    local offset=center-cf.Position+Vector3.new(0,bounds.Y/2,0)
+    clone:PivotTo(clone:GetPivot()+offset)
+    if tint then
+        for _,p in ipairs(clone:GetChildren()) do
+            if p:IsA("MeshPart") and not p:FindFirstChildOfClass("SurfaceAppearance") then p.Color=p.Color:Lerp(tint,.38) end
+        end
+    end
+    clone.Parent=parent
+    return clone
+end
+function M.attachRare(root)
+    -- This imported model is presentation-only. The original orb remains
+    -- the sole authoritative collectible and distance-check position.
+    local model=M.clone("rare",root,root.Position-Vector3.new(0,root.Size.Y*.57,0),root.Size.X*1.16,root.Size.Y*1.25)
+    if not model then return false end
+    for _,p in ipairs(model:GetChildren()) do
+        if p:IsA("MeshPart") then
+            p.Massless=true; p.Anchored=false
+            local w=Instance.new("WeldConstraint"); w.Part0=root; w.Part1=p; w.Parent=p
+        end
+    end
+    root.Transparency=1
+    return true
+end
+return M
