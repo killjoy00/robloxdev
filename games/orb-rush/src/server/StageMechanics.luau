@@ -1,5 +1,6 @@
 -- Dynamic arena mechanisms. Static detours always remain available.
 local RS=game:GetService("ReplicatedStorage")
+local Tags=game:GetService("CollectionService")
 local Rules=require(RS.Shared.MechanicRules)
 local S={}
 local gold=Color3.fromRGB(255,205,70)
@@ -23,6 +24,7 @@ function S.build(parent,id,theme,part,sign)
         route.deckTop=y+.5
         route.strip=make("Moving deck energy",Vector3.new(7.5,.08,6.5),Vector3.new(-12,y+.55,0),theme.accent,Enum.Material.Neon,false)
         route.strip.Transparency=.68
+        Tags:AddTag(route.deck,"OrbRushInterpolate"); Tags:AddTag(route.strip,"OrbRushInterpolate")
         for _,x in ipairs({-15,15}) do
             make("Shuttle terminal",Vector3.new(3.2,.22,8),Vector3.new(x,.12,0),gold,Enum.Material.Neon,false).Transparency=.48
         end
