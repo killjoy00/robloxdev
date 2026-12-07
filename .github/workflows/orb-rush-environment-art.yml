@@ -1,0 +1,27 @@
+name: Orb Rush environment art and mesh LOD
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/mesh/environment-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-environment-v4
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate UV-textured GLBs and validate coarse topology reductions
+        run: python3 games/orb-rush/mesh/environment_kit.py orb-environment-output
+      - name: Import original assets, no place publication
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import-environment.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-environment-receipts
+          path: orb-environment-output/
