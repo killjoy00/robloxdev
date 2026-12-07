@@ -6,9 +6,9 @@ local Scene={}
 function Scene.create(player,gui)
     local self={enabled=true,shot=nil}
     local banner=Instance.new("Frame"); banner.Name="Arena reveal"; banner.AnchorPoint=Vector2.new(.5,.5)
-    banner.Position=UDim2.fromScale(.5,.81); banner.Size=UDim2.new(.86,0,0,98); banner.BackgroundColor3=Color3.fromRGB(13,25,45); banner.BackgroundTransparency=.12; banner.BorderSizePixel=0; banner.Visible=false; banner.ZIndex=10; banner.Parent=gui
+    banner.Position=UDim2.fromScale(.5,.81); banner.Size=UDim2.new(.86,0,0,114); banner.BackgroundColor3=Color3.fromRGB(13,25,45); banner.BackgroundTransparency=.12; banner.BorderSizePixel=0; banner.Visible=false; banner.ZIndex=10; banner.Parent=gui
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,12); corner.Parent=banner
-    local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(460,98); limit.Parent=banner
+    local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(460,114); limit.Parent=banner
     local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(53,232,255); stroke.Transparency=.35; stroke.Parent=banner
     local title=Instance.new("TextLabel"); title.Name="Scene title"; title.Size=UDim2.new(1,-16,0,34); title.Position=UDim2.fromOffset(8,3); title.TextSize=20; title.Font=Enum.Font.GothamBlack; title.TextColor3=Color3.fromRGB(241,249,255); title.BackgroundTransparency=1; title.TextTruncate=Enum.TextTruncate.AtEnd; title.ZIndex=11; title.Parent=banner
     local subtitle=Instance.new("TextLabel"); subtitle.Name="Scene goal"; subtitle.Size=UDim2.new(1,-16,0,28); subtitle.Position=UDim2.fromOffset(8,37); subtitle.TextSize=13; subtitle.Font=Enum.Font.GothamBold; subtitle.TextColor3=Color3.fromRGB(173,194,219); subtitle.BackgroundTransparency=1; subtitle.TextWrapped=true; subtitle.ZIndex=11; subtitle.Parent=banner
