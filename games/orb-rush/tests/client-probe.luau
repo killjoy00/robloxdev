@@ -30,6 +30,10 @@ for _,size in ipairs(sizes) do
             assert(bottom(view.haulAward)<=footer,"haul/personal overlap")
         end
         assert(view.dash.Size.X.Offset>=44 and view.dash.Size.Y.Offset>=44)
+        assert(not __Layout.overlap(p.toast,p.dash),"feedback covers dash")
+        if p.short then
+            for _,row in ipairs(view.leaderRows) do assert(row.Visible,"short screen loses a standings row") end
+        end
         layouts+=1
     end
 end
