@@ -29,7 +29,7 @@ function Scene.create(player,gui)
         local seconds=kind=="intro" and 1.6 or 2.4
         self.shot={camera=cam,subject=cam.CameraSubject,kind=kind,start=os.clock(),duration=seconds}
         cam.CameraType=Enum.CameraType.Scriptable
-        title.Text=heading; subtitle.Text=goal; banner.Visible=true
+        title.Text=heading; subtitle.Text=goal; banner.Visible=kind=="intro"
     end
     function self:setEnabled(value)
         self.enabled=value; if not value then self:stop() end
