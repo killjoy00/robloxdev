@@ -15,6 +15,7 @@ function Visual.create(ctx)
 local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
 local transient=Pool.new(localFX,96)
 local persistent=Pool.new(localFX,160)
+local signatureFX=require(script.Parent.SignatureFX).create(localFX)
 local orbArt=require(script.Parent.OrbArt).create(localFX)
 local holograms=require(script.Parent.WorldHolograms).create(localFX)
 local flying={}
@@ -60,13 +61,15 @@ local function ring(pos,color,size)
 end
 fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     local state=getState()
+    local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
+    local stamp=workspace:GetServerTimeNow()
     if kind=="pickup" then
         local part=transient:acquire("Magnetic pickup",colors[a] or gold,1.25,b)
         if part then table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()}) end
         local t=workspace:GetServerTimeNow()
         pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
         flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a],a=="purple" and 2 or 1); play(a=="purple" and "rare" or "pickup",a=="purple" and 1 or (a=="gold" and 1.14 or math.min(1.3,1+pickupChain*.04)))
-        if a=="purple" then burst(b,purple,6,3) end
+        if a=="purple" then signatureFX.rare(b,stamp,budget.particles,motion) end
     elseif kind=="bank" then
         pickupChain=0
         flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3); cue("bank",{0,7,12})
@@ -77,7 +80,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
             local spark=transient:acquire("Bank transfer",gold,.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2)); if not spark then break end
             table.insert(deposits,{part=spark,start=spark.Position,target=target,t=workspace:GetServerTimeNow(),duration=.36+i*.025,angle=angle})
         end
-        burst(target,gold,8,6)
+        signatureFX.bank(target,a,stamp,budget.particles,motion)
         ring(target,gold,math.min(28,12+a)); bank.TextColor3=white
         local pillar=transient:acquire("Deposit energy column",gold,.6,target)
         if pillar then
@@ -87,23 +90,17 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         end
         task.delay(.18,function() if bank.Parent then bank.TextColor3=gold end end)
     elseif kind=="bankWorld" then
-        if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
+        if state and state.inMatch then
+            signatureFX.bank(a+Vector3.new(0,3.5,0),b,stamp,budget.particles*.5,motion)
+            ring(a,gold,math.min(22,8+b))
+        end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
             local now=workspace:GetServerTimeNow()
             local started=type(c)=="number" and c or now
             cameraFX.anticipateUntil=0
             cameraFX.dashUntil=math.max(now,started+Rules.DashDuration)
-            local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
-            for i=1,motion and 5 or 1 do
-                local pos=a-b*i*1.7
-                local streak=transient:acquire("Dash streak",cyan,.28,pos)
-                if streak then
-                    streak.Size=Vector3.new(.2,.2,4.8); streak.CFrame=CFrame.lookAt(pos,pos+b)
-                    local anim=Tween:Create(streak,TweenInfo.new(.22+i*.025),{Transparency=1,Size=Vector3.new(.08,.08,2)})
-                    anim.Completed:Once(function() transient:release(streak) end); anim:Play()
-                end
-            end
+            signatureFX.dash(a,b,stamp,budget.particles,motion)
             local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
             -- Mirror only a fresh, server-authorized impulse on the network owner.
             if root and now>=started-.05 and now-started<Rules.DashDuration*.7 and state and (state.playing or (not state.inMatch and state.tutorial==2)) then
@@ -139,6 +136,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=Vector3.new(0,5,183)
+        signatureFX.victory(center,stamp,budget.particles,motion)
         ring(Vector3.new(0,0,183),gold,28)
         if c=="rings" then
             for i=1,3 do task.delay(i*.18,function() ring(Vector3.new(0,0,183),i%2==0 and cyan or gold,18+i*8) end) end
@@ -231,6 +229,7 @@ end
     local self={}
     function self.update(state,t,root,motion,quality)
     if quality then budget=quality end
+    signatureFX.update(t,motion)
     local camera=workspace.CurrentCamera
     local focus=camera and camera.CFrame.Position or (root and root.Position)
     if t>=ambientRefresh then
