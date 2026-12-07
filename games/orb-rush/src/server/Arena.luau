@@ -328,6 +328,14 @@ function Arena.build(parent,id)
         end
     end
     Look.decorate(map,id,theme,part,Arena.sign)
+    local sceneKey=({stadium="stadium-arch",sky="sky-engine",temple="temple-portal",reactor="reactor-core",frost="frost-crystal",harbor="harbor-crane"})[id]
+    for side=-1,1,2 do
+        local pos=Vector3.new(side*72, id=="sky" and -6 or 0, -36)
+        local landmark=Imported.clone(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent)
+        if landmark then
+            local cf=landmark:GetPivot(); landmark:PivotTo(cf*CFrame.Angles(0,side*math.pi/2,0))
+        end
+    end
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
@@ -469,7 +477,8 @@ end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
     local p=flat(parent,kind.." orb",position.X,position.Y,position.Z,size,size,size,Arena.Colors[kind],Enum.Material.Neon,false)
-    p.Shape=Enum.PartType.Ball; p.CanQuery=false
+    p.Shape=kind=="gold" and Enum.PartType.Block or Enum.PartType.Ball; p.CanQuery=false
+    if kind=="gold" then p.CFrame=CFrame.new(position)*CFrame.Angles(0,0,math.pi/4); p.Material=Enum.Material.Glass; p.Transparency=.08 end
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
     -- Shell geometry is a non-colliding visual child, never a second pickup.
     local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
