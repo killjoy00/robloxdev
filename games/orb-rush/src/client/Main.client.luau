@@ -35,14 +35,18 @@ local watchingName=nil
 local compact=false
 local plan=nil
 local toastUntil=0
-local function flash(text,color)
-    toast.Text=text; toast.TextColor3=color or gold; toast.Visible=not showScores and not showCareer; toastUntil=workspace:GetServerTimeNow()+1.7
+local lastToastPriority=0
+local function flash(text,color,priority)
+    local t=workspace:GetServerTimeNow()
+    priority=priority or 1
+    if priority<lastToastPriority and t<toastUntil-.6 then return end
+    lastToastPriority=priority
+    toast.Text=text; toast.TextColor3=color or gold; view.toastStroke.Color=color or gold
+    toast.Visible=not showScores and not showCareer and not result.Visible and not vote.Visible
+    toastUntil=t+1.7
 end
-local function put(obj,r)
-    obj.AnchorPoint=Vector2.zero
-    obj.Position=UDim2.fromOffset(r.x,r.y)
-    obj.Size=UDim2.fromOffset(r.w,r.h)
-end
+local HudLayout=require(script.Parent:WaitForChild("HudLayout"))
+local put=HudLayout.put
 local function layout()
     local cam=workspace.CurrentCamera
     if not cam then return end
@@ -50,49 +54,7 @@ local function layout()
     if size.X<280 or size.Y<230 then size=cam.ViewportSize end
     plan=Layout.plan(size.X,size.Y,UIS.TouchEnabled)
     compact=plan.compact
-    local short=plan.short
-    local mm=short and 76 or 104
-    minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
-    spectate.Position=UDim2.fromOffset(8,plan.top.h+62)
-    for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{queueToggle,plan.queueButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
-    topMax.MaxSize=Vector2.new(560,plan.top.h)
-    resultMax.MaxSize=Vector2.new(460,plan.result.h)
-    voteMax.MaxSize=Vector2.new(500,plan.vote.h)
-    local extra=prefs.largeText and 2 or 0
-    stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
-    timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
-    bank.Position=UDim2.fromOffset(10,short and 27 or 34)
-    bank.TextSize=short and 17 or 20
-    carry.Position=UDim2.new(.5,0,0,short and 27 or 34)
-    carry.TextSize=short and 16 or 18
-    meter.Position=UDim2.new(0,12,0,short and 53 or 62)
-    meter.Size=UDim2.new(1,-24,0,short and 8 or 12)
-    hint.Position=UDim2.new(0,10,0,short and 62 or 78)
-    hint.Size=UDim2.new(1,-20,0,19)
-    hint.TextSize=(plan.top.w<360 and 11 or 13)+extra
-    guideText.TextSize=compact and 12 or 14
-    for i,row in ipairs(leaderRows) do
-        local height=short and 18 or 23
-        row.Position=UDim2.fromOffset(12,29+(i-1)*height)
-        row.Size=UDim2.new(1,-24,0,height)
-        row.Visible=29+i*height<=plan.lead.h
-        row.TextSize=short and 12 or 14
-    end
-    voteSub.Position=UDim2.new(0,8,0,96)
-    for i,row in ipairs(podiumRows) do
-        row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
-        row.Size=UDim2.new(1,-30,0,short and 19 or 25)
-        row.TextSize=short and 13 or 16
-    end
-    winner.Position=UDim2.fromOffset(10,short and 3 or 10); winner.Size=UDim2.new(1,-20,0,short and 24 or 29)
-    winner.TextSize=short and 15 or 18
-    awards.Position=UDim2.new(0,10,0,short and 87 or 129)
-    awards.Size=UDim2.new(1,-20,0,short and 20 or 24)
-    haulAward.Position=UDim2.new(0,10,0,short and 107 or 144)
-    haulAward.Size=UDim2.new(1,-20,0,20)
-    haulAward.Visible=not short
-    resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
-
+    HudLayout.apply(view,plan,prefs)
 end
 local function visibility()
     if not state then return end
@@ -122,7 +84,7 @@ local function visibility()
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
     mute.Visible=not result.Visible and not modal
-    if showCareer then toast.Visible=false end
+    if showCareer or result.Visible or vote.Visible then toast.Visible=false end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
     spectate.Visible=state.phase=="PLAYING" and not state.inMatch and not showCareer and (state.tutorial>=3 or state.queued)
@@ -131,9 +93,11 @@ local function visibility()
     if not prefs.minimap or showScores or (plan and plan.h<300) then minimap.frame.Visible=false end
     guide.Visible=state.playing or (not cameraFX.watching and not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<3 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
 end
+local viewportConnection=nil
 local function hookCamera()
+    if viewportConnection then viewportConnection:Disconnect(); viewportConnection=nil end
     local cam=workspace.CurrentCamera
-    if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() layout(); visibility() end) end
+    if cam then viewportConnection=cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() layout(); visibility() end) end
     layout(); visibility()
 end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
@@ -226,7 +190,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     bank.Text=s.inMatch and (s.mode=="haul" and ("HAULS "..s.fullHauls) or ("BANK "..s.bank)) or ("BEST "..s.profile.best)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and s.wasParticipant and ("SCORE "..s.objective) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
-    fill.BackgroundColor3=s.inMatch and s.carry>=10 and gold or cyan
+    fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
     for _,tick in ipairs(carryTicks) do tick.Visible=s.inMatch end
     if fill:GetAttribute("LastFraction")~=progress then
         fill:SetAttribute("LastFraction",progress)
@@ -239,6 +203,7 @@ stateEvent.OnClientEvent:Connect(function(s)
             hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==Rules.Capacity and "FULL LOAD • bank now!" or "Fill to 12 • only full hauls count")
         elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
         elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
+        elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
         elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         elseif s.mechanism and s.mechanism.active then hint.Text=s.mechanism.name.." ACTIVE • cyan +1  gold +3  purple +5"
@@ -250,8 +215,8 @@ stateEvent.OnClientEvent:Connect(function(s)
         else hint.Text="Next match starts soon" end
     elseif s.activity and s.activity.start then hint.Text=string.format("%s • %d/%d • %ds left",Arcade.Activities[s.activity.kind].name,s.activity.next-1,#s.activity.order,math.max(0,math.ceil(s.activity.deadline-workspace:GetServerTimeNow())))
     elseif s.activity and s.activity.finished>0 then hint.Text=string.format("%s best %.2fs",Arcade.Activities[s.activity.kind].name,s.activity.best)
-    elseif not s.queued and s.trial and s.trial.next>1 then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
-    elseif not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
+    elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.next>1 and s.trial.start then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
+    elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif cameraFX.watching then hint.Text="WATCHING "..(watchingName or "match")
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
@@ -294,7 +259,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         if s.endsAt-workspace:GetServerTimeNow()>1.7 then presentation:play("intro",s.mapName:upper(),Arcade.ModeInfo[s.mode].name.." • "..Arcade.ModeInfo[s.mode].goal) end
     end
     if s.phase=="RESULTS" and s.wasParticipant and oldPhase~="RESULTS" then presentation:play("results",s.winnerText,"Round complete") end
-    if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan); play("event",1.5) end
+    if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan,3); play("event",1.5) end
     if s.phase=="RESULTS" and s.careerReward and (s.careerReward.leveled or #s.careerReward.unlocks>0) then
         local unlocks=s.careerReward.unlocks
         hint.Text="LEVEL "..s.careerReward.level.."  •  +"..s.careerReward.xp.." XP"
@@ -324,7 +289,7 @@ RunService.RenderStepped:Connect(function(dt)
         timer.TextColor3=state.playing and remain<=10 and gold or white
         timerRule.BackgroundColor3=state.playing and remain<=10 and gold or cyan
         timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
-        if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,(math.sin(t*5)+1)*.28) else top.BackgroundColor3=dark end
+        if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end
     if t-last<1/24 then return end
     last=t
