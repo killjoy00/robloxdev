@@ -198,8 +198,8 @@ local function layout()
     winner.TextSize=short and 15 or 18
     awards.Position=UDim2.new(0,10,0,short and 87 or 129)
     awards.Size=UDim2.new(1,-20,0,short and 20 or 24)
-    haulAward.Position=UDim2.new(0,10,0,short and 107 or 154)
-    haulAward.Size=UDim2.new(1,-20,0,short and 20 or 23)
+    haulAward.Position=UDim2.new(0,10,0,short and 107 or 144)
+    haulAward.Size=UDim2.new(1,-20,0,20)
     haulAward.Visible=not short
     resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
 
@@ -327,7 +327,7 @@ local bassLine={-12,-12,-9,-9,-5,-5,-7,-7}
 local motifs={stadium={0,7,3,10,5,12,7,3},sky={0,12,7,14,9,16,12,7},temple={0,3,5,7,10,7,5,3},reactor={0,0,6,7,3,0,10,6},frost={0,7,12,16,14,12,7,5},harbor={0,4,7,9,12,9,7,4}}
 task.spawn(function()
     while gui.Parent do
-        if state and state.playing and prefs.music then
+        if state and state.playing and prefs.music and prefs.sound then
             beatIndex+=1
             local step=(beatIndex-1)%16+1
             local rushed=state.seconds<=30
@@ -351,7 +351,8 @@ stateEvent.OnClientEvent:Connect(function(s)
     if not s.profile then return end
     local oldPrefs=prefs; prefs=Experience.settings(s.profile.settings)
     soundOn=prefs.sound; mute.Text=soundOn and "Sound on" or "Sound off"
-    effectsBus.Volume=soundOn and .8 or 0; musicBus.Volume=soundOn and prefs.music and .38 or 0
+    effectsBus.Volume=soundOn and .8 or 0
+    if oldPrefs.sound~=prefs.sound or oldPrefs.music~=prefs.music then musicBus.Volume=soundOn and prefs.music and .38 or 0 end
     if not soundOn then for _,snd in pairs(audio) do snd:Stop() end end
     if not prefs.music then for _,id in ipairs({"bass","melody","percussion"}) do audio[id]:Stop() end end
     presentation:setEnabled(prefs.motion); cameraFX.enabled=prefs.motion
@@ -526,6 +527,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
+    elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold)
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
@@ -705,7 +707,7 @@ RunService.RenderStepped:Connect(function(dt)
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
             elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
-            elseif state.mode~="haul" and state.carry>0 and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
+            elseif state.mode~="haul" and Experience.canDeposit(state.mode,state.carry,state.seconds) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
             elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
             elseif Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
             else
