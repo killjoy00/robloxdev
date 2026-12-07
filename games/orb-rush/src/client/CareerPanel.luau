@@ -58,14 +58,14 @@ function Panel.create(parent,remote)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,progress.xp}
+        local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,progress.xp}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
         if self.tab=="Ranks" and s.rankings then
             table.insert(bits,s.rankings.status or "")
             table.insert(bits,s.rankings.week or 0)
             for _,rows in ipairs({s.rankings.global or {},s.rankings.weekly or {}}) do
-                for _,r in ipairs(rows) do table.insert(bits,r.id); table.insert(bits,r.score) end
+                for _,r in ipairs(rows) do table.insert(bits,r.id); table.insert(bits,r.name); table.insert(bits,r.score) end
             end
         end
         for _,rows in ipairs({p.daily or {},p.weekly or {}}) do for _,m in ipairs(rows) do table.insert(bits,m.value) end end
@@ -87,6 +87,7 @@ function Panel.create(parent,remote)
             xp.Position=UDim2.fromOffset(10,31); xp.Size=UDim2.new(1,-20,0,18)
             bar(f,progress.into/progress.needed,cyan,58)
             line("Personal best: "..p.best,gold,true)
+            line("Ranked solo best: "..p.soloBest)
             line("Matches: "..p.rounds.."     Wins: "..p.wins)
             line("Orbs collected: "..p.orbs)
             line("Deposits: "..p.deposits)
