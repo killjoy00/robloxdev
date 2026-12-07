@@ -405,3 +405,39 @@ local lowProfile=P.applyOperation(P.normalize(nil),{kind="settings",key="lowGrap
 assert(P.normalize(lowProfile).settings.lowGraphics==true)
 assert(R.BaseSpeed==20 and R.DashSpeed==54 and R.DashDuration==.30 and R.DashCooldown==3)
 print("ORB_DEVELOPMENT_PRESENTATION_POLICY_PASS")
+
+-- Development-only route and presentation contracts, not balance tests.
+local RoutePlan=require("../src/shared/RoutePlan")
+for _,id in ipairs(R.Maps) do
+    local connectors=RoutePlan.connectors(id)
+    assert(#connectors==(id=="sky" and 4 or 2),id)
+    for _,link in ipairs(connectors) do
+        if link.bridge then
+            assert(id=="sky" and link.size[3]>=6 and math.abs(link.bridge[1])==42)
+        else
+            local from,to=link.from,link.to
+            assert(math.abs(from[1])>=29 and math.abs(to[1])>=36)
+            assert(math.abs(from[3])<=52 and math.abs(to[3])<=52 and link.width>=5)
+            local run=math.sqrt((to[1]-from[1])^2+(to[3]-from[3])^2)
+            assert(run>0 and (to[2]-from[2])/run<.5,id.." connector too steep")
+        end
+    end
+end
+for _,e in ipairs(M.Events) do
+    assert(M.previewEvent({},e.at+4)==e)
+    assert(M.previewEvent({},e.at+5)==nil)
+    assert(M.previewEvent({},e.at)==nil)
+    assert(M.previewEvent({[e.at]=true},e.at+2)==nil)
+end
+for _,id in ipairs({"sky","harbor"}) do
+    local cfg=Mechanic.Config[id]
+    assert(Mechanic.shuttleStatus(cfg,0)=="BOARD")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.25)=="ARRIVING")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.52)=="BOARD")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.75)=="ARRIVING")
+end
+local turnPose=Pose.sample(0,0,nil,0,1,1)
+local brakePose=Pose.sample(0,0,nil,0,-1,-1)
+assert(turnPose.root[1]<0 and turnPose.root[3]>0)
+assert(brakePose.root[1]>0 and brakePose.root[3]<0)
+print("ORB_ROUTE_PREVIEW_MECHANISM_MOTION_CONTRACT_PASS")
