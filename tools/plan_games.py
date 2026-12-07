@@ -77,6 +77,22 @@ def isolated_registration(previous, current, changed):
         return None
     return added
 
+def isolated_source_release(games, changed):
+    """CI/routing maintenance accompanying game source changes can require
+    every build, but must not publish an unchanged game's place."""
+    if not changed:
+        return None
+    touched = set()
+    for path in filter(None, changed):
+        game = next((g["game"] for g in games if path.startswith(g["directory"] + "/")), None)
+        if game:
+            touched.add(game)
+        elif path.startswith(".github/workflows/") or path in ("tools/plan_games.py", "tools/test_plan_games.py"):
+            continue
+        else:
+            return None
+    return touched or None
+
 def select(games, event, changed=None, game="all", publish=False, registration_only=None):
     if event not in ("push", "pull_request", "workflow_dispatch"):
         raise ValueError("Unexpected event")
@@ -85,6 +101,13 @@ def select(games, event, changed=None, game="all", publish=False, registration_o
     if publish and (event != "workflow_dispatch" or game == "all"):
         raise ValueError("Manual publication requires exactly one game")
     common = changed is None or any(p in ("games.json", "rokit.toml") or p.startswith(COMMON) for p in changed)
+    release_scope = isolated_source_release(games, changed) if event == "push" else None
+    def should_publish(g):
+        if event == "workflow_dispatch":
+            return publish
+        # A missing diff may justify building all, not publishing all.
+        return (event == "push" and changed is not None and g["auto_publish"]
+                and (release_scope is None or g["game"] in release_scope))
     build = []
     for g in games:
         if event == "push" and registration_only is not None and g["game"] not in registration_only:
@@ -93,11 +116,11 @@ def select(games, event, changed=None, game="all", publish=False, registration_o
             continue
         if event == "push" and not common and not any(p.startswith(g["directory"] + "/") for p in changed):
             continue
-        do_publish = (event == "push" and g["auto_publish"]) or (event == "workflow_dispatch" and publish)
+        do_publish = should_publish(g)
         if do_publish and not g["place_id"]:
             raise ValueError(f"No publish place configured for {g['game']}")
         build.append(g)
-    deploy = [g for g in build if (event == "push" and g["auto_publish"]) or (event == "workflow_dispatch" and publish)]
+    deploy = [g for g in build if should_publish(g)]
     return build, deploy
 
 def diff(base, head):
@@ -108,7 +131,7 @@ def diff(base, head):
     try:
         return subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", base, head], cwd=ROOT).decode().split("\0")
     except subprocess.CalledProcessError:
-        return None  # Fail open for builds; registered place guards still apply.
+        return None  # Build all, but fail closed for automatic publication.
 
 def main():
     parser = argparse.ArgumentParser()
