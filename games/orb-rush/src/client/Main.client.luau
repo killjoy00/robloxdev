@@ -80,17 +80,33 @@ local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.from
 mute.TextSize=12
 local vote=card("Lobby vote",UDim2.new(.5,0,0,166),UDim2.new(.94,0,0,116),Vector2.new(.5,0))
 local voteMax=Instance.new("UISizeConstraint"); voteMax.MaxSize=Vector2.new(500,116); voteMax.Parent=vote
-label(vote,"Vote title","CHOOSE THE NEXT ARENA",UDim2.new(0,10,0,6),UDim2.new(1,-20,0,22),14,cyan,true)
-local voteButtons={}
-local mapNames={stadium="Stadium",sky="Sky Circuit",temple="Lost Temple"}
-local mapInfo={stadium="Speed lanes",sky="Raised decks",temple="Ruins & ramps"}
-for i,id in ipairs(Rules.Maps) do
-    local b=button(vote,id,mapNames[id],UDim2.new((i-1)/3,5,0,36),UDim2.new(1/3,-10,0,46))
-    b.TextSize=13; b.TextWrapped=true
-    b.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
-    voteButtons[id]=b
+local voteButtons,modeButtons,voteTabs={},{},{}
+local mapNames={stadium="Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
+local mapInfo={stadium="Speed lanes",sky="Raised decks",temple="Ruins & ramps",reactor="Energy conduits",frost="Research decks",harbor="Cargo routes"}
+local votePage=1
+local function updateVotePage()
+    for i,id in ipairs(Rules.Maps) do voteButtons[id].Visible=votePage==math.ceil(i/3) end
+    for _,btn in pairs(modeButtons) do btn.Visible=votePage==3 end
+    for i,btn in ipairs(voteTabs) do btn.BackgroundColor3=votePage==i and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87) end
 end
-local voteSub=label(vote,"Map info","Tap to vote • tied maps rotate",UDim2.new(0,8,0,86),UDim2.new(1,-16,0,22),12,muted,false)
+for i,name in ipairs({"Maps 1–3","Maps 4–6","Mode"}) do
+    local btn=button(vote,"Vote tab "..i,name,UDim2.new((i-1)/3,5,0,4),UDim2.new(1/3,-10,0,44))
+    btn.TextSize=12; voteTabs[i]=btn
+    btn.Activated:Connect(function() votePage=i; updateVotePage() end)
+end
+for i,id in ipairs(Rules.Maps) do
+    local btn=button(vote,id,mapNames[id],UDim2.new(((i-1)%3)/3,5,0,52),UDim2.new(1/3,-10,0,44))
+    btn.TextSize=12; btn.TextWrapped=true
+    btn.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
+    voteButtons[id]=btn
+end
+for i,id in ipairs({"solo","teams"}) do
+    local btn=button(vote,id,id=="solo" and "Solo Rush" or "Team Rush",UDim2.new((i-1)/2,5,0,52),UDim2.new(.5,-10,0,44))
+    btn.TextSize=13; btn.TextWrapped=true; modeButtons[id]=btn
+    btn.Activated:Connect(function() actionEvent:FireServer("mode",id) end)
+end
+updateVotePage()
+local voteSub=label(vote,"Map info","Vote for an arena and mode",UDim2.new(0,8,0,96),UDim2.new(1,-16,0,10),10,muted,false)
 local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDim2.fromOffset(82,32))
 local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),UDim2.fromOffset(104,44))
 local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(360,320))
@@ -152,7 +168,7 @@ local function layout()
         row.Visible=29+i*height<=plan.lead.h
         row.TextSize=short and 12 or 14
     end
-    voteSub.Position=UDim2.new(0,8,0,81)
+    voteSub.Position=UDim2.new(0,8,0,96)
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
         row.Size=UDim2.new(1,-30,0,short and 19 or 25)
@@ -284,7 +300,11 @@ stateEvent.OnClientEvent:Connect(function(s)
     stage.Text=s.playing and s.stage or (s.inMatch and "GET READY" or (s.phase=="INTERMISSION" and "NEXT MATCH" or ((s.phase=="PLAYING" or s.phase=="COUNTDOWN") and "LOBBY" or s.phase)))
     stage.TextColor3=s.playing and (s.seconds<=10 and gold or (s.seconds<=30 and purple or cyan)) or cyan
     timer.Text=string.format("%02d:%02d",math.floor(s.seconds/60),s.seconds%60)
-    rank.Text=s.playing and ("#"..s.rank.." / "..s.total) or ""
+    rank.Text=s.playing and (s.mode=="teams" and ("C "..s.teamScores.cyan.." | G "..s.teamScores.gold) or ("#"..s.rank.." / "..s.total)) or ""
+    if s.inMatch and s.mode=="teams" then
+        stage.Text=(s.team=="cyan" and "CYAN" or "GOLD").." • "..(s.playing and (s.seconds<=10 and "BANK" or "TEAM") or "READY")
+        stage.TextColor3=s.team=="cyan" and cyan or gold
+    end
     bank.Text=s.inMatch and ("BANK "..s.bank) or ("BEST "..s.profile.best)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and ("SCORE "..s.bank) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
     local progress=s.inMatch and s.carry/s.capacity or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or s.tutorial/2)
@@ -293,6 +313,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
     if s.playing then
         if s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
+        elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
         elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
@@ -301,25 +322,31 @@ stateEvent.OnClientEvent:Connect(function(s)
         local reward=s.careerReward
         if reward then hint.Text="+"..reward.xp.." XP  •  "..(reward.leveled and ("LEVEL UP!  "..reward.level) or ("Level "..reward.level))
         else hint.Text="Next match starts soon" end
+    elseif not s.queued and s.trial and s.trial.next>1 then hint.Text="TIME TRIAL • checkpoint "..s.trial.next.."/11"
+    elseif not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
     else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
         local r=s.leaders[i]
         row.Text=r and (r.rank..". "..r.name.."  "..r.points) or ""
-        row.TextColor3=r and r.id==player.UserId and gold or white
+        row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.id==player.UserId and gold or white))) or white
     end
     for id,b in pairs(voteButtons) do
         b.Text=mapNames[id].."\n"..(s.counts[id] or 0).." votes"
         b.BackgroundColor3=s.vote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
     end
-    voteSub.Text=s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Tap to vote • ties rotate"
+    for id,btn in pairs(modeButtons) do
+        btn.Text=(id=="solo" and "Solo Rush" or "Team Rush").."\n"..(s.modeCounts[id] or 0).." votes"
+        btn.BackgroundColor3=s.modeVote==id and Color3.fromRGB(26,112,132) or Color3.fromRGB(37,58,87)
+    end
+    voteSub.Text=s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Arena ties rotate • mode ties solo"
     careerPanel:update(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
         local r=s.results[i]
-        row.Text=r and ("#"..r.rank.."  "..r.name.."  •  "..r.points) or ""
-        row.TextColor3=r and r.rank==1 and gold or white
+        row.Text=r and ((s.mode=="teams" and "MVP #" or "#")..r.rank.."  "..r.name.."  •  "..r.points) or ""
+        row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.rank==1 and gold or white))) or white
     end
     local most,largest=nil,nil
     for _,r in ipairs(s.results) do
@@ -331,7 +358,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
     if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then flash(s.mapName:upper(),cyan) end
     if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan); play("event",1.5) end
-    if s.phase=="RESULTS" and s.careerReward and s.careerReward.leveled then
+    if s.phase=="RESULTS" and s.careerReward and (s.careerReward.leveled or #s.careerReward.unlocks>0) then
         local unlocks=s.careerReward.unlocks
         hint.Text="LEVEL "..s.careerReward.level.."  •  +"..s.careerReward.xp.." XP"
         if #unlocks>0 then hint.Text=hint.Text.."  •  New unlocks!" end
@@ -344,6 +371,7 @@ local flying={}
 local visuals={}
 local decorations={}
 local eventMarker=nil
+local relayMarker=nil
 local function effectPart(name,kind,size,pos)
     local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
     p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
@@ -372,7 +400,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
     elseif kind=="bank" then
         flash("+"..a.."  BANKED!",gold); cue("bank",{0,7,12})
-        local target=Vector3.new(0,3.5,0)
+        local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         for i=1,math.min(8,a) do
             local angle=i*math.pi/4
             local spark=effectPart("Bank transfer","gold",.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2))
@@ -394,10 +422,22 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
+    elseif kind=="relay" then
+        if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
+    elseif kind=="trialStep" then flash(a==1 and "TIME TRIAL START!" or ("Checkpoint "..a.."/"..b),cyan); play("pickup",1.2)
+    elseif kind=="trialFinish" then flash(string.format("FINISH %.2fs • best %.2fs",a,b),gold); cue("finish",{0,4,7,12})
     elseif kind=="finish" then
         flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
         if not b then return end
+        local center=Vector3.new(0,5,183)
         ring(Vector3.new(0,0,183),gold,28)
+        if c=="rings" then
+            for i=1,3 do task.delay(i*.18,function() ring(Vector3.new(0,0,183),i%2==0 and cyan or gold,18+i*8) end) end
+        elseif c=="comet" then
+            for i=1,5 do task.delay(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
+        elseif c=="prism" then
+            for i=1,6 do task.delay(i*.10,function() burst(center,Color3.fromHSV(i/6,.7,1),7,8+i) end) end
+        end
         for i=1,12 do
             local pos=Vector3.new(0,5,183); local spark=effectPart("Celebration",i%2==0 and "gold" or "cyan",.5,pos)
             local angle=i*math.pi/6
@@ -431,9 +471,11 @@ local function decorate(model,root,amount,t)
     d.trail.Color=ColorSequence.new(color)
     d.trail.Enabled=amount>0 and root.AssemblyLinearVelocity.Magnitude>5
     local title=Career.item("title",titleId)
-    d.label.Text="Lv "..level.."  •  "..(title and title.name or "Rookie")
-    d.label.TextColor3=color
-    d.tag.Enabled=state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil
+    local team=model:GetAttribute("OrbRushTeam")
+    local teamVisible=state and state.inMatch and (team=="cyan" or team=="gold")
+    d.label.Text=teamVisible and (team=="cyan" and "CYAN TEAM" or "GOLD TEAM") or ("Lv "..level.."  •  "..(title and title.name or "Rookie"))
+    d.label.TextColor3=teamVisible and (team=="cyan" and cyan or gold) or color
+    d.tag.Enabled=teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil)
     return color,item.style
 end
 local function visualFor(model)
@@ -496,7 +538,8 @@ RunService.RenderStepped:Connect(function()
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
         if state.playing then
-            if state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
+            if state.carry>0 and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
+            elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
             elseif state.carry>0 and (state.carry>=7 or state.seconds<=10) then target=Vector3.zero
             else
                 local nearest,nearestDistance=nil,math.huge
@@ -519,13 +562,24 @@ RunService.RenderStepped:Connect(function()
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="PRACTICE BANK") and gold or (name=="ORB EVENT" and purple or cyan)
+            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK") and gold or (name=="ORB EVENT" and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
         end
     end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
     local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
     if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
+    local relay=state and state.playing and state.relayPos and t<state.relayUntil
+    if relay then
+        if not relayMarker then
+            relayMarker=effectPart("Relay vault","gold",1,state.relayPos)
+            relayMarker.Shape=Enum.PartType.Cylinder; relayMarker.Size=Vector3.new(.15,12,12); relayMarker.Transparency=.45
+            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,36); tag.StudsOffset=Vector3.new(0,4,0); tag.MaxDistance=95; tag.Parent=relayMarker
+            local title=Instance.new("TextLabel"); title.Name="Relay time"; title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextColor3=gold; title.TextStrokeTransparency=.3; title.Font=Enum.Font.GothamBlack; title.TextSize=16; title.Parent=tag
+        end
+        relayMarker.CFrame=CFrame.new(state.relayPos+Vector3.new(0,.12,0))*CFrame.Angles(0,0,math.pi/2)
+        local tag=relayMarker:FindFirstChildOfClass("BillboardGui"); if tag then tag["Relay time"].Text="RELAY "..math.ceil(state.relayUntil-t).."s" end
+    elseif relayMarker then relayMarker:Destroy(); relayMarker=nil end
     local show=state and state.playing and state.eventPos and t<state.eventUntil
     if show then
         if not eventMarker then
