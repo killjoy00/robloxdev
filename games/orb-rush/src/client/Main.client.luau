@@ -214,16 +214,23 @@ local function visibility()
     queueToggle.Text=state.queued and "Practice" or (state.tutorial<3 and "Skip & play" or "Join next")
     queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
+    local modal=career.Visible and plan and plan.short
+    top.Visible=not modal
+    if modal then
+        careerToggle.Position=UDim2.fromOffset(8,4); careerToggle.Size=UDim2.fromOffset(104,44)
+        career.Position=UDim2.fromOffset(8,52); career.Size=UDim2.fromOffset(plan.w-16,plan.h-60)
+        queueToggle.Visible=false
+    elseif plan then put(careerToggle,plan.careerButton); put(career,plan.career) end
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
-    mute.Visible=not result.Visible
+    mute.Visible=not result.Visible and not modal
     if showCareer then toast.Visible=false end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
     spectate.Visible=state.phase=="PLAYING" and not state.inMatch and not showCareer and (state.tutorial>=3 or state.queued)
     spectate.Text=cameraFX.watching and "Next view" or "Watch"
     if not spectate.Visible and cameraFX.watching then cameraFX:restore(); watchingName=nil end
-    if not prefs.minimap or showScores then minimap.frame.Visible=false end
+    if not prefs.minimap or showScores or (plan and plan.h<300) then minimap.frame.Visible=false end
     guide.Visible=state.playing or (not cameraFX.watching and not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<3 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
 end
 local function hookCamera()
@@ -670,7 +677,7 @@ RunService.RenderStepped:Connect(function(dt)
         if not root or a>=1 then transient:release(e.part); table.remove(flying,i)
         else e.part.Position=e.start:Lerp(root.Position,a*a) end
     end
-    if prefs.minimap and not showScores then minimap.update(state,root,t) else minimap.frame.Visible=false end
+    if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
     for _,orb in ipairs(orbs:GetChildren()) do
         local y=orb:GetAttribute("OriginY")
         if y and root and (orb.Position-root.Position).Magnitude<70 then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
