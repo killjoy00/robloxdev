@@ -1,5 +1,6 @@
 -- Art-directed lighting and large-scale backdrop composition. No playable collision.
 local Lighting=game:GetService("Lighting")
+local Tags=game:GetService("CollectionService")
 local Look={}
 local white=Color3.fromRGB(237,246,255)
 local schemes={
@@ -29,9 +30,22 @@ end
 function Look.decorate(map,id,theme,part,sign)
     local folder=Instance.new("Folder"); folder.Name="Art direction backdrop"; folder.Parent=map
     local function p(name,x,y,z,sx,sy,sz,c,mat)
-        return part(folder,name,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),c,mat or Enum.Material.Metal,false)
+        local obj=part(folder,name,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),c,mat or Enum.Material.Metal,false)
+        -- Keep primary silhouettes present at every quality; cull secondary detail.
+        if name=="Heat exchanger stripe" or name=="Distant cloud" or name=="Cargo hook line" or name=="Cargo hook" or name=="Research canopy trim" then
+            obj:SetAttribute("DetailDistance",165); Tags:AddTag(obj,"OrbRushSceneDetail")
+        end
+        if name=="Distant cloud" then obj:SetAttribute("SceneMotion","float")
+        elseif name=="Cargo hook" then obj:SetAttribute("SceneMotion","sweep")
+        elseif name=="Harbor water" then obj:SetAttribute("DetailDistance",220); obj:SetAttribute("SceneMotion","water"); Tags:AddTag(obj,"OrbRushSceneDetail") end
+        return obj
     end
     local accent=theme.accent
+    for side=-1,1,2 do
+        local rotor=p("Scenic energy rotor",side*68,12,0,4,.4,4,theme.accent,Enum.Material.Neon)
+        rotor.Shape=Enum.PartType.Cylinder; rotor.CFrame*=CFrame.Angles(0,0,math.pi/2); rotor.Transparency=.25
+        rotor:SetAttribute("DetailDistance",160); rotor:SetAttribute("SceneMotion",id=="sky" and "float" or "rotor"); Tags:AddTag(rotor,"OrbRushSceneDetail")
+    end
     local base=theme.ground:Lerp(white,.12)
     local deep=theme.ground:Lerp(Color3.new(0,0,0),.20)
     -- Pair of asymmetrical landmark silhouettes at the outer corners, not on the field.
