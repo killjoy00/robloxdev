@@ -11,6 +11,7 @@ local Layout=require(RS.Shared:WaitForChild("Layout"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Experience=require(RS.Shared:WaitForChild("Experience"))
 local P=require(RS.Shared:WaitForChild("PresentationRules"))
+local Screen=require(RS.Shared:WaitForChild("ScreenComposition"))
 local GuiService=game:GetService("GuiService")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
@@ -64,7 +65,9 @@ local function visibility()
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
     careerToggle.Visible=not state.inMatch and not result.Visible and state.phase~="COUNTDOWN"
     queueToggle.Visible=careerToggle.Visible
-    queueToggle.Text=state.queued and "Practice" or (state.tutorial<3 and "Skip & play" or "Join next")
+    local queueStatus,queueAction=Screen.lobby(state.queued,state.tutorial,state.phase)
+    queueToggle.Text=queueAction; queueToggle.TextWrapped=true; queueToggle.TextSize=12
+    view.lobbyStrip.Text=queueStatus
     queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
     local modal=career.Visible and plan and plan.short
@@ -115,8 +118,8 @@ careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility(
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
     if prompt.Name=="OrbRushActivity" then
-        if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
-        elseif state.queued then flash("Tap Practice first to play arcade games",cyan,2) else
+        if state.tutorial<3 then flash("Finish training or choose Skip & join",cyan,2)
+        elseif state.queued then flash("Leave the queue first to play arcade games",cyan,2) else
             showCareer=false; visibility(); actionEvent:FireServer("activity",prompt:GetAttribute("Activity"))
         end
         return
@@ -253,7 +256,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         btn.TextColor3=s.modeVote==id and view.modeColors[id] or white
     end
     voteSub.Text=view.votePage()==3 and (s.modeVote and Arcade.ModeInfo[s.modeVote].goal or "Choose a mode • ties solo") or (s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Arena ties rotate • mode ties solo")
-    if plan and plan.voteOverlay and vote.Visible then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
+    if plan and plan.voteOverlay and s.phase=="INTERMISSION" then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
     careerPanel:update(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
@@ -271,6 +274,9 @@ stateEvent.OnClientEvent:Connect(function(s)
     for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
     local personalScore=personal and ("YOU #"..personal.rank.."  •  "..personal.objective..(s.mode=="haul" and " hauls" or " pts")) or ""
     resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
+    local summary=Screen.result(personal,reward)
+    local values=summary and {summary.banked,summary.orbs,summary.largest}
+    for i,tile in ipairs(view.resultMetrics) do tile.Value.Text=values and tostring(values[i]) or "—" end
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
     if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then
         flash(s.mapName:upper(),cyan)
