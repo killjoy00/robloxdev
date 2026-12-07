@@ -79,6 +79,7 @@ function Audio.create(gui)
         local enabled=prefs.sound and prefs.music
         local playing=state and state.playing==true
         local phase=state and state.phase or "WAITING"
+        if phase=="COUNTDOWN" and state and not state.inMatch then phase="WAITING" end
         local seconds=state and state.seconds or 90
         local lobbyMix,matchMix,rushMix=P.musicMix(phase,playing,seconds,enabled)
         local now=workspace:GetServerTimeNow()
