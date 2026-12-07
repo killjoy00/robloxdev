@@ -15,8 +15,9 @@ function C.create(gui,action)
     dock.BackgroundTransparency=.04
     local queue=UI.button(dock,"Queue toggle","Play",UDim2.new(0,3,0,0),UDim2.new(.30,-5,1,0),c.selected)
     local open=UI.button(dock,"Vote chooser","Vote",UDim2.new(.30,2,0,0),UDim2.new(.40,-4,1,0))
+    local status=UI.label(dock,"Queue status","Practice",UDim2.new(.30,2,0,0),UDim2.new(.40,-4,1,0),12,c.muted,false)
     local career=UI.button(dock,"Profile","Profile",UDim2.new(.70,2,0,0),UDim2.new(.30,-5,1,0))
-    queue.TextSize=13; open.TextSize=13; career.TextSize=13
+    queue.TextSize=13; queue.TextWrapped=true; open.TextSize=13; career.TextSize=13
     local panel=UI.card(gui,"Round vote",UDim2.new(),UDim2.new())
     panel.Visible=false; panel.ZIndex=10
     local tabs={}
@@ -70,6 +71,8 @@ function C.create(gui,action)
         self.eligible=state.phase=="INTERMISSION" and state.queued
         if not self.eligible and self.opened then self.setOpen(false) end
         open.Text=B.stateText(state)
+        status.Text=B.stateText(state)
+        open.Visible=self.eligible; status.Visible=not self.eligible
         open.AutoButtonColor=self.eligible; open.Active=self.eligible; open.Selectable=self.eligible
         open.BackgroundColor3=self.eligible and c.selected or c.button
         open.TextColor3=self.eligible and c.white or c.muted
@@ -97,7 +100,7 @@ function C.create(gui,action)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
     self.dock=dock; self.panel=panel; self.queue=queue; self.profile=career; self.open=open; self.close=close
-    self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs
+    self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
     return self
 end
 return C
