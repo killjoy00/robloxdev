@@ -1,0 +1,22 @@
+name: Orb Rush headless polish engine probe
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/tests/engine-request.json]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run candidate modules in ephemeral Roblox execution context
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/tests/engine-probe.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-engine-probe
+          path: orb-engine-result/
