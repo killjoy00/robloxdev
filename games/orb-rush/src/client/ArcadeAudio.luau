@@ -1,72 +1,122 @@
+-- Original score and sound design; IDs are owned by the existing Orb Rush creator.
+-- Assets pending moderation or unavailable at runtime use local fallback sounds.
 local SoundService=game:GetService("SoundService")
+local Run=game:GetService("RunService")
+local P=require(game:GetService("ReplicatedStorage").Shared.PresentationRules)
 local Audio={}
+local IDs={lobby="122021305389817",match="111364284419693",rush="96938352210826",pickup="83915882074139",rare="127283280164557",bank="140620752603409",dash="77564714465712",countdown="122146017045762",event="77199587572860",finish="135798634976014"}
 function Audio.create(gui)
     local state=nil
     local prefs={sound=true,music=true}
-    local soundOn=true
--- Original adaptive arcade motif using local Roblox sound samples, no external
--- asset permissions or unverified paid music. Separate effects and music buses.
-local musicBus=Instance.new("SoundGroup"); musicBus.Name="OrbRushMusic"; musicBus.Volume=.38; musicBus.Parent=SoundService
-local effectsBus=Instance.new("SoundGroup"); effectsBus.Name="OrbRushEffects"; effectsBus.Volume=.8; effectsBus.Parent=SoundService
-local function makeSound(name,path,volume,bus)
-    local s=Instance.new("Sound"); s.Name=name; s.SoundId=path; s.Volume=volume; s.SoundGroup=bus or effectsBus; s.Parent=SoundService; return s
-end
-local ping="rbxasset://sounds/electronicpingshort.wav"
-local audio={
-    pickup=makeSound("Orb pickup",ping,.42),
-    bank=makeSound("Bank chime",ping,.65),
-    dash=makeSound("Dash","rbxasset://sounds/action_jump.mp3",.30),
-    countdown=makeSound("Countdown",ping,.44),
-    event=makeSound("Event chime",ping,.55),
-    finish=makeSound("Victory chime",ping,.65),
-    bass=makeSound("Arcade bass",ping,.14,musicBus),
-    melody=makeSound("Arcade melody",ping,.11,musicBus),
-    percussion=makeSound("Arcade percussion","rbxasset://sounds/action_footsteps_plastic.mp3",.08,musicBus),
-}
-local function play(id,pitch)
-    local s=audio[id]
-    if soundOn and s then s.PlaybackSpeed=pitch or 1; s:Stop(); s:Play() end
-end
-local duckUntil=0
-local function cue(id,notes)
-    duckUntil=workspace:GetServerTimeNow()+.65
-    for i,n in ipairs(notes) do
-        task.delay((i-1)*.10,function() play(id,2^(n/12)) end)
+    local musicBus=Instance.new("SoundGroup"); musicBus.Name="OrbRushMusic"; musicBus.Volume=.52; musicBus.Parent=SoundService
+    local effectsBus=Instance.new("SoundGroup"); effectsBus.Name="OrbRushEffects"; effectsBus.Volume=.72; effectsBus.Parent=SoundService
+    local all={}
+    local function sound(name,uri,volume,bus,loop)
+        local s=Instance.new("Sound"); s.Name=name; s.SoundId=uri; s.Volume=volume; s.SoundGroup=bus
+        s.Looped=loop==true; s.Parent=SoundService; table.insert(all,s); return s
     end
-end
-task.spawn(function()
-    local sounds={}; for _,s in pairs(audio) do table.insert(sounds,s) end
-    pcall(function() game:GetService("ContentProvider"):PreloadAsync(sounds) end)
-end)
-local beatIndex=0
-local bassLine={-12,-12,-9,-9,-5,-5,-7,-7}
-local motifs={stadium={0,7,3,10,5,12,7,3},sky={0,12,7,14,9,16,12,7},temple={0,3,5,7,10,7,5,3},reactor={0,0,6,7,3,0,10,6},frost={0,7,12,16,14,12,7,5},harbor={0,4,7,9,12,9,7,4}}
-task.spawn(function()
-    while gui.Parent do
-        if state and state.playing and prefs.music and prefs.sound then
-            beatIndex+=1
-            local step=(beatIndex-1)%16+1
-            local rushed=state.seconds<=30
-            local final=state.seconds<=10
-            musicBus.Volume=soundOn and (workspace:GetServerTimeNow()<duckUntil and .13 or (final and .47 or .38)) or 0
-            if step%2==1 then play("bass",2^(bassLine[(math.floor((step-1)/2)%8)+1]/12)) end
-            local motif=motifs[state.mapId] or motifs.stadium
-            if rushed or step%4~=0 then play("melody",2^((motif[(step-1)%#motif+1]+(step>8 and 2 or 0))/12)) end
-            if rushed and step%2==0 then play("percussion",final and 1.4 or 1.1) end
-            task.wait(final and .18 or (rushed and .26 or .37))
-        else
-            beatIndex=0; task.wait(.3)
+    local function original(id,volume,bus,loop) return sound("Orb Rush "..id,"rbxassetid://"..IDs[id],volume,bus,loop) end
+    local ping="rbxasset://sounds/electronicpingshort.wav"
+    local fallback={}
+    local voices={}
+    local cursors={}
+    for _,id in ipairs({"pickup","rare","bank","dash","countdown","event","finish"}) do
+        fallback[id]=sound("Orb Rush fallback "..id,id=="dash" and "rbxasset://sounds/action_jump.mp3" or ping,.40,effectsBus)
+        voices[id]={}
+        local n=(id=="pickup" or id=="rare") and 3 or 2
+        for i=1,n do table.insert(voices[id],original(id,id=="pickup" and .58 or .72,effectsBus,false)) end
+        cursors[id]=0
+    end
+    local tracks={lobby=original("lobby",0,musicBus,true),match=original("match",0,musicBus,true),rush=original("rush",0,musicBus,true)}
+    local fallbackMusic=sound("Orb Rush fallback motif",ping,.10,musicBus,false)
+    local dead=false
+    local duckUntil=0
+    local phaseToken=0
+    local function play(id,pitch)
+        if dead or not prefs.sound or not voices[id] then return end
+        local pool=voices[id]; cursors[id]=cursors[id]%#pool+1
+        local s=pool[cursors[id]]
+        if not s.IsLoaded then s=fallback[id] end
+        s:Stop(); s.PlaybackSpeed=math.clamp(pitch or 1,.65,1.65); s:Play()
+    end
+    local function cue(id,notes)
+        duckUntil=workspace:GetServerTimeNow()+.65
+        if voices[id] and voices[id][1].IsLoaded then play(id); return end
+        local token=phaseToken
+        for i,n in ipairs(notes) do
+            task.delay((i-1)*.10,function() if token==phaseToken then play(id,2^(n/12)) end end)
         end
     end
-end)
+    task.spawn(function()
+        pcall(function() game:GetService("ContentProvider"):PreloadAsync(all) end)
+    end)
+    local function stop(s) if s.IsPlaying then s:Stop() end; s.Volume=0 end
+    local function track(s,target,dt,position,keepAlive)
+        if not s.IsLoaded then return end
+        if target>.002 or keepAlive then
+            if not s.IsPlaying then
+                if position and s.TimeLength>0 then s.TimePosition=position%s.TimeLength end
+                s:Play()
+            end
+        end
+        s.Volume+=(target-s.Volume)*P.smoothAlpha(dt,6)
+        if target==0 and not keepAlive and s.Volume<.004 then stop(s) end
+    end
+    local nextBeat=0
+    local fallbackStep=0
+    local elapsed=0
+    local nextSync=0
+    local connection
+    connection=Run.Heartbeat:Connect(function(dt)
+        if not gui.Parent then
+            dead=true; connection:Disconnect()
+            for _,s in ipairs(all) do s:Destroy() end
+            effectsBus:Destroy(); musicBus:Destroy(); return
+        end
+        elapsed+=dt
+        if elapsed<.04 then return end
+        local step=elapsed; elapsed=0
+        local enabled=prefs.sound and prefs.music
+        local playing=state and state.playing==true
+        local phase=state and state.phase or "WAITING"
+        local seconds=state and state.seconds or 90
+        local lobbyMix,matchMix,rushMix=P.musicMix(phase,playing,seconds,enabled)
+        local now=workspace:GetServerTimeNow()
+        local active=enabled and state and (playing or phase=="COUNTDOWN" and state.inMatch)
+        local position=active and playing and math.max(0,90-(state.endsAt-now)) or nil
+        -- Start the stem at the base track's timeline, including when it is silent.
+        track(tracks.lobby,lobbyMix*.58,step,nil,false)
+        track(tracks.match,matchMix*.68,step,position,active==true)
+        track(tracks.rush,rushMix*.65,step,tracks.match.IsPlaying and tracks.match.TimePosition or position,active==true)
+        if active and now>=nextSync then
+            nextSync=now+1
+            if tracks.match.IsPlaying and tracks.rush.IsPlaying and tracks.rush.TimeLength>0 then
+                local expected=tracks.match.TimePosition%tracks.rush.TimeLength
+                local drift=math.abs(tracks.rush.TimePosition-expected)
+                if math.min(drift,math.abs(tracks.rush.TimeLength-drift))>.15 then tracks.rush.TimePosition=expected end
+            end
+        end
+        musicBus.Volume+=( (enabled and (now<duckUntil and .20 or .52) or 0)-musicBus.Volume)*P.smoothAlpha(step,8)
+        if active and not tracks.match.IsLoaded and now>=nextBeat then
+            nextBeat=now+(seconds<=10 and .22 or .42)
+            fallbackStep=fallbackStep%8+1
+            fallbackMusic.PlaybackSpeed=2^(({0,7,3,10,5,12,7,3})[fallbackStep]/12)
+            fallbackMusic:Stop(); fallbackMusic:Play()
+        end
+    end)
     local self={}
     function self:update(snapshot,preferences)
-        local old=prefs
-        state=snapshot; prefs=preferences; soundOn=prefs.sound
-        effectsBus.Volume=soundOn and .8 or 0
-        if old.sound~=prefs.sound or old.music~=prefs.music then musicBus.Volume=soundOn and prefs.music and .38 or 0 end
-        if not soundOn then for _,snd in pairs(audio) do snd:Stop() end end
-        if not prefs.music then for _,id in ipairs({"bass","melody","percussion"}) do audio[id]:Stop() end end
+        if not state or state.phase~=snapshot.phase or state.round~=snapshot.round then phaseToken+=1 end
+        state=snapshot; prefs=preferences
+        effectsBus.Volume=prefs.sound and .72 or 0
+        if not prefs.sound then
+            for _,pool in pairs(voices) do for _,s in ipairs(pool) do s:Stop() end end
+            for _,s in pairs(fallback) do s:Stop() end
+        end
+        if not prefs.sound or not prefs.music then
+            for _,s in pairs(tracks) do stop(s) end
+            fallbackMusic:Stop()
+        end
     end
     self.play=play; self.cue=cue
     return self
