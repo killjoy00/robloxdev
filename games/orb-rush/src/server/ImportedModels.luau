@@ -3,7 +3,7 @@
 local AssetService=game:GetService("AssetService")
 local Run=game:GetService("RunService")
 local M={}
-M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737}
+M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346}
 local cache={}
 local loading=false
 local function sanitize(loaded)
@@ -26,7 +26,7 @@ function M.preload()
     if loading then return end
     loading=true
     task.spawn(function()
-        for _,name in ipairs({"vault","pylon","rare"}) do
+        for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor"}) do
             local id=M.IDs[name]
             local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
             if ok and loaded then
