@@ -41,7 +41,12 @@ function H.apply(view,plan,prefs)
         row.Visible=29+i*height<=plan.lead.h
         row.TextSize=short and 12 or 14
     end
-    voteSub.Position=UDim2.new(0,8,0,96)
+    for id,tile in pairs(view.mapTiles) do
+        local btn=view.voteButtons[id]
+        btn.Size=UDim2.new(1/3,-10,0,plan.expandedVote and 110 or 44)
+        tile.layout(plan.expandedVote)
+    end
+    voteSub.Position=UDim2.new(0,8,0,plan.expandedVote and 162 or 96)
     voteSub.Size=UDim2.new(1,-16,0,14); voteSub.TextSize=plan.tiny and 10 or 11
     toast.TextSize=plan.tiny and 12 or 15
     for i,row in ipairs(podiumRows) do
