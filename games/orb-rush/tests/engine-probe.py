@@ -8,7 +8,8 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("MechanicRules","src/shared/MechanicRules.luau",{}),
-    ("MotionPose","src/shared/MotionPose.luau",{}),
+    ("RunnerChoreography","src/shared/RunnerChoreography.luau",{}),
+    ("MotionPose","src/shared/MotionPose.luau",{'if script then require(script.Parent.RunnerChoreography) else require("./RunnerChoreography")':"RunnerChoreography"}),
     ("RoutePlan","src/shared/RoutePlan.luau",{}),
     ("Routes","src/server/ArenaRoutes.luau",{'require(game:GetService("ReplicatedStorage").Shared.RoutePlan)':"RoutePlan"}),
     ("ArtKit","src/server/ArtKit.luau",{}),
