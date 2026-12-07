@@ -59,11 +59,18 @@ local function profileView(st)
     for _,receipt in ipairs(st.pending) do p=Profile.applyOperation(p,receipt) end
     return p
 end
+local function reconcileBoards(st,week)
+    local data=st.committed
+    boards:record(st.id,st.name,data.soloBest,week,data.soloWeeks[tostring(week)] or 0)
+end
 local saveWorker
 saveWorker=function(st)
     if st.saving or not st.loaded or #st.pending==0 then return end
     if not store then
-        for _,entry in ipairs(st.pending) do st.committed=Profile.applyOperation(st.committed,entry) end
+        for _,entry in ipairs(st.pending) do
+            st.committed=Profile.applyOperation(st.committed,entry)
+            if entry.mode=="solo" then reconcileBoards(st,entry.week) end
+        end
         table.clear(st.pending); return
     end
     st.saving=true
@@ -78,6 +85,7 @@ saveWorker=function(st)
             end)
             if ok and type(p)=="table" then
                 st.committed=Profile.normalize(p); table.remove(st.pending,1); failures=0; st.saveError=false; st.loadError=false
+                if entry.mode=="solo" then reconcileBoards(st,entry.week) end
             else
                 failures+=1; st.saveError=true
                 warn("Orb Rush career save failed for",st.id,"attempt",failures)
@@ -210,7 +218,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=true,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
@@ -229,6 +237,11 @@ local function onPlayer(p)
         local legacyOK,legacy=read("p:"..p.UserId)
         st.legacyBest=legacyOK and Profile.normalize(legacy).best or 0
         st.committed=Profile.withLegacy(ok and value or nil,st.legacyBest)
+        if ok then
+            local _,week=Career.periods(os.time())
+            reconcileBoards(st,week)
+            for key in pairs(st.committed.soloWeeks) do if tonumber(key)~=week then reconcileBoards(st,tonumber(key)) end end
+        end
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true; saveWorker(st)
         if players[p]==st then syncCosmetics(p,st); broadcast() end
@@ -573,8 +586,7 @@ local function finish()
             local before=profileView(st)
             local day,week=Career.periods(os.time())
             local season=Career.season(os.time())
-            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season}
-            if mode=="solo" then boards:record(id,p.Name,s.bank,week) end
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season,mode=mode}
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
             st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
