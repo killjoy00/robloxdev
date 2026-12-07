@@ -5,6 +5,7 @@ local Run=game:GetService("RunService")
 local M={}
 M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346,["runner-shoulder"]=121530222536543,["runner-upper-arm"]=75919040633629,["runner-gauntlet"]=89069570183313,["runner-thigh"]=85680012349882,["runner-shin"]=98787235979114,["runner-boot"]=112809922927334,["vault-receiver"]=92317872230855,["arcade-gateway"]=81442503827228}
 local cache={}
+local ready=Instance.new("BindableEvent")
 local loading=false
 local nextAttempt=0
 local function sanitize(loaded)
@@ -34,12 +35,24 @@ function M.preload()
             local ok,loaded=pcall(function() return AssetService:LoadAssetAsync(id) end)
             if ok and loaded then
                 local clean=sanitize(loaded); loaded:Destroy()
-                if clean then cache[name]=clean; print("ORB_RUSH_MESH_READY",name,id,#clean:GetChildren())
+                if clean then cache[name]=clean; ready:Fire(name); print("ORB_RUSH_MESH_READY",name,id,#clean:GetChildren())
                 else warn("Orb Rush model contained no renderable MeshParts",name,id) end
             else warn("Orb Rush model unavailable; retaining procedural fallback",name,id) end
         end
         loading=false
     end)
+end
+function M.whenReady(name,parent,callback)
+    if cache[name] then callback(); return end
+    local connection,cleanup
+    local function disconnect()
+        if connection then connection:Disconnect(); connection=nil end
+        if cleanup then cleanup:Disconnect(); cleanup=nil end
+    end
+    connection=ready.Event:Connect(function(key)
+        if key==name then disconnect(); if parent.Parent then callback() end end
+    end)
+    cleanup=parent.Destroying:Connect(disconnect)
 end
 function M.clone(name,parent,center,targetWidth,targetHeight,tint)
     local template=cache[name]
