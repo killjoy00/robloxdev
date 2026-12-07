@@ -312,7 +312,10 @@ RunService.RenderStepped:Connect(function(dt)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end
     local sig=(UIS.TouchEnabled and 1 or 0)+(prefs.lowGraphics and 2 or 0)+(prefs.motion and 4 or 0)
-    if qualitySignature~=sig then qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion) end
+    if qualitySignature~=sig then
+        qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion)
+        characterMotion.setDistance(quality.avatarDistance)
+    end
     local camera=workspace.CurrentCamera
     local focus=camera and camera.CFrame.Position
     local char=player.Character
