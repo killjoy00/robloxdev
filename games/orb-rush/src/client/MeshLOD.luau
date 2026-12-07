@@ -3,12 +3,34 @@
 local Tags=game:GetService("CollectionService")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
+local Content=game:GetService("ContentProvider")
 local Rules=require(RS.Shared.MeshLodRules)
 local LOD={}
 function LOD.create(world)
     local localFolder=Instance.new("Folder"); localFolder.Name="Orb Rush coarse architecture"; localFolder.Parent=workspace
     local entries={}
     local nextScan=0
+    local prepared={}
+    local function templateReady(template)
+        if not template:IsA("Model") then return false end
+        local count=0
+        for _,p in ipairs(template:GetDescendants()) do if p:IsA("MeshPart") then count+=1 end end
+        if count==0 or count~=template:GetAttribute("OrbRushTemplateParts") then return false end
+        local status=prepared[template]
+        if status=="ready" then return true end
+        if status=="loading" or (type(status)=="number" and os.clock()<status) then return false end
+        prepared[template]="loading"
+        task.spawn(function()
+            local failed=false
+            local ok=pcall(function()
+                Content:PreloadAsync({template},function(_,assetStatus)
+                    if assetStatus~=Enum.AssetFetchStatus.Success then failed=true end
+                end)
+            end)
+            prepared[template]=(ok and not failed and template.Parent) and "ready" or os.clock()+15
+        end)
+        return false
+    end
     local function restore(e)
         for part,old in pairs(e.hidden or {}) do if part.Parent then part.LocalTransparencyModifier=old end end
         e.hidden={}
@@ -19,7 +41,7 @@ function LOD.create(world)
         local target=model:GetAttribute("OrbRushLODSize")
         local frame=model:GetAttribute("OrbRushLODFrame")
         local template=key and templates:FindFirstChild(key.."-low")
-        if not template or not target or not frame then return false end
+        if not template or typeof(target)~="Vector3" or typeof(frame)~="CFrame" or not templateReady(template) then return false end
         local originals={}
         for _,p in ipairs(model:GetDescendants()) do
             if p:IsA("MeshPart") then
@@ -31,14 +53,18 @@ function LOD.create(world)
         local proxy=template:Clone()
         local _,size=proxy:GetBoundingBox()
         if size.X<=0 or size.Y<=0 or size.Z<=0 then proxy:Destroy(); return false end
-        proxy:ScaleTo(proxy:GetScale()*Rules.scale({target.X,target.Y,target.Z},{size.X,size.Y,size.Z}))
+        local scale=Rules.scale({target.X,target.Y,target.Z},{size.X,size.Y,size.Z})
+        proxy:ScaleTo(proxy:GetScale()*scale)
         local cf=proxy:GetBoundingBox()
         proxy.WorldPivot=CFrame.new(cf.Position)
-        proxy:PivotTo(frame)
+        local _,coarseSize=proxy:GetBoundingBox()
+        -- Keep the foundation on the same ground plane even if the coarse
+        -- silhouette is slightly shorter than the original.
+        proxy:PivotTo(frame+Vector3.new(0,(coarseSize.Y-target.Y)/2,0))
         local tint=model:GetAttribute("OrbRushLODTint")
         for _,p in ipairs(proxy:GetDescendants()) do
             if p:IsA("MeshPart") then
-                p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+                p.LocalTransparencyModifier=0; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
                 if tint and not p:FindFirstChildOfClass("SurfaceAppearance") then p.Color=p.Color:Lerp(tint,.38) end
             end
         end
@@ -52,6 +78,7 @@ function LOD.create(world)
         if t<nextScan then return end
         nextScan=t+.40
         local templates=RS:FindFirstChild("OrbRushCoarseMeshes")
+        for template in pairs(prepared) do if not template.Parent then prepared[template]=nil end end
         local found={}
         for _,model in ipairs(Tags:GetTagged("OrbRushMeshLOD")) do
             if model:IsA("Model") and model:IsDescendantOf(world) then
@@ -81,7 +108,7 @@ function LOD.create(world)
     end
     function self.destroy()
         for _,e in pairs(entries) do restore(e) end
-        table.clear(entries); localFolder:Destroy()
+        table.clear(entries); table.clear(prepared); localFolder:Destroy()
     end
     return self
 end
