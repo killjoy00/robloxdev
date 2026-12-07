@@ -25,10 +25,10 @@ end
 function Panel.create(parent,remote)
     local self={tab="Career",signature=nil,snapshot=nil}
     local buttons={}
-    local tabs={"Career","Locker","Goals"}
+    local tabs={"Career","Locker","Goals","Ranks"}
     for i,name in ipairs(tabs) do
         local b=button(parent,name)
-        b.Position=UDim2.new((i-1)/3,5,0,6); b.Size=UDim2.new(1/3,-10,0,44)
+        b.Position=UDim2.new((i-1)/#tabs,4,0,6); b.Size=UDim2.new(1/#tabs,-8,0,44)
         buttons[name]=b
         b.Activated:Connect(function()
             self.tab=name; self.signature=nil; self:render(true)
@@ -58,7 +58,16 @@ function Panel.create(parent,remote)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,progress.xp}
+        local bits={self.tab,p.best,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,progress.xp}
+        if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
+        for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
+        if self.tab=="Ranks" and s.rankings then
+            table.insert(bits,s.rankings.status or "")
+            table.insert(bits,s.rankings.week or 0)
+            for _,rows in ipairs({s.rankings.global or {},s.rankings.weekly or {}}) do
+                for _,r in ipairs(rows) do table.insert(bits,r.id); table.insert(bits,r.score) end
+            end
+        end
         for _,rows in ipairs({p.daily or {},p.weekly or {}}) do for _,m in ipairs(rows) do table.insert(bits,m.value) end end
         local sig=table.concat(bits,"|")
         status.Text=s.saveStatus
@@ -85,15 +94,15 @@ function Panel.create(parent,remote)
             line("Largest haul: "..p.largest)
             line("XP and unlocks are cosmetic only",muted,false)
         elseif self.tab=="Locker" then
-            for _,slot in ipairs({"trail","title"}) do
-                line(slot=="trail" and "ORB TRAILS" or "PLAYER TITLES",cyan,true)
+            for _,slot in ipairs({"trail","title","celebration"}) do
+                line(slot=="trail" and "ORB TRAILS" or (slot=="title" and "PLAYER TITLES" or "VICTORY CELEBRATIONS"),cyan,true)
                 for _,item in ipairs(Career.catalog(slot)) do
-                    local unlocked=progress.level>=item.level
+                    local unlocked=Career.canEquip(p,slot,item.id)
                     local equipped=p[slot]==item.id
                     local f=row(52)
                     local left=text(f,item.name,14,item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or white,true)
                     left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-100,0,24)
-                    local sub=text(f,unlocked and "Unlocked" or ("Level "..item.level),12,muted,false)
+                    local sub=text(f,unlocked and "Unlocked" or (item.season and "Season goal" or ("Level "..item.level)),12,muted,false)
                     sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-100,0,19)
                     local equip=button(f,equipped and "Equipped" or (unlocked and "Equip" or "Locked"))
                     equip.Position=UDim2.new(1,-84,0,4); equip.Size=UDim2.fromOffset(80,44)
@@ -104,7 +113,26 @@ function Panel.create(parent,remote)
                     end)
                 end
             end
+        elseif self.tab=="Ranks" then
+            local ranks=s.rankings or {global={},weekly={},status="Loading rankings"}
+            line("SOLO MATCH BESTS",cyan,true)
+            line(ranks.status or "Loading rankings",muted,false)
+            for _,section in ipairs({{name="ALL-TIME • TOP 10",rows=ranks.global or {}},{name="THIS WEEK • TOP 10",rows=ranks.weekly or {}}}) do
+                line(section.name,gold,true)
+                if #section.rows==0 then line("No available scores",muted,false) end
+                for i,r in ipairs(section.rows) do line("#"..i.."  "..r.name.."  •  "..r.score,i==1 and gold or white,i==1) end
+            end
+            line("Only completed human solo scores",muted,false)
         else
+            if p.season then
+                local season=p.season; line("SEASON • "..season.name,cyan,true)
+                local f=row(70)
+                local heading=text(f,season.done and "Season trail unlocked!" or "Unlock seasonal trail",14,season.done and gold or white,true)
+                heading.Position=UDim2.fromOffset(10,3); heading.Size=UDim2.new(1,-20,0,23)
+                local desc=text(f,season.value.."/"..season.goal.." banked this season",12,muted,false)
+                desc.Position=UDim2.fromOffset(10,27); desc.Size=UDim2.new(1,-20,0,20)
+                bar(f,season.done and 1 or season.value/season.goal,season.done and gold or cyan,55)
+            end
             for _,section in ipairs({{name="DAILY • resets 00:00 UTC",rows=p.daily or {}},{name="WEEKLY • resets Monday UTC",rows=p.weekly or {}}}) do
                 line(section.name,cyan,true)
                 for _,m in ipairs(section.rows) do
