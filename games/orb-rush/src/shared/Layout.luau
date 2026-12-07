@@ -22,19 +22,21 @@ function Layout.plan(w,h,touch)
     local dashW=compact and 76 or 88
     local dashH=compact and 56 or 60
     local dashY=touch and math.max(y+48,h-(short and 110 or 165)-dashH) or h-dashH-14
-    local guideW=math.min(compact and 182 or 236,w-16)
+    local tiny=w<310 and h<300
+    local guideW=math.min(compact and 182 or 236,w-16,tiny and w-dashW-28 or math.huge)
+    local leadW=math.min(198,tiny and w-dashW-28 or math.huge)
     local voteY=short and y+46 or panelY
     return {
-        compact=compact,short=short,guideInLobby=voteY+106<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,guideInLobby=voteY+106<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
         queueButton=rect(w-8-queueW,y,queueW,44),
         scoreButton=rect(w-84,y,76,44),
-        lead=rect(compact and 8 or w-8-198,panelY,198,math.min(157,h-panelY-(compact and 48 or 4))),
+        lead=rect(compact and 8 or w-8-leadW,panelY,leadW,math.min(157,h-panelY-(compact and 48 or 4))),
         dash=rect(w-12-dashW,dashY,dashW,dashH),
         toast=rect((w-math.min(w-16,340))/2,y+46,math.min(w-16,340),28),
-        guide=rect((w-guideW)/2,guideY,guideW,40),
+        guide=rect(tiny and 8 or (w-guideW)/2,guideY,guideW,40),
         vote=rect((w-voteW)/2,voteY,voteW,106),
         career=rect((w-careerW)/2,panelY,careerW,careerH),
         result=rect((w-resultW)/2,math.min(y+6,h-resultH-4),resultW,resultH),
