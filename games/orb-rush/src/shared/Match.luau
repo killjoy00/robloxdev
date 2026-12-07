@@ -57,6 +57,12 @@ function Match.tutorialStep(step,nearOrb,nearBank)
     if step==1 and nearBank then return 2 end
     return step
 end
+function Match.previewEvent(triggered,remaining)
+    for _,e in ipairs(Match.Events) do
+        if not triggered[e.at] and remaining>e.at and remaining<=e.at+4 then return e end
+    end
+    return nil
+end
 function Match.nextEvent(triggered,remaining)
     -- Never replay a stale shower after a scheduling stall; final bank is quiet.
     if remaining<=10 then return nil end
