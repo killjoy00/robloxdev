@@ -2,7 +2,7 @@
 local P={}
 P.Duration={dash=.36,bank=.58,land=.25,jump=.48,victory=3.6}
 local function vec(x,y,z) return {x or 0,y or 0,z or 0} end
-function P.sample(speed,stride,event,age)
+function P.sample(speed,stride,event,age,turn,acceleration)
     local s=math.clamp(speed/20,0,1)
     local a=math.sin(stride)
     local b=math.cos(stride)
@@ -14,6 +14,10 @@ function P.sample(speed,stride,event,age)
         lk=vec(.23*math.max(0,a)*s,0,0),rk=vec(.23*math.max(0,-a)*s,0,0),
         la=vec(-.08*b*s,0,0),ra=vec(.08*b*s,0,0),
     }
+    local lean=math.clamp(acceleration or 0,-1,1)*.10
+    local yaw=math.clamp(turn or 0,-1,1)*.14
+    p.root[1]-=lean; p.root[3]+=yaw
+    p.waist[1]-=lean*.65; p.waist[2]+=yaw; p.neck[2]-=yaw*.5
     local duration=P.Duration[event]
     if not duration or age<0 or age>=duration then return p end
     local phase=age/duration
