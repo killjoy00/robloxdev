@@ -14,7 +14,7 @@ Rules.BankRadius = 9
 Rules.Orbs = {cyan = 1, gold = 3, purple = 5}
 Rules.Maps = {"stadium", "sky", "temple", "reactor", "frost", "harbor"}
 function Rules.new()
-    return {carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0}
+    return {carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end
 function Rules.collect(s, kind)
     local value = Rules.Orbs[kind]
@@ -29,6 +29,7 @@ function Rules.deposit(s)
     s.bank += points
     s.carry = 0
     s.deposits += 1
+    if points==Rules.Capacity then s.fullHauls=(s.fullHauls or 0)+1 end
     s.largest = math.max(s.largest, points)
     return points
 end
