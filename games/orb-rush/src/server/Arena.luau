@@ -95,6 +95,19 @@ local function pad(parent,pos,kind)
         end
     end
     ArtKit.pad(parent,part,pos,color)
+    -- A layered non-colliding pad crown makes jump and boost shapes distinct.
+    for i=1,8 do
+        local a=i*math.pi/4
+        local cf=CFrame.new(pos+Vector3.new(math.cos(a)*3.18,.22,math.sin(a)*3.18))*CFrame.Angles(0,-a,0)
+        local socket=part(parent,kind.." directional socket",Vector3.new(.28,.15,1.55),cf,color,Enum.Material.Neon,false)
+        socket.Transparency=.18; socket:SetAttribute("DetailDistance",85); Tags:AddTag(socket,"OrbRushSceneDetail")
+    end
+    if kind=="jump" then
+        for i=1,3 do
+            local halo=disk(parent,"Launch halo",pos+Vector3.new(0,.25+i*.34,0),1.6-i*.20,.055,color,Enum.Material.Neon,false)
+            halo.Transparency=.74; halo:SetAttribute("SceneMotion","float"); halo:SetAttribute("DetailDistance",65); Tags:AddTag(halo,"OrbRushSceneDetail")
+        end
+    end
     Arena.sign(parent,kind.." marker",pos+Vector3.new(0,3.4,0),kind=="jump" and "JUMP" or "BOOST","",color,110)
     return {pos=pos,kind=kind}
 end
