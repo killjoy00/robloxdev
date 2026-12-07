@@ -4,15 +4,35 @@ local A={}
 function A.create(parent)
     local pool=Pool.new(parent,120)
     local entries={}
+    local candidates={}
+    local nextScan=0
     local colors={cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
     local self={}
     function self.update(orbs,focus,t,quality,motion)
         local alive={}
         local count=0
         local limit=quality.avatarDistance<=48 and 15 or 36
-        for _,orb in ipairs(orbs:GetChildren()) do
+        if t>=nextScan then
+            nextScan=t+.25; table.clear(candidates)
+            if focus then
+                for _,orb in ipairs(orbs:GetChildren()) do
+                    if orb:IsA("BasePart") then
+                        local distance=(orb.Position-focus).Magnitude
+                        local light=orb:FindFirstChildOfClass("PointLight")
+                        local emitter=orb:FindFirstChildWhichIsA("ParticleEmitter",true)
+                        local kind=orb:GetAttribute("Kind")
+                        if light then light.Enabled=kind~="cyan" and distance<quality.orbDistance*.65 end
+                        if emitter then emitter.Enabled=kind~="cyan" and motion and quality.particles>.3 and distance<quality.orbDistance*.65 end
+                        if distance<quality.orbDistance then table.insert(candidates,{orb=orb,distance=distance}) end
+                    end
+                end
+                table.sort(candidates,function(a,b) return a.distance<b.distance end)
+            end
+        end
+        for _,candidate in ipairs(candidates) do
+            local orb=candidate.orb
             local kind=orb:GetAttribute("Kind")
-            if kind and colors[kind] and focus and (orb.Position-focus).Magnitude<quality.orbDistance and count<limit then
+            if orb.Parent==orbs and kind and colors[kind] and focus and (orb.Position-focus).Magnitude<quality.orbDistance and count<limit then
                 count+=1; alive[orb]=true
                 local generation=orb:GetAttribute("Generation")
                 local e=entries[orb]
