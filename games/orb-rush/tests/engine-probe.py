@@ -13,7 +13,9 @@ modules=[
     ("ArtKit","src/server/ArtKit.luau",{}),
     ("Imported","src/server/ImportedModels.luau",{}),
     ("StageMechanics","src/server/StageMechanics.luau",{"require(RS.Shared.MechanicRules)":"MechanicRules"}),
+    ("ArenaLook","src/server/ArenaLook.luau",{}),
     ("Arena","src/server/Arena.luau",{
+        'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
         'require(script.Parent:WaitForChild("ArenaRoutes"))':"Routes",
         'require(script.Parent:WaitForChild("ArtKit"))':"ArtKit",
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
