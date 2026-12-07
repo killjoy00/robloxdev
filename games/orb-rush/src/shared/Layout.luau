@@ -14,8 +14,8 @@ function Layout.plan(w,h,touch)
     local voteW=math.min(w-16,500)
     local resultW=math.min(w-16,460)
     local resultH=short and 132 or 194
-    local careerW=math.min(w-16,360)
-    local careerH=math.min(400,math.max(86,h-panelY-4))
+    local careerW=math.min(w-16,440)
+    local careerH=math.min(500,math.max(86,h-panelY-4))
     local narrow=w<310
     local utilityW=narrow and 72 or 82
     local queueW=narrow and 94 or 104
@@ -36,8 +36,9 @@ function Layout.plan(w,h,touch)
     local expandedVote=h>=440
     local voteH=expandedVote and 178 or 112
     local voteY=math.min(short and y+46 or panelY,h-voteH-4)
+    local voteOverlay=voteY<y+44
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,guideInLobby=voteY+voteH<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,voteOverlay=voteOverlay,guideInLobby=(voteOverlay and 54 or voteY)+voteH<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
