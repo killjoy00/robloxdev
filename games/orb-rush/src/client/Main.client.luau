@@ -14,6 +14,11 @@ local Career=require(RS.Shared:WaitForChild("Career"))
 local CareerPanel=require(script.Parent:WaitForChild("CareerPanel"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Presentation=require(script.Parent:WaitForChild("Presentation"))
+local Experience=require(RS.Shared:WaitForChild("Experience"))
+local Pool=require(script.Parent:WaitForChild("EffectPool"))
+local PlayerCamera=require(script.Parent:WaitForChild("PlayerCamera"))
+local MiniMap=require(script.Parent:WaitForChild("MiniMap"))
+local GuiService=game:GetService("GuiService")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
 local fxEvent=RS:WaitForChild("OrbRushFX")
@@ -114,6 +119,10 @@ local careerToggle=button(gui,"Career toggle","Career",UDim2.new(0,10,0,155),UDi
 local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),UDim2.fromOffset(104,44))
 local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(360,320))
 local presentation=Presentation.create(player,gui)
+local cameraFX=PlayerCamera.create(player,bots)
+local minimap=MiniMap.create(gui)
+local spectate=button(gui,"Spectate","Watch",UDim2.fromOffset(8,170),UDim2.fromOffset(104,44))
+spectate.Visible=false
 local careerPanel=CareerPanel.create(career,actionEvent,presentation)
 local result=card("Round results",UDim2.new(.5,0,0,162),UDim2.new(.94,0,0,194),Vector2.new(.5,0))
 local resultMax=Instance.new("UISizeConstraint"); resultMax.MaxSize=Vector2.new(460,194); resultMax.Parent=result
@@ -124,6 +133,7 @@ for i=1,3 do
 end
 local awards=label(result,"Awards","",UDim2.new(0,10,0,129),UDim2.new(1,-20,0,24),13,cyan,true)
 local haulAward=label(result,"Haul award","",UDim2.new(0,10,0,154),UDim2.new(1,-20,0,23),13,muted,false)
+local resultPersonal=label(result,"Personal reward","",UDim2.new(0,10,1,-24),UDim2.new(1,-20,0,22),13,gold,true)
 local guide=card("Direction",UDim2.new(.5,0,1,-22),UDim2.fromOffset(236,48),Vector2.new(.5,1))
 local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,44),28,gold,true)
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
@@ -131,6 +141,8 @@ local state=nil
 local showScores=false
 local showCareer=false
 local soundOn=true
+local prefs=Experience.settings(nil)
+local watchingName=nil
 local compact=false
 local plan=nil
 local toastUntil=0
@@ -150,11 +162,15 @@ local function layout()
     plan=Layout.plan(size.X,size.Y,UIS.TouchEnabled)
     compact=plan.compact
     local short=plan.short
+    local mm=short and 76 or 104
+    minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
+    spectate.Position=UDim2.fromOffset(8,plan.top.h+62)
     for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{vote,plan.vote},{result,plan.result},{career,plan.career},{careerToggle,plan.careerButton},{queueToggle,plan.queueButton},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     voteMax.MaxSize=Vector2.new(500,plan.vote.h)
-    stage.TextSize=short and 13 or 15; rank.TextSize=short and 13 or 15; timer.TextSize=short and 21 or 24
+    local extra=prefs.largeText and 2 or 0
+    stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
     bank.Position=UDim2.fromOffset(10,short and 27 or 34)
     bank.TextSize=short and 17 or 20
     carry.Position=UDim2.new(.5,0,0,short and 27 or 34)
@@ -163,7 +179,7 @@ local function layout()
     meter.Size=UDim2.new(1,-24,0,short and 8 or 12)
     hint.Position=UDim2.new(0,10,0,short and 62 or 78)
     hint.Size=UDim2.new(1,-20,0,19)
-    hint.TextSize=plan.top.w<360 and 12 or 13
+    hint.TextSize=(plan.top.w<360 and 11 or 13)+extra
     guideText.TextSize=compact and 12 or 14
     for i,row in ipairs(leaderRows) do
         local height=short and 18 or 23
@@ -184,16 +200,18 @@ local function layout()
     awards.Size=UDim2.new(1,-20,0,short and 20 or 24)
     haulAward.Position=UDim2.new(0,10,0,short and 107 or 154)
     haulAward.Size=UDim2.new(1,-20,0,short and 20 or 23)
+    haulAward.Visible=not short
+    resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
 
 end
 local function visibility()
     if not state then return end
-    dash.Visible=state.playing
+    dash.Visible=state.playing or (not state.inMatch and not state.queued and state.tutorial==2 and not showCareer and not cameraFX.watching)
     vote.Visible=state.phase=="INTERMISSION" and state.queued and not showCareer
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
     careerToggle.Visible=not state.inMatch and not result.Visible and state.phase~="COUNTDOWN"
     queueToggle.Visible=careerToggle.Visible
-    queueToggle.Text=state.queued and "Practice" or "Join next"
+    queueToggle.Text=state.queued and "Practice" or (state.tutorial<3 and "Skip & play" or "Join next")
     queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
     careerToggle.Text=career.Visible and "Close" or "Career"
@@ -202,7 +220,11 @@ local function visibility()
     if showCareer then toast.Visible=false end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
-    guide.Visible=state.playing or (not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<2 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
+    spectate.Visible=state.phase=="PLAYING" and not state.inMatch and not showCareer and (state.tutorial>=3 or state.queued)
+    spectate.Text=cameraFX.watching and "Next view" or "Watch"
+    if not spectate.Visible and cameraFX.watching then cameraFX:restore(); watchingName=nil end
+    if not prefs.minimap or showScores then minimap.frame.Visible=false end
+    guide.Visible=state.playing or (not cameraFX.watching and not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<3 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
 end
 local function hookCamera()
     local cam=workspace.CurrentCamera
@@ -226,16 +248,41 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(promp
         showCareer=true; careerPanel.tab="Locker"; careerPanel.signature=nil; careerPanel:render(true); visibility()
     end
 end)
-queueToggle.Activated:Connect(function() if state and not state.inMatch then actionEvent:FireServer("queue",not state.queued) end end)
+queueToggle.Activated:Connect(function() if state and not state.inMatch then cameraFX:restore(); actionEvent:FireServer("queue",not state.queued) end end)
+spectate.Activated:Connect(function()
+    if not state or state.inMatch or state.phase~="PLAYING" then return end
+    watchingName=cameraFX:cycle(state.leaders); visibility()
+    if watchingName then flash("WATCHING "..watchingName,cyan) end
+end)
+local function selectVisible(container)
+    for _,obj in ipairs(container:GetDescendants()) do
+        if obj:IsA("GuiButton") and obj.Visible and obj.Active then
+            local v=obj.Parent; local ok=true
+            while v and v~=gui do if v:IsA("GuiObject") and not v.Visible then ok=false; break end; v=v.Parent end
+            if ok then GuiService.SelectedObject=obj; return end
+        end
+    end
+end
+CAS:BindAction("OrbRushMenu",function(_,input)
+    if input~=Enum.UserInputState.Begin or not state then return Enum.ContextActionResult.Pass end
+    if state.playing then showScores=not showScores; visibility(); if showScores then GuiService.SelectedObject=toggle else GuiService.SelectedObject=nil end
+    elseif careerToggle.Visible then showCareer=not showCareer; visibility(); if showCareer then selectVisible(career) elseif vote.Visible then selectVisible(vote) else GuiService.SelectedObject=queueToggle end end
+    return Enum.ContextActionResult.Sink
+end,false,Enum.KeyCode.ButtonY)
+CAS:BindAction("OrbRushCloseMenu",function(_,input)
+    if input~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+    if showCareer or showScores or cameraFX.watching then showCareer=false; showScores=false; cameraFX:restore(); GuiService.SelectedObject=nil; visibility(); return Enum.ContextActionResult.Sink end
+    return Enum.ContextActionResult.Pass
+end,false,Enum.KeyCode.ButtonB)
 local function requestDash()
-    if state and state.playing and workspace:GetServerTimeNow()>=state.dashReadyAt then
+    if state and (state.playing or (not state.inMatch and not state.queued and state.tutorial==2)) and workspace:GetServerTimeNow()>=state.dashReadyAt then
         local char=player.Character; local hum=char and char:FindFirstChildOfClass("Humanoid")
         actionEvent:FireServer("dash",hum and hum.MoveDirection or Vector3.zero)
     end
 end
 dash.Activated:Connect(requestDash)
 CAS:BindAction("OrbRushDash",function(_,inputState)
-    if inputState==Enum.UserInputState.Begin and state and state.playing then requestDash(); return Enum.ContextActionResult.Sink end
+    if inputState==Enum.UserInputState.Begin and state and (state.playing or (not state.inMatch and not state.queued and state.tutorial==2)) then requestDash(); return Enum.ContextActionResult.Sink end
     return Enum.ContextActionResult.Pass
 end,false,Enum.KeyCode.Q,Enum.KeyCode.ButtonX)
 -- Original adaptive arcade motif using local Roblox sound samples, no external
@@ -269,10 +316,7 @@ local function cue(id,notes)
     end
 end
 mute.Activated:Connect(function()
-    soundOn=not soundOn; mute.Text=soundOn and "Sound on" or "Sound off"
-    effectsBus.Volume=soundOn and .8 or 0
-    musicBus.Volume=soundOn and .38 or 0
-    if not soundOn then for _,s in pairs(audio) do s:Stop() end end
+    actionEvent:FireServer("settings",{key="sound",value=not prefs.sound})
 end)
 task.spawn(function()
     local sounds={}; for _,s in pairs(audio) do table.insert(sounds,s) end
@@ -280,17 +324,18 @@ task.spawn(function()
 end)
 local beatIndex=0
 local bassLine={-12,-12,-9,-9,-5,-5,-7,-7}
-local motif={0,7,3,10,5,12,7,3,0,5,8,12,10,7,5,3}
+local motifs={stadium={0,7,3,10,5,12,7,3},sky={0,12,7,14,9,16,12,7},temple={0,3,5,7,10,7,5,3},reactor={0,0,6,7,3,0,10,6},frost={0,7,12,16,14,12,7,5},harbor={0,4,7,9,12,9,7,4}}
 task.spawn(function()
     while gui.Parent do
-        if state and state.playing then
+        if state and state.playing and prefs.music then
             beatIndex+=1
             local step=(beatIndex-1)%16+1
             local rushed=state.seconds<=30
             local final=state.seconds<=10
             musicBus.Volume=soundOn and (workspace:GetServerTimeNow()<duckUntil and .13 or (final and .47 or .38)) or 0
             if step%2==1 then play("bass",2^(bassLine[(math.floor((step-1)/2)%8)+1]/12)) end
-            if rushed or step%4~=0 then play("melody",2^(motif[step]/12)) end
+            local motif=motifs[state.mapId] or motifs.stadium
+            if rushed or step%4~=0 then play("melody",2^((motif[(step-1)%#motif+1]+(step>8 and 2 or 0))/12)) end
             if rushed and step%2==0 then play("percussion",final and 1.4 or 1.1) end
             task.wait(final and .18 or (rushed and .26 or .37))
         else
@@ -302,9 +347,19 @@ local oldSecond=nil
 local oldRound=nil
 local oldPhase=nil
 stateEvent.OnClientEvent:Connect(function(s)
+    if not s.profile and state then s.profile=state.profile; s.rankings=state.rankings end
+    if not s.profile then return end
+    local oldPrefs=prefs; prefs=Experience.settings(s.profile.settings)
+    soundOn=prefs.sound; mute.Text=soundOn and "Sound on" or "Sound off"
+    effectsBus.Volume=soundOn and .8 or 0; musicBus.Volume=soundOn and prefs.music and .38 or 0
+    if not soundOn then for _,snd in pairs(audio) do snd:Stop() end end
+    if not prefs.music then for _,id in ipairs({"bass","melody","percussion"}) do audio[id]:Stop() end end
+    presentation:setEnabled(prefs.motion); cameraFX.enabled=prefs.motion
+    if oldPrefs.largeText~=prefs.largeText then layout() end
     if oldPhase~=s.phase then
         showScores=false; toggle.Text="Scores"
         if s.inMatch or (s.phase=="RESULTS" and s.wasParticipant) then showCareer=false end
+        if s.inMatch or s.phase~="PLAYING" then cameraFX:restore(); watchingName=nil end
         if s.phase~="COUNTDOWN" and s.phase~="RESULTS" then presentation:stop() end
     end
     state=s
@@ -345,8 +400,10 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.activity and s.activity.finished>0 then hint.Text=string.format("%s best %.2fs",Arcade.Activities[s.activity.kind].name,s.activity.best)
     elseif not s.queued and s.trial and s.trial.next>1 then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
     elseif not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
-    elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
-    elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
+    elseif cameraFX.watching then hint.Text="WATCHING "..(watchingName or "match")
+    elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
+    elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
+    elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
     else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
         local r=s.leaders[i]
@@ -376,6 +433,8 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     awards.Text=most and most.collected>0 and ("Most orbs: "..most.name.." ("..most.collected..")") or ""
     haulAward.Text=largest and largest.largest>0 and ("Largest deposit: "..largest.name.." ("..largest.largest..")") or ""
+    local reward=s.careerReward
+    resultPersonal.Text=reward and ((reward.won and "VICTORY" or "COMPLETED").."  •  +"..reward.xp.." XP"..(#reward.unlocks>0 and ("  •  "..#reward.unlocks.." unlocks") or "")) or ""
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
     if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then
         flash(s.mapName:upper(),cyan)
@@ -392,6 +451,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     visibility()
 end)
 local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
+local transient=Pool.new(localFX,96)
 local flying={}
 local visuals={}
 local decorations={}
@@ -412,23 +472,23 @@ end
 local function burst(pos,color,count,distance)
     for i=1,count do
         local angle=i*math.pi*2/count
-        local spark=effectPart("Energy spark","gold",.32,pos); spark.Color=color
+        local spark=transient:acquire("Energy spark",color,.32,pos); if not spark then break end
         local delta=Vector3.new(math.cos(angle)*distance,1.5+(i%3),math.sin(angle)*distance)
         local t=Tween:Create(spark,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+delta,Transparency=1,Size=Vector3.new(.08,.08,.08)})
-        t.Completed:Once(function() spark:Destroy() end); t:Play()
+        t.Completed:Once(function() transient:release(spark) end); t:Play()
     end
 end
 local function ring(pos,color,size)
-    local p=effectPart("Pulse","gold",1,pos); p.Shape=Enum.PartType.Cylinder
+    local p=transient:acquire("Pulse",color,1,pos); if not p then return end; p.Shape=Enum.PartType.Cylinder
     p.CFrame=CFrame.new(pos.X,math.max(.55,pos.Y-2.45),pos.Z)*CFrame.Angles(0,0,math.pi/2)
     p.Color=color; p.Size=Vector3.new(.15,2,2); p.Transparency=.42
     local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
-    tween.Completed:Once(function() p:Destroy() end); tween:Play()
+    tween.Completed:Once(function() transient:release(p) end); tween:Play()
 end
 fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     if kind=="pickup" then
-        local part=effectPart("Magnetic pickup",a,1.25,b)
-        table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()})
+        local part=transient:acquire("Magnetic pickup",colors[a] or gold,1.25,b)
+        if part then table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()}) end
         local t=workspace:GetServerTimeNow()
         pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
         flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
@@ -439,15 +499,27 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         for i=1,math.min(8,a) do
             local angle=i*math.pi/4
-            local spark=effectPart("Bank transfer","gold",.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2))
+            local spark=transient:acquire("Bank transfer",gold,.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2)); if not spark then break end
             local animation=Tween:Create(spark,TweenInfo.new(.25+i*.025,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=target,Size=Vector3.new(.18,.18,.18),Transparency=.55})
-            animation.Completed:Once(function() spark:Destroy() end); animation:Play()
+            animation.Completed:Once(function() transient:release(spark) end); animation:Play()
         end
         burst(target,gold,8,6)
+        ring(target,gold,math.min(28,12+a)); bank.TextColor3=white
+        task.delay(.18,function() if bank.Parent then bank.TextColor3=gold end end)
     elseif kind=="bankWorld" then
         if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
+            cameraFX.dashUntil=workspace:GetServerTimeNow()+.35
+            for i=1,5 do
+                local pos=a-b*i*1.7
+                local streak=transient:acquire("Dash streak",cyan,.28,pos)
+                if streak then
+                    streak.Size=Vector3.new(.2,.2,4.8); streak.CFrame=CFrame.lookAt(pos,pos+b)
+                    local anim=Tween:Create(streak,TweenInfo.new(.22+i*.025),{Transparency=1,Size=Vector3.new(.08,.08,2)})
+                    anim.Completed:Once(function() transient:release(streak) end); anim:Play()
+                end
+            end
             local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
             if root then root.AssemblyLinearVelocity=Vector3.new(b.X*Rules.DashSpeed,root.AssemblyLinearVelocity.Y,b.Z*Rules.DashSpeed) end
         end
@@ -457,7 +529,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
-    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
+    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • match queued"),cyan); play("bank",1.2)
     elseif kind=="relay" then
         if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
     elseif kind=="vaultMove" then
@@ -559,7 +631,10 @@ local function visualFor(model)
     return v,amount
 end
 local last=0
-RunService.RenderStepped:Connect(function()
+local nextGuideAt=0
+local cachedTarget,cachedName=nil,""
+RunService.RenderStepped:Connect(function(dt)
+    cameraFX:update(dt,state)
     local t=workspace:GetServerTimeNow()
     if toast.Visible and t>toastUntil then toast.Visible=false end
     if state then
@@ -570,6 +645,8 @@ RunService.RenderStepped:Connect(function()
         dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
+        timer.TextColor3=state.playing and remain<=10 and gold or white
+        if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,(math.sin(t*5)+1)*.28) else top.BackgroundColor3=dark end
     end
     if t-last<1/24 then return end
     last=t
@@ -588,12 +665,13 @@ RunService.RenderStepped:Connect(function()
     local root=char and char:FindFirstChild("HumanoidRootPart")
     for i=#flying,1,-1 do
         local e=flying[i]; local a=math.clamp((t-e.t)/.22,0,1)
-        if not root or a>=1 then e.part:Destroy(); table.remove(flying,i)
+        if not root or a>=1 then transient:release(e.part); table.remove(flying,i)
         else e.part.Position=e.start:Lerp(root.Position,a*a) end
     end
+    if prefs.minimap and not showScores then minimap.update(state,root,t) else minimap.frame.Visible=false end
     for _,orb in ipairs(orbs:GetChildren()) do
         local y=orb:GetAttribute("OriginY")
-        if y then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
+        if y and root and (orb.Position-root.Position).Magnitude<70 then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
     end
     local active={}
     for _,p in ipairs(Players:GetPlayers()) do if p.Character then active[p.Character]=true end end
@@ -619,15 +697,17 @@ RunService.RenderStepped:Connect(function()
     end
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
+        if t>=nextGuideAt then
+        nextGuideAt=t+.20
         if state.playing then
-            if state.mode=="vault" and state.carry>0 and (state.carry>=7 or state.seconds<=10) then target=state.vaultPos; name="ACTIVE VAULT"
+            if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.vaultPos; name="ACTIVE VAULT"
             elseif state.mode=="haul" and state.carry==Rules.Capacity then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
             elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
             elseif state.mode~="haul" and state.carry>0 and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
             elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
-            elseif state.carry>0 and ((state.mode~="haul" and state.carry>=7) or state.seconds<=10) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+            elseif Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
             else
                 local nearest,nearestDistance=nil,math.huge
                 for _,orb in ipairs(orbs:GetChildren()) do
@@ -639,12 +719,17 @@ RunService.RenderStepped:Connect(function()
                     end
                 end
                 if nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
-                else target=state.mode=="vault" and state.vaultPos or Vector3.zero end
+                elseif Experience.canDeposit(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+                else name="FIND FITTING ORBS" end
             end
         elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
         elseif not state.queued and state.trialTarget and (state.trial.next>1 or state.tutorial>=2) then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
-        elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK" end
+        elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK"
+        elseif state.tutorial==2 then name="PRESS DASH" end
+        cachedTarget,cachedName=target,name
+        end
+        target,name=cachedTarget,cachedName
         local cam=workspace.CurrentCamera
         if target and cam then
             local delta=target-root.Position
@@ -653,7 +738,7 @@ RunService.RenderStepped:Connect(function()
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
             local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT") and gold or (name=="ORB EVENT" and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
-        end
+        else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
     end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
     local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
