@@ -9,35 +9,14 @@ local CharacterMotion=require(script.Parent.CharacterMotion)
 local MiniMap=require(script.Parent.MiniMap)
 local View={}
 function View.create(player,actionEvent,bots)
-local white=Color3.fromRGB(241,249,255)
-local muted=Color3.fromRGB(173,194,219)
-local cyan=Color3.fromRGB(53,232,255)
-local gold=Color3.fromRGB(255,205,70)
-local purple=Color3.fromRGB(192,106,255)
-local dark=Color3.fromRGB(13,25,45)
+local UI=require(script.Parent.UI)
+local ArenaTile=require(script.Parent.ArenaTile)
+local c=UI.color
+local white,muted,cyan,gold,purple,dark=c.white,c.muted,c.cyan,c.gold,c.purple,c.dark
 local colors={cyan=cyan,gold=gold,purple=purple}
 local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.Parent=player:WaitForChild("PlayerGui")
-local function rounded(p,r)
-    local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r or 10); c.Parent=p
-end
-local function card(name,pos,size,anchor,parent)
-    local f=Instance.new("Frame"); f.Name=name; f.Position=pos; f.Size=size; f.AnchorPoint=anchor or Vector2.zero
-    f.BackgroundColor3=dark; f.BackgroundTransparency=.10; f.BorderSizePixel=0; f.Parent=parent or gui
-    rounded(f,12)
-    local b=Instance.new("UIStroke"); b.Color=cyan; b.Transparency=.65; b.Thickness=1; b.Parent=f
-    return f
-end
-local function label(p,name,text,pos,size,fontSize,color,bold,align)
-    local l=Instance.new("TextLabel"); l.Name=name; l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1
-    l.Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium; l.TextColor3=color or white; l.TextSize=fontSize
-    l.TextXAlignment=align or Enum.TextXAlignment.Center; l.TextTruncate=Enum.TextTruncate.AtEnd; l.Parent=p
-    return l
-end
-local function button(p,name,text,pos,size,color)
-    local b=Instance.new("TextButton"); b.Name=name; b.Text=text; b.Position=pos; b.Size=size; b.BackgroundColor3=color or Color3.fromRGB(37,58,87)
-    b.TextColor3=white; b.TextSize=14; b.Font=Enum.Font.GothamBold; b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=p
-    rounded(b,9); return b
-end
+local rounded,label,button=UI.round,UI.label,UI.button
+local function card(name,pos,size,anchor,parent) return UI.card(parent or gui,name,pos,size,anchor) end
 local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.new(.5,0))
 local topMax=Instance.new("UISizeConstraint"); topMax.MaxSize=Vector2.new(560,104); topMax.Parent=top
 local stage=label(top,"Stage","ORB RUSH",UDim2.new(0,10,0,6),UDim2.new(.50,-48,0,24),15,cyan,true,Enum.TextXAlignment.Left)
@@ -73,7 +52,7 @@ local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.from
 mute.TextSize=12
 local vote=card("Lobby vote",UDim2.new(.5,0,0,166),UDim2.new(.94,0,0,116),Vector2.new(.5,0))
 local voteMax=Instance.new("UISizeConstraint"); voteMax.MaxSize=Vector2.new(500,116); voteMax.Parent=vote
-local voteButtons,modeButtons,voteTabs={},{},{}
+local voteButtons,modeButtons,voteTabs,mapTiles={},{},{},{}
 local mapNames={stadium="Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
 local mapInfo={stadium="Pulse boost lane",sky="Moving sky shuttle",temple="Timed ruin gate",reactor="Coolant conveyor",frost="Ice glide lane",harbor="Moving cargo shuttle"}
 local votePage=1
@@ -91,7 +70,7 @@ for i,id in ipairs(Rules.Maps) do
     local btn=button(vote,id,mapNames[id],UDim2.new(((i-1)%3)/3,5,0,52),UDim2.new(1/3,-10,0,44))
     btn.TextSize=12; btn.TextWrapped=true
     btn.Activated:Connect(function() actionEvent:FireServer("vote",id) end)
-    voteButtons[id]=btn
+    voteButtons[id]=btn; mapTiles[id]=ArenaTile.create(btn,id)
 end
 for i,id in ipairs(Arcade.ModeOrder) do
     local btn=button(vote,id,Arcade.ModeInfo[id].name,UDim2.new((i-1)/4,3,0,52),UDim2.new(.25,-6,0,44))
@@ -123,6 +102,6 @@ local resultPersonal=label(result,"Personal reward","",UDim2.new(0,10,1,-24),UDi
 local guide=card("Direction",UDim2.new(.5,0,1,-22),UDim2.fromOffset(236,48),Vector2.new(.5,1))
 local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,44),28,gold,true)
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
-    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,voteMax=voteMax,voteButtons=voteButtons,modeButtons=modeButtons,voteTabs=voteTabs,mapNames=mapNames,mapInfo=mapInfo,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,guide=guide,arrow=arrow,guideText=guideText,votePage=function() return votePage end}
+    return {white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,voteMax=voteMax,voteButtons=voteButtons,modeButtons=modeButtons,voteTabs=voteTabs,mapNames=mapNames,mapInfo=mapInfo,mapTiles=mapTiles,modeColors=UI.mode,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,guide=guide,arrow=arrow,guideText=guideText,votePage=function() return votePage end}
 end
 return View
