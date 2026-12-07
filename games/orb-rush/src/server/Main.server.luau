@@ -11,6 +11,7 @@ local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Experience=require(RS.Shared:WaitForChild("Experience"))
+local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
@@ -52,6 +53,10 @@ local eventPos=nil
 local eventUntil=0
 local now=workspace.GetServerTimeNow
 local function clock() return now(workspace) end
+local function pose(p,name)
+    local char=p.Character
+    if char then char:SetAttribute("OrbRushPose",name); char:SetAttribute("OrbRushPoseAt",clock()) end
+end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function rootFor(p)
     local c=p.Character
@@ -104,7 +109,7 @@ saveWorker=function(st)
 end
 local function resetMotion(st,position)
     st.accepted=position; st.sampleAt=clock(); st.windowPos=position; st.windowAt=st.sampleAt
-    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.rejectUntil=0
+    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.mechanicAt=0; st.rejectUntil=0
 end
 local function place(p,pos)
     local st=players[p]
@@ -115,6 +120,8 @@ local function place(p,pos)
         p.Character:PivotTo(CFrame.new(pos,Vector3.new(0,pos.Y,0)==pos and pos+Vector3.new(0,0,-1) or Vector3.new(0,pos.Y,0)))
         root.AssemblyLinearVelocity=Vector3.zero
         local countdown=phase=="COUNTDOWN" and participants[p.UserId]==p
+        p.Character:SetAttribute("OrbRushActive",phase=="PLAYING" and participants[p.UserId]==p)
+        p.Character:SetAttribute("OrbRushPose",""); p.Character:SetAttribute("OrbRushPoseAt",0)
         hum.WalkSpeed=countdown and 0 or Rules.BaseSpeed; hum.UseJumpPower=true; hum.JumpPower=countdown and 0 or 48
     end
 end
@@ -188,7 +195,7 @@ local function stateFor(p,rows,counts)
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin} or nil,
     })
 end
 local function broadcast()
@@ -385,7 +392,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         st.nextDash=t+Rules.DashCooldown; st.dashUntil=t+Rules.DashDuration; st.dashStart=t
         hum.WalkSpeed=Rules.DashSpeed
         root.AssemblyLinearVelocity=d.Unit*Rules.DashSpeed+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
-        fx:FireClient(p,"dash",root.Position,d.Unit)
+        pose(p,"dash"); fx:FireClient(p,"dash",root.Position,d.Unit)
         if training then
             st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
             table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
@@ -458,7 +465,7 @@ end
 local function deposit(id,s,pos,p,bot,bankTarget)
     local amount=Rules.deposit(s)
     if amount==0 then return end
-    if p then carryVisual(p,s); fx:FireClient(p,"bank",amount,pos,bankTarget) else bot.model:SetAttribute("OrbRushCarry",0) end
+    if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget) else bot.model:SetAttribute("OrbRushCarry",0) end
     fx:FireAllClients("bankWorld",bankTarget or pos,amount)
 end
 local function practice(p,st,root)
@@ -515,22 +522,30 @@ task.spawn(function()
         local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
         local contenders={}
         local active=Match.isActive(phase,t,endsAt)
-        if active then updateVault(Match.remaining(t,endsAt),true) end
+        if active then
+            updateVault(Match.remaining(t,endsAt),true)
+            local roots={}
+            for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
+            for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
+            StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots)
+        end
         for p,st in pairs(players) do
             local root,hum=rootFor(p)
             if root and hum then
                 if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
+                    StageMechanics.carry(map.mechanism,root,st)
                     if s and eligible(p,root,t) then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
+                        if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position) end
                         if t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
                                 if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
                                     st.padAt=t+2
                                     if pad.kind=="jump" then
                                         root.AssemblyLinearVelocity=Vector3.new(root.AssemblyLinearVelocity.X,66,root.AssemblyLinearVelocity.Z)
-                                        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump")
                                     else
                                         st.boostUntil=t+1.25; st.boostStart=t; hum.WalkSpeed=34
                                         local direction=planar(root.AssemblyLinearVelocity)
@@ -723,7 +738,9 @@ local function finish()
         local row=podiumRows[i]
         if row and row.objective>0 then
             local p=participants[row.id]; local b=bots[row.id]
-            if p and players[p] then place(p,lobby.podium[i]) elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
+            if p and players[p] then
+                place(p,lobby.podium[i]); if table.find(winners,row.id) then pose(p,"victory") end
+            elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
         end
     end
     local celebration="burst"
