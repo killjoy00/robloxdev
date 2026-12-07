@@ -2,6 +2,7 @@
 -- Locked items can be inspected without equipping or altering profile state.
 local Preview={}
 local UI=require(script.Parent.UI)
+local Run=game:GetService("RunService")
 local white,cyan=UI.color.white,UI.color.cyan
 local new=UI.new
 local function button(parent,name,x,w)
@@ -9,9 +10,9 @@ local function button(parent,name,x,w)
     new("UICorner",b,{CornerRadius=UDim.new(0,8)}); return b
 end
 function Preview.create(parent)
-    local self={angle=math.pi+.55}
+    local self={angle=math.pi+.55,motion=true,animated={},slot=nil}
     local overlay=new("Frame",parent,{Name="Cosmetic preview",Position=UDim2.fromOffset(4,4),Size=UDim2.new(1,-8,1,-8),BackgroundColor3=Color3.fromRGB(12,25,43),BorderSizePixel=0,ZIndex=10,Visible=false,Active=true,ClipsDescendants=true})
-    new("UICorner",overlay,{CornerRadius=UDim.new(0,12)})
+    new("UICorner",overlay,{CornerRadius=UDim.new(0,12)}); UI.edge(overlay,UI.color.cyan,.35)
     local title=new("TextLabel",overlay,{Name="Preview title",Position=UDim2.fromOffset(7,3),Size=UDim2.new(1,-14,0,27),TextColor3=white,BackgroundTransparency=1,TextSize=16,Font=Enum.Font.GothamBold,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=12})
     local subtitle=new("TextLabel",overlay,{Name="Preview status",Position=UDim2.fromOffset(7,30),Size=UDim2.new(1,-14,0,19),TextColor3=cyan,BackgroundTransparency=1,TextSize=12,Font=Enum.Font.GothamMedium,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=12})
     local viewport=new("ViewportFrame",overlay,{Name="3D model",Position=UDim2.fromOffset(6,50),Size=UDim2.new(1,-12,1,-102),BackgroundColor3=Color3.fromRGB(22,39,60),BorderSizePixel=0,Ambient=Color3.fromRGB(155,178,208),LightColor=white,LightDirection=Vector3.new(-1,-1,-1),ZIndex=11})
@@ -28,10 +29,11 @@ function Preview.create(parent)
     button(overlay,"Close",2/3,1/3).Activated:Connect(function() self:hide() end)
     function self:hide()
         overlay.Visible=false
+        table.clear(self.animated); self.slot=nil
         world:ClearAllChildren()
     end
     function self:show(slot,item,unlocked,equipped)
-        world:ClearAllChildren()
+        world:ClearAllChildren(); table.clear(self.animated); self.slot=slot
         title.Text=item.name
         subtitle.Text=equipped and "EQUIPPED • preview" or (unlocked and "UNLOCKED • preview" or "LOCKED • preview only")
         self.angle=math.pi+.55
@@ -41,14 +43,23 @@ function Preview.create(parent)
             return new("Part",model,{Name=name,Size=size,CFrame=cf,Color=c,Shape=shape or Enum.PartType.Block,Material=mat or Enum.Material.SmoothPlastic,Anchored=true,CanCollide=false,CanTouch=false,CanQuery=false,CastShadow=false})
         end
         local body=Color3.fromRGB(52,84,115)
+        local alloy=Color3.fromRGB(145,166,190)
         part("Pedestal",Vector3.new(.25,6.2,6.2),CFrame.new(0,.12,0)*CFrame.Angles(0,0,math.pi/2),body,Enum.PartType.Cylinder,Enum.Material.Metal)
-        part("Suit",Vector3.new(1.5,1.55,.82),CFrame.new(0,2.65,0),body)
+        part("Suit",Vector3.new(1.45,1.46,.90),CFrame.new(0,2.65,0),body,nil,Enum.Material.Metal)
+        part("Chest armor",Vector3.new(1.24,.72,.25),CFrame.new(0,2.85,-.49),alloy,nil,Enum.Material.Metal)
+        part("Waist belt",Vector3.new(1.29,.22,.98),CFrame.new(0,1.98,0),color,nil,Enum.Material.Neon)
         part("Helmet",Vector3.new(1.12,1.12,1.12),CFrame.new(0,4.05,0),white,Enum.PartType.Ball)
         part("Visor",Vector3.new(.82,.31,.18),CFrame.new(0,4.1,-.54),cyan,nil,Enum.Material.Neon)
         for side=-1,1,2 do
-            part("Boot",Vector3.new(.70,.45,1.0),CFrame.new(side*.42,.63,-.10),body)
-            part("Leg",Vector3.new(.55,1.30,.58),CFrame.new(side*.42,1.45,0),white)
-            part("Arm",Vector3.new(.48,1.48,.48),CFrame.new(side*1.03,2.66,0)*CFrame.Angles(0,0,side*.16),body)
+            part("Boot",Vector3.new(.68,.42,1.03),CFrame.new(side*.43,.40,-.10),body,nil,Enum.Material.Metal)
+            part("Thigh",Vector3.new(.56,.66,.62),CFrame.new(side*.43,1.62,0),alloy,nil,Enum.Material.Metal)
+            part("Knee",Vector3.new(.42,.42,.42),CFrame.new(side*.43,1.25,0),body,Enum.PartType.Ball)
+            part("Shin",Vector3.new(.55,.70,.66),CFrame.new(side*.43,.88,0),alloy,nil,Enum.Material.Metal)
+            part("Shoulder",Vector3.new(.66,.50,.65),CFrame.new(side*.94,3.17,0),alloy,Enum.PartType.Ball,Enum.Material.Metal)
+            local arm=CFrame.new(side*.99,2.96,0)*CFrame.Angles(0,0,side*.16)
+            part("Upper arm",Vector3.new(.42,.59,.50),arm*CFrame.new(0,-.30,0),body,nil,Enum.Material.Metal)
+            part("Elbow",Vector3.new(.33,.33,.33),arm*CFrame.new(0,-.65,0),body,Enum.PartType.Ball)
+            part("Gauntlet",Vector3.new(.47,.62,.52),arm*CFrame.new(0,-.97,0),alloy,nil,Enum.Material.Metal)
         end
         part("Chest energy",Vector3.new(.54,.54,.14),CFrame.new(0,2.75,-.46),color,Enum.PartType.Ball,Enum.Material.Neon)
         if slot=="trail" then
@@ -73,8 +84,26 @@ function Preview.create(parent)
         elseif slot=="title" then
             subtitle.Text=(equipped and "EQUIPPED" or (unlocked and "UNLOCKED" or "LOCKED")).." • title above your runner"
         end
+        for _,p in ipairs(model:GetChildren()) do
+            if p:IsA("BasePart") and (p.Name=="Trail sample" or p.Name=="Aura sample" or p.Name=="Victory sample") then
+                table.insert(self.animated,{part=p,base=p.CFrame,size=p.Size})
+            end
+        end
         cameraAt(); overlay.Visible=true
     end
+    function self:setMotion(value) self.motion=value==true end
+    local connection=Run.RenderStepped:Connect(function()
+        if not overlay.Visible then return end
+        local t=self.motion and os.clock() or 0
+        for i,e in ipairs(self.animated) do
+            if e.part.Parent then
+                local a=self.slot=="celebration" and t*1.4 or t*.85
+                e.part.CFrame=CFrame.Angles(0,a,0)*e.base
+                e.part.Size=e.size*(self.motion and (.90+.16*math.sin(t*4+i*.7)) or 1)
+            end
+        end
+    end)
+    overlay.Destroying:Connect(function() connection:Disconnect() end)
     viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if overlay.Visible then cameraAt() end end)
     parent:GetPropertyChangedSignal("Visible"):Connect(function() if not parent.Visible then self:hide() end end)
     return self
