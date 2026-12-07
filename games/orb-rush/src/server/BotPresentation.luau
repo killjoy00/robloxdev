@@ -1,5 +1,6 @@
 -- Robot construction and bespoke locomotion, bank and victory poses.
 local RS=game:GetService("ReplicatedStorage")
+local Tags=game:GetService("CollectionService")
 local Match=require(RS.Shared.Match)
 local Visual={}
 local names={"Nova","Bolt","Comet","Pixel","Echo","Dash"}
@@ -27,20 +28,24 @@ function Visual.create(parent,index,pos)
     local right=piece(model,"Right leg",Vector3.new(.75,1.55,.8),color,Vector3.new(.55,-1.55,0))
     local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(120,28); gui.StudsOffset=Vector3.new(0,3,0); gui.MaxDistance=65; gui.Parent=root
     local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
+    model:SetAttribute("OrbRushPersonality",({"Ace","Sprinter","Explorer","Tinkerer","Navigator","Racer"})[index])
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,pos=pos,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,pos=pos,personality=index,runBlend=0,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
 end
 function Visual.animate(bot,cf,moving,dt,now)
     if not bot.model.Parent then return end
-    if moving then bot.stride+=dt*13 end
-    local stride=moving and math.sin(bot.stride)*.6 or 0
-    local bob=moving and math.abs(math.sin(bot.stride))*.14 or math.sin(now*2.2)*.035
+    bot.runBlend+=( (moving and 1 or 0)-bot.runBlend)*(1-math.exp(-math.max(dt,.1)*9))
+    local cadence=({12,15,10,13,11,14})[bot.personality] or 13
+    bot.stride+=dt*cadence*bot.runBlend
+    local stride=math.sin(bot.stride)*.6*bot.runBlend
+    local bob=math.abs(math.sin(bot.stride))*.14*bot.runBlend+math.sin(now*2.2+bot.personality)*.035*(1-bot.runBlend)
     local lean=(bot.boostUntil or 0)>now and -.24 or (moving and -.08 or 0)
     local event=bot.pose
     local age=now-(bot.poseAt or -100)
     local bank=event=="bank" and age>=0 and age<.58 and math.sin(age/.58*math.pi) or 0
     local win=event=="victory" and age>=0 and age<3.6 and math.sin(age*5)*.12+1 or 0
-    local torso=cf*CFrame.new(0,bob,0)*CFrame.Angles(lean,0,win*.06)
+    local torso=cf*CFrame.new(0,bob,0)*CFrame.Angles(lean,0,win*.06+math.sin(bot.stride)*.035*bot.runBlend)
     bot.body.CFrame=torso*CFrame.new(0,.1,0)
     bot.head.CFrame=torso*CFrame.new(0,1.7,0)
     bot.visor.CFrame=torso*CFrame.new(0,1.72,-.76)
