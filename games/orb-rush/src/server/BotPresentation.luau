@@ -2,6 +2,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Tags=game:GetService("CollectionService")
 local Match=require(RS.Shared.Match)
+local Imported=require(script.Parent.ImportedModels)
 local Visual={}
 local names={"Nova","Bolt","Comet","Pixel","Echo","Dash"}
 local colors={Color3.fromRGB(255,105,113),Color3.fromRGB(113,209,255),Color3.fromRGB(255,184,70),Color3.fromRGB(178,127,255),Color3.fromRGB(101,228,155),Color3.fromRGB(242,136,216)}
@@ -26,12 +27,23 @@ function Visual.create(parent,index,pos)
     local rightBoot=piece(model,"Right boot",Vector3.new(.78,.45,1.15),Color3.fromRGB(35,48,70),Vector3.new(.55,-2.19,-.15))
     local left=piece(model,"Left leg",Vector3.new(.75,1.55,.8),color,Vector3.new(-.55,-1.55,0))
     local right=piece(model,"Right leg",Vector3.new(.75,1.55,.8),color,Vector3.new(.55,-1.55,0))
+    local helmet=Imported.clone("runner-helmet",model,head.Position-Vector3.new(0,.70,0),1.68,1.42,color)
+    local armor=Imported.clone("runner-armor",model,body.Position-Vector3.new(0,.9,0),2.15,1.8,color)
+    local helmetOffset=helmet and head.CFrame:ToObjectSpace(helmet:GetPivot())
+    local armorOffset=armor and body.CFrame:ToObjectSpace(armor:GetPivot())
+    if helmet then head.Transparency=1; visor.Transparency=1 end
+    if armor then body.Transparency=1 end
+    for side=-1,1,2 do
+        local arm=side<0 and leftArm or rightArm
+        local cuff=piece(model,"Arm cuff",Vector3.new(.81,.30,.84),Color3.fromRGB(38,55,78),arm.Position-Vector3.new(0,.45,0)); cuff.Material=Enum.Material.Metal
+        cuff:SetAttribute("BotCuffSide",side)
+    end
     local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(120,28); gui.StudsOffset=Vector3.new(0,3,0); gui.MaxDistance=65; gui.Parent=root
     local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." [BOT]"; t.TextColor3=color; t.TextStrokeTransparency=.2; t.Font=Enum.Font.GothamBold; t.TextSize=14; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",({"Ace","Sprinter","Explorer","Tinkerer","Navigator","Racer"})[index])
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,pos=pos,personality=index,runBlend=0,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,left=left,right=right,leftArm=leftArm,rightArm=rightArm,leftBoot=leftBoot,rightBoot=rightBoot,body=body,head=head,visor=visor,chest=chest,helmet=helmet,helmetOffset=helmetOffset,armor=armor,armorOffset=armorOffset,pos=pos,personality=index,runBlend=0,profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false}
 end
 function Visual.animate(bot,cf,moving,dt,now)
     if not bot.model.Parent then return end
@@ -58,6 +70,12 @@ function Visual.animate(bot,cf,moving,dt,now)
     bot.rightBoot.CFrame=rightHip*CFrame.new(0,-1.44,-.15)
     bot.leftArm.CFrame=torso*CFrame.new(-1.42,.7,0)*CFrame.Angles(-stride*.75-1.12*bank-1.6*win,0,-.65*win)*CFrame.new(0,-.68,0)
     bot.rightArm.CFrame=torso*CFrame.new(1.42,.7,0)*CFrame.Angles(stride*.75-1.12*bank-1.6*win,0,.65*win)*CFrame.new(0,-.68,0)
+    if bot.helmet then bot.helmet:PivotTo(bot.head.CFrame*bot.helmetOffset) end
+    if bot.armor then bot.armor:PivotTo(bot.body.CFrame*bot.armorOffset) end
+    for _,obj in ipairs(bot.model:GetChildren()) do
+        local side=obj:GetAttribute("BotCuffSide")
+        if side then obj.CFrame=(side<0 and bot.leftArm.CFrame or bot.rightArm.CFrame)*CFrame.new(0,-.45,0) end
+    end
 end
 function Visual.pose(bot,event,now)
     bot.pose=event; bot.poseAt=now
