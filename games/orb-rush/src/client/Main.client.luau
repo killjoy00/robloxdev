@@ -288,6 +288,8 @@ local worldVisuals=require(script.Parent:WaitForChild("WorldVisuals")).create({
 local last=0
 local quality=P.effectBudget(UIS.TouchEnabled,false,true)
 local qualitySignature=""
+local sceneDetail=require(script.Parent:WaitForChild("SceneDetail")).create(world)
+local interpolation=require(script.Parent:WaitForChild("VisualInterpolation")).create(world)
 local guidance=require(script.Parent:WaitForChild("Guidance")).create(orbs,guide,arrow,guideText,cyan,gold,purple)
 RunService.RenderStepped:Connect(function(dt)
     cameraFX:update(dt,state)
@@ -308,10 +310,14 @@ RunService.RenderStepped:Connect(function(dt)
     end
     local sig=(UIS.TouchEnabled and 1 or 0)+(prefs.lowGraphics and 2 or 0)+(prefs.motion and 4 or 0)
     if qualitySignature~=sig then qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion) end
+    local camera=workspace.CurrentCamera
+    local focus=camera and camera.CFrame.Position
+    interpolation.update(dt,t,focus,quality,prefs.motion)
     if t-last<1/quality.hz then return end
     last=t
     local char=player.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
+    sceneDetail.update(t,focus,quality,prefs.motion)
     worldVisuals.update(state,t,root,prefs.motion,quality)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
     guidance.update(state,root,t)
