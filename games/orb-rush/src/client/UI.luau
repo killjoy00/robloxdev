@@ -9,8 +9,8 @@ UI.color={
     success=Color3.fromRGB(112,230,175),silver=Color3.fromRGB(202,218,237),bronze=Color3.fromRGB(229,167,111),
 }
 UI.mode={solo=UI.color.cyan,teams=UI.color.success,vault=UI.color.gold,haul=UI.color.purple}
-UI.radius={card=12,control=9,row=6}
-UI.font={display=Enum.Font.GothamBlack,heading=Enum.Font.GothamBold,body=Enum.Font.GothamMedium}
+UI.radius={card=10,control=7,row=5}
+UI.font={display=Enum.Font.GothamBold,heading=Enum.Font.GothamMedium,body=Enum.Font.Gotham}
 function UI.new(class,parent,props)
     local obj=Instance.new(class)
     for k,v in pairs(props or {}) do obj[k]=v end
@@ -37,12 +37,12 @@ end
 function UI.button(parent,name,value,pos,size,color)
     local b=UI.new("TextButton",parent,{Name=name,Text=value,Position=pos,Size=size,BackgroundColor3=color or UI.color.button,
         TextColor3=UI.color.white,TextSize=14,Font=UI.font.heading,AutoButtonColor=true,BorderSizePixel=0})
-    UI.round(b,UI.radius.control); UI.edge(b,UI.color.stroke,.58); UI.finish(b,true); return b
+    UI.round(b,UI.radius.control); UI.edge(b,UI.color.stroke,.82); return b
 end
 function UI.card(parent,name,pos,size,anchor)
     local f=UI.new("Frame",parent,{Name=name,Position=pos,Size=size,AnchorPoint=anchor or Vector2.zero,
         BackgroundColor3=UI.color.dark,BackgroundTransparency=.045,BorderSizePixel=0})
-    UI.round(f,UI.radius.card); UI.edge(f,UI.color.cyan,.56); UI.finish(f,true)
+    UI.round(f,UI.radius.card); UI.edge(f,UI.color.stroke,.78)
     return f
 end
 function UI.scoreRow(parent,name)
