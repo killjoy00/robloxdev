@@ -8,6 +8,9 @@ Arena.Maps = {
     stadium={name="Neon Stadium",sub="Speed lanes and center shortcuts",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
     sky={name="Sky Circuit",sub="Floating decks and boost lanes",accent=Color3.fromRGB(125,169,255),ground=Color3.fromRGB(42,61,100)},
     temple={name="Lost Temple",sub="Ancient ramps and golden ruins",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
+    reactor={name="Reactor Core",sub="Industrial catwalks and energy conduits",accent=Color3.fromRGB(255,117,71),ground=Color3.fromRGB(62,42,45)},
+    frost={name="Frost Station",sub="Ice arches and raised research decks",accent=Color3.fromRGB(139,225,255),ground=Color3.fromRGB(50,81,104)},
+    harbor={name="Sunset Harbor",sub="Cargo routes and illuminated cranes",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
 }
 Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
 local white=Color3.fromRGB(237,246,255)
@@ -92,7 +95,7 @@ end
 function Arena.build(parent,id)
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
-    Lighting.ClockTime=id=="temple" and 14 or (id=="sky" and 16 or 19)
+    Lighting.ClockTime=({temple=14,sky=16,reactor=22,frost=8,harbor=17.5})[id] or 19
     Lighting.Brightness=2.4; Lighting.Ambient=theme.ground:Lerp(white,.30)
     Lighting.OutdoorAmbient=theme.ground:Lerp(white,.50)
     local bloom=Lighting:FindFirstChild("OrbRushBloom") or Instance.new("BloomEffect")
@@ -118,8 +121,8 @@ function Arena.build(parent,id)
     -- Core routes remain open. Side routes are raised, with ramps on both ends.
     for side=-1,1,2 do
         local x=side*42
-        local zOffset=id=="sky" and side*11 or 0
-        local height=id=="sky" and 6 or (id=="temple" and 3 or 4)
+        local zOffset=({sky=side*11,reactor=side*6,frost=-side*9,harbor=side*8})[id] or 0
+        local height=({sky=6,temple=3,reactor=5,frost=4,harbor=3})[id] or 4
         local center=Vector3.new(x,height-.5,zOffset)
         if id=="sky" then
             -- Two floating decks with a gap. The arena below remains a safe recovery route.
@@ -154,6 +157,16 @@ function Arena.build(parent,id)
             table.insert(pads,pad(map,Vector3.new(side*20,0,-38),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*28,0,34),"jump"))
             flat(map,"Floating underdeck",side*42,-9,zOffset,16,3,36,theme.ground:Lerp(theme.accent,.35),Enum.Material.Metal,false)
+        elseif id=="reactor" or id=="frost" or id=="harbor" then
+            local ox=id=="reactor" and 23 or (id=="frost" and 31 or 26)
+            table.insert(pads,pad(map,Vector3.new(side*ox,0,-36),"speed"))
+            table.insert(pads,pad(map,Vector3.new(side*ox,0,36),"jump"))
+            -- Open central ring; short route dividers in the outer corners.
+            for _,z in ipairs({-43,43}) do
+                local c=theme.ground:Lerp(theme.accent,.32)
+                flat(map,id=="harbor" and "Cargo stack" or (id=="frost" and "Research block" or "Reactor housing"),side*32,1.5,z,5,3,4,c,id=="frost" and Enum.Material.Slate or Enum.Material.Metal,true)
+                flat(map,"Route edge light",side*32,3.1,z,5.1,.18,4.1,theme.accent,Enum.Material.Neon,false)
+            end
         else
             table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
@@ -229,6 +242,36 @@ function Arena.build(parent,id)
             end
         end
     end
+    -- New map silhouettes: props stay outside the competitive floor and are non-colliding.
+    if id=="reactor" then
+        for side=-1,1,2 do
+            for i=1,4 do
+                local z=(i-2.5)*26
+                disk(map,"Reactor tower",Vector3.new(side*66,7,z),5,14,Color3.fromRGB(70,65,73),Enum.Material.Metal,false)
+                disk(map,"Core glow",Vector3.new(side*66,14.2,z),4.7,.4,theme.accent,Enum.Material.Neon,false)
+                flat(map,"Energy conduit",side*66,12,0,2,1,108,theme.accent,Enum.Material.Neon,false).Transparency=.35
+            end
+        end
+    elseif id=="frost" then
+        for side=-1,1,2 do
+            for i=1,7 do
+                local z=(i-4)*17
+                local crystal=part(map,"Ice crystal",Vector3.new(4,10+i%3*3,4),CFrame.new(side*66,5,z)*CFrame.Angles(.15,math.pi/4,side*.2),Color3.fromRGB(145,216,255),Enum.Material.Ice,false)
+                crystal.Transparency=.25
+                flat(map,"Station lamp",side*61,6,z,.3,12,.3,theme.accent,Enum.Material.Neon,false)
+            end
+        end
+    elseif id=="harbor" then
+        for side=-1,1,2 do
+            for i=1,3 do
+                local z=(i-2)*36
+                flat(map,"Cargo crane leg",side*66,10,z,2,20,2,Color3.fromRGB(95,79,112),Enum.Material.Metal,false)
+                flat(map,"Cargo crane arm",side*71,20,z,14,1.5,2,Color3.fromRGB(95,79,112),Enum.Material.Metal,false)
+                flat(map,"Crane tip",side*64.5,20,z,.8,.7,2,theme.accent,Enum.Material.Neon,false)
+                for j=1,3 do flat(map,"Dock container",side*76,1.5+(j-1)*3,z,8,2.8,10,({theme.ground,Color3.fromRGB(116,67,92),Color3.fromRGB(61,90,119)})[j],Enum.Material.Metal,false) end
+            end
+        end
+    end
     local beam=Arena.bank(map,Arena.Bank,false)
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
     return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam}
@@ -287,7 +330,20 @@ function Arena.lobby(parent)
     board.Size=UDim2.fromScale(1,.5)
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=.65; spawn.CanCollide=true; spawn.Parent=folder
-    return {folder=folder,podium=podium,board=board,live=live,spawn=spawn}
+    -- Optional timed parkour, in the unused far side of the lobby. Short hops,
+    -- a safe floor below, ordered checkpoint detection and a finish landing.
+    local course=Instance.new("Folder"); course.Name="Time trial"; course.Parent=folder
+    local checkpoints={}
+    local points={{-40,0,-13},{-32,1.6,-19},{-24,3.1,-24},{-16,4.5,-24},{-8,5.8,-24},{0,7,-24},{8,5.8,-24},{16,4.5,-24},{24,3,-24},{32,1.5,-19},{40,0,-13}}
+    for i,v in ipairs(points) do
+        local x,y,zz=v[1],v[2],z+v[3]
+        flat(course,"Trial step "..i,x,y-.45,zz,6.5,.9,5,Color3.fromRGB(53,71,100),Enum.Material.Metal,true)
+        flat(course,"Trial stripe "..i,x,y+.035,zz,6.2,.07,4.7,i==1 and Arena.Colors.cyan or (i==#points and Arena.Colors.gold or Arena.Colors.purple),Enum.Material.Neon,false).Transparency=.38
+        checkpoints[i]=Vector3.new(x,y+2.8,zz)
+    end
+    Arena.sign(course,"Start",checkpoints[1]+Vector3.new(0,3,0),"TIME TRIAL","Jump across the numbered course",Arena.Colors.cyan,240)
+    Arena.sign(course,"Finish",checkpoints[#points]+Vector3.new(0,3,0),"FINISH","Personal session best",Arena.Colors.gold,180)
+    return {folder=folder,podium=podium,board=board,live=live,spawn=spawn,checkpoints=checkpoints}
 end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
