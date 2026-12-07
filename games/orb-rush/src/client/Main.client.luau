@@ -269,9 +269,9 @@ stateEvent.OnClientEvent:Connect(function(s)
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
     if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then
         flash(s.mapName:upper(),cyan)
-        if s.endsAt-workspace:GetServerTimeNow()>1.7 then presentation:play("intro",s.mapName:upper(),Arcade.ModeInfo[s.mode].name.." • "..Arcade.ModeInfo[s.mode].goal) end
+        if s.endsAt-workspace:GetServerTimeNow()>1.0 then presentation:play("intro",s.mapName:upper(),Arcade.ModeInfo[s.mode].name.." • "..Arcade.ModeInfo[s.mode].goal,s.endsAt-workspace:GetServerTimeNow()) end
     end
-    if s.phase=="RESULTS" and s.wasParticipant and oldPhase~="RESULTS" then presentation:play("results",s.winnerText,"Round complete") end
+    if s.phase=="RESULTS" and s.wasParticipant and oldPhase~="RESULTS" then presentation:play("results",s.winnerText,"Round complete",s.endsAt-workspace:GetServerTimeNow()) end
     if s.playing and (oldRound~=s.round or oldPhase~="PLAYING") then flash("GO!",cyan,3); play("event",1.5) end
     if s.phase=="RESULTS" and s.careerReward and (s.careerReward.leveled or #s.careerReward.unlocks>0) then
         local unlocks=s.careerReward.unlocks
@@ -306,7 +306,7 @@ RunService.RenderStepped:Connect(function(dt)
         timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end
-    local sig=tostring(UIS.TouchEnabled)..":"..tostring(prefs.lowGraphics)..":"..tostring(prefs.motion)
+    local sig=(UIS.TouchEnabled and 1 or 0)+(prefs.lowGraphics and 2 or 0)+(prefs.motion and 4 or 0)
     if qualitySignature~=sig then qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion) end
     if t-last<1/quality.hz then return end
     last=t
