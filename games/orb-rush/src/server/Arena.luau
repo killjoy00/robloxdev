@@ -1,6 +1,7 @@
 local Lighting = game:GetService("Lighting")
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
+local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
@@ -72,6 +73,7 @@ function Arena.bank(parent,center,practice)
         flat(parent,"Vault marker foot",pos.X,.25,pos.Z,1.25,.5,1.25,Color3.fromRGB(56,50,60),Enum.Material.Metal,false)
         flat(parent,"Vault marker crown",pos.X,4.7,pos.Z,.95,.45,.95,Arena.Colors.gold,Enum.Material.Neon,false)
     end
+    if not practice then ArtKit.vault(parent,part,center,Arena.Colors.gold) end
     Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
     local beam=flat(parent,"Bank beacon",center.X,8,center.Z,.5,15,.5,Arena.Colors.gold,Enum.Material.Neon,false)
     beam.Transparency=.55
@@ -88,6 +90,7 @@ local function pad(parent,pos,kind)
             part(parent,kind.." chevron",Vector3.new(1.25,.04,.24),CFrame.new(arrow)*CFrame.Angles(0,-a+side*.5,0)*CFrame.new(0,0,side*.30),color,Enum.Material.Neon,false)
         end
     end
+    ArtKit.pad(parent,part,pos,color)
     Arena.sign(parent,kind.." marker",pos+Vector3.new(0,3.4,0),kind=="jump" and "JUMP" or "BOOST","",color,110)
     return {pos=pos,kind=kind}
 end
@@ -276,6 +279,7 @@ function Arena.build(parent,id)
             end
         end
     end
+    for side=-1,1,2 do ArtKit.pylon(map,part,Vector3.new(side*73,0,0),9,theme.accent,theme.ground) end
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
     local beam=Arena.bank(centerBank,Arena.Bank,false)
