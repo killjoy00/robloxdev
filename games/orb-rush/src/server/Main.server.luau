@@ -11,6 +11,8 @@ local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
+local Boards=require(script.Parent:WaitForChild("Leaderboards"))
+local boards=Boards.new()
 -- Local Studio playtests never touch the real profile store.
 local store=not Run:IsStudio() and DS:GetDataStore("OrbRushProfiles_v1") or nil
 local function remote(name)
@@ -117,6 +119,7 @@ local function syncCosmetics(p,st)
     char:SetAttribute("OrbRushTitle",Career.equipped(data,"title"))
     char:SetAttribute("OrbRushLevel",Career.progress(data).level)
     char:SetAttribute("OrbRushTeam",teams[p.UserId] or "")
+    char:SetAttribute("OrbRushCelebration",Career.equipped(data,"celebration"))
 end
 local function carryVisual(p,s)
     if p.Character then p.Character:SetAttribute("OrbRushCarry",s and s.carry or 0) end
@@ -146,7 +149,8 @@ local function stateFor(p,rows,counts)
     local rank=0
     for i,r in ipairs(rows) do if r.id==p.UserId then rank=r.rank; break end end
     local day,week=Career.periods(os.time())
-    local profile=Profile.public(profileView(st),day,week)
+    local season=Career.season(os.time())
+    local profile=Profile.public(profileView(st),day,week,season)
     local tutorial=st.tutorial
     local _,modeCounts=Modes.choose(modeVotes)
     local teamScores=Modes.totals(scores,teams,departed)
@@ -160,7 +164,7 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
-        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,trial=st.trial,
+        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=boards:snapshot(),team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,trial=st.trial,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
         winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,
@@ -538,7 +542,10 @@ local function begin()
         if e then
             local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
             wave(e.at==30 and "ORB RUSH!" or "ORB SHOWER",pos,e.count)
-            if e.at==43 then relayPos=pos; relayUntil=clock()+12; fx:FireAllClients("relay",pos,relayUntil) end
+            if e.at==43 then
+                local _,theme=Career.season(os.time()); relayPos=pos; relayUntil=clock()+12
+                fx:FireAllClients("relay",pos,relayUntil,theme.event)
+            end
         end
         broadcast(); task.wait(.25)
     end
@@ -565,7 +572,9 @@ local function finish()
         if st and s then
             local before=profileView(st)
             local day,week=Career.periods(os.time())
-            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week}
+            local season=Career.season(os.time())
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season}
+            if mode=="solo" then boards:record(id,p.Name,s.bank,week) end
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
             st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
@@ -582,7 +591,12 @@ local function finish()
             if p and players[p] then place(p,lobby.podium[i]) elseif b then b.model:PivotTo(CFrame.new(lobby.podium[i])) end
         end
     end
-    fx:FireAllClients("finish",winnerText,best>0)
+    local celebration="burst"
+    for _,row in ipairs(results) do
+        local p=participants[row.id]
+        if p and players[p] and table.find(winners,row.id) then celebration=Career.equipped(profileView(players[p]),"celebration"); break end
+    end
+    fx:FireAllClients("finish",winnerText,best>0,celebration)
     while clock()<endsAt and next(players)~=nil do broadcast(); task.wait(.25) end
 end
 task.spawn(function()
