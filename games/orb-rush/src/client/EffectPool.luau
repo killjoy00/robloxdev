@@ -1,23 +1,21 @@
--- Bounded local-only effect pool; persistent carried orbs and markers stay separate.
+-- Local-only reusable presentation parts, with a hard total object ceiling.
+local Ledger=require(game:GetService("ReplicatedStorage").Shared.PoolLedger)
 local FX={}
 function FX.new(parent,maxParts)
-    local self={free={},active={},limit=maxParts or 120}
+    local ledger=Ledger.new(maxParts or 120,{"effect"},function(p) p:Destroy() end)
+    local self={ledger=ledger}
     function self:acquire(name,color,size,pos)
-        local p=table.remove(self.free)
-        if not p then
-            local count=0; for _ in pairs(self.active) do count+=1 end
-            if count>=self.limit then return nil end
-            p=Instance.new("Part")
-        end
+        local p=ledger.take("effect",function() return Instance.new("Part") end)
+        if not p then return nil end
         p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size)
         p.Material=Enum.Material.Neon; p.Color=color; p.CFrame=CFrame.new(pos); p.Transparency=0
+        p.LocalTransparencyModifier=0; p.Reflectance=0
         p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
-        p.Parent=parent; self.active[p]=true
+        p.Parent=parent
         return p
     end
     function self:release(p)
-        if not self.active[p] then return end
-        self.active[p]=nil; p.Parent=nil; table.insert(self.free,p)
+        if ledger.release(p) then p.Parent=nil end
     end
     return self
 end
