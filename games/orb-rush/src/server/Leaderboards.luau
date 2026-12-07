@@ -11,18 +11,21 @@ function Boards.new()
     function self:store(kind,week)
         return DS:GetOrderedDataStore("OrbRushSoloBest_v1",kind=="global" and "all" or ("week_"..week))
     end
-    function self:record(id,name,score,week)
-        if type(id)~="number" or (id<=0 and not self.studio) or type(score)~="number" or score<=0 then return end
-        score=math.floor(score)
+    function self:record(id,name,globalScore,week,weeklyScore)
+        if type(id)~="number" or (id<=0 and not self.studio) then return end
         self.names[id]=name
         for _,kind in ipairs({"global","weekly"}) do
-            local period=kind=="global" and 0 or week
-            local key=kind..":"..period..":"..id
-            local entry={kind=kind,week=period,id=id,score=score,name=name}
-            if self.studio then
-                local old=self.localRows[key]; if not old or score>old.score then self.localRows[key]=entry end
-            elseif score>(self.written[key] or 0) and (not self.queue[key] or score>self.queue[key].score) then
-                self.queue[key]=entry
+            local score=kind=="global" and globalScore or weeklyScore
+            if type(score)=="number" and score>0 then
+                score=math.floor(score)
+                local period=kind=="global" and 0 or week
+                local key=kind..":"..period..":"..id
+                local entry={kind=kind,week=period,id=id,score=score,name=name}
+                if self.studio then
+                    local old=self.localRows[key]; if not old or score>old.score then self.localRows[key]=entry end
+                elseif score>(self.written[key] or 0) and (not self.queue[key] or score>self.queue[key].score) then
+                    self.queue[key]=entry
+                end
             end
         end
         if self.studio then self.lastRead=0 end
