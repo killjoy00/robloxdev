@@ -5,14 +5,11 @@ local RunService=game:GetService("RunService")
 local CAS=game:GetService("ContextActionService")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
-local Tags=game:GetService("CollectionService")
 local player=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS.Shared:WaitForChild("Layout"))
-local Career=require(RS.Shared:WaitForChild("Career"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Experience=require(RS.Shared:WaitForChild("Experience"))
-local Pool=require(script.Parent:WaitForChild("EffectPool"))
 local GuiService=game:GetService("GuiService")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
@@ -306,187 +303,10 @@ stateEvent.OnClientEvent:Connect(function(s)
     oldRound=s.round; oldSecond=s.seconds; oldPhase=s.phase
     visibility()
 end)
-local localFX=Instance.new("Folder"); localFX.Name="Local Orb Rush Effects"; localFX.Parent=workspace
-local transient=Pool.new(localFX,96)
-local flying={}
-local visuals={}
-local decorations={}
-local eventMarker=nil
-local relayMarker=nil
-local trialMarker=nil
-local activityMarker=nil
-local chargeMarker=nil
-local pickupChain=0
-local lastPickupAt=0
-local ambient={}
-local ambientRefresh=0
-local function effectPart(name,kind,size,pos)
-    local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
-    p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
-    return p
-end
-local function burst(pos,color,count,distance)
-    for i=1,count do
-        local angle=i*math.pi*2/count
-        local spark=transient:acquire("Energy spark",color,.32,pos); if not spark then break end
-        local delta=Vector3.new(math.cos(angle)*distance,1.5+(i%3),math.sin(angle)*distance)
-        local t=Tween:Create(spark,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+delta,Transparency=1,Size=Vector3.new(.08,.08,.08)})
-        t.Completed:Once(function() transient:release(spark) end); t:Play()
-    end
-end
-local function ring(pos,color,size)
-    local p=transient:acquire("Pulse",color,1,pos); if not p then return end; p.Shape=Enum.PartType.Cylinder
-    p.CFrame=CFrame.new(pos.X,math.max(.55,pos.Y-2.45),pos.Z)*CFrame.Angles(0,0,math.pi/2)
-    p.Color=color; p.Size=Vector3.new(.15,2,2); p.Transparency=.42
-    local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
-    tween.Completed:Once(function() transient:release(p) end); tween:Play()
-end
-fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
-    if kind=="pickup" then
-        local part=transient:acquire("Magnetic pickup",colors[a] or gold,1.25,b)
-        if part then table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()}) end
-        local t=workspace:GetServerTimeNow()
-        pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
-        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
-        if a=="purple" then burst(b,purple,6,3) end
-    elseif kind=="bank" then
-        pickupChain=0
-        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold); cue("bank",{0,7,12})
-        local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
-        for i=1,math.min(8,a) do
-            local angle=i*math.pi/4
-            local spark=transient:acquire("Bank transfer",gold,.65,b+Vector3.new(math.cos(angle)*2,1,math.sin(angle)*2)); if not spark then break end
-            local animation=Tween:Create(spark,TweenInfo.new(.25+i*.025,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=target,Size=Vector3.new(.18,.18,.18),Transparency=.55})
-            animation.Completed:Once(function() transient:release(spark) end); animation:Play()
-        end
-        burst(target,gold,8,6)
-        ring(target,gold,math.min(28,12+a)); bank.TextColor3=white
-        task.delay(.18,function() if bank.Parent then bank.TextColor3=gold end end)
-    elseif kind=="bankWorld" then
-        if state and state.inMatch then ring(a,gold,math.min(22,8+b)) end
-    elseif kind=="dash" or kind=="speed" or kind=="jump" then
-        if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
-            cameraFX.dashUntil=workspace:GetServerTimeNow()+.35
-            for i=1,5 do
-                local pos=a-b*i*1.7
-                local streak=transient:acquire("Dash streak",cyan,.28,pos)
-                if streak then
-                    streak.Size=Vector3.new(.2,.2,4.8); streak.CFrame=CFrame.lookAt(pos,pos+b)
-                    local anim=Tween:Create(streak,TweenInfo.new(.22+i*.025),{Transparency=1,Size=Vector3.new(.08,.08,2)})
-                    anim.Completed:Once(function() transient:release(streak) end); anim:Play()
-                end
-            end
-            local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
-            if root then root.AssemblyLinearVelocity=Vector3.new(b.X*Rules.DashSpeed,root.AssemblyLinearVelocity.Y,b.Z*Rules.DashSpeed) end
-        end
-        play("dash",kind=="jump" and 1.3 or 1)
-        ring(a,kind=="jump" and purple or cyan,10)
-        burst(a,kind=="jump" and purple or cyan,6,4)
-    elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold)
-    elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
-    elseif kind=="event" then
-        if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
-    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • match queued"),cyan); play("bank",1.2)
-    elseif kind=="relay" then
-        if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
-    elseif kind=="vaultMove" then
-        if state and state.playing then flash("VAULT MOVED • follow gold",gold); cue("event",{0,7,12}); ring(a,gold,20) end
-    elseif kind=="chargeOpen" then
-        if state and state.playing then flash("DASH RECHARGE OPEN",cyan); cue("event",{0,5,12}); ring(a,cyan,12) end
-    elseif kind=="recharged" then flash("DASH RECHARGED",cyan); burst(a,cyan,8,4); cue("bank",{0,12})
-    elseif kind=="activityStart" then flash(a.." • GO!",cyan); cue("event",{0,7,12})
-    elseif kind=="activityStep" then flash(a.."/"..b.." targets",cyan); play("pickup",1+a*.05)
-    elseif kind=="activityTimeout" then flash(a.." • time up",gold); play("finish",.75)
-    elseif kind=="activityFinish" then flash(string.format("FINISH %.2fs • best %.2fs",a,b),gold); cue("finish",{0,4,7,12})
-    elseif kind=="trialStep" then flash(a==1 and "TIME TRIAL START!" or ("Checkpoint "..a.."/"..b),cyan); play("pickup",1.2)
-    elseif kind=="trialFinish" then flash(string.format("FINISH %.2fs • best %.2fs",a,b),gold); cue("finish",{0,4,7,12})
-    elseif kind=="finish" then
-        if not state or not state.wasParticipant then return end
-        pickupChain=0
-        flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
-        if not b then return end
-        local center=Vector3.new(0,5,183)
-        ring(Vector3.new(0,0,183),gold,28)
-        if c=="rings" then
-            for i=1,3 do task.delay(i*.18,function() ring(Vector3.new(0,0,183),i%2==0 and cyan or gold,18+i*8) end) end
-        elseif c=="comet" then
-            for i=1,5 do task.delay(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
-        elseif c=="prism" then
-            for i=1,6 do task.delay(i*.10,function() burst(center,Color3.fromHSV(i/6,.7,1),7,8+i) end) end
-        elseif c=="supernova" then
-            for i=1,4 do task.delay(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
-        end
-        for i=1,12 do
-            local pos=Vector3.new(0,5,183); local spark=effectPart("Celebration",i%2==0 and "gold" or "cyan",.5,pos)
-            local angle=i*math.pi/6
-            local animation=Tween:Create(spark,TweenInfo.new(1.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+Vector3.new(math.cos(angle)*12,5+i%4,math.sin(angle)*12),Transparency=1})
-            animation.Completed:Once(function() spark:Destroy() end); animation:Play()
-        end
-    end
-end)
-local function clearDecoration(model)
-    local d=decorations[model]
-    if d then
-        for _,obj in ipairs(d.parts) do obj:Destroy() end
-        for _,obj in ipairs(d.auraParts or {}) do obj:Destroy() end
-        decorations[model]=nil
-    end
-end
-local function decorate(model,root,amount,t)
-    local trailId=model:GetAttribute("OrbRushTrail") or "classic"
-    local titleId=model:GetAttribute("OrbRushTitle") or "rookie"
-    local level=model:GetAttribute("OrbRushLevel") or 1
-    local item=Career.item("trail",trailId) or Career.Trails[1]
-    local color=Color3.fromRGB(table.unpack(item.rgb))
-    if item.style=="prism" then color=Color3.fromHSV((t*.12)%1,.65,1) end
-    local d=decorations[model]
-    if d and d.root~=root then clearDecoration(model); d=nil end
-    if not d then
-        local a=Instance.new("Attachment"); a.Name="Local Orb Trail A"; a.Position=Vector3.new(-.6,-.65,.6); a.Parent=root
-        local b=Instance.new("Attachment"); b.Name="Local Orb Trail B"; b.Position=Vector3.new(.6,-.65,.6); b.Parent=root
-        local trail=Instance.new("Trail"); trail.Name="OrbRush local trail"; trail.Attachment0=a; trail.Attachment1=b; trail.Lifetime=.28; trail.MinLength=.1
-        trail.LightEmission=.9; trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,1)}); trail.WidthScale=NumberSequence.new(1,0); trail.Enabled=false; trail.Parent=root
-        local tag=Instance.new("BillboardGui"); tag.Name="Local Career Title"; tag.Size=UDim2.fromOffset(158,22); tag.StudsOffset=Vector3.new(0,4.2,0); tag.MaxDistance=42; tag.AlwaysOnTop=false; tag.Parent=root
-        local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Font=Enum.Font.GothamBold; label.TextSize=12; label.TextStrokeTransparency=.35; label.TextTruncate=Enum.TextTruncate.AtEnd; label.Parent=tag
-        local outline=Instance.new("Highlight"); outline.Name="Team outline"; outline.Adornee=model; outline.DepthMode=Enum.HighlightDepthMode.Occluded; outline.FillTransparency=.96; outline.OutlineTransparency=.30; outline.Enabled=false; outline.Parent=model
-        d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline,auraParts={}}; decorations[model]=d
-    end
-    d.trail.Color=ColorSequence.new(color)
-    d.trail.Enabled=amount>0 and root.AssemblyLinearVelocity.Magnitude>5
-    local title=Career.item("title",titleId)
-    local team=model:GetAttribute("OrbRushTeam")
-    local teamVisible=state and state.inMatch and (team=="cyan" or team=="gold")
-    d.label.Text=teamVisible and (team=="cyan" and "CYAN TEAM" or "GOLD TEAM") or ("Lv "..level.."  •  "..(title and title.name or "Rookie"))
-    d.label.TextColor3=teamVisible and (team=="cyan" and cyan or gold) or color
-    d.tag.Enabled=teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil)
-    d.outline.Enabled=teamVisible==true
-    if teamVisible then d.outline.OutlineColor=team=="cyan" and cyan or gold; d.outline.FillColor=d.outline.OutlineColor end
-    local auraId=model:GetAttribute("OrbRushAura") or "none"
-    local aura=Career.item("aura",auraId)
-    local showAura=aura and aura.rgb and (root.Position-workspace.CurrentCamera.CFrame.Position).Magnitude<65
-    local count=showAura and 4 or 0
-    while #d.auraParts>count do table.remove(d.auraParts):Destroy() end
-    while #d.auraParts<count do table.insert(d.auraParts,effectPart("Wearable aura","cyan",.30,root.Position)) end
-    if showAura then
-        for i,spark in ipairs(d.auraParts) do
-            local angle=t*(aura.style=="pulse" and 1.5 or 2.2)+i*math.pi/2
-            local radius=aura.style=="pulse" and (1.5+math.sin(t*3)*.3) or 1.3
-            spark.Position=root.Position+Vector3.new(math.cos(angle)*radius,aura.style=="halo" and 3 or 2.2+math.sin(angle*2)*.4,math.sin(angle)*radius)
-            spark.Color=aura.style=="spectrum" and Color3.fromHSV((t*.14+i*.22)%1,.65,1) or Color3.fromRGB(table.unpack(aura.rgb))
-            spark.Transparency=.20
-        end
-    end
-    return color,item.style
-end
-local function visualFor(model)
-    local v=visuals[model]
-    if not v then v={}; visuals[model]=v end
-    local amount=model:GetAttribute("OrbRushCarry") or 0
-    local count=math.ceil(amount/3)
-    while #v>count do table.remove(v):Destroy() end
-    while #v<count do table.insert(v,effectPart("Carried orb",amount>=10 and "gold" or "cyan",.68,Vector3.zero)) end
-    return v,amount
-end
+local worldVisuals=require(script.Parent:WaitForChild("WorldVisuals")).create({
+    player=player,world=world,orbs=orbs,bots=bots,fxEvent=fxEvent,getState=function() return state end,
+    flash=flash,play=play,cue=cue,cameraFX=cameraFX,bank=bank,white=white,cyan=cyan,gold=gold,purple=purple,colors=colors,
+})
 local last=0
 local nextGuideAt=0
 local cachedTarget,cachedName=nil,""
@@ -509,51 +329,10 @@ RunService.RenderStepped:Connect(function(dt)
     end
     if t-last<1/24 then return end
     last=t
-    if t>=ambientRefresh then
-        ambientRefresh=t+1
-        local found={}
-        for _,part in ipairs(Tags:GetTagged("OrbRushAmbientLight")) do
-            if part:IsA("BasePart") and part:IsDescendantOf(world) then found[part]=ambient[part] or part.Transparency end
-        end
-        ambient=found
-    end
-    for part,base in pairs(ambient) do
-        if part.Parent then part.LocalTransparencyModifier=.10+.08*math.sin(t*1.8+part.Position.X*.07+part.Position.Z*.05) end
-    end
     local char=player.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
-    for i=#flying,1,-1 do
-        local e=flying[i]; local a=math.clamp((t-e.t)/.22,0,1)
-        if not root or a>=1 then transient:release(e.part); table.remove(flying,i)
-        else e.part.Position=e.start:Lerp(root.Position,a*a) end
-    end
+    worldVisuals.update(state,t,root,prefs.motion)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
-    for _,orb in ipairs(orbs:GetChildren()) do
-        local y=orb:GetAttribute("OriginY")
-        if y and root and (orb.Position-root.Position).Magnitude<70 then orb.Position=Vector3.new(orb.Position.X,y+math.sin(t*3+orb.Position.X*.08)*.24,orb.Position.Z) end
-    end
-    local active={}
-    for _,p in ipairs(Players:GetPlayers()) do if p.Character then active[p.Character]=true end end
-    for _,b in ipairs(bots:GetChildren()) do active[b]=true end
-    for model in pairs(active) do
-        local r=model:FindFirstChild("HumanoidRootPart")
-        if r then
-            local v,amount=visualFor(model)
-            local color,style=decorate(model,r,amount,t)
-            for i,orb in ipairs(v) do
-                local a=t*2.4+i*math.pi*2/math.max(1,#v)
-                if style=="comet" then
-                    orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+math.sin(t*3+i)*.35,2.2+(i-1)*.85))
-                else
-                    orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+math.sin(t*3+i)*.35,math.sin(a)*2.7)
-                end
-                orb.Color=style=="prism" and Color3.fromHSV((t*.12+i*.15)%1,.65,1) or color
-            end
-        end
-    end
-    for model,v in pairs(visuals) do
-        if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil; clearDecoration(model) end
-    end
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
         if t>=nextGuideAt then
@@ -599,52 +378,7 @@ RunService.RenderStepped:Connect(function(dt)
             arrow.TextColor3=color; guideText.TextColor3=color
         else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
     end
-    local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
-    local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
-    if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
-    local activityTarget=state and not state.inMatch and state.activityTarget and state.activity and t<state.activity.deadline
-    if activityTarget then
-        if not activityMarker then activityMarker=effectPart("Arcade target","cyan",2,state.activityTarget) end
-        activityMarker.Position=state.activityTarget+Vector3.new(0,math.sin(t*5)*.25,0)
-    elseif activityMarker then activityMarker:Destroy(); activityMarker=nil end
-    local charge=state and state.playing and state.chargePos and t<state.chargeUntil and not state.chargeUsed
-    if charge then
-        if not chargeMarker then
-            chargeMarker=effectPart("Dash recharge","cyan",1,state.chargePos)
-            chargeMarker.Shape=Enum.PartType.Cylinder; chargeMarker.Size=Vector3.new(.15,9,9); chargeMarker.Transparency=.28
-            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,30); tag.StudsOffset=Vector3.new(0,3.2,0); tag.MaxDistance=85; tag.Parent=chargeMarker
-            local l=Instance.new("TextLabel"); l.Name="Charge time"; l.BackgroundTransparency=1; l.Size=UDim2.fromScale(1,1); l.TextColor3=cyan; l.TextStrokeTransparency=.25; l.Font=Enum.Font.GothamBold; l.TextSize=15; l.Parent=tag
-        end
-        chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))*CFrame.Angles(0,0,math.pi/2)
-        chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="CHARGE "..math.ceil(state.chargeUntil-t).."s"
-    elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
-    local trialTarget=state and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and (state.trial.next>1 or state.tutorial>=2)
-    if trialTarget then
-        if not trialMarker then
-            trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)
-            trialMarker.Shape=Enum.PartType.Cylinder; trialMarker.Size=Vector3.new(.12,4.5,4.5); trialMarker.Transparency=.45
-        end
-        trialMarker.CFrame=CFrame.new(trialTarget-Vector3.new(0,2.62,0))*CFrame.Angles(0,0,math.pi/2)
-    elseif trialMarker then trialMarker:Destroy(); trialMarker=nil end
-    local relay=state and state.playing and state.relayPos and t<state.relayUntil
-    if relay then
-        if not relayMarker then
-            relayMarker=effectPart("Relay vault","gold",1,state.relayPos)
-            relayMarker.Shape=Enum.PartType.Cylinder; relayMarker.Size=Vector3.new(.15,12,12); relayMarker.Transparency=.45
-            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,36); tag.StudsOffset=Vector3.new(0,4,0); tag.MaxDistance=95; tag.Parent=relayMarker
-            local title=Instance.new("TextLabel"); title.Name="Relay time"; title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextColor3=gold; title.TextStrokeTransparency=.3; title.Font=Enum.Font.GothamBlack; title.TextSize=16; title.Parent=tag
-        end
-        relayMarker.CFrame=CFrame.new(state.relayPos+Vector3.new(0,.12,0))*CFrame.Angles(0,0,math.pi/2)
-        local tag=relayMarker:FindFirstChildOfClass("BillboardGui"); if tag then tag["Relay time"].Text="RELAY "..math.ceil(state.relayUntil-t).."s" end
-    elseif relayMarker then relayMarker:Destroy(); relayMarker=nil end
-    local show=state and state.playing and state.eventPos and t<state.eventUntil
-    if show then
-        if not eventMarker then
-            eventMarker=effectPart("Event beacon","purple",1,state.eventPos+Vector3.new(0,7,0))
-            eventMarker.Shape=Enum.PartType.Block; eventMarker.Size=Vector3.new(.5,14,.5); eventMarker.Transparency=.4
-        end
-        eventMarker.Position=state.eventPos+Vector3.new(0,7,0)
-    elseif eventMarker then eventMarker:Destroy(); eventMarker=nil end
+
 end)
 career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false; queueToggle.Visible=false
 if RunService:IsStudio() then require(script.Parent:WaitForChild("StudioAudit")).start(gui,stateEvent,fxEvent) end
