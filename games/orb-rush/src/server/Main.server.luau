@@ -453,7 +453,7 @@ local function anyQueued()
 end
 local function intermission()
     phase="INTERMISSION"; reconnects={}; votes={}; modeVotes={}; scores={}; participants={}; bots={}; results={}; seats={}; teams={}; departed={cyan=0,gold=0}; claimSerial=0; relayPos=nil; relayUntil=0
-    botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
+    botFolder:ClearAllChildren(); field.clear()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
     for p,st in pairs(players) do
         if st.queued then place(p,lobbyPos(p)); st.activity=nil; st.activityContact=nil end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
@@ -546,7 +546,7 @@ local function finish()
         winnerText=best>0 and (#names>1 and "Shared victory • "..best..unit or (names[1].." wins • "..best..unit)) or (mode=="haul" and "No full hauls completed" or "No points banked")
     end
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
-    orbFolder:ClearAllChildren()
+    field.clear()
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
         if st and s then
@@ -594,7 +594,7 @@ task.spawn(function()
     while true do
         while not anyQueued() do
             if phase~="WAITING" then
-                phase="WAITING"; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
+                phase="WAITING"; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
                 for p,st in pairs(players) do
                     local root=rootFor(p)
                     if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
