@@ -1,13 +1,16 @@
 -- Versioned career data; legacy numeric personal bests are merged without rewriting the old key.
 local Career=if script then require(script.Parent.Career) else require("./Career")
+local Experience=if script then require(script.Parent.Experience) else require("./Experience")
 local Profile = {}
 local function integer(v)
     return type(v) == "number" and v == v and v >= 0 and v < math.huge and math.floor(v) or 0
 end
 function Profile.normalize(raw)
-    local p = {version=5,best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",earned={},seasonPoints={},receipts={}}
+    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",earned={},seasonPoints={},receipts={}}
     if type(raw) == "number" then p.best=integer(raw); return p end
     if type(raw) ~= "table" then return p end
+    p.tutorialDone=raw.tutorialDone==true or integer(raw.rounds)>0
+    p.settings=Experience.settings(raw.settings)
     for _,key in ipairs({"best","soloBest","rounds","wins","orbs","deposits","points","largest","challengeXP"}) do p[key]=integer(raw[key]) end
     for _,kind in ipairs({"daily","weekly"}) do
         if type(raw[kind])=="table" then
@@ -78,7 +81,12 @@ function Profile.apply(raw, receipt, score, won)
 end
 function Profile.applyOperation(raw,entry)
     local p=Profile.normalize(raw)
-    if entry.kind=="equip" then
+    if entry.kind=="settings" then
+        if type(entry.key)=="string" and Experience.Settings[entry.key]~=nil and type(entry.value)=="boolean" then p.settings[entry.key]=entry.value end
+        return p
+    elseif entry.kind=="tutorial" then
+        p.tutorialDone=true; return p
+    elseif entry.kind=="equip" then
         if table.find(p.receipts,entry.id) then return p end
         if not Career.canEquip(p,entry.slot,entry.item) then return p end
         p[entry.slot]=entry.item
@@ -107,6 +115,6 @@ function Profile.applyOperation(raw,entry)
     return result
 end
 function Profile.public(p,day,week,season)
-    return {best=p.best,soloBest=p.soloBest,rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
+    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
 end
 return Profile
