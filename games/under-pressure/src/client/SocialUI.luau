@@ -1,5 +1,6 @@
 -- Public reactions, identity picker and live scorecards. No player-entered public chat text.
 local RS=game:GetService("ReplicatedStorage")
+local Mobile=require(RS:WaitForChild("Shared"):WaitForChild("MobileLayout"))
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Cosmetics=require(RS:WaitForChild("Shared"):WaitForChild("CosmeticCatalog"))
 local Layout=require(RS:WaitForChild("Shared"):WaitForChild("CrewLayout"))
@@ -35,7 +36,7 @@ local function animalPortrait(parent,q)
 end
 function S.new(gui,command,id)
  local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,accessory=1,pod=1,victory=1,nextReaction=0,unlocked={confetti=true}}
- local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
+ local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
  self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
  self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
@@ -43,7 +44,7 @@ function S.new(gui,command,id)
  local heading=label(panel,"Crew chatter",UDim2.new(0,10,0,5),UDim2.new(1,-58,0,23),15);self.heading=heading
  self.close=btn(panel,"X",UDim2.new(1,-44,0,3),UDim2.fromOffset(40,31),function()panel.Visible=false end)
  self.pages={}
- local function page(name,scroll)local f=Instance.new(scroll and "ScrollingFrame" or "Frame");if scroll then f.CanvasSize=UDim2.new();f.AutomaticCanvasSize=Enum.AutomaticSize.Y;f.ScrollingDirection=Enum.ScrollingDirection.Y;f.ScrollBarThickness=4 end;f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,37);f.Size=UDim2.new(1,-16,1,-43);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
+ local function page(name,scroll)local f=Instance.new(scroll and "ScrollingFrame" or "Frame");if scroll then f.CanvasSize=UDim2.new();f.AutomaticCanvasSize=Enum.AutomaticSize.Y;f.ScrollingDirection=Enum.ScrollingDirection.Y;f.ScrollBarThickness=6 end;f.BackgroundTransparency=1;f.Position=UDim2.new(0,8,0,37);f.Size=UDim2.new(1,-16,1,-43);f.Visible=false;f.Parent=panel;self.pages[name]=f;return f end
  local function toggle(name,title)if panel.Visible and self.page==name then panel.Visible=false;return end;self.page=name;panel.Visible=true;heading.Text=title;for k,p in pairs(self.pages) do p.Visible=k==name end end
  self.open=toggle
  self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards"),events=page("events"),patron=page("patron")},command)
@@ -64,7 +65,7 @@ function S.new(gui,command,id)
   self.close.Size=UDim2.fromOffset(plan.compact and 44 or 40,plan.compact and 44 or 31);self.close.Position=UDim2.new(1,-(plan.compact and 48 or 44),0,3)
   self.heading.Size=UDim2.new(1,-58,0,plan.compact and 42 or 23)
   for _,page in pairs(self.pages)do page.Position=UDim2.fromOffset(8,head);page.Size=UDim2.new(1,-16,1,-head-6)end
-  if self.lookBody then self.lookBody.Size=UDim2.new(1,-5,0,math.max(plan.compact and 270 or 1,panel.Size.Y.Offset-head-6)) end
+  if self.layoutLocker then self.layoutLocker(plan,math.max(1,panel.Size.Y.Offset-head-6)) end
   if self.party then RescueParty.resize(self.party,plan)end
   if self.lounge then LobbyUI.resize(self.lounge,plan)end
   if self.chatButtons then
@@ -72,7 +73,7 @@ function S.new(gui,command,id)
    self.feed.Position=UDim2.fromOffset(4,math.ceil(#self.chatButtons/4)*(tap+3)+2)
   end
   if self.deckScroll then for _,b in ipairs(self.deckScroll:GetChildren())do if b:IsA("TextButton")then b.Size=UDim2.new(1,-8,0,plan.compact and 44 or 29)end end end
-  if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,plan.compact and 52 or 0);self.helpLabel.Size=UDim2.new(.94,0,0,plan.compact and 136 or 164);self.helpLabel.TextSize=plan.compact and 12 or 14 end
+  if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,plan.compact and not harbor and 52 or 0);self.helpLabel.Size=UDim2.new(.94,0,0,164);self.helpLabel.TextSize=14;self.helpLabel.AutomaticSize=Enum.AutomaticSize.Y end
   for _,v in ipairs(strip:GetChildren())do if v:IsA("TextButton")then v.TextSize=plan.compact and 11 or 12 end end
  end
  function self:station(key)
@@ -102,7 +103,7 @@ function S.new(gui,command,id)
  local preview=Instance.new("Frame");preview.Position=UDim2.fromScale(.02,.03);preview.Size=UDim2.fromScale(.39,.76);preview.BackgroundTransparency=1;preview.Parent=look
  local category=1;local options={{key="animal",title="Animal",values=Rules.animals},{key="suit",title="Suit",values=Rules.suits},{key="accessory",title="Gear",values=Rules.accessories},{key="pod",title="Pod",values=Rules.pods},{key="victory",title="Win",values=Rules.victories}}
  local tabButtons={};local choice=label(look,"",UDim2.fromScale(.57,.29),UDim2.fromScale(.28,.23),14)
- local summary=label(look,"",UDim2.fromScale(.44,.54),UDim2.fromScale(.54,.22),11);local equip
+ local summary=label(look,"",UDim2.fromScale(.44,.54),UDim2.fromScale(.54,.22),13);local equip
  local function canWear()
   if not self.unlocked[Rules.victories[self.victory]] then return false end
   for _,o in ipairs(options)do if o.key~="victory" and not Cosmetics.allowed(self.unlocked,o.key,o.values[self[o.key]]) then return false end end;return true
@@ -110,7 +111,7 @@ function S.new(gui,command,id)
  local function refresh()
   local opt=options[category];choice.Text=category==5 and Rules.victoryNames[opt.values[self[opt.key]]] or string.upper(opt.values[self[opt.key]]);choice.BackgroundTransparency=0;choice.BackgroundColor3=category==2 and colors[self.suit] or C(222,235,218);choice.TextColor3=C(38,68,83);rounded(choice,8)
   local v=Rules.victories[self.victory];local allowed=canWear();local requirement=Cosmetics.requirement(opt.key,opt.values[self[opt.key]],self.state and self.state.logbook or {});summary.Text=requirement and ((Cosmetics.allowed(self.unlocked,opt.key,opt.values[self[opt.key]]) and "Unlocked • " or "Locked • ")..requirement) or category==5 and ((allowed and "Unlocked • " or "Locked • ")..Rules.victoryRequirements[v]) or icons[Rules.animals[self.animal]].." / "..Rules.suits[self.suit].."\n"..Rules.accessories[self.accessory].." / "..Rules.pods[self.pod];if equip then equip.Active=allowed;equip.Text=allowed and "Wear this look" or "Locked look";equip.BackgroundColor3=allowed and C(61,119,132) or C(111,130,134)end
-  for i,b in ipairs(tabButtons) do b.BackgroundColor3=i==category and C(172,143,78) or C(61,119,132)end
+  for i,b in ipairs(tabButtons) do b.BackgroundColor3=i==category and C(235,206,143) or C(42,99,114);b.TextColor3=i==category and C(38,68,83) or C(244,250,232);b.Text=(i==category and "✓ " or "")..options[i].title end
   preview:ClearAllChildren();self.victoryPreview=nil
   local q={id="preview",name="",animal=Rules.animals[self.animal],suit=Rules.suits[self.suit],accessory=Rules.accessories[self.accessory],pod=Rules.pods[self.pod]}
   if category==5 then self.victoryPreview=VictoryArt.create(preview,q,Rules.victories[self.victory])
@@ -121,10 +122,34 @@ function S.new(gui,command,id)
  end;self.refresh=refresh
  for i,opt in ipairs(options) do tabButtons[i]=btn(look,opt.title,UDim2.fromScale(.43+(i-1)*.112,.02),UDim2.fromScale(.108,.2),function()category=i;refresh()end)end
  local function move(delta)local o=options[category];self[o.key]=(self[o.key]-1+delta)%#o.values+1;refresh()end
- btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end)
- btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then local available={};for j,value in ipairs(o.values)do if Cosmetics.allowed(self.unlocked,o.key,value) then table.insert(available,j)end end;self[o.key]=available[math.random(#available)]end end;refresh()end)
- equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not canWear() then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then panel.Visible=false end end);refresh()
- local help=page("help",true);self.helpLabel=label(help,"Six dives. Risk varies secretly each dive. Escape to bank points: +1 for the only deliberate launch, +2 for escaping immediately before an implosion. Bonuses stack. Timeout = base escape. Stay risks everything. An implosion gives everyone aboard zero. Highest total wins. Join the rescue pod party when safe!",UDim2.fromScale(0,0),UDim2.new(1,0,0,164),14)
+ local prev=btn(look,"‹",UDim2.fromScale(.44,.29),UDim2.fromScale(.12,.23),function()move(-1)end);local nextChoice=btn(look,"›",UDim2.fromScale(.86,.29),UDim2.fromScale(.12,.23),function()move(1)end);prev.Name="PreviousCosmetic";nextChoice.Name="NextCosmetic"
+ local random=btn(look,"Surprise me",UDim2.fromScale(.02,.81),UDim2.fromScale(.39,.17),function()for _,o in ipairs(options)do if o.key~="victory" then local available={};for j,value in ipairs(o.values)do if Cosmetics.allowed(self.unlocked,o.key,value) then table.insert(available,j)end end;self[o.key]=available[math.random(#available)]end end;refresh()end)
+ equip=btn(look,"Wear this look",UDim2.fromScale(.44,.81),UDim2.fromScale(.54,.17),function()local v=Rules.victories[self.victory];if not canWear() then return end;local ok,accepted=pcall(function()return command:InvokeServer("identity",Rules.animals[self.animal],Rules.suits[self.suit],Rules.accessories[self.accessory],Rules.pods[self.pod],v)end);if ok and accepted then if self.page=="look" then panel.Visible=false end else summary.Text="Look could not be saved. Try again." end end);refresh()
+ self.layoutLocker=function(plan,available)
+  if plan.compact then
+   local g=Mobile.locker(math.min(plan.w*.96-24,620-24))
+   look.Size=UDim2.new(1,-5,0,g.height)
+   for i,b in ipairs(tabButtons)do
+    local col=(i-1)%g.cols;local row=math.floor((i-1)/g.cols)
+    b.Position=UDim2.new(col/g.cols,2,0,row*(g.tap+g.gap));b.Size=UDim2.new(1/g.cols,-g.gap,0,g.tap);b.TextSize=12
+   end
+   preview.Position=UDim2.new(.18,0,0,g.previewY);preview.Size=UDim2.new(.64,0,0,g.previewH)
+   prev.Position=UDim2.fromOffset(2,g.choiceY);prev.Size=UDim2.fromOffset(g.tap,g.tap)
+   nextChoice.Position=UDim2.new(1,-g.tap-2,0,g.choiceY);nextChoice.Size=UDim2.fromOffset(g.tap,g.tap)
+   choice.Position=UDim2.fromOffset(g.tap+7,g.choiceY);choice.Size=UDim2.new(1,-2*g.tap-14,0,g.tap)
+   summary.Position=UDim2.new(.03,0,0,g.summaryY);summary.Size=UDim2.new(.94,0,0,g.summaryH);summary.TextSize=14
+   random.Position=UDim2.new(.02,0,0,g.footerY);random.Size=UDim2.new(.46,0,0,g.tap)
+   equip.Position=UDim2.new(.51,0,0,g.footerY);equip.Size=UDim2.new(.47,0,0,g.tap)
+  else
+   look.Size=UDim2.new(1,-5,0,math.max(167,available))
+   for i,b in ipairs(tabButtons)do b.Position=UDim2.fromScale(.43+(i-1)*.112,.02);b.Size=UDim2.fromScale(.108,.2);b.TextSize=12 end
+   preview.Position=UDim2.fromScale(.02,.03);preview.Size=UDim2.fromScale(.39,.76)
+   prev.Position=UDim2.fromScale(.44,.29);prev.Size=UDim2.fromScale(.12,.23);nextChoice.Position=UDim2.fromScale(.86,.29);nextChoice.Size=UDim2.fromScale(.12,.23)
+   choice.Position=UDim2.fromScale(.57,.29);choice.Size=UDim2.fromScale(.28,.23);summary.Position=UDim2.fromScale(.44,.54);summary.Size=UDim2.fromScale(.54,.22);summary.TextSize=13
+   random.Position=UDim2.fromScale(.02,.81);random.Size=UDim2.fromScale(.39,.17);equip.Position=UDim2.fromScale(.44,.81);equip.Size=UDim2.fromScale(.54,.17)
+  end
+ end
+ local help=page("help",true);self.helpLabel=label(help,"SIX DIVES\nEscape to bank the points shown. Stay to risk those points for the next depth.\n\nYour choice is private; change it until the timer ends. No input = base escape.\n\n+1 Solo Launch: only deliberate escape. +2 Close Call: escape just before collapse. Bonuses stack.\n\nHull risk varies secretly. Collapse costs all unbanked points for that dive. Highest total after six dives wins. Cheer from the rescue pod party.",UDim2.fromScale(0,0),UDim2.new(1,0,0,164),14);self.helpLabel.AutomaticSize=Enum.AutomaticSize.Y;self.helpLabel.TextXAlignment=Enum.TextXAlignment.Left;self.helpLabel.TextYAlignment=Enum.TextYAlignment.Top
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
@@ -181,10 +206,11 @@ function S:update(s)
    for i=1,math.min(3,#ranks) do local q=ranks[i];local card=Instance.new("Frame");card.Position=UDim2.new((i-1)/3,2,0,2);card.Size=UDim2.new(1/3,-4,1,-4);card.BackgroundColor3=q.displayRank==1 and C(235,196,117) or C(117,173,177);card.Parent=podium;rounded(card,10);animalPortrait(card,q);local title=label(card,"#"..q.displayRank.." "..q.name.."\n"..q.total.." pts",UDim2.fromScale(.03,.68),UDim2.fromScale(.94,.30),12);title.TextColor3=C(31,57,74) end
   end
   for _,q in ipairs(ranks) do
-   local a,c=Layout.kind(q.id,q.animal,q.suit);local line=Instance.new("TextLabel");line.Size=UDim2.new(1,-8,0,29);line.BackgroundColor3=colors[c];line.TextColor3=C(32,55,68);line.Font=Enum.Font.GothamBold;line.TextSize=12;line.TextXAlignment=Enum.TextXAlignment.Left;line.TextTruncate=Enum.TextTruncate.AtEnd
+   local a,c=Layout.kind(q.id,q.animal,q.suit);local line=Instance.new("Frame");line.Name="ScoreRow";line.Size=UDim2.new(1,-8,0,48);line.BackgroundColor3=C(225,237,224);line.Parent=self.scoreScroll;rounded(line,7)
+   local stripe=Instance.new("Frame");stripe.BackgroundColor3=colors[c];stripe.BorderSizePixel=0;stripe.Size=UDim2.fromOffset(5,48);stripe.Parent=line;rounded(stripe,3)
    local delta=q.previousRank and q.previousRank-q.displayRank or 0
-   line.Text="  #"..q.displayRank.."  "..q.name..(q.id==self.id and " (you)" or "").."  ["..icons[a].."]   "..q.total.." pts  "..(s.phase=="break" and (delta>0 and "↑"..delta or delta<0 and "↓"..(-delta) or "") or "").."  "..q.status
-   line.Parent=self.scoreScroll;rounded(line,7)
+   local rankName=label(line,"#"..q.displayRank.."  "..q.name..(q.id==self.id and " (you)" or ""),UDim2.new(0,10,0,0),UDim2.new(1,-128,1,0),13);rankName.TextColor3=C(25,48,60);rankName.TextXAlignment=Enum.TextXAlignment.Left;rankName.TextWrapped=true;rankName.TextTruncate=Enum.TextTruncate.AtEnd
+   local score=label(line,q.total.." pts  "..(s.phase=="break" and (delta>0 and "↑"..delta or delta<0 and "↓"..(-delta) or "") or "").."\n"..q.status,UDim2.new(1,-115,0,0),UDim2.fromOffset(108,48),13);score.Name="ScoreAndStatus";score.TextColor3=C(25,48,60);score.TextXAlignment=Enum.TextXAlignment.Right
   end
   if final then for _,award in ipairs({{"deepest","Deepest Diver"},{"early","Early Bird"},{"implosions","Deep Trouble"},{"soloEscapes","Last Aboard Legend"},{"closeCalls","Close Call Champion"},{"soloLaunches","Lone Launch Legend"}}) do
    local top=0;local names={};for _,q in ipairs(ranks) do local val=q[award[1]] or 0;if val>top then top=val;names={q.name} elseif val==top and val>0 then table.insert(names,q.name)end end
@@ -192,7 +218,7 @@ function S:update(s)
   end end
  end
  local phaseKey=s.match..":"..s.round..":"..s.phase
- if self.phaseKey~=phaseKey then self.phaseKey=phaseKey;if s.phase=="break" or final then self.panel.Visible=false elseif self.page=="scores" then self.panel.Visible=false end end
+ if self.phaseKey~=phaseKey then self.phaseKey=phaseKey end -- Main closes optional drawers on a new compact timed choice.
  local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching and not self.compact then self.open("deck","Rescue pod party • watch live") end;self.wasWatching=watching
 end
 function S:frame(reduced)if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end;if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end

@@ -164,3 +164,15 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  end end
 end
 print("Mobile crew office and result layout preserve 44px touch targets and disjoint rows")
+
+-- Local accessibility policy and locker geometry, not actual rendering.
+assert(ML.reducedMotion(true,false) and ML.reducedMotion(false,true) and not ML.reducedMotion(false,false))
+assert(ML.backgroundTransparency(.10,0)==0 and ML.backgroundTransparency(.10,1)==.10)
+assert(math.abs(ML.backgroundTransparency(.10,.5)-.05)<.0001)
+for _,w in ipairs({216,240,280,320,390,570,667,1024})do
+ local g=ML.locker(w)
+ assert(w/g.cols-g.gap>=44,"locker tabs must remain touch sized")
+ assert(g.choiceY>=g.previewY+g.previewH and g.summaryY>=g.choiceY+g.tap)
+ assert(g.footerY>=g.summaryY+g.summaryH and g.height>=g.footerY+g.tap)
+end
+print("Accessibility preferences and locker geometry passed")

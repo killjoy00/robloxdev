@@ -108,4 +108,22 @@ function M.resultLayout(plan)
  local detailY=h-clockH-detailH-6
  return {h=h,side=false,header=header,contentY=header,contentH=math.max(1,detailY-header-3),detailY=detailY,detailH=detailH,clockY=h-clockH-3,clockH=clockH,reactionH=48}
 end
+-- Local accessibility policy, independent of the match engine.
+function M.reducedMotion(system,user)
+ return system==true or user==true
+end
+function M.backgroundTransparency(base,preferred)
+ return math.clamp(base,0,1)*math.clamp(preferred,0,1)
+end
+function M.locker(width)
+ local cols=width>=250 and 5 or 3
+ local gap,tap=4,44
+ local previewY=math.ceil(5/cols)*(tap+gap)+4
+ local previewH=120
+ local choiceY=previewY+previewH+6
+ local summaryY=choiceY+tap+6
+ local summaryH=68
+ local footerY=summaryY+summaryH+6
+ return {cols=cols,gap=gap,tap=tap,previewY=previewY,previewH=previewH,choiceY=choiceY,summaryY=summaryY,summaryH=summaryH,footerY=footerY,height=footerY+tap+6}
+end
 return M
