@@ -314,6 +314,7 @@ function Arena.lobby(parent)
         Arena.sign(folder,"Podium rank",Vector3.new(x,h+3,z+14),tostring(i),"",white,100)
     end
     local board=Arena.sign(folder,"Career leaderboard",Vector3.new(0,10,z+24),"SERVER BESTS","Waiting for players",Arena.Colors.gold,350)
+    local seasonal=Arena.sign(folder,"Season marquee",Vector3.new(0,9,z+2),"SEASON EVENT","Earn a limited seasonal trail",Arena.Colors.purple,280)
     local live=Arena.sign(folder,"Live match",Vector3.new(-34,7,z+12),"LIVE ARENA","Waiting for next match",Arena.Colors.cyan,280)
     live.TextWrapped=true; live.Size=UDim2.fromScale(1,.42)
     flat(folder,"Live kiosk base",-34,.45,z+12,9,.9,4,Color3.fromRGB(38,58,88),Enum.Material.Metal,true)
@@ -340,10 +341,13 @@ function Arena.lobby(parent)
         flat(course,"Trial step "..i,x,y-.45,zz,6.5,.9,5,Color3.fromRGB(53,71,100),Enum.Material.Metal,true)
         flat(course,"Trial stripe "..i,x,y+.035,zz,6.2,.07,4.7,i==1 and Arena.Colors.cyan or (i==#points and Arena.Colors.gold or Arena.Colors.purple),Enum.Material.Neon,false).Transparency=.38
         checkpoints[i]=Vector3.new(x,y+2.8,zz)
+        local marker=flat(course,"Checkpoint marker "..i,x,y+.11,zz,.15,.15,.15,Arena.Colors.purple,nil,false); marker.Transparency=1
+        local board=Instance.new("BillboardGui"); board.Size=UDim2.fromOffset(46,26); board.StudsOffset=Vector3.new(0,1.4,0); board.MaxDistance=30; board.Parent=marker
+        local number=Instance.new("TextLabel"); number.Size=UDim2.fromScale(1,1); number.BackgroundTransparency=1; number.Text=tostring(i); number.TextColor3=i==1 and Arena.Colors.cyan or (i==#points and Arena.Colors.gold or white); number.Font=Enum.Font.GothamBlack; number.TextSize=16; number.TextStrokeTransparency=.3; number.Parent=board
     end
     Arena.sign(course,"Start",checkpoints[1]+Vector3.new(0,3,0),"TIME TRIAL","Jump across the numbered course",Arena.Colors.cyan,240)
     Arena.sign(course,"Finish",checkpoints[#points]+Vector3.new(0,3,0),"FINISH","Personal session best",Arena.Colors.gold,180)
-    return {folder=folder,podium=podium,board=board,live=live,spawn=spawn,checkpoints=checkpoints}
+    return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints}
 end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
