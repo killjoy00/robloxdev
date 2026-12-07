@@ -382,7 +382,7 @@ end
 local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
-    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId)
+    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId); Arena.modeArt(map,mode)
     if mode=="vault" then updateVault(Rules.RoundSeconds,false) end
     local roster={}
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
