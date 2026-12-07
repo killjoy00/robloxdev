@@ -7,13 +7,13 @@ local UI=require(script.Parent.UI)
 function Scene.create(player,gui)
     local self={enabled=true,shot=nil}
     local banner=Instance.new("Frame"); banner.Name="Arena reveal"; banner.AnchorPoint=Vector2.new(.5,.5)
-    banner.Position=UDim2.fromScale(.5,.81); banner.Size=UDim2.new(.86,0,0,114); banner.BackgroundColor3=UI.color.dark; banner.BackgroundTransparency=.12; banner.BorderSizePixel=0; banner.Visible=false; banner.ZIndex=10; banner.Parent=gui
+    banner.Position=UDim2.fromScale(.5,.81); banner.Size=UDim2.new(.86,0,0,114); banner.BackgroundColor3=UI.color.dark; banner.BackgroundTransparency=.045; banner.BorderSizePixel=0; banner.Visible=false; banner.ZIndex=10; banner.Parent=gui
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,12); corner.Parent=banner
     local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(460,114); limit.Parent=banner
-    local stroke=Instance.new("UIStroke"); stroke.Color=UI.color.cyan; stroke.Transparency=.35; stroke.Parent=banner
-    local title=Instance.new("TextLabel"); title.Name="Scene title"; title.Size=UDim2.new(1,-16,0,34); title.Position=UDim2.fromOffset(8,3); title.TextSize=20; title.Font=Enum.Font.GothamBlack; title.TextColor3=UI.color.white; title.BackgroundTransparency=1; title.TextTruncate=Enum.TextTruncate.AtEnd; title.ZIndex=11; title.Parent=banner
-    local subtitle=Instance.new("TextLabel"); subtitle.Name="Scene goal"; subtitle.Size=UDim2.new(1,-16,0,28); subtitle.Position=UDim2.fromOffset(8,37); subtitle.TextSize=13; subtitle.Font=Enum.Font.GothamBold; subtitle.TextColor3=UI.color.muted; subtitle.BackgroundTransparency=1; subtitle.TextWrapped=true; subtitle.ZIndex=11; subtitle.Parent=banner
-    local skip=Instance.new("TextButton"); skip.Name="Skip reveal"; skip.Text="SKIP  ›"; skip.TextColor3=UI.color.muted; skip.Font=Enum.Font.GothamBold; skip.TextSize=12; skip.BackgroundTransparency=1; skip.Position=UDim2.new(1,-80,1,-44); skip.Size=UDim2.fromOffset(76,44); skip.ZIndex=12; skip.Parent=banner
+    local stroke=UI.edge(banner,UI.color.cyan,.32); UI.finish(banner,true)
+    local title=Instance.new("TextLabel"); title.Name="Scene title"; title.Size=UDim2.new(1,-16,0,34); title.Position=UDim2.fromOffset(8,3); title.TextSize=22; title.Font=UI.font.display; title.TextColor3=UI.color.white; title.BackgroundTransparency=1; title.TextTruncate=Enum.TextTruncate.AtEnd; title.ZIndex=11; title.Parent=banner
+    local subtitle=Instance.new("TextLabel"); subtitle.Name="Scene goal"; subtitle.Size=UDim2.new(1,-16,0,28); subtitle.Position=UDim2.fromOffset(8,37); subtitle.TextSize=13; subtitle.Font=UI.font.body; subtitle.TextColor3=UI.color.muted; subtitle.BackgroundTransparency=1; subtitle.TextWrapped=true; subtitle.ZIndex=11; subtitle.Parent=banner
+    local skip=Instance.new("TextButton"); skip.Name="Skip reveal"; skip.Text="SKIP  ›"; skip.TextColor3=UI.color.cyan; skip.Font=Enum.Font.GothamBold; skip.TextSize=12; skip.BackgroundTransparency=1; skip.Position=UDim2.new(1,-80,1,-44); skip.Size=UDim2.fromOffset(76,44); skip.ZIndex=12; skip.Parent=banner
     skip.Activated:Connect(function() self:stop() end)
     function self:stop()
         local shot=self.shot; self.shot=nil; banner.Visible=false
@@ -34,7 +34,7 @@ function Scene.create(player,gui)
         if seconds<.35 or cam.ViewportSize.Y<390 then return end
         self.shot={camera=cam,subject=cam.CameraSubject,kind=kind,start=os.clock(),duration=seconds}
         cam.CameraType=Enum.CameraType.Scriptable
-        title.Text=heading; subtitle.Text=goal; banner.Visible=kind=="intro"
+        title.Text=heading; subtitle.Text=goal; stroke.Color=kind=="intro" and UI.color.cyan or UI.color.gold; banner.Visible=kind=="intro"
     end
     function self:setEnabled(value)
         self.enabled=value; if not value then self:stop() end
