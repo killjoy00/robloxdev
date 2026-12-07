@@ -104,10 +104,13 @@ local function visibility()
     local training=lobby and not state.queued and state.tutorial<3
     local activity=lobby and state.activityTarget~=nil
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
-    if state.playing then put(guide,plan.guide)
+    if state.playing then put(guide,plan.guide); put(dash,plan.dash)
     else
         guide.Position=UDim2.fromOffset(math.floor((plan.w-math.min(240,plan.w-16))/2),math.max(4,ballotPlan.dock.y-48))
         guide.Size=UDim2.fromOffset(math.min(240,plan.w-16),40)
+        if training and state.tutorial==2 then
+            dash.AnchorPoint=Vector2.zero; dash.Position=UDim2.fromOffset(math.floor((plan.w-104)/2),math.max(4,ballotPlan.dock.y-103)); dash.Size=UDim2.fromOffset(104,49)
+        end
     end
     if lobby and not profileOpen and not voting then
         -- Short instructional status, not the entire competitive HUD.
