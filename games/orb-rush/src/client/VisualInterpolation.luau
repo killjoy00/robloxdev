@@ -77,18 +77,27 @@ function I.create(world)
                 end
             end
             local ordered={}
-            for key,spec in pairs(found) do
-                if not groups[key] then table.insert(ordered,spec) end
-            end
-            table.sort(ordered,function(a,b) return a.distance<b.distance end)
+            for _,spec in pairs(found) do table.insert(ordered,spec) end
+            table.sort(ordered,function(a,b)
+                -- Small retention bias avoids rebuilding an assembly at equal distance.
+                return a.distance-(groups[a.key] and 2 or 0)<b.distance-(groups[b.key] and 2 or 0)
+            end)
             local used=0
-            for _,g in pairs(groups) do used+=#g.parts end
+            local keep={}
             for _,spec in ipairs(ordered) do
-                if used+#spec.parts<=MAX_PARTS then
-                    add(spec.key,spec)
-                    if groups[spec.key] then used+=#spec.parts end
-                end
+                if used+#spec.parts<=MAX_PARTS then keep[spec.key]=spec; used+=#spec.parts end
             end
+            for key,g in pairs(groups) do
+                local spec=keep[key]
+                local same=spec and #spec.parts==#g.parts
+                if same then
+                    local wanted={}
+                    for _,p in ipairs(spec.parts) do wanted[p]=true end
+                    for _,e in ipairs(g.parts) do if not wanted[e.source] then same=false; break end end
+                end
+                if not same then remove(key,g) end
+            end
+            for key,spec in pairs(keep) do if not groups[key] then add(key,spec) end end
         end
         local alpha=P.smoothAlpha(dt,17)
         for key,g in pairs(groups) do
