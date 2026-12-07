@@ -21,7 +21,7 @@ modules=[
     ("CareerPanel","src/client/CareerPanel.luau",{"require(RS.Shared.Career)":"Career","require(RS.Shared.Experience)":"Experience","require(script.Parent.CosmeticPreview)":"CosmeticPreview","require(script.Parent.UI)":"UI"}),
     ("MiniMap","src/client/MiniMap.luau",{"require(script.Parent.UI)":"UI"}),
     ("HudView","src/client/HudView.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Arcade)":"Arcade","require(script.Parent.CareerPanel)":"CareerPanel","require(script.Parent.MiniMap)":"MiniMap","require(script.Parent.Presentation)":"Presentation","require(script.Parent.PlayerCamera)":"PlayerCamera","require(script.Parent.CharacterMotion)":"CharacterMotion","require(script.Parent.UI)":"UI","require(script.Parent.ArenaTile)":"ArenaTile"}),
-    ("HudLayout","src/client/HudLayout.luau",{}),
+    ("HudLayout","src/client/HudLayout.luau",{'require(game:GetService("ReplicatedStorage").Shared.Layout)':"Layout"}),
     ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
     ("OrbArt","src/client/OrbArt.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
