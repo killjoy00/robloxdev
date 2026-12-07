@@ -1,0 +1,17 @@
+{
+  "batch": "orb-environment-v4",
+  "models": [
+    "stadium-arch-low",
+    "sky-engine-low",
+    "temple-portal-low",
+    "reactor-core-low",
+    "frost-crystal-low",
+    "harbor-crane-low",
+    "transit-kiosk",
+    "transit-kiosk-low",
+    "temple-relic",
+    "temple-relic-low",
+    "utility-station",
+    "utility-station-low"
+  ]
+}
