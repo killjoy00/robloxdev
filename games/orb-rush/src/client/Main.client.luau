@@ -68,7 +68,8 @@ local function visibility()
     career.Visible=careerToggle.Visible and showCareer
     local modal=career.Visible and plan and plan.short
     local tinyVote=vote.Visible and plan and plan.tiny
-    top.Visible=not modal and not tinyVote
+    local scoreModal=state.playing and showScores and plan and plan.short
+    top.Visible=not modal and not tinyVote and not scoreModal
     if modal then
         careerToggle.Position=UDim2.fromOffset(8,4); careerToggle.Size=UDim2.fromOffset(104,44)
         career.Position=UDim2.fromOffset(8,52); career.Size=UDim2.fromOffset(plan.w-16,plan.h-60)
@@ -83,15 +84,19 @@ local function visibility()
     end
     careerToggle.Text=career.Visible and "Close" or "Career"
     careerToggle.ZIndex=3
-    mute.Visible=not result.Visible and not modal
+    mute.Visible=not result.Visible and not modal and not scoreModal
     if showCareer or result.Visible or vote.Visible then toast.Visible=false end
     toggle.Visible=state.playing and compact
+    if plan then
+        put(toggle,plan.scoreButton)
+        if scoreModal then toggle.Position=UDim2.fromOffset(plan.scoreButton.x,4) end
+    end
     lead.Visible=state.playing and (not compact or showScores)
     spectate.Visible=state.phase=="PLAYING" and not state.inMatch and not showCareer and (state.tutorial>=3 or state.queued)
     spectate.Text=cameraFX.watching and "Next view" or "Watch"
     if not spectate.Visible and cameraFX.watching then cameraFX:restore(); watchingName=nil end
     if not prefs.minimap or showScores or (plan and plan.h<300) then minimap.frame.Visible=false end
-    guide.Visible=state.playing or (not cameraFX.watching and not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<3 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
+    guide.Visible=(state.playing and not scoreModal) or (not cameraFX.watching and not showCareer and not state.inMatch and not result.Visible and (state.activityTarget~=nil or state.tutorial<3 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
 end
 local viewportConnection=nil
 local function hookCamera()
