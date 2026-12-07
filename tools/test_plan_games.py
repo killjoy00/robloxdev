@@ -37,6 +37,33 @@ class WorkspaceTests(unittest.TestCase):
         b, p = select(g, "push", ["tools/plan_games.py"])
         self.assertEqual(len(b), 2); self.assertEqual(len(p), 1)
         self.assertEqual(select(g, "push", ["README.md"]), ([], []))
+    def test_source_release_with_workflow_changes(self):
+        self.registry["games"][1].update(place_id="200", universe_id="20", auto_publish=True)
+        g = validate(self.registry, self.root)
+        paths = ["games/new-game/src/main.luau", ".github/workflows/build.yml",
+                 ".github/workflows/new-game-art.yml", "tools/plan_games.py",
+                 "tools/test_plan_games.py", ""]
+        b, p = select(g, "push", paths)
+        self.assertEqual(len(b), 2)
+        self.assertEqual([x["game"] for x in p], ["new-game"])
+        b, p = select(g, "push", paths + ["games/star-run/src/main.luau"])
+        self.assertEqual(len(p), 2)
+        # Runtime shared package changes still affect all auto-publish games.
+        b, p = select(g, "push", paths + ["packages/runtime/module.luau"])
+        self.assertEqual(len(p), 2)
+        # Unknown diff never publishes an unrelated place.
+        b, p = select(g, "push", None)
+        self.assertEqual(len(b), 2)
+        self.assertEqual(p, [])
+    def test_actual_orb_release_routing(self):
+        games = validate(json.loads((ROOT / "games.json").read_text()), ROOT)
+        paths = ["games/orb-rush/src/client/Main.client.luau", ".github/workflows/build.yml",
+                 ".github/workflows/orb-rush-environment-art.yml",
+                 "tools/plan_games.py", "tools/test_plan_games.py", ""]
+        builds, publishes = select(games, "push", paths)
+        self.assertEqual(len(builds), len(games))
+        self.assertEqual([(x["game"], x["place_id"], x["universe_id"]) for x in publishes],
+                         [("orb-rush", "130425295935465", "10780662936")])
     def test_isolated_registration(self):
         previous = {"schema": 1, "games": self.registry["games"][:1]}
         paths = ["games.json", "games/new-game/src/main.luau", ".github/workflows/new-game-publish.yml", "tools/plan_games.py", "tools/test_plan_games.py", ""]
