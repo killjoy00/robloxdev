@@ -510,3 +510,47 @@ for step=0,2 do
     end
 end
 print("ORB_SHARED_FORMATION_AND_TRAINING_DEMO_PASS")
+
+-- Signature art development: test the actual articulated choreography and
+-- the exact header geometry consumed by HudLayout, not Roblox gameplay.
+local Choreo=require("../src/shared/RunnerChoreography")
+for _,event in ipairs({"dash","bank","jump","land","victory"}) do
+    assert(Choreo.envelope(event,0)==0 and Choreo.envelope(event,1)==0)
+    local maximum,previous=0,0
+    for i=0,1000 do
+        local weight=Choreo.envelope(event,i/1000)
+        assert(weight>=0 and weight<=1 and math.abs(weight-previous)<.05,event)
+        maximum=math.max(maximum,weight); previous=weight
+    end
+    assert(maximum>.98,event)
+end
+for i=0,200 do
+    local phase=i/200*2*math.pi
+    local z,lift=Choreo.foot(phase,1)
+    assert(math.abs(z)<=.831 and lift>=0 and lift<=.481)
+    local hip,knee,d=Choreo.leg(-1.94+lift,z,.99,1.01)
+    local actualY=-.99*math.cos(hip)-1.01*math.cos(hip+knee)
+    local actualZ=-.99*math.sin(hip)-1.01*math.sin(hip+knee)
+    local desired=math.sqrt((-1.94+lift)^2+z*z)
+    assert(math.abs(actualY-(-1.94+lift)*d/desired)<.0001,"hip/knee vertical solve")
+    assert(math.abs(actualZ-z*d/desired)<.0001,"hip/knee forward solve")
+    assert(knee<=0 and knee>=-math.pi and hip==hip)
+end
+local idleZ,idleLift=Choreo.foot(3.2,0)
+assert(idleZ==0 and idleLift==0)
+local leftZ,leftLift=Choreo.foot(.58*2*math.pi-.00001,1)
+local rightZ,rightLift=Choreo.foot(.58*2*math.pi+.00001,1)
+assert(math.abs(leftZ-rightZ)<.001 and math.abs(leftLift-rightLift)<.001)
+for _,v in ipairs({{280,230,true},{320,230,true},{360,260,true},{390,270,true},{390,390,true},{390,440,true},{390,780,true},{844,350,true},{1280,720,false},{1920,1080,false}}) do
+    local plan=L.plan(v[1],v[2],v[3])
+    local header=L.header(plan.short)
+    assert(header.captionY+header.captionH<=header.numberY)
+    assert(header.numberY+header.numberH<=header.meterY)
+    assert(header.meterY+header.meterH<=header.hintY)
+    assert(header.hintY+header.hintH<=plan.top.h)
+    assert(L.fits(plan.vote,v[1],v[2]) and L.fits(plan.guide,v[1],v[2]))
+    assert(not L.overlap(plan.guide,plan.dash),"guide covers dash at "..v[1].."x"..v[2])
+    if plan.voteOverlay then assert(plan.vote.y==54) else assert(plan.vote.y>=plan.mute.y+plan.mute.h) end
+    if plan.expandedVote then assert(52+55+51<=162 and 162+14<=plan.vote.h) end
+end
+print("ORB_ARTICULATED_GAIT_AND_HUD_COMPOSITION_PASS")
