@@ -323,3 +323,49 @@ local allSeasons=P.normalize({earned={winter=true,bloom=true,solar=true,neon=tru
 assert(C.canEquip(allSeasons,"title","season_master"))
 assert(P.normalize({title="season_master",earned={winter=true}}).title=="rookie")
 print("ORB_EXPERIENCE_EVENTS_TUTORIAL_SETTINGS_COLLECTIONS_PASS")
+
+-- Deterministic traversal mechanisms and bespoke animation envelopes.
+local Mechanic=require("../src/shared/MechanicRules")
+local Pose=require("../src/shared/MotionPose")
+for _,id in ipairs(R.Maps) do
+    local cfg=Mechanic.Config[id]
+    assert(cfg and cfg.label and cfg.period>0 and cfg.open<=cfg.period)
+    assert(Mechanic.cycle(cfg,0)==true)
+    assert(Mechanic.cycle(cfg,cfg.period)==true)
+    if cfg.open<cfg.period then assert(Mechanic.cycle(cfg,cfg.open)==false) end
+    if cfg.kind=="shuttle" then
+        local previous=Mechanic.shuttle(cfg,0)
+        assert(previous==-12 and Mechanic.shuttle(cfg,cfg.period)==-12)
+        for i=1,math.floor(cfg.period*30) do
+            local x=Mechanic.shuttle(cfg,i/30)
+            assert(x>=-12 and x<=12 and math.abs(x-previous)<.4)
+            previous=x
+        end
+        assert(math.abs(Mechanic.shuttle(cfg,cfg.period*.5)-12)<.001)
+    end
+end
+assert(Mechanic.gateOpen(true,false) and Mechanic.gateOpen(false,true) and not Mechanic.gateOpen(false,false))
+assert(Mechanic.onDeck(0,3,0,4,3.5) and not Mechanic.onDeck(4,3,0,4,3.5))
+assert(not Mechanic.onDeck(0,5,0,4,3.5) and not Mechanic.onDeck(0,0,0,4,3.5))
+assert(Mechanic.inLane(0,3,9) and not Mechanic.inLane(0,3,11) and not Mechanic.inLane(4,3,0))
+local neutral=Pose.sample(0,0,nil,0)
+assert(neutral.root[1]==0 and neutral.ls[1]==0 and neutral.rh[1]==0)
+local run=Pose.sample(20,math.pi/2,nil,0)
+assert(run.ls[1]>.4 and run.rs[1]<-.4 and run.lh[1]<-.2)
+local dash=Pose.sample(20,0,"dash",.18)
+assert(dash.root[1]<-.4 and dash.ls[1]>.6 and dash.rs[1]>.6)
+local bankPose=Pose.sample(0,0,"bank",.29)
+assert(bankPose.ls[1]<-.8 and bankPose.rs[1]<-.8)
+local victory=Pose.sample(0,0,"victory",1)
+assert(victory.ls[1]<-.8 and victory.rs[1]<-.8)
+for event,duration in pairs(Pose.Duration) do
+    local ended=Pose.sample(0,0,event,duration)
+    assert(ended.root[1]==0 and ended.ls[1]==0,event)
+    for i=0,20 do
+        local offsets=Pose.sample(54,i,event,i/20*duration)
+        for _,axes in pairs(offsets) do
+            for _,axis in ipairs(axes) do assert(axis==axis and math.abs(axis)<3,event) end
+        end
+    end
+end
+print("ORB_POLISH_MECHANICS_AND_POSES_PASS")
