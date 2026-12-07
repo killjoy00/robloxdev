@@ -1,0 +1,27 @@
+name: Orb Rush original audio import
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/audio/import-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-original-audio-import
+  cancel-in-progress: false
+jobs:
+  import-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthesize and validate original WAVs
+        run: python3 games/orb-rush/audio/generate.py orb-audio-output
+      - name: Create only original free assets and grant Orb Rush universe use
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/audio/import.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-audio-receipts
+          path: orb-audio-output/
