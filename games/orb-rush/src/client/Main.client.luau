@@ -10,6 +10,7 @@ local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Layout=require(RS.Shared:WaitForChild("Layout"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Experience=require(RS.Shared:WaitForChild("Experience"))
+local P=require(RS.Shared:WaitForChild("PresentationRules"))
 local GuiService=game:GetService("GuiService")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
@@ -285,6 +286,8 @@ local worldVisuals=require(script.Parent:WaitForChild("WorldVisuals")).create({
     flash=flash,play=play,cue=cue,cameraFX=cameraFX,bank=bank,white=white,cyan=cyan,gold=gold,purple=purple,colors=colors,
 })
 local last=0
+local quality=P.effectBudget(UIS.TouchEnabled,false,true)
+local qualitySignature=""
 local guidance=require(script.Parent:WaitForChild("Guidance")).create(orbs,guide,arrow,guideText,cyan,gold,purple)
 RunService.RenderStepped:Connect(function(dt)
     cameraFX:update(dt,state)
@@ -303,11 +306,13 @@ RunService.RenderStepped:Connect(function(dt)
         timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end
-    if t-last<1/24 then return end
+    local sig=tostring(UIS.TouchEnabled)..":"..tostring(prefs.lowGraphics)..":"..tostring(prefs.motion)
+    if qualitySignature~=sig then qualitySignature=sig; quality=P.effectBudget(UIS.TouchEnabled,prefs.lowGraphics,prefs.motion) end
+    if t-last<1/quality.hz then return end
     last=t
     local char=player.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
-    worldVisuals.update(state,t,root,prefs.motion)
+    worldVisuals.update(state,t,root,prefs.motion,quality)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
     guidance.update(state,root,t)
 end)
