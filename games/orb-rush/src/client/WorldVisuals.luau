@@ -26,6 +26,9 @@ local pickupChain=0
 local lastPickupAt=0
 local ambient={}
 local ambientRefresh=0
+local budget={avatarDistance=105,orbDistance=75,particles=1,auraCount=4}
+local activeModels={}
+local nextModelsAt=0
 local function effectPart(name,kind,size,pos)
     local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
     p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=localFX
@@ -33,7 +36,9 @@ local function effectPart(name,kind,size,pos)
 end
 local function burst(pos,color,count,distance)
     local snapshot=getState()
-    if snapshot and snapshot.profile and snapshot.profile.settings and not snapshot.profile.settings.motion then count=math.max(2,math.floor(count/3)) end
+    local scale=budget.particles
+    if snapshot and snapshot.profile and snapshot.profile.settings and not snapshot.profile.settings.motion then scale=math.min(scale,.30) end
+    count=math.max(1,math.floor(count*scale+.5))
     for i=1,count do
         local angle=i*math.pi*2/count
         local spark=transient:acquire("Energy spark",color,.32,pos); if not spark then break end
@@ -56,7 +61,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         if part then table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()}) end
         local t=workspace:GetServerTimeNow()
         pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
-        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a],a=="purple" and 2 or 1); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
+        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a],a=="purple" and 2 or 1); play(a=="purple" and "rare" or "pickup",a=="purple" and 1 or (a=="gold" and 1.14 or math.min(1.3,1+pickupChain*.04)))
         if a=="purple" then burst(b,purple,6,3) end
     elseif kind=="bank" then
         pickupChain=0
@@ -168,7 +173,7 @@ local function decorate(model,root,amount,t,state)
         d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline,auraParts={}}; decorations[model]=d
     end
     if d.lastColor~=color then d.trail.Color=ColorSequence.new(color); d.lastColor=color end
-    d.trail.Enabled=amount>0 and root.AssemblyLinearVelocity.Magnitude>5
+    d.trail.Enabled=budget.auraCount>0 and amount>0 and root.AssemblyLinearVelocity.Magnitude>5
     local title=Career.item("title",titleId)
     local team=model:GetAttribute("OrbRushTeam")
     local teamVisible=state and state.inMatch and (team=="cyan" or team=="gold")
@@ -181,7 +186,7 @@ local function decorate(model,root,amount,t,state)
     local aura=Career.item("aura",auraId)
     local camera=workspace.CurrentCamera
     local showAura=aura and aura.rgb and camera and (root.Position-camera.CFrame.Position).Magnitude<65
-    local count=showAura and 4 or 0
+    local count=showAura and budget.auraCount or 0
     while #d.auraParts>count do table.remove(d.auraParts):Destroy() end
     while #d.auraParts<count do table.insert(d.auraParts,effectPart("Wearable aura","cyan",.30,root.Position)) end
     if showAura then
@@ -199,13 +204,16 @@ local function visualFor(model)
     local v=visuals[model]
     if not v then v={}; visuals[model]=v end
     local amount=model:GetAttribute("OrbRushCarry") or 0
-    local count=math.ceil(amount/3)
+    local count=math.clamp(math.ceil(amount/3),0,4)
     while #v>count do table.remove(v):Destroy() end
     while #v<count do table.insert(v,effectPart("Carried orb",amount>=10 and "gold" or "cyan",.68,Vector3.zero)) end
     return v,amount
 end
     local self={}
-    function self.update(state,t,root,motion)
+    function self.update(state,t,root,motion,quality)
+    if quality then budget=quality end
+    local camera=workspace.CurrentCamera
+    local focus=camera and camera.CFrame.Position or (root and root.Position)
     if t>=ambientRefresh then
         ambientRefresh=t+1
         local found={}
@@ -216,7 +224,7 @@ end
     end
     for part,base in pairs(ambient) do
         if part.Parent then
-            part.LocalTransparencyModifier=motion and (.10+.08*math.sin(t*1.8+part.Position.X*.07+part.Position.Z*.05)) or 0
+            part.LocalTransparencyModifier=motion and focus and (part.Position-focus).Magnitude<budget.orbDistance and (.10+.08*math.sin(t*1.8+part.Position.X*.07+part.Position.Z*.05)) or 0
         end
     end
     for i=#flying,1,-1 do
@@ -226,21 +234,25 @@ end
     end
     for _,orb in ipairs(orbs:GetChildren()) do
         local y=orb:GetAttribute("OriginY")
-        if y and root and (orb.Position-root.Position).Magnitude<70 then
+        if y and focus and (orb.Position-focus).Magnitude<budget.orbDistance then
             local bob=motion and math.sin(t*3+orb.Position.X*.08)*.24 or 0
             orb.Position=Vector3.new(orb.Position.X,y+bob,orb.Position.Z)
         end
     end
+    if t>=nextModelsAt then
+        nextModelsAt=t+.35; table.clear(activeModels)
+        for _,p in ipairs(Players:GetPlayers()) do if p.Character then activeModels[p.Character]=true end end
+        for _,b in ipairs(bots:GetChildren()) do activeModels[b]=true end
+    end
     local active={}
-    for _,p in ipairs(Players:GetPlayers()) do if p.Character then active[p.Character]=true end end
-    for _,b in ipairs(bots:GetChildren()) do active[b]=true end
-    for model in pairs(active) do
-        local r=model:FindFirstChild("HumanoidRootPart")
-        if r then
+    for model in pairs(activeModels) do
+        local r=model.Parent and model:FindFirstChild("HumanoidRootPart")
+        if r and (model==player.Character or (focus and (r.Position-focus).Magnitude<budget.avatarDistance)) then
+            active[model]=true
             local v,amount=visualFor(model)
             local color,style=decorate(model,r,amount,t,state)
             for i,orb in ipairs(v) do
-                local a=t*2.4+i*math.pi*2/math.max(1,#v)
+                local a=(motion and t*2.4 or 0)+i*math.pi*2/math.max(1,#v)
                 if style=="comet" then
                     orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+math.sin(t*3+i)*.35,2.2+(i-1)*.85))
                 else
@@ -253,6 +265,7 @@ end
     for model,v in pairs(visuals) do
         if not active[model] then for _,p in ipairs(v) do p:Destroy() end; visuals[model]=nil; clearDecoration(model) end
     end
+    for model in pairs(decorations) do if not active[model] then clearDecoration(model) end end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
     local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
     if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
