@@ -24,6 +24,10 @@ Career.Titles={
     {id="legend",name="Orb Legend",level=12},
     {id="navigator",name="Vault Navigator",level=7},
     {id="master",name="Rush Master",level=10},
+    {id="arcade",name="Arcade Complete",collection="essentials"},
+    {id="solar_master",name="Solar Master",collection="solar"},
+    {id="legend_master",name="Collection Legend",collection="legend"},
+    {id="season_master",name="Four Seasons",collection="seasonal"},
 }
 Career.Celebrations={
     {id="burst",name="Starburst",level=1},
@@ -38,6 +42,12 @@ Career.Auras={
     {id="halo",name="Solar Halo",level=6,rgb={255,211,95},style="halo"},
     {id="stars",name="Nebula Stars",level=10,rgb={199,128,255},style="stars"},
     {id="spectrum",name="Spectrum",level=14,rgb={165,228,255},style="spectrum"},
+}
+Career.Collections={
+    {id="essentials",name="Arcade Essentials",reward="Arcade Complete",items={{"trail","ember"},{"trail","aurora"},{"title","collector"},{"celebration","rings"}}},
+    {id="solar",name="Solar Collection",reward="Solar Master",items={{"trail","sunburst"},{"aura","halo"},{"celebration","supernova"},{"title","master"}}},
+    {id="legend",name="Legend Collection",reward="Collection Legend",items={{"trail","prism"},{"aura","spectrum"},{"title","legend"},{"celebration","prism"}}},
+    {id="seasonal",name="Four Seasons",reward="Four Seasons",items={{"trail","winter"},{"trail","bloom"},{"trail","solar"},{"trail","neon"}}},
 }
 Career.Seasons={
     {id="winter",name="Winterlight",event="WINTERLIGHT RELAY",goal=500},
@@ -95,7 +105,24 @@ function Career.canEquip(p,slot,id)
     local item=Career.item(slot,id)
     if not item then return false end
     if item.season then return type(p.earned)=="table" and p.earned[item.season]==true end
+    if item.collection then
+        for _,set in ipairs(Career.Collections) do
+            if set.id==item.collection then
+                for _,required in ipairs(set.items) do if not Career.canEquip(p,required[1],required[2]) then return false end end
+                return true
+            end
+        end
+        return false
+    end
     return Career.progress(p).level>=item.level
+end
+function Career.collectionRows(p)
+    local rows={}
+    for _,set in ipairs(Career.Collections) do
+        local n=0; for _,required in ipairs(set.items) do if Career.canEquip(p,required[1],required[2]) then n+=1 end end
+        table.insert(rows,{id=set.id,name=set.name,reward=set.reward,value=n,goal=#set.items,done=n==#set.items})
+    end
+    return rows
 end
 function Career.equipped(p,slot)
     local catalog=Career.catalog(slot)
@@ -177,7 +204,7 @@ function Career.unlockedBetween(before,after)
     local result={}
     for _,slot in ipairs({"trail","title","celebration","aura"}) do
         for _,item in ipairs(Career.catalog(slot)) do
-            if (item.season and Career.canEquip(after,slot,item.id) and not Career.canEquip(before,slot,item.id)) or (item.level and item.level>a and item.level<=b) then table.insert(result,item.name.." "..slot) end
+            if ((item.season or item.collection) and Career.canEquip(after,slot,item.id) and not Career.canEquip(before,slot,item.id)) or (item.level and item.level>a and item.level<=b) then table.insert(result,item.name.." "..slot) end
         end
     end
     return result
