@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Career=require(RS.Shared.Career)
 local Experience=require(RS.Shared.Experience)
+local Screen=require(RS.Shared.ScreenComposition)
 local Panel={}
 local Preview=require(script.Parent.CosmeticPreview)
 local UI=require(script.Parent.UI)
@@ -15,8 +16,10 @@ local function button(parent,value)
     return b
 end
 function Panel.create(parent,remote,presentation)
-    local self={tab="Career",signature=nil,snapshot=nil}
+    local self={tab="Career",slot="trail",signature=nil,snapshot=nil}
     local preview=Preview.create(parent)
+    local title=text(parent,"RUNNER PROFILE",16,cyan,true); title.Font=UI.font.display
+    local subtitle=text(parent,"CAREER / LOCKER / GOALS",10,muted,true)
     local buttons={}
     local tabs={"Career","Locker","Goals","Ranks"}
     for i,name in ipairs(tabs) do
@@ -29,6 +32,15 @@ function Panel.create(parent,remote,presentation)
     end
     local scroll=new("ScrollingFrame",parent,{Name="Career content",Position=UDim2.fromOffset(8,56),Size=UDim2.new(1,-16,1,-80),BackgroundTransparency=1,ScrollBarThickness=5,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y})
     new("UIListLayout",scroll,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
+    local function responsive()
+        local tall=parent.AbsoluteSize.Y>=270
+        title.Visible=tall; subtitle.Visible=tall
+        title.Position=UDim2.fromOffset(10,4); title.Size=UDim2.new(.60,-12,0,28)
+        subtitle.Position=UDim2.new(.57,0,0,7); subtitle.Size=UDim2.new(.43,-10,0,22); subtitle.TextXAlignment=Enum.TextXAlignment.Right
+        for i,name in ipairs(tabs) do buttons[name].Position=UDim2.new((i-1)/#tabs,4,0,tall and 36 or 6) end
+        scroll.Position=UDim2.fromOffset(8,tall and 86 or 56); scroll.Size=UDim2.new(1,-16,1,tall and -110 or -80)
+    end
+    parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(responsive); responsive()
     local status=text(parent,"Loading career",11,muted,false)
     status.Position=UDim2.new(0,10,1,-22); status.Size=UDim2.new(1,-20,0,18)
     local order=0
@@ -62,7 +74,7 @@ function Panel.create(parent,remote,presentation)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
+        local bits={self.tab,self.slot,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
         for _,key in ipairs({"sound","music","motion","minimap","largeText","lowGraphics"}) do table.insert(bits,tostring(p.settings[key])) end
@@ -77,7 +89,11 @@ function Panel.create(parent,remote,presentation)
         local sig=table.concat(bits,"|")
         status.Text=s.saveStatus
         status.TextColor3=(s.saveStatus=="SAVE RETRY" or s.saveStatus=="UNSAVED" or s.saveStatus=="LOAD UNAVAILABLE") and gold or muted
-        for name,b in pairs(buttons) do b.BackgroundColor3=name==self.tab and Color3.fromRGB(24,111,139) or Color3.fromRGB(37,58,87) end
+        subtitle.Text=self.tab:upper().." / LEVEL "..progress.level
+        for name,b in pairs(buttons) do
+            b.BackgroundColor3=name==self.tab and UI.color.selected or UI.color.button
+            b.TextColor3=name==self.tab and UI.color.cyan or white
+        end
         if sig==self.signature then return end
         self.signature=sig
         local old=scroll.CanvasPosition
@@ -92,6 +108,12 @@ function Panel.create(parent,remote,presentation)
             local xp=text(f,progress.into.." / "..progress.needed.." XP to next level",12,white,false)
             xp.Position=UDim2.fromOffset(10,36); xp.Size=UDim2.new(1,-20,0,20)
             bar(f,progress.into/progress.needed,cyan,66)
+            local nextItem=Screen.nextUnlock(p)
+            if nextItem then
+                local nextCard=row(55)
+                local nextHeading=text(nextCard,"NEXT UNLOCK",10,muted,true); nextHeading.Position=UDim2.fromOffset(10,4); nextHeading.Size=UDim2.new(1,-20,0,14)
+                local unlock=text(nextCard,nextItem.name.."  •  Level "..nextItem.level,15,gold,true); unlock.Position=UDim2.fromOffset(10,21); unlock.Size=UDim2.new(1,-20,0,27)
+            else line("All level-based cosmetics unlocked",gold,true) end
             line("PERSONAL RECORDS",cyan,true)
             metrics({{"PERSONAL BEST",p.best,gold},{"RANKED SOLO",p.soloBest}})
             metrics({{"MATCHES",p.rounds},{"WINS",p.wins,UI.color.success}})
@@ -109,16 +131,28 @@ function Panel.create(parent,remote,presentation)
                 control.Activated:Connect(function() remote:FireServer("settings",{key=key,value=not value}) end)
             end
         elseif self.tab=="Locker" then
-            for _,slot in ipairs({"trail","title","celebration","aura"}) do
-                line(slot=="trail" and "ORB TRAILS" or (slot=="title" and "PLAYER TITLES" or (slot=="aura" and "WEARABLE AURAS" or "VICTORY CELEBRATIONS")),cyan,true)
+            local filter=row(100)
+            for i,slot in ipairs(Screen.Slots) do
+                local count,total=Screen.collection(p,slot)
+                local b=button(filter,Screen.SlotNames[slot].."  "..count.."/"..total)
+                b.Position=UDim2.new(((i-1)%2)/2,4,0,4+math.floor((i-1)/2)*47)
+                b.Size=UDim2.new(.5,-8,0,44)
+                b.BackgroundColor3=self.slot==slot and UI.color.selected or UI.color.button
+                b.TextColor3=self.slot==slot and cyan or white
+                b.Activated:Connect(function() preview:hide(); self.slot=slot; self.signature=nil; self:render(true) end)
+            end
+            local slot=self.slot
+            line(Screen.SlotNames[slot]:upper().." • COLLECTION",cyan,true)
+            do
                 for _,item in ipairs(Career.catalog(slot)) do
                     local unlocked=Career.canEquip(p,slot,item.id)
                     local equipped=p[slot]==item.id
                     local f=row(94)
+                    local swatch=new("Frame",f,{Name="Item color",Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(5,31),BackgroundColor3=item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or (equipped and gold or cyan),BorderSizePixel=0}); corner(swatch,3)
                     local left=text(f,item.name,14,item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or white,true)
-                    left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-20,0,24)
-                    local sub=text(f,unlocked and "Unlocked" or (item.season and "Season goal" or (item.collection and "Complete collection" or ("Level "..item.level))),12,muted,false)
-                    sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-20,0,19)
+                    left.Position=UDim2.fromOffset(19,3); left.Size=UDim2.new(1,-29,0,24)
+                    local sub=text(f,equipped and "Currently equipped" or (unlocked and "Unlocked" or (item.season and "Season goal" or (item.collection and "Complete collection" or ("Level "..item.level)))),12,equipped and UI.color.success or muted,false)
+                    sub.Position=UDim2.fromOffset(19,27); sub.Size=UDim2.new(1,-29,0,19)
                     local equip=button(f,equipped and "Equipped" or (unlocked and "Equip" or "Locked"))
                     equip.Position=UDim2.new(.5,3,0,46); equip.Size=UDim2.new(.5,-9,0,44)
                     local inspect=button(f,"Preview"); inspect.Position=UDim2.fromOffset(6,46); inspect.Size=UDim2.new(.5,-9,0,44)
@@ -138,7 +172,12 @@ function Panel.create(parent,remote,presentation)
             for _,section in ipairs({{name="ALL-TIME • TOP 10",rows=ranks.global or {}},{name="THIS WEEK • TOP 10",rows=ranks.weekly or {}}}) do
                 line(section.name,gold,true)
                 if #section.rows==0 then line("No available scores",muted,false) end
-                for i,r in ipairs(section.rows) do line("#"..i.."  "..r.name.."  •  "..r.score,i==1 and gold or white,i==1) end
+                for i,r in ipairs(section.rows) do
+                    local f=row(32)
+                    local rankRow=UI.scoreRow(f,"Rank entry"); rankRow.Position=UDim2.fromOffset(3,2); rankRow.Size=UDim2.new(1,-6,1,-4)
+                    UI.resizeScoreRow(rankRow,28,true,p.settings.largeText)
+                    UI.setScoreRow(rankRow,{id=r.id,name=r.name,rank=i,objective=r.score},nil,"solo",true)
+                end
             end
             line("Only completed human solo scores",muted,false)
         else
