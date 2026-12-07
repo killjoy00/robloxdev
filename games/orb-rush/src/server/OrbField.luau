@@ -41,8 +41,8 @@ function Field.create(orbFolder,rng,context)
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
         return pool.acquire(kind or Rules.kind(rng:NextNumber(),remaining),pos,elevated)
     end
-    function self.wave(spec,pos,count)
-        local turn=rng:NextInteger(0,3)
+    function self.wave(spec,pos,count,previewTurn)
+        local turn=previewTurn or rng:NextInteger(0,3)
         local placed=0
         for i=1,count do
             local x,z=Experience.eventOffset(spec.pattern,i,count)
