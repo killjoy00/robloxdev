@@ -553,6 +553,10 @@ function Arena.orb(parent,kind,position)
     -- Shell geometry is a non-colliding visual child, never a second pickup.
     local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
     local imported=Imported.attachOrb(p,kind) or (kind=="purple" and Imported.attachRare(p))
+    local artKey=({cyan="spark-orb",gold="sun-orb",purple="nova-orb"})[kind]
+    if artKey and not p:FindFirstChild("Imported "..artKey) then
+        Imported.whenReady(artKey,p,function() Arena.refreshOrbArt(p) end)
+    end
     if kind~="cyan" and not imported then
         local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
     end
