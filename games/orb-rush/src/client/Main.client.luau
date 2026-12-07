@@ -17,6 +17,7 @@ local Experience=require(RS.Shared:WaitForChild("Experience"))
 local Pool=require(script.Parent:WaitForChild("EffectPool"))
 local PlayerCamera=require(script.Parent:WaitForChild("PlayerCamera"))
 local MiniMap=require(script.Parent:WaitForChild("MiniMap"))
+local CharacterMotion=require(script.Parent:WaitForChild("CharacterMotion"))
 local GuiService=game:GetService("GuiService")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
@@ -59,11 +60,13 @@ local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.ne
 local topMax=Instance.new("UISizeConstraint"); topMax.MaxSize=Vector2.new(560,104); topMax.Parent=top
 local stage=label(top,"Stage","ORB RUSH",UDim2.new(0,10,0,6),UDim2.new(.50,-48,0,24),15,cyan,true,Enum.TextXAlignment.Left)
 local timer=label(top,"Timer","--",UDim2.new(.50,-36,0,4),UDim2.new(0,72,0,30),24,white,true)
+local timerRule=Instance.new("Frame"); timerRule.Name="Time accent"; timerRule.AnchorPoint=Vector2.new(.5,0); timerRule.Position=UDim2.new(.5,0,0,32); timerRule.Size=UDim2.fromOffset(48,2); timerRule.BackgroundColor3=cyan; timerRule.BorderSizePixel=0; timerRule.Parent=top; rounded(timerRule,1)
 local rank=label(top,"Rank","",UDim2.new(.50,38,0,6),UDim2.new(.50,-48,0,24),15,gold,true,Enum.TextXAlignment.Right)
 local bank=label(top,"Bank","BANK 0",UDim2.new(0,12,0,34),UDim2.new(.48,-12,0,24),20,gold,true,Enum.TextXAlignment.Left)
 local carry=label(top,"Carry","CARRY 0/12",UDim2.new(.5,0,0,34),UDim2.new(.50,-12,0,24),18,white,true,Enum.TextXAlignment.Right)
 local meter=Instance.new("Frame"); meter.Name="Carry meter"; meter.Position=UDim2.new(0,12,0,62); meter.Size=UDim2.new(1,-24,0,12); meter.BackgroundColor3=Color3.fromRGB(40,58,84); meter.BorderSizePixel=0; meter.ClipsDescendants=true; meter.Parent=top; rounded(meter,6)
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=cyan; fill.BorderSizePixel=0; fill.Parent=meter; rounded(fill,6)
+local meterGlow=Instance.new("UIGradient"); meterGlow.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(120,154,191)),ColorSequenceKeypoint.new(.65,Color3.new(1,1,1)),ColorSequenceKeypoint.new(1,Color3.fromRGB(208,247,255))}); meterGlow.Parent=fill
 local carryTicks={}
 for i=1,Rules.Capacity-1 do
     local tick=Instance.new("Frame"); tick.Name="Capacity tick"; tick.Position=UDim2.new(i/Rules.Capacity,-1,0,0); tick.Size=UDim2.new(0,2,1,0); tick.BackgroundColor3=dark; tick.BackgroundTransparency=.28; tick.BorderSizePixel=0; tick.ZIndex=3; tick.Parent=meter; table.insert(carryTicks,tick)
@@ -119,6 +122,7 @@ local queueToggle=button(gui,"Queue toggle","Join next",UDim2.new(1,-112,0,118),
 local career=card("Career",UDim2.new(0,10,0,191),UDim2.fromOffset(360,320))
 local presentation=Presentation.create(player,gui)
 local cameraFX=PlayerCamera.create(player,bots)
+local characterMotion=CharacterMotion.start(player)
 local minimap=MiniMap.create(gui)
 local spectate=button(gui,"Spectate","Watch",UDim2.fromOffset(8,170),UDim2.fromOffset(104,44))
 spectate.Visible=false
@@ -169,6 +173,7 @@ local function layout()
     voteMax.MaxSize=Vector2.new(500,plan.vote.h)
     local extra=prefs.largeText and 2 or 0
     stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
+    timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
     bank.Position=UDim2.fromOffset(10,short and 27 or 34)
     bank.TextSize=short and 17 or 20
     carry.Position=UDim2.new(.5,0,0,short and 27 or 34)
@@ -310,7 +315,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     local oldPrefs=prefs; prefs=Experience.settings(s.profile.settings)
     mute.Text=prefs.sound and "Sound on" or "Sound off"
     audioController:update(s,prefs)
-    presentation:setEnabled(prefs.motion); cameraFX.enabled=prefs.motion
+    presentation:setEnabled(prefs.motion); cameraFX.enabled=prefs.motion; characterMotion.setEnabled(prefs.motion)
     if oldPrefs.largeText~=prefs.largeText then layout() end
     if oldPhase~=s.phase then
         showScores=false; toggle.Text="Scores"
@@ -333,10 +338,13 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     bank.Text=s.inMatch and (s.mode=="haul" and ("HAULS "..s.fullHauls) or ("BANK "..s.bank)) or ("BEST "..s.profile.best)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and s.wasParticipant and ("SCORE "..s.objective) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
-    local progress=s.inMatch and s.carry/s.capacity or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or s.tutorial/2)
+    local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry>=10 and gold or cyan
     for _,tick in ipairs(carryTicks) do tick.Visible=s.inMatch end
-    Tween:Create(fill,TweenInfo.new(.16),{Size=UDim2.fromScale(progress,1)}):Play()
+    if fill:GetAttribute("LastFraction")~=progress then
+        fill:SetAttribute("LastFraction",progress)
+        Tween:Create(fill,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromScale(progress,1)}):Play()
+    end
     if s.playing then
         if s.mode=="vault" then
             hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or ("VAULT MOVES IN "..Arcade.vaultSeconds(s.seconds).."s • follow gold beacon")
@@ -346,6 +354,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
         elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
+        elseif s.mechanism and s.mechanism.active then hint.Text=s.mechanism.name.." ACTIVE • cyan +1  gold +3  purple +5"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
@@ -604,6 +613,8 @@ RunService.RenderStepped:Connect(function(dt)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
         timer.TextColor3=state.playing and remain<=10 and gold or white
+        timerRule.BackgroundColor3=state.playing and remain<=10 and gold or cyan
+        timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,(math.sin(t*5)+1)*.28) else top.BackgroundColor3=dark end
     end
     if t-last<1/24 then return end
