@@ -22,7 +22,10 @@ for _,size in ipairs(sizes) do
         assert(view.meter.Size.Y.Offset==(p.short and 8 or 12))
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
-        assert(bottom(view.voteSub)<=p.vote.h,"vote footer overflow")
+        local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
+        assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
+        assert(view.quickPlay.dock.Size.Y.Offset==44)
+        assert(view.quickPlay.panel.Size.Y.Offset==160)
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset
         assert(bottom(view.awards)<=footer,"awards/personal overlap")
         if view.haulAward.Visible then
