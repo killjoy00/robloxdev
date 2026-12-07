@@ -63,11 +63,12 @@ function S.step(route,elapsed,roots)
             local delta=root.Position-route.origin
             if math.abs(delta.X)<5.6 and math.abs(delta.Z)<3.8 and delta.Y<7 then occupied=true; break end
         end
+        local hold=not open and occupied
         open=Rules.gateOpen(open,occupied); route.active=open
         route.gate.CanCollide=not open; route.gate.CanQuery=not open
         route.gate.Transparency=open and .78 or .05
         route.status.Color=open and cyan or gold
-        route.label.Text=open and ("OPEN • "..seconds.."s") or ("CLOSED • "..seconds.."s • use side path")
+        route.label.Text=hold and "SAFE HOLD • closes when clear" or (open and ("OPEN • "..seconds.."s") or ("CLOSED • "..seconds.."s • use side path"))
     else
         route.status.Color=open and cyan or muted
         route.lane.Transparency=open and .34 or .81
@@ -86,6 +87,18 @@ function S.carry(route,root,st)
     root.CFrame+=delta
     if st.accepted then st.accepted+=delta end
     if st.windowPos then st.windowPos+=delta end
+end
+function S.carryBot(route,bot)
+    if not route or not route.deck or not route.previous then return end
+    local d=bot.pos-route.previous; local delta=route.delta
+    if Rules.onDeck(d.X,d.Y-.5,d.Z,4,3.5) and delta.Magnitude>.001 and delta.Magnitude<=3 then
+        bot.pos+=delta; bot.model:PivotTo(bot.model:GetPivot()+delta)
+    end
+end
+function S.boostBot(route,bot,now)
+    if not route or not route.lane or not route.active or now<(bot.mechanicAt or 0) then return end
+    local d=bot.pos-route.origin
+    if Rules.inLane(d.X,d.Y,d.Z) then bot.mechanicAt=now+2; bot.laneUntil=now+1.25 end
 end
 function S.boost(route,root,hum,st,now)
     if not route or not route.lane or not route.active or now<(st.mechanicAt or 0) or now<st.dashUntil then return false end
