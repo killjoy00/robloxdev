@@ -1,15 +1,16 @@
 -- Optional lightweight local minimap. No remote requests or world geometry cloning.
 local Map={}
+local UI=require(script.Parent.UI)
 function Map.create(gui)
-    local frame=Instance.new("Frame"); frame.Name="Arena minimap"; frame.BackgroundColor3=Color3.fromRGB(12,23,40); frame.BackgroundTransparency=.24; frame.BorderSizePixel=0; frame.ClipsDescendants=true; frame.Visible=false; frame.Parent=gui
+    local frame=Instance.new("Frame"); frame.Name="Arena minimap"; frame.BackgroundColor3=UI.color.dark; frame.BackgroundTransparency=.24; frame.BorderSizePixel=0; frame.ClipsDescendants=true; frame.Visible=false; frame.Parent=gui
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,10); corner.Parent=frame
-    local border=Instance.new("UIStroke"); border.Color=Color3.fromRGB(94,140,176); border.Transparency=.5; border.Parent=frame
+    local border=Instance.new("UIStroke"); border.Color=UI.color.stroke; border.Transparency=.5; border.Parent=frame
     local points={}
     local function dot(id,color,size,shape)
         local p=Instance.new("Frame"); p.Name=id; p.AnchorPoint=Vector2.new(.5,.5); p.Size=UDim2.fromOffset(size,size); p.BackgroundColor3=color; p.BorderSizePixel=0; p.Visible=false; p.Parent=frame
         local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(shape=="square" and 0 or 1,shape=="square" and 2 or 0); c.Parent=p; points[id]=p
     end
-    local cyan=Color3.fromRGB(53,232,255); local gold=Color3.fromRGB(255,205,70); local purple=Color3.fromRGB(192,106,255)
+    local cyan=UI.color.cyan; local gold=UI.color.gold; local purple=UI.color.purple
     dot("You",cyan,7); dot("Vault",gold,10,"square"); dot("Relay",gold,7,"square"); dot("Event",purple,9); dot("Charge",cyan,7,"square"); dot("Mechanism",Color3.fromRGB(115,237,170),8,"square")
     for i=1,6 do dot("Landmark "..i,Color3.fromRGB(144,167,187),4,"square") end
     local function position(id,pos)
