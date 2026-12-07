@@ -31,7 +31,7 @@ assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==
 assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="reactor" and R.mapVote({},"harbor")=="stadium")
 assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
 local legacy=P.normalize(25)
-assert(legacy.best==25 and legacy.rounds==0 and legacy.version==5)
+assert(legacy.best==25 and legacy.rounds==0 and legacy.version==6)
 local p=P.apply(25,"round-1",s,true)
 assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
 local dup=P.apply(p,"round-1",s,true)
@@ -75,7 +75,7 @@ assert(M.targetUtility(prof,score,"purple",50,50,1)==-math.huge)
 score.carry=11; assert(M.targetUtility(prof,score,"gold",1,10,60)==-math.huge)
 assert(M.tutorialStep(0,false,true)==0 and M.tutorialStep(0,true,true)==1)
 assert(M.tutorialStep(1,true,true)==2 and M.tutorialStep(2,false,false)==2)
-for _,v in ipairs({{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
+for _,v in ipairs({{280,230,true},{300,280,true},{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
     local w,h,touch=v[1],v[2],v[3]; local layout=L.plan(w,h,touch)
     for key,value in pairs(layout) do
         if type(value)=="table" then assert(L.fits(value,w,h),key.." outside "..w.."x"..h) end
@@ -275,3 +275,51 @@ assert(A.bankTarget("haul",12,11,20,3,5,true)=="relay")
 assert(A.bankTarget("solo",0,10,0,3,nil,false)==nil)
 assert(A.bankTarget("solo",3,10,0,8,nil,false)==nil)
 print("ORB_MODE_DEPOSIT_ELIGIBILITY_PASS")
+
+-- New experience policies and v6 migration.
+local E=require("../src/shared/Experience")
+local prefs=E.settings({sound=false,music=true,largeText=true,unrecognized=true})
+assert(prefs.sound==false and prefs.music==true and prefs.motion==true and prefs.largeText and prefs.unrecognized==nil)
+assert(E.tutorial(0,"bank")==0 and E.tutorial(0,"pickup")==1)
+assert(E.tutorial(1,"bank")==2 and E.tutorial(2,"dash")==3 and E.tutorial(3,"pickup")==3)
+assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
+assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
+assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+for seed=1,100 do
+    local plan=E.eventPlan(seed); local names={}
+    for _,at in ipairs({65,43,30,20}) do
+        assert(plan[at] and not names[plan[at].name])
+        names[plan[at].name]=true
+    end
+end
+for _,pattern in ipairs({"cross","double"}) do
+    local seen={}
+    for i=1,12 do
+        local x,z=E.eventOffset(pattern,i,12)
+        assert(math.abs(x)<=13 and math.abs(z)<=13)
+        local key=string.format("%.3f,%.3f",x,z)
+        assert(not seen[key]); seen[key]=true
+    end
+end
+local function close(a,b) assert(math.abs(a-b)<.001,tostring(a).." vs "..tostring(b)) end
+close(E.travelBudget(10,11,0,0,0,0),20)
+close(E.travelBudget(10,11,10.4,0,10.1,0),20+.3*34)
+close(E.travelBudget(10,11,10.4,10.7,10.1,10.2),20+.3*34+.3*14)
+close(E.travelBudget(10,11,11.3,11.3,11.1,11.1),20)
+local fresh=P.normalize(nil)
+assert(not fresh.tutorialDone and fresh.settings.sound)
+assert(P.normalize({version=5,rounds=2}).tutorialDone)
+local trained=P.applyOperation(fresh,{kind="tutorial"})
+assert(trained.tutorialDone and trained.rounds==0)
+local configured=P.applyOperation(trained,{kind="settings",key="motion",value=false})
+assert(P.normalize(configured).settings.motion==false and P.public(configured).settings.motion==false)
+assert(P.applyOperation(configured,{kind="settings",key="unknown",value=true}).settings.unknown==nil)
+assert(P.applyOperation(configured,{kind="settings",key="motion",value=123}).settings.motion==false)
+assert(not C.canEquip(fresh,"title","arcade"))
+local qualified=P.normalize({points=900})
+assert(C.canEquip(qualified,"title","arcade") and not C.canEquip(qualified,"title","solar_master"))
+assert(C.collectionRows(qualified)[1].done)
+local allSeasons=P.normalize({earned={winter=true,bloom=true,solar=true,neon=true}})
+assert(C.canEquip(allSeasons,"title","season_master"))
+assert(P.normalize({title="season_master",earned={winter=true}}).title=="rookie")
+print("ORB_EXPERIENCE_EVENTS_TUTORIAL_SETTINGS_COLLECTIONS_PASS")
