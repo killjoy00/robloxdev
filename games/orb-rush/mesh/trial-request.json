@@ -1,0 +1,13 @@
+{
+  "batch": "orb-trial-v5",
+  "models": [
+    "spark-orb",
+    "sun-orb",
+    "nova-orb",
+    "companion-head",
+    "companion-torso",
+    "companion-shoulder",
+    "companion-hand",
+    "companion-boot"
+  ]
+}
