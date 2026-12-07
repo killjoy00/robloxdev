@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Compose exact candidate modules into a read-only ephemeral engine test.
+Only require wiring changes. No place publish, DataStore or SavePlaceAsync.
+"""
+from pathlib import Path
+import sys
+root=Path(__file__).resolve().parents[1]
+out=Path(sys.argv[1])
+modules=[
+    ("MechanicRules","src/shared/MechanicRules.luau",{}),
+    ("RunnerChoreography","src/shared/RunnerChoreography.luau",{}),
+    ("MotionPose","src/shared/MotionPose.luau",{'if script then require(script.Parent.RunnerChoreography) else require("./RunnerChoreography")':"RunnerChoreography"}),
+    ("RoutePlan","src/shared/RoutePlan.luau",{}),
+    ("Routes","src/server/ArenaRoutes.luau",{'require(game:GetService("ReplicatedStorage").Shared.RoutePlan)':"RoutePlan"}),
+    ("ArtKit","src/server/ArtKit.luau",{}),
+    ("Imported","src/server/ImportedModels.luau",{}),
+    ("StageMechanics","src/server/StageMechanics.luau",{"require(RS.Shared.MechanicRules)":"MechanicRules"}),
+    ("ArenaLook","src/server/ArenaLook.luau",{}),
+    ("SignatureArt","src/server/SignatureArt.luau",{}),
+    ("EnvironmentStory","src/server/EnvironmentStory.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
+    ("LobbyArt","src/server/LobbyArt.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
+    ("Arena","src/server/Arena.luau",{
+        'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
+        'require(script.Parent:WaitForChild("SignatureArt"))':"SignatureArt",
+        'require(script.Parent:WaitForChild("EnvironmentStory"))':"EnvironmentStory",
+        'require(script.Parent:WaitForChild("LobbyArt"))':"LobbyArt",
+        'require(script.Parent:WaitForChild("ArenaRoutes"))':"Routes",
+        'require(script.Parent:WaitForChild("ArtKit"))':"ArtKit",
+        'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
+        'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
+    }),
+]
+chunks=[]
+for name,path,replacements in modules:
+    s=(root/path).read_text()
+    for old,new in replacements.items():
+        assert s.count(old)==1,(path,old)
+        # Use a unique alias to avoid a same-name declaration shadowing the input.
+        s=s.replace(old,"__"+new)
+    chunks.append(f"local __{name}=(function()\n"+s+"\nend)()")
+# Test file refers to injected aliases to avoid existing live place modules.
+chunks.append((root/"tests/engine-probe.luau").read_text())
+out.write_text("\n".join(chunks))
+print("Combined candidate module bytes:",out.stat().st_size)

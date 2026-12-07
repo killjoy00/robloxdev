@@ -1,0 +1,13 @@
+{
+  "batch": "orb-signature-v3",
+  "models": [
+    "runner-shoulder",
+    "runner-upper-arm",
+    "runner-gauntlet",
+    "runner-thigh",
+    "runner-shin",
+    "runner-boot",
+    "vault-receiver",
+    "arcade-gateway"
+  ]
+}

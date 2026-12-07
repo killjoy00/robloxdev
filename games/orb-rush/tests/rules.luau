@@ -1,14 +1,606 @@
 local R=require("../src/shared/Rules")
+local P=require("../src/shared/Profile")
 local s=R.new()
 assert(R.collect(s,"purple") and R.collect(s,"purple") and s.carry==10)
 assert(not R.collect(s,"gold") and not R.collect(s,"invalid"))
 assert(R.collect(s,"cyan") and R.collect(s,"cyan") and s.carry==12)
 assert(not R.collect(s,"cyan"))
 assert(R.deposit(s)==12 and s.bank==12 and s.carry==0 and R.deposit(s)==0)
+assert(s.collected==4 and s.deposits==1 and s.largest==12)
+assert(R.collect(s,"gold") and R.lose(s)==3 and s.bank==12 and s.carry==0 and s.lost==3)
+assert(R.lose(s)==0)
 local t=R.new(); assert(R.collect(t,"gold")); R.deposit(t)
 local w,b=R.winners({[100]=s,[200]=t})
 assert(#w==1 and w[1]==100 and b==12)
 t.bank=12; w,b=R.winners({[200]=t,[100]=s})
 assert(#w==2 and w[1]==100 and w[2]==200)
 w,b=R.winners({[1]=R.new()}); assert(#w==0 and b==0)
-print("Orb Rush: pickup capacity, deposits, ties, scoring and round constants passed")
+local ranked=R.ranking({[200]=t,[100]=s,[-1]=R.new()})
+assert(ranked[1].id==100 and ranked[2].id==200 and ranked[3].id==-1)
+assert(R.RoundSeconds==90 and R.Intermission==15 and R.Capacity==12)
+assert(R.stage(90)=="SCRAMBLE" and R.stage(76)=="SCRAMBLE")
+assert(R.stage(75)=="COMPETE" and R.stage(31)=="COMPETE")
+assert(R.stage(30)=="ORB RUSH" and R.stage(11)=="ORB RUSH")
+assert(R.stage(10)=="FINAL BANK" and R.stage(0)=="FINAL BANK")
+assert(R.canSpawn(11) and not R.canSpawn(10))
+assert(R.kind(.69,60)=="cyan" and R.kind(.70,60)=="gold" and R.kind(.94,60)=="purple")
+assert(R.kind(.44,30)=="cyan" and R.kind(.45,30)=="gold" and R.kind(.82,30)=="purple")
+assert(R.dashReady(5,5,true) and not R.dashReady(4.99,5,true) and not R.dashReady(8,5,false))
+local chosen,counts=R.mapVote({[1]="sky",[2]="sky",[3]="bad",[4]="temple"},"stadium")
+assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==0)
+assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="reactor" and R.mapVote({},"harbor")=="stadium")
+assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
+local legacy=P.normalize(25)
+assert(legacy.best==25 and legacy.rounds==0 and legacy.version==6)
+local p=P.apply(25,"round-1",s,true)
+assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
+local dup=P.apply(p,"round-1",s,true)
+assert(dup.rounds==1 and dup.points==12 and dup.wins==1)
+local second=P.apply(dup,"round-2",t,false)
+assert(second.rounds==2 and second.wins==1 and second.points==24 and second.best==25)
+local better=R.new(); better.bank=31; better.largest=12
+assert(P.apply(second,"round-3",better,false).best==31)
+assert(P.normalize({best=-3,wins="x",rounds=2.9}).best==0)
+assert(P.normalize({best=-3,wins="x",rounds=2.9}).rounds==2)
+assert(P.public(second).receipts==nil)
+assert(P.withLegacy(second,44).best==44 and P.withLegacy(second,44).rounds==2)
+assert(P.withLegacy(second,8).best==25 and P.withLegacy(nil,22).best==22)
+print("Orb Rush: capacity, banking, forfeited carry, stages, odds, ranking, votes, dash cooldown and profile receipt migration passed")
+
+local M=require("../src/shared/Match")
+local L=require("../src/shared/Layout")
+assert(M.isActive("PLAYING",89.99,90) and not M.isActive("PLAYING",90,90))
+assert(not M.isActive("COUNTDOWN",1,3) and M.remaining(89.01,90)==1 and M.remaining(90.1,90)==0)
+local eventMarks={}
+for sec=90,0,-1 do local e=M.nextEvent(eventMarks,sec); if e then assert(sec==e.at) end end
+for _,e in ipairs(M.Events) do assert(eventMarks[e.at]) end
+local skipped={}
+assert(M.nextEvent(skipped,19).at==20 and not M.nextEvent(skipped,19))
+assert(M.nextEvent({},10)==nil)
+assert(M.supply(6)==60 and M.supply(20)==76)
+local a,b,c=R.new(),R.new(),R.new()
+local contestants={{slot=1,s=a,distance=3},{slot=2,s=b,distance=3},{slot=3,s=c,distance=3}}
+for serial=0,11 do assert(M.claim(contestants,"cyan",serial,3).slot==serial%3+1) end
+assert(M.claim(contestants,"unknown",0,3)==nil)
+a.carry=12; assert(M.claim(contestants,"purple",0,3).slot==2)
+contestants[3].distance=2; assert(M.claim(contestants,"purple",0,3).slot==3)
+contestants[2].distance=10; contestants[3].distance=10; assert(M.claim(contestants,"cyan",0,3)==nil)
+local prof=M.BotProfiles[1]
+assert(not M.shouldBank(R.new(),prof,50,2))
+local score=R.new(); score.carry=7
+assert(M.shouldBank(score,prof,45,3) and M.shouldBank(score,prof,10,50))
+assert(not M.shouldBank(score,prof,40,60))
+assert(M.targetUtility(prof,score,"purple",10,30,60)>-math.huge)
+assert(M.targetUtility(prof,score,"purple",50,50,1)==-math.huge)
+score.carry=11; assert(M.targetUtility(prof,score,"gold",1,10,60)==-math.huge)
+assert(M.tutorialStep(0,false,true)==0 and M.tutorialStep(0,true,true)==1)
+assert(M.tutorialStep(1,true,true)==2 and M.tutorialStep(2,false,false)==2)
+for _,v in ipairs({{280,230,true},{300,280,true},{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
+    local w,h,touch=v[1],v[2],v[3]; local layout=L.plan(w,h,touch)
+    for key,value in pairs(layout) do
+        if type(value)=="table" then assert(L.fits(value,w,h),key.." outside "..w.."x"..h) end
+    end
+    for _,key in ipairs({"mute","careerButton","queueButton","scoreButton","dash"}) do
+        local rect=layout[key]; assert(rect.w>=44 and rect.h>=44,key.." below touch minimum")
+    end
+    assert(not L.overlap(layout.top,layout.mute))
+    assert(not L.overlap(layout.top,layout.result))
+    assert(not L.overlap(layout.mute,layout.careerButton))
+    assert(not L.overlap(layout.careerButton,layout.queueButton))
+    assert(not L.overlap(layout.mute,layout.scoreButton))
+    assert(not L.overlap(layout.top,layout.dash))
+    assert(not L.overlap(layout.lead,layout.dash))
+    assert(not L.overlap(layout.toast,layout.dash),"toast covers dash")
+    if layout.short then assert(layout.lead.h>=119,"short scoreboard hides standings") end
+    assert(not L.overlap(layout.top,layout.guide))
+    assert(not L.overlap(layout.dash,layout.guide))
+    if layout.guideInLobby then assert(not L.overlap(layout.vote,layout.guide)) end
+end
+print("ORB_MATCH_AND_VIEWPORT_PASS")
+require("./balance-sim").report()
+
+local C=require("../src/shared/Career")
+local zero=P.normalize(nil)
+assert(C.progress(zero).level==1 and C.progress(zero).needed==300)
+assert(C.progress({points=299}).level==1 and C.progress({points=300}).level==2)
+assert(C.progress({points=899}).level==2 and C.progress({points=900}).level==3)
+assert(not C.canEquip(zero,"trail","nova") and C.canEquip(zero,"trail","classic"))
+assert(not C.canEquip(zero,"garbage","classic") and not C.canEquip(zero,"title","nova"))
+local earned=P.normalize({version=2,rounds=2,points=200,wins=1,best=115})
+assert(C.progress(earned).level==2 and earned.best==115 and earned.title=="rookie")
+local equip={kind="equip",id="equip-1",slot="trail",item="ember"}
+local selected=P.applyOperation(earned,equip)
+assert(selected.trail=="ember" and selected.rounds==2 and selected.points==200)
+local locked=P.applyOperation(selected,{kind="equip",id="equip-2",slot="trail",item="prism"})
+assert(locked.trail=="ember" and not table.find(locked.receipts,"equip-2"))
+assert(P.applyOperation(selected,equip).trail=="ember" and #P.applyOperation(selected,equip).receipts==1)
+assert(P.normalize({trail="prism",title="legend"}).trail=="classic")
+local day,week=C.periods(0)
+assert(day==0 and week==0)
+assert(select(2,C.periods(4*86400))==1) -- Monday 1970-01-05
+local matchScore={bank=100,collected=20,deposits=6,largest=12}
+local m1={kind="round",id="mission-1",score=matchScore,won=false,day=100,week=14}
+local m2={kind="round",id="mission-2",score=matchScore,won=false,day=100,week=14}
+local first=P.applyOperation(zero,m1)
+assert(first.challengeXP==0 and first.daily["100"].rounds==1)
+local second=P.applyOperation(first,m2)
+assert(second.challengeXP==250 and second.rounds==2 and second.points==200)
+local read=P.public(second,100,14)
+assert(read.daily[1].done and read.daily[2].done and read.daily[3].done)
+assert(not read.weekly[1].done and read.progress.xp==550)
+assert(P.applyOperation(second,m2).challengeXP==250 and P.applyOperation(second,m2).rounds==2)
+local tomorrow=P.applyOperation(second,{kind="round",id="mission-3",score=matchScore,won=false,day=101,week=14})
+assert(tomorrow.daily["101"].rounds==1 and tomorrow.weekly["14"].rounds==3 and tomorrow.challengeXP==250)
+local late=P.applyOperation(tomorrow,{kind="round",id="mission-4",score=matchScore,won=false,day=100,week=14})
+assert(late.daily["100"].rounds==3 and late.challengeXP==250)
+local future=P.applyOperation(late,{kind="round",id="mission-5",score=matchScore,won=false,day=104,week=15})
+assert(future.daily["100"]==nil and future.daily["104"].rounds==1 and future.weekly["15"].rounds==1)
+assert(P.public(future,105,15).daily[1].value==0)
+assert(#C.unlockedBetween(zero,earned)==2)
+assert(C.milestones(second)[1].done and C.milestones(second)[3].done)
+print("ORB_CAREER_COSMETICS_MISSIONS_PASS")
+
+local Modes=require("../src/shared/Modes")
+assert(#R.Maps==6 and R.mapVote({[1]="harbor"},"stadium")=="harbor")
+assert(Modes.choose({})=="solo" and Modes.choose({[1]="teams",[2]="solo"})=="solo")
+assert(Modes.choose({[1]="teams",[2]="teams",[3]="solo"})=="teams")
+assert(Modes.team(1)=="cyan" and Modes.team(2)=="gold" and Modes.team(3)=="cyan")
+local sides={[10]="cyan",[20]="gold",[30]="cyan",[40]="gold"}
+local teamScores={[10]={bank=8},[20]={bank=10},[30]={bank=6},[40]={bank=1}}
+local winners,best,totals,winning=Modes.winners(teamScores,sides,{cyan=0,gold=0})
+assert(best==14 and totals.cyan==14 and totals.gold==11 and #winners==2 and winning.cyan and not winning.gold)
+assert(winners[1]==10 and winners[2]==30)
+local tied,points,_,flags=Modes.winners(teamScores,sides,{cyan=0,gold=3})
+assert(points==14 and #tied==4 and flags.cyan and flags.gold)
+assert(#Modes.winners({[10]={bank=0}},sides)==0)
+assert(Modes.canBank(8,3,nil,3,false))
+assert(not Modes.canBank(10,3,3,3,false))
+assert(Modes.canBank(25,3,6,3,true) and not Modes.canBank(25,3,6.1,3,true))
+assert(not Modes.canBank(25,3,2,10,true))
+local trial={next=1,best=0,finished=0}
+local unchanged,completed=Modes.checkpoint(trial,3,4,10)
+assert(unchanged==trial and not completed)
+trial=Modes.checkpoint(trial,1,4,10)
+assert(trial.next==2 and trial.start==10)
+trial=Modes.checkpoint(trial,2,4,11)
+assert(trial.next==3)
+trial=Modes.checkpoint(trial,3,4,12)
+trial,completed=Modes.checkpoint(trial,4,4,14)
+assert(completed and trial.best==4 and trial.finished==4 and trial.next==1)
+trial=Modes.checkpoint(trial,1,4,20)
+trial=Modes.checkpoint(trial,2,4,21)
+trial=Modes.checkpoint(trial,3,4,22)
+trial,completed=Modes.checkpoint(trial,4,4,26)
+assert(completed and trial.best==4)
+assert(C.seasonFor(2026,12)==2026*4+3)
+local index,theme=C.seasonFor(2026,12)
+assert(theme.id=="neon" and select(2,C.seasonFor(2027,1)).id=="winter")
+local seasonal={kind="round",id="season1",score={bank=300,collected=20,deposits=25,largest=12},won=false,season=index}
+local sa=P.applyOperation(zero,seasonal)
+assert(sa.seasonPoints[tostring(index)]==300 and not C.canEquip(sa,"trail","neon"))
+local sb=P.applyOperation(sa,{kind="round",id="season2",score={bank=200,collected=20,deposits=17,largest=12},won=false,season=index})
+assert(sb.earned.neon and C.canEquip(sb,"trail","neon") and not C.canEquip(sb,"trail","winter"))
+assert(P.applyOperation(sb,seasonal).seasonPoints[tostring(index)]==500)
+assert(P.public(sb,0,0,index).season.done)
+local sc=P.applyOperation(sb,{kind="equip",id="season-equip",slot="trail",item="neon"})
+assert(sc.trail=="neon" and P.normalize(sc).trail=="neon")
+local sd=P.applyOperation(sc,{kind="round",id="new-season",score={bank=20,collected=4,deposits=2,largest=12},won=false,season=index+1})
+assert(sd.earned.neon and sd.seasonPoints[tostring(index+1)]==20 and sd.trail=="neon")
+assert(P.normalize({version=3,best=99}).celebration=="burst")
+assert(C.canEquip({points=900},"celebration","rings") and not C.canEquip(zero,"celebration","rings"))
+local celebrated=P.applyOperation(P.normalize({points=900}),{kind="equip",id="equip-rings",slot="celebration",item="rings"})
+assert(celebrated.celebration=="rings" and P.normalize(celebrated).celebration=="rings")
+assert(P.normalize({celebration="prism"}).celebration=="burst")
+print("ORB_TEAMS_RELAY_TRIAL_SEASON_CELEBRATION_PASS")
+
+local ls1=P.applyOperation(zero,{kind="round",id="solo-best-1",score={bank=100,collected=12,deposits=9,largest=12},won=false,week=20,mode="solo"})
+assert(ls1.soloBest==100 and ls1.soloWeeks["20"]==100)
+local ls2=P.applyOperation(ls1,{kind="round",id="team-best",score={bank=300,collected=30,deposits=25,largest=12},won=true,week=20,mode="teams"})
+assert(ls2.best==300 and ls2.soloBest==100 and ls2.soloWeeks["20"]==100)
+local ls3=P.applyOperation(ls2,{kind="round",id="solo-best-2",score={bank=80,collected=10,deposits=7,largest=12},won=false,week=21,mode="solo"})
+assert(ls3.soloBest==100 and ls3.soloWeeks["21"]==80 and ls3.soloWeeks["20"]==100)
+local ls4=P.applyOperation(ls3,{kind="round",id="solo-best-3",score={bank=150,collected=18,deposits=13,largest=12},won=false,week=24,mode="solo"})
+assert(ls4.soloBest==150 and ls4.soloWeeks["24"]==150 and ls4.soloWeeks["20"]==nil and ls4.soloWeeks["21"]==nil)
+assert(P.normalize(ls4).soloWeeks["24"]==150 and P.normalize({best=1000}).soloBest==0)
+print("ORB_RANKING_RECONCILIATION_PASS")
+
+-- Four-mode rules, actual deposit accounting and bounded lobby activity state.
+local A=require("../src/shared/Arcade")
+assert(A.choose({})=="solo")
+assert(A.choose({[1]="vault",[2]="vault",[3]="haul"})=="vault")
+assert(A.choose({[1]="haul",[2]="vault"})=="solo")
+assert(A.choose({[1]="haul",[2]="bad"})=="haul")
+local h=R.new()
+h.carry=12; assert(R.deposit(h)==12 and h.fullHauls==1)
+h.carry=11; assert(R.deposit(h)==11 and h.fullHauls==1 and h.bank==23)
+h.carry=12; R.lose(h); assert(h.fullHauls==1)
+local h2=R.new(); h2.carry=12; R.deposit(h2); h2.carry=12; R.deposit(h2)
+assert(A.objective("solo",h)==23 and A.objective("haul",h)==1)
+assert(A.rank("haul",{[1]=h,[2]=h2})[1].id==2)
+local equal=R.new(); equal.carry=12; R.deposit(equal)
+local hw,bestHaul=A.winners("haul",{[1]=h,[2]=equal})
+assert(#hw==2 and bestHaul==1)
+assert(#A.winners("haul",{[1]={bank=40,fullHauls=0}})==0)
+for _,case in ipairs({{90,0,20},{71,0,1},{70,1,20},{51,1,1},{50,2,20},{31,2,1},{30,3,20},{11,3,1},{10,0,10},{0,0,0}}) do
+    assert(A.vaultLeg(case[1])==case[2] and A.vaultSeconds(case[1])==case[3])
+end
+for _,e in ipairs(M.Events) do
+    local spec=A.Events[e.at]; assert(spec)
+    for turn=0,3 do
+        local seen={}
+        for i=1,e.count do
+            local x,z=A.formation(spec.pattern,i,e.count,turn)
+            assert(math.abs(x)<=13 and math.abs(z)<=13)
+            local key=string.format("%.3f,%.3f",x,z)
+            assert(not seen[key]); seen[key]=true
+        end
+    end
+end
+assert(A.canCharge(false,10,20,4,3,12))
+assert(not A.canCharge(true,10,20,4,3,12))
+assert(not A.canCharge(false,20,20,4,3,25))
+assert(not A.canCharge(false,10,20,4.6,3,12))
+assert(not A.canCharge(false,10,20,4,4.1,12))
+assert(not A.canCharge(false,10,20,4,3,10))
+assert(A.activityStart("bad",0,1,0)==nil)
+local sprint=A.activityStart("sprint",10,1,0)
+assert(#sprint.order==6 and sprint.deadline==40)
+local wrong,done=A.activityHit(sprint,2,11); assert(wrong==sprint and not done)
+for i=1,6 do sprint,done=A.activityHit(sprint,i,10+i) end
+assert(done and sprint.finished==6 and sprint.best==6 and sprint.start==nil and sprint.next==0)
+assert(A.activityHit(sprint,6,20)==sprint)
+local reflex=A.activityStart("reflex",20,1234,3)
+assert(#reflex.order==8 and reflex.deadline==45)
+for i=2,#reflex.order do assert(reflex.order[i]~=reflex.order[i-1]) end
+assert(A.activityHit(reflex,reflex.order[1],45)==reflex)
+for i=1,8 do reflex,done=A.activityHit(reflex,reflex.order[i],20+i) end
+assert(done and reflex.finished==8 and reflex.best==3)
+assert(P.normalize({version=4,best=99,trail="classic"}).aura=="none")
+assert(not C.canEquip(zero,"aura","pulse"))
+local high=P.normalize({points=1800})
+assert(C.progress(high).level==4 and C.canEquip(high,"aura","pulse"))
+local aura=P.applyOperation(high,{kind="equip",id="aura-equip",slot="aura",item="pulse"})
+assert(aura.aura=="pulse" and P.normalize(aura).aura=="pulse" and P.public(aura).aura=="pulse")
+assert(P.applyOperation(aura,{kind="equip",id="aura-locked",slot="aura",item="spectrum"}).aura=="pulse")
+assert(P.normalize({aura="halo"}).aura=="none")
+print("ORB_ARCADE_MODES_EVENTS_ACTIVITIES_AURAS_PASS")
+
+assert(A.bankTarget("solo",3,60,8,3,nil,false)=="primary")
+assert(A.bankTarget("solo",3,60,18,3,5,true)=="relay")
+assert(A.bankTarget("teams",3,60,18,3,5,true)=="relay")
+assert(A.bankTarget("vault",3,60,18,3,5,true)==nil)
+assert(A.bankTarget("vault",3,60,8,3,5,true)=="primary")
+assert(A.bankTarget("haul",11,11,2,3,nil,false)==nil)
+assert(A.bankTarget("haul",12,11,2,3,nil,false)=="primary")
+assert(A.bankTarget("haul",11,10,2,3,nil,false)=="primary")
+assert(A.bankTarget("haul",12,11,20,3,5,true)=="relay")
+assert(A.bankTarget("solo",0,10,0,3,nil,false)==nil)
+assert(A.bankTarget("solo",3,10,0,8,nil,false)==nil)
+print("ORB_MODE_DEPOSIT_ELIGIBILITY_PASS")
+
+-- New experience policies and v6 migration.
+local E=require("../src/shared/Experience")
+local prefs=E.settings({sound=false,music=true,largeText=true,unrecognized=true})
+assert(prefs.sound==false and prefs.music==true and prefs.motion==true and prefs.largeText and prefs.unrecognized==nil)
+assert(E.tutorial(0,"bank")==0 and E.tutorial(0,"pickup")==1)
+assert(E.tutorial(1,"bank")==2 and E.tutorial(2,"dash")==3 and E.tutorial(3,"pickup")==3)
+assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
+assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
+assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+for seed=1,100 do
+    local plan=E.eventPlan(seed); local names={}
+    for _,at in ipairs({65,43,30,20}) do
+        assert(plan[at] and not names[plan[at].name])
+        names[plan[at].name]=true
+    end
+end
+for _,pattern in ipairs({"cross","double"}) do
+    local seen={}
+    for i=1,12 do
+        local x,z=E.eventOffset(pattern,i,12)
+        assert(math.abs(x)<=13 and math.abs(z)<=13)
+        local key=string.format("%.3f,%.3f",x,z)
+        assert(not seen[key]); seen[key]=true
+    end
+end
+local function close(a,b) assert(math.abs(a-b)<.001,tostring(a).." vs "..tostring(b)) end
+close(E.travelBudget(10,11,0,0,0,0),20)
+close(E.travelBudget(10,11,10.4,0,10.1,0),20+.3*34)
+close(E.travelBudget(10,11,10.4,10.7,10.1,10.2),20+.3*34+.3*14)
+close(E.travelBudget(10,11,11.3,11.3,11.1,11.1),20)
+local fresh=P.normalize(nil)
+assert(not fresh.tutorialDone and fresh.settings.sound)
+assert(P.normalize({version=5,rounds=2}).tutorialDone)
+local trained=P.applyOperation(fresh,{kind="tutorial"})
+assert(trained.tutorialDone and trained.rounds==0)
+local configured=P.applyOperation(trained,{kind="settings",key="motion",value=false})
+assert(P.normalize(configured).settings.motion==false and P.public(configured).settings.motion==false)
+assert(P.applyOperation(configured,{kind="settings",key="unknown",value=true}).settings.unknown==nil)
+assert(P.applyOperation(configured,{kind="settings",key="motion",value=123}).settings.motion==false)
+assert(not C.canEquip(fresh,"title","arcade"))
+local qualified=P.normalize({points=900})
+assert(C.canEquip(qualified,"title","arcade") and not C.canEquip(qualified,"title","solar_master"))
+assert(C.collectionRows(qualified)[1].done)
+local allSeasons=P.normalize({earned={winter=true,bloom=true,solar=true,neon=true}})
+assert(C.canEquip(allSeasons,"title","season_master"))
+assert(P.normalize({title="season_master",earned={winter=true}}).title=="rookie")
+print("ORB_EXPERIENCE_EVENTS_TUTORIAL_SETTINGS_COLLECTIONS_PASS")
+
+-- Deterministic traversal mechanisms and bespoke animation envelopes.
+local Mechanic=require("../src/shared/MechanicRules")
+local Pose=require("../src/shared/MotionPose")
+for _,id in ipairs(R.Maps) do
+    local cfg=Mechanic.Config[id]
+    assert(cfg and cfg.label and cfg.period>0 and cfg.open<=cfg.period)
+    assert(Mechanic.cycle(cfg,0)==true)
+    assert(Mechanic.cycle(cfg,cfg.period)==true)
+    if cfg.open<cfg.period then assert(Mechanic.cycle(cfg,cfg.open)==false) end
+    if cfg.kind=="shuttle" then
+        local previous=Mechanic.shuttle(cfg,0)
+        assert(previous==-12 and Mechanic.shuttle(cfg,cfg.period)==-12)
+        for i=1,math.floor(cfg.period*30) do
+            local x=Mechanic.shuttle(cfg,i/30)
+            assert(x>=-12 and x<=12 and math.abs(x-previous)<.4)
+            previous=x
+        end
+        assert(math.abs(Mechanic.shuttle(cfg,cfg.period*.5)-12)<.001)
+    end
+end
+assert(Mechanic.gateOpen(true,false) and Mechanic.gateOpen(false,true) and not Mechanic.gateOpen(false,false))
+assert(Mechanic.onDeck(0,3,0,4,3.5) and not Mechanic.onDeck(4,3,0,4,3.5))
+assert(not Mechanic.onDeck(0,5,0,4,3.5) and not Mechanic.onDeck(0,0,0,4,3.5))
+assert(Mechanic.inLane(0,3,9) and not Mechanic.inLane(0,3,11) and not Mechanic.inLane(4,3,0))
+local neutral=Pose.sample(0,0,nil,0)
+assert(neutral.root[1]==0 and neutral.ls[1]==0 and neutral.rh[1]==0)
+local run=Pose.sample(20,math.pi/2,nil,0)
+assert(run.ls[1]>.4 and run.rs[1]<-.4 and run.lh[1]<-.2)
+local dash=Pose.sample(20,0,"dash",.18)
+assert(dash.root[1]<-.4 and dash.ls[1]>.6 and dash.rs[1]>.6)
+local bankPose=Pose.sample(0,0,"bank",.29)
+assert(bankPose.ls[1]<-.8 and bankPose.rs[1]<-.8)
+local victory=Pose.sample(0,0,"victory",1)
+assert(victory.ls[1]<-.8 and victory.rs[1]<-.8)
+for event,duration in pairs(Pose.Duration) do
+    local ended=Pose.sample(0,0,event,duration)
+    assert(ended.root[1]==0 and ended.ls[1]==0,event)
+    for i=0,20 do
+        local offsets=Pose.sample(54,i,event,i/20*duration)
+        for _,axes in pairs(offsets) do
+            for _,axis in ipairs(axes) do assert(axis==axis and math.abs(axis)<3,event) end
+        end
+    end
+end
+print("ORB_POLISH_MECHANICS_AND_POSES_PASS")
+
+-- Development-only presentation policy. Gameplay constants stay unchanged.
+local PresentationRules=require("../src/shared/PresentationRules")
+local function near(a,b) assert(math.abs(a-b)<.0001,tostring(a).." vs "..tostring(b)) end
+near(PresentationRules.smoothAlpha(0,10),0)
+local x=PresentationRules.smoothAlpha(1/60,10)
+near(1-(1-x)^2,PresentationRules.smoothAlpha(1/30,10))
+assert(PresentationRules.cameraFov(70,20,false,false,false,false)==70)
+assert(PresentationRules.cameraFov(70,20,true,false,false,true)>PresentationRules.cameraFov(70,20,false,false,false,true))
+assert(PresentationRules.cameraFov(70,54,false,true,false,true)<=95)
+assert(PresentationRules.cameraFov(70,0,false,false,true,true)>70)
+local desktop=PresentationRules.effectBudget(false,false,true)
+local mobile=PresentationRules.effectBudget(true,false,true)
+local low=PresentationRules.effectBudget(true,true,true)
+local quiet=PresentationRules.effectBudget(true,true,false)
+assert(desktop.hz>mobile.hz and mobile.hz>low.hz)
+assert(low.avatarDistance<mobile.avatarDistance and low.orbDistance<mobile.orbDistance)
+assert(quiet.auraCount==0 and quiet.particles<=low.particles)
+assert(PresentationRules.shotDuration("intro",.3)==0)
+assert(PresentationRules.shotDuration("intro",1.3)<1.3)
+assert(PresentationRules.shotDuration("results",8)==2.15)
+local a,b,c=PresentationRules.musicMix("PLAYING",true,90,true)
+assert(a==0 and b==1 and c==0)
+a,b,c=PresentationRules.musicMix("PLAYING",true,20,true)
+assert(a==0 and b==1 and c==.5)
+a,b,c=PresentationRules.musicMix("PLAYING",true,10,true)
+assert(c==1)
+a,b,c=PresentationRules.musicMix("PLAYING",true,0,false)
+assert(a==0 and b==0 and c==0)
+assert(P.normalize(nil).settings.lowGraphics==false)
+local lowProfile=P.applyOperation(P.normalize(nil),{kind="settings",key="lowGraphics",value=true})
+assert(P.normalize(lowProfile).settings.lowGraphics==true)
+assert(R.BaseSpeed==20 and R.DashSpeed==54 and R.DashDuration==.30 and R.DashCooldown==3)
+print("ORB_DEVELOPMENT_PRESENTATION_POLICY_PASS")
+
+-- Development-only route and presentation contracts, not balance tests.
+local RoutePlan=require("../src/shared/RoutePlan")
+for _,id in ipairs(R.Maps) do
+    local connectors=RoutePlan.connectors(id)
+    assert(#connectors==(id=="sky" and 4 or 2),id)
+    for _,link in ipairs(connectors) do
+        if link.bridge then
+            assert(id=="sky" and link.size[3]>=6 and math.abs(link.bridge[1])==42)
+        else
+            local from,to=link.from,link.to
+            assert(math.abs(from[1])>=29 and math.abs(to[1])>=36)
+            assert(math.abs(from[3])<=52 and math.abs(to[3])<=52 and link.width>=5)
+            local run=math.sqrt((to[1]-from[1])^2+(to[3]-from[3])^2)
+            assert(run>0 and (to[2]-from[2])/run<.5,id.." connector too steep")
+        end
+    end
+end
+for _,e in ipairs(M.Events) do
+    assert(M.previewEvent({},e.at+4)==e)
+    assert(M.previewEvent({},e.at+5)==nil)
+    assert(M.previewEvent({},e.at)==nil)
+    assert(M.previewEvent({[e.at]=true},e.at+2)==nil)
+end
+for _,id in ipairs({"sky","harbor"}) do
+    local cfg=Mechanic.Config[id]
+    assert(Mechanic.shuttleStatus(cfg,0)=="BOARD")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.25)=="ARRIVING")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.52)=="BOARD")
+    assert(Mechanic.shuttleStatus(cfg,cfg.period*.75)=="ARRIVING")
+end
+local turnPose=Pose.sample(0,0,nil,0,1,1)
+local brakePose=Pose.sample(0,0,nil,0,-1,-1)
+assert(turnPose.root[1]<0 and turnPose.root[3]>0)
+assert(brakePose.root[1]>0 and brakePose.root[3]<0)
+print("ORB_ROUTE_PREVIEW_MECHANISM_MOTION_CONTRACT_PASS")
+
+-- Test the actual shared pool ledger, without Roblox or gameplay execution.
+local Ledger=require("../src/shared/PoolLedger")
+local created,destroyed=0,0
+local function create() created+=1; return {serial=created} end
+local pool=Ledger.new(5,{"cyan","gold","purple"},function(item)
+    assert(not item.destroyed); item.destroyed=true; destroyed+=1
+end)
+local one=pool.take("cyan",create)
+local two=pool.take("gold",create)
+local three=pool.take("purple",create)
+local four=pool.take("gold",create)
+local five=pool.take("purple",create)
+assert(pool.total==5 and pool.activeCount()==5 and pool.idle==0)
+assert(pool.take("cyan",create)==nil,"must not evict an active item")
+assert(pool.release(one) and not pool.release(one),"duplicate release")
+assert(pool.take("cyan",create)==one and created==5,"same-kind reuse")
+assert(pool.release(two))
+local six=pool.take("cyan",create)
+assert(six~=two and two.destroyed and destroyed==1)
+assert(pool.total==5 and pool.activeCount()==5)
+assert(pool.release(three) and pool.release(four) and pool.release(five))
+pool.destroyIdle()
+assert(pool.total==2 and pool.idle==0 and pool.activeCount()==2)
+assert(not one.destroyed and not six.destroyed)
+assert(pool.release(one) and pool.release(six))
+pool.destroyIdle(); assert(pool.total==0 and destroyed==created)
+-- Under repeated changing rarity composition, total cannot exceed the cap.
+local many=Ledger.new(90,{"cyan","gold","purple"},function(item) assert(not item.destroyed); item.destroyed=true end)
+for i=1,25 do
+    local batch={}
+    local kind=({"cyan","gold","purple"})[(i-1)%3+1]
+    for _=1,90 do table.insert(batch,many.take(kind,create)) end
+    assert(many.total==90 and many.activeCount()==90 and not many.take(kind,create))
+    for _,item in ipairs(batch) do assert(many.release(item)) end
+    assert(many.idle==90 and many.activeCount()==0)
+end
+for _,v in ipairs({{280,230},{300,280},{360,440},{390,780},{844,350},{1280,720}}) do
+    local plan=L.plan(v[1],v[2],true)
+    assert(L.fits(plan.vote,v[1],v[2]))
+    assert(plan.expandedVote==(v[2]>=440))
+    local cardH=plan.expandedVote and 110 or 44
+    local footer=plan.expandedVote and 162 or 96
+    assert(52+cardH<=footer and footer+14<=plan.vote.h)
+end
+print("ORB_POOL_HARD_CAP_AND_BALLOT_LAYOUT_PASS")
+
+local Form=require("../src/shared/EventFormation")
+for _,pattern in ipairs({"lanes","ring","spiral","trail","cross","double"}) do
+    for i=1,12 do
+        local x,z=Form.offset(pattern,i,12,0)
+        local x1,z1=Form.offset(pattern,i,12,1)
+        assert(math.abs(x1+z)<1e-5 and math.abs(z1-x)<1e-5,"formation rotation")
+        assert(x==x and z==z and math.abs(x)<30 and math.abs(z)<30)
+    end
+end
+local Demo=require("../src/shared/TutorialDemo")
+assert(not Demo.sample(0,0,true).carry and Demo.sample(0,2,true).carry)
+assert(Demo.sample(1,0,true).carry and not Demo.sample(1,2,true).carry)
+assert(Demo.sample(1,2.2,true).transfer==1)
+assert(Demo.sample(2,.7,true).progress==0 and Demo.sample(2,1.3,true).progress==1)
+for step=0,2 do
+    local still=Demo.sample(step,0,false)
+    for _,t in ipairs({0,1,3,10,100}) do
+        local sample=Demo.sample(step,t,false)
+        assert(sample.progress==still.progress and sample.stride==still.stride and sample.transfer==still.transfer)
+    end
+end
+print("ORB_SHARED_FORMATION_AND_TRAINING_DEMO_PASS")
+
+-- Signature art development: test the actual articulated choreography and
+-- the exact header geometry consumed by HudLayout, not Roblox gameplay.
+local Choreo=require("../src/shared/RunnerChoreography")
+for _,event in ipairs({"dash","bank","jump","land","victory"}) do
+    assert(Choreo.envelope(event,0)==0 and Choreo.envelope(event,1)==0)
+    local maximum,previous=0,0
+    for i=0,1000 do
+        local weight=Choreo.envelope(event,i/1000)
+        assert(weight>=0 and weight<=1 and math.abs(weight-previous)<.05,event)
+        maximum=math.max(maximum,weight); previous=weight
+    end
+    assert(maximum>.98,event)
+end
+for i=0,200 do
+    local phase=i/200*2*math.pi
+    local z,lift=Choreo.foot(phase,1)
+    assert(math.abs(z)<=.831 and lift>=0 and lift<=.481)
+    local hip,knee,d=Choreo.leg(-1.94+lift,z,.99,1.01)
+    local actualY=-.99*math.cos(hip)-1.01*math.cos(hip+knee)
+    local actualZ=-.99*math.sin(hip)-1.01*math.sin(hip+knee)
+    local desired=math.sqrt((-1.94+lift)^2+z*z)
+    assert(math.abs(actualY-(-1.94+lift)*d/desired)<.0001,"hip/knee vertical solve")
+    assert(math.abs(actualZ-z*d/desired)<.0001,"hip/knee forward solve")
+    assert(knee<=0 and knee>=-math.pi and hip==hip)
+end
+local idleZ,idleLift=Choreo.foot(3.2,0)
+assert(idleZ==0 and idleLift==0)
+local leftZ,leftLift=Choreo.foot(.58*2*math.pi-.00001,1)
+local rightZ,rightLift=Choreo.foot(.58*2*math.pi+.00001,1)
+assert(math.abs(leftZ-rightZ)<.001 and math.abs(leftLift-rightLift)<.001)
+for _,v in ipairs({{280,230,true},{320,230,true},{360,260,true},{390,270,true},{390,390,true},{390,440,true},{390,780,true},{844,350,true},{1280,720,false},{1920,1080,false}}) do
+    local plan=L.plan(v[1],v[2],v[3])
+    local header=L.header(plan.short)
+    assert(header.captionY+header.captionH<=header.numberY)
+    assert(header.numberY+header.numberH<=header.meterY)
+    assert(header.meterY+header.meterH<=header.hintY)
+    assert(header.hintY+header.hintH<=plan.top.h)
+    assert(L.fits(plan.vote,v[1],v[2]) and L.fits(plan.guide,v[1],v[2]))
+    assert(not L.overlap(plan.guide,plan.dash),"guide covers dash at "..v[1].."x"..v[2])
+    if plan.voteOverlay then assert(plan.vote.y==54) else assert(plan.vote.y>=plan.mute.y+plan.mute.h) end
+    if plan.expandedVote then assert(52+55+51<=162 and 162+14<=plan.vote.h) end
+end
+print("ORB_ARTICULATED_GAIT_AND_HUD_COMPOSITION_PASS")
+
+-- Environment v4 presentation contracts: no simulated matches or balancing.
+local LODRules=require("../src/shared/MeshLodRules")
+for _,setting in ipairs({{false,false},{false,true},{true,true},{true,false}}) do
+    local low,touch=setting[1],setting[2]
+    local close,far=LODRules.thresholds(low,touch)
+    assert(close<far)
+    assert(not LODRules.coarse(close,false,low,touch))
+    assert(not LODRules.coarse(close,true,low,touch))
+    assert(LODRules.coarse(far,false,low,touch))
+    assert(LODRules.coarse((close+far)/2,true,low,touch))
+    assert(not LODRules.coarse((close+far)/2,false,low,touch))
+end
+assert(LODRules.scale({8,6,4},{4,4,2})==1.5)
+local seen={}
+for personality=1,6 do
+    local pose=Choreo.victory(personality,.45)
+    local signature=string.format("%.3f/%.3f/%.3f/%.3f/%.3f",pose.left,pose.right,pose.leftElbow,pose.rightElbow,pose.body)
+    assert(not seen[signature],"duplicate victory style"); seen[signature]=true
+    for _,endpoint in ipairs({0,1}) do for _,v in pairs(Choreo.victory(personality,endpoint)) do assert(v==0) end end
+    for i=0,200 do
+        local phase=i/200*2*math.pi
+        local z,lift=Choreo.foot(phase,1,personality)
+        assert(math.abs(z)<1 and lift>=0 and lift<.60)
+        local sample=Choreo.runSample(phase,.8,.2,-.2,i/200,"victory",personality,5)
+        assert(sample.pitch==sample.pitch and math.abs(sample.pitch)<1)
+    end
+end
+local Screen=require("../src/shared/ScreenComposition")
+local p0=P.normalize(nil)
+for _,slot in ipairs(Screen.Slots) do
+    local unlocked,total=Screen.collection(p0,slot)
+    assert(unlocked>=1 and unlocked<=total)
+end
+assert(Screen.nextUnlock(p0).level==2)
+local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
+local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
+local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
+assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
+assert(Screen.result(nil,nil)==nil)
+for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{844,350},{1280,720},{1920,1080}}) do
+    local layout=L.plan(v[1],v[2],true)
+    if layout.expandedResult then
+        assert(layout.result.h>=256 and 169+54<=layout.result.h-24)
+    end
+    if layout.lobbyDetail then assert(layout.vote.h>=218 and 181+29<=layout.vote.h) end
+    assert(L.fits(layout.result,v[1],v[2]) and L.fits(layout.vote,v[1],v[2]))
+    assert(not L.overlap(layout.top,layout.result))
+end
+print("ORB_ENVIRONMENT_LOD_PERSONALITY_UI_PASS")

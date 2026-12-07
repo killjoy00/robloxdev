@@ -1,29 +1,91 @@
-local Rules={}
-Rules.RoundSeconds=75
-Rules.Intermission=12
-Rules.Capacity=12
-Rules.Orbs={cyan=1,gold=3,purple=5}
+-- Pure gameplay rules. The server is the only authority that mutates scores.
+local Rules = {}
+Rules.RoundSeconds = 90
+Rules.Intermission = 15
+Rules.ResultsSeconds = 8
+Rules.Capacity = 12
+Rules.TargetPlayers = 6
+Rules.BaseSpeed = 20
+Rules.DashSpeed = 54
+Rules.DashDuration = 0.30
+Rules.DashCooldown = 3.0
+Rules.PickupRadius = 4.4
+Rules.BankRadius = 9
+Rules.Orbs = {cyan = 1, gold = 3, purple = 5}
+Rules.Maps = {"stadium", "sky", "temple", "reactor", "frost", "harbor"}
 function Rules.new()
-    return {carry=0,bank=0,collected=0}
+    return {carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end
-function Rules.collect(s,kind)
-    local v=Rules.Orbs[kind]
-    if not v or s.carry+v>Rules.Capacity then return false end
-    s.carry+=v; s.collected+=1; return true
+function Rules.collect(s, kind)
+    local value = Rules.Orbs[kind]
+    if not value or s.carry + value > Rules.Capacity then return false end
+    s.carry += value
+    s.collected += 1
+    return true
 end
 function Rules.deposit(s)
-    if s.carry<=0 then return 0 end
-    local points=s.carry
-    s.bank+=points; s.carry=0
+    if s.carry <= 0 then return 0 end
+    local points = s.carry
+    s.bank += points
+    s.carry = 0
+    s.deposits += 1
+    if points==Rules.Capacity then s.fullHauls=(s.fullHauls or 0)+1 end
+    s.largest = math.max(s.largest, points)
     return points
 end
-function Rules.winners(scores)
-    local best=0; local winners={}
-    for id,s in pairs(scores) do
-        if s.bank>best then best=s.bank; winners={id}
-        elseif s.bank==best and best>0 then table.insert(winners,id) end
+function Rules.lose(s)
+    local points = s.carry
+    s.lost += points
+    s.carry = 0
+    return points
+end
+function Rules.stage(remaining)
+    if remaining <= 10 then return "FINAL BANK" end
+    if remaining <= 30 then return "ORB RUSH" end
+    if remaining <= 75 then return "COMPETE" end
+    return "SCRAMBLE"
+end
+-- The final ten seconds preserve existing orbs but stop new spawns.
+function Rules.canSpawn(remaining)
+    return remaining > 10
+end
+function Rules.kind(roll, remaining)
+    if remaining <= 30 then
+        return roll < .45 and "cyan" or (roll < .82 and "gold" or "purple")
     end
-    table.sort(winners)
+    return roll < .70 and "cyan" or (roll < .94 and "gold" or "purple")
+end
+function Rules.dashReady(now, nextDash, eligible)
+    return eligible and now >= nextDash
+end
+function Rules.ranking(scores)
+    local rows = {}
+    for id, s in pairs(scores) do table.insert(rows, {id = id, bank = s.bank, collected = s.collected, largest = s.largest}) end
+    table.sort(rows, function(a,b) return a.bank == b.bank and a.id < b.id or a.bank > b.bank end)
+    return rows
+end
+function Rules.winners(scores)
+    local ranked = Rules.ranking(scores)
+    local best = ranked[1] and ranked[1].bank or 0
+    local winners = {}
+    if best > 0 then
+        for _,r in ipairs(ranked) do
+            if r.bank ~= best then break end
+            table.insert(winners, r.id)
+        end
+    end
     return winners,best
+end
+function Rules.mapVote(votes, previous)
+    local counts = {}
+    for _,id in ipairs(Rules.Maps) do counts[id] = 0 end
+    for _,id in pairs(votes) do if counts[id] ~= nil then counts[id] += 1 end end
+    local start = table.find(Rules.Maps, previous) or 0
+    local winner, most = nil, -1
+    for i = 1,#Rules.Maps do
+        local id = Rules.Maps[(start+i-1)%#Rules.Maps+1]
+        if counts[id] > most then winner, most = id, counts[id] end
+    end
+    return winner, counts
 end
 return Rules

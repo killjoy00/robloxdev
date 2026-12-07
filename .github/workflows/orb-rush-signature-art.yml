@@ -1,0 +1,27 @@
+name: Orb Rush signature art authoring
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/mesh/signature-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-signature-v3
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Author and validate original geometry
+        run: python3 games/orb-rush/mesh/signature_kit.py orb-signature-output
+      - name: Import original models only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import-signature.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-signature-mesh-receipts
+          path: orb-signature-output/

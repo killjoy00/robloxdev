@@ -1,0 +1,83 @@
+-- Owns physical orb spawn, validated clearance and event formation layout.
+-- All score changes remain in the authoritative server.
+local RS=game:GetService("ReplicatedStorage")
+local Rules=require(RS.Shared.Rules)
+local Match=require(RS.Shared.Match)
+local Formation=require(RS.Shared.EventFormation)
+local Pool=require(script.Parent.OrbPool)
+local Field={}
+local function planar(v) return Vector3.new(v.X,0,v.Z) end
+function Field.create(orbFolder,rng,context)
+    local self={}
+    local pool=Pool.create(orbFolder,90)
+    self.clear=pool.clear
+    function self.supply(scores)
+        local count=0; for _ in pairs(scores) do count+=1 end
+        return Match.supply(count)
+    end
+    function self.clearSpot(map,pos,elevated)
+        if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
+        if not elevated then
+            local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
+            params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
+            local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
+            if not hit or math.abs(hit.Position.Y)>.6 then return false end
+        end
+        for _,orb in ipairs(orbFolder:GetChildren()) do if (orb.Position-pos).Magnitude<3 then return false end end
+        return true
+    end
+    function self.spawn(kind,spot,elevated)
+        local map,phase,remaining,active=context()
+        if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=90 then return nil end
+        local pos=spot
+        if not pos then
+            for _=1,24 do
+                local x,z=rng:NextNumber(-51,51),rng:NextNumber(-51,51)
+                local candidate=Vector3.new(x,2.1,z)
+                if (math.abs(x)<35 or math.abs(x)>49) and self.clearSpot(map,candidate) then pos=candidate; break end
+            end
+        end
+        if not pos or not self.clearSpot(map,pos,elevated) then return nil end
+        return pool.acquire(kind or Rules.kind(rng:NextNumber(),remaining),pos,elevated)
+    end
+    function self.wave(spec,pos,count,previewTurn)
+        local turn=previewTurn or rng:NextInteger(0,3)
+        local placed=0
+        for i=1,count do
+            local x,z=Formation.offset(spec.pattern,i,count,turn)
+            local kind=i%3==0 and "purple" or "gold"
+            local candidate=pos+Vector3.new(x,2.1,z)
+            local orb=self.spawn(kind,candidate,false)
+            if not orb then
+                for j=1,6 do
+                    local angle=(j-1)*math.pi/3+i*.7
+                    orb=self.spawn(kind,candidate+Vector3.new(math.cos(angle)*3.3,0,math.sin(angle)*3.3),false)
+                    if orb then break end
+                end
+            end
+            if orb then placed+=1 end
+        end
+        return placed
+    end
+    function self.collect(contenders,serial,slots,onCapacity,onCollect)
+        for _,orb in ipairs(orbFolder:GetChildren()) do
+            local kind=orb:GetAttribute("Kind")
+            local value=Rules.Orbs[kind]
+            for _,c in ipairs(contenders) do
+                c.distance=(c.pos-orb.Position).Magnitude
+                if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.Capacity then
+                    onCapacity(c,value)
+                end
+            end
+            local closest=Match.claim(contenders,kind,serial,slots)
+            if closest and Rules.collect(closest.s,kind) then
+                serial+=1
+                local pos=orb.Position; pool.release(orb)
+                onCollect(closest,kind,pos,value)
+            end
+        end
+        return serial
+    end
+    return self
+end
+return Field

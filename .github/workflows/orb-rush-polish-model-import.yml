@@ -1,0 +1,27 @@
+name: Orb Rush original model import (one batch)
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/mesh/import-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-polish-model-import
+  cancel-in-progress: false
+jobs:
+  import-original-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate and validate original GLB source
+        run: python3 games/orb-rush/mesh/generate.py orb-mesh-output
+      - name: Upload only original models owned by existing Orb Rush creator
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-model-receipts
+          path: orb-mesh-output/

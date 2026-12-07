@@ -1,0 +1,37 @@
+{
+  "batch": "orb-polish-v1",
+  "universe_id": "10780662936",
+  "place_id": "130425295935465",
+  "source_commit": "f4deb4f34ae4e1fb55715efa80c7c390f77dfe86",
+  "import_run": 47738523327,
+  "artifact_id": 16024903264,
+  "models": {
+    "vault": {
+      "asset_id": "74170884871666",
+      "moderation": "Approved",
+      "triangles": 2752,
+      "sha256": "7d43e6603ba267405f0fd946d246b5aa93b2a7b63701a2a31689e58cb465654c"
+    },
+    "pylon": {
+      "asset_id": "71464205988836",
+      "moderation": "Approved",
+      "triangles": 1080,
+      "sha256": "9a8939f7d559c1921da21d8d525482e785257a33e7e356e1b25b19937cfc6650"
+    },
+    "rare-orb": {
+      "asset_id": "131551747847737",
+      "moderation": "Approved",
+      "triangles": 984,
+      "sha256": "471fb4b1b4657794c0d6e58ca702a498fe93a423310172e403bddd03cdcedac9"
+    }
+  },
+  "engine_probe": {
+    "run": 47739026505,
+    "source_commit": "176111f2f3b0795b78b3fef54f7fa5aadf23521a",
+    "published_context_version": 4,
+    "marker": "ORB_POLISH_ENGINE_PASS",
+    "mesh_parts_per_model": 3,
+    "mesh_parts_per_arena": 9,
+    "scope": "candidate module source executed in ephemeral existing place; not a published candidate or client playtest"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "batch": "orb-polish-v1",
+  "models": [
+    "vault",
+    "pylon",
+    "rare-orb"
+  ]
+}

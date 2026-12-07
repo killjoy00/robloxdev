@@ -58,6 +58,16 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
           unzip -q /tmp/luau.zip -d /tmp/luau
           echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Verify Orb Rush source references
+        if: matrix.game == 'orb-rush'
+        run: |
+          python3 games/orb-rush/tests/check-globals.py
+          python3 games/orb-rush/mesh/check-environment.py
+          # Compile the deferred test harnesses only. No Roblox engine execution.
+          python3 games/orb-rush/tests/engine-probe.py /tmp/orb-engine-probe.luau
+          python3 games/orb-rush/tests/client-probe.py /tmp/orb-client-probe.luau
+          luau-compile /tmp/orb-engine-probe.luau >/dev/null
+          luau-compile /tmp/orb-client-probe.luau >/dev/null
       - name: Prepare pinned visual trivia content
         if: matrix.game == 'ez-trivia'
         run: bash games/ez-trivia/tools/prepare_flags.sh

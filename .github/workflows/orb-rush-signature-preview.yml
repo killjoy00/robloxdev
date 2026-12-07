@@ -1,0 +1,26 @@
+name: Orb Rush offline signature art preview
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/mesh/preview_signature.py]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render original authored geometry offline
+        run: |
+          mkdir -p orb-signature-review
+          python3 games/orb-rush/mesh/preview_signature.py orb-signature-review/signature-art.svg
+          python3 -m venv /tmp/orb-preview-env
+          /tmp/orb-preview-env/bin/pip install --quiet CairoSVG==2.7.1
+          /tmp/orb-preview-env/bin/python -c "import cairosvg; cairosvg.svg2png(url='orb-signature-review/signature-art.svg',write_to='orb-signature-review/signature-art.png')"
+          test -s orb-signature-review/signature-art.png
+          echo ORB_SIGNATURE_ART_PREVIEW_PASS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orb-rush-signature-art-preview
+          path: orb-signature-review/

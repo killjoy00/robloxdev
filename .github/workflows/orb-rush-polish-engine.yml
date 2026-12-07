@@ -1,0 +1,43 @@
+name: Orb Rush headless polish engine probe
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/tests/engine-request.json]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run candidate modules in ephemeral Roblox execution context
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/tests/engine-probe.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-engine-probe
+          path: orb-engine-result/
+  client-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Luau analyzer
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Check refactor boundaries for accidental globals
+        run: python3 games/orb-rush/tests/check-globals.py
+      - name: Exercise real candidate HUD widgets and effects in ephemeral engine
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/tests/engine-probe.sh client
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-client-contract
+          path: orb-client-result/
