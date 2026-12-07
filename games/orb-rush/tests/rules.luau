@@ -604,3 +604,24 @@ for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{
     assert(not L.overlap(layout.top,layout.result))
 end
 print("ORB_ENVIRONMENT_LOD_PERSONALITY_UI_PASS")
+
+-- Trial feedback: the optional dock and training controls are intentionally
+-- independent of the old, much larger automatic ballot geometry.
+local Ballot=require("../src/shared/TrialBallot")
+for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{568,280,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
+    local w,h,touch=v[1],v[2],v[3]
+    local b=Ballot.plan(w,h,touch)
+    assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
+    assert(b.dock.h==44 and b.panel.h==160 and b.cardHeight==44)
+    assert(b.headerHeight==44 and b.rowY+b.cardHeight*2+2<=b.footerY)
+    assert(b.footerY+16<=b.panel.h)
+    assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
+    assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
+    if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
+    assert(b.panel.w<=400 and b.dock.w<=400)
+end
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
+assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
+assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
+for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
+print("ORB_COMPACT_TRIAL_BALLOT_PASS")
