@@ -37,8 +37,9 @@ function Layout.plan(w,h,touch)
     local voteH=expandedVote and 178 or 112
     local voteY=math.min(short and y+46 or panelY,h-voteH-4)
     local voteOverlay=voteY<y+44
+    if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,voteOverlay=voteOverlay,guideInLobby=(voteOverlay and 54 or voteY)+voteH<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,expandedVote=expandedVote,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
