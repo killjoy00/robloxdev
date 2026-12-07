@@ -68,7 +68,7 @@ local function visibility()
     queueToggle.BackgroundColor3=state.queued and Color3.fromRGB(37,58,87) or Color3.fromRGB(26,112,132)
     career.Visible=careerToggle.Visible and showCareer
     local modal=career.Visible and plan and plan.short
-    local tinyVote=vote.Visible and plan and plan.tiny
+    local tinyVote=vote.Visible and plan and plan.voteOverlay
     local scoreModal=state.playing and showScores and plan and plan.short
     top.Visible=not modal and not tinyVote and not scoreModal
     if modal then
@@ -87,6 +87,7 @@ local function visibility()
     careerToggle.ZIndex=3
     mute.Visible=not result.Visible and not modal and not scoreModal
     if showCareer or result.Visible or vote.Visible then toast.Visible=false end
+    if not state.playing then showScores=false end
     toggle.Visible=state.playing and compact
     if plan then
         put(toggle,plan.scoreButton)
@@ -201,8 +202,10 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
-    bank.Text=s.inMatch and (s.mode=="haul" and ("HAULS "..s.fullHauls) or ("BANK "..s.bank)) or ("BEST "..s.profile.best)
-    carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and s.wasParticipant and ("SCORE "..s.objective) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
+    view.bankCaption.Text=s.inMatch and (s.mode=="haul" and "FULL HAULS" or "BANKED") or "PERSONAL BEST"
+    bank.Text=tostring(s.inMatch and (s.mode=="haul" and s.fullHauls or s.bank) or s.profile.best)
+    view.carryCaption.Text=s.inMatch and "CARRY" or (s.phase=="RESULTS" and s.wasParticipant and "ROUND SCORE" or "CAREER LEVEL")
+    carry.Text=s.inMatch and (s.carry.." / "..s.capacity) or tostring(s.phase=="RESULTS" and s.wasParticipant and s.objective or (s.profile.progress and s.profile.progress.level or 1))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
     carry.TextColor3=s.inMatch and s.carry==s.capacity and gold or white
@@ -239,9 +242,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
     else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
-        local r=s.leaders[i]
-        row.Text=r and (r.rank..". "..r.name.."  "..r.objective) or ""
-        row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.id==player.UserId and gold or white))) or white
+        view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end
     for id,b in pairs(voteButtons) do
         view.mapTiles[id].update(s.counts[id] or 0,s.vote==id)
@@ -252,13 +253,11 @@ stateEvent.OnClientEvent:Connect(function(s)
         btn.TextColor3=s.modeVote==id and view.modeColors[id] or white
     end
     voteSub.Text=view.votePage()==3 and (s.modeVote and Arcade.ModeInfo[s.modeVote].goal or "Choose a mode • ties solo") or (s.vote and (mapNames[s.vote].." • "..mapInfo[s.vote]) or "Arena ties rotate • mode ties solo")
-    if plan and plan.tiny and vote.Visible then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
+    if plan and plan.voteOverlay and vote.Visible then voteSub.Text="Next match "..s.seconds.."s • "..voteSub.Text end
     careerPanel:update(s)
     winner.Text=s.winnerText
     for i,row in ipairs(podiumRows) do
-        local r=s.results[i]
-        row.Text=r and ((s.mode=="teams" and "MVP #" or "#")..r.rank.."  "..r.name.."  •  "..r.objective..(s.mode=="haul" and " hauls" or "")) or ""
-        row.TextColor3=r and (r.team=="cyan" and cyan or (r.team=="gold" and gold or (r.rank==1 and gold or white))) or white
+        view.ui.setScoreRow(row,s.results[i],player.UserId,s.mode,true)
     end
     local most,largest=nil,nil
     for _,r in ipairs(s.results) do
