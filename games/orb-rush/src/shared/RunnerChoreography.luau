@@ -23,15 +23,16 @@ function A.envelope(event,phase)
 end
 -- Foot target in the local sagittal plane. Stance follows the ground;
 -- swing lifts, then eases into contact. Distinct left/right phases.
-function A.foot(phase,blend)
+function A.foot(phase,blend,personality)
     local u=(phase/TAU)%1
-    local stride=.83*blend
+    local style=({{1.02,.95},{1.13,1.12},{.91,1.10},{.95,.80},{1.00,.88},{1.08,1.16}})[personality or 1]
+    local stride=.83*blend*style[1]
     local lift=0
     local z
     if u<.58 then z=-stride+2*stride*(u/.58)
     else
         local f=(u-.58)/.42
-        z=stride*(1-2*smooth(f)); lift=math.sin(math.pi*f)^1.4*.48*blend
+        z=stride*(1-2*smooth(f)); lift=math.sin(math.pi*f)^1.4*.48*blend*style[2]
     end
     return z,lift
 end
@@ -45,22 +46,62 @@ function A.leg(y,z,a,b)
     local knee=-math.acos(math.clamp((d*d-a*a-b*b)/(2*a*b),-1,1))
     return hip,knee,d
 end
-function A.runSample(phase,blend,turn,accel,age,event)
+-- Personality profiles affect only visual choreography, never navigation,
+-- speed, ability cooldowns, score, or the bot decision policy.
+local styles={
+    {arm=.57,elbow=.46,lean=.08,roll=.04,style="salute"},
+    {arm=.72,elbow=.62,lean=.14,roll=.035,style="pump"},
+    {arm=.43,elbow=.36,lean=.04,roll=.07,style="ta-da"},
+    {arm=.46,elbow=.58,lean=.06,roll=.025,style="scan"},
+    {arm=.51,elbow=.40,lean=.055,roll=.055,style="bow"},
+    {arm=.67,elbow=.50,lean=.11,roll=.045,style="double"},
+}
+function A.victory(personality,phase)
+    local t=math.clamp(phase,0,1)
+    local w=A.envelope("victory",t)
+    local style=styles[personality or 1].style
+    local pulse=math.sin(t*TAU*2.2)*.16*w
+    local pose={left=0,right=0,leftElbow=0,rightElbow=0,body=0,twist=0,head=0,wide=0,kneel=0}
+    if style=="salute" then
+        pose.right=-1.76*w; pose.rightElbow=-1.04*w; pose.left=-.28*w
+        pose.head=.10*w; pose.twist=.16*w
+    elseif style=="pump" then
+        pose.right=(-1.70+pulse)*w; pose.rightElbow=-.48*w
+        pose.left=(-.95-pulse)*w; pose.leftElbow=-.68*w; pose.body=-.08*w
+    elseif style=="ta-da" then
+        pose.left=-1.26*w; pose.right=-1.26*w; pose.wide=.68*w
+        pose.head=-.14*w; pose.twist=.10*w*math.sin(t*TAU)
+    elseif style=="scan" then
+        pose.left=-.60*w; pose.leftElbow=-.94*w; pose.right=-1.05*w; pose.rightElbow=-.66*w
+        pose.head=.14*w*math.sin(t*TAU*2); pose.twist=.20*w*math.sin(t*TAU)
+    elseif style=="bow" then
+        pose.body=.30*w*math.sin(math.pi*t); pose.head=.22*w; pose.left=-.45*w; pose.right=-.38*w
+        pose.kneel=.12*w
+    else
+        pose.left=(-1.70+pulse)*w; pose.right=(-1.70-pulse)*w
+        pose.leftElbow=-.38*w; pose.rightElbow=-.38*w; pose.wide=.28*w; pose.body=-.09*w
+    end
+    return pose
+end
+function A.runSample(phase,blend,turn,accel,age,event,personality,idleTime)
+    local style=styles[personality or 1]
     local weight=A.envelope(event,age)
     local dash=event=="dash" and weight or 0
     local bank=event=="bank" and weight or 0
     local cheer=event=="victory" and weight or 0
     local wave=math.sin(phase)
+    local idle=(1-blend)*(1-math.max(dash,bank,cheer))
+    local breath=math.sin((idleTime or 0)*2.2+(personality or 1)*.72)*idle
+    local victory=A.victory(personality,event=="victory" and age or 0)
     return {
-        bob=(.06+.07*math.abs(math.cos(phase)))*blend,
-        pitch=-.08*blend-.18*dash-.09*bank-.10*accel,
-        roll=.045*wave*blend+.12*turn,
-        twist=.09*wave*blend-.10*turn,
-        headPitch=.055*blend+.14*dash,
-        arm=wave*.56*blend,
-        elbow=.20+.50*blend,
-        dash=dash,bank=bank,cheer=cheer,
-        cheerWave=cheer*math.sin(age*TAU*2.5)*.14
+        bob=(.055+.075*math.abs(math.cos(phase)))*blend+.025*breath,
+        pitch=-style.lean*blend-.18*dash-.09*bank-.10*accel+victory.body,
+        roll=style.roll*wave*blend+.12*turn+.022*breath,
+        twist=.09*wave*blend-.10*turn+victory.twist,
+        headPitch=.055*blend+.14*dash+.032*breath+victory.head,
+        arm=wave*style.arm*blend,
+        elbow=.20+style.elbow*blend,
+        dash=dash,bank=bank,cheer=cheer,victory=victory,
     }
 end
 return A
