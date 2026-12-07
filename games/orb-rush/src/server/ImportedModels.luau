@@ -7,8 +7,8 @@ local coarseTemplates=Instance.new("Folder"); coarseTemplates.Name="OrbRushCoars
 coarseTemplates.Parent=RS
 local M={}
 M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-arch"]=98268719709051,["sky-engine"]=108861365191884,["temple-portal"]=117612421319371,["reactor-core"]=85274892876624,["frost-crystal"]=113375104022000,["harbor-crane"]=89631848598578,["runner-helmet"]=84089232876724,["runner-armor"]=95603377616346,["runner-shoulder"]=121530222536543,["runner-upper-arm"]=75919040633629,["runner-gauntlet"]=89069570183313,["runner-thigh"]=85680012349882,["runner-shin"]=98787235979114,["runner-boot"]=112809922927334,["vault-receiver"]=92317872230855,["arcade-gateway"]=81442503827228}
--- Populate only with verified environment-v4 asset IDs after import readback.
-M.EnvironmentIDs={}
+-- Verified environment-v4 model IDs; exact source receipts in mesh/environment-receipt.json.
+M.EnvironmentIDs={["stadium-arch-low"]=114833502328741,["sky-engine-low"]=117889484060488,["temple-portal-low"]=126471911920842,["reactor-core-low"]=135723520923512,["frost-crystal-low"]=89622136080605,["harbor-crane-low"]=89077513397654,["transit-kiosk"]=112792033562108,["transit-kiosk-low"]=72686406448582,["temple-relic"]=119470649410699,["temple-relic-low"]=108310593256194,["utility-station"]=75714335541177,["utility-station-low"]=103237600007490}
 for name,id in pairs(M.EnvironmentIDs) do M.IDs[name]=id end
 local cache={}
 local ready=Instance.new("BindableEvent")
