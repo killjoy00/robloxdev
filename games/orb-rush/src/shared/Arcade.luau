@@ -43,7 +43,7 @@ function A.winners(mode,scores)
     if best>0 then for _,row in ipairs(rows) do if row.objective==best then table.insert(ids,row.id) else break end end end
     return ids,best
 end
--- Center for the first and final 10 seconds; then 20-second outer-vault legs.
+-- Center for the first 20 and final 10 seconds; three 20-second outer-vault legs.
 -- At 90..71 center, 70..51 outer A, 50..31 outer B, 30..11 outer C, 10..0 center.
 function A.vaultLeg(remaining)
     if remaining>70 or remaining<=10 then return 0 end
@@ -72,6 +72,13 @@ function A.formation(pattern,i,n,turn)
     end
     local a=(turn or 0)*math.pi/2
     return x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
+end
+function A.bankTarget(mode,carry,remaining,primaryDistance,height,relayDistance,relayOpen)
+    if carry<=0 or height>=8 or height<=-1 then return nil end
+    if mode=="haul" and carry~=Rules.Capacity and remaining>10 then return nil end
+    if primaryDistance<=Rules.BankRadius then return "primary" end
+    if mode~="vault" and relayOpen and relayDistance and relayDistance<=6 then return "relay" end
+    return nil
 end
 function A.canCharge(used,now,ends,dist,height,readyAt)
     return not used and now<ends and dist<=4.5 and math.abs(height)<=4 and readyAt>now
