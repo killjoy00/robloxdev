@@ -9,7 +9,17 @@ function Pool.create(folder,limit)
         local orb=table.remove(list)
         if orb then
             self.count-=1
-            orb.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,kind=="gold" and math.pi/4 or 0)
+            local cf=CFrame.new(pos)*CFrame.Angles(0,0,kind=="gold" and math.pi/4 or 0)
+            local shell={}
+            for _,p in ipairs(orb:GetDescendants()) do
+                if p:IsA("MeshPart") then
+                    local offset=p:GetAttribute("OrbRushOrbOffset")
+                    local weld=p:FindFirstChildOfClass("WeldConstraint")
+                    if offset and weld then weld.Enabled=false; p.Anchored=true; table.insert(shell,{p=p,offset=offset,weld=weld}) end
+                end
+            end
+            orb.CFrame=cf
+            for _,e in ipairs(shell) do e.p.CFrame=cf*e.offset; e.p.Anchored=false; e.weld.Enabled=true end
             orb:SetAttribute("OriginY",pos.Y)
         else orb=Arena.orb(nil,kind,pos) end
         self.serial+=1
