@@ -10,6 +10,8 @@ M.IDs={vault=74170884871666,pylon=71464205988836,rare=131551747847737,["stadium-
 -- Verified environment-v4 model IDs; exact source receipts in mesh/environment-receipt.json.
 M.EnvironmentIDs={["stadium-arch-low"]=114833502328741,["sky-engine-low"]=117889484060488,["temple-portal-low"]=126471911920842,["reactor-core-low"]=135723520923512,["frost-crystal-low"]=89622136080605,["harbor-crane-low"]=89077513397654,["transit-kiosk"]=112792033562108,["transit-kiosk-low"]=72686406448582,["temple-relic"]=119470649410699,["temple-relic-low"]=108310593256194,["utility-station"]=75714335541177,["utility-station-low"]=103237600007490}
 for name,id in pairs(M.EnvironmentIDs) do M.IDs[name]=id end
+M.TrialIDs={}
+for name,id in pairs(M.TrialIDs) do M.IDs[name]=id end
 local cache={}
 local ready=Instance.new("BindableEvent")
 local loading=false
@@ -35,7 +37,9 @@ function M.preload()
     if loading or now<nextAttempt then return end
     loading=true; nextAttempt=now+15
     task.spawn(function()
-        local order={"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor","runner-shoulder","runner-upper-arm","runner-gauntlet","runner-thigh","runner-shin","runner-boot","vault-receiver","arcade-gateway"}
+        local order={}
+        for _,name in ipairs({"spark-orb","sun-orb","nova-orb","companion-head","companion-torso","companion-shoulder","companion-hand","companion-boot"}) do if M.TrialIDs[name] then table.insert(order,name) end end
+        for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor","runner-shoulder","runner-upper-arm","runner-gauntlet","runner-thigh","runner-shin","runner-boot","vault-receiver","arcade-gateway"}) do table.insert(order,name) end
         local environment={}
         for name in pairs(M.EnvironmentIDs) do table.insert(environment,name) end
         table.sort(environment)
@@ -109,6 +113,27 @@ function M.landmark(name,parent,center,width,height,tint,yaw)
     model:SetAttribute("OrbRushLODTint",tint)
     Tags:AddTag(model,"OrbRushMeshLOD")
     return model
+end
+function M.attachOrb(root,kind)
+    local name=({cyan="spark-orb",gold="sun-orb",purple="nova-orb"})[kind]
+    if not name then return false end
+    if root:FindFirstChild("Imported "..name) then return true end
+    local art=M.clone(name,root,root.Position-Vector3.new(0,root.Size.Y*.62,0),root.Size.X*1.24,root.Size.Y*1.24)
+    if not art then return false end
+    -- Center on actual pickup position, independent of floor-aligned asset pivot.
+    local cf=art:GetBoundingBox()
+    art:PivotTo(art:GetPivot()+root.Position-cf.Position)
+    for _,p in ipairs(art:GetChildren()) do
+        if p:IsA("MeshPart") then
+            p:SetAttribute("OrbRushOrbOffset",root.CFrame:ToObjectSpace(p.CFrame))
+            p.Massless=true; p.Anchored=false
+            local w=Instance.new("WeldConstraint"); w.Part0=root; w.Part1=p; w.Parent=p
+        end
+    end
+    local old=root:FindFirstChild("Imported rare")
+    if old then old:Destroy() end
+    root.Transparency=1
+    return true
 end
 function M.attachRare(root)
     -- This imported model is presentation-only. The original orb remains
