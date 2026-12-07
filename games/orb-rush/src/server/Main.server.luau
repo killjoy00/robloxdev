@@ -279,7 +279,15 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         st.profileRefreshAt=0
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
-        st.queueTouched=true; st.queued=arg; if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else st.activity=nil; st.activityContact=nil end; broadcast()
+        st.queueTouched=true; st.queued=arg
+        if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else
+            st.activity=nil; st.activityContact=nil
+            if st.tutorial<3 then
+                st.tutorial=3; carryVisual(p,nil); st.profileRefreshAt=0
+                table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
+            end
+        end
+        broadcast()
     elseif action=="settings" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.key)~="string" or Experience.Settings[arg.key]==nil or type(arg.value)~="boolean" then return end
         if profileView(st).settings[arg.key]~=arg.value then
