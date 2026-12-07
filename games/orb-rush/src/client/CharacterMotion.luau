@@ -13,6 +13,7 @@ local keys={Root="root",RootJoint="root",Waist="waist",Neck="neck",
 function C.start(player)
     local rigs={}
     local enabled=true
+    local distance=105
     local function remove(rig)
         for joint,offset in pairs(rig.offsets) do
             if joint.Parent then joint.Transform=joint.Transform*offset:Inverse() end
@@ -45,7 +46,10 @@ function C.start(player)
             for _,p in ipairs(Players:GetPlayers()) do if p.Character then register(p.Character) end end
         end
         local cam=workspace.CurrentCamera
-        if not enabled or not cam then return end
+        if not enabled or not cam then
+            for _,rig in pairs(rigs) do rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; table.clear(rig.pose) end
+            return
+        end
         for char,rig in pairs(rigs) do
             local root,hum=rig.root,rig.hum
             local event=char:GetAttribute("OrbRushPose")
@@ -53,7 +57,7 @@ function C.start(player)
             local age=now-at
             local active=char:GetAttribute("OrbRushActive")==true
             local oneShot=Pose.Duration[event] and age>=0 and age<Pose.Duration[event]
-            if hum.Health>0 and (active or oneShot) and (root.Position-cam.CFrame.Position).Magnitude<105 then
+            if hum.Health>0 and (active or oneShot) and (char==player.Character or (root.Position-cam.CFrame.Position).Magnitude<distance) then
                 local velocity=root.AssemblyLinearVelocity
                 local speed=Vector3.new(velocity.X,0,velocity.Z).Magnitude
                 local air=hum.FloorMaterial==Enum.Material.Air
@@ -82,9 +86,11 @@ function C.start(player)
                         end
                     end
                 end
+            else
+                rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; rig.air=false; table.clear(rig.pose)
             end
         end
     end)
-    return {setEnabled=function(value) enabled=value==true end}
+    return {setEnabled=function(value) enabled=value==true end,setDistance=function(value) distance=value end}
 end
 return C
