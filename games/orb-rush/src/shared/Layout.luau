@@ -25,7 +25,7 @@ function Layout.plan(w,h,touch)
     local tiny=w<310 and h<300
     local guideW=math.min(compact and 182 or 236,w-16,tiny and w-dashW-28 or math.huge)
     local leadW=math.min(198,tiny and w-dashW-28 or math.huge)
-    local voteY=short and y+46 or panelY
+    local voteY=math.min(short and y+46 or panelY,h-110)
     return {
         compact=compact,short=short,tiny=tiny,w=w,h=h,guideInLobby=voteY+106<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
