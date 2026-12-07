@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<title>Orb Rush — collect, dash, bank</title>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b1835"/><stop offset=".65" stop-color="#132d56"/><stop offset="1" stop-color="#55304e"/></linearGradient><radialGradient id="orb" cx=".3" cy=".2"><stop stop-color="#fff"/><stop offset=".35" stop-color="#60f5ff"/><stop offset="1" stop-color="#1962cf"/></radialGradient><radialGradient id="gold"><stop stop-color="#fff1aa"/><stop offset="1" stop-color="#f9a738"/></radialGradient><linearGradient id="floor" x2="0" y2="1"><stop stop-color="#192c4e"/><stop offset="1" stop-color="#091327"/></linearGradient></defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<path d="M780 605L1920 535V1080H670Z" fill="url(#floor)"/>
+<g stroke="#43b5e9" stroke-width="4" opacity=".32"><path d="M950 606L820 1080M1150 590L1150 1080M1350 575L1530 1080M1550 562L1915 1080M760 710L1920 650M730 830L1920 778M700 980L1920 944"/></g>
+<g fill="#20375a" stroke="#3a769e" stroke-width="5"><path d="M1035 410h90v206h-90zM1200 305h100v298h-100zM1440 400h90v186h-90zM1660 290h145v294h-145z"/></g>
+<g stroke="#5ce8ff" stroke-width="12" opacity=".65"><path d="M1080 434v154M1250 332v240M1485 423v132M1730 319v232"/></g>
+<g transform="translate(1488 755)"><ellipse rx="315" ry="118" fill="#73532e" stroke="#ffc455" stroke-width="21"/><ellipse rx="252" ry="87" fill="#27354a" stroke="#ffe59d" stroke-width="7"/><ellipse rx="170" ry="53" fill="#d99e3a" opacity=".4"/><path d="M-227-62v-125M227-62v-125M-145 80V-45M145 80V-45" stroke="#ffd76a" stroke-width="13" stroke-linecap="round"/><path d="M-227-187l80-48M227-187l-80-48" stroke="#ffd76a" stroke-width="10" stroke-linecap="round"/></g>
+<g fill="none" stroke-linecap="round"><path d="M1000 890Q1130 690 1310 654" stroke="#63edff" stroke-width="18" opacity=".55"/><path d="M950 856Q1100 640 1255 615" stroke="#63edff" stroke-width="9" opacity=".7"/><path d="M1370 517Q1500 416 1640 522" stroke="#d67cff" stroke-width="11" opacity=".55"/></g>
+<g stroke-width="5"><circle cx="1070" cy="750" r="55" fill="url(#orb)" stroke="#b8fcff"/><circle cx="1200" cy="639" r="39" fill="url(#gold)" stroke="#ffe3a1"/><circle cx="1354" cy="543" r="53" fill="#b75bff" stroke="#f1c3ff"/><circle cx="1535" cy="463" r="31" fill="url(#orb)" stroke="#b8fcff"/><circle cx="1700" cy="540" r="42" fill="url(#gold)" stroke="#ffe3a1"/></g>
+<g transform="translate(1180 800) rotate(-16)"><path d="M-83 28l-61 86 34 27 69-64M42 38l77 52 26-36-81-68" fill="#354d72" stroke="#789bbc" stroke-width="5"/><rect x="-73" y="-98" width="146" height="147" rx="18" fill="#399cca" stroke="#a4eaff" stroke-width="6"/><rect x="-55" y="-198" width="110" height="98" rx="22" fill="#e5f2ff" stroke="#a6c9e9" stroke-width="6"/><rect x="-37" y="-171" width="74" height="27" rx="8" fill="#1757a6"/><path d="M-73-65l-70 45-20-35 85-65M73-65l65-69 26 27-74 90" fill="#4db0dd" stroke="#a4eaff" stroke-width="5"/><circle cy="-31" r="23" fill="#f3fcff" stroke="#61e4ff" stroke-width="8"/></g>
+<path d="M0 0H970L805 1080H0Z" fill="#08152e" opacity=".89"/>
+<path d="M945 0L780 1080" stroke="#42d8f3" stroke-width="9" opacity=".8"/>
+<text x="92" y="176" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="40" letter-spacing="6" fill="#62e9ff">90-SECOND ARCADE RACES</text>
+<text x="75" y="410" font-family="DejaVu Sans, sans-serif" font-weight="900" font-size="225" fill="#fff">ORB</text>
+<text x="75" y="630" font-family="DejaVu Sans, sans-serif" font-weight="900" font-size="210" fill="#ffd365">RUSH</text>
+<path d="M92 685h590" stroke="#5ce8ff" stroke-width="8" stroke-linecap="round"/>
+<text x="94" y="770" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="50" fill="#f4f9ff">COLLECT. DASH. BANK.</text>
+<text x="94" y="843" font-family="DejaVu Sans, sans-serif" font-size="35" fill="#b9cde3">Four modes · Six arenas</text>
+</svg>
