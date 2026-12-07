@@ -395,7 +395,17 @@ local function wave(spec,pos,count)
     local turn=rng:NextInteger(0,3)
     for i=1,count do
         local x,z=Arcade.formation(spec.pattern,i,count,turn)
-        spawnOrb(i%3==0 and "purple" or "gold",pos+Vector3.new(x,2.1,z),false)
+        local kind=i%3==0 and "purple" or "gold"
+        local candidate=pos+Vector3.new(x,2.1,z)
+        local placed=spawnOrb(kind,candidate,false)
+        -- The intended formation can intersect a ramp or occupied point. Retry
+        -- nearby clear spots rather than silently dropping most of the event.
+        if not placed then
+            for j=1,6 do
+                local angle=(j-1)*math.pi/3+i*.7
+                if spawnOrb(kind,candidate+Vector3.new(math.cos(angle)*3.3,0,math.sin(angle)*3.3),false) then break end
+            end
+        end
     end
     fx:FireAllClients("event",spec.name,pos)
 end
@@ -529,11 +539,8 @@ task.spawn(function()
                     local relayOpen=mode~="vault" and relayPos~=nil and t<relayUntil
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
-                    local eligibleHaul=mode~="haul" or c.s.carry==Rules.Capacity or Match.remaining(t,endsAt)<=10
-                    if eligibleHaul and Modes.canBank(distance,c.pos.Y,relayDistance,c.pos.Y,relayOpen) then
-                        local target=distance<=Rules.BankRadius and primary or relayPos
-                        deposit(c.id,c.s,c.pos,c.p,c.bot,target)
-                    end
+                    local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y,relayDistance,relayOpen)
+                    if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos) end
                 end
             end
         end
@@ -675,7 +682,8 @@ task.spawn(function()
             if phase~="WAITING" then
                 phase="WAITING"; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); orbFolder:ClearAllChildren()
                 for p,st in pairs(players) do
-                    if st.queued or (rootFor(p) and math.abs((rootFor(p).Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
+                    local root=rootFor(p)
+                    if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
                     st.reward=nil; syncCosmetics(p,st)
                 end
             end
