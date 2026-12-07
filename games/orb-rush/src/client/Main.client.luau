@@ -267,7 +267,10 @@ stateEvent.OnClientEvent:Connect(function(s)
     awards.Text=most and most.collected>0 and ("Most orbs: "..most.name.." ("..most.collected..")") or ""
     haulAward.Text=largest and largest.largest>0 and ("Largest deposit: "..largest.name.." ("..largest.largest..")") or ""
     local reward=s.careerReward
-    resultPersonal.Text=reward and ((reward.won and "VICTORY" or "COMPLETED").."  •  +"..reward.xp.." XP"..(#reward.unlocks>0 and ("  •  "..#reward.unlocks.." unlocks") or "")) or ""
+    local personal=nil
+    for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
+    local personalScore=personal and ("YOU #"..personal.rank.."  •  "..personal.objective..(s.mode=="haul" and " hauls" or " pts")) or ""
+    resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
     if (s.playing or (s.inMatch and s.phase=="COUNTDOWN")) and (oldSecond~=s.seconds or oldPhase~=s.phase) and s.seconds<=10 then play("countdown",s.seconds<=3 and 1.4 or 1) end
     if s.inMatch and s.phase=="COUNTDOWN" and oldPhase~="COUNTDOWN" then
         flash(s.mapName:upper(),cyan)
