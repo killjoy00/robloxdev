@@ -2,6 +2,7 @@
 -- Every addition is decorative; training, kiosk prompts and parkour remain clear.
 local Tags=game:GetService("CollectionService")
 local L={}
+local Imported=require(script.Parent.ImportedModels)
 function L.decorate(folder,z,part,sign,colors)
     local art=Instance.new("Folder"); art.Name="Arcade architecture"; art.Parent=folder
     local midnight=Color3.fromRGB(19,34,57); local metal=Color3.fromRGB(43,65,90)
@@ -33,6 +34,10 @@ function L.decorate(folder,z,part,sign,colors)
     end
     p("Arcade portal crossbar",0,13.2,29,42,1.1,2.2,metal)
     p("Arcade portal luminous edge",0,12.7,27.83,40,.25,.16,colors.purple,Enum.Material.Neon)
+    Imported.whenReady("arcade-gateway",art,function()
+        -- The central sculpted aperture is an architectural feature, not a gate.
+        Imported.clone("arcade-gateway",art,Vector3.new(0,0,z+30),22,16,colors.cyan)
+    end)
     sign(art,"Arcade hall identity",Vector3.new(0,11.2,z+28),"ORBIT ARCADE","SPRINT   •   REFLEX   •   LOUNGE",colors.cyan,370)
     sign(art,"Training district",Vector3.new(0,10,z-7),"TRAINING BAY","COLLECT   /   BANK   /   DASH",colors.cyan,320)
     sign(art,"Locker district",Vector3.new(34,8.5,z+12),"CUSTOMIZE","TRAILS   •   TITLES   •   AURAS",colors.purple,260)
