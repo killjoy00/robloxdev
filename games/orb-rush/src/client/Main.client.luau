@@ -72,7 +72,8 @@ local function visibility()
     quickPlay.dock.Visible=lobby and not (voting and ballotPlan.replacesDock)
     career.Visible=profileOpen
     quickPlay.queue.Visible=not profileOpen
-    quickPlay.open.Visible=not profileOpen
+    quickPlay.open.Visible=not profileOpen and quickPlay.eligible
+    quickPlay.status.Visible=not profileOpen and not quickPlay.eligible
     careerToggle.Visible=true
     careerToggle.Text=profileOpen and "Close" or "Profile"
     if profileOpen then
@@ -106,16 +107,15 @@ local function visibility()
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
     if state.playing then put(guide,plan.guide); put(dash,plan.dash)
     else
-        guide.Position=UDim2.fromOffset(math.floor((plan.w-math.min(240,plan.w-16))/2),math.max(4,ballotPlan.dock.y-48))
-        guide.Size=UDim2.fromOffset(math.min(240,plan.w-16),40)
+        put(guide,ballotPlan.guide)
         if training and state.tutorial==2 then
-            dash.AnchorPoint=Vector2.zero; dash.Position=UDim2.fromOffset(math.floor((plan.w-104)/2),math.max(4,ballotPlan.dock.y-103)); dash.Size=UDim2.fromOffset(104,49)
+            put(dash,ballotPlan.dash)
         end
     end
     if lobby and not profileOpen and not voting then
         -- Short instructional status, not the entire competitive HUD.
         hint.TextWrapped=false
-        toast.Position=UDim2.fromOffset(ballotPlan.dock.x,math.max(4,ballotPlan.dock.y-82))
+        toast.Position=UDim2.fromOffset(ballotPlan.dock.x,math.max(4,ballotPlan.dock.y-(training and state.tutorial==2 and 137 or 82)))
         toast.Size=UDim2.fromOffset(ballotPlan.dock.w,28)
     else put(toast,plan.toast) end
 end
@@ -139,7 +139,7 @@ careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.o
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
     if prompt.Name=="OrbRushActivity" then
-        if state.tutorial<3 then flash("Finish training or choose Skip & join",cyan,2)
+        if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
         elseif state.queued then flash("Leave the queue first to play arcade games",cyan,2) else
             showCareer=false; visibility(); actionEvent:FireServer("activity",prompt:GetAttribute("Activity"))
         end
@@ -168,7 +168,7 @@ CAS:BindAction("OrbRushMenu",function(_,input)
     if input~=Enum.UserInputState.Begin or not state then return Enum.ContextActionResult.Pass end
     if state.playing and compact then showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; visibility(); if showScores then GuiService.SelectedObject=toggle else GuiService.SelectedObject=nil end
     elseif quickPlay.dock.Visible or vote.Visible then
-        if quickPlay.eligible then quickPlay.setOpen(not quickPlay.opened); if quickPlay.opened then selectVisible(vote) else GuiService.SelectedObject=quickPlay.open end
+        if quickPlay.eligible then quickPlay.setOpen(not quickPlay.opened); if quickPlay.opened then selectVisible(vote) else GuiService.SelectedObject=quickPlay.eligible and quickPlay.open or queueToggle end
         else showCareer=not showCareer; visibility(); if showCareer then selectVisible(career) else GuiService.SelectedObject=queueToggle end end
     end
     return Enum.ContextActionResult.Sink
