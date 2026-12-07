@@ -172,13 +172,14 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
-        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=boards:snapshot(),team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,trial=st.trial,
+        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=boards:snapshot(),team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
         winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,
     })
 end
 local function broadcast()
+    local _,theme=Career.season(os.time()); lobby.seasonal.Text=theme.name.." • bank "..theme.goal.." this season"
     local rows=phase=="RESULTS" and results or ranking()
     local _,counts=Rules.mapVote(votes,mapId)
     local bests={}
@@ -398,6 +399,7 @@ local function practice(p,st,root)
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; place(p,lobbyPos(p)); return
     end
     if not st.queued then
+        if st.trial.start and clock()-st.trial.start>120 then st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil end
         local contact=nil
         for i,point in ipairs(lobby.checkpoints) do
             if (point-root.Position).Magnitude<2.6 then contact=i; break end
