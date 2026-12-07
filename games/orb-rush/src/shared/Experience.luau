@@ -2,7 +2,7 @@
 -- onboarding, and persistent preference normalization. No Roblox services.
 local R=if script then require(script.Parent.Rules) else require("./Rules")
 local E={}
-E.Settings={sound=true,music=true,motion=true,minimap=true,largeText=false}
+E.Settings={sound=true,music=true,motion=true,minimap=true,largeText=false,lowGraphics=false}
 function E.settings(raw)
     local out={}
     for key,default in pairs(E.Settings) do
