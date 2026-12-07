@@ -285,7 +285,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if profileView(st).settings[arg.key]~=arg.value then
             table.insert(st.pending,{kind="settings",key=arg.key,value=arg.value}); st.profileRefreshAt=0; saveWorker(st); broadcast()
         end
-    elseif action=="activity" and not st.queued and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] then
+    elseif action=="activity" and st.tutorial>=3 and not st.queued and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] then
         if t-(st.activityStartedAt or -100)<1 then return end
         local root=rootFor(p); local station=lobby.activities[arg]
         if not root or (root.Position-station.start).Magnitude>12 then return end
