@@ -1,13 +1,9 @@
 -- Solo is the default. Teams share a score but retain individual stats.
 local Modes={}
-Modes.Names={solo="Solo Rush",teams="Team Rush"}
-function Modes.choose(votes)
-    local solo,teams=0,0
-    for _,v in pairs(votes) do
-        if v=="solo" then solo+=1 elseif v=="teams" then teams+=1 end
-    end
-    return teams>solo and "teams" or "solo",{solo=solo,teams=teams}
-end
+local Arcade=if script then require(script.Parent.Arcade) else require("./Arcade")
+Modes.Names={}
+for id,spec in pairs(Arcade.ModeInfo) do Modes.Names[id]=spec.name end
+Modes.choose=Arcade.choose
 function Modes.team(slot)
     return slot%2==1 and "cyan" or "gold"
 end
