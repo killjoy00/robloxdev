@@ -35,14 +35,19 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
                 elseif Experience.canDeposit(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
                 else name="FIND FITTING ORBS" end
             end
-        elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
-        elseif not state.queued and state.trialTarget and (state.trial.next>1 or state.tutorial>=2) then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
         elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK"
-        elseif state.tutorial==2 then name="PRESS DASH" end
+        elseif state.tutorial==2 then name="PRESS DASH"
+        elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
+        elseif not state.queued and state.trialTarget and state.trial then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
+        else name="READY TO PLAY" end
         cachedTarget,cachedName=target,name
         end
         target,name=cachedTarget,cachedName
+        arrow.Visible=target~=nil
+        guideText.Position=target and UDim2.fromOffset(52,2) or UDim2.fromOffset(8,2)
+        guideText.Size=target and UDim2.new(1,-58,1,-4) or UDim2.new(1,-16,1,-4)
+        guideText.TextXAlignment=target and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         local cam=workspace.CurrentCamera
         if target and cam then
             local delta=target-root.Position
