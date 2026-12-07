@@ -198,7 +198,7 @@ local function visibility()
     if showCareer then toast.Visible=false end
     toggle.Visible=state.playing and compact
     lead.Visible=state.playing and (not compact or showScores)
-    guide.Visible=state.playing or (not showCareer and not state.inMatch and state.phase~="RESULTS" and state.tutorial<2 and (state.phase~="INTERMISSION" or not plan or plan.guideInLobby))
+    guide.Visible=state.playing or (not showCareer and not state.inMatch and state.phase~="RESULTS" and (state.tutorial<2 or (not state.queued and state.trialTarget~=nil)) and (state.phase~="INTERMISSION" or not state.queued or not plan or plan.guideInLobby))
 end
 local function hookCamera()
     local cam=workspace.CurrentCamera
@@ -322,7 +322,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         local reward=s.careerReward
         if reward then hint.Text="+"..reward.xp.." XP  •  "..(reward.leveled and ("LEVEL UP!  "..reward.level) or ("Level "..reward.level))
         else hint.Text="Next match starts soon" end
-    elseif not s.queued and s.trial and s.trial.next>1 then hint.Text="TIME TRIAL • checkpoint "..s.trial.next.."/11"
+    elseif not s.queued and s.trial and s.trial.next>1 then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
     elseif not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif s.tutorial==0 then hint.Text="Practice: walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="Practice: carry the orb to the gold circle"
@@ -372,6 +372,9 @@ local visuals={}
 local decorations={}
 local eventMarker=nil
 local relayMarker=nil
+local trialMarker=nil
+local pickupChain=0
+local lastPickupAt=0
 local function effectPart(name,kind,size,pos)
     local p=Instance.new("Part"); p.Name=name; p.Shape=Enum.PartType.Ball; p.Size=Vector3.new(size,size,size); p.Material=Enum.Material.Neon
     p.Color=colors[kind] or gold; p.Position=pos; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=localFX
@@ -397,9 +400,13 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     if kind=="pickup" then
         local part=effectPart("Magnetic pickup",a,1.25,b)
         table.insert(flying,{part=part,start=b,t=workspace:GetServerTimeNow()})
-        flash("+"..c.."  ORB",colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or 1))
+        local t=workspace:GetServerTimeNow()
+        pickupChain=t-lastPickupAt<=2.5 and pickupChain+1 or 1; lastPickupAt=t
+        flash("+"..c.." ORB"..(pickupChain>=3 and ("  •  "..pickupChain.." chain") or ""),colors[a]); play("pickup",a=="purple" and 1.5 or (a=="gold" and 1.2 or math.min(1.3,1+pickupChain*.04)))
+        if a=="purple" then burst(b,purple,6,3) end
     elseif kind=="bank" then
-        flash("+"..a.."  BANKED!",gold); cue("bank",{0,7,12})
+        pickupChain=0
+        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold); cue("bank",{0,7,12})
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         for i=1,math.min(8,a) do
             local angle=i*math.pi/4
@@ -418,7 +425,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
         play("dash",kind=="jump" and 1.3 or 1)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
-    elseif kind=="lost" then flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
+    elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125))
     elseif kind=="event" then
         if state and state.playing then flash(a,purple); cue("event",{0,3,7,12}); ring(b,purple,24) end
     elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or "Practice complete!",cyan); play("bank",1.2)
@@ -427,6 +434,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c)
     elseif kind=="trialStep" then flash(a==1 and "TIME TRIAL START!" or ("Checkpoint "..a.."/"..b),cyan); play("pickup",1.2)
     elseif kind=="trialFinish" then flash(string.format("FINISH %.2fs • best %.2fs",a,b),gold); cue("finish",{0,4,7,12})
     elseif kind=="finish" then
+        pickupChain=0
         flash("ROUND COMPLETE",gold); cue("finish",b and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=Vector3.new(0,5,183)
@@ -554,6 +562,7 @@ RunService.RenderStepped:Connect(function()
                 if nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
                 else target=Vector3.zero end
             end
+        elseif not state.queued and state.trialTarget and (state.trial.next>1 or state.tutorial>=2) then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
         elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK" end
         local cam=workspace.CurrentCamera
@@ -569,6 +578,14 @@ RunService.RenderStepped:Connect(function()
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
     local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
     if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
+    local trialTarget=state and not state.queued and not state.inMatch and state.trialTarget and (state.trial.next>1 or state.tutorial>=2)
+    if trialTarget then
+        if not trialMarker then
+            trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)
+            trialMarker.Shape=Enum.PartType.Cylinder; trialMarker.Size=Vector3.new(.12,4.5,4.5); trialMarker.Transparency=.45
+        end
+        trialMarker.CFrame=CFrame.new(trialTarget-Vector3.new(0,2.62,0))*CFrame.Angles(0,0,math.pi/2)
+    elseif trialMarker then trialMarker:Destroy(); trialMarker=nil end
     local relay=state and state.playing and state.relayPos and t<state.relayUntil
     if relay then
         if not relayMarker then
