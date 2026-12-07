@@ -294,6 +294,7 @@ local last=0
 local quality=P.effectBudget(UIS.TouchEnabled,false,true)
 local qualitySignature=""
 local sceneDetail=require(script.Parent:WaitForChild("SceneDetail")).create(world)
+local meshLOD=require(script.Parent:WaitForChild("MeshLOD")).create(world)
 local interpolation=require(script.Parent:WaitForChild("VisualInterpolation")).create(world)
 local guidance=require(script.Parent:WaitForChild("Guidance")).create(orbs,guide,arrow,guideText,cyan,gold,purple)
 RunService.RenderStepped:Connect(function(dt)
@@ -326,6 +327,7 @@ RunService.RenderStepped:Connect(function(dt)
     if t-last<1/quality.hz then return end
     last=t
     sceneDetail.update(t,focus,quality,prefs.motion)
+    meshLOD.update(t,focus,prefs.lowGraphics)
     worldVisuals.update(state,t,root,prefs.motion,quality)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
     guidance.update(state,root,t)
