@@ -64,7 +64,7 @@ function Panel.create(parent,remote,presentation)
         local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
-        for _,key in ipairs({"sound","music","motion","minimap","largeText"}) do table.insert(bits,tostring(p.settings[key])) end
+        for _,key in ipairs({"sound","music","motion","minimap","largeText","lowGraphics"}) do table.insert(bits,tostring(p.settings[key])) end
         if self.tab=="Ranks" and s.rankings then
             table.insert(bits,s.rankings.status or "")
             table.insert(bits,s.rankings.week or 0)
@@ -99,7 +99,7 @@ function Panel.create(parent,remote,presentation)
             line("Largest haul: "..p.largest)
             line("XP and unlocks are cosmetic only",muted,false)
             line("SETTINGS • saved to profile",cyan,true)
-            for _,setting in ipairs({{"sound","All sound"},{"music","Arena music"},{"motion","Camera effects"},{"minimap","Arena minimap"},{"largeText","Larger HUD text"}}) do
+            for _,setting in ipairs({{"sound","All sound"},{"music","Arena music"},{"motion","Camera effects"},{"minimap","Arena minimap"},{"largeText","Larger HUD text"},{"lowGraphics","Low graphics mode"}}) do
                 local key,name=setting[1],setting[2]
                 local f=row(52)
                 local caption=text(f,name,13,white,true); caption.Position=UDim2.fromOffset(10,0); caption.Size=UDim2.new(1,-110,1,0)
