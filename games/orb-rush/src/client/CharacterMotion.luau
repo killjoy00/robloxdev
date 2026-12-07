@@ -21,7 +21,7 @@ function C.start(player)
         table.clear(rig.offsets)
     end
     local function register(char)
-        if rigs[char] then return end
+        local current=rigs[char]
         local root=char:FindFirstChild("HumanoidRootPart")
         local hum=char:FindFirstChildOfClass("Humanoid")
         if not root or not hum then return end
@@ -30,12 +30,17 @@ function C.start(player)
             if joint:IsA("Motor6D") and keys[joint.Name] then joints[joint]=keys[joint.Name] end
         end
         if not next(joints) then return end
-        rigs[char]={root=root,hum=hum,joints=joints,offsets={},stride=0,air=false,landAt=-100,speed=0,turn=0,forward=nil,accel=0,pose={}}
+        if current and current.root==root and current.hum==hum then
+            for joint in pairs(current.pose) do if not joints[joint] then current.pose[joint]=nil end end
+            current.joints=joints; return
+        end
+        if current then remove(current) end
+        rigs[char]={root=root,hum=hum,joints=joints,offsets={},stride=0,air=false,landAt=-100,lastPos=nil,speed=0,turn=0,forward=nil,accel=0,pose={}}
     end
     Run.PreAnimation:Connect(function()
         for char,rig in pairs(rigs) do
             remove(rig)
-            if not char.Parent or not rig.root.Parent then rigs[char]=nil end
+            if not char.Parent or not rig.root.Parent or not rig.hum.Parent then rigs[char]=nil end
         end
     end)
     local refreshed=0
@@ -47,7 +52,7 @@ function C.start(player)
         end
         local cam=workspace.CurrentCamera
         if not enabled or not cam then
-            for _,rig in pairs(rigs) do rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; table.clear(rig.pose) end
+            for _,rig in pairs(rigs) do rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; rig.lastPos=nil; table.clear(rig.pose) end
             return
         end
         for char,rig in pairs(rigs) do
@@ -72,7 +77,10 @@ function C.start(player)
                 rig.accel+=(math.clamp((target-rig.speed)/9,-1,1)-rig.accel)*alpha
                 rig.turn+=(math.clamp(turn/5,-1,1)-rig.turn)*alpha
                 rig.speed+=(target-rig.speed)*alpha
-                rig.stride=(rig.stride+dt*math.clamp(rig.speed*.65,0,22))%(math.pi*2)
+                local travelled=rig.lastPos and root.Position-rig.lastPos or Vector3.zero
+                rig.lastPos=root.Position
+                local distance=Vector3.new(travelled.X,0,travelled.Z).Magnitude
+                if not air and distance<8 then rig.stride=(rig.stride+distance*.65)%(math.pi*2) end
                 local offsets=Pose.sample(rig.speed,rig.stride,event,age,rig.turn,rig.accel)
                 for joint,key in pairs(rig.joints) do
                     if joint.Parent and joint.Enabled then
@@ -87,7 +95,7 @@ function C.start(player)
                     end
                 end
             else
-                rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; rig.air=false; table.clear(rig.pose)
+                rig.speed=0; rig.turn=0; rig.accel=0; rig.forward=nil; rig.lastPos=nil; rig.air=false; table.clear(rig.pose)
             end
         end
     end)
