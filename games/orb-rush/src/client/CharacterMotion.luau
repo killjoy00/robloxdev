@@ -29,7 +29,7 @@ function C.start(player)
             if joint:IsA("Motor6D") and keys[joint.Name] then joints[joint]=keys[joint.Name] end
         end
         if not next(joints) then return end
-        rigs[char]={root=root,hum=hum,joints=joints,offsets={},stride=0,air=false,landAt=-100}
+        rigs[char]={root=root,hum=hum,joints=joints,offsets={},stride=0,air=false,landAt=-100,speed=0,turn=0,forward=nil,accel=0,pose={}}
     end
     Run.PreAnimation:Connect(function()
         for char,rig in pairs(rigs) do
@@ -60,13 +60,23 @@ function C.start(player)
                 if rig.air and not air then rig.landAt=now end
                 rig.air=air
                 if not oneShot and active and now-rig.landAt<.25 then event="land"; age=now-rig.landAt end
-                rig.stride=(rig.stride+dt*math.clamp(speed*.65,0,22))%(math.pi*2)
-                local offsets=Pose.sample(active and not air and speed or 0,rig.stride,event,age)
+                local alpha=1-math.exp(-math.clamp(dt,0,.1)*11)
+                local forward=root.CFrame.LookVector
+                local turn=rig.forward and rig.forward:Cross(forward).Y/math.max(dt,.016) or 0
+                rig.forward=forward
+                local target=active and not air and speed or 0
+                rig.accel+=(math.clamp((target-rig.speed)/9,-1,1)-rig.accel)*alpha
+                rig.turn+=(math.clamp(turn/5,-1,1)-rig.turn)*alpha
+                rig.speed+=(target-rig.speed)*alpha
+                rig.stride=(rig.stride+dt*math.clamp(rig.speed*.65,0,22))%(math.pi*2)
+                local offsets=Pose.sample(rig.speed,rig.stride,event,age,rig.turn,rig.accel)
                 for joint,key in pairs(rig.joints) do
                     if joint.Parent and joint.Enabled then
                         local a=offsets[key]
                         if a then
-                            local offset=CFrame.Angles(a[1],a[2],a[3])
+                            local desired=CFrame.Angles(a[1],a[2],a[3])
+                            local offset=(rig.pose[joint] or CFrame.identity):Lerp(desired,alpha)
+                            rig.pose[joint]=offset
                             joint.Transform=joint.Transform*offset
                             rig.offsets[joint]=offset
                         end
