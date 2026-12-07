@@ -12,7 +12,7 @@ Rules.DashCooldown = 3.0
 Rules.PickupRadius = 4.4
 Rules.BankRadius = 9
 Rules.Orbs = {cyan = 1, gold = 3, purple = 5}
-Rules.Maps = {"stadium", "sky", "temple"}
+Rules.Maps = {"stadium", "sky", "temple", "reactor", "frost", "harbor"}
 function Rules.new()
     return {carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0}
 end
