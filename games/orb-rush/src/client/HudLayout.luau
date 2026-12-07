@@ -24,10 +24,16 @@ function H.apply(view,plan,prefs)
     local extra=prefs.largeText and 2 or 0
     stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
     timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
-    bank.Position=UDim2.fromOffset(10,short and 27 or 34)
-    bank.TextSize=short and 17 or 20
-    carry.Position=UDim2.new(.5,0,0,short and 27 or 34)
-    carry.TextSize=short and 16 or 18
+    local captionY=short and 27 or 34
+    local numberY=short and 37 or 45
+    view.bankCaption.Position=UDim2.fromOffset(12,captionY)
+    view.carryCaption.Position=UDim2.new(.5,0,0,captionY)
+    view.bankCaption.TextSize=short and 9 or 10; view.carryCaption.TextSize=short and 9 or 10
+    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=UDim2.new(.48,-12,0,short and 15 or 17)
+    bank.TextSize=(short and 16 or 20)+extra
+    carry.Position=UDim2.new(.5,0,0,numberY); carry.Size=UDim2.new(.50,-12,0,short and 15 or 17)
+    carry.TextSize=(short and 16 or 19)+extra
+    timer.Size=UDim2.fromOffset(72,short and 23 or 28)
     meter.Position=UDim2.new(0,12,0,short and 53 or 62)
     meter.Size=UDim2.new(1,-24,0,short and 8 or 12)
     hint.Position=UDim2.new(0,10,0,short and 62 or 78)
@@ -36,15 +42,25 @@ function H.apply(view,plan,prefs)
     guideText.TextSize=plan.compact and 12 or 14
     for i,row in ipairs(leaderRows) do
         local height=short and 18 or 23
-        row.Position=UDim2.fromOffset(12,29+(i-1)*height)
-        row.Size=UDim2.new(1,-24,0,height)
+        row.Position=UDim2.fromOffset(8,29+(i-1)*height)
+        row.Size=UDim2.new(1,-16,0,height-1)
         row.Visible=29+i*height<=plan.lead.h
-        row.TextSize=short and 12 or 14
+        view.ui.resizeScoreRow(row,height,false,prefs.largeText)
     end
     for id,tile in pairs(view.mapTiles) do
         local btn=view.voteButtons[id]
         btn.Size=UDim2.new(1/3,-10,0,plan.expandedVote and 110 or 44)
         tile.layout(plan.expandedVote)
+    end
+    for i,id in ipairs(view.modeOrder) do
+        local btn=view.modeButtons[id]
+        if plan.expandedVote then
+            btn.Position=UDim2.new(((i-1)%2)/2,5,0,52+math.floor((i-1)/2)*55)
+            btn.Size=UDim2.new(.5,-10,0,51); btn.TextSize=14
+        else
+            btn.Position=UDim2.new((i-1)/4,3,0,52)
+            btn.Size=UDim2.new(.25,-6,0,44); btn.TextSize=11
+        end
     end
     voteSub.Position=UDim2.new(0,8,0,plan.expandedVote and 162 or 96)
     voteSub.Size=UDim2.new(1,-16,0,14); voteSub.TextSize=plan.tiny and 10 or 11
@@ -52,10 +68,10 @@ function H.apply(view,plan,prefs)
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
         row.Size=UDim2.new(1,-30,0,short and 19 or 25)
-        row.TextSize=short and 13 or 16
+        view.ui.resizeScoreRow(row,short and 19 or 25,true,prefs.largeText)
     end
     winner.Position=UDim2.fromOffset(10,short and 3 or 10); winner.Size=UDim2.new(1,-20,0,short and 24 or 29)
-    winner.TextSize=short and 15 or 18
+    winner.TextSize=short and 15 or 19
     awards.Position=UDim2.new(0,10,0,short and 87 or 126)
     awards.Size=UDim2.new(1,-20,0,short and 20 or 18)
     haulAward.Position=UDim2.new(0,10,0,short and 107 or 145)
