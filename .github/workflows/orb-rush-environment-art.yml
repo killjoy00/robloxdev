@@ -5,6 +5,7 @@ on:
     paths: [games/orb-rush/mesh/environment-request.json]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: orb-rush-environment-v4
   cancel-in-progress: false
@@ -14,6 +15,15 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm prior import never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prior=47900827493
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior" | jq -e '.head_sha=="c71c79adfbeffe9f600cb9b32bb378df32c27d7c" and .status=="completed" and .conclusion=="startup_failure"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/jobs" | jq -e '.total_count==0'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts" | jq -e '.total_count==0'
       - name: Generate UV-textured GLBs and validate coarse topology reductions
         run: python3 games/orb-rush/mesh/environment_kit.py orb-environment-output
       - name: Import original assets, no place publication
