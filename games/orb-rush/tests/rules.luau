@@ -31,7 +31,7 @@ assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==
 assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="reactor" and R.mapVote({},"harbor")=="stadium")
 assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
 local legacy=P.normalize(25)
-assert(legacy.best==25 and legacy.rounds==0 and legacy.version==4)
+assert(legacy.best==25 and legacy.rounds==0 and legacy.version==5)
 local p=P.apply(25,"round-1",s,true)
 assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
 local dup=P.apply(p,"round-1",s,true)
@@ -201,3 +201,64 @@ local ls4=P.applyOperation(ls3,{kind="round",id="solo-best-3",score={bank=150,co
 assert(ls4.soloBest==150 and ls4.soloWeeks["24"]==150 and ls4.soloWeeks["20"]==nil and ls4.soloWeeks["21"]==nil)
 assert(P.normalize(ls4).soloWeeks["24"]==150 and P.normalize({best=1000}).soloBest==0)
 print("ORB_RANKING_RECONCILIATION_PASS")
+
+-- Four-mode rules, actual deposit accounting and bounded lobby activity state.
+local A=require("../src/shared/Arcade")
+assert(A.choose({})=="solo")
+assert(A.choose({[1]="vault",[2]="vault",[3]="haul"})=="vault")
+assert(A.choose({[1]="haul",[2]="vault"})=="solo")
+assert(A.choose({[1]="haul",[2]="bad"})=="haul")
+local h=R.new()
+h.carry=12; assert(R.deposit(h)==12 and h.fullHauls==1)
+h.carry=11; assert(R.deposit(h)==11 and h.fullHauls==1 and h.bank==23)
+h.carry=12; R.lose(h); assert(h.fullHauls==1)
+local h2=R.new(); h2.carry=12; R.deposit(h2); h2.carry=12; R.deposit(h2)
+assert(A.objective("solo",h)==23 and A.objective("haul",h)==1)
+assert(A.rank("haul",{[1]=h,[2]=h2})[1].id==2)
+local equal=R.new(); equal.carry=12; R.deposit(equal)
+local hw,bestHaul=A.winners("haul",{[1]=h,[2]=equal})
+assert(#hw==2 and bestHaul==1)
+assert(#A.winners("haul",{[1]={bank=40,fullHauls=0}})==0)
+for _,case in ipairs({{90,0,20},{71,0,1},{70,1,20},{51,1,1},{50,2,20},{31,2,1},{30,3,20},{11,3,1},{10,0,10},{0,0,0}}) do
+    assert(A.vaultLeg(case[1])==case[2] and A.vaultSeconds(case[1])==case[3])
+end
+for _,e in ipairs(M.Events) do
+    local spec=A.Events[e.at]; assert(spec)
+    for turn=0,3 do
+        local seen={}
+        for i=1,e.count do
+            local x,z=A.formation(spec.pattern,i,e.count,turn)
+            assert(math.abs(x)<=13 and math.abs(z)<=13)
+            local key=string.format("%.3f,%.3f",x,z)
+            assert(not seen[key]); seen[key]=true
+        end
+    end
+end
+assert(A.canCharge(false,10,20,4,3,12))
+assert(not A.canCharge(true,10,20,4,3,12))
+assert(not A.canCharge(false,20,20,4,3,25))
+assert(not A.canCharge(false,10,20,4.6,3,12))
+assert(not A.canCharge(false,10,20,4,4.1,12))
+assert(not A.canCharge(false,10,20,4,3,10))
+assert(A.activityStart("bad",0,1,0)==nil)
+local sprint=A.activityStart("sprint",10,1,0)
+assert(#sprint.order==6 and sprint.deadline==40)
+local wrong,done=A.activityHit(sprint,2,11); assert(wrong==sprint and not done)
+for i=1,6 do sprint,done=A.activityHit(sprint,i,10+i) end
+assert(done and sprint.finished==6 and sprint.best==6 and sprint.start==nil and sprint.next==0)
+assert(A.activityHit(sprint,6,20)==sprint)
+local reflex=A.activityStart("reflex",20,1234,3)
+assert(#reflex.order==8 and reflex.deadline==45)
+for i=2,#reflex.order do assert(reflex.order[i]~=reflex.order[i-1]) end
+assert(A.activityHit(reflex,reflex.order[1],45)==reflex)
+for i=1,8 do reflex,done=A.activityHit(reflex,reflex.order[i],20+i) end
+assert(done and reflex.finished==8 and reflex.best==3)
+assert(P.normalize({version=4,best=99,trail="classic"}).aura=="none")
+assert(not C.canEquip(zero,"aura","pulse"))
+local high=P.normalize({points=1800})
+assert(C.progress(high).level==4 and C.canEquip(high,"aura","pulse"))
+local aura=P.applyOperation(high,{kind="equip",id="aura-equip",slot="aura",item="pulse"})
+assert(aura.aura=="pulse" and P.normalize(aura).aura=="pulse" and P.public(aura).aura=="pulse")
+assert(P.applyOperation(aura,{kind="equip",id="aura-locked",slot="aura",item="spectrum"}).aura=="pulse")
+assert(P.normalize({aura="halo"}).aura=="none")
+print("ORB_ARCADE_MODES_EVENTS_ACTIVITIES_AURAS_PASS")
