@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local Career=require(RS.Shared.Career)
+local Experience=require(RS.Shared.Experience)
 local Panel={}
 local white=Color3.fromRGB(241,249,255)
 local muted=Color3.fromRGB(173,194,219)
@@ -61,6 +62,7 @@ function Panel.create(parent,remote,presentation)
         local bits={self.tab,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
+        for _,key in ipairs({"sound","music","motion","minimap","largeText"}) do table.insert(bits,tostring(p.settings[key])) end
         if self.tab=="Ranks" and s.rankings then
             table.insert(bits,s.rankings.status or "")
             table.insert(bits,s.rankings.week or 0)
@@ -94,10 +96,15 @@ function Panel.create(parent,remote,presentation)
             line("Lifetime banked: "..p.points)
             line("Largest haul: "..p.largest)
             line("XP and unlocks are cosmetic only",muted,false)
-            local f=row(52)
-            local caption=text(f,"Camera sequences",13,white,true); caption.Position=UDim2.fromOffset(10,0); caption.Size=UDim2.new(1,-110,1,0)
-            local motion=button(f,presentation.enabled and "On" or "Off"); motion.Position=UDim2.new(1,-94,0,4); motion.Size=UDim2.fromOffset(84,44)
-            motion.Activated:Connect(function() presentation:setEnabled(not presentation.enabled); self.signature=nil; self:render(false) end)
+            line("SETTINGS • saved to profile",cyan,true)
+            for _,setting in ipairs({{"sound","All sound"},{"music","Arena music"},{"motion","Camera effects"},{"minimap","Arena minimap"},{"largeText","Larger HUD text"}}) do
+                local key,name=setting[1],setting[2]
+                local f=row(52)
+                local caption=text(f,name,13,white,true); caption.Position=UDim2.fromOffset(10,0); caption.Size=UDim2.new(1,-110,1,0)
+                local value=p.settings[key]
+                local control=button(f,value and "On" or "Off"); control.Position=UDim2.new(1,-94,0,4); control.Size=UDim2.fromOffset(84,44)
+                control.Activated:Connect(function() remote:FireServer("settings",{key=key,value=not value}) end)
+            end
         elseif self.tab=="Locker" then
             for _,slot in ipairs({"trail","title","celebration","aura"}) do
                 line(slot=="trail" and "ORB TRAILS" or (slot=="title" and "PLAYER TITLES" or (slot=="aura" and "WEARABLE AURAS" or "VICTORY CELEBRATIONS")),cyan,true)
@@ -107,7 +114,7 @@ function Panel.create(parent,remote,presentation)
                     local f=row(52)
                     local left=text(f,item.name,14,item.rgb and Color3.fromRGB(table.unpack(item.rgb)) or white,true)
                     left.Position=UDim2.fromOffset(10,3); left.Size=UDim2.new(1,-100,0,24)
-                    local sub=text(f,unlocked and "Unlocked" or (item.season and "Season goal" or ("Level "..item.level)),12,muted,false)
+                    local sub=text(f,unlocked and "Unlocked" or (item.season and "Season goal" or (item.collection and "Complete collection" or ("Level "..item.level))),12,muted,false)
                     sub.Position=UDim2.fromOffset(10,27); sub.Size=UDim2.new(1,-100,0,19)
                     local equip=button(f,equipped and "Equipped" or (unlocked and "Equip" or "Locked"))
                     equip.Position=UDim2.new(1,-84,0,4); equip.Size=UDim2.fromOffset(80,44)
@@ -148,6 +155,13 @@ function Panel.create(parent,remote,presentation)
                     desc.Position=UDim2.fromOffset(10,27); desc.Size=UDim2.new(1,-20,0,20)
                     bar(f,m.value/m.goal,m.done and gold or cyan,55)
                 end
+            end
+            line("COSMETIC COLLECTIONS",cyan,true)
+            for _,set in ipairs(Career.collectionRows(p)) do
+                local f=row(68)
+                local heading=text(f,set.name.."  •  "..set.value.."/"..set.goal,14,set.done and gold or white,true); heading.Position=UDim2.fromOffset(10,3); heading.Size=UDim2.new(1,-20,0,22)
+                local desc=text(f,"Reward title: "..set.reward,12,muted,false); desc.Position=UDim2.fromOffset(10,27); desc.Size=UDim2.new(1,-20,0,18)
+                bar(f,set.value/set.goal,set.done and gold or cyan,54)
             end
             line("LIFETIME MILESTONES",cyan,true)
             for _,m in ipairs(Career.milestones(p)) do
