@@ -108,7 +108,8 @@ careerToggle.Activated:Connect(function() showCareer=not showCareer; visibility(
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
     if prompt.Name=="OrbRushActivity" then
-        if state.queued then flash("Tap Practice first to play arcade games",cyan) else
+        if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
+        elseif state.queued then flash("Tap Practice first to play arcade games",cyan,2) else
             showCareer=false; visibility(); actionEvent:FireServer("activity",prompt:GetAttribute("Activity"))
         end
         return
@@ -134,7 +135,7 @@ local function selectVisible(container)
 end
 CAS:BindAction("OrbRushMenu",function(_,input)
     if input~=Enum.UserInputState.Begin or not state then return Enum.ContextActionResult.Pass end
-    if state.playing then showScores=not showScores; visibility(); if showScores then GuiService.SelectedObject=toggle else GuiService.SelectedObject=nil end
+    if state.playing and compact then showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; visibility(); if showScores then GuiService.SelectedObject=toggle else GuiService.SelectedObject=nil end
     elseif careerToggle.Visible then showCareer=not showCareer; visibility(); if showCareer then selectVisible(career) elseif vote.Visible then selectVisible(vote) else GuiService.SelectedObject=queueToggle end end
     return Enum.ContextActionResult.Sink
 end,false,Enum.KeyCode.ButtonY)
@@ -169,6 +170,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     presentation:setEnabled(prefs.motion); cameraFX.enabled=prefs.motion; characterMotion.setEnabled(prefs.motion)
     if oldPrefs.largeText~=prefs.largeText then layout() end
     if oldPhase~=s.phase then
+        lastToastPriority=0; toast.Visible=false; toastUntil=0
         showScores=false; toggle.Text="Scores"
         if s.inMatch or (s.phase=="RESULTS" and s.wasParticipant) then showCareer=false end
         if s.inMatch or s.phase~="PLAYING" then cameraFX:restore(); watchingName=nil end
@@ -191,6 +193,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     carry.Text=s.inMatch and ("CARRY "..s.carry.."/"..s.capacity) or (s.phase=="RESULTS" and s.wasParticipant and ("SCORE "..s.objective) or ("LEVEL "..(s.profile.progress and s.profile.progress.level or 1)))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
+    carry.TextColor3=s.inMatch and s.carry==s.capacity and gold or white
     for _,tick in ipairs(carryTicks) do tick.Visible=s.inMatch end
     if fill:GetAttribute("LastFraction")~=progress then
         fill:SetAttribute("LastFraction",progress)
