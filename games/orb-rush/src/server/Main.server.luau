@@ -507,7 +507,10 @@ local function finish()
         local p=participants[row.id]
         if p and players[p] and table.find(winners,row.id) then celebration=Career.equipped(profileView(players[p]),"celebration"); break end
     end
-    fx:FireAllClients("finish",winnerText,best>0,celebration)
+    -- Personal victory audio must not depend on snapshot/RemoteEvent ordering.
+    for id,p in pairs(participants) do
+        if players[p] then fx:FireClient(p,"finish",winnerText,best>0,celebration,table.find(winners,id)~=nil) end
+    end
     local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do
         local now=clock()
