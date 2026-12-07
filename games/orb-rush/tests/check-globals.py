@@ -14,7 +14,7 @@ bad=[]
 # Negative control: fail if this analyzer release changes the relevant diagnostic.
 with tempfile.TemporaryDirectory() as tmp:
     sentinel=Path(tmp)/"sentinel.luau"
-    sentinel.write_text("local v = OrbRushMissingContractSentinel\\nreturn v\\n")
+    sentinel.write_text("local v = OrbRushMissingContractSentinel\nreturn v\n")
     probe=subprocess.run(["luau-analyze",str(sentinel)],capture_output=True,text=True)
     assert re.search(r"Unknown global ['\"]OrbRushMissingContractSentinel['\"]",probe.stdout+"\n"+probe.stderr,re.I), "Luau analyzer did not detect missing identifier"
 for path in paths:
