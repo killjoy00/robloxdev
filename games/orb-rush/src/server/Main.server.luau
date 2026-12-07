@@ -51,6 +51,7 @@ local eventPlan={}
 local eventName=""
 local eventPos=nil
 local eventUntil=0
+local eventPreview=nil
 local now=workspace.GetServerTimeNow
 local function clock() return now(workspace) end
 local function pose(p,name)
@@ -150,9 +151,9 @@ local function stateFor(p,rows,counts)
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
-        tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,
+        tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin} or nil,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
     })
 end
 local function broadcast()
@@ -329,9 +330,9 @@ local field=require(script.Parent:WaitForChild("OrbField")).create(orbFolder,rng
 end)
 local function supplyLimit() return field.supply(scores) end
 local spawnOrb=field.spawn
-local function wave(spec,pos,count)
+local function wave(spec,pos,count,turn)
     eventName=spec.name; eventPos=pos; eventUntil=clock()+8
-    field.wave(spec,pos,count)
+    field.wave(spec,pos,count,turn)
     fx:FireAllClients("event",spec.name,pos)
 end
 local function updateVault(remaining,announce)
@@ -476,7 +477,7 @@ local function begin()
     if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
-    eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646))
+    eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     local function startPos(i)
         local a=(i-1)*2*math.pi/count
@@ -511,10 +512,18 @@ local function begin()
     local triggered={}
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock()))
+        local upcoming=Match.previewEvent(triggered,seconds)
+        if upcoming and (not eventPreview or eventPreview.at~=upcoming.at) then
+            local spec=eventPlan[upcoming.at] or Arcade.Events[upcoming.at]
+            eventPreview={at=upcoming.at,name=spec.name,pattern=spec.pattern,count=upcoming.count,pos=map.hotspots[rng:NextInteger(1,#map.hotspots)],turn=rng:NextInteger(0,3),untilAt=endsAt-upcoming.at}
+            fx:FireAllClients("eventPreview",spec.name,eventPreview.pos)
+        end
         local e=Match.nextEvent(triggered,seconds)
         if e then
-            local pos=map.hotspots[rng:NextInteger(1,#map.hotspots)]
-            wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count)
+            local preview=eventPreview and eventPreview.at==e.at and eventPreview or nil
+            local pos=preview and preview.pos or map.hotspots[rng:NextInteger(1,#map.hotspots)]
+            wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
+            eventPreview=nil
             if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
                 chargePos=map.vaults[rng:NextInteger(1,#map.vaults)]; chargeUntil=clock()+10; chargeUsed={}
                 fx:FireAllClients("chargeOpen",chargePos,chargeUntil)
@@ -524,8 +533,10 @@ local function begin()
                 fx:FireAllClients("relay",pos,relayUntil,theme.event)
             end
         end
+        if eventPreview and triggered[eventPreview.at] then eventPreview=nil end
         broadcast(); task.wait(.25)
     end
+    eventPreview=nil
     return next(participants)~=nil
 end
 local function finish()
