@@ -90,6 +90,8 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,568,true},{360,640,true},{
     assert(not L.overlap(layout.mute,layout.scoreButton))
     assert(not L.overlap(layout.top,layout.dash))
     assert(not L.overlap(layout.lead,layout.dash))
+    assert(not L.overlap(layout.toast,layout.dash),"toast covers dash")
+    if layout.short then assert(layout.lead.h>=119,"short scoreboard hides standings") end
     assert(not L.overlap(layout.top,layout.guide))
     assert(not L.overlap(layout.dash,layout.guide))
     if layout.guideInLobby then assert(not L.overlap(layout.vote,layout.guide)) end
