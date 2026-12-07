@@ -1,0 +1,47 @@
+{
+  "source_commit": "9c3f21c529498e085dfd687519c77a6742f4f8a0",
+  "workflow_run": 47878341184,
+  "artifact": 16086262803,
+  "models": {
+    "runner-shoulder": {
+      "asset_id": "121530222536543",
+      "moderation": "Approved",
+      "triangles": 192
+    },
+    "runner-upper-arm": {
+      "asset_id": "75919040633629",
+      "moderation": "Approved",
+      "triangles": 168
+    },
+    "runner-gauntlet": {
+      "asset_id": "89069570183313",
+      "moderation": "Approved",
+      "triangles": 204
+    },
+    "runner-thigh": {
+      "asset_id": "85680012349882",
+      "moderation": "Approved",
+      "triangles": 168
+    },
+    "runner-shin": {
+      "asset_id": "98787235979114",
+      "moderation": "Approved",
+      "triangles": 156
+    },
+    "runner-boot": {
+      "asset_id": "112809922927334",
+      "moderation": "Approved",
+      "triangles": 216
+    },
+    "vault-receiver": {
+      "asset_id": "92317872230855",
+      "moderation": "Approved",
+      "triangles": 1168
+    },
+    "arcade-gateway": {
+      "asset_id": "81442503827228",
+      "moderation": "Approved",
+      "triangles": 276
+    }
+  }
+}
