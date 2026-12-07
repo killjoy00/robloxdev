@@ -26,6 +26,7 @@ end
 function A.foot(phase,blend,personality)
     local u=(phase/TAU)%1
     local style=({{1.02,.95},{1.13,1.12},{.91,1.10},{.95,.80},{1.00,.88},{1.08,1.16}})[personality or 1]
+    if not personality then style={1,1} end
     local stride=.83*blend*style[1]
     local lift=0
     local z
