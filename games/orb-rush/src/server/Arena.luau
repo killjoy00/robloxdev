@@ -1,5 +1,6 @@
 local Lighting = game:GetService("Lighting")
 local Tags=game:GetService("CollectionService")
+local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
@@ -275,6 +276,7 @@ function Arena.build(parent,id)
             end
         end
     end
+    local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
     local beam=Arena.bank(centerBank,Arena.Bank,false)
     -- Scene silhouettes, material detail and illuminated floor markings are decorative only.
@@ -321,7 +323,7 @@ function Arena.build(parent,id)
         end
     end
     Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
-    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
+    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
 end
 function Arena.setVault(map,pos)
     if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
@@ -370,6 +372,7 @@ function Arena.lobby(parent)
     Arena.sign(folder,"Welcome",Vector3.new(0,8,z-18),"ORB RUSH","Collect • Bank • Compete",Arena.Colors.cyan,320)
     Arena.sign(folder,"Practice",Arena.PracticeOrb+Vector3.new(0,4,0),"PRACTICE ORB","Touch to collect",Arena.Colors.cyan,180)
     Arena.bank(folder,Arena.PracticeBank,true)
+    Arena.sign(folder,"Dash lesson",Vector3.new(0,6,z-9),"DASH TRAINING","Press Q / X / DASH after banking",Arena.Colors.purple,250)
     local orb=flat(folder,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,2,2,2,Arena.Colors.cyan,Enum.Material.Neon,false)
     orb.Shape=Enum.PartType.Ball
     local podium={}
@@ -422,6 +425,15 @@ function Arena.lobby(parent)
         flat(annex,"Arcade light strip",side*45.5,3.1,z+50,.3,.25,44,Arena.Colors.cyan,Enum.Material.Neon,false)
     end
     flat(annex,"Back wall",0,1.5,z+72,92,3,1,Color3.fromRGB(48,76,109),Enum.Material.Metal,true)
+    for _,x in ipairs({-18,18}) do
+        flat(annex,"Arcade arch leg",x,4,z+29,1.6,8,2.4,Color3.fromRGB(42,64,95),Enum.Material.Metal,false)
+        flat(annex,"Arcade arch light",x,8.1,z+29,2,.25,3,Arena.Colors.cyan,Enum.Material.Neon,false)
+    end
+    flat(annex,"Arcade arch beam",0,8.6,z+29,38,1.2,2.4,Color3.fromRGB(42,64,95),Enum.Material.Metal,false)
+    for i=1,8 do
+        local zz=z+31+i*4.5
+        flat(annex,"Social avenue stripe",0,.03,zz,5,.06,2,Color3.fromRGB(77,135,164),Enum.Material.Neon,false).Transparency=.6
+    end
     Arena.sign(annex,"Arcade marquee",Vector3.new(0,8,z+31),"SOCIAL ARCADE","Practice • race • relax",Arena.Colors.cyan,320)
     local activities={}
     for _,spec in ipairs({{id="sprint",x=-24,name="ORB SPRINT",color=Arena.Colors.cyan},{id="reflex",x=24,name="REFLEX GRID",color=Arena.Colors.purple}}) do
@@ -451,6 +463,11 @@ function Arena.orb(parent,kind,position)
     local p=flat(parent,kind.." orb",position.X,position.Y,position.Z,size,size,size,Arena.Colors[kind],Enum.Material.Neon,false)
     p.Shape=Enum.PartType.Ball; p.CanQuery=false
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
+    -- Shell geometry is a non-colliding visual child, never a second pickup.
+    local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
+    if kind~="cyan" then
+        local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
+    end
     local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
     if kind~="cyan" then
         local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(45,26); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=36; label.AlwaysOnTop=false; label.Parent=p
