@@ -14,6 +14,7 @@
     "utility-station",
     "utility-station-low"
   ],
-  "revision": 2,
-  "note": "Revision 1 could not pass generator validation (96-triangle kiosk below minimum); corrected generation preflight completed by independent topology reproduction; do not rerun creation if partial receipts exist."
+  "revision": 3,
+  "note": "Retry only after GitHub verifies revision 2 startup_failure with zero jobs and artifacts. Revision 1 had no workflow run and cannot pass source preflight. No automatic retries after creation.",
+  "previous_run": 47900827493
 }
