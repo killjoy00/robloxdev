@@ -1,0 +1,85 @@
+-- Headless engine UI property/contract checks, NOT a rendered LocalScript test.
+assert(game.PlaceId==130425295935465 and game.GameId==10780662936)
+local folder=Instance.new("Folder"); folder.Name="OrbRushClientProbe"; folder.Parent=workspace
+local guiParent=Instance.new("Folder"); guiParent.Name="PlayerGui"; guiParent.Parent=folder
+local orbs=Instance.new("Folder"); orbs.Name="Orbs"; orbs.Parent=folder
+local bots=Instance.new("Folder"); bots.Name="Bots"; bots.Parent=folder
+local char=Instance.new("Model"); char.Parent=folder
+local root=Instance.new("Part"); root.Name="HumanoidRootPart"; root.Anchored=true; root.Position=Vector3.new(0,100,0); root.Parent=char
+local player={Character=char,UserId=101,WaitForChild=function(_,name) assert(name=="PlayerGui"); return guiParent end}
+local action={FireServer=function() end}
+local view=__HudView.create(player,action,bots)
+assert(view.meter and view.meter.Parent==view.top and view.fill.Parent==view.meter,"missing real carry meter export")
+assert(view.toastStroke.Parent==view.toast)
+local profile=__Profile.public(__Profile.normalize(nil))
+local sizes={{280,230,true},{300,280,true},{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}
+local function bottom(obj) return obj.Position.Y.Offset+obj.Size.Y.Offset end
+local layouts=0
+for _,size in ipairs(sizes) do
+    local p=__Layout.plan(size[1],size[2],size[3])
+    for _,large in ipairs({false,true}) do
+        __HudLayout.apply(view,p,{largeText=large})
+        assert(view.meter.Size.Y.Offset==(p.short and 8 or 12))
+        assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
+        assert(bottom(view.hint)<=p.top.h,"hint overflow")
+        assert(bottom(view.voteSub)<=p.vote.h,"vote footer overflow")
+        local footer=p.result.h+view.resultPersonal.Position.Y.Offset
+        assert(bottom(view.awards)<=footer,"awards/personal overlap")
+        if view.haulAward.Visible then
+            assert(bottom(view.awards)<=view.haulAward.Position.Y.Offset,"awards/haul overlap")
+            assert(bottom(view.haulAward)<=footer,"haul/personal overlap")
+        end
+        assert(view.dash.Size.X.Offset>=44 and view.dash.Size.Y.Offset>=44)
+        layouts+=1
+    end
+end
+local held=view.meter; view.meter=nil
+local ok,err=pcall(function() __HudLayout.apply(view,__Layout.plan(360,640,true),{}) end)
+assert(not ok and string.find(tostring(err),"HudView must export carry meter",1,true),"missing-export regression must fail explicitly")
+view.meter=held
+for _,tab in ipairs({"Career","Locker","Goals","Ranks"}) do
+    view.careerPanel.tab=tab; view.careerPanel.signature=nil
+    view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={},status="Local"}})
+    assert(#view.career:FindFirstChild("Career content"):GetChildren()>1,"empty "..tab)
+end
+local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
+view.guide.Visible=true
+local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0)}
+guide.update(state,root,100)
+assert(view.guideText.Text=="PRESS DASH" and not view.arrow.Visible,"tutorial dash overridden")
+state.tutorial=0; guide.update(state,root,101)
+assert(string.find(view.guideText.Text,"PRACTICE ORB",1,true) and view.arrow.Visible)
+state.tutorial=1; guide.update(state,root,102)
+assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true))
+state.tutorial=3; guide.update(state,root,103)
+assert(string.find(view.guideText.Text,"TRIAL START",1,true))
+state.playing=true; state.inMatch=true; state.mode="haul"; state.carry=11; state.capacity=12; state.seconds=50
+guide.update(state,root,104)
+assert(view.guideText.Text=="FIND FITTING ORBS" and not view.arrow.Visible,"invalid haul bank recommendation")
+state.carry=12; guide.update(state,root,105)
+assert(string.find(view.guideText.Text,"BANK",1,true))
+local handler
+local lastText,lastPriority
+local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=bots,
+    fxEvent={OnClientEvent={Connect=function(_,fn) handler=fn end}},getState=function() return state end,
+    flash=function(msg,_,priority) lastText=msg; lastPriority=priority end,play=function() end,cue=function() end,
+    cameraFX=view.cameraFX,bank=view.bank,white=view.white,cyan=view.cyan,gold=view.gold,purple=view.purple,colors=view.colors})
+assert(handler,"effect listener not installed")
+effects.update(nil,110,root,true)
+handler("pickup","purple",root.Position+Vector3.new(3,0,0),5)
+assert(lastPriority==2 and string.find(lastText,"+5",1,true))
+handler("bank",12,root.Position,Vector3.zero)
+assert(lastPriority==3 and string.find(lastText,"FULL HAUL",1,true))
+handler("capacity",5,1)
+assert(lastPriority==0)
+handler("event","TEST EVENT",Vector3.zero)
+handler("vaultMove",Vector3.zero,20)
+handler("speed",root.Position)
+state.profile.settings.motion=false
+handler("dash",root.Position,Vector3.new(1,0,0))
+effects.update(state,workspace:GetServerTimeNow(),root,false)
+task.wait(.8)
+local fx=workspace:FindFirstChild("Local Orb Rush Effects")
+if fx then fx:Destroy() end
+folder:Destroy()
+return "ORB_CLIENT_CONTRACT_PASS",game.PlaceVersion,layouts,4,"real widget construction, layout, tabs, guidance, effects; no rendered client"
