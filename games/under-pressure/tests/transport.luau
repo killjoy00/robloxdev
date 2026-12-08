@@ -146,7 +146,7 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local passage=ML.passage(plan);local rescue=ML.rescue(true)
  assert(plan.strip==44 and passage.view>=120 and passage.height<=plan.h-12)
  assert(passage.header+passage.footer+passage.view==passage.height)
- assert(rescue.tap==44 and rescue.header==44 and rescue.base>322 and rescue.game>=170)
+ assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.base>=rescue.header+rescue.view+2*rescue.tap+16 and rescue.base<=322 and rescue.game>=170)
  assert(plan.harbor<plan.h*.46)
 end
 print("Mobile transition scene and touch target budgets passed")
