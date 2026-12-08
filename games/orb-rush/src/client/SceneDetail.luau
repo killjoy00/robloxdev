@@ -1,21 +1,22 @@
 -- Non-authoritative local scene animation and distance-based detail policy.
 -- Never move collision geometry or an authoritative collectible root.
 local Tags=game:GetService("CollectionService")
+local Motion=require(game:GetService("ReplicatedStorage").Shared.ArenaMotion)
 local Scene={}
 function Scene.create(world)
     local entries={}
     local nextScan=0
     local self={}
-    function self.update(t,focus,quality,motion)
+    function self.update(t,focus,quality,motion,finalRush)
         if t>=nextScan then
             nextScan=t+.8
             local found={}
             for _,p in ipairs(Tags:GetTagged("OrbRushSceneDetail")) do
                 if p:IsA("BasePart") and p:IsDescendantOf(world) then
-                    found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110,emitter=p:GetAttribute("SceneEmitter") and p:FindFirstChildWhichIsA("ParticleEmitter",true) or nil}
+                    found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110,pivot=p:GetAttribute("ScenePivot"),phase=p:GetAttribute("ScenePhase") or 0,alpha=p:GetAttribute("SceneAlpha"),emitter=p:GetAttribute("SceneEmitter") and p:FindFirstChildWhichIsA("ParticleEmitter",true) or nil}
                 end
             end
-            for p,e in pairs(entries) do if not found[p] and p.Parent then p.LocalTransparencyModifier=0; if e.kind then p.CFrame=e.base end end end
+            for p,e in pairs(entries) do if not found[p] and p.Parent then p.LocalTransparencyModifier=0; if e.kind then p.CFrame=e.base end; if e.alpha~=nil then p.Transparency=e.alpha end end end
             entries=found
         end
         for p,e in pairs(entries) do
@@ -27,7 +28,14 @@ function Scene.create(world)
                 local near=distance<limit*.66
                 p.LocalTransparencyModifier=fade
                 if e.emitter then e.emitter.Enabled=near and motion and quality.particles>.3 end
-                if e.kind and near and motion then
+                if e.pivot and near and motion and quality.avatarDistance>48 then
+                    local x,y,z,rx,ry,rz,alpha=Motion.sample(e.kind,t,e.phase,finalRush==true)
+                    p.CFrame=CFrame.new(e.pivot+Vector3.new(x,y,z))*CFrame.Angles(rx,ry,rz)*CFrame.new(-e.pivot)*e.base
+                    if alpha~=nil then p.Transparency=alpha end
+                elseif e.pivot then
+                    if p.CFrame~=e.base then p.CFrame=e.base end
+                    if e.alpha~=nil and p.Transparency~=e.alpha then p.Transparency=e.alpha end
+                elseif e.kind and near and motion then
                     if e.kind=="rotor" then p.CFrame=e.base*CFrame.Angles(0,t*.7,0)
                     elseif e.kind=="float" then p.CFrame=e.base+Vector3.new(0,.5*math.sin(t*.8+e.base.Position.X),0)
                     elseif e.kind=="water" then p.CFrame=e.base+Vector3.new(0,.07*math.sin(t*1.4),0)
