@@ -55,8 +55,8 @@ function M.new(state,notify,canLeave,onParty,bays,onGuide)
   if not party and not Routing.reservedId(job) then return {ok=false}end
   local token=Http:GenerateGUID(false);local entry={place=game.PlaceId,expires=now+inviteTTL,bay=bay,party=party,job=job}
   if not Routing.inviteEntry(entry,game.PlaceId,now) then return {ok=false}end
-  local ok,v=pcall(function()return invites:SetAsync(token,entry,inviteTTL)end)
-  if not ok or v==false then return {ok=false}end
+  local ok=Routing.writeMemory(invites,token,entry,inviteTTL)
+  if not ok then return {ok=false}end
   issued[p.UserId]={at=now,token=token};return {ok=true,launchData="DT:"..token}
  end
  function self:acceptInvite(p)
@@ -101,8 +101,8 @@ function M.new(state,notify,canLeave,onParty,bays,onGuide)
     if not Routing.reservedId(privateId)then return finish(p,"Private room unavailable. Try again.")end
     local code=string.upper(Http:GenerateGUID(false):gsub("%-",""):sub(1,12))
     local entry={privateId=privateId,place=game.PlaceId,expires=os.time()+partyTTL}
-    local stored,result=pcall(function()return parties:SetAsync(code,entry,partyTTL)end)
-    if not stored or result==false then return finish(p,"Could not create a crew invitation. Try again.")end
+    local stored=Routing.writeMemory(parties,code,entry,partyTTL)
+    if not stored then return finish(p,"Could not create a crew invitation. Try again.")end
     local options=Instance.new("TeleportOptions");options.ReservedServerId=privateId;options:SetTeleportData({party=code});return send(p,options)
    elseif action=="joinParty" then
     local code=Routing.code(raw);local ok,entry=pcall(function()return parties:GetAsync(code)end)
@@ -124,8 +124,8 @@ function M.new(state,notify,canLeave,onParty,bays,onGuide)
     local eligible=openBays~=nil and waiting>0 and s.phase=="lobby" and humans>0 and humans<capacity and bots==0 and not s.holdUntil and (not s.autoStartAt or s.autoStartAt-workspace:GetServerTimeNow()>=8)
     if eligible then
      local depart=s.autoStartAt and os.time()+math.floor(s.autoStartAt-workspace:GetServerTimeNow()) or nil
-     local ok,result=pcall(function()return lobby:SetAsync(game.JobId,{job=game.JobId,place=game.PlaceId,phase="lobby",public=true,count=humans,capacity=capacity,at=os.time(),depart=depart,bays=queueRows},ttl,waiting)end)
-     if ok and result~=false then self.lastAdvertised=true end
+     local ok=Routing.writeMemory(lobby,game.JobId,{job=game.JobId,place=game.PlaceId,phase="lobby",public=true,count=humans,capacity=capacity,at=os.time(),depart=depart,bays=queueRows},ttl,waiting)
+     if ok then self.lastAdvertised=true end
     elseif self.lastAdvertised then
      local ok=pcall(function()lobby:RemoveAsync(game.JobId)end);if ok then self.lastAdvertised=false end
     end
