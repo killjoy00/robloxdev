@@ -47,8 +47,8 @@ function P.play(self,mode,data)
  for i=0,3 do piece(w,"Lighthouse stripe",Vector3.new(11,-.2+i*1.4,-7),Vector3.new(2.2-i*.18,1.4,2.2-i*.18),i%2==0 and C(255,229,184) or C(219,111,103),Enum.PartType.Ball)end
  piece(w,"Lighthouse lantern",Vector3.new(11,5.4,-7),Vector3.new(1.35,1,1.35),C(255,220,125),Enum.PartType.Ball)
  self.wake={};for i=1,16 do local p=piece(w,"Wake bubble",Vector3.zero,Vector3.one*(.12+i%5*.07),C(220,249,239),Enum.PartType.Ball);p.Transparency=.18;table.insert(self.wake,p)end
- self.title.Text=mode=="departure" and "ALL ABOARD!" or data.rank==1 and "WELCOME HOME, CHAMPION!" or "WELCOME BACK TO DIVE CLUB"
- self.detail.Text=mode=="departure" and (skin.label.."  •  "..tostring(data.count or 1).." boarded  •  Hatch closing") or (tostring(data.total or 0).." banked points  •  "..(data.rank==1 and "First place / tied first" or "Expedition complete"))
+ self.title.Text=mode=="departure" and "Departing" or data.rank==1 and "First place" or "Back at harbor"
+ self.detail.Text=mode=="departure" and (skin.label.."  •  "..tostring(data.count or 1).." boarded") or (tostring(data.total or 0).." banked points  •  "..(data.rank==1 and "First place / tied first" or "Expedition complete"))
  self.duration=mode=="departure" and 7 or 5.5
 end
 function P.frame(self,reduced)
