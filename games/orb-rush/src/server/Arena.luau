@@ -4,6 +4,7 @@ local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
 local Plan=require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
+local LayoutPlan=require(game:GetService("ReplicatedStorage").Shared.ArenaLayoutPlan)
 local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
 local Imported=require(script.Parent:WaitForChild("ImportedModels"))
 Imported.preload()
@@ -14,12 +15,12 @@ Arena.PracticeOrb=Vector3.new(table.unpack(Plan.practiceOrb))
 Arena.PracticeBank=Vector3.new(table.unpack(Plan.practiceBank))
 Arena.Podium=Vector3.new(table.unpack(Plan.podium))
 Arena.Maps = {
-    stadium={name="Neon Stadium",sub="Speed lanes and center shortcuts",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
-    sky={name="Sky Circuit",sub="Floating decks and boost lanes",accent=Color3.fromRGB(125,169,255),ground=Color3.fromRGB(42,61,100)},
-    temple={name="Lost Temple",sub="Open courtyard and raised routes",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
-    reactor={name="Reactor Core",sub="Industrial catwalks and energy conduits",accent=Color3.fromRGB(255,117,71),ground=Color3.fromRGB(62,42,45)},
-    frost={name="Frost Station",sub="Ice arches and raised research decks",accent=Color3.fromRGB(139,225,255),ground=Color3.fromRGB(50,81,104)},
-    harbor={name="Sunset Harbor",sub="Open cargo lanes and shuttle",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
+    stadium={name="Neon Stadium",sub="Grand Prix straights and speed loops",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
+    sky={name="Sky Circuit",sub="Split flight islands and aerial perches",accent=Color3.fromRGB(125,169,255),ground=Color3.fromRGB(42,61,100)},
+    temple={name="Lost Temple",sub="Four treasure courts and timed gate",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
+    reactor={name="Reactor Core",sub="Offset power catwalks and surges",accent=Color3.fromRGB(255,117,71),ground=Color3.fromRGB(62,42,45)},
+    frost={name="Frost Station",sub="Asymmetric ice shelves and glide routes",accent=Color3.fromRGB(139,225,255),ground=Color3.fromRGB(50,81,104)},
+    harbor={name="Sunset Harbor",sub="Loading fingers and moving cargo shuttle",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
 }
 Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
 local white=Color3.fromRGB(237,246,255)
@@ -151,34 +152,23 @@ function Arena.build(parent,id)
     Signature.field(map,id,theme,part)
     local pads,hotspots,spawns={}, {}, {}
     local orbNodes={}
-    -- Core routes remain open. Side routes are raised, with ramps on both ends.
+    local topology=Routes.topology(map,id,theme,part,ramp,orbNodes)
+    -- Sky alone keeps the split high islands and their original connectors.
+    -- Other arenas use individually authored physical deck networks.
     for side=-1,1,2 do
         local x=side*42
         local zOffset=({sky=side*11,reactor=side*6,frost=-side*9,harbor=side*8})[id] or 0
         local height=({sky=6,temple=3,reactor=5,frost=4,harbor=3})[id] or 4
-        local center=Vector3.new(x,height-.5,zOffset)
         if id=="sky" then
-            -- Two floating decks with a gap. The arena below remains a safe recovery route.
             for direction=-1,1,2 do
                 flat(map,"Floating deck",x,height-.5,zOffset+direction*7.5,11,1,9,theme.ground:Lerp(theme.accent,.28),Enum.Material.Metal,true)
                 table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset+direction*7.5),elevated=true})
                 table.insert(pads,pad(map,Vector3.new(x,height,zOffset+direction*5),"jump"))
-            end
-        else
-            flat(map,"Elevated shortcut",center.X,center.Y,center.Z,11,1,24,theme.ground:Lerp(theme.accent,.28),id=="temple" and Enum.Material.Sandstone or Enum.Material.Metal,true)
-            table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset),elevated=true})
-        end
-        for direction=-1,1,2 do
-            local z=zOffset+direction*12
-            ramp(map,Vector3.new(x,.35,z+direction*12),Vector3.new(x,height-.35,z),11,theme.ground:Lerp(theme.accent,.20))
-            if id=="sky" then
+                local z=zOffset+direction*12
+                ramp(map,Vector3.new(x,.35,z+direction*12),Vector3.new(x,height-.35,z),11,theme.ground:Lerp(theme.accent,.20))
                 flat(map,"Deck trim",x+side*5.4,height+.15,zOffset+direction*7.5,.18,.3,9,theme.accent,Enum.Material.Neon,false)
-            else
-                flat(map,"Shortcut trim",x+side*5.4,height+.15,zOffset+direction*6,.18,.3,12,theme.accent,Enum.Material.Neon,false)
             end
         end
-        table.insert(hotspots,Vector3.new(side*26,0,-23))
-        table.insert(hotspots,Vector3.new(side*26,0,23))
         if id=="temple" then
             table.insert(pads,pad(map,Vector3.new(side*29,0,-37),"jump"))
             table.insert(pads,pad(map,Vector3.new(side*15,0,35),"speed"))
@@ -198,6 +188,7 @@ function Arena.build(parent,id)
             end
         end
     end
+    for _,site in ipairs(LayoutPlan.Maps[id].hotspots) do table.insert(hotspots,Vector3.new(site[1],0,site[2])) end
     for i=1,12 do
         local a=(i-1)*math.pi/6
         table.insert(spawns,Vector3.new(math.cos(a)*27,3,math.sin(a)*27))
@@ -232,6 +223,7 @@ function Arena.build(parent,id)
     end
     Clarity.guard(scenic)
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
+    for _,landmark in ipairs(topology.landmarks) do table.insert(landmarks,landmark) end
     local mechanism=StageMechanics.build(map,id,theme,part,Arena.sign)
     table.insert(landmarks,{name=mechanism.config.label,pos=mechanism.origin})
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
@@ -253,7 +245,7 @@ function Arena.build(parent,id)
     landmark(storyKey,Vector3.new(79,0,-34),8,7,-math.pi/2)
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
-    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
     Clarity.placeVaults(result)
     Clarity.placeSpawns(result)
     Clarity.placePads(result)

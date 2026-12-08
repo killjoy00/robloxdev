@@ -1,6 +1,50 @@
 -- Authored, theme-specific route geometry. Central bank/spawns stay clear.
 local Plan=require(game:GetService("ReplicatedStorage").Shared.RoutePlan)
+local Layout=require(game:GetService("ReplicatedStorage").Shared.ArenaLayoutPlan)
 local Routes={}
+function Routes.topology(map,id,theme,part,ramp,orbNodes)
+    local cfg=Layout.Maps[id]; local folder=Instance.new("Folder"); folder.Name="Playable topology - "..cfg.name; folder.Parent=map
+    local route={name=cfg.name,folder=folder,decks={},landmarks={}}
+    local mat=Enum.Material[cfg.material]
+    local color=theme.ground:Lerp(theme.accent,.27)
+    for _,spec in ipairs(cfg.decks) do
+        local name,x,z,w,d,h,axis,run=table.unpack(spec)
+        local center=Vector3.new(x,h,z); local direction=axis=="x" and Vector3.xAxis or Vector3.zAxis
+        local half=(axis=="x" and w or d)/2; local across=axis=="x" and d or w
+        local deck=part(folder,name,Vector3.new(w,1,d),CFrame.new(center-Vector3.new(0,.5,0)),color,mat,true)
+        deck:SetAttribute("OrbRushRouteDeck",true)
+        local routeDeck={part=deck,pos=center,ramps={},axis=direction,half=half,run=run}
+        for _,side in ipairs({-1,1}) do
+            local outward=direction*side
+            local top=center+outward*half-Vector3.new(0,.35,0)
+            local base=Vector3.new(top.X,0.35,top.Z)+outward*run
+            local surface=ramp(folder,base,top,across,color); surface.Name=name.." access ramp"
+            table.insert(routeDeck.ramps,{part=surface,base=base,top=top})
+        end
+        local right=Vector3.new(direction.Z,0,-direction.X)
+        for _,side in ipairs({-1,1}) do
+            local edge=center+right*(across/2-.15)*side+Vector3.new(0,.06,0)
+            part(folder,name.." edge light",Vector3.new(.16,.10,half*2),CFrame.lookAt(edge,edge+direction),theme.accent,Enum.Material.Neon,false).Transparency=.28
+        end
+        -- All top surfaces are collectible routes, not scenery. One reward
+        -- node per deck, plus a permanent floor-level return path.
+        table.insert(orbNodes,{pos=center+Vector3.new(0,2,0),elevated=true})
+        table.insert(route.landmarks,{name=name,pos=center})
+        table.insert(route.decks,routeDeck)
+    end
+    local markings=Instance.new("Folder"); markings.Name="Arena-specific route markings"; markings.Parent=folder
+    for _,path in ipairs(cfg.lanes) do
+        for j=2,#path do
+            local a=Vector3.new(path[j-1][1],.065,path[j-1][2]); local b=Vector3.new(path[j][1],.065,path[j][2])
+            local strip=part(markings,cfg.name.." route",Vector3.new(.30,.06,(b-a).Magnitude),CFrame.lookAt((a+b)*.5,b),theme.accent,Enum.Material.Neon,false)
+            strip.Transparency=.40
+            for n=1,math.floor((b-a).Magnitude/7) do
+                local p=a:Lerp(b,n/(math.floor((b-a).Magnitude/7)+1)); local arrow=part(markings,"Route direction",Vector3.new(1.8,.04,.35),CFrame.lookAt(p,p+b-a),theme.accent,Enum.Material.Neon,false); arrow.Transparency=.55
+            end
+        end
+    end
+    return route
+end
 function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     local landmarks={}
     local function block(name,x,y,z,sx,sy,sz,material,collide,color)
@@ -46,7 +90,7 @@ function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
         for _,x in ipairs({-25,-9,9,25}) do stripe("Cargo lane",x,-42,.28,12) end
         table.insert(landmarks,{name="Cargo lanes",pos=Vector3.new(0,0,-42)})
     end
-    for _,link in ipairs(Plan.connectors(id)) do
+    for _,link in ipairs(id=="sky" and Plan.connectors(id) or {}) do
         if link.bridge then
             local pos=Vector3.new(table.unpack(link.bridge)); local size=Vector3.new(table.unpack(link.size))
             part(map,"Sky connector",size,CFrame.new(pos),theme.ground:Lerp(theme.accent,.25),Enum.Material.Metal,true)
