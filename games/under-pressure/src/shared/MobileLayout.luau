@@ -4,10 +4,10 @@ function M.plan(w,h)
  w=math.max(1,math.floor(w));h=math.max(1,math.floor(h))
  local compact=w<740 or h<500
  local short=compact and w>h and h<430
- local console=not compact and 228 or short and math.clamp(math.floor(h*.32),72,100) or math.clamp(math.floor(h*.26),148,162)
- local harbor=not compact and 146 or short and 98 or 144
- local strip=compact and 44 or 49
- local top=compact and strip+4 or 176
+ local console=not compact and 188 or short and math.clamp(math.floor(h*.32),72,100) or math.clamp(math.floor(h*.26),148,162)
+ local harbor=98
+ local strip=44
+ local top=strip+4
  local bottom=h-console-8
  return {w=w,h=h,compact=compact,short=short,console=console,harbor=harbor,strip=strip,sceneTop=top,sceneBottom=bottom,sceneHeight=math.max(1,bottom-top),sceneCenter=(top+bottom)/2}
 end
@@ -74,7 +74,8 @@ function M.passage(plan)
 end
 function M.rescue(compact)
  local tap=compact and 44 or 26
- return {tap=tap,header=compact and 44 or 20,view=145,base=compact and 374 or 322,game=compact and 178 or 145}
+ local header=compact and 44 or 30;local view=compact and 115 or 145
+ return {tap=tap,header=header,view=view,base=header+view+2*tap+16,game=compact and 178 or 145}
 end
 -- Scrollable crew office rows preserve touch size while yielding the screen.
 function M.crewOffice(compact,hold,rosterCount)
@@ -107,5 +108,27 @@ function M.resultLayout(plan)
  local clockH=22
  local detailY=h-clockH-detailH-6
  return {h=h,side=false,header=header,contentY=header,contentH=math.max(1,detailY-header-3),detailY=detailY,detailH=detailH,clockY=h-clockH-3,clockH=clockH,reactionH=48}
+end
+-- Four navigation buttons remain available in both waiting rooms and dives.
+function M.navWidth(width,hasOutside)
+ return math.min(820,width*.96-(hasOutside and 108 or 0))/4
+end
+-- Local accessibility policy, independent of the match engine.
+function M.reducedMotion(system,user)
+ return system==true or user==true
+end
+function M.backgroundTransparency(base,preferred)
+ return math.clamp(base,0,1)*math.clamp(preferred,0,1)
+end
+function M.locker(width)
+ local cols=width>=250 and 5 or 3
+ local gap,tap=4,44
+ local previewY=math.ceil(5/cols)*(tap+gap)+4
+ local previewH=120
+ local choiceY=previewY+previewH+6
+ local summaryY=choiceY+tap+6
+ local summaryH=68
+ local footerY=summaryY+summaryH+6
+ return {cols=cols,gap=gap,tap=tap,previewY=previewY,previewH=previewH,choiceY=choiceY,summaryY=summaryY,summaryH=summaryH,footerY=footerY,height=footerY+tap+6}
 end
 return M

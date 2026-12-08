@@ -184,7 +184,7 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local passage=ML.passage(plan);local rescue=ML.rescue(true)
  assert(plan.strip==44 and passage.view>=120 and passage.height<=plan.h-12)
  assert(passage.header+passage.footer+passage.view==passage.height)
- assert(rescue.tap==44 and rescue.header==44 and rescue.base>322 and rescue.game>=170)
+ assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.base>=rescue.header+rescue.view+2*rescue.tap+16 and rescue.base<=322 and rescue.game>=170)
  assert(plan.harbor<plan.h*.46)
 end
 print("Mobile transition scene and touch target budgets passed")
@@ -202,3 +202,84 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  end end
 end
 print("Mobile crew office and result layout preserve 44px touch targets and disjoint rows")
+
+-- Local accessibility policy and locker geometry, not actual rendering.
+assert(ML.reducedMotion(true,false) and ML.reducedMotion(false,true) and not ML.reducedMotion(false,false))
+assert(ML.backgroundTransparency(.10,0)==0 and ML.backgroundTransparency(.10,1)==.10)
+assert(math.abs(ML.backgroundTransparency(.10,.5)-.05)<.0001)
+for _,w in ipairs({216,240,280,320,390,570,667,1024})do
+ local g=ML.locker(w)
+ assert(w/g.cols-g.gap>=44,"locker tabs must remain touch sized")
+ assert(g.choiceY>=g.previewY+g.previewH and g.summaryY>=g.choiceY+g.tap)
+ assert(g.footerY>=g.summaryY+g.summaryH and g.height>=g.footerY+g.tap)
+end
+print("Accessibility preferences and locker geometry passed")
+
+-- Compact harbor and four primary navigation buttons; secondary screens never shrink decisions.
+for _,d in ipairs({{320,480},{390,650},{570,240},{667,284},{1024,768}})do
+ local p=ML.plan(d[1],d[2]);assert(p.harbor==98 and p.strip==44)
+ assert(ML.navWidth(d[1],p.compact)>=44)
+ local r=ML.rescue(p.compact);assert(r.base>=r.header+r.view+2*r.tap and r.game>0)
+end
+print("Compact harbor, four-button navigation, and optional rescue layout passed")
+
+-- Recovery regression: a fourth slow client cannot strand a ready three-human crew.
+local waiting=Crew.new();local waitingPlayers={a={connected=true},b={connected=true},c={connected=true},d={connected=true}}
+for _,k in ipairs({"a","b","c"})do Crew.client(waiting,k)end
+local v,go=Crew.arrival(waiting,waitingPlayers,ready,3,4,35,34);assert(not go and not v.due)
+v,go=Crew.arrival(waiting,waitingPlayers,ready,3,4,35,35);assert(v.due==39 and not go and #v.readyIds==3)
+v,go=Crew.arrival(waiting,waitingPlayers,ready,3,4,35,39);assert(go and not v.shortfall)
+Crew.remove(waiting,"b");v,go=Crew.arrival(waiting,waitingPlayers,ready,3,4,35,40);assert(not go and v.shortfall and not v.due)
+Crew.client(waiting,"d");v,go=Crew.arrival(waiting,waitingPlayers,ready,3,4,35,41);assert(v.due==45 and not go)
+-- An unready player spectates, and never banks points or earns completed credit.
+local rr=R.new(8,function()return .99 end);for _,k in ipairs({"a","b","c","d"})do assert(R.add(rr,k,k,false))end
+assert(not R.start(rr,"a",0,{a=true,b=true}));assert(R.start(rr,"a",0,{a=true,b=true,c=true}))
+assert(rr.players.d.status=="spectator")
+assert(R.choose(rr,"a",rr.match,rr.round,rr.turn,"stay",1,1))
+local receipt=R.choiceReceipt(rr,"a",rr.match,rr.round,rr.turn,false);assert(receipt.accepted==false and receipt.choice=="stay" and receipt.seq==1)
+assert(R.disconnect(rr,"a") and rr.choices.a.choice=="stay")
+assert(R.advance(rr,rr.deadline) and rr.players.a.status=="aboard" and rr.players.a.total==0)
+assert(not R.choose(rr,"a",rr.match,rr.round,rr.turn,"escape",2,rr.started+.1))
+assert(R.advance(rr,rr.deadline));assert(rr.players.a.status=="escaped" and rr.players.a.earned==3)
+assert(R.advance(rr,rr.deadline));assert(rr.players.a.status=="away" and rr.players.d.status=="spectator")
+assert(R.advance(rr,rr.deadline));rr.players.a.connected=true
+while rr.phase~="finished"do assert(R.advance(rr,rr.deadline))end
+assert(not R.completed(rr.players.a) and rr.players.a.rank==nil and rr.players.d.rank==nil)
+assert(R.completed(rr.players.b) and R.completed(rr.players.c) and rr.players.b.rank==1)
+local tokenA=id;local tokenB="f062b018-436f-4fae-8445-0432518c82f4";local active={[17]=tokenA}
+local opt={GetTeleportData=function()return Routing.transferData({expeditionId=id},tokenA)end}
+assert(Routing.matchesTransfer(active[17],opt))
+active[17]=tokenB;assert(not Routing.currentAttempt(active,17,tokenA) and not Routing.matchesTransfer(active[17],opt))
+assert(Routing.currentAttempt(active,17,tokenB) and not Routing.matchesTransfer(nil,opt))
+local ss={loading=false,queue={{record={}}},failedSince=10}
+assert(not Routing.canRecoverSave(ss,19.9) and Routing.canRecoverSave(ss,20))
+ss.queue={};assert(not Routing.canRecoverSave(ss,100))
+print("Readiness cutoff, disconnected choice, authoritative receipt, six-dive rank, stale transfer and save recovery passed")
+
+-- Complete actual production Rules solo path with seven existing practice bots.
+-- No teleport / DataStore claim. Use real queue, ticket, readiness, rule and ledger code.
+local soloQ=HQ.new(100);assert(HQ.board(soloQ,"17","practice",0))
+local soloIds=HQ.begin(soloQ,"practice",5,function()return true end)
+assert(#soloIds==1 and soloIds[1]=="17")
+local soloTicket={privateId=id,place=place,expires=now+1800,mode="practice",ids=soloIds};assert(Routing.expeditionTicket(soloTicket,id,place,now))
+local soloState=R.new(100,function()return .99 end,function()return .5 end);assert(R.add(soloState,"17","Solo test",false))
+local soloCrew=Crew.new();Crew.client(soloCrew,"17")
+local a,go=Crew.arrival(soloCrew,soloState.players,ready,1,1,35,0);assert(not go and a.due==4)
+a,go=Crew.arrival(soloCrew,soloState.players,ready,1,1,35,4);assert(go)
+for i=1,7 do assert(R.add(soloState,"bot-"..i,R.bots[i][1],true));soloState.players["bot-"..i].personality=R.bots[i][2]end
+assert(R.start(soloState,"17",4,{["17"]=true}))
+local transitions=0
+while soloState.phase~="finished" do
+ if soloState.phase=="dive" and soloState.players["17"].status=="aboard"then assert(R.choose(soloState,"17",soloState.match,soloState.round,soloState.turn,"escape",1,soloState.started+.1))end
+ assert(R.advance(soloState,soloState.deadline));transitions+=1;assert(transitions<500)
+end
+local q=soloState.players["17"];assert(R.completed(q) and #q.dives==6 and q.total>=6)
+local Ledger=require("../src/shared/ProfileLedger")
+local profile=Ledger.copy(nil);local result={id="solo-regression",at=123456,rank=q.rank,total=q.total,practice=true,dives=q.dives}
+Ledger.apply(profile,result,nil,0);Ledger.apply(profile,result,nil,0)
+assert(Ledger.summary(profile).practice==1 and Ledger.summary(profile).matches==1 and Ledger.summary(profile).dives==6)
+Crew.reset(soloCrew);assert(Crew.vote(soloCrew,"17",1,1,soloState.players))
+a,go=Crew.rematch(soloCrew,soloState.players,ready,1,50);assert(not go and a.due==55)
+a,go=Crew.rematch(soloCrew,soloState.players,ready,1,55);assert(go and R.start(soloState,"17",55))
+assert(soloState.round==1 and soloState.players["17"].total==0)
+print("Solo expedition: one human, seven bots, six resolved dives, idempotent save model, rematch passed")
