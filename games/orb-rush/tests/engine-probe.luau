@@ -225,7 +225,7 @@ for _,id in ipairs(__Rules.Maps) do
         testRider.AssemblyLinearVelocity=rail.axis*20
         local runnerState={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
-        assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
+        assert(dummyHum.WalkSpeed==34 and math.abs(runnerState.boostUntil-5.3)<.001,"rail speed window")
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.2)==rail and runnerState.boostStart==5 and math.abs(runnerState.boostUntil-5.5)<.001,"contiguous boost interval lost")
         assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"directional bot rail check changed")
         runnerState.railRide=nil; testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
@@ -463,7 +463,7 @@ for _,id in ipairs(__Rules.Maps) do
         __ArenaIdentity.step(identity,tick*.10)
         __StageMechanics.step(map.mechanism,tick*.10,{},false)
         for j,bot in ipairs(runners) do
-            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity)
+            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity,map)
             table.insert(contenders,{id=bot.id,bot=bot,pos=bot.pos,s=scores[j],slot=j})
         end
         serial=field.collect(contenders,serial,2,function() end,function() end)

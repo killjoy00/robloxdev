@@ -16,7 +16,7 @@ local RushFeatures=require(script.Parent:WaitForChild("RushFeatures"))
 local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
-local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
+local Scoring=require(RS.Shared:WaitForChild("RoundScoring"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -418,24 +418,20 @@ local function updateVault(remaining,announce)
     end
 end
 local function deposit(id,s,pos,p,bot,bankTarget)
-    local amount=Rules.deposit(s)
+    local team=mode=="teams" and teams[id]
+    local teamGoal=team and map.rush and map.rush.teams[team]
+    local amount,shared,coopCompleted,teamCompleted=Scoring.deposit(mode,s,id,teamGoal,coopBank,coopGoal)
     if amount==0 then return end
-    if mode=="coop" then
-        local alreadyWon=Rush.coopWon(coopBank,coopGoal)
-        coopBank+=amount
-        if not alreadyWon and Rush.coopWon(coopBank,coopGoal) then
-            for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
-        end
+    coopBank=shared
+    if coopCompleted then
+        for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
     end
-    if mode=="teams" and map.rush and teams[id] then
-        local team=teams[id]
-        if Rush.teamDeposit(map.rush.teams[team],id,amount,Rules.capacity(s)) then
-            local t=clock()
-            for member,side in pairs(teams) do if side==team then
-                RushFeatures.grant(map.rush,member,"magnet",t)
-                if participants[member] then fx:FireClient(participants[member],"teamGoal",bankTarget or pos) end
-            end end
-        end
+    if teamCompleted then
+        local t=clock()
+        for member,side in pairs(teams) do if side==team then
+            RushFeatures.grant(map.rush,member,"magnet",t)
+            if participants[member] then fx:FireClient(participants[member],"teamGoal",bankTarget or pos) end
+        end end
     end
     local signature=p and players[p] and Career.equipped(profileView(players[p]),"deposit") or "pulse"
     if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget,signature,Rules.capacity(s))
@@ -586,13 +582,7 @@ end
 local function finish()
     phase="RESULTS"; finalRush=false; seconds=0; endsAt=clock()+Rules.ResultsSeconds
     results=ranking()
-    local winners,best=Arcade.winners(mode,scores)
-    local teamTotals,winningTeams
-    if mode=="teams" then winners,best,teamTotals,winningTeams=Modes.winners(scores,teams,departed) end
-    if mode=="coop" then
-        winners={}; best=coopBank
-        if Rush.coopWon(coopBank,coopGoal) then for id in pairs(scores) do table.insert(winners,id) end end
-    end
+    local winners,best,teamTotals,winningTeams=Scoring.winners(mode,scores,teams,departed,coopBank,coopGoal)
     local names={}
     for _,id in ipairs(winners) do
         local p=participants[id]; local b=bots[id]

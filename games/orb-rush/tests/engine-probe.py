@@ -11,6 +11,8 @@ modules=[
     ("RushRules","src/shared/RushRules.luau",{}),
     ("IdentityRules","src/shared/IdentityRules.luau",{}),
     ("Arcade","src/shared/Arcade.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("Modes","src/shared/Modes.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
+    ("RoundScoring","src/shared/RoundScoring.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules",'if script then require(script.Parent.RushRules) else require("./RushRules")':"RushRules",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Modes) else require("./Modes")':"Modes"}),
     ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
     ("ClarityPlan","src/shared/ClarityPlan.luau",{}),

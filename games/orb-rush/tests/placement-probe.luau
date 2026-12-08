@@ -7,6 +7,8 @@ local cat=__FeaturePlacement.catalog(map,stressArena)
 local modes=__Arcade.ModeOrder
 local signatures={}; local attempts=0; local maxAttempt=0; local retry={}; local modeCounts={}
 local minGap=math.huge; local minShortcut=math.huge
+local traversalChecks=0; local modeChecks=0; local featureUses={}
+local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
 for seed=1,240 do
     local mode=modes[(seed-1)%#modes+1]
@@ -49,13 +51,111 @@ for i,mode in ipairs(modes) do
     assert(valid,stressArena.." materialization "..mode.." "..tostring(reason))
     assert(__RoundLayout.valid(built,mode))
     local orbs=Instance.new("Folder"); orbs.Parent=folder
-    local field=__OrbField.create(orbs,Random.new(i),function() return built,"PLAYING",90,true end)
+    local remaining,phase=90,"PLAYING"
+    local field=__OrbField.create(orbs,Random.new(i),function() return built,phase,remaining,phase=="PLAYING" end)
     assert(__RushFeatures.spawnCapacity(built.rush,built,field,0,90))
     __RushFeatures.spawnPowers(built.rush,built,field,0,90)
     assert(#built.rush.pickups==((mode=="power" or mode=="coop") and 3 or 0))
     local spawned=0; for j=1,60 do if field.spawn() then spawned+=1 end end
     assert(spawned==60,stressArena.." "..mode.." insufficient orb sites "..spawned)
+    -- Exercise the same live score operations against a real collected orb.
+    local score=__Rules.new(); local other=__Rules.new()
+    local upgrade=built.rush.capacityPickup.part
+    assert(__RushFeatures.collectCapacity(built.rush,{{id=1,slot=1,s=score,pos=upgrade.Position}},1,function() end))
+    assert(__Rules.capacity(score)==13 and not __Rules.upgradeCarry(score))
+    local orb
+    for _,candidate in ipairs(orbs:GetChildren()) do if not candidate:GetAttribute("Transport") then orb=candidate; break end end
+    assert(orb,"no collectible")
+    local value=__Rules.Orbs[orb:GetAttribute("Kind")]
+    score.carry=13-value
+    local contenders={{id=1,slot=1,s=score,pos=orb.Position},{id=2,slot=2,s=other,pos=orb.Position}}
+    local serial=field.collect(contenders,0,2,function() end,function() end)
+    assert(serial>=1 and score.carry==13 and orb.Parent==nil)
+    local target=__Arcade.bankTarget(mode,score.carry,60,0,3,nil,false,13)
+    assert(target=="primary")
+    local team=__RushRules.newTeam()
+    local amount,shared,coopCompleted,teamCompleted=__RoundScoring.deposit(mode,score,1,team,0,30)
+    assert(amount==13 and score.bank==13 and score.fullHauls==1 and score.carry==0)
+    assert(shared==(mode=="coop" and 13 or 0) and not coopCompleted and not teamCompleted)
+    assert(__RoundScoring.deposit(mode,score,1,team,shared,30)==0,"double deposit")
+    local wins,best=__RoundScoring.winners(mode,{[1]=score,[2]=other},{[1]="cyan",[2]="gold"},{cyan=0,gold=0},shared,30)
+    if mode=="coop" then assert(#wins==0 and best==13) else assert(#wins==1 and wins[1]==1 and best==(mode=="haul" and 1 or 13)) end
+    if mode=="haul" then assert(not __Arcade.bankTarget(mode,12,11,0,3,nil,false,13) and __Arcade.bankTarget(mode,12,10,0,3,nil,false,13)) end
+    if mode=="vault" then
+        assert(not __Arcade.bankTarget(mode,5,50,20,3,0,true,13))
+        for elapsed=0,90,.5 do __ArenaIdentity.step(built.identity,elapsed) end
+        assert((built.identity.position-Vector3.new(0,built.identity.config.hover or 0,0)).Magnitude<.1,"vault did not return")
+    end
+    if mode=="coop" or mode=="power" then
+        for _,pickup in ipairs(table.clone(built.rush.pickups)) do
+            local id=10+#built.rush.pickups
+            __RushFeatures.collectPowers(built.rush,{{id=id,slot=id,pos=pickup.part.Position}},1,function(c,kind) assert(c.id==id and kind==pickup.kind) end)
+            assert(__RushFeatures.power(built.rush,id,1)==pickup.kind)
+            assert(not __RushFeatures.power(built.rush,id,20))
+        end
+        assert(#built.rush.pickups==0)
+    end
+    if built.mechanism.deck then
+        local transport
+        for _,candidate in ipairs(orbs:GetChildren()) do if candidate:GetAttribute("Transport") then transport=candidate; break end end
+        if transport then
+            local old=transport.Position
+            __StageMechanics.step(built.mechanism,built.mechanism.config.period*.5,{})
+            field.stepTransport()
+            assert((transport.Position-old).Magnitude>10,"transport reward did not move")
+            local ground={id=31,slot=31,s=__Rules.new(),pos=Vector3.new(transport.Position.X,2.8,transport.Position.Z),magnet=true}
+            field.collect({ground},0,32,function() end,function() end)
+            assert(transport.Parent==orbs,"ground runner claimed deck reward")
+            local aboard={id=32,slot=32,s=__Rules.new(),pos=transport.Position}
+            field.collect({aboard},0,32,function() end,function() end)
+            assert(transport.Parent==nil and aboard.s.carry>=3)
+            hit("shuttleReward")
+        end
+    end
+    -- Full rail traversal with real velocity integration, not merely entry.
+    local root=Instance.new("Part"); root.Anchored=true; root.Parent=folder
+    for _,rail in ipairs(built.rush.rails) do
+        __RushFeatures.updateRoutes(built.rush,0)
+        for _,sign in ipairs({-1,1}) do
+            local runner={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
+            local hum={}; local now=100
+            root.Position=rail.center-rail.axis*rail.half*sign+rail.cross*1.7+Vector3.new(0,3,0)
+            root.AssemblyLinearVelocity=rail.axis*sign*20
+            local first=root.Position; local ended
+            for step=1,100 do
+                local ride,dir,reason=__RushFeatures.ride(built.rush,root,hum,runner,now)
+                if reason then ended=reason; break end
+                assert(ride==rail and dir:Dot(rail.axis)*sign>.99,"ride lost direction")
+                local velocity=root.AssemblyLinearVelocity
+                assert(Vector3.new(velocity.X,0,velocity.Z).Magnitude<=34.01)
+                root.Position+=velocity*.025
+                now+=.025
+                if rail.timed and step==3 then __RushFeatures.updateRoutes(built.rush,9) end
+            end
+            assert(ended=="finish" and not runner.railRide and (root.Position-first):Dot(rail.axis)*sign>=2*rail.half-1)
+            assert(math.abs((root.Position-rail.center):Dot(rail.cross))<.25)
+            traversalChecks+=1
+            __RushFeatures.updateRoutes(built.rush,0)
+        end
+        local runner={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}; root.Position=rail.center+Vector3.new(0,3,0); root.AssemblyLinearVelocity=rail.axis*20
+        assert(__RushFeatures.ride(built.rush,root,{},runner,200)==rail)
+        root.AssemblyLinearVelocity=rail.axis*20+Vector3.new(0,30,0)
+        local _,_,reason=__RushFeatures.ride(built.rush,root,{},runner,200.1)
+        assert(reason=="jump" and not runner.railRide)
+        traversalChecks+=1
+        if rail.timed then
+            __RushFeatures.updateRoutes(built.rush,9); runner.railAt=0; root.AssemblyLinearVelocity=rail.axis*20
+            assert(not __RushFeatures.ride(built.rush,root,{},runner,201),"closed shortcut admitted new rider")
+        end
+    end
+    root:Destroy()
+    remaining=10
+    assert(not field.spawn() and not __RushFeatures.spawnCapacity(built.rush,built,field,100,remaining))
+    __RushFeatures.spawnPowers(built.rush,built,field,100,remaining)
+    assert(#built.rush.pickups==0)
+    phase="RESULTS"; remaining=90; assert(not field.spawn())
+    modeChecks+=1
     field.clear(); orbs:Destroy(); built.folder:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=6,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=6,modeChecks=modeChecks,traversals=traversalChecks,featureUses=featureUses,seconds=os.clock()-start}
