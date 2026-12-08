@@ -60,7 +60,33 @@ def sessions(step=None):
         users.add(uid)
         if owner and uid==owner:owner_sessions+=1
         elif owner:nonowner+=1
-    result={"http":200,"complete":complete,"sessions_observed":len(rows),"distinct_known_accounts":len(users),"sessions_without_account_id":unknown}
+    # Discover field paths without printing any individual player's raw values.
+    fields=collections.defaultdict(list)
+    def walk(obj,prefix=""):
+        if isinstance(obj,dict):
+            for key,v in obj.items():
+                if isinstance(key,str) and key.replace("_","").isalnum() and len(key)<64:
+                    walk(v,prefix+"."+key if prefix else key)
+        elif isinstance(obj,list):
+            for v in obj:walk(v,prefix+"[]")
+        elif obj is not None:fields[prefix].append(obj)
+    for row in rows:walk(row)
+    shape={p:{"types":sorted({type(v).__name__ for v in values}),"present":len(values)} for p,values in fields.items()}
+    candidates={}
+    for p,vs in fields.items():
+        tail=p.lower().split(".")[-1].replace("_","")
+        if tail in ("userid","playerid","accountid","robloxuserid","robloxplayerid","useridentifier","playeruserid") or tail=="id" and any(n in p.lower().split(".")[:-1] for n in ("user","player","account")):
+            distinct={str(v) for v in vs if isinstance(v,(int,str)) and not isinstance(v,bool)}
+            candidates[p]={"distinct":len(distinct),"creator_matches":sum(str(v)==owner for v in vs) if owner else None,"rows_with_values":len(vs),"numeric_ids":sum(posid(v) is not None for v in vs)}
+    breakdown={}
+    for p,vs in fields.items():
+        tail=p.lower().split(".")[-1].replace("_","")
+        if tail in ("platform","exitreason","isstudiosession","isstudio","placerevision","placeversion","placeversionnumber","isprivate","isreservedserver","environment","servertype","sessiontype"):
+            # Only safe enumerations, bool or numeric version values.
+            safe=[str(v) for v in vs if isinstance(v,(int,bool)) or isinstance(v,str) and v in ("Phone","Tablet","Desktop","Console","VR","Windows","Mac","Android","iOS","Crashed","Left","Teleported","Disconnected","Unknown","Studio","Live","Public","Private","Reserved","Client","Playtest")]
+            if safe:breakdown[p]=dict(collections.Counter(safe))
+    result={"http":200,"complete":complete,"sessions_observed":len(rows),"distinct_known_accounts":len(users),"sessions_without_account_id":unknown,"identity_candidates":candidates}
+    if step is None:result.update({"response_shape":shape,"safe_breakdown":breakdown})
     if owner:
         result.update({"creator_sessions":owner_sessions,"other_account_sessions":nonowner,"distinct_other_accounts":len(users-{owner})})
     return result
