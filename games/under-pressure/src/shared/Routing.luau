@@ -1,5 +1,16 @@
 -- Public-only server selection, no Roblox dependency.
 local R={}
+-- MemoryStore HashMap AND SortedMap SetAsync return whether an existing key
+-- was overwritten. false is a successful INSERT, not a rejected write.
+-- The protected-call status is the success indicator. Keep raw provider
+-- errors and ticket/code contents out of client messages and logs.
+function R.writeMemory(map,key,value,expiration,sortKey)
+ local ok=pcall(function()
+  if sortKey~=nil then map:SetAsync(key,value,expiration,sortKey)
+  else map:SetAsync(key,value,expiration)end
+ end)
+ return ok
+end
 -- Roblox's current reserved-server route uses a server-generated GUID. The
 -- destination's game.PrivateServerId is that exact ID; no access code is needed.
 function R.reservedId(id)

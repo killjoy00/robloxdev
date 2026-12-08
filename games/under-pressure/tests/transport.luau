@@ -26,6 +26,44 @@ assert(Routing.partyEntry({privateId=id,place=place,expires=now+7200},place,now)
 assert(Routing.retryDelay(1,"TransferError")==1.5 and Routing.retryDelay(2,"Flooded")==5 and not Routing.retryDelay(3,"Failure") and not Routing.retryDelay(1,"Unauthorized"))
 print("Modern reserved-server ID, ticket roster and bounded transfer retries passed")
 
+-- Match the documented engine API: first insert returns false, overwrite
+-- returns true, service failure throws. Both success values must proceed.
+local function fakeMemory(sorted)
+ local entries={};local mock={entries=entries,fail=false,calls=0}
+ function mock:SetAsync(key,value,expiry,...)
+  self.calls+=1
+  if self.fail then error("mock storage unavailable")end
+  if sorted then assert(select("#",...)<=1)else assert(select("#",...)==0)end
+  local old=entries[key]~=nil
+  entries[key]={value=value,ttl=expiry,sortKey=(...)}
+  return old
+ end
+ return mock
+end
+local hm=fakeMemory(false);local sm=fakeMemory(true)
+-- Real departure shape, including a newly generated reservation and a
+-- roster rewrite after a member leaves. Successful writes are not confused
+-- with the API's overwrite flag.
+local trip={privateId=id,place=place,expires=now+1800,mode="public",ids={"17","18","19","20"}}
+assert(Routing.writeMemory(hm,id,trip,1800)==true)
+assert(hm.calls==1 and hm.entries[id].value==trip and hm.entries[id].ttl==1800)
+local reduced=table.clone(trip);reduced.ids={"17","18","19"}
+assert(Routing.writeMemory(hm,id,reduced,1800)==true and #hm.entries[id].value.ids==3)
+local invite={place=place,expires=now+1200,bay="kelp",job=id}
+assert(Routing.writeMemory(hm,"invite",invite,1200) and hm.entries.invite.value==invite)
+local party={privateId=id,place=place,expires=now+7200}
+assert(Routing.writeMemory(sm,"party",party,7200) and sm.entries.party.ttl==7200)
+local directory={job=id,count=3}
+assert(Routing.writeMemory(sm,"lobby",directory,25,3) and sm.entries.lobby.sortKey==3)
+assert(Routing.writeMemory(sm,"lobby",directory,25,4) and sm.entries.lobby.sortKey==4)
+hm.fail=true;sm.fail=true
+assert(not Routing.writeMemory(hm,"unavailable",trip,1800) and hm.entries.unavailable==nil)
+assert(not Routing.writeMemory(hm,id,trip,1800) and hm.entries[id].value==reduced)
+assert(not Routing.writeMemory(sm,"unavailable",party,7200) and sm.entries.unavailable==nil)
+assert(not Routing.writeMemory(sm,"lobby",directory,25,8) and sm.entries.lobby.sortKey==4)
+print("MemoryStore first insert, overwrite, roster rewrite, invite, party, discovery and thrown-failure contract passed")
+
+
 local Crew=require("../src/shared/CrewSession")
 local crew=Crew.new();local players={a={connected=true},b={connected=true},c={connected=true},bot={bot=true,connected=true}}
 local ready=function(_)return true end
