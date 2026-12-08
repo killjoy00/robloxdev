@@ -40,7 +40,7 @@ assert(parts<=110 and billboards<=6 and displays==3 and prompts==3 and floorLabe
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
-assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Imported spark-orb"))
+assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Orb jewel"))
 -- Verify the open central approach from actual rotated part geometry.
 local lobbyBlocks={}
 for _,p in ipairs(lobby.folder:GetDescendants()) do
@@ -205,7 +205,7 @@ for _,id in ipairs(__Rules.Maps) do
         occupant:Destroy()
     end
     assert(sceneryBlocks==0,id.." decorative sightline intrusion")
-    local expected=({stadium=5,sky=9,temple=4,reactor=5,frost=4,harbor=4})[id]
+    local expected=({stadium=5,sky=5,temple=4,reactor=5,frost=4,harbor=4})[id]
     assert(#map.pads==expected,id.." pad count")
     mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,spawnMoves=map.spawnMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers,phaseChecks=phaseChecks,viewChecks=viewChecks,clearViews=clearViews,sceneryBlocks=sceneryBlocks}
     local rush=__RushFeatures.build(map,"power")
@@ -328,6 +328,32 @@ for _,id in ipairs(__Rules.Maps) do
         end
     end
     mapReport[id].identitySightChecks=sightChecks
+    -- Floor composition checks: reject the old decorative layers and check
+    -- separated static feature envelopes instead of only collision.
+    local decorative=0
+    for _,p in ipairs(map.folder:GetDescendants()) do
+        if p:IsA("BasePart") then
+            assert(not string.find(p.Name,"Grand Prix asphalt") and not string.find(p.Name,"Route direction") and p.Name~="Vault track" and p.Name~="Launch landing" and p.Name~="Grid line",id.." redundant floor graphics")
+            if not p.CanCollide and p.Transparency<.9 and p.Position.Y<.25 and p.Position.Y>=0 and math.abs(p.Position.X)<52 and math.abs(p.Position.Z)<52 then decorative+=1 end
+        end
+    end
+    assert(not map.folder:FindFirstChild("Signature field inlays") and not map.topology.folder:FindFirstChild("Arena-specific route markings"))
+    local gap=math.huge
+    for i,ring in ipairs(identity.rings) do
+        for _,pad in ipairs(map.pads) do
+            if math.abs(ring.entry.Y-pad.pos.Y)<3 then
+                local d=(Vector3.new(ring.entry.X-pad.pos.X,0,ring.entry.Z-pad.pos.Z)).Magnitude
+                assert(d>=7.95,id.." ring overlaps pad"); gap=math.min(gap,d-6.1)
+            end
+        end
+        for j,other in ipairs(identity.rings) do if i~=j then assert((Vector3.new(ring.entry.X-other.entry.X,0,ring.entry.Z-other.entry.Z)).Magnitude>=12.95,id.." rings too close") end end
+        for _,rail in ipairs(rush.rails) do
+            local delta=ring.entry-rail.center
+            if ring.entry.Y<3 then assert(math.abs(delta:Dot(rail.axis))>=rail.half+4.95 or math.abs(delta:Dot(rail.cross))>=5.95,id.." ring overlaps rail") end
+        end
+        if ring.entry.Y<3 then assert(math.abs(ring.entry.X-map.mechanism.origin.X)>=18.95 or math.abs(ring.entry.Z-map.mechanism.origin.Z)>=12.95,id.." ring overlaps dynamic lane") end
+    end
+    mapReport[id].groundGraphics=decorative; mapReport[id].ringPadGap=math.floor(gap*10)/10
     local ringRider=Instance.new("Part"); ringRider.Anchored=true; ringRider.Parent=folder
     local humanoid={ChangeState=function() end}
     __ArenaIdentity.step(identity,0)
@@ -401,8 +427,17 @@ for _,id in ipairs(__Rules.Maps) do
     end
     -- Representative unforced collection and banking decisions on the actual
     -- map from two normal spawn locations, including elevated pickups.
-    for _=1,26 do field.spawn() end
+    local placed=0
+    for _=1,60 do if field.spawn() then placed+=1 end end
     for _,node in ipairs(map.orbNodes) do field.spawn("purple",node.pos,true) end
+    assert(placed>=48,id.." insufficient separated orb supply "..placed)
+    local orbList=orbs:GetChildren(); local minimum=math.huge; local count=0
+    for i,p in ipairs(orbList) do
+        assert(field.clearSpot(map,p.Position,p:GetAttribute("Elevated"),p),id.." pickup placed on other gameplay geometry")
+        for j=i+1,#orbList do minimum=math.min(minimum,(p.Position-orbList[j].Position).Magnitude); count+=1 end
+    end
+    assert(minimum>=4.79,id.." stacked orbs")
+    mapReport[id].supply=placed; mapReport[id].orbSpacing=math.floor(minimum*10)/10; mapReport[id].orbPairs=count
     local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
     local scores={__Rules.new(),__Rules.new()}
     local serial=0; local clock=300
@@ -475,27 +510,36 @@ local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"
 local pool=__OrbPool.create(orbFolder,3)
 for _,kind in ipairs({"cyan","gold","purple"}) do
     local orb=pool.acquire(kind,Vector3.new(0,100,0),false)
-    local key=({cyan="spark-orb",gold="sun-orb",purple="nova-orb"})[kind]
     assert(orb:IsA("BasePart") and orb:GetAttribute("Kind")==kind)
-    assert(orb.Transparency==1 and orb:FindFirstChild("Imported "..key),"missing new orb "..kind)
+    local art=orb:FindFirstChild("Orb jewel")
+    assert(orb.Transparency==1 and art and art:FindFirstChild("Polished jewel core"),"missing jewel "..kind)
+    assert(#art:GetChildren()==({cyan=3,gold=15,purple=17})[kind] and art:GetAttribute("JewelStyle"))
+    local cf,size=art:GetBoundingBox()
+    assert((cf.Position-orb.Position).Magnitude<.4 and math.max(size.X,size.Y,size.Z)<3.7,"jewel outside collection envelope")
     local old=orb:GetAttribute("Generation")
     pool.release(orb)
     local new=pool.acquire(kind,Vector3.new(12,103,-7),true)
     assert(new==orb and new:GetAttribute("Generation")>old and new:GetAttribute("Elevated")==true)
     assert((orb.Position-Vector3.new(12,103,-7)).Magnitude<.01)
-    for _,p in ipairs(new:GetDescendants()) do if p:IsA("MeshPart") then
+    for _,p in ipairs(new:GetDescendants()) do if p:IsA("BasePart") then
         assert(not p.CanCollide and not p.CanQuery and not p.CanTouch and p:FindFirstChildOfClass("WeldConstraint"))
         local offset=p:GetAttribute("OrbRushOrbOffset")
-        assert(offset and (p.Position-(new.CFrame*offset).Position).Magnitude<.1,"pooled mesh offset")
+        assert(offset and (p.Position-(new.CFrame*offset).Position).Magnitude<.1,"pooled jewel offset")
     end end
     pool.release(new)
 end
 assert(#orbFolder:GetChildren()==0 and pool.ledger.total==3)
 local bots=Instance.new("Folder"); bots.Parent=folder
+local styles,armor={},{ }
 for i=1,6 do
     local pos=Vector3.new(i*12,100,0)
     local bot=__BotPresentation.create(bots,i,pos)
     assert(bot.head.art and bot.body.art and #bot.eyes==2 and bot.mouth)
+    local style=bot.model:GetAttribute("OrbRushBotStyle"); assert(style and not styles[style]); styles[style]=true
+    assert(#bot.accents>=1 and #bot.accents<=2)
+    local colored=0
+    for _,mesh in ipairs(bot.body.art:GetChildren()) do if mesh:IsA("MeshPart") and mesh.Color==bot.color then colored+=1; armor[style]=mesh end end
+    assert(colored>=1,"bot lacks distinct armor "..style)
     for _,side in ipairs(bot.sides) do assert(side.shoulder.art and side.gauntlet.art and side.boot.art and side.upper.art and side.thigh.art and side.shin.art and side.badge) end
     local cf=CFrame.new(pos+Vector3.new(1,0,2))*CFrame.Angles(0,1,0)
     bot.model:PivotTo(cf)
@@ -508,7 +552,9 @@ for i=1,6 do
     bot.model:SetAttribute("OrbRushTeam","cyan")
     __BotPresentation.animate(bot,cf,false,.1,101.1)
     assert(bot.nameLabel.TextColor3==bot.chest.Color:Lerp(Color3.new(1,1,1),.15),"team nameplate mismatch")
-    assert(bot.eyes[1].Transparency==0 and bot.eyes[2].Transparency==0 and bot.visor.Transparency==1)
+    assert(bot.eyes[1].Transparency==0 and bot.eyes[2].Transparency==0 and bot.visor.Transparency==0)
+    assert(armor[style].Color==bot.color,"team color erased personal armor")
+    local face=bot.visor.CFrame:PointToObjectSpace(bot.eyes[1].Position); assert(face.Z<-.17,"eye inside visor")
     bot.model:Destroy()
 end
 folder:Destroy()

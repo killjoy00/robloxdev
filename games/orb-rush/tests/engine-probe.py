@@ -31,6 +31,7 @@ modules=[
     ("SignatureArt","src/server/SignatureArt.luau",{}),
     ("EnvironmentStory","src/server/EnvironmentStory.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
     ("LobbyArt","src/server/LobbyArt.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
+    ("OrbJewels","src/server/OrbJewels.luau",{}),
     ("Arena","src/server/Arena.luau",{
         'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
         'require(script.Parent:WaitForChild("SignatureArt"))':"SignatureArt",
@@ -40,6 +41,7 @@ modules=[
         'require(game:GetService("ReplicatedStorage").Shared.ArenaLayoutPlan)':"ArenaLayoutPlan",
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
         'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
+        'require(script.Parent:WaitForChild("OrbJewels"))':"OrbJewels",
     }),
     ("RushFeatures","src/server/RushFeatures.luau",{"require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.Rules)":"Rules","require(script.Parent.ArenaClarity)":"ArenaClarity"}),
     ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
