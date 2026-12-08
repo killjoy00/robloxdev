@@ -14,9 +14,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
-      - name: Bundle pinned candidate modules and tests
-        run: python3 games/under-pressure/tests/prepare-reliability-engine.py
+          persist-credentials: true
+      - name: Fetch exact candidate and bundle modules and tests
+        run: |
+          git fetch origin 19d72cdeb79d61b3370000a1d9519b506db670f6
+          python3 games/under-pressure/tests/prepare-reliability-engine.py
       - name: Run in an isolated Roblox engine task based on revision 32
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}

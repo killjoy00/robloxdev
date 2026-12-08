@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess, json, re
 root=Path("games/under-pressure")
-pin="2c09eda160b4487272062abcdcf4efe87d01016f"
+pin="19d72cdeb79d61b3370000a1d9519b506db670f6"
 assert subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()!=pin # QA runner is distinct
 def source(p):
     v=subprocess.check_output(["git","show",pin+":"+str(p)],text=True)
