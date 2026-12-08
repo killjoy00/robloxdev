@@ -35,7 +35,7 @@ local function shell(model,name,key,size,color,pos,shape,neutral)
     local result={part=p,art=nil,offset=nil,size=size}
     local function attach()
         if result.art or not p.Parent then return end
-        local tint=color; if neutral then tint=nil end
+        local tint=nil -- tint is applied once after reading authored material values
         local art=Imported.clone(key,model,p.Position-Vector3.new(0,size.Y/2,0),math.max(size.X,size.Z),size.Y,tint)
         if not art then return end
         local center,bounds=art:GetBoundingBox()
@@ -86,6 +86,7 @@ function Visual.create(parent,index,pos)
     local function accent(name,size,offset,shape,mat,tint)
         local part=piece(model,name,size,tint or style.trim,Vector3.zero,shape or Enum.PartType.Ball)
         part.Material=mat or Enum.Material.Metal; part.Reflectance=.13
+        part.CFrame=CFrame.new(0,1.73,0)*offset
         table.insert(accents,{part=part,offset=offset})
         return part
     end
@@ -135,12 +136,14 @@ function Visual.create(parent,index,pos)
         table.insert(sides,side)
     end
     local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=23; gui.AlwaysOnTop=false; gui.Parent=root
-    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · "..style.name; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=12; t.Parent=gui
+    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=12; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",personalities[index]); model:SetAttribute("OrbRushBotStyle",style.name)
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,nameLabel=t,sides=sides,color=color,style=style,accents=accents,pos=pos,personality=index,runBlend=0,
+    local bot={id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,nameLabel=t,sides=sides,color=color,style=style,accents=accents,pos=pos,personality=index,runBlend=0,
         profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
+    -- Initialize accents/face at their real pose before the first movement tick.
+    return bot
 end
 local duration={dash=.36,bank=.58,victory=3.6,jump=.85}
 function Visual.animate(bot,cf,moving,dt,now)
@@ -183,7 +186,7 @@ function Visual.animate(bot,cf,moving,dt,now)
     local eyeStyle=bot.style.eyes
     local height=eyeStyle[2]*openness*(1-.38*sample.dash)
     local team=bot.model:GetAttribute("OrbRushTeam")
-    local accent=team=="cyan" and Color3.fromRGB(53,232,255) or (team=="gold" and Color3.fromRGB(255,205,70) or bot.color)
+    local accent=team=="cyan" and Color3.fromRGB(53,232,255) or (team=="gold" and Color3.fromRGB(255,205,70) or bot.style.trim)
     bot.chest.Color=accent; bot.mouth.Color=accent
     -- The nameplate agrees with the team-colored armor and face.
     bot.nameLabel.TextColor3=accent:Lerp(Color3.new(1,1,1),.15)

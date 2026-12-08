@@ -129,13 +129,14 @@ function D.build(map,id,mode)
             local floor=workspace:Raycast(p+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
             if not floor or math.abs(floor.Position.Y-entry.Y)>.65 or C.obstruction({x=p.X,y=p.Y,z=p.Z,radius=1.6,height=5.6},solids) then return nil end
         end
+        if map.mechanism and entry.Y<3 and math.abs(entry.X-map.mechanism.origin.X)<19 and math.abs(entry.Z-map.mechanism.origin.Z)<13 then return nil end
         for _,z in ipairs(zones) do
             if math.abs(z.y-entry.Y)<3 and planar(entry-Vector3.new(z.x,0,z.z)).Magnitude<z.radius+1 then return nil end
         end
-        for _,old in ipairs(state.rings) do if planar(entry-old.entry).Magnitude<12 then return nil end end
+        for _,old in ipairs(state.rings) do if planar(entry-old.entry).Magnitude<13 then return nil end end
         for _,rail in ipairs(map.rush and map.rush.rails or {}) do
             local d=entry-rail.center
-            if math.abs(d:Dot(rail.axis))<rail.half+3 and math.abs(d:Dot(rail.cross))<4 then return nil end
+            if math.abs(entry.Y)<3 and math.abs(d:Dot(rail.axis))<rail.half+5 and math.abs(d:Dot(rail.cross))<6 then return nil end
         end
         local gravity=workspace.Gravity
         local duration=(vy+math.sqrt(vy*vy+2*gravity*entry.Y))/gravity
@@ -270,6 +271,7 @@ function D.step(state,elapsed)
         local hover=(state.config.hover or 0)*math.sin(alpha*math.pi)
         pos+=Vector3.new(0,hover,0)
         state.position=pos; state.leg=leg; state.moving=moving; state.seconds=seconds
+        state.destination.Transparency=(pos-path[#path]).Magnitude>12 and .64 or 1
         if state.lastDestination~=path[#path] then
             state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
         end

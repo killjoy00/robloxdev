@@ -31,6 +31,13 @@ function Field.create(orbFolder,rng,context)
         for _,ring in ipairs(map.identity and map.identity.rings or {}) do
             if math.abs(pos.Y-ring.entry.Y-2)<2 and planar(pos-ring.entry).Magnitude<4 then return false end
         end
+        if not elevated and map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
+        if not elevated then
+            for _,rail in ipairs(map.rush and map.rush.rails or {}) do
+                local delta=pos-rail.center
+                if math.abs(delta:Dot(rail.axis))<rail.half+1.5 and math.abs(delta:Dot(rail.cross))<2.6 then return false end
+            end
+        end
         for _,pickup in ipairs(map.rush and map.rush.pickups or {}) do
             if pickup.part.Parent and (pickup.part.Position-pos).Magnitude<5 then return false end
         end

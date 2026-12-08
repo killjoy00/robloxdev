@@ -160,7 +160,7 @@ function Arena.build(parent,id)
             for direction=-1,1,2 do
                 flat(map,"Floating deck",x,height-.5,zOffset+direction*7.5,11,1,9,theme.ground:Lerp(theme.accent,.28),Enum.Material.Metal,true)
                 table.insert(orbNodes,{pos=Vector3.new(x,height+2,zOffset+direction*7.5),elevated=true})
-                table.insert(pads,pad(map,Vector3.new(x,height,zOffset+direction*5),"jump"))
+                if direction==side then table.insert(pads,pad(map,Vector3.new(x,height,zOffset+direction*5),"jump")) end
                 local z=zOffset+direction*12
                 ramp(map,Vector3.new(x,.35,z+direction*12),Vector3.new(x,height-.35,z),11,theme.ground:Lerp(theme.accent,.20))
                 flat(map,"Deck trim",x+side*5.4,height+.15,zOffset+direction*7.5,.18,.3,9,theme.accent,Enum.Material.Neon,false)
@@ -171,7 +171,6 @@ function Arena.build(parent,id)
             table.insert(pads,pad(map,Vector3.new(side*15,0,35),"speed"))
         elseif id=="sky" then
             table.insert(pads,pad(map,Vector3.new(side*20,0,-38),"speed"))
-            table.insert(pads,pad(map,Vector3.new(side*28,0,34),"jump"))
             flat(map,"Floating underdeck",side*42,-9,zOffset,16,3,36,theme.ground:Lerp(theme.accent,.35),Enum.Material.Metal,false)
         elseif id=="reactor" or id=="frost" or id=="harbor" then
             local ox=id=="reactor" and 23 or (id=="frost" and 31 or 26)
@@ -224,6 +223,32 @@ function Arena.build(parent,id)
     Clarity.placeVaults(result)
     Clarity.placeSpawns(result)
     Clarity.placePads(result)
+    -- Keep elevated collectible sites distinct from their supporting launch
+    -- pad. Find a nearby supported point with real space on the deck.
+    local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
+    ray.FilterDescendantsInstances={map}; ray.RespectCanCollide=true
+    for _,node in ipairs(orbNodes) do
+        local origin=node.pos
+        local function clear(pos)
+            for _,pad in ipairs(pads) do
+                if math.abs(pos.Y-pad.pos.Y-2)<1 and Vector3.new(pos.X-pad.pos.X,0,pos.Z-pad.pos.Z).Magnitude<4.85 then return false end
+            end
+            local support=workspace:Raycast(pos+Vector3.new(0,5,0),Vector3.new(0,-10,0),ray)
+            return support and math.abs(support.Position.Y-pos.Y+2)<.35
+        end
+        if not clear(origin) then
+            local replacement
+            for radius=1,8 do
+                for i=0,15 do
+                    local angle=i*math.pi/8
+                    local candidate=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                    if clear(candidate) then replacement=candidate; break end
+                end
+                if replacement then break end
+            end
+            if replacement then node.pos=replacement end
+        end
+    end
     return result
 end
 function Arena.modeArt(map,mode)
@@ -334,7 +359,6 @@ function Arena.lobby(parent)
     local orb=flat(practice,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,1.9,1.9,1.9,Arena.Colors.cyan,Enum.Material.Neon,false)
     orb.Shape=Enum.PartType.Ball; orb:SetAttribute("Kind","cyan")
     Arena.refreshOrbArt(orb)
-    Imported.whenReady("spark-orb",practice,function() Arena.refreshOrbArt(orb) end)
     disk(practice,"Practice bank foundation",Arena.PracticeBank+Vector3.new(0,.15,0),10,.3,shell,Enum.Material.Metal,true)
     disk(practice,"Practice bank rim",Arena.PracticeBank+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.SmoothPlastic,false)
     disk(practice,"Practice bank inset",Arena.PracticeBank+Vector3.new(0,.41,0),8.3,.08,floor,Enum.Material.SmoothPlastic,false)

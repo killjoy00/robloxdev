@@ -151,6 +151,7 @@ function F.spawnPowers(state,map,field,t,remaining)
         for _,zone in ipairs(zones) do if zone.y<3 and planar(pos-Vector3.new(zone.x,0,zone.z)).Magnitude<zone.radius+1.5 then return false end end
         for _,pickup in ipairs(state.pickups) do if (pickup.part.Position-pos).Magnitude<8 then return false end end
         for _,rail in ipairs(state.rails) do local d=pos-rail.center; if math.abs(d:Dot(rail.axis))<rail.half+2 and math.abs(d:Dot(rail.cross))<3 then return false end end
+        for _,ring in ipairs(map.identity and map.identity.rings or {}) do if ring.entry.Y<3 and planar(pos-ring.entry).Magnitude<6 then return false end end
         return field.clearSpot(map,pos,false)
     end
     for n=1,#points do

@@ -35,7 +35,7 @@ function K.build(map,id,theme)
         end
     elseif id=="sky" then
         for side=-1,1,2 do
-            local p=v(side*20,12,side*87)
+            local p=v(side*20,15,91)
             local phase=side==1 and 0 or 4
             piece("Survey drone fuselage",p,v(0,0,0),v(4.5,1.2,2.2),white,nil,"skyDrone",phase)
             piece("Survey drone wing",p,v(0,0,0),v(1.1,.23,8.5),base,nil,"skyDrone",phase)
@@ -47,7 +47,7 @@ function K.build(map,id,theme)
             end
         end
     elseif id=="temple" then
-        local center=v(0,15,-89)
+        local center=v(0,19,-89)
         piece("Levitating relic",center,v(0,0,0),v(4.5,4.5,4.5),accent,Enum.Material.Neon,"relic",0,CFrame.Angles(0,math.pi/4,math.pi/4),.15)
         for j=1,12 do
             local angle=j*math.pi/6
@@ -59,7 +59,7 @@ function K.build(map,id,theme)
         end
     elseif id=="reactor" then
         for side=-1,1,2 do
-            local p=v(side*18,12,-84)
+            local p=v(side*24,12,-78.5)
             local hub=piece("Vent turbine hub",p,v(0,0,0),v(2,2,1.2),white,nil,"turbine",side*1.1)
             for j=1,6 do
                 local angle=j*math.pi/3
