@@ -105,6 +105,8 @@ local function visibility()
     local training=lobby and not state.queued and state.tutorial<3
     local activity=lobby and state.activityTarget~=nil
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
+    view.pass.Visible=guide.Visible and state.playing and state.passTarget~=nil and (state.passAmount or 0)>0
+    if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE").."  [E]" end
     if state.playing then put(guide,plan.guide); put(dash,plan.dash)
     else
         put(guide,ballotPlan.guide)
@@ -189,6 +191,14 @@ local function requestDash()
     end
 end
 dash.Activated:Connect(requestDash)
+local function requestPass()
+    if state and state.playing and view.pass.Visible and state.passTarget then actionEvent:FireServer("pass",state.passTarget) end
+end
+view.pass.Activated:Connect(requestPass)
+CAS:BindAction("OrbRushPass",function(_,inputState)
+    if inputState==Enum.UserInputState.Begin and state and state.playing and view.pass.Visible then requestPass(); return Enum.ContextActionResult.Sink end
+    return Enum.ContextActionResult.Pass
+end,false,Enum.KeyCode.E,Enum.KeyCode.ButtonR1)
 local lastJumpRequest=-100
 UIS.JumpRequest:Connect(function()
     local t=workspace:GetServerTimeNow(); local fresh=t-lastJumpRequest>.25; lastJumpRequest=t
@@ -238,6 +248,10 @@ stateEvent.OnClientEvent:Connect(function(s)
     if s.inMatch and s.mode=="coop" then
         stage.Text="SHARED VAULT"; rank.Text=tostring(s.coopBank or 0).."/"..tostring(s.coopGoal or 0); stage.TextColor3=view.modeColors.coop
     elseif s.inMatch and s.mode=="power" then stage.Text="POWER RUSH"; stage.TextColor3=view.modeColors.power end
+    if s.playing and s.finalRush then
+        stage.Text=s.mode=="teams" and ((s.team=="cyan" and "CYAN" or "GOLD").." RUSH") or (s.seconds<=10 and "FINAL BANK" or "FINAL RUSH")
+        stage.TextColor3=s.identity and Color3.fromRGB(table.unpack(s.identity.color)) or gold
+    end
     local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
     view.bankCaption.Text=s.inMatch and (s.mode=="haul" and "FULL HAULS" or "BANKED") or "PERSONAL BEST"
@@ -254,11 +268,12 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     if s.playing then
         if s.mode=="vault" then
-            hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or ("VAULT MOVES IN "..Arcade.vaultSeconds(s.seconds).."s • follow gold beacon")
+            hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or (s.vaultMoving and ("VAULT MOVING • arrives "..(s.vaultETA or 0).."s") or ("VAULT STOPS • departs "..(s.vaultETA or 0).."s"))
         elseif s.mode=="haul" then
             hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==Rules.Capacity and "FULL LOAD • bank now!" or "Fill to 12 • only full hauls count")
         elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
         elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
+        elseif s.finalRush and s.identity then hint.Text=s.identity.final.." • bank before time expires"
         elseif s.power and workspace:GetServerTimeNow()<(s.powerUntil or 0) then
             local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
             hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
@@ -270,6 +285,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
         elseif s.mode=="power" and #(s.powerTargets or {})>0 then hint.Text="COLLECT A POWER • magnet, jump or dash"
         elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
+        elseif s.identity then hint.Text=s.identity.name..(s.identity.open and " • launch rings ready" or (" • rings open in "..(s.identity.eta or 0).."s"))
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
@@ -348,7 +364,7 @@ RunService.RenderStepped:Connect(function(dt)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
         timer.TextColor3=state.playing and remain<=10 and gold or white
-        timerRule.BackgroundColor3=state.playing and remain<=10 and gold or (state.inMatch and view.modeColors[state.mode] or cyan)
+        timerRule.BackgroundColor3=state.playing and remain<=15 and (state.identity and Color3.fromRGB(table.unpack(state.identity.color)) or gold) or (state.inMatch and view.modeColors[state.mode] or cyan)
         timerRule.Size=UDim2.fromOffset(state.playing and math.max(2,48*math.clamp(remain/Rules.RoundSeconds,0,1)) or 48,2)
         if state.playing and remain<=10 then top.BackgroundColor3=Color3.fromRGB(40,27,42):Lerp(dark,prefs.motion and (math.sin(t*5)+1)*.28 or .25) else top.BackgroundColor3=dark end
     end

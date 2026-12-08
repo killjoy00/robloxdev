@@ -1,8 +1,8 @@
 -- Presentation-only summaries derived from the existing authoritative snapshot.
 local C=if script then require(script.Parent.Career) else require("./Career")
 local S={}
-S.Slots={"trail","title","aura","celebration"}
-S.SlotNames={trail="Trails",title="Titles",aura="Auras",celebration="Victory"}
+S.Slots={"trail","title","aura","celebration","deposit"}
+S.SlotNames={trail="Trails",title="Titles",aura="Auras",celebration="Victory",deposit="Bank FX"}
 function S.collection(profile,slot)
     local count,total=0,0
     for _,item in ipairs(C.catalog(slot) or {}) do

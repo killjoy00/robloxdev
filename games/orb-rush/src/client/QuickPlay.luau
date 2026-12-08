@@ -7,6 +7,7 @@ local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
 local shortNames={stadium="Stadium",sky="Sky Circuit",temple="Temple",reactor="Reactor",frost="Frost",harbor="Harbor"}
+local specialties={stadium="Speed",sky="Flight",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 function C.create(gui,action)
     local c=UI.color
@@ -92,7 +93,7 @@ function C.create(gui,action)
         for id,e in pairs(mapButtons) do
             local picked=state.vote==id
             e.title.Text=(picked and "✓ " or "")..(self.narrow and shortNames[id] or e.heading)
-            e.sub.Text=tostring((state.counts or {})[id] or 0).." votes"
+            e.sub.Text=specialties[id].." · "..tostring((state.counts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end

@@ -15,7 +15,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         if state.playing then
             local teamFull=state.mode=="teams" and state.teamGoal and not state.teamGoal.complete and state.seconds>10
             local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds) and (not teamFull or state.carry==Rules.Capacity)
-            if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.vaultPos; name="ACTIVE VAULT"
+            if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.vaultPos; name=state.vaultMoving and "MOVING VAULT" or "ACTIVE VAULT"
             elseif state.mode=="haul" and state.carry==Rules.Capacity then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
@@ -64,7 +64,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
+            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT" or name=="MOVING VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
         else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
     end

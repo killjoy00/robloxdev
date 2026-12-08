@@ -74,7 +74,7 @@ function Panel.create(parent,remote,presentation)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,self.slot,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,progress.xp,tostring(presentation.enabled)}
+        local bits={self.tab,self.slot,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,p.deposit or "pulse",progress.xp,tostring(presentation.enabled)}
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
         for _,key in ipairs({"sound","music","motion","minimap","largeText","lowGraphics"}) do table.insert(bits,tostring(p.settings[key])) end
@@ -131,7 +131,7 @@ function Panel.create(parent,remote,presentation)
                 control.Activated:Connect(function() remote:FireServer("settings",{key=key,value=not value}) end)
             end
         elseif self.tab=="Locker" then
-            local filter=row(100)
+            local filter=row(6+math.ceil(#Screen.Slots/2)*47)
             for i,slot in ipairs(Screen.Slots) do
                 local count,total=Screen.collection(p,slot)
                 local b=button(filter,Screen.SlotNames[slot].."  "..count.."/"..total)
