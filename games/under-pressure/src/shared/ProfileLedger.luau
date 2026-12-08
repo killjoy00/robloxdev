@@ -1,8 +1,8 @@
 -- Durable lifetime totals, recent history and bounded replay receipts.
 -- No Roblox dependencies: tested against migration, pruning and duplicate delivery.
 local L={}
-local Progress
-if script then Progress=require(script.Parent:WaitForChild("Progression"))else Progress=require("./Progression")end
+local Progress,Rules
+if script then Progress=require(script.Parent:WaitForChild("Progression"));Rules=require(script.Parent:WaitForChild("Rules"))else Progress=require("./Progression");Rules=require("./Rules")end
 L.historyLimit=100
 L.receiptLimit=1024
 local function blankStats()
@@ -58,7 +58,7 @@ end
 function L.apply(value,record,look,at)
  local p=L.normalize(value)
  if look and at>=p.identityAt then p.identity=look;p.identityAt=at end
- if record and type(record.id)=="string" then
+ if record and type(record.id)=="string" and Rules.completed(record)then
   local seen=false
   for _,r in ipairs(p.receipts)do if r.id==record.id then seen=true;break end end
   -- Receipts older than the retained window cannot be replayed. A delayed old
