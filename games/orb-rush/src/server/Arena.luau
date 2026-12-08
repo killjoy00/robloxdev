@@ -255,6 +255,7 @@ function Arena.build(parent,id)
     -- the map and mode. Low edge stripes remain useful for orientation.
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
     Clarity.placeVaults(result)
+    Clarity.placeSpawns(result)
     Clarity.placePads(result)
     return result
 end
