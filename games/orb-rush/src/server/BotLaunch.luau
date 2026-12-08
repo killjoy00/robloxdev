@@ -43,7 +43,7 @@ function L.choose(bot,goal,remaining,state,now,folder)
         -- Only routes that save actual time, are close enough, are at the
         -- runner's current elevation and can be entered in the right direction.
         if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
-            and math.abs(goal.Y-landing.Y)<3.2 and first/speed+3.2/speed+flight+after/speed<remaining
+            and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
             and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
             local saved=direct/speed-(first/speed+3.2/speed+flight+after/speed)
             if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state}; gain=saved end
@@ -116,6 +116,7 @@ function L.step(bot,now,folder)
         -- A dynamic obstacle aborts flight into a real downward recovery.
         -- No scoring, extra impulse, or through-wall repositioning.
         bot.flight=nil; bot.launchAborts=(bot.launchAborts or 0)+1; bot.launchReady=now+2
+        bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
         bot.launchFall={at=now,vy=0}
         return true
     end

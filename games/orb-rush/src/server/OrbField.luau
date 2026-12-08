@@ -19,12 +19,10 @@ function Field.create(orbFolder,rng,context)
     end
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
-        if not elevated then
-            local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
-            params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
-            local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
-            if not hit or math.abs(hit.Position.Y)>.6 then return false end
-        end
+        local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
+        params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
+        local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
+        if not hit or (elevated and math.abs(hit.Position.Y-(pos.Y-2))>.65) or (not elevated and math.abs(hit.Position.Y)>.6) then return false end
         for _,orb in ipairs(orbFolder:GetChildren()) do if orb~=ignore and (orb.Position-pos).Magnitude<3 then return false end end
         return true
     end
@@ -32,6 +30,15 @@ function Field.create(orbFolder,rng,context)
         local map,phase,remaining,active=context()
         if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=90 then return nil end
         local pos=spot
+        if not pos and map.orbNodes and #map.orbNodes>0 and rng:NextNumber()<.14 then
+            -- Maintain a reason to use raised routes throughout the match.
+            -- Respect the existing supply limit and rarity distribution.
+            local start=rng:NextInteger(1,#map.orbNodes)
+            for i=1,#map.orbNodes do
+                local node=map.orbNodes[(start+i-2)%#map.orbNodes+1]
+                if self.clearSpot(map,node.pos,true) then pos=node.pos; elevated=true; break end
+            end
+        end
         if not pos then
             for _=1,24 do
                 local x,z=rng:NextNumber(-51,51),rng:NextNumber(-51,51)

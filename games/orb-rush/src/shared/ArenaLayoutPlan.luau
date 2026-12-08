@@ -8,7 +8,7 @@ L.Maps={
     {"East sprint straight",43,0,8,32,2.4,"z",11},
  },hotspots={{-25,-25},{25,-25},{-25,25},{25,25}},lanes={{{-32,-33},{-32,33},{32,33},{32,-33},{-32,-33}}}},
  sky={name="Flight islands",material="Metal",decks={
-    {"South flight perch",-28,44,12,7,3.2,"x",9},
+    {"South flight perch",-28,49,12,7,3.2,"x",9},
  },hotspots={{-25,-18},{25,-18},{-20,25},{25,22}},lanes={{{-33,-30},{-18,-15},{0,-28},{18,-15},{33,-30}},{{-30,22},{-15,12},{15,12},{30,22}}}},
  temple={name="Four ruin terraces",material="Sandstone",decks={
     {"Northwest treasure court",-43,-20,10,13,3.0,"z",8},
