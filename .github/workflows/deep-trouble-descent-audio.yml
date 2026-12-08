@@ -1,0 +1,28 @@
+name: Deep Trouble original descent audio (zero-price only)
+on:
+  push:
+    branches: [assets/deep-trouble-descent-audio]
+    paths: ['.github/workflows/deep-trouble-descent-audio.yml']
+permissions:
+  contents: read
+concurrency:
+  group: deep-trouble-descent-audio-once
+  cancel-in-progress: false
+jobs:
+  original-audio:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/assets/deep-trouble-descent-audio' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and upload only the two original sounds with expectedPrice 0
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_AUDIO_API_KEY || secrets.ROBLOX_API_KEY }}
+        run: python3 games/under-pressure/audio/descent-upload.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-descent-audio-receipt
+          path: descent-audio/
