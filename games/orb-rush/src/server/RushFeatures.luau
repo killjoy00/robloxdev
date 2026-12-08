@@ -184,9 +184,54 @@ function F.spawnPowers(state,map,field,t,remaining)
         end
     end
 end
+function F.clearCapacity(state)
+    if state and state.capacityPickup then state.capacityPickup.part:Destroy(); state.capacityPickup=nil end
+end
+function F.spawnCapacity(state,map,field,t,remaining)
+    if not state or state.capacityPickup or remaining<=10 or t<(state.capacityNext or 0) then return nil end
+    local best,bestDistance=nil,-1
+    -- Choose the farthest reachable clear ground location across a dense
+    -- deterministic grid. Reserve this location before normal orb spawning.
+    for x=-50,50,5 do for z=-50,50,5 do
+        local pos=Vector3.new(x,2.1,z); local d=planar(pos).Magnitude
+        if d>bestDistance and d>=45 and field.clearSpot(map,pos,false) then best=pos; bestDistance=d end
+    end end
+    if not best then state.capacityNext=t+2; return nil end
+    local color=Color3.fromRGB(107,255,164)
+    local p=art(state.folder,"Carry capacity upgrade",Vector3.new(2.3,2.3,2.3),CFrame.new(best)*CFrame.Angles(0,math.pi/4,0),Color3.fromRGB(34,84,65))
+    p.Material=Enum.Material.Metal; p:SetAttribute("OrbRushPower","capacity")
+    local tag=Instance.new("BillboardGui"); tag.Name="Capacity label"; tag.Size=UDim2.fromOffset(125,45); tag.StudsOffset=Vector3.new(0,1.8,0); tag.MaxDistance=34; tag.AlwaysOnTop=false; tag.Parent=p
+    local title=Instance.new("TextLabel"); title.Text="+1 CARRY"; title.TextColor3=color; title.TextStrokeTransparency=.25; title.Font=Enum.Font.GothamBold; title.TextSize=17; title.BackgroundTransparency=1; title.Size=UDim2.new(1,0,0,24); title.Parent=tag
+    local sub=Instance.new("TextLabel"); sub.Text="THIS ROUND"; sub.TextColor3=Color3.fromRGB(219,246,230); sub.Font=Enum.Font.GothamMedium; sub.TextSize=11; sub.BackgroundTransparency=1; sub.Position=UDim2.fromOffset(0,24); sub.Size=UDim2.new(1,0,0,16); sub.Parent=tag
+    for _,face in ipairs({Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right,Enum.NormalId.Top}) do
+        local gui=Instance.new("SurfaceGui"); gui.Face=face; gui.LightInfluence=0; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=35; gui.Parent=p
+        local plus=Instance.new("TextLabel"); plus.Text="+1"; plus.TextScaled=true; plus.Font=Enum.Font.GothamBold; plus.TextColor3=color; plus.BackgroundTransparency=1; plus.Size=UDim2.fromScale(.86,.86); plus.Position=UDim2.fromScale(.07,.07); plus.Parent=gui
+    end
+    state.capacityPickup={kind="capacity",part=p}; return state.capacityPickup
+end
+function F.collectCapacity(state,contenders,t,onGrant)
+    local pickup=state and state.capacityPickup
+    if not pickup or not pickup.part.Parent then return false end
+    local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={state.folder.Parent}; ray.RespectCanCollide=true
+    local winner,dist=nil,math.huge
+    for _,c in ipairs(contenders) do
+        local d=(c.pos-pickup.part.Position).Magnitude
+        if Rules.capacity(c.s)<Rules.MaxCapacity and d<=Rules.PickupRadius and (d<.01 or not workspace:Raycast(c.pos,pickup.part.Position-c.pos,ray)) and (d<dist-.001 or (math.abs(d-dist)<=.001 and (not winner or c.slot<winner.slot))) then winner,dist=c,d end
+    end
+    if winner and Rules.upgradeCarry(winner.s) then
+        local pos=pickup.part.Position; F.clearCapacity(state); state.capacityNext=t+12; onGrant(winner,pos); return true
+    end
+    return false
+end
+function F.botTargets(state)
+    if not state then return nil end
+    local result=table.clone(state.pickups)
+    if state.capacityPickup then table.insert(result,state.capacityPickup) end
+    return result
+end
 function F.targets(state)
     local targets={}
-    if state then for _,p in ipairs(state.pickups) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
+    if state then for _,p in ipairs(F.botTargets(state)) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
     return targets
 end
 function F.collectPowers(state,contenders,t,onGrant)

@@ -141,6 +141,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
+    elseif kind=="carryUpgrade" then flash("CARRY CAPACITY "..tostring(b).." • THIS ROUND",Color3.fromRGB(107,255,164),3); cue("bank",{0,7,12})
     elseif kind=="power" then flash(a.." ACQUIRED",cyan,3); ring(b,cyan,9); cue("bank",{0,7,12})
     elseif kind=="launchRing" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")

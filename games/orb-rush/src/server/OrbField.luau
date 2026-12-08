@@ -38,6 +38,8 @@ function Field.create(orbFolder,rng,context)
                 if math.abs(delta:Dot(rail.axis))<rail.half+1.5 and math.abs(delta:Dot(rail.cross))<2.6 then return false end
             end
         end
+        local upgrade=map.rush and map.rush.capacityPickup
+        if upgrade and upgrade.part.Parent and (upgrade.part.Position-pos).Magnitude<6 then return false end
         for _,pickup in ipairs(map.rush and map.rush.pickups or {}) do
             if pickup.part.Parent and (pickup.part.Position-pos).Magnitude<5 then return false end
         end
@@ -47,25 +49,35 @@ function Field.create(orbFolder,rng,context)
     function self.spawn(kind,spot,elevated)
         local map,phase,remaining,active=context()
         if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=90 then return nil end
+        kind=kind or Rules.kind(rng:NextNumber(),remaining)
+        -- Reward distance is measured from the central bank, not the player.
+        -- The moving vault and temporary relay are deliberately exceptions.
+        local minRadius,maxRadius=({cyan={13,34},gold={30,48},purple={44,73}})[kind][1],({cyan={13,34},gold={30,48},purple={44,73}})[kind][2]
         local pos=spot
-        if not pos and map.orbNodes and #map.orbNodes>0 and rng:NextNumber()<.14 then
+        if not pos and map.orbNodes and #map.orbNodes>0 and kind~="cyan" and rng:NextNumber()<.20 then
             -- Maintain a reason to use raised routes throughout the match.
             -- Respect the existing supply limit and rarity distribution.
             local start=rng:NextInteger(1,#map.orbNodes)
             for i=1,#map.orbNodes do
                 local node=map.orbNodes[(start+i-2)%#map.orbNodes+1]
-                if self.clearSpot(map,node.pos,true) then pos=node.pos; elevated=true; break end
+                if planar(node.pos).Magnitude>=minRadius and self.clearSpot(map,node.pos,true) then pos=node.pos; elevated=true; break end
             end
         end
         if not pos then
-            for _=1,48 do
+            local best=math.huge
+            for _=1,72 do
                 local x,z=rng:NextNumber(-51,51),rng:NextNumber(-51,51)
                 local candidate=Vector3.new(x,2.1,z)
-                if (math.abs(x)<35 or math.abs(x)>49) and self.clearSpot(map,candidate) then pos=candidate; break end
+                local radius=planar(candidate).Magnitude
+                local penalty=math.max(0,minRadius-radius,radius-maxRadius)
+                if penalty<best and self.clearSpot(map,candidate,false) then
+                    best=penalty; pos=candidate
+                    if penalty==0 then break end
+                end
             end
         end
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
-        return pool.acquire(kind or Rules.kind(rng:NextNumber(),remaining),pos,elevated)
+        return pool.acquire(kind,pos,elevated)
     end
     function self.wave(spec,pos,count,previewTurn)
         local turn=previewTurn or rng:NextInteger(0,3)
@@ -118,7 +130,7 @@ function Field.create(orbFolder,rng,context)
                 c.distance=(c.pos-orb.Position).Magnitude
                 c.pickupRadius=c.magnet and Rush.MagnetRadius or Rules.PickupRadius
                 if c.distance<=c.pickupRadius and c.distance>.01 and workspace:Raycast(c.pos,orb.Position-c.pos,ray) then c.distance=math.huge end
-                if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.Capacity then
+                if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.capacity(c.s) then
                     onCapacity(c,value)
                 end
             end

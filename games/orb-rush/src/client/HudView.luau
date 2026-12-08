@@ -33,7 +33,7 @@ local meter=Instance.new("Frame"); meter.Name="Carry meter"; meter.Position=UDim
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=cyan; fill.BorderSizePixel=0; fill.Parent=meter; rounded(fill,6)
 local meterGlow=Instance.new("UIGradient"); meterGlow.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(120,154,191)),ColorSequenceKeypoint.new(.65,Color3.new(1,1,1)),ColorSequenceKeypoint.new(1,Color3.fromRGB(208,247,255))}); meterGlow.Parent=fill
 local carryTicks={}
-for i=1,Rules.Capacity-1 do
+for i=1,Rules.MaxCapacity-1 do
     local tick=Instance.new("Frame"); tick.Name="Capacity tick"; tick.Position=UDim2.new(i/Rules.Capacity,-1,0,0); tick.Size=UDim2.new(0,2,1,0); tick.BackgroundColor3=dark; tick.BackgroundTransparency=.28; tick.BorderSizePixel=0; tick.ZIndex=3; tick.Parent=meter; table.insert(carryTicks,tick)
 end
 local hint=label(top,"Hint","Collect glowing orbs • bank at the gold circle",UDim2.new(0,12,0,78),UDim2.new(1,-24,0,20),13,muted,false)
