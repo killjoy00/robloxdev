@@ -186,6 +186,48 @@ for _,id in ipairs(__Rules.Maps) do
     local expected=({stadium=5,sky=9,temple=4,reactor=5,frost=4,harbor=4})[id]
     assert(#map.pads==expected,id.." pad count")
     mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,spawnMoves=map.spawnMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers,phaseChecks=phaseChecks,viewChecks=viewChecks,clearViews=clearViews,sceneryBlocks=sceneryBlocks}
+    local rush=__RushFeatures.build(map,"power")
+    assert(#rush.rails==2,id.." missing routes")
+    local testRider=Instance.new("Part"); testRider.Anchored=true; testRider.Parent=folder
+    local dummyHum={}
+    local solids=__ArenaClarity.solids(map.folder,map.mechanism)
+    for _,rail in ipairs(rush.rails) do
+        assert(not rail.line.CanCollide and not rail.line.CanQuery)
+        assert(__RushFeatures.railAt(rush,rail.center+Vector3.new(0,3,0),rail.axis)==rail)
+        for i=-rail.half,rail.half do
+            local p=rail.center+rail.axis*i
+            assert(not __ArenaClarity.obstruction({x=p.X,y=0,z=p.Z,radius=1.8,height=5.2},solids),id.." rail blocked")
+        end
+        testRider.Position=rail.center+Vector3.new(0,3,0)
+        testRider.AssemblyLinearVelocity=rail.axis*20
+        local runnerState={dashUntil=0,railAt=0}
+        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
+        assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
+    end
+    testRider:Destroy()
+    __RushFeatures.updateRoutes(rush,9)
+    assert(not rush.rails[2].active and not __RushFeatures.railAt(rush,rush.rails[2].center+Vector3.new(0,3,0),rush.rails[2].axis))
+    __RushFeatures.updateRoutes(rush,18); assert(rush.rails[2].active)
+    local collectFolder=Instance.new("Folder"); collectFolder.Parent=folder
+    local field=__OrbField.create(collectFolder,Random.new(12),function() return map,"PLAYING",60,true end)
+    __RushFeatures.spawnPowers(rush,map,field,1,90); assert(#rush.pickups>=2,id.." power pickups")
+    local pickup=rush.pickups[1]; local got=nil
+    local runner={id=1,slot=1,p=true,pos=pickup.part.Position}
+    local before=#rush.pickups
+    __RushFeatures.collectPowers(rush,{runner},1,function(c,kind) assert(c==runner); got=kind end)
+    assert(got==pickup.kind and __RushFeatures.power(rush,1,1)==got and #rush.pickups==before-1)
+    __RushFeatures.dropPower(rush,1); assert(not __RushFeatures.power(rush,1,1))
+    __RushFeatures.clearPickups(rush); assert(#rush.pickups==0)
+    local count=field.wave({pattern="storm"},map.hotspots[1],8,0)
+    assert(count>0,id.." missing storm orbs")
+    local start={}; for _,orb in ipairs(collectFolder:GetChildren()) do start[orb]=orb.Position end
+    local now=workspace:GetServerTimeNow()
+    for i=1,20 do field.stepStorm(now+i*.1) end
+    local moving=0; for orb,pos in pairs(start) do if (orb.Position-pos).Magnitude>.1 then moving+=1 end end
+    assert(moving>0,id.." storm did not move")
+    field.clear(); assert(not field.stepStorm(now+3) and #collectFolder:GetChildren()==0)
+    collectFolder:Destroy()
+    mapReport[id].rails=#rush.rails; mapReport[id].stormMoved=moving; mapReport[id].powerPickups=before
     map.folder:Destroy()
 end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder

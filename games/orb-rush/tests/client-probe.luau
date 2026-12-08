@@ -53,6 +53,7 @@ assert(not quick.choose("mode","solo"))
 quick.setPage("mode")
 for _,id in ipairs(__Arcade.ModeOrder) do
     assert(quick.modes[id].button.Visible and quick.choose("mode",id))
+    assert(quick.modes[id].button.Position.Y.Offset+quick.modes[id].button.Size.Y.Offset<=141)
     assert(sends[#sends][1]=="mode" and sends[#sends][2]==id)
 end
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=4,counts={sky=1},modeCounts={solo=1},vote="sky",modeVote="solo"})
