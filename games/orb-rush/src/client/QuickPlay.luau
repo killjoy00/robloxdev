@@ -1,17 +1,29 @@
 -- Lightweight vote dock, explicit open/close, one Arena or Mode tab.
 local RS=game:GetService("ReplicatedStorage")
+local TextService=game:GetService("TextService")
 local Rules=require(RS.Shared.Rules)
 local Arcade=require(RS.Shared.Arcade)
 local B=require(RS.Shared.TrialBallot)
 local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
-local shortNames={stadium="Stadium",sky="Sky Circuit",temple="Temple",reactor="Reactor",frost="Frost",harbor="Harbor"}
 local specialties={stadium="Speed",sky="Flight",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 function C.create(gui,action)
     local c=UI.color
-    local self={page="arena",opened=false,eligible=false}
+    local self={page="arena",opened=false,eligible=false,fitCache={}}
+    local function fit(label,w,h,maxSize)
+        local key=label.Text.."|"..tostring(label.Font).."|"..math.floor(w).."|"..math.floor(h).."|"..maxSize
+        local size=self.fitCache[key]
+        if not size then
+            for n=maxSize,10,-1 do
+                local bounds=TextService:GetTextSize(label.Text,n,label.Font,Vector2.new(10000,10000))
+                if bounds.X<=w-1 and bounds.Y<=h then size=n; break end
+            end
+            size=size or 10; self.fitCache[key]=size
+        end
+        label.TextSize=size; label.TextScaled=false; label.TextWrapped=false; label.TextTruncate=Enum.TextTruncate.None
+    end
     local dock=UI.card(gui,"Quick play dock",UDim2.new(),UDim2.new())
     dock.BackgroundTransparency=.04
     local queue=UI.button(dock,"Queue toggle","Play",UDim2.new(0,3,0,0),UDim2.new(.29,-5,1,0),c.selected)
@@ -55,10 +67,13 @@ function C.create(gui,action)
     end
     local footer=UI.label(panel,"Vote status","Pick one of each",UDim2.fromOffset(5,141),UDim2.new(1,-10,0,16),11,c.muted,false)
     footer.ZIndex=11
+    local nextStep=UI.button(panel,"Vote next step","Next: mode",UDim2.new(.65,0,0,0),UDim2.new(.35,-8,0,24)); nextStep.ZIndex=12
+    nextStep.Activated:Connect(function() if self.page=="arena" then self.setPage("mode") else self.setOpen(false) end end)
     local function page()
         for _,entry in pairs(mapButtons) do entry.button.Visible=self.page=="arena" end
         for _,entry in pairs(modeButtons) do entry.button.Visible=self.page=="mode" end
         for key,b in pairs(tabs) do b.BackgroundColor3=self.page==key and c.selected or c.button end
+        nextStep.Text=self.page=="arena" and "Next: mode" or "Done"
     end
     function self.choose(category,id)
         if not self.eligible or not self.opened or self.page~=category then return false end
@@ -74,24 +89,37 @@ function C.create(gui,action)
     function self.layout(plan)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,plan.dock); put(panel,plan.panel)
-        self.replacesDock=plan.replacesDock; self.narrow=plan.panel.w<355
+        self.replacesDock=plan.replacesDock; self.narrow=plan.panel.w<355; self.plan=plan
         for _,tab in pairs(tabs) do tab.Size=UDim2.new(.36,-5,0,plan.headerHeight) end
         close.Size=UDim2.new(.28,-7,0,plan.headerHeight)
         for _,entries in ipairs({mapButtons,modeButtons}) do
-            for _,entry in pairs(entries) do
+            local ordered={}
+            for _,entry in pairs(entries) do ordered[entry.index]=entry end
+            for _,entry in ipairs(ordered) do
                 local i=entry.index-1; local h=plan.cardHeight
                 entry.button.Position=UDim2.new((i%plan.cols)/plan.cols,5,0,plan.rowY+math.floor(i/plan.cols)*(h+6))
                 entry.button.Size=UDim2.new(1/plan.cols,-10,0,h)
                 entry.strip.Size=UDim2.fromOffset(3,h-12)
                 entry.title.Position=UDim2.fromOffset(10,3); entry.title.Size=UDim2.new(1,-20,0,math.floor(h*.49)-3)
-                entry.title.TextSize=self.narrow and 13 or 14; entry.title.TextWrapped=false; entry.title.TextTruncate=Enum.TextTruncate.AtEnd
+                entry.title.TextTruncate=Enum.TextTruncate.None
                 entry.sub.Position=UDim2.fromOffset(10,math.floor(h*.49)+2); entry.sub.Size=UDim2.new(1,-43,0,math.floor(h*.40))
                 entry.count.Position=UDim2.new(1,-33,0,math.floor(h*.49)+2); entry.count.Size=UDim2.fromOffset(27,math.floor(h*.40))
                 entry.title.TextXAlignment=Enum.TextXAlignment.Left; entry.sub.TextXAlignment=Enum.TextXAlignment.Left
-                entry.sub.TextSize=12; entry.sub.TextWrapped=false; entry.sub.TextTruncate=Enum.TextTruncate.AtEnd
+                entry.sub.TextTruncate=Enum.TextTruncate.None
+                local w=plan.panel.w/plan.cols-10
+                fit(entry.title,w-20,entry.title.Size.Y.Offset,14)
+                fit(entry.sub,w-43,entry.sub.Size.Y.Offset,12)
+                fit(entry.count,27,entry.count.Size.Y.Offset,12)
+                local index=entry.index
+                entry.button.NextSelectionLeft=ordered[index-1] and index%plan.cols~=1 and ordered[index-1].button or tabs.arena
+                entry.button.NextSelectionRight=ordered[index+1] and index%plan.cols~=0 and ordered[index+1].button or tabs.mode
+                entry.button.NextSelectionUp=ordered[index-plan.cols] and ordered[index-plan.cols].button or tabs[self.page]
+                entry.button.NextSelectionDown=ordered[index+plan.cols] and ordered[index+plan.cols].button or nextStep
             end
         end
-        footer.Position=UDim2.fromOffset(8,plan.footerY); footer.Size=UDim2.new(1,-16,0,23); footer.TextSize=13
+        footer.Position=UDim2.fromOffset(8,plan.footerY); footer.Size=UDim2.new(.64,-12,0,23)
+        nextStep.Position=UDim2.new(.65,0,0,plan.footerY); nextStep.Size=UDim2.new(.35,-8,0,24)
+        fit(footer,plan.panel.w*.64-12,23,13); fit(nextStep,plan.panel.w*.35-8,24,13)
         if self.lastState then self.update(self.lastState) end
     end
     function self.setOpen(value)
@@ -114,21 +142,29 @@ function C.create(gui,action)
         queue.BackgroundColor3=state.queued and c.button or c.selected
         for id,e in pairs(mapButtons) do
             local picked=state.vote==id
-            e.title.Text=(picked and "✓ " or "")..(self.narrow and shortNames[id] or e.heading)
+            e.title.Text=e.heading
             e.sub.Text=specialties[id]; e.count.Text=tostring((state.counts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
         for id,e in pairs(modeButtons) do
             local picked=state.modeVote==id
-            e.title.Text=(picked and "✓ " or "")..e.heading
+            e.title.Text=e.heading
             e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
         tabs.arena.Text=state.vote and "Arena ✓" or "Arena"
         tabs.mode.Text=state.modeVote and "Mode ✓" or "Mode"
-        footer.Text=self.page=="arena" and (state.vote and names[state.vote].." selected" or "Choose an arena") or (state.modeVote and B.modeNames[state.modeVote].." selected" or "Choose a mode")
+        footer.Text=self.page=="arena" and (state.vote and "Arena selected" or "1 / 2 • Arena") or (state.modeVote and "Mode selected" or "2 / 2 • Mode")
+        if self.plan then
+            local p=self.plan; local w=p.panel.w/p.cols-10
+            for _,entries in ipairs({mapButtons,modeButtons}) do for _,e in pairs(entries) do
+                fit(e.title,w-20,e.title.Size.Y.Offset,14); fit(e.sub,w-43,e.sub.Size.Y.Offset,12); fit(e.count,27,e.count.Size.Y.Offset,12)
+            end end
+            fit(footer,p.panel.w*.64-12,23,13); fit(nextStep,p.panel.w*.35-8,24,13)
+            fit(queue,p.dock.w*.29-5,44,13); fit(open,p.dock.w*.25-4,44,13); fit(status,p.dock.w*.25-4,44,12); fit(auto,p.dock.w*.25-4,44,12); fit(career,p.dock.w*.21-5,44,13)
+        end
     end
     for key,b in pairs(tabs) do b.Activated:Connect(function() self.setPage(key) end) end
     function self.toggleAuto()
@@ -140,7 +176,7 @@ function C.create(gui,action)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
     self.dock=dock; self.panel=panel; self.queue=queue; self.profile=career; self.open=open; self.close=close
-    self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
+    self.auto=auto; self.nextStep=nextStep; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
     return self
 end
 return C

@@ -29,11 +29,18 @@ for _,size in ipairs(sizes) do
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
+        view.quickPlay.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=15,counts={sky=12},modeCounts={solo=12},vote="sky",modeVote="solo"})
         for _,entries in ipairs({view.quickPlay.maps,view.quickPlay.modes}) do
             for _,entry in pairs(entries) do
                 assert(bottom(entry.button)<=ballot.footerY and entry.button.Size.Y.Offset>=44)
                 assert(bottom(entry.title)<=entry.sub.Position.Y.Offset and bottom(entry.sub)<=entry.button.Size.Y.Offset,"ballot title/subtitle overlap at "..size[1].."x"..size[2].." "..entry.heading)
                 assert(entry.count.Position.Y.Offset==entry.sub.Position.Y.Offset and not entry.title.TextWrapped and not entry.sub.TextWrapped,"ballot vote count overlap")
+                local ts=game:GetService("TextService"); local w=ballot.panel.w/ballot.cols-10
+                for _,spec in ipairs({{entry.title,w-20},{entry.sub,w-43},{entry.count,27}}) do
+                    local label,width=spec[1],spec[2]; local bounds=ts:GetTextSize(label.Text,label.TextSize,label.Font,Vector2.new(10000,10000))
+                    assert(label.TextTruncate==Enum.TextTruncate.None and bounds.X<=width and bounds.Y<=label.Size.Y.Offset and label.TextSize>=10,"text does not fit: "..label.Text.." @"..size[1].."x"..size[2])
+                end
+                assert(entry.title.Text==entry.heading,"choice shortened")
             end
         end
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset

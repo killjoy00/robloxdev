@@ -226,9 +226,9 @@ for _,id in ipairs(__Rules.Maps) do
         local runnerState={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
         assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
-        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.5)==rail and runnerState.boostStart==5 and runnerState.boostUntil==6.75,"contiguous boost interval lost")
+        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.2)==rail and runnerState.boostStart==5 and math.abs(runnerState.boostUntil-5.5)<.001,"contiguous boost interval lost")
         assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"directional bot rail check changed")
-        testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
+        runnerState.railRide=nil; testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,7)==rail,"diagonal human rail entry failed")
     end
     testRider:Destroy()

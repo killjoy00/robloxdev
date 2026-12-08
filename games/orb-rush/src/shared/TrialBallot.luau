@@ -10,8 +10,8 @@ function B.plan(w,h,touch)
     local panelW=math.min(w-16,510)
     local cols=panelW>=450 and 3 or 2
     local rows=math.ceil(6/cols)
-    local cardH=math.min(65,math.max(44,math.floor((h-76)/rows)-6))
-    local panelH=42+rows*(cardH+6)+26
+    local cardH=math.min(68,math.max(44,math.floor((h-82)/rows)-6))
+    local panelH=48+rows*(cardH+6)+26
     local y=math.max(4,dock.y-panelH-6)
     -- On very short phones, the expanded panel replaces the dock.
     local replacesDock=y+panelH>dock.y-4
@@ -20,7 +20,7 @@ function B.plan(w,h,touch)
     local guide=rect((w-math.min(240,w-16))/2,math.max(4,dock.y-48),math.min(240,w-16),40)
     local dash=rect((w-104)/2,math.max(4,dock.y-103),104,49)
     return {dock=dock,panel=panel,replacesDock=replacesDock,guide=guide,dash=dash,
-        cardHeight=cardH,headerHeight=36,rowY=42,footerY=42+rows*(cardH+6),cols=cols}
+        cardHeight=cardH,headerHeight=44,rowY=48,footerY=48+rows*(cardH+6),cols=cols}
 end
 B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}
 B.modeGoals={solo="Most points",teams="Team goal",vault="Moving vault",haul="Full loads",coop="Shared vault",power="Power-ups"}

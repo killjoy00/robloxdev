@@ -613,7 +613,7 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
     assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
-    assert(b.headerHeight==36 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
+    assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
     assert(b.footerY+16<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
