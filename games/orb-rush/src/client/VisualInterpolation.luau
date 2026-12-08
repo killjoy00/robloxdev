@@ -3,7 +3,7 @@
 local Tags=game:GetService("CollectionService")
 local P=require(game:GetService("ReplicatedStorage").Shared.PresentationRules)
 local I={}
-local MAX_PARTS=160
+local MAX_PARTS=210
 local function botOwner(part,world)
     local node=part.Parent
     while node and node~=world do

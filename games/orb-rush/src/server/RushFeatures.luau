@@ -21,6 +21,7 @@ function F.build(map,mode)
         for i=-half,half,2 do
             local p=center+axis*i
             if math.abs(p.X)>48 or math.abs(p.Z)>48 then return false end
+            if map.mechanism and math.abs(p.X-map.mechanism.origin.X)<19 and math.abs(p.Z-map.mechanism.origin.Z)<13 then return false end
             if Clarity.obstruction({x=p.X,y=0,z=p.Z,radius=2.1,height=5.5},solids) then return false end
             for _,z in ipairs(zones) do
                 if z.y<3 and (Vector3.new(z.x,0,z.z)-p).Magnitude<z.radius+2 then return false end
@@ -61,8 +62,9 @@ function F.build(map,mode)
                                 for _,sign in ipairs({-1,1}) do
                                     table.insert(ends,art(folder,name.." entry",Vector3.new(3.4,.10,1.3),cf+axis*half*sign,color))
                                 end
+                                bed.Transparency=.18
                                 local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
-                                local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
+                                local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.TextTransparency=.30; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
                                 table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,text=title})
                                 found=true; break
                             end
@@ -149,6 +151,7 @@ function F.spawnPowers(state,map,field,t,remaining)
         for _,zone in ipairs(zones) do if zone.y<3 and planar(pos-Vector3.new(zone.x,0,zone.z)).Magnitude<zone.radius+1.5 then return false end end
         for _,pickup in ipairs(state.pickups) do if (pickup.part.Position-pos).Magnitude<8 then return false end end
         for _,rail in ipairs(state.rails) do local d=pos-rail.center; if math.abs(d:Dot(rail.axis))<rail.half+2 and math.abs(d:Dot(rail.cross))<3 then return false end end
+        for _,ring in ipairs(map.identity and map.identity.rings or {}) do if ring.entry.Y<3 and planar(pos-ring.entry).Magnitude<6 then return false end end
         return field.clearSpot(map,pos,false)
     end
     for n=1,#points do
@@ -161,7 +164,7 @@ function F.spawnPowers(state,map,field,t,remaining)
             local p=art(state.folder,R.PowerNames[kind].." pickup",Vector3.new(1.8,1.8,1.8),CFrame.new(pos)*CFrame.Angles(0,.8,.8),colors[kind])
             p.Shape=kind=="magnet" and Enum.PartType.Ball or (kind=="dash" and Enum.PartType.Cylinder or Enum.PartType.Block)
             p:SetAttribute("OrbRushPower",kind)
-            local label=Instance.new("BillboardGui"); label.Name="Power name"; label.Size=UDim2.fromOffset(106,22); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=38; label.AlwaysOnTop=false; label.Parent=p
+            local label=Instance.new("BillboardGui"); label.Name="Power name"; label.Size=UDim2.fromOffset(106,22); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=19; label.AlwaysOnTop=false; label.Parent=p
             local title=Instance.new("TextLabel"); title.Text=R.PowerNames[kind]; title.TextScaled=true; title.TextColor3=colors[kind]; title.TextStrokeTransparency=.25; title.Font=Enum.Font.GothamBold; title.BackgroundTransparency=1; title.Size=UDim2.fromScale(1,1); title.Parent=label
             table.insert(state.pickups,{part=p,kind=kind})
         end

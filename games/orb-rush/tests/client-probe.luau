@@ -127,6 +127,22 @@ assert(#proxyFolder:GetChildren()[1]:GetChildren()==1,"old facet retained")
 art.update(orbs,root.Position,110.3,quality,false)
 assert(first.LocalTransparencyModifier==.25 and #proxyFolder:GetChildren()==0,"reduced-motion teardown leaked")
 art.destroy(); collectible:Destroy(); late:Destroy()
+-- Real native jewels must remain centered even when an orb is pooled/moved.
+local actual=Instance.new("Part"); actual.Anchored=true; actual.Size=Vector3.one*2.6; actual.Position=root.Position+Vector3.new(5,0,0); actual:SetAttribute("Kind","purple"); actual:SetAttribute("Generation",2); actual.Parent=orbs
+assert(__OrbJewels.build(actual,"purple"))
+local native=__OrbArt.create(folder)
+native.update(orbs,root.Position,120,quality,true)
+local localJewel=folder:FindFirstChild("Local polished collectibles"):GetChildren()[1]
+assert(localJewel and #localJewel:GetChildren()==17)
+assert((localJewel:FindFirstChild("Polished jewel core").Position-actual.Position).Magnitude<.2)
+actual.CFrame=CFrame.new(root.Position+Vector3.new(9,1,0)); actual:SetAttribute("Generation",3)
+native.update(orbs,root.Position,120.3,quality,true)
+localJewel=folder:FindFirstChild("Local polished collectibles"):GetChildren()[1]
+assert((localJewel:FindFirstChild("Polished jewel core").Position-actual.Position).Magnitude<.2,"pooled local jewel drift")
+native.update(orbs,root.Position,120.4,quality,false)
+assert(#folder:FindFirstChild("Local polished collectibles"):GetChildren()==0)
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
+native.destroy(); actual:Destroy()
 -- Test the exact runtime local fade controller using real rotated geometry.
 local tags=game:GetService("CollectionService")
 local function scenePart(name,position,collide,tag)

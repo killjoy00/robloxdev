@@ -14,7 +14,7 @@ function S.build(parent,id,theme,part,sign)
         return part(folder,name,size,CFrame.new(origin+offset),color,material,solid)
     end
     route.label=sign(folder,"Dynamic route status",origin+Vector3.new(0,6.6,0),cfg.label,"Ready",theme.accent,165)
-    route.label.Parent.MaxDistance=38; route.label.Parent.Size=UDim2.fromOffset(165,46)
+    route.label.Parent.MaxDistance=22; route.label.Parent.Size=UDim2.fromOffset(165,46)
     local title=route.label.Parent:FindFirstChildOfClass("TextLabel"); title.TextSize=16; title.Font=Enum.Font.GothamMedium
     route.label.TextSize=11
     if cfg.kind=="shuttle" then
@@ -43,8 +43,8 @@ function S.build(parent,id,theme,part,sign)
     else
         route.lane=make("Dynamic lane",Vector3.new(7,.10,21),Vector3.new(0,.05,0),theme.accent,Enum.Material.Neon,false)
         route.lane.Transparency=.68
-        for i=1,6 do
-            local strip=make("Flow chevron",Vector3.new(5.7,.06,.55),Vector3.new(0,.14,-9+i*3),theme.accent,Enum.Material.Neon,false)
+        for i=1,3 do
+            local strip=make("Flow chevron",Vector3.new(5.7,.06,.55),Vector3.new(0,.14,-9+i*4.5),theme.accent,Enum.Material.Neon,false)
             strip.Transparency=.36
         end
         route.status=make("Flow signal",Vector3.new(1.2,.18,.5),Vector3.new(4,.12,0),cyan,Enum.Material.Neon,false)
@@ -92,7 +92,7 @@ function S.step(route,elapsed,roots,finalRush)
     else
         route.displayStatus=open and "ACTIVE" or "CHARGING"
         route.status.Color=open and cyan or muted
-        route.lane.Transparency=open and .34 or .81
+        route.lane.Transparency=open and .63 or .90
         route.label.Text=open and ("BOOST ACTIVE • "..seconds.."s") or ("CHARGING • "..seconds.."s")
     end
     route.seconds=seconds

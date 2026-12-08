@@ -31,6 +31,7 @@ modules=[
     ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
     ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
+    ("OrbJewels","src/server/OrbJewels.luau",{}),
     ("OrbArt","src/client/OrbArt.luau",{}),
     ("CameraClarity","src/client/CameraClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("PresentationRules","src/shared/PresentationRules.luau",{}),

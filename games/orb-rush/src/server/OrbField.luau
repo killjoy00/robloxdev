@@ -23,7 +23,25 @@ function Field.create(orbFolder,rng,context)
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
         if not hit or (elevated and math.abs(hit.Position.Y-(pos.Y-2))>.65) or (not elevated and math.abs(hit.Position.Y)>.6) then return false end
-        for _,orb in ipairs(orbFolder:GetChildren()) do if orb~=ignore and (orb.Position-pos).Magnitude<3 then return false end end
+        -- Avoid placing collectibles directly on pad centers, ring entrances
+        -- or another pickup. Elevated positions are checked independently.
+        for _,pad in ipairs(map.pads or {}) do
+            if math.abs(pos.Y-pad.pos.Y-2)<2 and planar(pos-pad.pos).Magnitude<4.8 then return false end
+        end
+        for _,ring in ipairs(map.identity and map.identity.rings or {}) do
+            if math.abs(pos.Y-ring.entry.Y-2)<2 and planar(pos-ring.entry).Magnitude<4 then return false end
+        end
+        if not elevated and map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
+        if not elevated then
+            for _,rail in ipairs(map.rush and map.rush.rails or {}) do
+                local delta=pos-rail.center
+                if math.abs(delta:Dot(rail.axis))<rail.half+1.5 and math.abs(delta:Dot(rail.cross))<2.6 then return false end
+            end
+        end
+        for _,pickup in ipairs(map.rush and map.rush.pickups or {}) do
+            if pickup.part.Parent and (pickup.part.Position-pos).Magnitude<5 then return false end
+        end
+        for _,orb in ipairs(orbFolder:GetChildren()) do if orb~=ignore and (orb.Position-pos).Magnitude<4.8 then return false end end
         return true
     end
     function self.spawn(kind,spot,elevated)
@@ -40,7 +58,7 @@ function Field.create(orbFolder,rng,context)
             end
         end
         if not pos then
-            for _=1,24 do
+            for _=1,48 do
                 local x,z=rng:NextNumber(-51,51),rng:NextNumber(-51,51)
                 local candidate=Vector3.new(x,2.1,z)
                 if (math.abs(x)<35 or math.abs(x)>49) and self.clearSpot(map,candidate) then pos=candidate; break end
