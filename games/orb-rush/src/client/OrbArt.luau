@@ -56,7 +56,7 @@ function A.create(parent)
         local animated=0
         local cap=quality.avatarDistance<=48 and 6 or (quality.avatarDistance<=72 and 12 or 18)
         local range=math.min(quality.orbDistance,quality.avatarDistance<=48 and 24 or 40)
-        local labelled=0
+        local labelled,lit,sparkled=0,0,0
         for _,candidate in ipairs(candidates) do
             local root=candidate.root
             if root.Parent~=orbs then continue end
@@ -65,11 +65,15 @@ function A.create(parent)
             local distance=focus and (root.Position-focus).Magnitude or math.huge
             local light=root:FindFirstChildOfClass("PointLight")
             if light then
-                light.Enabled=kind~="cyan" and distance<range and labelled<6
+                light.Enabled=kind~="cyan" and distance<range and lit<6
+                if light.Enabled then lit+=1 end
                 light.Brightness=.45+(motion and .10*(.5+.5*math.sin(t*2.2+root.Position.X*.23)) or .05)
             end
             local emitter=root:FindFirstChildWhichIsA("ParticleEmitter",true)
-            if emitter then emitter.Enabled=kind=="purple" and motion and distance<18 and quality.particles>.3 end
+            if emitter then
+                emitter.Enabled=kind=="purple" and motion and distance<18 and quality.particles>.3 and sparkled<4
+                if emitter.Enabled then sparkled+=1 end
+            end
             local tag=root:FindFirstChild("Orb value")
             if tag and tag:IsA("BillboardGui") then
                 tag.Enabled=distance<22 and labelled<5
