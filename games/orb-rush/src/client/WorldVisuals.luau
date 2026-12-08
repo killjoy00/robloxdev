@@ -114,6 +114,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
+    elseif kind=="power" then flash(a.." ACQUIRED",cyan,3); ring(b,cyan,9); cue("bank",{0,7,12})
+    elseif kind=="powerJump" then flash("DOUBLE JUMP",purple,2); ring(a,purple,8); play("dash",1.2)
+    elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
+    elseif kind=="rail" then flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1); ring(b,cyan,6)
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125),3)
     elseif kind=="eventPreview" then
         if state and state.playing then flash(a.." INCOMING",purple,2); play("event",.85) end
@@ -140,6 +144,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         flash("ROUND COMPLETE",gold); cue("finish",localWon and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=(podiumCenter+Vector3.new(0,5,0))
+        -- Personal celebration only belongs to the winner; others see a neutral finish.
+        if not localWon then ring(podiumCenter,gold,18); return end
         signatureFX.victory(center,stamp,budget.particles,motion)
         ring(podiumCenter,gold,28)
         if c=="rings" then
@@ -148,6 +154,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
             for i=1,5 do task.delay(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
         elseif c=="prism" then
             for i=1,6 do task.delay(i*.10,function() burst(center,Color3.fromHSV(i/6,.7,1),7,8+i) end) end
+        elseif c=="fireworks" then
+            for i=1,5 do task.delay(i*.15,function() local a=i*math.pi*2/5; burst(center+Vector3.new(math.cos(a)*8,5+i%3,math.sin(a)*8),Color3.fromHSV(i/5,.65,1),10,6) end) end
+        elseif c=="crown" then
+            for i=1,5 do task.delay(i*.12,function() ring(center+Vector3.new(0,i*.7,0),i%2==0 and gold or cyan,18-i*2); burst(center+Vector3.new(0,i*.7,0),gold,6,4) end) end
         elseif c=="supernova" then
             for i=1,4 do task.delay(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
         end
