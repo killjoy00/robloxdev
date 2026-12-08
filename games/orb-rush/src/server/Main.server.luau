@@ -518,6 +518,7 @@ local function finish()
     end
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
     field.clear(); RushFeatures.clearPickups(map.rush)
+    if map.rush then table.clear(map.rush.powers) end
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
         if st and s then

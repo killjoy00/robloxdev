@@ -86,6 +86,11 @@ guide.update(state,root,104)
 assert(view.guideText.Text=="FIND FITTING ORBS" and not view.arrow.Visible,"invalid haul bank recommendation")
 state.carry=12; guide.update(state,root,105)
 assert(string.find(view.guideText.Text,"BANK",1,true))
+state.mode="power"; state.carry=0; state.powerTargets={{kind="magnet",pos=root.Position+Vector3.new(8,0,0)}}
+guide.update(state,root,106); assert(string.find(view.guideText.Text,"MAGNET",1,true),"power target guidance")
+state.carry=12; state.eventName="ORB STORM"; state.eventPos=root.Position+Vector3.new(5,0,0); state.eventUntil=120
+guide.update(state,root,107); assert(string.find(view.guideText.Text,"BANK",1,true),"storm overrode full load")
+state.carry=0; state.powerTargets=nil; state.eventPos=nil; state.eventName=""
 -- Exercise real proxy construction, then simulate late-streamed mesh pieces.
 local art=__OrbArt.create(folder)
 local collectible=Instance.new("Part")
@@ -188,6 +193,10 @@ assert(lastPriority==0)
 handler("event","TEST EVENT",Vector3.zero)
 handler("vaultMove",Vector3.zero,20)
 handler("speed",root.Position)
+handler("power","MAGNET",root.Position); assert(lastText=="MAGNET ACQUIRED")
+handler("teamGoal",Vector3.zero); assert(lastText=="TEAM GOAL COMPLETE • MAGNET!")
+handler("coopGoal",Vector3.zero); assert(lastText=="SHARED VAULT FILLED!")
+handler("rail",false,root.Position); assert(lastText=="GRIND RAIL")
 state.profile.settings.motion=false
 handler("dash",root.Position,Vector3.new(1,0,0))
 effects.update(state,workspace:GetServerTimeNow(),root,false)

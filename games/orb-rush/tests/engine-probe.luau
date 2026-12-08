@@ -200,9 +200,11 @@ for _,id in ipairs(__Rules.Maps) do
         end
         testRider.Position=rail.center+Vector3.new(0,3,0)
         testRider.AssemblyLinearVelocity=rail.axis*20
-        local runnerState={dashUntil=0,railAt=0}
+        local runnerState={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
         assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
+        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.5)==rail and runnerState.boostStart==5 and runnerState.boostUntil==6.75,"contiguous boost interval lost")
+        assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"sideways runner snapped onto rail")
     end
     testRider:Destroy()
     __RushFeatures.updateRoutes(rush,9)
@@ -210,7 +212,14 @@ for _,id in ipairs(__Rules.Maps) do
     __RushFeatures.updateRoutes(rush,18); assert(rush.rails[2].active)
     local collectFolder=Instance.new("Folder"); collectFolder.Parent=folder
     local field=__OrbField.create(collectFolder,Random.new(12),function() return map,"PLAYING",60,true end)
-    __RushFeatures.spawnPowers(rush,map,field,1,90); assert(#rush.pickups>=2,id.." power pickups")
+    __RushFeatures.spawnPowers(rush,map,field,1,90); assert(#rush.pickups==3,id.." power pickups")
+    assert(#__RushFeatures.targets(rush)==3)
+    for _,pickup in ipairs(rush.pickups) do
+        for _,zone in ipairs(__ArenaClarity.zones(map)) do
+            local delta=pickup.part.Position-Vector3.new(zone.x,0,zone.z)
+            assert(zone.y>=3 or Vector3.new(delta.X,0,delta.Z).Magnitude>=zone.radius+1.5,id.." pickup overlaps protected site")
+        end
+    end
     local pickup=rush.pickups[1]; local got=nil
     local runner={id=1,slot=1,p=true,pos=pickup.part.Position}
     local before=#rush.pickups
@@ -218,6 +227,8 @@ for _,id in ipairs(__Rules.Maps) do
     assert(got==pickup.kind and __RushFeatures.power(rush,1,1)==got and #rush.pickups==before-1)
     __RushFeatures.dropPower(rush,1); assert(not __RushFeatures.power(rush,1,1))
     __RushFeatures.clearPickups(rush); assert(#rush.pickups==0)
+    __RushFeatures.spawnPowers(rush,map,field,40,10); assert(#rush.pickups==0,"final bank spawned powers")
+    rush.mode="solo"; __RushFeatures.spawnPowers(rush,map,field,40,50); assert(#rush.pickups==0,"classic mode spawned powers"); rush.mode="power"
     local count=field.wave({pattern="storm"},map.hotspots[1],8,0)
     assert(count>0,id.." missing storm orbs")
     local start={}; for _,orb in ipairs(collectFolder:GetChildren()) do start[orb]=orb.Position end
@@ -229,6 +240,28 @@ for _,id in ipairs(__Rules.Maps) do
     collectFolder:Destroy()
     mapReport[id].rails=#rush.rails; mapReport[id].stormMoved=moving; mapReport[id].powerPickups=before
     map.folder:Destroy()
+end
+-- Real engine negative control: power range is longer but never through a wall,
+-- and standard pickup radius and capacity remain enforced.
+do
+    local fixture=Instance.new("Folder"); fixture.Parent=folder
+    local floor=Instance.new("Part"); floor.Size=Vector3.new(50,2,50); floor.Position=Vector3.new(25,-1,25); floor.Anchored=true; floor.Parent=fixture
+    local wall=Instance.new("Part"); wall.Size=Vector3.new(8,6,1); wall.Position=Vector3.new(24,3,20); wall.Anchored=true; wall.Parent=fixture
+    local collectFolder=Instance.new("Folder"); collectFolder.Parent=folder
+    local map={folder=fixture}
+    local field=__OrbField.create(collectFolder,Random.new(1),function() return map,"PLAYING",60,true end)
+    local orb=assert(field.spawn("gold",Vector3.new(24,2.1,24),false))
+    local runner={id=1,slot=1,p=true,pos=Vector3.new(24,3,16),s=__Rules.new(),magnet=true}
+    local calls=0
+    local function picked() calls+=1 end
+    assert(field.collect({runner},0,1,function() end,picked)==0 and calls==0,"magnet through wall")
+    wall:Destroy(); runner.magnet=false
+    assert(field.collect({runner},0,1,function() end,picked)==0 and calls==0,"normal radius expanded")
+    runner.magnet=true; runner.s.carry=10
+    assert(field.collect({runner},0,1,function() end,picked)==0 and calls==0,"magnet exceeded capacity")
+    runner.s.carry=0
+    assert(field.collect({runner},0,1,function() end,picked)==1 and calls==1 and runner.s.carry==3 and orb.Parent==nil,"magnet failed to claim clear pickup")
+    field.clear(); collectFolder:Destroy(); fixture:Destroy()
 end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
 local pool=__OrbPool.create(orbFolder,3)
