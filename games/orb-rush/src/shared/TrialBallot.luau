@@ -19,8 +19,8 @@ function B.plan(w,h,touch)
     return {dock=dock,panel=panel,replacesDock=replacesDock,guide=guide,dash=dash,
         cardHeight=44,headerHeight=44,rowY=48,footerY=141}
 end
-B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul"}
-B.modeGoals={solo="Most banked points",teams="Shared team score",vault="Bank at moving vault",haul="Bank complete loads"}
+B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}
+B.modeGoals={solo="Most points",teams="Team goal",vault="Moving vault",haul="Full loads",coop="Shared vault",power="Power-ups"}
 function B.stateText(state)
     if state.phase=="INTERMISSION" and state.queued then return "Vote • "..state.seconds.."s" end
     if state.queued then return "Queued" end

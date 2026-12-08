@@ -8,7 +8,7 @@ UI.color={
     selected=Color3.fromRGB(25,105,128),stroke=Color3.fromRGB(96,135,163),
     success=Color3.fromRGB(112,230,175),silver=Color3.fromRGB(202,218,237),bronze=Color3.fromRGB(229,167,111),
 }
-UI.mode={solo=UI.color.cyan,teams=UI.color.success,vault=UI.color.gold,haul=UI.color.purple}
+UI.mode={solo=UI.color.cyan,teams=UI.color.success,vault=UI.color.gold,haul=UI.color.purple,coop=Color3.fromRGB(74,240,195),power=Color3.fromRGB(255,149,91)}
 UI.radius={card=10,control=7,row=5}
 UI.font={display=Enum.Font.GothamBold,heading=Enum.Font.GothamMedium,body=Enum.Font.Gotham}
 function UI.new(class,parent,props)

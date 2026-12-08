@@ -1,10 +1,12 @@
 -- Pure arcade additions. No service access; used by server, UI and tests.
 local Rules=if script then require(script.Parent.Rules) else require("./Rules")
 local A={}
-A.ModeOrder={"solo","teams","vault","haul"}
+A.ModeOrder={"solo","teams","vault","haul","coop","power"}
 A.ModeInfo={
     solo={name="Solo Rush",goal="Bank the most points"},
-    teams={name="Team Rush",goal="Bank points for your team"},
+    teams={name="Team Rush",goal="Bank together; 3 full loads by 2 teammates unlock a team magnet"},
+    coop={name="Co-op Rush",goal="Fill the shared vault together before time expires"},
+    power={name="Power Rush",goal="Bank the most points using temporary power-ups"},
     vault={name="Vault Hunt",goal="Follow the active vault"},
     haul={name="Full Haul",goal="Bank complete 12-point loads"},
 }

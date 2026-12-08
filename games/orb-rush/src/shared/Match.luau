@@ -37,7 +37,7 @@ function Match.claim(candidates,kind,serial,seats)
     if not value then return nil end
     local best,dist,priority=nil,math.huge,math.huge
     for _,c in ipairs(candidates) do
-        if c.distance<=Rules.PickupRadius and c.s.carry+value<=Rules.Capacity then
+        if c.distance<=(c.pickupRadius or Rules.PickupRadius) and c.s.carry+value<=Rules.Capacity then
             local order=(c.slot-1-serial)%math.max(1,seats)
             if c.distance<dist-.001 or (math.abs(c.distance-dist)<=.001 and order<priority) then
                 best,dist,priority=c,c.distance,order

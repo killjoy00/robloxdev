@@ -35,6 +35,8 @@ Career.Celebrations={
     {id="comet",name="Comet Shower",level=5},
     {id="prism",name="Prism Finale",level=8},
     {id="supernova",name="Supernova",level=10},
+    {id="fireworks",name="Firework Salute",level=6},
+    {id="crown",name="Champion Crown",level=9},
 }
 Career.Auras={
     {id="none",name="No aura",level=1},

@@ -45,7 +45,7 @@ function C.create(gui,action)
         entry.button.Activated:Connect(function() self.choose("arena",id) end)
     end
     for i,id in ipairs(Arcade.ModeOrder) do
-        local entry=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],i,4); modeButtons[id]=entry
+        local entry=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],i,#Arcade.ModeOrder); modeButtons[id]=entry
         entry.button.Activated:Connect(function() self.choose("mode",id) end)
     end
     local footer=UI.label(panel,"Vote status","Pick one of each",UDim2.fromOffset(5,141),UDim2.new(1,-10,0,16),11,c.muted,false)
@@ -98,7 +98,8 @@ function C.create(gui,action)
         end
         for id,e in pairs(modeButtons) do
             local picked=state.modeVote==id
-            e.title.Text=(picked and "✓ " or "")..e.heading.." · "..tostring((state.modeCounts or {})[id] or 0)
+            e.title.Text=(picked and "✓ " or "")..e.heading
+            e.sub.Text=e.caption.." · "..tostring((state.modeCounts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
