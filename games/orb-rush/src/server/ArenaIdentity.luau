@@ -155,6 +155,14 @@ function D.build(map,id,mode)
         local origin=Vector3.new(candidate[1],candidate[5] or 0,candidate[2]); local preferred=Vector3.new(candidate[3],0,candidate[4])
         local options={preferred,Vector3.new(-preferred.Z,0,preferred.X),-preferred,Vector3.new(preferred.Z,0,-preferred.X)}
         local entry,dir,landing
+        if map.layoutRng and not candidate[5] then
+            for _=1,100 do
+                local p=Vector3.new(map.layoutRng:NextInteger(-44,44),0,map.layoutRng:NextInteger(-44,44))
+                local d=options[map.layoutRng:NextInteger(1,#options)]
+                local dest=launchClear(p,d,cfg.vertical)
+                if dest then entry,dir,landing=p,d,dest; break end
+            end
+        end
         for radius=0,(candidate[5] and 8 or 24),4 do
             if entry then break end
             for n=0,7 do
@@ -187,6 +195,8 @@ function D.build(map,id,mode)
             -- Compact entrance mark; no painted landing circle.
             local arrow=make(folder,"Launch entrance",Vector3.new(1.8,.07,.38),CFrame.lookAt(entry-dir*2.5+Vector3.new(0,.10,0),entry+Vector3.new(0,.10,0)),color,.18)
             ring.marker=arrow
+            local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
+            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag
             table.insert(state.rings,ring)
         end
     end

@@ -33,18 +33,22 @@ function F.build(map,mode)
         end
         return true
     end
+    local function order(values)
+        if map.layoutRng then for i=#values,2,-1 do local j=map.layoutRng:NextInteger(1,i); values[i],values[j]=values[j],values[i] end end
+        return values
+    end
     for _,timed in ipairs({false,true}) do
         local found=false
         for _,half in ipairs({10,8,6}) do
             if found then break end
-            for _,axis in ipairs({Vector3.zAxis,Vector3.xAxis}) do
+            for _,axis in ipairs(order({Vector3.zAxis,Vector3.xAxis})) do
                 if found then break end
                 local cross=Vector3.new(axis.Z,0,-axis.X)
-                for _,side in ipairs(timed and {1,-1} or {-1,1}) do
+                for _,side in ipairs(order(timed and {1,-1} or {-1,1})) do
                     if found then break end
-                    for _,lateral in ipairs({18,22,30,12,34,46}) do
+                    for _,lateral in ipairs(order({18,22,30,12,34,46})) do
                         if found then break end
-                        for _,offset in ipairs({0,-16,16,-29,29}) do
+                        for _,offset in ipairs(order({0,-16,16,-29,29})) do
                             local center=cross*lateral*side+axis*offset
                             if clear(center,axis,half) then
                                 local name=timed and "Timed shortcut" or "Grind rail"

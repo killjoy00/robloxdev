@@ -147,24 +147,40 @@ end
 function C.placePads(map)
     local solids=C.solids(map.folder,map.mechanism)
     local moves=0
+    local rng=map.layoutRng
+    local placed={}
     for _,pad in ipairs(map.pads) do
-        if pad.pos.Y>.1 then continue end -- raised pads use their authored supporting decks
+        if pad.pos.Y>.1 then table.insert(placed,pad); continue end -- raised pads use their authored supporting decks
         local origin=pad.pos
         local function clear(pos)
             if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or C.obstruction(C.padZone(pos),solids) then return false end
-            -- Ground pads must not be superimposed on other ground pads.
-            for _,other in ipairs(map.pads) do
-                if other~=pad and math.abs(other.pos.Y-pos.Y)<1 and (other.pos-pos).Magnitude<9 then return false end
+            if pos.Magnitude<22 then return false end
+            if map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<19 and math.abs(pos.Z-map.mechanism.origin.Z)<13 then return false end
+            for _,other in ipairs(rng and placed or map.pads) do
+                if other~=pad and math.abs(other.pos.Y-pos.Y)<1 and (other.pos-pos).Magnitude<(rng and 16 or 9) then return false end
             end
+            for _,spawn in ipairs(map.spawns) do if rng and Vector3.new(pos.X-spawn.X,0,pos.Z-spawn.Z).Magnitude<6 then return false end end
             -- Leave space around the potential moving vault sites.
             for _,bank in ipairs(map.vaults) do
                 if Vector3.new(pos.X-bank.X,0,pos.Z-bank.Z).Magnitude<P.bankRadius+4 then return false end
             end
             return true
         end
-        if not clear(origin) then
+        if rng or not clear(origin) then
             local chosen=nil
+            if rng then
+                local candidates={}
+                for radius=26,48,5 do
+                    for i=0,31 do
+                        local angle=i*math.pi/16+rng:NextNumber(-.07,.07)
+                        local p=Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                        if clear(p) then table.insert(candidates,p) end
+                    end
+                end
+                if #candidates>0 then chosen=candidates[rng:NextInteger(1,#candidates)] end
+            end
             for radius=2,24,2 do
+                if chosen then break end
                 for i=0,15 do
                     local angle=i*math.pi/8
                     local candidate=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
@@ -176,8 +192,9 @@ function C.placePads(map)
                 local delta=chosen-origin
                 for _,p in ipairs(pad.folder:GetDescendants()) do if p:IsA("BasePart") then p.CFrame+=delta end end
                 pad.pos=chosen; moves+=1
-            else warn("ORB_CLARITY_NO_PAD_SITE",map.folder.Name,origin) end
+            else map.layoutFailed=true; warn("ORB_CLARITY_NO_PAD_SITE",map.folder.Name,origin) end
         end
+        table.insert(placed,pad)
     end
     map.padMoves=moves
 end

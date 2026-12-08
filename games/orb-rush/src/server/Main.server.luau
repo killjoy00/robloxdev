@@ -483,7 +483,15 @@ end
 local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
-    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId); Arena.modeArt(map,mode); RushFeatures.build(map,mode); ArenaIdentity.build(map,mapId,mode); ArenaIdentity.step(map.identity,0)
+    mapId=chosen; mode=Modes.choose(modeVotes)
+    -- Try seeded, spaced layouts; preserve required features and use the
+    -- authored baseline only as a last-resort fallback.
+    for attempt=1,5 do
+        maps:ClearAllChildren(); map=Arena.build(maps,mapId,attempt<5 and Random.new(rng:NextInteger(1,2147483646)) or nil)
+        Arena.modeArt(map,mode); RushFeatures.build(map,mode); ArenaIdentity.build(map,mapId,mode)
+        if not map.layoutFailed and #map.rush.rails==2 and #map.identity.rings==map.identity.config.count and (mode~="vault" or #map.identity.legs>=3) then break end
+    end
+    ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
     local roster={}
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
