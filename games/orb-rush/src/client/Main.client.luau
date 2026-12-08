@@ -383,7 +383,7 @@ RunService.RenderStepped:Connect(function(dt)
     if t-last<1/quality.hz then return end
     last=t
     cameraClarity.clear()
-    sceneDetail.update(t,focus,quality,prefs.motion)
+    sceneDetail.update(t,focus,quality,prefs.motion,state and state.finalRush)
     meshLOD.update(t,focus,prefs.lowGraphics)
     worldVisuals.update(state,t,root,prefs.motion,quality)
     if reliefActive then cameraClarity.update(t,camera.CFrame,root.Position,root.AssemblyLinearVelocity) end
