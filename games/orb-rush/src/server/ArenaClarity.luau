@@ -40,6 +40,7 @@ function C.zones(map)
     for i,pad in ipairs(map.pads) do add(pad.pos,P.padRadius,P.padHeadroom,"pad "..i) end
     add(Vector3.zero,P.bankRadius,P.bankHeadroom,"center bank")
     for i,pos in ipairs(map.vaults) do add(pos,P.bankRadius,P.bankHeadroom,"vault "..i) end
+    for i,pos in ipairs(map.spawns) do add(Vector3.new(pos.X,0,pos.Z),2.1,6,"spawn "..i) end
     return zones
 end
 function C.solids(folder)
@@ -57,6 +58,31 @@ function C.obstruction(zone,solids)
 end
 function C.padZone(pos)
     return {x=pos.X,y=pos.Y,z=pos.Z,radius=P.padRadius,height=P.padHeadroom}
+end
+function C.placeVaults(map)
+    local solids=C.solids(map.folder)
+    local moves=0
+    for i,origin in ipairs(map.vaults) do
+        local function clear(pos)
+            if math.abs(pos.X)>47 or math.abs(pos.Z)>47 or pos.Magnitude<21 then return false end
+            for j,other in ipairs(map.vaults) do if i~=j and (pos-other).Magnitude<21 then return false end end
+            return not C.obstruction({x=pos.X,y=pos.Y,z=pos.Z,radius=P.bankRadius,height=P.bankHeadroom},solids)
+        end
+        if not clear(origin) then
+            local chosen=nil
+            for radius=1,18 do
+                for j=0,15 do
+                    local angle=j*math.pi/8
+                    local pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                    if clear(pos) then chosen=pos; break end
+                end
+                if chosen then break end
+            end
+            if chosen then map.vaults[i]=chosen; moves+=1
+            else warn("ORB_CLARITY_NO_VAULT_SITE",map.folder.Name,origin) end
+        end
+    end
+    map.vaultMoves=moves
 end
 function C.placePads(map)
     local solids=C.solids(map.folder)
