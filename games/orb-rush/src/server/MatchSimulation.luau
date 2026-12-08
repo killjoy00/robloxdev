@@ -35,7 +35,7 @@ Run.Heartbeat:Connect(function()
         local root=rootFor(p); local st=players[p]
         if root and st then StageMechanics.carry(map.mechanism,root,st) end
     end
-    for _,bot in pairs(bots) do StageMechanics.carryBot(map.mechanism,bot) end
+    for _,bot in pairs(bots) do if not bot.flight and not bot.launchFall then StageMechanics.carryBot(map.mechanism,bot) end end
 end)
 task.spawn(function()
     local last=clock()
@@ -102,10 +102,10 @@ task.spawn(function()
                 local s=scores[id]
                 local bankTarget=mode=="vault" and vaultPos or Arena.Bank
                 if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
-                StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t)
+                if not bot.flight and not bot.launchFall then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,map.rush and map.rush.pickups)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,map.rush and map.rush.pickups,map.identity)
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end

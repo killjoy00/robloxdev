@@ -1,0 +1,147 @@
+-- Intentional launch-ring navigation. Compare the walking route against an
+-- approach + flight + exit route. A bot never teleports to a ring or through
+-- solid geometry; flight is a bounded arc along the player ring's trajectory.
+local L={}
+local function planar(v) return Vector3.new(v.X,0,v.Z) end
+local function params(folder)
+    local p=RaycastParams.new(); p.FilterType=Enum.RaycastFilterType.Include
+    p.FilterDescendantsInstances={folder}; p.RespectCanCollide=true
+    return p
+end
+local function surface(position,ray)
+    local hit=workspace:Raycast(position+Vector3.new(0,2,0),Vector3.new(0,-5,0),ray)
+    return hit and math.abs(hit.Position.Y-position.Y)<.65
+end
+local function clearWalk(a,b,ray)
+    local length=(b-a).Magnitude
+    if length<.01 then return true end
+    if workspace:Raycast(a,b-a,ray) then return false end
+    for j=0,math.ceil(length/2) do
+        local p=a:Lerp(b,j/math.ceil(length/2))-Vector3.new(0,3,0)
+        if not surface(p,ray) then return false end
+    end
+    return true
+end
+function L.travelTime(ring)
+    local g=workspace.Gravity
+    return (ring.vertical+math.sqrt(ring.vertical^2+2*g*ring.entry.Y))/g
+end
+function L.choose(bot,goal,remaining,state,now,folder)
+    if not state or not state.open or now<(bot.launchReady or 0) or remaining<1.4 then return nil end
+    local ray=params(folder)
+    local speed=bot.profile.speed
+    local direct=planar(goal-bot.pos).Magnitude
+    if direct<13 then return nil end
+    local best,gain=nil,.10
+    for _,ring in ipairs(state.rings) do
+        local start=ring.entry+Vector3.new(0,3,0)
+        local landing=ring.landing+Vector3.new(0,3,0)
+        local approach=start-ring.direction*3.2
+        local first=(bot.pos-approach).Magnitude
+        local after=planar(goal-landing).Magnitude
+        local flight=L.travelTime(ring)
+        -- Only routes that save actual time, are close enough, are at the
+        -- runner's current elevation and can be entered in the right direction.
+        if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
+            and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
+            and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
+            local saved=direct/speed-(first/speed+3.2/speed+flight+after/speed)
+            if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state}; gain=saved end
+        end
+    end
+    return best
+end
+function L.cancel(bot)
+    bot.launchPlan=nil
+end
+function L.route(bot,goal,remaining,state,now,folder)
+    local plan=bot.launchPlan
+    if plan and (plan.state~=state or not state.open or now>=plan.expires or (plan.goal-goal).Magnitude>8 or remaining<1) then
+        plan=nil; bot.launchPlan=nil
+    end
+    if not plan and now>=(bot.launchThink or 0) then
+        bot.launchThink=now+.4
+        plan=L.choose(bot,goal,remaining,state,now,folder)
+        bot.launchPlan=plan
+    end
+    if not plan then return nil,false end
+    if plan.stage==1 and (bot.pos-plan.approach).Magnitude<=1.25 then plan.stage=2 end
+    local ring=plan.ring
+    local entry=ring.entry+Vector3.new(0,3,0)
+    if plan.stage==2 and (bot.pos-entry).Magnitude<=1.25 then
+        bot.launchPlan=nil
+        local duration=L.travelTime(ring)
+        bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry}
+        bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
+        bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
+        return nil,true
+    end
+    return plan.stage==1 and plan.approach or entry,false
+end
+local function blocked(a,b,ray)
+    local diff=b-a
+    if diff.Magnitude<.001 then return false end
+    -- Test the torso and shoulder envelope, not only the center point.
+    local flat=planar(diff)
+    local right=flat.Magnitude>.01 and Vector3.new(flat.Z,0,-flat.X).Unit or Vector3.xAxis
+    for _,offset in ipairs({Vector3.zero,Vector3.new(0,1.5,0),Vector3.new(0,-1.5,0),right*.8,-right*.8}) do
+        if workspace:Raycast(a+offset,diff,ray) then return true end
+    end
+    return false
+end
+function L.step(bot,now,folder)
+    local f=bot.flight
+    if not f then return false end
+    local ring=f.ring
+    local t=math.clamp(now-f.at,0,f.duration)
+    local alpha=t/f.duration
+    local ray=params(folder)
+    -- Preserve the actual entry offset initially, then converge onto the
+    -- validated landing position. Integrate along short substeps on stalls.
+    local function point(age)
+        local u=age/f.duration
+        local height=ring.entry.Y+ring.vertical*age-.5*workspace.Gravity*age*age
+        return ring.entry+ring.direction*(34*age)+Vector3.new(0,3+height-ring.entry.Y,0)+f.offset*(1-u)
+    end
+    local last=f.last or 0
+    local nextPos=bot.pos
+    local failed=false
+    local n=math.max(1,math.ceil((t-last)/.035))
+    for j=1,n do
+        local p=point(last+(t-last)*j/n)
+        if math.abs(p.X)>55 or math.abs(p.Z)>55 or blocked(nextPos,p,ray) then failed=true; break end
+        nextPos=p
+    end
+    if failed then
+        -- A dynamic obstacle aborts flight into a real downward recovery.
+        -- No scoring, extra impulse, or through-wall repositioning.
+        bot.flight=nil; bot.launchAborts=(bot.launchAborts or 0)+1; bot.launchReady=now+2
+        bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
+        bot.launchFall={at=now,vy=0}
+        return true
+    end
+    f.last=t
+    if alpha>=1 then
+        local hit=workspace:Raycast(nextPos+Vector3.new(0,2,0),Vector3.new(0,-8,0),ray)
+        if hit and math.abs(hit.Position.Y-(nextPos.Y-3))<1 then
+            nextPos=Vector3.new(nextPos.X,hit.Position.Y+3,nextPos.Z)
+        else
+            bot.launchFall={at=now,vy=0}
+        end
+        bot.flight=nil; bot.launchLanded=(bot.launchLanded or 0)+1
+    end
+    bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
+    return true
+end
+function L.fall(bot,now,dt,folder)
+    if not bot.launchFall then return false end
+    local f=bot.launchFall; f.vy=math.max(-80,f.vy-workspace.Gravity*dt)
+    local ray=params(folder)
+    local hit=workspace:Raycast(bot.pos,Vector3.new(0,f.vy*dt-3,0),ray)
+    local pos=hit and hit.Position+Vector3.new(0,3,0) or bot.pos+Vector3.new(0,f.vy*dt,0)
+    if hit then bot.launchFall=nil end
+    bot.pos=pos
+    bot.model:PivotTo(CFrame.new(pos)*bot.model:GetPivot().Rotation)
+    return true
+end
+return L

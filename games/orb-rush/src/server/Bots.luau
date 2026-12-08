@@ -2,6 +2,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Nav=require(script.Parent:WaitForChild("BotNavigation"))
+local Launch=require(script.Parent:WaitForChild("BotLaunch"))
 local Bots={}
 local Visual=require(script.Parent:WaitForChild("BotPresentation"))
 Bots.create=Visual.create
@@ -10,8 +11,12 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity)
     if not bot.model.Parent then return end
+    if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
+        Visual.animate(bot,bot.model:GetPivot(),false,dt,now)
+        return
+    end
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
@@ -22,10 +27,13 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
-    local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed
+    local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed and now<(bot.elevationUntil or 0)
     if not shouldBank and ((now>=bot.retarget and not pursuingElevation) or not bot.target or not bot.target.Parent) then
         bot.retarget=now+profile.think
         local best,utility=nil,-math.huge
+        if bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.elevationUntil and now>=bot.elevationUntil and (bot.pos-bot.target.Position).Magnitude>Rules.PickupRadius then
+            bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}
+        end
         for _,orb in ipairs(orbs:GetChildren()) do
             local kind=orb:GetAttribute("Kind")
             local blocked=bot.avoid[orb]
@@ -34,6 +42,10 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
                 local u=Match.targetUtility(profile,score,kind,dist,planar(orb.Position-bank).Magnitude,remaining)
                 if u>utility then best,utility=orb,u end
             end
+        end
+        if best~=bot.target then
+            Nav.reset(bot)
+            bot.elevationUntil=best and best:GetAttribute("Elevated") and now+4 or nil
         end
         bot.target=best; bot.targetGeneration=best and best:GetAttribute("Generation") or nil
         for orb,entry in pairs(bot.avoid) do if orb.Parent~=orbs or now>=entry.untilTime or entry.generation~=orb:GetAttribute("Generation") then bot.avoid[orb]=nil end end
@@ -51,14 +63,23 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         end
         if nearest then goal=nearest.Position; elevated=false end
     end
-    local dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65)
+    local ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder)
+    if launched then
+        Nav.reset(bot); Visual.pose(bot,"jump",now); Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return
+    end
+    local dest,failed
+    if ringGoal then
+        -- The ring route has already checked its approach/support. Walk
+        -- directly through the staging point and through the hoop.
+        dest,failed=ringGoal,false
+    else dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65) end
     if failed and elevated then bot.avoid[bot.target]={untilTime=now+8,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
     local diff=planar(dest-bot.pos)
     if diff.Magnitude<.35 then Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local dir=diff.Unit
     local speed=profile.speed
     -- Faster bots occasionally dash along the same routes as players.
-    if now>=bot.nextDash and diff.Magnitude>18 then
+    if not ringGoal and now>=bot.nextDash and diff.Magnitude>18 then
         bot.nextDash=now+(power=="dash" and 1.2 or profile.dash); bot.boostUntil=now+.28
     end
     if (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
@@ -82,6 +103,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     local progress=bestPos and (diff.Magnitude-planar(dest-bestPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
+    if ringGoal and bot.stuck>.65 then Launch.cancel(bot); bot.launchReady=now+2; bot.launchThink=now+2 end
     if bot.stuck>1.8 then
         if bot.target then bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0 end
         Nav.reset(bot); bot.stuck=0

@@ -3,6 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local I=require(RS.Shared.IdentityRules)
 local C=require(script.Parent.ArenaClarity)
+local Kinetics=require(script.Parent.ArenaKinetics)
 local D={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function make(parent,name,size,cf,color,alpha,material)
@@ -123,6 +124,13 @@ function D.build(map,id,mode)
         local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
         local support=workspace:Raycast(entry+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
         if not support or math.abs(support.Position.Y-entry.Y)>.5 then return nil end
+        -- Reserve a real directional run-up so bots and players can enter
+        -- from the correct side, even on a raised platform.
+        for j=1,4 do
+            local p=entry-dir*(.8*j)
+            local floor=workspace:Raycast(p+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
+            if not floor or math.abs(floor.Position.Y-entry.Y)>.65 or C.obstruction({x=p.X,y=p.Y,z=p.Z,radius=1.6,height=5.6},solids) then return nil end
+        end
         for _,z in ipairs(zones) do
             if math.abs(z.y-entry.Y)<3 and planar(entry-Vector3.new(z.x,0,z.z)).Magnitude<z.radius+1 then return nil end
         end
@@ -243,6 +251,7 @@ function D.build(map,id,mode)
         for j=1,3 do scenic("Cargo skyline",0,1.5+(j-1)*3,-82,13,2.8,9,j%2==0 and dark or pale,Enum.Material.Metal) end
     end
     state.skyline=skyline
+    state.kinetics=Kinetics.build(map,id,{ground=Color3.fromRGB(35,46,58),accent=color})
     map.identity=state
     return state
 end

@@ -81,6 +81,28 @@ local mapReport={}
 local Tags=game:GetService("CollectionService")
 for _,id in ipairs(__Rules.Maps) do
     local map=__Arena.build(folder,id)
+    local topology=map.topology; local spec=__ArenaLayoutPlan.Maps[id]
+    assert(topology.name==spec.name and #topology.decks==#spec.decks,id.." wrong authored topology")
+    local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
+    local routeChecks=0
+    for _,deck in ipairs(topology.decks) do
+        local hit=workspace:Raycast(deck.pos+Vector3.new(0,6,0),Vector3.new(0,-12,0),ray)
+        assert(hit and hit.Instance==deck.part and math.abs(hit.Position.Y-deck.pos.Y)<.05,id.." missing physical deck")
+        for _,ramp in ipairs(deck.ramps) do
+            local previous=0
+            for i=0,12 do
+                local p=ramp.base:Lerp(ramp.top,i/12)
+                local h=workspace:Raycast(p+Vector3.new(0,10,0),Vector3.new(0,-18,0),ray)
+                assert(h and math.abs(h.Position.Y-p.Y)<1,id.." unsupported ramp sample")
+                if i>0 then assert(math.abs(h.Position.Y-previous)<1.5,id.." ramp discontinuity") end
+                previous=h.Position.Y; routeChecks+=1
+            end
+        end
+    end
+    for _,node in ipairs(map.orbNodes) do
+        local h=workspace:Raycast(node.pos+Vector3.new(0,6,0),Vector3.new(0,-12,0),ray)
+        assert(h and math.abs(node.pos.Y-h.Position.Y-2)<.65,id.." unreachable elevated orb node")
+    end
     local solids=__ArenaClarity.solids(map.folder,map.mechanism)
     if map.mechanism.deck then
         local found=false
@@ -239,6 +261,7 @@ for _,id in ipairs(__Rules.Maps) do
     field.clear(); assert(not field.stepStorm(now+3) and #collectFolder:GetChildren()==0)
     collectFolder:Destroy()
     mapReport[id].rails=#rush.rails; mapReport[id].stormMoved=moving; mapReport[id].powerPickups=before
+    mapReport[id].topology=topology.name; mapReport[id].newDecks=#topology.decks; mapReport[id].routeChecks=routeChecks; mapReport[id].elevatedNodes=#map.orbNodes
     -- Full arena identity pass using the real map and swept obstacle set.
     if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
     __StageMechanics.step(map.mechanism,0,{})
@@ -247,6 +270,23 @@ for _,id in ipairs(__Rules.Maps) do
     assert(#identity.rings==cfg.count,id.." missing launch rings "..#identity.rings)
     assert(__ArenaClarity.scenicModel(identity.skyline),id.." skyline inside arena")
     assert(#identity.skyline:GetChildren()>=5,id.." missing skyline")
+    local animationChecks=0; local changed=0
+    for _,part in ipairs(identity.kinetics.parts) do
+        assert(not part.CanCollide and not part.CanTouch and not part.CanQuery)
+        local base=part.CFrame; local pivot=part:GetAttribute("ScenePivot"); local phase=part:GetAttribute("ScenePhase")
+        local moved=false
+        for j=0,48 do
+            local x,y,z,rx,ry,rz,alpha=__ArenaMotion.sample(part:GetAttribute("SceneMotion"),j*.5,phase,j>=30)
+            part.CFrame=CFrame.new(pivot+Vector3.new(x,y,z))*CFrame.Angles(rx,ry,rz)*CFrame.new(-pivot)*base
+            assert(__ArenaClarity.scenicPart(part),id.." animated scenery entered play")
+            if (part.Position-base.Position).Magnitude>.1 or part.CFrame~=base or (alpha and math.abs(alpha-part.Transparency)>.05) then moved=true end
+            animationChecks+=1
+        end
+        part.CFrame=base
+        if moved then changed+=1 end
+    end
+    assert(changed==#identity.kinetics.parts,id.." static animation part")
+    mapReport[id].animatedParts=changed; mapReport[id].animationChecks=animationChecks
     local raised=0; for _,ring in ipairs(identity.rings) do if ring.entry.Y>1 then raised+=1 end end
     if id=="sky" then assert(raised>=1,"sky missing elevated launch") end
     assert(#identity.legs>=3,id.." too few vault legs")
@@ -303,6 +343,92 @@ for _,id in ipairs(__Rules.Maps) do
         assert(not __ArenaIdentity.launch(identity,ringRider,humanoid,rs,1.1),"ring cooldown")
     end
     ringRider:Destroy()
+    -- Real bot AI, not just a mocked velocity or a direct launch call.
+    -- Start behind each ring with a valuable goal ahead of its landing.
+    local botFolder=Instance.new("Folder"); botFolder.Parent=folder
+    local orbs=Instance.new("Folder"); orbs.Parent=folder
+    local used=0; local flightSteps=0; local raisedUsed=0
+    for _,ring in ipairs(identity.rings) do
+        local start=ring.entry-ring.direction*4+Vector3.new(0,3,0)
+        local target=ring.landing+ring.direction*3+Vector3.new(0,2,0)
+        local bot=__Bots.create(botFolder,1,start)
+        local score=__Rules.new(); score.carry=12
+        local single={open=true,rings={ring}}
+        assert(__BotLaunch.choose(bot,target,60,single,100,map.folder),id.." no useful ring route "..tostring(ring.entry))
+        assert(not __BotLaunch.choose(bot,target,60,{open=false,rings={ring}},100,map.folder),"closed ring chosen")
+        assert(not __BotLaunch.choose(bot,start-ring.direction*20,60,single,100,map.folder),"backwards route chosen")
+        local previous=start; local airborne=false
+        for i=0,50 do
+            local t=100+i*.05
+            __Bots.step(bot,score,orbs,target,60,t,.05,map.folder,"solo",nil,nil,nil,single)
+            assert((bot.pos-previous).Magnitude<=4.5,id.." bot teleported")
+            previous=bot.pos
+            if bot.flight then airborne=true; flightSteps+=1 end
+            if bot.launchLanded then break end
+        end
+        assert(airborne and bot.launchCount==1 and bot.launchLanded==1 and not bot.launchAborts and not bot.flight,id.." bot failed to complete ring "..tostring(ring.entry))
+        assert((Vector3.new(bot.pos.X,0,bot.pos.Z)-ring.landing).Magnitude<1.2,id.." wrong bot landing")
+        assert(score.carry==12 and score.bank==0,"launch altered score")
+        used+=1; if ring.entry.Y>1 then raisedUsed+=1 end
+        bot.model:Destroy()
+    end
+    -- Use real spawned collectibles, normal target scoring and authoritative
+    -- pickup/deposit functions. No forced launchPlan, no synthetic bank goal.
+    local field=__OrbField.create(orbs,Random.new(51),function() return map,"PLAYING",60,true end)
+    local targetLaunches=0; local testedTargets=0
+    for _,ring in ipairs(identity.rings) do
+        local start=ring.entry-ring.direction*4+Vector3.new(0,3,0)
+        local spot=ring.landing+ring.direction*3+Vector3.new(0,2.1,0)
+        local orb=field.spawn("purple",spot,false)
+        if orb then
+            local bot=__Bots.create(botFolder,2,start)
+            local score=__Rules.new()
+            if __BotLaunch.choose(bot,spot,60,identity,200,map.folder) then
+                testedTargets+=1
+                for i=0,60 do
+                    local t=200+i*.05
+                    __Bots.step(bot,score,orbs,Vector3.zero,60,t,.05,map.folder,"solo",nil,nil,nil,identity)
+                    field.collect({{id=bot.id,bot=bot,pos=bot.pos,s=score,slot=1}},0,1,function() end,function() end)
+                    if bot.launchLanded and score.carry==5 then break end
+                end
+                assert(bot.launchCount and bot.launchCount>0 and bot.launchLanded and score.carry==5,id.." failed purposeful orb flight")
+                assert(score.bank==0 and score.collected==1,id.." orb accounting changed")
+                targetLaunches+=1
+            end
+            bot.model:Destroy()
+            field.clear()
+        end
+    end
+    -- Representative unforced collection and banking decisions on the actual
+    -- map from two normal spawn locations, including elevated pickups.
+    for _=1,26 do field.spawn() end
+    for _,node in ipairs(map.orbNodes) do field.spawn("purple",node.pos,true) end
+    local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
+    local scores={__Rules.new(),__Rules.new()}
+    local serial=0; local clock=300
+    for tick=1,280 do
+        local t=clock+tick*.10; local contenders={}
+        __ArenaIdentity.step(identity,tick*.10)
+        __StageMechanics.step(map.mechanism,tick*.10,{},false)
+        for j,bot in ipairs(runners) do
+            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity)
+            table.insert(contenders,{id=bot.id,bot=bot,pos=bot.pos,s=scores[j],slot=j})
+        end
+        serial=field.collect(contenders,serial,2,function() end,function() end)
+        for j,bot in ipairs(runners) do
+            if Vector3.new(bot.pos.X,0,bot.pos.Z).Magnitude<=__Rules.BankRadius and bot.pos.Y<8 then __Rules.deposit(scores[j]) end
+        end
+        if tick%10==0 then task.wait(.06) end
+    end
+    local earned=scores[1].collected+scores[2].collected
+    local banked=scores[1].bank+scores[2].bank
+    assert(earned>0 and banked>0,id.." normal bots failed collection or deposit: collected="..earned.." banked="..banked.." carry="..scores[1].carry..","..scores[2].carry.." positions="..tostring(runners[1].pos)..","..tostring(runners[2].pos))
+    local organic=(runners[1].launchCount or 0)+(runners[2].launchCount or 0)
+    for _,bot in ipairs(runners) do bot.model:Destroy() end
+    field.clear()
+    orbs:Destroy(); botFolder:Destroy()
+    mapReport[id].targetLaunches=targetLaunches; mapReport[id].targetCases=testedTargets; mapReport[id].ordinaryLaunches=organic; mapReport[id].ordinaryBanked=banked; mapReport[id].ordinaryCollected=earned
+    mapReport[id].botLaunches=used; mapReport[id].botFlightSteps=flightSteps; mapReport[id].botRaisedLaunches=raisedUsed
     if cfg.period>0 then __ArenaIdentity.step(identity,cfg.open+.1); assert(not identity.open,id.." timed ring never closes") end
     __ArenaIdentity.step(identity,75); assert(identity.open and identity.final)
     __RushFeatures.updateRoutes(rush,80,true); assert(rush.rails[2].active,"final shortcut closed")
