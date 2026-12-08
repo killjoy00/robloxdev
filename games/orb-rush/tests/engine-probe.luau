@@ -245,6 +245,10 @@ for _,id in ipairs(__Rules.Maps) do
     local identity=__ArenaIdentity.build(map,id,"vault")
     local cfg=__IdentityRules.Config[id]
     assert(#identity.rings==cfg.count,id.." missing launch rings "..#identity.rings)
+    assert(__ArenaClarity.scenicModel(identity.skyline),id.." skyline inside arena")
+    assert(#identity.skyline:GetChildren()>=5,id.." missing skyline")
+    local raised=0; for _,ring in ipairs(identity.rings) do if ring.entry.Y>1 then raised+=1 end end
+    if id=="sky" then assert(raised>=1,"sky missing elevated launch") end
     assert(#identity.legs>=3,id.." too few vault legs")
     local prev=nil; local checked,travel=0,0
     local geometry=__ArenaClarity.solids(map.folder,map.mechanism)
@@ -271,7 +275,7 @@ for _,id in ipairs(__Rules.Maps) do
         assert(not __ArenaIdentity.launch(identity,ringRider,humanoid,rs,1),"backwards ring launch")
         ringRider.AssemblyLinearVelocity=ring.direction*20
         local chosen,impulse=__ArenaIdentity.launch(identity,ringRider,humanoid,rs,1)
-        assert(chosen==ring and impulse.Y==cfg.vertical and humanoid.WalkSpeed==34 and rs.boostUntil==2.25,id.." ring did not launch")
+        assert(chosen==ring and impulse.Y==cfg.vertical and humanoid.WalkSpeed==34 and math.abs(rs.boostUntil-(1+(cfg.glide or 1.25)))<.01,id.." ring did not launch")
         assert(not __ArenaIdentity.launch(identity,ringRider,humanoid,rs,1.1),"ring cooldown")
     end
     ringRider:Destroy()
@@ -292,7 +296,7 @@ for _,id in ipairs(__Rules.Maps) do
     assert(donor.carry==5 and recipient.carry==12 and recipient.bank==0)
     recipient.carry=0; assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],101,clear)==0)
     assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],103,clear)==5)
-    mapReport[id].launchRings=#identity.rings; mapReport[id].vaultLegs=#identity.legs; mapReport[id].vaultChecks=checked; mapReport[id].vaultTravel=math.floor(travel)
+    mapReport[id].launchRings=#identity.rings; mapReport[id].raisedRings=raised; mapReport[id].skylineParts=#identity.skyline:GetChildren(); mapReport[id].vaultLegs=#identity.legs; mapReport[id].vaultChecks=checked; mapReport[id].vaultTravel=math.floor(travel)
     map.folder:Destroy()
 end
 -- Real engine negative control: power range is longer but never through a wall,

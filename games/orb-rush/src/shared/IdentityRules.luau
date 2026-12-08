@@ -5,10 +5,10 @@ I.DepositSeconds=10
 I.RelayCooldown=3
 I.Config={
     stadium={name="SPEED CIRCUIT",final="TRACK FINALE",color={58,231,255},nodes={{-22,0,-16},{21,0,-16},{21,0,16},{-21,0,16}},rings={{-28,-13,1,0},{20,15,0,-1},{-24,18,1,0}},count=3,vertical=56,period=0,open=0,style="lanes",pitch=1.04,relay=8},
-    sky={name="SKY FLIGHT",final="SKY SURGE",color={158,194,255},nodes={{-15,0,-25},{24,0,0},{-14,0,25}},rings={{23,-13,1,0},{-23,13,-1,0},{-20,-22,0,1}},count=3,vertical=70,period=0,open=0,style="spiral",pitch=1.02,relay=8,hover=1.65},
+    sky={name="SKY FLIGHT",final="SKY SURGE",color={158,194,255},nodes={{-15,0,-25},{24,0,0},{-14,0,25}},rings={{8,-42,0,1,5.2},{23,-13,1,0},{-23,13,-1,0},{-20,-22,0,1}},count=3,vertical=70,period=0,open=0,style="spiral",pitch=1.02,relay=8,hover=1.65},
     temple={name="RUIN GATES",final="ANCIENT AWAKENING",color={123,240,165},nodes={{0,0,-24},{-23,0,12},{23,0,12}},rings={{-23,-16,0,1},{23,16,0,-1}},count=2,vertical=60,period=16,open=9,style="cross",pitch=.98,relay=8},
     reactor={name="REACTOR SURGE",final="CORE OVERLOAD",color={255,122,78},nodes={{22,0,0},{0,0,23},{-22,0,0},{0,0,-23}},rings={{-22,-16,1,0},{22,16,-1,0},{17,-23,0,1}},count=3,vertical=64,period=12,open=6,style="double",pitch=1.05,relay=8},
-    frost={name="ICE GLIDE",final="POLAR SURGE",color={151,234,255},nodes={{-26,0,-12},{-26,0,12},{24,0,12}},rings={{-24,-19,0,1},{24,19,0,-1}},count=2,vertical=48,period=0,open=0,style="trail",pitch=.96,relay=8},
+    frost={name="ICE GLIDE",final="POLAR SURGE",color={151,234,255},nodes={{-26,0,-12},{-26,0,12},{24,0,12}},rings={{-24,-19,0,1},{24,19,0,-1}},count=2,vertical=48,glide=1.9,period=0,open=0,style="trail",pitch=.96,relay=8},
     harbor={name="DOCK RELAY",final="HARBOR SIREN",color={255,188,93},nodes={{-23,0,0},{-13,0,24},{23,0,-12}},rings={{-26,-14,0,1},{26,14,0,-1}},count=2,vertical=58,period=0,open=0,style="lanes",pitch=1,relay=10},
 }
 function I.ringsOpen(config,elapsed,final)

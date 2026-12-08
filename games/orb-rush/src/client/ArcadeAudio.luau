@@ -71,6 +71,7 @@ function Audio.create(gui)
     local elapsed=0
     local nextSync=0
     local syncedRound=nil
+    local syncedBase=nil
     local connection
     connection=Run.Heartbeat:Connect(function(dt)
         if not gui.Parent then
@@ -109,8 +110,8 @@ function Audio.create(gui)
         track(tracks.rush,rushMix*.65,step,base.IsPlaying and base.TimePosition or position,active==true)
         -- Countdown playback may have started before the round clock. Align
         -- both layers once to authoritative match elapsed time at GO.
-        if active and playing and state.round~=syncedRound and base.IsLoaded and base.TimeLength>0 then
-            syncedRound=state.round
+        if active and playing and (state.round~=syncedRound or base~=syncedBase) and base.IsLoaded and base.TimeLength>0 then
+            syncedRound=state.round; syncedBase=base
             base.TimePosition=(position or 0)%base.TimeLength
             if tracks.rush.IsLoaded and tracks.rush.TimeLength>0 then tracks.rush.TimePosition=(position or 0)%tracks.rush.TimeLength end
             nextSync=now+1

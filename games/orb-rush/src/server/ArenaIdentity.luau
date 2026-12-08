@@ -36,6 +36,9 @@ function D.build(map,id,mode)
     local folder=Instance.new("Folder"); folder.Name="Arena identity"; folder.Parent=map.folder
     local state={config=cfg,folder=folder,rings={},legs={},signals={},final=false,mode=mode,position=Vector3.zero,relayReady={}}
     local solids=C.solids(map.folder,map.mechanism)
+    if map.mechanism and map.mechanism.gate and not map.mechanism.gate.CanCollide then
+        table.insert(solids,{part=map.mechanism.gate,bounds=C.bounds(map.mechanism.gate)})
+    end
     local zones=C.zones(map)
     local function groundClear(p,r,h)
         if math.abs(p.X)>47 or math.abs(p.Z)>47 then return false end
@@ -116,9 +119,12 @@ function D.build(map,id,mode)
         end
     end
     local function launchClear(entry,dir,vy)
-        if not groundClear(entry,2.2,6) then return nil end
+        if math.abs(entry.X)>47 or math.abs(entry.Z)>47 or C.obstruction({x=entry.X,y=entry.Y,z=entry.Z,radius=2.2,height=6},solids) then return nil end
+        local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
+        local support=workspace:Raycast(entry+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
+        if not support or math.abs(support.Position.Y-entry.Y)>.5 then return nil end
         for _,z in ipairs(zones) do
-            if z.y<3 and planar(entry-Vector3.new(z.x,0,z.z)).Magnitude<z.radius+2 then return nil end
+            if math.abs(z.y-entry.Y)<3 and planar(entry-Vector3.new(z.x,0,z.z)).Magnitude<z.radius+1 then return nil end
         end
         for _,old in ipairs(state.rings) do if planar(entry-old.entry).Magnitude<12 then return nil end end
         for _,rail in ipairs(map.rush and map.rush.rails or {}) do
@@ -126,8 +132,8 @@ function D.build(map,id,mode)
             if math.abs(d:Dot(rail.axis))<rail.half+3 and math.abs(d:Dot(rail.cross))<4 then return nil end
         end
         local gravity=workspace.Gravity
-        local duration=2*vy/gravity
-        local landing=entry+dir*(34*duration)
+        local duration=(vy+math.sqrt(vy*vy+2*gravity*entry.Y))/gravity
+        local landing=planar(entry)+dir*(34*duration)
         if not groundClear(landing,2.2,5.5) then return nil end
         for _,pad in ipairs(map.pads) do if planar(landing-pad.pos).Magnitude<6 then return nil end end
         for j=0,20 do
@@ -139,10 +145,10 @@ function D.build(map,id,mode)
     end
     for _,candidate in ipairs(cfg.rings) do
         if #state.rings>=cfg.count then break end
-        local origin=Vector3.new(candidate[1],0,candidate[2]); local preferred=Vector3.new(candidate[3],0,candidate[4])
+        local origin=Vector3.new(candidate[1],candidate[5] or 0,candidate[2]); local preferred=Vector3.new(candidate[3],0,candidate[4])
         local options={preferred,Vector3.new(-preferred.Z,0,preferred.X),-preferred,Vector3.new(preferred.Z,0,-preferred.X)}
         local entry,dir,landing
-        for radius=0,24,4 do
+        for radius=0,(candidate[5] and 8 or 24),4 do
             if entry then break end
             for n=0,7 do
                 local p=origin+Vector3.new(math.cos(n*math.pi/4)*radius,0,math.sin(n*math.pi/4)*radius)
@@ -155,6 +161,8 @@ function D.build(map,id,mode)
         end
         if entry then
             local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={}}
+            local bodyColor=color:Lerp(Color3.fromRGB(12,20,30),.56)
+            local material=id=="temple" and Enum.Material.Sandstone or (id=="frost" and Enum.Material.Ice or Enum.Material.Metal)
             local right=Vector3.new(dir.Z,0,-dir.X); local mid=entry+Vector3.new(0,3.0,0)
             for j=1,12 do
                 local a=j*math.pi/6; local b=(j+1)*math.pi/6
@@ -162,6 +170,12 @@ function D.build(map,id,mode)
                 local q=mid+right*(math.cos(b)*2.5)+Vector3.new(0,math.sin(b)*2.5,0)
                 local segment=make(folder,"Launch ring",Vector3.new(.20,.20,(q-p).Magnitude),CFrame.lookAt((p+q)*.5,q),color,.10)
                 table.insert(ring.parts,segment)
+                -- Different silhouettes: ancient stone gates, crystalline ice
+                -- braces, industrial housings, and lean sky/stadium flight hoops.
+                if (id=="temple" or id=="reactor" or id=="harbor" or id=="frost") and j%3==0 then
+                    local brace=make(folder,cfg.name.." hoop brace",Vector3.new(.32,.32,.42),CFrame.new(p),bodyColor,.20,material)
+                    table.insert(ring.parts,brace)
+                end
             end
             line(folder,"Launch direction",entry+Vector3.new(0,.075,0),entry+dir*5+Vector3.new(0,.075,0),.36,color,.18)
             local arrow=make(folder,"Launch arrow",Vector3.new(2.4,.08,.7),CFrame.lookAt(entry+dir*4+Vector3.new(0,.11,0),entry+dir*5+Vector3.new(0,.11,0)),color,.18)
@@ -178,6 +192,57 @@ function D.build(map,id,mode)
             table.insert(state.signals,p)
         end
     end
+    -- A large readable north skyline for each arena. All structure stays
+    -- beyond the competition boundary; the existing guard rejects intrusions.
+    local skyline=Instance.new("Folder"); skyline.Name=cfg.name.." skyline"; skyline.Parent=map.scenery
+    local dark=color:Lerp(Color3.fromRGB(20,28,40),.80)
+    local pale=color:Lerp(Color3.fromRGB(231,238,245),.55)
+    local function scenic(name,x,y,z,sx,sy,sz,c,mat,alpha,rotation)
+        return make(skyline,name,Vector3.new(sx,sy,sz),CFrame.new(x,y,z)*CFrame.Angles(0,0,rotation or 0),c,alpha or 0,mat)
+    end
+    if id=="stadium" then
+        for _,x in ipairs({-29,29}) do
+            scenic("Race gantry tower",x,12,-81,5,24,7,dark,Enum.Material.Metal)
+            scenic("Race floodlights",x,24,-81,12,2,4,pale,Enum.Material.Neon,.12)
+        end
+        scenic("Grand prix gantry",0,22,-81,60,3,5,dark,Enum.Material.Metal)
+        for x=-25,25,10 do scenic("Race signal",x,21,-77.9,6,.75,.35,color,Enum.Material.Neon,.15) end
+    elseif id=="sky" then
+        for _,x in ipairs({-19,19}) do
+            scenic("Floating island",x,-5,-80,26,6,23,dark,Enum.Material.Metal)
+            local engine=scenic("Suspension engine",x,-9,-80,10,2,10,color,Enum.Material.Neon,.2); engine.Shape=Enum.PartType.Ball
+            scenic("Flight tower",x,5,-80,4,16,4,pale,Enum.Material.Metal)
+            scenic("Flight beacon",x,14,-80,6,2,6,color,Enum.Material.Neon,.12)
+        end
+        scenic("Cloud bridge silhouette",0,-3,-80,15,2,8,pale,Enum.Material.Metal,.12)
+    elseif id=="temple" then
+        for tier=1,4 do scenic("Ancient stepped sanctuary",0,tier*2.5-1,-87,52-tier*9,5,36-tier*5,Color3.fromRGB(151-tier*7,135-tier*6,102-tier*4),Enum.Material.Sandstone) end
+        for _,x in ipairs({-26,26}) do
+            scenic("Guardian obelisk",x,8,-80,5,16,5,dark,Enum.Material.Sandstone)
+            scenic("Ancient glyph",x,10,-77,2,6,.3,color,Enum.Material.Neon,.25)
+        end
+        scenic("Sanctuary crown",0,10.5,-87,11,3,9,color,Enum.Material.Neon,.25)
+    elseif id=="reactor" then
+        local reactor=scenic("Containment vessel",0,12,-84,18,24,18,dark,Enum.Material.Metal); reactor.Shape=Enum.PartType.Cylinder; reactor.CFrame*=CFrame.Angles(0,0,math.pi/2)
+        for h=5,23,6 do local coil=scenic("Reactor energy coil",0,h,-84,1,22,22,color,Enum.Material.Neon,.18); coil.Shape=Enum.PartType.Cylinder; coil.CFrame*=CFrame.Angles(0,0,math.pi/2) end
+        for _,x in ipairs({-24,24}) do scenic("Cooling stack",x,12,-84,7,24,9,dark,Enum.Material.Metal); scenic("Warning band",x,22,-84,7.5,1.5,9.5,color,Enum.Material.Neon,.16) end
+    elseif id=="frost" then
+        for j=1,5 do
+            local h=12+j%3*5
+            scenic("Glacial crystal spire",(j-3)*11,h/2-1,-85,8,h,11,pale,Enum.Material.Ice,.13,(j%2==0 and 1 or -1)*.23)
+        end
+        scenic("Polar research canopy",0,5,-77,27,1.5,9,dark,Enum.Material.Metal)
+        scenic("Research canopy light",0,5.7,-72.3,27,.3,.4,color,Enum.Material.Neon,.18)
+    else
+        for _,x in ipairs({-22,22}) do
+            scenic("Dock crane tower",x,14,-84,4,28,5,dark,Enum.Material.Metal)
+            scenic("Crane boom",x*.5,26,-84,25,2,2.5,pale,Enum.Material.Metal)
+            scenic("Crane cable",x*.35,19,-84,.25,12,.25,dark,Enum.Material.Metal)
+            scenic("Crane hook",x*.35,12,-84,2.5,1.2,2.5,color,Enum.Material.Neon,.15)
+        end
+        for j=1,3 do scenic("Cargo skyline",0,1.5+(j-1)*3,-82,13,2.8,9,j%2==0 and dark or pale,Enum.Material.Metal) end
+    end
+    state.skyline=skyline
     map.identity=state
     return state
 end
@@ -218,11 +283,12 @@ function D.launch(state,root,hum,st,t)
     if flat.Magnitude<4 then return nil end
     for _,ring in ipairs(state.rings) do
         local delta=root.Position-ring.entry
-        if planar(delta).Magnitude<3 and delta.Y>1 and delta.Y<6.5 and flat.Unit:Dot(ring.direction)>.45 then
+        local across=Vector3.new(ring.direction.Z,0,-ring.direction.X)
+        if math.abs(delta:Dot(across))<1.25 and math.abs(delta:Dot(ring.direction))<2.4 and delta.Y>1.8 and delta.Y<5.2 and flat.Unit:Dot(ring.direction)>.60 then
             st.launchAt=t+(state.config.name=="SPEED CIRCUIT" and .9 or 1.5)
             st.padAt=t+1
             if t>=st.boostUntil then st.boostStart=t end
-            st.boostUntil=t+1.25
+            st.boostUntil=t+(state.config.glide or 1.25)
             hum.WalkSpeed=34
             local impulse=ring.direction*34+Vector3.new(0,ring.vertical,0)
             root.AssemblyLinearVelocity=impulse
