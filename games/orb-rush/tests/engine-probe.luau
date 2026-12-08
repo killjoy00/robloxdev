@@ -27,14 +27,16 @@ repeat
 until os.clock()>=deadline
 for _,name in ipairs(names) do assert(loaded[name],"asset not loadable: "..name) end
 local lobby=__Arena.lobby(folder)
-local parts,billboards,displays,prompts=0,0,0,0
+local parts,billboards,displays,prompts,floorLabels=0,0,0,0,0
 for _,obj in ipairs(lobby.folder:GetDescendants()) do
     if obj:IsA("BasePart") then parts+=1
     elseif obj:IsA("BillboardGui") then billboards+=1
-    elseif obj:IsA("SurfaceGui") then displays+=1
+    elseif obj:IsA("SurfaceGui") then
+        if obj.Name=="Training floor label" then floorLabels+=1; assert(obj.Face==Enum.NormalId.Top and not obj.AlwaysOnTop)
+        else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=110 and billboards<=6 and displays==3 and prompts==3,"lobby clutter or lost destinations")
+assert(parts<=110 and billboards<=6 and displays==3 and prompts==3 and floorLabels==2,"lobby clutter or lost destinations")
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
@@ -48,10 +50,45 @@ for _,p in ipairs(lobby.folder:GetDescendants()) do
 end
 assert(#lobbyBlocks==0,"lobby sightline obstructions: "..table.concat(lobbyBlocks,", "))
 assert(math.abs(lobby.podium[1].X-__ClarityPlan.podium[1])<.01)
+-- Independently check a direct line to each fixed display and destination
+-- from low, normal and elevated spawn eye heights, not only the central strip.
+local sightTargets={}
+for _,name in ipairs({"Leaderboard screen","Season screen","Match screen","Locker sign","Trial start","Trial finish","sprint label","reflex label"}) do
+    local target=lobby.folder:FindFirstChild(name,true)
+    assert(target and target:IsA("BasePart"),name)
+    table.insert(sightTargets,target)
+end
+local sightReport={}
+for _,target in ipairs(sightTargets) do
+    local clear=0; local blocked={}
+    for _,height in ipairs({2.8,4.5,7}) do
+        local from=lobby.spawn.Position+Vector3.new(0,height,0)
+        local hit=__ArenaClarity.sightline(lobby.folder,from,target.Position,target)
+        if not hit then clear+=1 else table.insert(blocked,hit.Name) end
+    end
+    assert(clear>=2,target.Name.." sightline obstructed: "..table.concat(blocked,", "))
+    sightReport[target.Name]=clear
+end
+-- Negative control: invisible-to-physics decoration must still block vision.
+local visualBlock=Instance.new("Part")
+visualBlock.Name="Sightline negative control"; visualBlock.Anchored=true; visualBlock.CanCollide=false; visualBlock.CanTouch=false; visualBlock.CanQuery=false
+local eye=lobby.spawn.Position+Vector3.new(0,4.5,0)
+local target=sightTargets[1]
+visualBlock.Size=Vector3.new(2,2,2); visualBlock.Position=(eye+target.Position)/2; visualBlock.Parent=lobby.folder
+assert(__ArenaClarity.sightline(lobby.folder,eye,target.Position,target)==visualBlock,"noncolliding visual blocker missed")
+visualBlock:Destroy()
 local mapReport={}
 for _,id in ipairs(__Rules.Maps) do
     local map=__Arena.build(folder,id)
-    local solids=__ArenaClarity.solids(map.folder)
+    local solids=__ArenaClarity.solids(map.folder,map.mechanism)
+    if map.mechanism.deck then
+        local found=false
+        for _,entry in ipairs(solids) do if entry.part==map.mechanism.deck then
+            found=true
+            assert(entry.bounds.x==map.mechanism.origin.X and entry.bounds.hx>=map.mechanism.deck.Size.X/2+map.mechanism.sweepHalf)
+        end end
+        assert(found,"missing continuous shuttle envelope")
+    end
     local blockers={}
     for _,zone in ipairs(__ArenaClarity.zones(map)) do
         local blocker=__ArenaClarity.obstruction(zone,solids)
@@ -109,8 +146,11 @@ for i=1,6 do
     for _,p in ipairs(bot.model:GetDescendants()) do if p:IsA("BasePart") then
         assert(not p.CanCollide and not p.CanQuery and not p.CanTouch)
     end end
+    bot.model:SetAttribute("OrbRushTeam","cyan")
+    __BotPresentation.animate(bot,cf,false,.1,101.1)
+    assert(bot.nameLabel.TextColor3==bot.chest.Color:Lerp(Color3.new(1,1,1),.15),"team nameplate mismatch")
     assert(bot.eyes[1].Transparency==0 and bot.eyes[2].Transparency==0 and bot.visor.Transparency==1)
     bot.model:Destroy()
 end
 folder:Destroy()
-return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6,corridorBlockers=#lobbyBlocks,maps=mapReport}
+return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6,corridorBlockers=#lobbyBlocks,floorLabels=floorLabels,sightlines=sightReport,maps=mapReport}

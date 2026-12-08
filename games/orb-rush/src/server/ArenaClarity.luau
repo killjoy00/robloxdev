@@ -43,12 +43,31 @@ function C.zones(map)
     for i,pos in ipairs(map.spawns) do add(Vector3.new(pos.X,0,pos.Z),2.1,6,"spawn "..i) end
     return zones
 end
-function C.solids(folder)
+function C.solids(folder,mechanism)
     local out={}
     for _,p in ipairs(folder:GetDescendants()) do
-        if p:IsA("BasePart") and p.CanCollide then table.insert(out,{part=p,bounds=C.bounds(p)}) end
+        if p:IsA("BasePart") and p.CanCollide then
+            local b=C.bounds(p)
+            if mechanism and p==mechanism.deck then
+                -- Cover the full shuttle cycle, including its opposite terminal.
+                b=P.sweepX(b,mechanism.origin.X,mechanism.sweepHalf)
+            end
+            table.insert(out,{part=p,bounds=b})
+        end
     end
     return out
+end
+-- Camera visibility is different from collision. Test visible parts in their
+-- actual oriented coordinate system, including non-queryable scenery.
+function C.sightline(folder,from,to,target)
+    for _,p in ipairs(folder:GetDescendants()) do
+        if p:IsA("BasePart") and p~=target and p.Transparency<.90 then
+            local a,b=p.CFrame:PointToObjectSpace(from),p.CFrame:PointToObjectSpace(to)
+            local s=p.Size*.5
+            if P.segmentBox(a.X,a.Y,a.Z,b.X,b.Y,b.Z,s.X,s.Y,s.Z) then return p end
+        end
+    end
+    return nil
 end
 function C.obstruction(zone,solids)
     for _,entry in ipairs(solids) do
@@ -60,7 +79,7 @@ function C.padZone(pos)
     return {x=pos.X,y=pos.Y,z=pos.Z,radius=P.padRadius,height=P.padHeadroom}
 end
 function C.placeVaults(map)
-    local solids=C.solids(map.folder)
+    local solids=C.solids(map.folder,map.mechanism)
     local moves=0
     for i,origin in ipairs(map.vaults) do
         local function clear(pos)
@@ -85,7 +104,7 @@ function C.placeVaults(map)
     map.vaultMoves=moves
 end
 function C.placeSpawns(map)
-    local solids=C.solids(map.folder)
+    local solids=C.solids(map.folder,map.mechanism)
     local moves=0
     for i,origin in ipairs(map.spawns) do
         local function clear(pos)
@@ -110,7 +129,7 @@ function C.placeSpawns(map)
     map.spawnMoves=moves
 end
 function C.placePads(map)
-    local solids=C.solids(map.folder)
+    local solids=C.solids(map.folder,map.mechanism)
     local moves=0
     for _,pad in ipairs(map.pads) do
         if pad.pos.Y>.1 then continue end -- raised pads use their authored supporting decks

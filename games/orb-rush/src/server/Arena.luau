@@ -341,8 +341,24 @@ function Arena.lobby(parent)
     for _,side in ipairs({-1,1}) do
         p("Promenade edge",side*8,.045,20,.14,.035,96,trim,Enum.Material.SmoothPlastic,false).Transparency=.55
     end
-    p("Collect bay",-24,.035,-5,12,.06,10,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false).Transparency=.55
-    p("Bank bay",24,.035,-5,14,.06,12,Color3.fromRGB(107,85,45),Enum.Material.SmoothPlastic,false).Transparency=.55
+    local collectBay=p("Collect bay",-24,.035,-5,12,.06,10,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false)
+    local bankBay=p("Bank bay",24,.035,-5,14,.06,12,Color3.fromRGB(107,85,45),Enum.Material.SmoothPlastic,false)
+    collectBay.Transparency=.32; bankBay.Transparency=.32
+    -- Floor lettering identifies training for returning players without adding
+    -- new geometry, floating signs, sightline blockers or collision.
+    local function floorLabel(bay,title,color)
+        local gui=Instance.new("SurfaceGui")
+        gui.Name="Training floor label"; gui.Face=Enum.NormalId.Top
+        gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=36
+        gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.Parent=bay
+        local text=Instance.new("TextLabel")
+        text.Name="Station name"; text.BackgroundTransparency=1; text.Size=UDim2.fromScale(.92,.20)
+        text.AnchorPoint=Vector2.new(.5,1); text.Position=UDim2.fromScale(.5,.96)
+        text.Text=title; text.TextColor3=color; text.Font=Enum.Font.GothamMedium
+        text.TextScaled=true; text.TextStrokeTransparency=.8; text.Parent=gui
+    end
+    floorLabel(collectBay,"COLLECT",Color3.fromRGB(204,245,250))
+    floorLabel(bankBay,"BANK",Color3.fromRGB(255,232,173))
     local practice=Instance.new("Folder"); practice.Name="Training"; practice.Parent=folder
     -- Minimal practice collector and bank. Same foundation and scoring radius.
     local orb=flat(practice,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,1.9,1.9,1.9,Arena.Colors.cyan,Enum.Material.Neon,false)
@@ -450,7 +466,7 @@ function Arena.orb(parent,kind,position)
     end
     local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=5.5; l.Enabled=false; l.Parent=p
     if kind~="cyan" then
-        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(38,20); label.StudsOffset=Vector3.new(0,1.75,0); label.MaxDistance=22; label.AlwaysOnTop=false; label.Parent=p
+        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(38,20); label.StudsOffset=Vector3.new(0,1.75,0); label.MaxDistance=22; label.AlwaysOnTop=false; label.Enabled=false; label.Parent=p
         local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.45; value.Font=Enum.Font.GothamMedium; value.TextSize=14; value.Parent=label
     end
     local att=Instance.new("Attachment"); att.Parent=p

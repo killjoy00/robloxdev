@@ -1,7 +1,7 @@
 name: Orb Rush clarity geometry smoke
 on:
   push:
-    branches: [orb-rush/clarity-pass]
+    branches: [orb-rush/clarity-pass, orb-rush/clarity-followup]
     paths: [games/orb-rush/tests/clarity-smoke-request.json]
 permissions:
   contents: read
