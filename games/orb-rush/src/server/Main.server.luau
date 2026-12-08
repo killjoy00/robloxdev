@@ -485,8 +485,13 @@ local function begin()
     mapId=chosen; mode=Modes.choose(modeVotes)
     maps:ClearAllChildren()
     local valid
-    map,valid=RoundLayout.build(maps,mapId,mode,rng)
-    if not valid then warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode); return false end
+    local reason
+    map,valid,reason=RoundLayout.build(maps,mapId,mode,rng)
+    if not valid then
+        warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode,reason)
+        for p,st in pairs(players) do if st.queued then fx:FireClient(p,"layoutUnavailable") end end
+        return false
+    end
     ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
     local roster={}
@@ -558,14 +563,14 @@ local function begin()
             wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
             eventPreview=nil
             if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
-                chargePos=Clarity.eventSite(map,rng,{pos,vaultPos},orbFolder,3)
+                chargePos=map.plan.charge
                 chargeUntil=chargePos and clock()+10 or 0; chargeUsed={}
                 map.chargeSpot=chargePos
                 if chargePos then fx:FireAllClients("chargeOpen",chargePos,chargeUntil) end
             end
             if e.at==43 and mode~="vault" then
                 local _,theme=Career.season(os.time())
-                relayPos=Clarity.eventSite(map,rng,chargePos and {pos,chargePos} or {pos},orbFolder,6)
+                relayPos=map.plan.relay
                 relayUntil=relayPos and clock()+12 or 0; map.relaySpot=relayPos
                 if relayPos then fx:FireAllClients("relay",relayPos,relayUntil,theme.event) end
             end

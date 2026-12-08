@@ -6,6 +6,7 @@ local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
 local Rush=require(RS.Shared.RushRules)
 local Pool=require(script.Parent.OrbPool)
+local Placement=require(script.Parent.FeaturePlacement)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context)
@@ -19,6 +20,7 @@ function Field.create(orbFolder,rng,context)
     end
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
+        if not Placement.orbFree(map.plan,pos,elevated) then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)

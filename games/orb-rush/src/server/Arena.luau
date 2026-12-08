@@ -251,12 +251,25 @@ function Arena.build(parent,id,layoutRng)
     end
     return result
 end
+function Arena.applyLayout(map,plan)
+    local i=0
+    for _,pad in ipairs(map.pads) do
+        if pad.pos.Y<.1 then
+            i+=1; local pos=assert(plan.pads[i],"missing planned pad")
+            local delta=pos-pad.pos
+            for _,part in ipairs(pad.folder:GetDescendants()) do if part:IsA("BasePart") then part.CFrame+=delta end end
+            pad.pos=pos
+        end
+    end
+    map.groundPadCount=i
+    assert(i==#plan.pads,"planned pad count mismatch")
+end
 function Arena.modeArt(map,mode)
     local specs={
         solo={title="SOLO RUSH",sub="YOUR BANK • YOUR SCORE",color=Arena.Colors.cyan},
         teams={title="TEAM RUSH",sub="CYAN + GOLD • BANK FOR YOUR TEAM",color=Color3.fromRGB(116,226,170)},
         vault={title="VAULT HUNT",sub="FOLLOW THE ACTIVE GOLD VAULT",color=Arena.Colors.gold},
-        haul={title="FULL HAUL",sub="FILL 12 • BANK COMPLETE LOADS",color=Arena.Colors.purple},
+        haul={title="FULL HAUL",sub="FILL YOUR CARRY • BANK COMPLETE LOADS",color=Arena.Colors.purple},
         coop={title="CO-OP RUSH",sub="FILL THE SHARED VAULT",color=Color3.fromRGB(74,240,195)},
         power={title="POWER RUSH",sub="COLLECT TEMPORARY POWERS",color=Color3.fromRGB(255,149,91)}
     }

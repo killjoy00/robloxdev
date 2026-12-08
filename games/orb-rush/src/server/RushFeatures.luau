@@ -33,6 +33,34 @@ function F.build(map,mode)
         end
         return true
     end
+    local function materialize(center,axis,half,timed)
+        local cross=Vector3.new(axis.Z,0,-axis.X)
+        local name=timed and "Timed shortcut" or "Grind rail"
+        local color=timed and colors.dash or colors.magnet
+        local cf=CFrame.lookAt(center+Vector3.new(0,.12,0),center+Vector3.new(0,.12,0)+axis)
+        local bed=art(folder,name.." bed",Vector3.new(3.8,.12,half*2),cf,color)
+        bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
+        local line=art(folder,name.." energy",Vector3.new(.80,.09,half*2),cf+Vector3.new(0,.10,0),color)
+        -- Low twin steel guide rails, with no colliding bars above the floor.
+        for _,sideOffset in ipairs({-.9,.9}) do
+            local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
+            guide.Material=Enum.Material.Metal
+        end
+        local ends={}
+        for _,sign in ipairs({-1,1}) do
+            table.insert(ends,art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color))
+        end
+        bed.Transparency=.18
+        local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
+        local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.TextTransparency=.30; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
+        table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,text=title})
+    end
+    if map.plan then
+        for _,timed in ipairs({false,true}) do
+            for _,spec in ipairs(map.plan.rails) do if spec.timed==timed then materialize(spec.center,spec.axis,spec.half,timed) end end
+        end
+        map.rush=state; return state
+    end
     local function order(values)
         if map.layoutRng then for i=#values,2,-1 do local j=map.layoutRng:NextInteger(1,i); values[i],values[j]=values[j],values[i] end end
         return values
@@ -51,25 +79,7 @@ function F.build(map,mode)
                         for _,offset in ipairs(order({0,-16,16,-29,29})) do
                             local center=cross*lateral*side+axis*offset
                             if clear(center,axis,half) then
-                                local name=timed and "Timed shortcut" or "Grind rail"
-                                local color=timed and colors.dash or colors.magnet
-                                local cf=CFrame.lookAt(center+Vector3.new(0,.12,0),center+Vector3.new(0,.12,0)+axis)
-                                local bed=art(folder,name.." bed",Vector3.new(3.8,.12,half*2),cf,color)
-                                bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
-                                local line=art(folder,name.." energy",Vector3.new(.80,.09,half*2),cf+Vector3.new(0,.10,0),color)
-                                -- Low twin steel guide rails, with no colliding bars above the floor.
-                                for _,sideOffset in ipairs({-.9,.9}) do
-                                    local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
-                                    guide.Material=Enum.Material.Metal
-                                end
-                                local ends={}
-                                for _,sign in ipairs({-1,1}) do
-                                    table.insert(ends,art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color))
-                                end
-                                bed.Transparency=.18
-                                local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
-                                local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.TextTransparency=.30; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
-                                table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,text=title})
+                                materialize(center,axis,half,timed)
                                 found=true; break
                             end
                         end
@@ -156,12 +166,15 @@ function F.spawnPowers(state,map,field,t,remaining)
     -- Rotate protected, tested ground sites rather than dropping on a bank,
     -- spawn, launch pad or another pickup.
     local points={}
+    if map.plan then for _,p in ipairs(map.plan.powerSites) do table.insert(points,p) end else
     for _,hotspot in ipairs(map.hotspots) do
         for _,offset in ipairs({Vector3.zero,Vector3.new(5,0,0),Vector3.new(-5,0,0),Vector3.new(0,0,5),Vector3.new(0,0,-5)}) do table.insert(points,hotspot+offset) end
     end
     for _,x in ipairs({-34,-24,24,34}) do for _,z in ipairs({-12,0,12}) do table.insert(points,Vector3.new(x,0,z)) end end
+    end
     local zones=Clarity.zones(map)
     local function safe(pos)
+        if map.plan then return true end -- sites reserved in unified plan, ordinary orbs excluded
         for _,zone in ipairs(zones) do if zone.y<3 and planar(pos-Vector3.new(zone.x,0,zone.z)).Magnitude<zone.radius+1.5 then return false end end
         for _,pickup in ipairs(state.pickups) do if (pickup.part.Position-pos).Magnitude<8 then return false end end
         for _,rail in ipairs(state.rails) do local d=pos-rail.center; if math.abs(d:Dot(rail.axis))<rail.half+2 and math.abs(d:Dot(rail.cross))<3 then return false end end
@@ -192,10 +205,12 @@ function F.spawnCapacity(state,map,field,t,remaining)
     local best,bestDistance=nil,-1
     -- Choose the farthest reachable clear ground location across a dense
     -- deterministic grid. Reserve this location before normal orb spawning.
+    if map.plan then best=map.plan.capacity+Vector3.new(0,2.1,0) else
     for x=-50,50,5 do for z=-50,50,5 do
         local pos=Vector3.new(x,2.1,z); local d=planar(pos).Magnitude
         if d>bestDistance and d>=45 and field.clearSpot(map,pos,false) then best=pos; bestDistance=d end
     end end
+    end
     if not best then state.capacityNext=t+2; return nil end
     local color=Color3.fromRGB(107,255,164)
     local p=art(state.folder,"Carry capacity upgrade",Vector3.new(2.3,2.3,2.3),CFrame.new(best)*CFrame.Angles(0,math.pi/4,0),Color3.fromRGB(34,84,65))
