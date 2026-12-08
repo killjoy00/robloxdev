@@ -56,8 +56,8 @@ task.spawn(function()
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position) end
-                        local rail=RushFeatures.ride(map.rush,root,hum,st,t)
-                        if rail and t>=(st.railCueAt or 0) then st.railCueAt=t+2; fx:FireClient(p,"rail",rail.timed,root.Position) end
+                        local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
+                        if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t) end
                         if t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
                                 if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
@@ -66,7 +66,8 @@ task.spawn(function()
                                         root.AssemblyLinearVelocity=Vector3.new(root.AssemblyLinearVelocity.X,66,root.AssemblyLinearVelocity.Z)
                                         hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump")
                                     else
-                                        st.boostUntil=t+1.25; st.boostStart=t; hum.WalkSpeed=34
+                                        if t>=st.boostUntil then st.boostStart=t end
+                                        st.boostUntil=t+1.25; hum.WalkSpeed=34
                                         local direction=planar(root.AssemblyLinearVelocity)
                                         if direction.Magnitude>.5 then root.AssemblyLinearVelocity=direction.Unit*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
                                     end
@@ -96,7 +97,9 @@ task.spawn(function()
                 local bankTarget=mode=="vault" and vaultPos or Arena.Bank
                 if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
                 StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t)
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,RushFeatures.power(map.rush,id,t))
+                local power=RushFeatures.power(map.rush,id,t)
+                local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,map.rush and map.rush.pickups)
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end

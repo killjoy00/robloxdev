@@ -156,7 +156,7 @@ local function stateFor(p,rows,counts)
     stateEvent:FireClient(p,{
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
-        coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
+        coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
@@ -327,7 +327,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local power=map.rush and map.rush.powers[p.UserId]
         if Rush.consumeJump(power,t,hum.FloorMaterial==Enum.Material.Air,root.Position.Y,root.AssemblyLinearVelocity.Y) then
             local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z)
-            hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump"); fx:FireClient(p,"powerJump",root.Position)
+            hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump"); fx:FireClient(p,"powerJump",root.Position,t)
         end
     elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then
         local root,hum=rootFor(p)
@@ -365,7 +365,13 @@ end
 local function deposit(id,s,pos,p,bot,bankTarget)
     local amount=Rules.deposit(s)
     if amount==0 then return end
-    if mode=="coop" then coopBank+=amount end
+    if mode=="coop" then
+        local alreadyWon=Rush.coopWon(coopBank,coopGoal)
+        coopBank+=amount
+        if not alreadyWon and Rush.coopWon(coopBank,coopGoal) then
+            for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
+        end
+    end
     if mode=="teams" and map.rush and teams[id] then
         local team=teams[id]
         if Rush.teamDeposit(map.rush.teams[team],id,amount) then
@@ -383,7 +389,7 @@ end
 require(script.Parent:WaitForChild("MatchSimulation")).start({
     snapshot=function()
         return {phase=phase,endsAt=endsAt,map=map,participants=participants,bots=bots,players=players,
-            scores=scores,seats=seats,claimSerial=claimSerial,slots=slots,mode=mode,vaultPos=vaultPos,
+            scores=scores,seats=seats,claimSerial=claimSerial,slots=slots,mode=mode,vaultPos=vaultPos,teams=teams,
             relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round}
     end,
     setClaimSerial=function(value) claimSerial=value end,

@@ -262,12 +262,13 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.power and workspace:GetServerTimeNow()<(s.powerUntil or 0) then
             local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
             hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
-        elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
-        elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM GOAL • "..math.min(3,s.teamGoal.hauls).."/3 full hauls • "..math.min(2,s.teamGoal.count).."/2 runners"
         elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
-        elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
+        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to 12 for the team goal" or "Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
+        elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
+        elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
+        elseif s.mode=="power" and #(s.powerTargets or {})>0 then hint.Text="COLLECT A POWER • magnet, jump or dash"
         elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal

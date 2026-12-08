@@ -52,6 +52,11 @@ function F.build(map,mode)
                                 local bed=art(folder,name.." bed",Vector3.new(2.8,.12,half*2),cf,color)
                                 bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
                                 local line=art(folder,name.." energy",Vector3.new(.42,.09,half*2),cf+Vector3.new(0,.10,0),color)
+                                -- Low twin steel guide rails, with no colliding bars above the floor.
+                                for _,sideOffset in ipairs({-.9,.9}) do
+                                    local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
+                                    guide.Material=Enum.Material.Metal
+                                end
                                 local ends={}
                                 for _,sign in ipairs({-1,1}) do
                                     table.insert(ends,art(folder,name.." entry",Vector3.new(3.4,.10,1.3),cf+axis*half*sign,color))
@@ -98,7 +103,7 @@ function F.railAt(state,pos,direction)
     for _,rail in ipairs(state.rails) do
         local d=pos-rail.center
         if rail.active and R.onRail(d:Dot(rail.axis),d:Dot(rail.cross),d.Y,rail.half)
-            and math.abs(direction:Dot(rail.axis))>.25 then return rail end
+            and math.abs(direction:Dot(rail.axis))>.65 then return rail end
     end
     return nil
 end
@@ -108,11 +113,13 @@ function F.ride(state,root,hum,st,t)
     if d.Magnitude<3 then return nil end
     local rail=F.railAt(state,root.Position,d.Unit)
     if not rail then return nil end
-    st.railAt=t+.35; st.boostStart=t; st.boostUntil=t+1.25
+    st.railAt=t+.35
+    if t>=st.boostUntil then st.boostStart=t end
+    st.boostUntil=t+1.25
     hum.WalkSpeed=R.RailSpeed
     local direction=rail.axis*(d:Dot(rail.axis)>0 and 1 or -1)
     root.AssemblyLinearVelocity=direction*R.RailSpeed+Vector3.new(0,v.Y,0)
-    return rail
+    return rail,direction
 end
 function F.rideBot(state,bot,t)
     if not state or t<(bot.railAt or 0) then return end
@@ -129,22 +136,40 @@ function F.spawnPowers(state,map,field,t,remaining)
     if not state or not R.powerMode(state.mode) or remaining<=10 or t<state.nextPower then return end
     F.clearPickups(state); state.nextPower=t+13; state.cycle+=1
     local count=0
-    local points={table.unpack(map.hotspots)}
-    for _,pos in ipairs(map.vaults) do table.insert(points,pos) end
+    -- Rotate protected, tested ground sites rather than dropping on a bank,
+    -- spawn, launch pad or another pickup.
+    local points={}
+    for _,hotspot in ipairs(map.hotspots) do
+        for _,offset in ipairs({Vector3.zero,Vector3.new(5,0,0),Vector3.new(-5,0,0),Vector3.new(0,0,5),Vector3.new(0,0,-5)}) do table.insert(points,hotspot+offset) end
+    end
+    for _,x in ipairs({-34,-24,24,34}) do for _,z in ipairs({-12,0,12}) do table.insert(points,Vector3.new(x,0,z)) end end
+    local zones=Clarity.zones(map)
+    local function safe(pos)
+        for _,zone in ipairs(zones) do if zone.y<3 and planar(pos-Vector3.new(zone.x,0,zone.z)).Magnitude<zone.radius+1.5 then return false end end
+        for _,pickup in ipairs(state.pickups) do if (pickup.part.Position-pos).Magnitude<8 then return false end end
+        for _,rail in ipairs(state.rails) do local d=pos-rail.center; if math.abs(d:Dot(rail.axis))<rail.half+2 and math.abs(d:Dot(rail.cross))<3 then return false end end
+        return field.clearSpot(map,pos,false)
+    end
     for n=1,#points do
         if count>=3 then break end
         local index=(n+state.cycle-2)%#points+1
         local pos=points[index]+Vector3.new(0,2.1,0)
-        if field.clearSpot(map,pos,false) then
+        if safe(pos) then
             count+=1
             local kind=R.Powers[(count+state.cycle-2)%#R.Powers+1]
             local p=art(state.folder,R.PowerNames[kind].." pickup",Vector3.new(1.8,1.8,1.8),CFrame.new(pos)*CFrame.Angles(0,.8,.8),colors[kind])
+            p.Shape=kind=="magnet" and Enum.PartType.Ball or (kind=="dash" and Enum.PartType.Cylinder or Enum.PartType.Block)
             p:SetAttribute("OrbRushPower",kind)
             local label=Instance.new("BillboardGui"); label.Name="Power name"; label.Size=UDim2.fromOffset(106,22); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=38; label.AlwaysOnTop=false; label.Parent=p
             local title=Instance.new("TextLabel"); title.Text=R.PowerNames[kind]; title.TextScaled=true; title.TextColor3=colors[kind]; title.TextStrokeTransparency=.25; title.Font=Enum.Font.GothamBold; title.BackgroundTransparency=1; title.Size=UDim2.fromScale(1,1); title.Parent=label
             table.insert(state.pickups,{part=p,kind=kind})
         end
     end
+end
+function F.targets(state)
+    local targets={}
+    if state then for _,p in ipairs(state.pickups) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
+    return targets
 end
 function F.collectPowers(state,contenders,t,onGrant)
     if not state then return end

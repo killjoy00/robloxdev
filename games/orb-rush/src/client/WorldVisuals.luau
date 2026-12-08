@@ -32,6 +32,7 @@ local activityMarker=nil
 local chargeMarker=nil
 local pickupChain=0
 local lastPickupAt=0
+local lastRailCue=-math.huge
 local ambient={}
 local ambientRefresh=0
 local budget={avatarDistance=105,orbDistance=75,particles=1,auraCount=4}
@@ -115,9 +116,20 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
     elseif kind=="power" then flash(a.." ACQUIRED",cyan,3); ring(b,cyan,9); cue("bank",{0,7,12})
-    elseif kind=="powerJump" then flash("DOUBLE JUMP",purple,2); ring(a,purple,8); play("dash",1.2)
+    elseif kind=="powerJump" then
+        local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+        if state and state.playing and root and type(b)=="number" and stamp>=b-.05 and stamp-b<.22 and (root.Position-a).Magnitude<10 then
+            local velocity=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(velocity.X,48,velocity.Z)
+        end
+        flash("DOUBLE JUMP",purple,2); ring(a,purple,8); play("dash",1.2)
     elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
-    elseif kind=="rail" then flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1); ring(b,cyan,6)
+    elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
+    elseif kind=="rail" then
+        local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.22 and (root.Position-b).Magnitude<10 then
+            root.AssemblyLinearVelocity=Vector3.new(c.X*34,root.AssemblyLinearVelocity.Y,c.Z*34)
+        end
+        if stamp-lastRailCue>=1.8 then lastRailCue=stamp; flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1); ring(b,cyan,6) end
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125),3)
     elseif kind=="eventPreview" then
         if state and state.playing then flash(a.." INCOMING",purple,2); play("event",.85) end
@@ -148,18 +160,23 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         if not localWon then ring(podiumCenter,gold,18); return end
         signatureFX.victory(center,stamp,budget.particles,motion)
         ring(podiumCenter,gold,28)
+        if not motion then return end
+        local thisRound=state.round
+        local function later(seconds,fn)
+            task.delay(seconds,function() local latest=getState(); if latest and latest.round==thisRound and latest.phase=="RESULTS" then fn() end end)
+        end
         if c=="rings" then
-            for i=1,3 do task.delay(i*.18,function() ring(podiumCenter,i%2==0 and cyan or gold,18+i*8) end) end
+            for i=1,3 do later(i*.18,function() ring(podiumCenter,i%2==0 and cyan or gold,18+i*8) end) end
         elseif c=="comet" then
-            for i=1,5 do task.delay(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
+            for i=1,5 do later(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
         elseif c=="prism" then
-            for i=1,6 do task.delay(i*.10,function() burst(center,Color3.fromHSV(i/6,.7,1),7,8+i) end) end
+            for i=1,6 do later(i*.10,function() burst(center,Color3.fromHSV(i/6,.7,1),7,8+i) end) end
         elseif c=="fireworks" then
-            for i=1,5 do task.delay(i*.15,function() local a=i*math.pi*2/5; burst(center+Vector3.new(math.cos(a)*8,5+i%3,math.sin(a)*8),Color3.fromHSV(i/5,.65,1),10,6) end) end
+            for i=1,5 do later(i*.15,function() local a=i*math.pi*2/5; burst(center+Vector3.new(math.cos(a)*8,5+i%3,math.sin(a)*8),Color3.fromHSV(i/5,.65,1),10,6) end) end
         elseif c=="crown" then
-            for i=1,5 do task.delay(i*.12,function() ring(center+Vector3.new(0,i*.7,0),i%2==0 and gold or cyan,18-i*2); burst(center+Vector3.new(0,i*.7,0),gold,6,4) end) end
+            for i=1,5 do later(i*.12,function() ring(center+Vector3.new(0,i*.7,0),i%2==0 and gold or cyan,18-i*2); burst(center+Vector3.new(0,i*.7,0),gold,6,4) end) end
         elseif c=="supernova" then
-            for i=1,4 do task.delay(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
+            for i=1,4 do later(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
         end
         for i=1,12 do
             local pos=(podiumCenter+Vector3.new(0,5,0)); local spark=transient:acquire("Celebration",i%2==0 and gold or cyan,.5,pos); if not spark then break end
