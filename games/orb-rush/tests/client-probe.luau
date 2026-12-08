@@ -85,6 +85,37 @@ guide.update(state,root,104)
 assert(view.guideText.Text=="FIND FITTING ORBS" and not view.arrow.Visible,"invalid haul bank recommendation")
 state.carry=12; guide.update(state,root,105)
 assert(string.find(view.guideText.Text,"BANK",1,true))
+-- Exercise real proxy construction, then simulate late-streamed mesh pieces.
+local art=__OrbArt.create(folder)
+local collectible=Instance.new("Part")
+collectible.Name="Gold stream test"; collectible.Anchored=true
+collectible.Position=root.Position+Vector3.new(4,0,0)
+collectible:SetAttribute("Kind","gold"); collectible:SetAttribute("Generation",1); collectible.Parent=orbs
+local source=Instance.new("Model"); source.Name="Imported sun-orb"; source.Parent=collectible
+local function jewel(name)
+    local mesh=Instance.new("MeshPart"); mesh.Name=name; mesh.Anchored=true
+    mesh.CFrame=CFrame.new(collectible.Position); mesh.LocalTransparencyModifier=.25
+    mesh.Parent=source; return mesh
+end
+local first=jewel("First facet")
+local quality={avatarDistance=105,orbDistance=75,particles=1}
+art.update(orbs,root.Position,110,quality,true)
+assert(first.LocalTransparencyModifier==1,"initial facet not hidden")
+local proxyFolder=folder:FindFirstChild("Local polished collectibles")
+assert(proxyFolder and #proxyFolder:GetChildren()==1)
+local late=jewel("Late facet")
+task.wait()
+art.update(orbs,root.Position,110.1,quality,true)
+assert(first.LocalTransparencyModifier==1 and late.LocalTransparencyModifier==1,"late facet escaped proxy")
+assert(#proxyFolder:GetChildren()==1 and #proxyFolder:GetChildren()[1]:GetChildren()==2,"proxy was not rebuilt")
+late.Parent=folder
+task.wait()
+art.update(orbs,root.Position,110.2,quality,true)
+assert(late.LocalTransparencyModifier==.25,"departed facet transparency leaked")
+assert(#proxyFolder:GetChildren()[1]:GetChildren()==1,"old facet retained")
+art.update(orbs,root.Position,110.3,quality,false)
+assert(first.LocalTransparencyModifier==.25 and #proxyFolder:GetChildren()==0,"reduced-motion teardown leaked")
+art.destroy(); collectible:Destroy(); late:Destroy()
 local handler
 local lastText,lastPriority
 local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=bots,
