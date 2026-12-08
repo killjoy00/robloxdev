@@ -16,6 +16,7 @@ local RushFeatures=require(script.Parent:WaitForChild("RushFeatures"))
 local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
+local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -533,6 +534,8 @@ local function begin()
     local triggered={}; finalRush=false
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock()))
+        if map.chargeSpot and clock()>=chargeUntil then map.chargeSpot=nil end
+        if map.relaySpot and clock()>=relayUntil then map.relaySpot=nil end
         if seconds<=Identity.FinalSeconds and not finalRush then
             finalRush=true
             local spec=map.identity.config
@@ -555,12 +558,16 @@ local function begin()
             wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
             eventPreview=nil
             if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
-                chargePos=map.vaults[rng:NextInteger(1,#map.vaults)]; chargeUntil=clock()+10; chargeUsed={}
-                fx:FireAllClients("chargeOpen",chargePos,chargeUntil)
+                chargePos=Clarity.eventSite(map,rng,{pos,vaultPos},orbFolder,3)
+                chargeUntil=chargePos and clock()+10 or 0; chargeUsed={}
+                map.chargeSpot=chargePos
+                if chargePos then fx:FireAllClients("chargeOpen",chargePos,chargeUntil) end
             end
             if e.at==43 and mode~="vault" then
-                local _,theme=Career.season(os.time()); relayPos=pos; relayUntil=clock()+12
-                fx:FireAllClients("relay",pos,relayUntil,theme.event)
+                local _,theme=Career.season(os.time())
+                relayPos=Clarity.eventSite(map,rng,chargePos and {pos,chargePos} or {pos},orbFolder,6)
+                relayUntil=relayPos and clock()+12 or 0; map.relaySpot=relayPos
+                if relayPos then fx:FireAllClients("relay",relayPos,relayUntil,theme.event) end
             end
         end
         if eventPreview and triggered[eventPreview.at] then eventPreview=nil end

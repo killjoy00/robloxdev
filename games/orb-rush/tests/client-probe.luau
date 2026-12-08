@@ -32,8 +32,8 @@ for _,size in ipairs(sizes) do
         for _,entries in ipairs({view.quickPlay.maps,view.quickPlay.modes}) do
             for _,entry in pairs(entries) do
                 assert(bottom(entry.button)<=ballot.footerY and entry.button.Size.Y.Offset>=44)
-                assert(bottom(entry.title)<=entry.sub.Position.Y.Offset and bottom(entry.sub)<=entry.button.Size.Y.Offset)
-                assert(entry.count.Position.Y.Offset==entry.sub.Position.Y.Offset and not entry.title.TextWrapped and not entry.sub.TextWrapped)
+                assert(bottom(entry.title)<=entry.sub.Position.Y.Offset and bottom(entry.sub)<=entry.button.Size.Y.Offset,"ballot title/subtitle overlap at "..size[1].."x"..size[2].." "..entry.heading)
+                assert(entry.count.Position.Y.Offset==entry.sub.Position.Y.Offset and not entry.title.TextWrapped and not entry.sub.TextWrapped,"ballot vote count overlap")
             end
         end
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset

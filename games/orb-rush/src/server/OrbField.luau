@@ -38,6 +38,7 @@ function Field.create(orbFolder,rng,context)
                 if math.abs(delta:Dot(rail.axis))<rail.half+1.5 and math.abs(delta:Dot(rail.cross))<2.6 then return false end
             end
         end
+        if not elevated and ((map.chargeSpot and planar(pos-map.chargeSpot).Magnitude<4) or (map.relaySpot and planar(pos-map.relaySpot).Magnitude<7)) then return false end
         local upgrade=map.rush and map.rush.capacityPickup
         if upgrade and upgrade.part.Parent and (upgrade.part.Position-pos).Magnitude<6 then return false end
         for _,pickup in ipairs(map.rush and map.rush.pickups or {}) do

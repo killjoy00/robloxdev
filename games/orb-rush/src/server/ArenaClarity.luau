@@ -144,6 +144,32 @@ function C.placeSpawns(map)
     end
     map.spawnMoves=moves
 end
+function C.eventSite(map,rng,exclude,orbs,radius)
+    local solids=C.solids(map.folder,map.mechanism)
+    local candidates={}
+    for _,p in ipairs(map.vaults) do table.insert(candidates,p) end
+    for x=-40,40,8 do for z=-40,40,8 do table.insert(candidates,Vector3.new(x,0,z)) end end
+    -- Shuffle the candidate list and select only a clear site. Radius covers
+    -- the entire marker/interaction zone, not just its center.
+    for i=#candidates,2,-1 do local j=rng:NextInteger(1,i); candidates[i],candidates[j]=candidates[j],candidates[i] end
+    local function flat(p) return Vector3.new(p.X,0,p.Z) end
+    for _,pos in ipairs(candidates) do
+        local safe=pos.Magnitude>=22 and not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=radius+1,height=6},solids)
+        if map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<19+radius and math.abs(pos.Z-map.mechanism.origin.Z)<13+radius then safe=false end
+        for _,p in ipairs(exclude or {}) do if (flat(p)-pos).Magnitude<radius+12 then safe=false end end
+        for _,p in ipairs(map.pads) do if p.pos.Y<3 and (flat(p.pos)-pos).Magnitude<radius+8 then safe=false end end
+        for _,r in ipairs(map.rush and map.rush.rails or {}) do
+            local d=pos-r.center
+            if math.abs(d:Dot(r.axis))<r.half+radius+2 and math.abs(d:Dot(r.cross))<radius+4 then safe=false end
+        end
+        for _,r in ipairs(map.identity and map.identity.rings or {}) do if r.entry.Y<3 and (flat(r.entry)-pos).Magnitude<radius+6 then safe=false end end
+        for _,p in ipairs(map.rush and map.rush.pickups or {}) do if (flat(p.part.Position)-pos).Magnitude<radius+3 then safe=false end end
+        if map.rush and map.rush.capacityPickup and (flat(map.rush.capacityPickup.part.Position)-pos).Magnitude<radius+4 then safe=false end
+        if orbs then for _,p in ipairs(orbs:GetChildren()) do if (flat(p.Position)-pos).Magnitude<radius+1 then safe=false end end end
+        if safe then return pos end
+    end
+    return nil
+end
 function C.placePads(map)
     local solids=C.solids(map.folder,map.mechanism)
     local moves=0

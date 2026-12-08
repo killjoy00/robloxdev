@@ -528,7 +528,7 @@ local variation={}
 for _,id in ipairs(__Rules.Maps) do
     local previous=nil; local distinct=false; local randomLayouts=0
     for seed=1,2 do
-        local map,valid=__RoundLayout.build(folder,id,"solo",Random.new(7123+seed))
+        local map,valid=__RoundLayout.build(folder,id,seed==1 and "solo" or "vault",Random.new(7123+seed))
         assert(valid,id.." invalid generated layout")
         if map.layoutRng then randomLayouts+=1 end
         local positions={}
@@ -537,6 +537,10 @@ for _,id in ipairs(__Rules.Maps) do
                 table.insert(positions,tostring(pad.pos))
                 for j,other in ipairs(map.pads) do if i~=j and other.pos.Y<1 and map.layoutRng then assert((pad.pos-other.pos).Magnitude>=15.99,id.." randomized pad overlap") end end
             end
+        end
+        local event=__ArenaClarity.eventSite(map,Random.new(seed+40),{Vector3.zero},nil,3)
+        if event then
+            for _,pad in ipairs(map.pads) do if pad.pos.Y<3 then assert((Vector3.new(pad.pos.X,0,pad.pos.Z)-event).Magnitude>=10.99,id.." event on pad") end end
         end
         local signature=table.concat(positions,";")
         if previous and signature~=previous then distinct=true end

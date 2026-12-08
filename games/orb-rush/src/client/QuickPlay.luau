@@ -83,7 +83,7 @@ function C.create(gui,action)
                 entry.button.Position=UDim2.new((i%plan.cols)/plan.cols,5,0,plan.rowY+math.floor(i/plan.cols)*(h+6))
                 entry.button.Size=UDim2.new(1/plan.cols,-10,0,h)
                 entry.strip.Size=UDim2.fromOffset(3,h-12)
-                entry.title.Position=UDim2.fromOffset(10,3); entry.title.Size=UDim2.new(1,-20,0,math.floor(h*.49))
+                entry.title.Position=UDim2.fromOffset(10,3); entry.title.Size=UDim2.new(1,-20,0,math.floor(h*.49)-3)
                 entry.title.TextSize=self.narrow and 13 or 14; entry.title.TextWrapped=false; entry.title.TextTruncate=Enum.TextTruncate.AtEnd
                 entry.sub.Position=UDim2.fromOffset(10,math.floor(h*.49)+2); entry.sub.Size=UDim2.new(1,-43,0,math.floor(h*.40))
                 entry.count.Position=UDim2.new(1,-33,0,math.floor(h*.49)+2); entry.count.Size=UDim2.fromOffset(27,math.floor(h*.40))
