@@ -72,7 +72,7 @@ for _,id in ipairs(__Rules.Maps) do
     end
     local expected=({stadium=5,sky=9,temple=4,reactor=5,frost=4,harbor=4})[id]
     assert(#map.pads==expected,id.." pad count")
-    mapReport[id]={pads=#map.pads,moved=map.padMoves,protected=#map.pads+4,obstructions=#blockers}
+    mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers}
     map.folder:Destroy()
 end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
