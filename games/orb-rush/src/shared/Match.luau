@@ -17,12 +17,12 @@ end
 function Match.shouldBank(score,profile,bankDistance,remaining)
     if score.carry==0 then return false end
     local timeToBank=math.max(0,bankDistance-Rules.BankRadius)/profile.speed
-    return score.carry>=profile.threshold or score.carry>=Rules.Capacity
+    return score.carry>=profile.threshold or score.carry>=Rules.capacity(score)
         or remaining<=timeToBank+3.0 or (bankDistance<=14 and score.carry>=6)
 end
 function Match.targetUtility(profile,score,kind,distance,bankDistance,remaining)
     local value=Rules.Orbs[kind]
-    if not value or score.carry+value>Rules.Capacity then return -math.huge end
+    if not value or score.carry+value>Rules.capacity(score) then return -math.huge end
     local travel=distance/profile.speed
     local returnTime=math.max(0,bankDistance-Rules.BankRadius)/profile.speed
     if travel+returnTime+1.0>=remaining then return -math.huge end
@@ -37,7 +37,7 @@ function Match.claim(candidates,kind,serial,seats)
     if not value then return nil end
     local best,dist,priority=nil,math.huge,math.huge
     for _,c in ipairs(candidates) do
-        if c.distance<=(c.pickupRadius or Rules.PickupRadius) and c.s.carry+value<=Rules.Capacity then
+        if c.distance<=(c.pickupRadius or Rules.PickupRadius) and c.s.carry+value<=Rules.capacity(c.s) then
             local order=(c.slot-1-serial)%math.max(1,seats)
             if c.distance<dist-.001 or (math.abs(c.distance-dist)<=.001 and order<priority) then
                 best,dist,priority=c,c.distance,order

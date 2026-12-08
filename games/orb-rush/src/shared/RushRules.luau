@@ -12,8 +12,8 @@ function R.coopGoal(seats) return 30*math.max(1,seats) end
 function R.coopWon(total,goal) return goal>0 and total>=goal end
 function R.powerMode(mode) return mode=="power" or mode=="coop" end
 function R.newTeam() return {hauls=0,contributors={},count=0,complete=false} end
-function R.teamDeposit(team,id,amount)
-    if team.complete or amount~=12 then return false end
+function R.teamDeposit(team,id,amount,capacity)
+    if team.complete or amount~=(capacity or 12) then return false end
     team.hauls+=1
     if not team.contributors[id] then team.contributors[id]=true; team.count+=1 end
     if team.hauls>=R.TeamHauls and team.count>=R.TeamContributors then team.complete=true; return true end
