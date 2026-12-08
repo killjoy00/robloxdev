@@ -303,7 +303,7 @@ end
 function Arena.lobby(parent)
     local folder=Instance.new("Folder"); folder.Name="Orb Rush Lobby"; folder.Parent=parent
     local z=Arena.Lobby.Z
-    local floor=Color3.fromRGB(43,49,61)
+    local floor=Color3.fromRGB(49,56,67)
     local shell=Color3.fromRGB(30,36,46)
     local trim=Color3.fromRGB(109,124,143)
     local ink=Color3.fromRGB(226,235,244)
@@ -334,9 +334,13 @@ function Arena.lobby(parent)
     p("North boundary",0,1.5,-28,92,3,1,shell,Enum.Material.Metal,true)
     p("Back boundary",0,1.5,72,92,3,1,shell,Enum.Material.Metal,true)
     -- Open central floor, one simple brand fascia and subtle training lanes.
-    sign("Welcome",0,6.6,-17,"Orb Rush","Play or practise",ink,300)
-    p("Training lane",-18,.035,-5,12,.06,10,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false).Transparency=.55
-    p("Training lane",18,.035,-5,14,.06,12,Color3.fromRGB(107,85,45),Enum.Material.SmoothPlastic,false).Transparency=.55
+    -- Open circulation spine. Floor graphics never compete with world signs.
+    p("Central promenade",0,.018,20,16,.035,96,Color3.fromRGB(57,66,80),Enum.Material.SmoothPlastic,false)
+    for _,side in ipairs({-1,1}) do
+        p("Promenade edge",side*8,.045,20,.14,.035,96,trim,Enum.Material.SmoothPlastic,false).Transparency=.55
+    end
+    p("Collect bay",-24,.035,-5,12,.06,10,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false).Transparency=.55
+    p("Bank bay",24,.035,-5,14,.06,12,Color3.fromRGB(107,85,45),Enum.Material.SmoothPlastic,false).Transparency=.55
     local practice=Instance.new("Folder"); practice.Name="Training"; practice.Parent=folder
     -- Minimal practice collector and bank. Same foundation and scoring radius.
     local orb=flat(practice,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,1.9,1.9,1.9,Arena.Colors.cyan,Enum.Material.Neon,false)
@@ -346,30 +350,35 @@ function Arena.lobby(parent)
     disk(practice,"Practice bank foundation",Arena.PracticeBank+Vector3.new(0,.15,0),10,.3,shell,Enum.Material.Metal,true)
     disk(practice,"Practice bank rim",Arena.PracticeBank+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.SmoothPlastic,false)
     disk(practice,"Practice bank inset",Arena.PracticeBank+Vector3.new(0,.41,0),8.3,.08,floor,Enum.Material.SmoothPlastic,false)
-    sign("Collect",Arena.PracticeOrb.X,5.0,-5,"Collect","",Arena.Colors.cyan,130,practice)
-    sign("Bank",Arena.PracticeBank.X,4.1,-5,"Bank","",Arena.Colors.gold,130,practice)
+    -- The local tutorial highlights only the current objective; no permanent
+    -- overlapping floating labels over the training destinations.
     local podium={}
     for i=1,3 do
-        local x=i==1 and 0 or (i==2 and -8 or 8)
+        local x=Plan.podium[1]+(i==1 and 0 or (i==2 and -8 or 8))
         local h=4-i
-        p("Podium "..i,x,h/2,18,7,h,6,shell,Enum.Material.Metal,true)
-        p("Podium edge "..i,x,h-.07,14.95,6.4,.14,.12,i==1 and Arena.Colors.gold or trim,Enum.Material.SmoothPlastic,false)
-        podium[i]=Vector3.new(x,h+3,z+18)
+        local zz=Plan.podium[3]-z
+        p("Podium "..i,x,h/2,zz,7,h,6,shell,Enum.Material.Metal,true)
+        p("Podium edge "..i,x,h-.07,zz-3.05,6.4,.14,.12,i==1 and Arena.Colors.gold or trim,Enum.Material.SmoothPlastic,false)
+        podium[i]=Vector3.new(x,h+3,z+zz)
     end
     -- Fixed, single wall display rather than floating dynamic billboards.
-    local function wallDisplay(name,x,y,zz,heading,sub,width)
-        local panel=p(name,x,y,zz,width,4,.36,shell,Enum.Material.SmoothPlastic,false)
+    local function wallDisplay(name,x,y,zz,heading,sub,width,yaw)
+        local panel=p(name,x,y,zz,width,3.6,.30,shell,Enum.Material.SmoothPlastic,false)
+        panel.CFrame*=CFrame.Angles(0,yaw or 0,0)
         local gui=Instance.new("SurfaceGui"); gui.Name="Display"; gui.Face=Enum.NormalId.Front; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=45; gui.LightInfluence=0; gui.Parent=panel
         local title=Instance.new("TextLabel"); title.BackgroundTransparency=1; title.Position=UDim2.fromScale(.05,.08); title.Size=UDim2.fromScale(.9,.3); title.Text=heading; title.TextColor3=ink; title.Font=Enum.Font.GothamMedium; title.TextScaled=true; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=gui
         local line=Instance.new("TextLabel"); line.BackgroundTransparency=1; line.Position=UDim2.fromScale(.05,.42); line.Size=UDim2.fromScale(.9,.50); line.Text=sub; line.TextColor3=Color3.fromRGB(166,183,200); line.Font=Enum.Font.Gotham; line.TextScaled=true; line.TextWrapped=true; line.TextXAlignment=Enum.TextXAlignment.Left; line.Parent=gui
         return line
     end
-    local board=wallDisplay("Leaderboard screen",0,6.0,26,"Server bests","Waiting for players",18)
-    local seasonal=wallDisplay("Season screen",-31,3.1,22,"Season","Season rewards",12)
-    local live=wallDisplay("Match screen",-31,7.3,22,"Next round","Waiting for players",12)
-    local locker=p("Locker counter",34,1.15,12,8,2.3,4,shell,Enum.Material.Metal,true)
-    p("Locker accent",34,2.35,9.95,6.8,.13,.15,Arena.Colors.cyan,Enum.Material.SmoothPlastic,false)
-    sign("Locker sign",34,4.9,12,"Locker","",ink,150)
+    -- Split the three information screens onto separate perimeter bays and
+    -- mount them facing the open plaza. The lower level is never stacked
+    -- directly behind a taller board or podium.
+    local board=wallDisplay("Leaderboard screen",-45,7.7,5,"Server bests","Waiting for players",17,-math.pi/2)
+    local seasonal=wallDisplay("Season screen",45,4.6,4,"Season","Season rewards",12,math.pi/2)
+    local live=wallDisplay("Match screen",45,8.8,-16,"Next round","Waiting for players",14,math.pi/2)
+    local locker=p("Locker counter",37,1.0,20,7,2,4,shell,Enum.Material.Metal,true)
+    p("Locker accent",37,2.05,17.95,6,.13,.15,Arena.Colors.cyan,Enum.Material.SmoothPlastic,false)
+    sign("Locker sign",37,4.3,20,"Locker","",ink,125)
     local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Locker"; prompt.HoldDuration=0; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=locker
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=true; spawn.Parent=folder
@@ -387,16 +396,14 @@ function Arena.lobby(parent)
     local annex=Instance.new("Folder"); annex.Name="Practice arcade"; annex.Parent=folder
     -- A quiet gateway and two clearly separated activity bays. No competing
     -- floating sign layers, towers, luminous floor grids or decorative seats.
-    p("Arcade left frame",-18,4,29,1.0,8,1.0,shell,Enum.Material.Metal,false,annex)
-    p("Arcade right frame",18,4,29,1.0,8,1.0,shell,Enum.Material.Metal,false,annex)
-    p("Arcade header",0,8,29,37,1.0,1.0,shell,Enum.Material.Metal,false,annex)
-    sign("Arcade entrance",0,7.4,28,"Practice arcade","Sprint and reflex",ink,240,annex)
+    -- No portal or overhead crossbar in the central view corridor. Separate
+    -- floor zones and individual station labels identify each activity.
     local activities={}
     for _,spec in ipairs({{id="sprint",x=-24,name="Orb sprint",color=Arena.Colors.cyan},{id="reflex",x=24,name="Reflex grid",color=Arena.Colors.purple}}) do
         local x=spec.x; local start=Vector3.new(x,3,z+34)
-        local station=p(spec.id.." start",x,1.0,34,6,2,2.8,shell,Enum.Material.Metal,false,annex)
+        local station=p(spec.id.." start",x,.35,34,6,.7,2.8,shell,Enum.Material.Metal,false,annex)
         local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushActivity"; prompt.ActionText="Start"; prompt.ObjectText=spec.name; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt:SetAttribute("Activity",spec.id); prompt.Parent=station
-        sign(spec.id.." label",x,4.4,34,spec.name,"",ink,150,annex)
+        sign(spec.id.." label",x,3.1,34,spec.name,"",ink,130,annex)
         local coords=spec.id=="sprint" and {{-11,44},{10,44},{10,56},{-10,56},{-10,66},{10,66}} or {{-10,45},{0,45},{10,45},{-10,58},{0,58},{10,58}}
         local activityPoints={}
         for i,v in ipairs(coords) do
@@ -409,7 +416,7 @@ function Arena.lobby(parent)
     end
     -- Minimal social seating on the far edge, preserving social functionality.
     for i=1,2 do
-        local seat=Instance.new("Seat"); seat.Name="Bench"; seat.Size=Vector3.new(5,1,2.5); seat.CFrame=CFrame.new((i==1 and -5 or 5),1.1,z+68); seat.Anchored=true; seat.Material=Enum.Material.SmoothPlastic; seat.Color=shell; seat.Parent=annex
+        local seat=Instance.new("Seat"); seat.Name="Bench"; seat.Size=Vector3.new(5,1,2.5); seat.CFrame=CFrame.new((i==1 and -40 or 40),1.1,z+68); seat.Anchored=true; seat.Material=Enum.Material.SmoothPlastic; seat.Color=shell; seat.Parent=annex
     end
     return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
