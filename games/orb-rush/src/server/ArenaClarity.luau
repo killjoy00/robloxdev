@@ -42,4 +42,57 @@ function C.zones(map)
     for i,pos in ipairs(map.vaults) do add(pos,P.bankRadius,P.bankHeadroom,"vault "..i) end
     return zones
 end
+function C.solids(folder)
+    local out={}
+    for _,p in ipairs(folder:GetDescendants()) do
+        if p:IsA("BasePart") and p.CanCollide then table.insert(out,{part=p,bounds=C.bounds(p)}) end
+    end
+    return out
+end
+function C.obstruction(zone,solids)
+    for _,entry in ipairs(solids) do
+        if P.intersectsZone(zone,entry.bounds) then return entry.part end
+    end
+    return nil
+end
+function C.padZone(pos)
+    return {x=pos.X,y=pos.Y,z=pos.Z,radius=P.padRadius,height=P.padHeadroom}
+end
+function C.placePads(map)
+    local solids=C.solids(map.folder)
+    local moves=0
+    for _,pad in ipairs(map.pads) do
+        if pad.pos.Y>.1 then continue end -- raised pads use their authored supporting decks
+        local origin=pad.pos
+        local function clear(pos)
+            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or C.obstruction(C.padZone(pos),solids) then return false end
+            -- Ground pads must not be superimposed on other ground pads.
+            for _,other in ipairs(map.pads) do
+                if other~=pad and math.abs(other.pos.Y-pos.Y)<1 and (other.pos-pos).Magnitude<9 then return false end
+            end
+            -- Leave space around the potential moving vault sites.
+            for _,bank in ipairs(map.vaults) do
+                if Vector3.new(pos.X-bank.X,0,pos.Z-bank.Z).Magnitude<P.bankRadius+4 then return false end
+            end
+            return true
+        end
+        if not clear(origin) then
+            local chosen=nil
+            for radius=2,24,2 do
+                for i=0,15 do
+                    local angle=i*math.pi/8
+                    local candidate=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                    if clear(candidate) then chosen=candidate; break end
+                end
+                if chosen then break end
+            end
+            if chosen then
+                local delta=chosen-origin
+                for _,p in ipairs(pad.folder:GetDescendants()) do if p:IsA("BasePart") then p.CFrame+=delta end end
+                pad.pos=chosen; moves+=1
+            else warn("ORB_CLARITY_NO_PAD_SITE",map.folder.Name,origin) end
+        end
+    end
+    map.padMoves=moves
+end
 return C
