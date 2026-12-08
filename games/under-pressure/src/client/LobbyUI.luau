@@ -17,7 +17,7 @@ end
 function L.new(parent,command,id,portrait,openLocker,react)
  local viewport=parent;parent=Instance.new("ScrollingFrame");parent.Name="CrewOfficeScroll";parent.Size=UDim2.fromScale(1,1);parent.BackgroundTransparency=1;parent.ScrollBarThickness=5;parent.ScrollingDirection=Enum.ScrollingDirection.Y;parent.CanvasSize=UDim2.fromOffset(0,240);parent.Parent=viewport
  local self={parent=viewport,body=parent,command=command,id=id,state=nil,key="",busy=false,inviteNote="",lastTick=-100,portrait=portrait}
- self.status=label(parent,"Welcome aboard!",UDim2.fromOffset(0,0),UDim2.new(1,0,0,20),12)
+ self.status=label(parent,"Crew",UDim2.fromOffset(0,0),UDim2.new(1,0,0,20),12)
  self.invite=button(parent,"Invite friends",UDim2.new(0,2,0,24),UDim2.new(.34,-4,0,31),function()
   if self.busy or not self.state or self.state.tutorial or (self.state.phase~="lobby" and self.state.phase~="finished")then return end
   self.busy=true;self.invite.Text="Checking…";self.inviteNote=""
@@ -37,12 +37,12 @@ function L.new(parent,command,id,portrait,openLocker,react)
  self.wave=button(parent,"Wave to crew",UDim2.new(.67,2,0,24),UDim2.new(.33,-4,0,31),react)
  self.hold=button(parent,"Hold departure",UDim2.new(0,2,0,59),UDim2.new(1,-4,0,27),function()
   if not self.state or self.state.host~=id or self.state.phase~="lobby"then return end
-  task.spawn(function()local ok,accepted=pcall(function()return command:InvokeServer("holdDeparture")end);if not ok or not accepted then self.inviteNote="Departure hold is no longer available.";self.status.Text=self.inviteNote end end)
+  task.spawn(function()local ok,accepted=pcall(function()return command:InvokeServer("holdDeparture")end);if not ok or not accepted then self.inviteNote="Cannot hold departure.";self.status.Text=self.inviteNote end end)
  end)
  local function travel(action,code)
   if self.travelBusy then return end;self.travelBusy=true;task.spawn(function()
    local ok,result=pcall(function()return command:InvokeServer(action,code)end)
-   self.inviteNote=ok and type(result)=="table" and result.message or "Crew travel unavailable. Try again.";self.travelBusy=ok and type(result)=="table" and result.ok==true and result.localRoute~=true;self.status.Text=self.inviteNote
+   self.inviteNote=ok and type(result)=="table" and result.message or "Could not join. Try again.";self.travelBusy=ok and type(result)=="table" and result.ok==true and result.localRoute~=true;self.status.Text=self.inviteNote
    task.delay(26,function()self.travelBusy=false end)
   end)
  end
@@ -78,14 +78,14 @@ function L.frame(self)
  local humans,bots=0,0;for _,q in ipairs(s.players)do if q.connected~=false then if q.bot then bots+=1 else humans+=1 end end end
  local held=s.holdUntil and now<s.holdUntil
  self.hold.Visible=not s.harbor and s.phase=="lobby" and s.host==self.id and s.publicServer==true and bots==0 and (held or not s.holdUsed)
- self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Hold departure for friends (90s)"
+ self.hold.Text=held and ("Release departure • "..math.ceil(s.holdUntil-now).."s left") or "Wait for friends (90s)"
  L.applyLayout(self)
  if s.partyCode and self.code.Text=="" and not self.code:IsFocused() then self.code.Text=s.partyCode end
  local text=humans.." human"..(humans==1 and "" or "s")..(bots>0 and " + "..bots.." bots" or "").." • "..(humans+bots).."/"..(s.capacity or 100)
  if held then text=text.." • waiting for friends"
  elseif s.autoStartAt then text=text.." • sails in "..math.max(0,math.ceil(s.autoStartAt-now)).."s"
  elseif humans+bots<3 and not s.harbor then text=text.." • need "..(3-humans-bots).." more"end
- self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and ("Private crew • share "..s.partyCode) or text
+ self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and (Private code: ..s.partyCode) or text
 end
 function L.update(self,s)
  local was=self.state;self.state=s
@@ -100,7 +100,7 @@ function L.update(self,s)
   for i,q in ipairs(roster)do
    local tile=Instance.new("Frame");tile.LayoutOrder=i;tile.BackgroundColor3=q.id==self.id and C(85,135,128) or C(53,100,115);tile.Parent=self.scroll;round(tile,8)
    -- Limit costly 3D portraits in very large rooms; every occupant still has a roster entry.
-   if i<=12 then self.portrait(tile,q)else label(tile,"DIVER",UDim2.fromScale(0,.12),UDim2.fromScale(1,.42),13)end
+   if i<=12 then self.portrait(tile,q)else label(tile,"Player",UDim2.fromScale(0,.12),UDim2.fromScale(1,.42),13)end
    local badge=q.id==self.id and "YOU" or q.id==s.host and "HOST" or q.bot and "BOT" or "CREW"
    local name=label(tile,q.name,UDim2.fromScale(.04,.65),UDim2.fromScale(.92,.19),11);name.TextTruncate=Enum.TextTruncate.AtEnd;name.TextWrapped=false
    label(tile,badge,UDim2.fromScale(0,.84),UDim2.fromScale(1,.14),9)

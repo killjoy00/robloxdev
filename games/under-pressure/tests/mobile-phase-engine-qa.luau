@@ -66,7 +66,7 @@ for round=1,6 do
  if round%2==1 then
   choice(id,"escape");choice("1002","stay");choice("1003","stay");s=advance()
   show,console=push(s);escapes+=1
-  check(s.phase=="dive" and social.watching and social.party.gameBox.Visible and console and not show,"escape did not enable spectator game")
+  check(s.phase=="dive" and social.watching and social.party.canPlay and not social.party.gameBox.Visible and console and not show,"escape did not offer optional spectator game")
   check(#exterior.pods==1,"escaped diver pod missing")
   social.open("deck","Rescue")
   push(s)

@@ -17,7 +17,7 @@ local panelStroke=Instance.new("UIStroke");panelStroke.Color=Color3.fromRGB(102,
 local function label(name,pos,size,textSize)
  local x=Instance.new("TextLabel");x.Name=name;x.Position=pos;x.Size=size;x.BackgroundTransparency=1;x.TextColor3=Color3.fromRGB(48,93,110);x.Font=Enum.Font.GothamBold;x.TextSize=textSize;x.TextWrapped=true;x.Parent=panel;return x
 end
-local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="deep trouble.";title.TextColor3=Color3.fromRGB(46,104,119)
+local title=label("Title",UDim2.fromScale(0,.01),UDim2.fromScale(1,.12),22);title.Text="Ready room";title.TextColor3=Color3.fromRGB(46,104,119)
 local depth=label("Depth",UDim2.fromScale(0,.13),UDim2.fromScale(1,.17),30)
 local info=label("Info",UDim2.fromScale(0,.31),UDim2.fromScale(1,.15),17)
 local status=label("Status",UDim2.fromScale(0,.46),UDim2.fromScale(1,.16),16)
@@ -55,8 +55,8 @@ local seq=0
 local selected=nil
 local confirmed=false
 local key=""
-local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.AnchorPoint=Vector2.new(1,0);reduced.Position=UDim2.new(1,-12,0,12);reduced.Size=UDim2.fromOffset(76,32);reduced.BackgroundColor3=Color3.fromRGB(18,48,64);reduced.TextColor3=Color3.fromRGB(220,246,247);reduced.Text="FX on";reduced.Font=Enum.Font.GothamBold;reduced.TextSize=13;reduced.Parent=gui;local rc=Instance.new("UICorner");rc.Parent=reduced
-local function motionLabel()return systemReduced and "FX low (system)" or fx.reduced and "FX low" or "FX on" end
+local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.AnchorPoint=Vector2.new(1,0);reduced.Position=UDim2.new(1,-12,0,12);reduced.Size=UDim2.fromOffset(76,32);reduced.BackgroundColor3=Color3.fromRGB(18,48,64);reduced.TextColor3=Color3.fromRGB(220,246,247);reduced.Text="Full motion";reduced.Font=Enum.Font.GothamBold;reduced.TextSize=13;reduced.Parent=gui;local rc=Instance.new("UICorner");rc.Parent=reduced
+local function motionLabel()return systemReduced and "Reduced motion (system)" or fx.reduced and "Reduced motion" or "Full motion" end
 local function toggleMotion()if not systemReduced then playerReduced=not playerReduced end;Effects.setReduced(fx,Mobile.reducedMotion(systemReduced,playerReduced));reduced.Text=motionLabel();reduced.Active=not systemReduced;reduced.AutoButtonColor=not systemReduced end
 reduced.Text=motionLabel();reduced.Active=not systemReduced;reduced.AutoButtonColor=not systemReduced;reduced.Activated:Connect(toggleMotion)
 local banner=Instance.new("TextLabel");banner.Name="ResolutionBanner";banner.AnchorPoint=Vector2.new(.5,0);banner.Position=UDim2.new(.5,0,0,176);banner.Size=UDim2.new(.88,0,0,37);banner.BackgroundTransparency=1;banner.TextColor3=Color3.fromRGB(255,243,205);banner.TextStrokeTransparency=.48;banner.Font=Enum.Font.GothamBlack;banner.TextScaled=true;banner.Visible=false;banner.Parent=gui;local bc=Instance.new("UITextSizeConstraint");bc.MaxTextSize=26;bc.Parent=banner
@@ -89,7 +89,7 @@ local port;port=HarborUI.new(gui,function()task.spawn(function()pcall(function()
 end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end,function()if capture then social.panel.Visible=false;port.options.Visible=false;CaptureAssistant.open(capture)end end)
 local function applyPreferences()
  readPreferences();reduced.Text=motionLabel();reduced.Active=not systemReduced;reduced.AutoButtonColor=not systemReduced
- port.motion.Text=systemReduced and "Motion low (system)" or fx.reduced and "Motion low" or "Motion full";port.motion.Active=not systemReduced;port.motion.AutoButtonColor=not systemReduced
+ port.motion.Text=systemReduced and "Reduced motion (system)" or fx.reduced and "Reduced motion" or "Full motion";port.motion.Active=not systemReduced;port.motion.AutoButtonColor=not systemReduced
  panel.BackgroundTransparency=Mobile.backgroundTransparency(layout.compact and .10 or .025,preferredTransparency)
  summary.BackgroundTransparency=Mobile.backgroundTransparency(.04,preferredTransparency)
  social.panel.BackgroundTransparency=Mobile.backgroundTransparency(.05,preferredTransparency)
@@ -128,8 +128,8 @@ local function update(new)
  if resolved then
   local lost=p.status=="lost";local diveRecord=nil;for _,d in ipairs(p.dives or {})do if d.round==s.round then diveRecord=d;break end end
   local solo=(p.soloLaunchBonus or 0)>0;local close=(p.closeCallBonus or 0)>0
-  local heading=lost and "Soggy, but not out!  •  0 pts" or (close and "CLOSE CALL!" or solo and "SOLO LAUNCH!" or "SAFE AND SOUND!").."  •  +"..p.earned.." pts"
-  local detail=lost and "Earlier dives stay banked" or tostring(p.basePoints or p.earned).." base"..(solo and " +1 solo" or "")..(close and " +2 close call" or "").."  •  "..tostring(diveRecord and diveRecord.depth or s.depth).." m"
+  local heading=lost and "Hull collapsed · 0 pts" or (close and "Close call" or solo and "Solo launch" or "Escaped").."  •  +"..p.earned.." pts"
+  local detail=lost and "Banked points are safe" or tostring(p.basePoints or p.earned).." base"..(solo and " +1 solo" or "")..(close and " +2 close call" or "").."  •  "..tostring(diveRecord and diveRecord.depth or s.depth).." m"
   summary.Text=heading.."\n"..detail;summary.TextColor3=lost and Color3.fromRGB(114,54,55) or Color3.fromRGB(33,91,68);summary.BackgroundColor3=lost and Color3.fromRGB(246,221,206) or Color3.fromRGB(230,244,211);ss.Color=lost and Color3.fromRGB(213,164,148) or Color3.fromRGB(157,196,156)
   local rk=s.match..":"..s.round..":"..p.status..":"..p.earned;if rk~=receiptKey then receiptKey=rk;summary.BackgroundTransparency=Mobile.backgroundTransparency(.04,preferredTransparency)end
  else receiptKey=""end
@@ -149,7 +149,7 @@ local function update(new)
  info.Text="DIVE "..s.round.."/6   |   "..(s.phase=="lobby" and ready or aboard).." crew   |   "..(p and p.total or 0).." pts"
  if s.phase=="lobby" or s.phase=="finished" then
   stay.Visible=s.phase=="finished";escape.Visible=not s.tutorial
-  title.Text=s.phase=="finished" and "expedition complete." or "under pressure."
+  title.Text=s.phase=="finished" and "Match complete" or "Ready room"
   local voted=s.rematch and table.find(s.rematch.opted or {},id)~=nil
   stay.Text=s.phase=="finished" and (voted and "Cancel ready" or "Ready for rematch") or "Start dive"
   escape.Text="Return to harbor"
@@ -160,38 +160,38 @@ local function update(new)
    for _,other in ipairs(s.players) do if other.total==best and other.status~="spectator" then table.insert(winners,other.name) end end
    local v=s.rematch;status.Text=v and ("Rematch ready "..v.votes.."/"..v.humans..(v.humans<v.minimum and " • Need "..v.minimum.." humans" or v.votes==v.humans and v.rematchReady<v.humans and " • Saving career" or "")) or ("Winners: "..table.concat(winners,", "))
   else local v=s.arrival;status.Text=v and ("Crew loaded "..v.ready.."/"..math.max(v.humans,v.minimum)..(v.waitExpired and " • You can return" or "")) or "Waiting for your boarded crew to arrive";stay.Visible=false end
- elseif s.phase=="break" then title.Text="dive complete.";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "HULL FAILURE!" or "All escaped!"
+ elseif s.phase=="break" then title.Text="Dive complete";stay.Visible=false;escape.Visible=false;status.Text=s.last and s.last.imploded and "Hull collapsed" or "All escaped"
  else
-  title.Text=aboard==1 and "last aboard." or aboard==2 and "head to head." or aboard==3 and "final three." or aboard==4 and "final four." or "deep trouble."
+  title.Text="Hull"
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
-  stay.Text="STAY  ▼  "..s.nextPoints.." next\nRisk "..s.points.." → 0"
-  escape.Text="ESCAPE  ▲  bank "..s.points.."\n+ possible bonuses"
-  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (p and p.status=="escaped" and "Safe! Join the rescue pod party" or "Watching the remaining crew")
+  stay.Text="STAY\nNext: "..s.nextPoints.." pts · Risk "..s.points
+  escape.Text="ESCAPE\nBank "..s.points.." pts"
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (p and p.status=="escaped" and "Escaped" or "Spectating")
  end
 end
 local function lessonLabels()
  if not s then return end
  lessonButton.Visible=not inHarbor and (training~=nil or s.phase=="lobby" or s.phase=="finished")
  lessonButton.Text=training and "Exit lesson" or completedLesson and "Replay lesson" or "First dive"
- if not layout.short then title.Size=lessonButton.Visible and UDim2.fromScale(.70,layout.compact and .14 or .12) or UDim2.fromScale(1,layout.compact and .14 or .12) end
+ 
  if not training then return end
  local p=me();local aboard=0;for _,q in ipairs(s.players)do if q.status=="aboard" then aboard+=1 end end
  info.Text="GUIDED DIVE  •  "..aboard.." aboard  •  "..(p and p.total or 0).." pts"
  if s.phase=="lobby" then
-  title.Text="Training • meet the crew";status.Text="One scripted dive with Pebble and Fin. No records or unlocks."
+  title.Text="Training • meet the crew";status.Text="One practice dive. No records."
   stay.Visible=true;escape.Visible=true;stay.Text="Start lesson";escape.Text="Back to crew"
  elseif s.phase=="finished" then
   if not captureDemo then completedLesson=true;if guide then guide.complete=true end;if not lessonReported then lessonReported=true;task.spawn(function()pcall(function()command:InvokeServer("lessonCompleted")end)end)end end;title.Text="Training complete"
-  status.Text=p and p.status=="escaped" and ("You banked "..p.earned.." training points! Real matches have six dives.") or "Soggy lesson! Staying through a collapse earns zero."
+  status.Text=p and p.status=="escaped" and ("You banked "..p.earned.." training points! Real matches have six dives.") or "Hull collapsed. Escape to bank points."
   stay.Visible=true;escape.Visible=true;stay.Text="Try again";escape.Text="Ready room"
  elseif p and p.status=="escaped" then
-  title.Text="Safe in your pod";status.Text="Your points are safe. Cheer in the rescue party while others dive."
+  title.Text="Safe in your pod";status.Text="Your points are safe."
  elseif s.turn==1 then
-  title.Text="Step 1 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Stay: 1 → 3 pts. First crossing is safe."
+  title.Text="Step 1 / 3 • Try STAY";status.Text=selected and "Change your choice before time runs out." or "Stay: 1 → 3 pts. First crossing is safe."
  elseif s.turn==2 then
-  title.Text="Step 2 / 3 • Try STAY";status.Text=selected and "Private selection • change before time ends" or "Pebble escaped. Risk 3 to aim for 6; real risk varies secretly."
+  title.Text="Step 2 / 3 • Try STAY";status.Text=selected and "Change your choice before time runs out." or "Risk 3 to reach 6."
  else
-  title.Text="Step 3 / 3 • Try ESCAPE";status.Text=selected and "Private selection • change before time ends" or "Bank 6. Solo +1, close call +2. This lesson's crossing is scripted."
+  title.Text="Step 3 / 3 • Try ESCAPE";status.Text=selected and "Change your choice before time runs out." or "Bank 6. Solo +1; close call +2."
  end
 end
 local lessonControls=nil
@@ -232,7 +232,7 @@ end)
 escape.Activated:Connect(function()
  if captureDemo then return end
  if training then if s.phase=="lobby" or s.phase=="finished"then endTraining()else choose("escape")end;return end
- if s and (s.phase=="lobby" or s.phase=="finished") then task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("returnHarbor")end);if not ok or not result then status.Text="Wait for career storage or try returning again."end end) else choose("escape") end
+ if s and (s.phase=="lobby" or s.phase=="finished") then task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("returnHarbor")end);if not ok or not result then status.Text="Could not return. Try again."end end) else choose("escape") end
 end)
 capture=CaptureAssistant.new(gui,{
  valid=function()return CapturePlan.safeHarbor(liveState,id) and not passage.root.Visible and (not training or captureDemo)end,
@@ -280,15 +280,16 @@ local function responsive()
  else
   place(title,0,.01,1,.12,22);place(depth,0,.13,1,.17,30);place(info,0,.31,1,.15,17);place(status,0,.46,1,.16,16)
   place(track,.05,.63,.90,.035);place(lessonButton,.72,.015,.25,.12)
-  place(escape,.05,.72,.44,.22);place(stay,.51,.72,.44,.22);place(summary,.05,.695,.90,.265)
+  place(escape,.05,.70,.44,.27);place(stay,.51,.70,.44,.27);place(summary,.05,.70,.90,.27)
  end
  for _,obj in ipairs({escape,stay})do local lim=obj:FindFirstChildOfClass("UITextSizeConstraint");lim.MinTextSize=11;lim.MaxTextSize=compact and 16 or 23 end
  banner.Position=UDim2.new(.5,0,0,compact and 42 or 176);banner.Size=UDim2.new(compact and .84 or .88,0,0,compact and 24 or 37);bc.MaxTextSize=compact and 14 or 26
  -- Options are moved into the on-demand Help drawer rather than consuming the world view.
- soundToggle.Parent=compact and social.pages.help or gui;reduced.Parent=compact and social.pages.help or gui
- soundToggle.AnchorPoint=Vector2.zero;reduced.AnchorPoint=compact and Vector2.zero or Vector2.new(1,0)
- soundToggle.Position=compact and UDim2.new(.04,0,0,4) or UDim2.new(1,-171,0,12);soundToggle.Size=compact and UDim2.new(.44,0,0,44) or UDim2.fromOffset(76,32)
- reduced.Position=compact and UDim2.new(.52,0,0,4) or UDim2.new(1,-12,0,12);reduced.Size=compact and UDim2.new(.44,0,0,44) or UDim2.fromOffset(76,32)
+ soundToggle.Parent=social.pages.help;reduced.Parent=social.pages.help;lessonButton.Parent=social.pages.help
+ soundToggle.AnchorPoint=Vector2.zero;reduced.AnchorPoint=Vector2.zero
+ soundToggle.Position=UDim2.new(.04,0,0,4);soundToggle.Size=UDim2.new(.44,0,0,44)
+ reduced.Position=UDim2.new(.52,0,0,4);reduced.Size=UDim2.new(.44,0,0,44)
+ lessonButton.Position=UDim2.new(.04,0,0,52);lessonButton.Size=UDim2.new(.92,0,0,44)
  HarborUI.resize(port,layout);Guide.resize(guide,layout);Passage.resize(passage,layout);Exterior.resize(outside,layout);CaptureAssistant.resize(capture,layout)
  social:resize(layout,inHarbor,active()==true)
  if s then lessonLabels()end
@@ -327,7 +328,7 @@ event.OnClientEvent:Connect(function(kind,payload)
  if kind=="shell" then HarborUI.collect(port,payload);local root=Workspace:FindFirstChild("DeepTroubleHarbor");if root then for _,v in ipairs(root:GetDescendants())do if v:IsA("ProximityPrompt") and v:GetAttribute("ShellId")==payload.id then v.Enabled=false end end end;return end
  if kind=="station" and inHarbor then
   port.options.Visible=false;social.panel.Visible=false
-  if payload=="lesson" then beginTraining()elseif payload=="settings" then port.options.Visible=true;port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=systemReduced and "Motion low (system)" or fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off"else social:station(payload)end;return
+  if payload=="lesson" then beginTraining()elseif payload=="settings" then port.options.Visible=true;port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=systemReduced and "Reduced motion (system)" or fx.reduced and "Reduced motion" or "Full motion";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off"else social:station(payload)end;return
  end
  if kind=="shared" and acceptPublic(payload) then compose()
  elseif kind=="private" and acceptPrivate(payload) then compose()
@@ -359,7 +360,7 @@ RunService.RenderStepped:Connect(function(dt)
  if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end
-  Passage.frame(passage,fx.reduced);local modal=social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture);port.root.Visible=not modal;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),modal);port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=systemReduced and "Motion low (system)" or fx.reduced and "Motion low" or "Motion full";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
+  Passage.frame(passage,fx.reduced);local modal=social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture);port.root.Visible=not modal;HarborUI.frame(port,s,id,Workspace:GetServerTimeNow(),modal);port.sound.Text=audio.muted and "Sound off" or "Sound on";port.motion.Text=systemReduced and "Reduced motion (system)" or fx.reduced and "Reduced motion" or "Full motion";port.avatars.Text=harborCrew.enabled and "Animal avatars on" or "Animal avatars off";social:frame(fx.reduced)
   harborCrew.reduced=fx.reduced;HarborView.frame(harborView,fx.reduced);PromptService.Enabled=not social.panel.Visible and not port.options.Visible and not passage.root.Visible and not capture.root.Visible and not CaptureAssistant.busy(capture)
   local camera=Workspace.CurrentCamera;local char=player.Character;local hum=char and char:FindFirstChildOfClass("Humanoid");if camera and hum and not CaptureAssistant.camera(capture,camera) then camera.CameraSubject=hum;camera.CameraType=Enum.CameraType.Custom;camera.FieldOfView=70 end
   return
@@ -368,9 +369,9 @@ RunService.RenderStepped:Connect(function(dt)
  local fraction=s.deadline>s.started and math.clamp(1-remain/(s.deadline-s.started),0,1) or 0
  local liveDepth=s.phase=="dive" and s.depth+fraction*100 or s.last and s.last.imploded and s.depth+100 or s.depth
  Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
- local stage=Layout.hullStage(liveDepth);local names={"Shipshape","Little rattles","Leaky seams","Hold together!","Oh, barnacles!"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Soggy!" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=not layout.compact and (s.phase=="dive" or s.phase=="break")
- zone.Visible=not layout.compact;social.info.Visible=not layout.compact
- if layout.compact then social.liveFeed.Visible=false end
+ local stage=Layout.hullStage(liveDepth);local names={"Stable","Strained","Leaking","Severe","Critical"};hullReadout.Text=s.last and s.last.imploded and s.phase~="dive" and "Collapsed" or names[stage+1];hullReadout.BackgroundColor3=Color3.fromRGB(39,86,100):Lerp(Color3.fromRGB(174,105,85),stage/4);hullReadout.Visible=false
+ zone.Visible=false;social.info.Visible=false
+ social.liveFeed.Visible=false
  Outcome.resize(outcome,layout,s.phase=="finished")
  local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome))
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
@@ -418,16 +419,13 @@ RunService.RenderStepped:Connect(function(dt)
   escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
   panel.BackgroundColor3=Color3.fromRGB(244,244,226):Lerp(Color3.fromRGB(250,225,205),math.clamp((s.depth-300)/400,0,1))
   panelStroke.Color=s.depth>=500 and Color3.fromRGB(223,146,116) or Color3.fromRGB(102,165,164)
-  if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." • change before checkpoint") or (cinematic.total==1 and "You are last aboard. Your call." or cinematic.total<=4 and ("Final "..cinematic.total.." — who dares?") or "Stay or bank your points?") end
+  if active() then status.Text=selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." · change before timer ends") or (cinematic.total==1 and "Last aboard" or cinematic.total<=4 and ("Last "..cinematic.total.." aboard") or "No choice = automatic escape") end
  else stay.BackgroundColor3=Color3.fromRGB(114,194,174);escape.BackgroundColor3=Color3.fromRGB(204,227,219);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
- if layout.compact and s.phase=="dive" and cinematic.total>#cinematic.seats then
-  title.Text=(active() and "Your cabin" or "Crew close-up").." • "..#cinematic.seats.." of "..cinematic.total
- elseif layout.compact and s.phase=="dive" then
-  local total=cinematic.total;title.Text=total==1 and "last aboard." or total==2 and "head to head." or total==3 and "final three." or total==4 and "final four." or "deep trouble."
+ if s.phase=="dive" then
+  title.Text="Hull: "..names[stage+1]..(layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
  end
- banner.Visible=not layout.compact and os.clock()<bannerUntil
- if layout.compact and not training and s.phase=="dive" and os.clock()<bannerUntil then title.Text=mobileEvent end
+ banner.Visible=false
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
  -- Acknowledge only after the cabin, HUD and camera have rendered a frame.
  if not training and not s.harbor and s.expedition and (s.phase=="lobby" or s.phase=="finished") and clientReadyMatch~=s.match and not readyInFlight and os.clock()-readyRequestAt>2 then

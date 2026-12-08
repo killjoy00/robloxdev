@@ -176,3 +176,11 @@ for _,w in ipairs({216,240,280,320,390,570,667,1024})do
  assert(g.footerY>=g.summaryY+g.summaryH and g.height>=g.footerY+g.tap)
 end
 print("Accessibility preferences and locker geometry passed")
+
+-- Compact harbor and four primary navigation buttons; secondary screens never shrink decisions.
+for _,d in ipairs({{320,480},{390,650},{570,240},{667,284},{1024,768}})do
+ local p=ML.plan(d[1],d[2]);assert(p.harbor==98 and p.strip==44)
+ assert(ML.navWidth(d[1],p.compact)>=44)
+ local r=ML.rescue(p.compact);assert(r.base>=r.header+r.view+2*r.tap and r.game>0)
+end
+print("Compact harbor, four-button navigation, and optional rescue layout passed")
