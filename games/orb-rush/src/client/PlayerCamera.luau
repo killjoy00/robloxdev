@@ -53,7 +53,7 @@ function Scene.create(player,bots)
         local active=state and (state.playing or (not state.inMatch and not state.queued and state.tutorial==2)) and not self.watching
         local portrait=cam.ViewportSize.X<cam.ViewportSize.Y
         local lobby=state and not state.inMatch and not self.watching and state.phase~="RESULTS"
-        local base=self.baseFov+(lobby and 5 or 0)
+        local base=self.baseFov+(self.enabled and lobby and 5 or 0)
         local fov=P.cameraFov(base,active and speed or 0,portrait,active and t<self.dashUntil,active and t<self.anticipateUntil,self.enabled and (active==true or lobby==true))
         cam.FieldOfView+=(fov-cam.FieldOfView)*P.smoothAlpha(dt,11)
         local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
