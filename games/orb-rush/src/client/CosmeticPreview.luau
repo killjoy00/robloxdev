@@ -75,6 +75,14 @@ function Preview.create(parent)
                 local h=item.style=="halo" and 4.65 or (2.2+math.sin(a*2)*.8)
                 part("Aura sample",Vector3.new(.23,.23,.23),CFrame.new(math.cos(a)*1.7,h,math.sin(a)*1.7),item.style=="spectrum" and Color3.fromHSV(i/10,.7,1) or color,Enum.PartType.Ball,Enum.Material.Neon)
             end
+        elseif slot=="deposit" then
+            for i=1,12 do
+                local a=i*math.pi/6
+                local radius=item.id=="shockwave" and 2.7 or (1.4+i%3*.42)
+                local y=item.id=="firework" and (1.2+i%4*.6) or (item.id=="crown" and (i%2==0 and 1.5 or .6) or .38)
+                local tint=item.id=="prism" and Color3.fromHSV(i/12,.7,1) or color
+                part("Victory sample",Vector3.new(.24,.16,.65),CFrame.new(math.cos(a)*radius,y,math.sin(a)*radius)*CFrame.Angles(0,-a,0),tint,nil,Enum.Material.Neon)
+            end
         elseif slot=="celebration" then
             for i=1,14 do
                 local a=i*math.pi*2/14

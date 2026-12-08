@@ -6,7 +6,7 @@ local function integer(v)
     return type(v) == "number" and v == v and v >= 0 and v < math.huge and math.floor(v) or 0
 end
 function Profile.normalize(raw)
-    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",earned={},seasonPoints={},receipts={}}
+    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",earned={},seasonPoints={},receipts={}}
     if type(raw) == "number" then p.best=integer(raw); return p end
     if type(raw) ~= "table" then return p end
     p.tutorialDone=raw.tutorialDone==true or integer(raw.rounds)>0
@@ -50,8 +50,8 @@ function Profile.normalize(raw)
         table.sort(keys,function(a,b) return a>b end)
         for i=1,math.min(2,#keys) do if keys[i]>=keys[1]-1 then local key=tostring(keys[i]); p.seasonPoints[key]=integer(raw.seasonPoints[key]) end end
     end
-    p.trail=raw.trail; p.title=raw.title; p.celebration=raw.celebration; p.aura=raw.aura
-    for _,slot in ipairs({"trail","title","celebration","aura"}) do p[slot]=Career.equipped(p,slot) end
+    p.trail=raw.trail; p.title=raw.title; p.celebration=raw.celebration; p.aura=raw.aura; p.deposit=raw.deposit
+    for _,slot in ipairs({"trail","title","celebration","aura","deposit"}) do p[slot]=Career.equipped(p,slot) end
     if type(raw.receipts) == "table" then
         for _,id in ipairs(raw.receipts) do
             if type(id) == "string" then table.insert(p.receipts,id) end
@@ -115,6 +115,6 @@ function Profile.applyOperation(raw,entry)
     return result
 end
 function Profile.public(p,day,week,season)
-    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
+    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,deposit=p.deposit,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
 end
 return Profile

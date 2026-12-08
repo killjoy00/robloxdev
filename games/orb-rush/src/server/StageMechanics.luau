@@ -59,7 +59,7 @@ function S.build(parent,id,theme,part,sign)
     end
     return route
 end
-function S.step(route,elapsed,roots)
+function S.step(route,elapsed,roots,finalRush)
     if not route or not route.folder.Parent then return end
     local cfg=route.config
     local open,seconds=Rules.cycle(cfg,elapsed)
@@ -79,6 +79,7 @@ function S.step(route,elapsed,roots)
             local delta=root.Position-route.origin
             if math.abs(delta.X)<5.6 and math.abs(delta.Z)<3.8 and delta.Y<7 then occupied=true; break end
         end
+        if finalRush then open=true end
         local hold=not open and occupied
         open=Rules.gateOpen(open,occupied); route.active=open
         route.gate.CanCollide=not open; route.gate.CanQuery=not open
@@ -87,7 +88,7 @@ function S.step(route,elapsed,roots)
         route.displayStatus=hold and "SAFE HOLD" or (open and "OPEN" or "CLOSED")
         route.gateTrim.Position=route.origin+Vector3.new(0,open and 5.05 or 4.4,-.82)
         route.gateTrim.Color=open and cyan or gold
-        route.label.Text=hold and "SAFE HOLD • closes when clear" or (open and ("OPEN • "..seconds.."s") or ("CLOSED • "..seconds.."s • use side path"))
+        route.label.Text=finalRush and "FINAL RUSH • OPEN" or (hold and "SAFE HOLD • closes when clear" or (open and ("OPEN • "..seconds.."s") or ("CLOSED • "..seconds.."s • use side path")))
     else
         route.displayStatus=open and "ACTIVE" or "CHARGING"
         route.status.Color=open and cyan or muted

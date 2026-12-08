@@ -239,6 +239,88 @@ for _,id in ipairs(__Rules.Maps) do
     field.clear(); assert(not field.stepStorm(now+3) and #collectFolder:GetChildren()==0)
     collectFolder:Destroy()
     mapReport[id].rails=#rush.rails; mapReport[id].stormMoved=moving; mapReport[id].powerPickups=before
+    -- Full arena identity pass using the real map and swept obstacle set.
+    if map.activeVault then map.activeVault:Destroy(); map.activeVault=nil end
+    __StageMechanics.step(map.mechanism,0,{})
+    local identity=__ArenaIdentity.build(map,id,"vault")
+    local cfg=__IdentityRules.Config[id]
+    assert(#identity.rings==cfg.count,id.." missing launch rings "..#identity.rings)
+    assert(__ArenaClarity.scenicModel(identity.skyline),id.." skyline inside arena")
+    assert(#identity.skyline:GetChildren()>=5,id.." missing skyline")
+    local raised=0; for _,ring in ipairs(identity.rings) do if ring.entry.Y>1 then raised+=1 end end
+    if id=="sky" then assert(raised>=1,"sky missing elevated launch") end
+    assert(#identity.legs>=3,id.." too few vault legs")
+    local prev=nil; local checked,travel=0,0
+    local geometry=__ArenaClarity.solids(map.folder,map.mechanism)
+    for n=0,360 do
+        local elapsed=n/4
+        local pos=__ArenaIdentity.step(identity,elapsed)
+        assert(not __ArenaClarity.obstruction({x=pos.X,y=0,z=pos.Z,radius=9,height=7},geometry),id.." vault enters obstacle")
+        for _,pad in ipairs(map.pads) do
+            if pad.pos.Y<4 then assert(Vector3.new(pos.X-pad.pos.X,0,pos.Z-pad.pos.Z).Magnitude>=10.9,id.." vault intersects pad") end
+        end
+        if prev then local d=(pos-prev).Magnitude; assert(d<3.5,id.." vault teleported "..d); travel+=d end
+        if elapsed>=80 then assert(pos.Magnitude<.01,id.." final vault not at center") end
+        prev=pos; checked+=1
+    end
+    assert(travel>65,id.." vault route too short")
+    -- New ring/skyline art must preserve at least one clear camera approach
+    -- to every pad and sampled vault position with final signals active.
+    local sightChecks=0
+    for _,elapsed in ipairs({0,18,36,54,72,80}) do
+        local pos=__ArenaIdentity.step(identity,elapsed)
+        __StageMechanics.step(map.mechanism,elapsed,{},elapsed>=75)
+        local visible=__ArenaClarity.visibleParts(map.folder)
+        local approachTargets={pos}
+        for _,pad in ipairs(map.pads) do table.insert(approachTargets,pad.pos) end
+        for _,target in ipairs(approachTargets) do
+            local clear=0
+            for _,direction in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+                local runner=target+direction*4+Vector3.new(0,3,0)
+                local eye=runner+direction*7+Vector3.new(0,4,0)
+                if math.abs(eye.X)<=55 and math.abs(eye.Z)<=55 then
+                    sightChecks+=1
+                    local avatar=runner+Vector3.new(0,1,0)
+                    if not __ArenaClarity.sightlineParts(visible,eye,target+Vector3.new(0,1.4,0),nil) and not __ArenaClarity.sightlineParts(visible,eye,avatar,nil) then clear+=1 end
+                end
+            end
+            assert(clear>0,id.." no clear new-art camera approach at "..tostring(target).." t="..elapsed)
+        end
+    end
+    mapReport[id].identitySightChecks=sightChecks
+    local ringRider=Instance.new("Part"); ringRider.Anchored=true; ringRider.Parent=folder
+    local humanoid={ChangeState=function() end}
+    __ArenaIdentity.step(identity,0)
+    for _,ring in ipairs(identity.rings) do
+        for _,part in ipairs(ring.parts) do assert(not part.CanCollide and not part.CanQuery and not part.CanTouch) end
+        ringRider.Position=ring.entry+Vector3.new(0,3,0)
+        ringRider.AssemblyLinearVelocity=-ring.direction*20
+        local rs={dashUntil=0,boostUntil=0,boostStart=0}
+        assert(not __ArenaIdentity.launch(identity,ringRider,humanoid,rs,1),"backwards ring launch")
+        ringRider.AssemblyLinearVelocity=ring.direction*20
+        local chosen,impulse=__ArenaIdentity.launch(identity,ringRider,humanoid,rs,1)
+        assert(chosen==ring and impulse.Y==cfg.vertical and humanoid.WalkSpeed==34 and math.abs(rs.boostUntil-(1+(cfg.glide or 1.25)))<.01,id.." ring did not launch")
+        assert(not __ArenaIdentity.launch(identity,ringRider,humanoid,rs,1.1),"ring cooldown")
+    end
+    ringRider:Destroy()
+    if cfg.period>0 then __ArenaIdentity.step(identity,cfg.open+.1); assert(not identity.open,id.." timed ring never closes") end
+    __ArenaIdentity.step(identity,75); assert(identity.open and identity.final)
+    __RushFeatures.updateRoutes(rush,80,true); assert(rush.rails[2].active,"final shortcut closed")
+    local donor,recipient,enemy=__Rules.new(),__Rules.new(),__Rules.new()
+    donor.carry=9; recipient.carry=8
+    local scores={[1]=donor,[2]=recipient,[3]=enemy}; local teams={[1]="cyan",[2]="cyan",[3]="gold"}
+    local positions={[2]=Vector3.new(4,3,0),[3]=Vector3.new(2,3,0)}
+    local from=Vector3.new(0,3,0)
+    local clear=function() return false end
+    local blocked=function() return true end
+    assert(__ArenaIdentity.relayCandidate(identity,"teams",teams,scores,1,from,positions,100,clear)==2)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,3,from,positions[3],100,clear)==0)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],100,blocked)==0)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],100,clear)==4)
+    assert(donor.carry==5 and recipient.carry==12 and recipient.bank==0)
+    recipient.carry=0; assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],101,clear)==0)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],103,clear)==5)
+    mapReport[id].launchRings=#identity.rings; mapReport[id].raisedRings=raised; mapReport[id].skylineParts=#identity.skyline:GetChildren(); mapReport[id].vaultLegs=#identity.legs; mapReport[id].vaultChecks=checked; mapReport[id].vaultTravel=math.floor(travel)
     map.folder:Destroy()
 end
 -- Real engine negative control: power range is longer but never through a wall,

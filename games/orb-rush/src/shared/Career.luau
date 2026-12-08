@@ -38,6 +38,13 @@ Career.Celebrations={
     {id="fireworks",name="Firework Salute",level=6},
     {id="crown",name="Champion Crown",level=9},
 }
+Career.Deposits={
+    {id="pulse",name="Classic Pulse",level=1,rgb={255,205,72}},
+    {id="shockwave",name="Shockwave",level=3,rgb={64,227,255}},
+    {id="prism",name="Prism Cascade",level=5,rgb={200,133,255}},
+    {id="firework",name="Solar Firework",level=8,rgb={255,150,76}},
+    {id="crown",name="Royal Seal",level=10,rgb={255,211,94}},
+}
 Career.Auras={
     {id="none",name="No aura",level=1},
     {id="pulse",name="Cyan Pulse",level=4,rgb={83,231,255},style="pulse"},
@@ -96,6 +103,7 @@ function Career.catalog(slot)
     if slot=="title" then return Career.Titles end
     if slot=="celebration" then return Career.Celebrations end
     if slot=="aura" then return Career.Auras end
+    if slot=="deposit" then return Career.Deposits end
     return nil
 end
 function Career.item(slot,id)
@@ -204,7 +212,7 @@ end
 function Career.unlockedBetween(before,after)
     local a,b=Career.progress(before).level,Career.progress(after).level
     local result={}
-    for _,slot in ipairs({"trail","title","celebration","aura"}) do
+    for _,slot in ipairs({"trail","title","celebration","aura","deposit"}) do
         for _,item in ipairs(Career.catalog(slot)) do
             if ((item.season or item.collection) and Career.canEquip(after,slot,item.id) and not Career.canEquip(before,slot,item.id)) or (item.level and item.level>a and item.level<=b) then table.insert(result,item.name.." "..slot) end
         end

@@ -26,6 +26,8 @@ for _,size in ipairs(sizes) do
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
         assert(view.quickPlay.dock.Size.Y.Offset==44)
+        assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
+        assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==160)
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset
         assert(bottom(view.awards)<=footer,"awards/personal overlap")
@@ -70,6 +72,9 @@ for _,tab in ipairs({"Career","Locker","Goals","Ranks"}) do
     view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={},status="Local"}})
     assert(#view.career:FindFirstChild("Career content"):GetChildren()>1,"empty "..tab)
 end
+view.careerPanel.tab="Locker"; view.careerPanel.slot="deposit"; view.careerPanel.signature=nil
+view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={}}})
+assert(view.career:FindFirstChild("Career content"):FindFirstChildWhichIsA("GuiObject"),"missing deposit locker")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
 local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0)}
@@ -197,6 +202,17 @@ handler("power","MAGNET",root.Position); assert(lastText=="MAGNET ACQUIRED")
 handler("teamGoal",Vector3.zero); assert(lastText=="TEAM GOAL COMPLETE • MAGNET!")
 handler("coopGoal",Vector3.zero); assert(lastText=="SHARED VAULT FILLED!")
 handler("rail",false,root.Position); assert(lastText=="GRIND RAIL")
+handler("launchRing",root.Position,Vector3.new(34,60,0),workspace:GetServerTimeNow()); assert(lastText=="LAUNCH RING")
+handler("teamPass",4,true,root.Position,root.Position+Vector3.new(4,0,0)); assert(string.find(lastText,"PASSED +4",1,true))
+handler("teamPass",4,false,root.Position,root.Position+Vector3.new(4,0,0)); assert(string.find(lastText,"RECEIVED +4",1,true))
+handler("finalRush","SKY SURGE",Color3.new(1,1,1)); assert(lastText=="SKY SURGE • FINAL RUSH")
+state.finalRush=true; state.identity={color={158,194,255}}
+effects.update(state,workspace:GetServerTimeNow(),root,true)
+local lighting=game:GetService("Lighting")
+local grade=lighting:FindFirstChild("Orb Rush Final Rush Grade"); assert(grade and grade.Brightness>=0 and grade.Contrast<.025)
+state.finalRush=false; effects.update(state,workspace:GetServerTimeNow(),root,true)
+assert(not lighting:FindFirstChild("Orb Rush Final Rush Grade"),"final grade leaked")
+for _,style in ipairs({"pulse","shockwave","prism","firework","crown"}) do handler("bank",12,root.Position,Vector3.zero,style); assert(string.find(lastText,"FULL HAUL",1,true)) end
 state.profile.settings.motion=false
 handler("dash",root.Position,Vector3.new(1,0,0))
 effects.update(state,workspace:GetServerTimeNow(),root,false)

@@ -26,6 +26,7 @@ function Map.create(gui)
     local you=dot("You",c.cyan,8,"square"); you.ZIndex=6
     local headingArrow=UI.label(you,"Direction","▲",UDim2.fromOffset(-4,-5),UDim2.fromOffset(16,17),12,c.white,true); headingArrow.ZIndex=7
     dot("Vault",c.gold,9,"square").Rotation=45
+    dot("Next vault stop",c.gold,7,"outline").Rotation=45
     dot("Relay",c.gold,7,"outline").Rotation=45
     dot("Event",c.purple,9,"circle")
     dot("Incoming",c.purple,12,"outline")
@@ -45,6 +46,7 @@ function Map.create(gui)
         local direction=root.CFrame.LookVector
         headingArrow.Rotation=math.deg(math.atan2(direction.X,-direction.Z))
         position("Vault",state.mode=="vault" and state.vaultPos or Vector3.zero)
+        position("Next vault stop",state.mode=="vault" and state.vaultMoving and state.vaultNext or nil)
         position("Relay",state.relayPos and now<state.relayUntil and state.relayPos or nil)
         position("Event",state.eventPos and now<state.eventUntil and state.eventPos or nil)
         position("Incoming",state.eventPreview and now<state.eventPreview.untilAt and state.eventPreview.pos or nil)
@@ -52,7 +54,7 @@ function Map.create(gui)
         position("Mechanism",state.mechanism and state.mechanism.pos or nil)
         if state.mechanism then points.Mechanism.BackgroundTransparency=state.mechanism.active and .18 or 1 end
         for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.pos or nil) end
-        heading.Text=state.eventPreview and "EVENT SOON" or "RADAR  •  N"
+        heading.Text=state.finalRush and "FINAL RUSH" or (state.vaultMoving and "VAULT MOVING" or (state.eventPreview and "EVENT SOON" or "RADAR  •  N"))
         heading.TextColor3=state.eventPreview and c.purple or c.muted
     end
     return {frame=frame,update=update}

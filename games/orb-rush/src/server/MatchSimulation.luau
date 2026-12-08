@@ -9,6 +9,7 @@ local Experience=require(RS.Shared.Experience)
 local StageMechanics=require(script.Parent.StageMechanics)
 local Rush=require(RS.Shared.RushRules)
 local RushFeatures=require(script.Parent.RushFeatures)
+local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
 local LobbyPractice=require(script.Parent.LobbyPractice)
@@ -28,7 +29,8 @@ Run.Heartbeat:Connect(function()
     local roots={}
     for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
     for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
-    StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots)
+    StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots,endsAt-t<=15)
+    updateVault(math.max(0,endsAt-t),true)
     for _,p in pairs(participants) do
         local root=rootFor(p); local st=players[p]
         if root and st then StageMechanics.carry(map.mechanism,root,st) end
@@ -42,7 +44,7 @@ task.spawn(function()
         local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
         local snapshot=ctx.snapshot()
         local active=Match.isActive(snapshot.phase,t,snapshot.endsAt)
-        if active then updateVault(Match.remaining(t,snapshot.endsAt),true); snapshot=ctx.snapshot(); RushFeatures.updateRoutes(snapshot.map.rush,Rules.RoundSeconds-(snapshot.endsAt-t)) end
+        if active then RushFeatures.updateRoutes(snapshot.map.rush,Rules.RoundSeconds-(snapshot.endsAt-t),Match.remaining(t,snapshot.endsAt)<=15) end
         local phase,endsAt,map,participants,bots,players=snapshot.phase,snapshot.endsAt,snapshot.map,snapshot.participants,snapshot.bots,snapshot.players
         local scores,seats,claimSerial,slots,mode=snapshot.scores,snapshot.seats,snapshot.claimSerial,snapshot.slots,snapshot.mode
         local vaultPos,relayPos,relayUntil,chargePos,chargeUntil,chargeUsed,round=snapshot.vaultPos,snapshot.relayPos,snapshot.relayUntil,snapshot.chargePos,snapshot.chargeUntil,snapshot.chargeUsed,snapshot.round
@@ -56,9 +58,13 @@ task.spawn(function()
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position) end
-                        local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
-                        if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t) end
-                        if t>=st.padAt then
+                        local launched,impulse=ArenaIdentity.launch(map.identity,root,hum,st,t)
+                        if launched then pose(p,"jump"); fx:FireClient(p,"launchRing",root.Position,impulse,t)
+                        else
+                            local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
+                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t) end
+                        end
+                        if not launched and t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
                                 if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
                                     st.padAt=t+2
@@ -121,13 +127,18 @@ task.spawn(function()
                 end)
             end)
             ctx.setClaimSerial(claimSerial)
+            -- Bots only initiate a relay when the receiver is meaningfully closer to the bank.
+            if mode=="teams" or mode=="coop" then
+                table.sort(contenders,function(a,b) return a.slot<b.slot end)
+                for _,c in ipairs(contenders) do if c.bot and c.s.carry>0 then ctx.relayBot(c.id,t) end end
+            end
             for _,c in ipairs(contenders) do
                 if c.s.carry>0 then
                     local primary=mode=="vault" and vaultPos or Arena.Bank
                     local relayOpen=mode~="vault" and relayPos~=nil and t<relayUntil
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
-                    local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y,relayDistance,relayOpen)
+                    local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen)
                     if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos) end
                 end
             end
