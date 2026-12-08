@@ -31,7 +31,7 @@ function E.new(gui,id)
  return self
 end
 function E.resize(self,plan)
- plan=plan or {compact=false,console=228,strip=49};self.plan=plan
+ plan=plan or require(RS.Shared.MobileLayout).plan(1024,768);self.plan=plan
  if self.collapsed==nil then self.collapsed=false end
  self.wasCompact=plan.compact
  local compact=plan.compact

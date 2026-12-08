@@ -409,7 +409,7 @@ RunService.RenderStepped:Connect(function(dt)
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
  if cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil) then cinematic:update(s);cameraPose=nil end
  Exterior.setEmpty(outside,#cinematic.seats==0);Exterior.show(outside,not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)))
- cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
+ if not outside.frame.Visible then cinematic:frame(fx.reduced,liveDepth)end;Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))

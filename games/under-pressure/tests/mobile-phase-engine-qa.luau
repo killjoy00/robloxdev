@@ -62,6 +62,9 @@ for round=1,6 do
  local s=snap();local show,console=push(s)
  check(s.phase=="dive" and s.round==round and console and not show,"decision not available")
  check(#L.roster(s)==3,"round roster incorrect")
+ check(exterior.frame.Visible and not exterior.collapsed,"outside must be default in each new dive")
+ check(exterior.frame.Size.Y.Offset==plan.sceneHeight and exterior.caption.Size.Y.Offset==44,"exterior must fit clear band")
+ local Worlds=require(Client.DestinationArt);local sample=exterior.worldArt.flow[1];Worlds.frame(exterior.worldArt,100,false,0);local y0=sample.q.Position.Y;Worlds.frame(exterior.worldArt,140,false,0);check(sample.q.Position.Y>y0,"terrain must rise relative to descending vessel")
  check(not social.watching and not social.party.gameBox.Visible,"aboard player offered rescue game")
  roll=.999
  if round%2==1 then
