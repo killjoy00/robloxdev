@@ -12,6 +12,8 @@ M.EnvironmentIDs={["stadium-arch-low"]=114833502328741,["sky-engine-low"]=117889
 for name,id in pairs(M.EnvironmentIDs) do M.IDs[name]=id end
 M.TrialIDs={["spark-orb"]=105001026456879,["sun-orb"]=118640073175401,["nova-orb"]=70407693418724,["companion-head"]=97128870173580,["companion-torso"]=125550464365145,["companion-shoulder"]=87203164052420,["companion-hand"]=98868399875469,["companion-boot"]=98864871289310}
 for name,id in pairs(M.TrialIDs) do M.IDs[name]=id end
+M.ClarityIDs={["companion-arm"]=86174697187461,["companion-thigh"]=97435644547956,["companion-shin"]=81435199548405}
+for name,id in pairs(M.ClarityIDs) do M.IDs[name]=id end
 local cache={}
 local ready=Instance.new("BindableEvent")
 local loading=false
@@ -39,6 +41,7 @@ function M.preload()
     task.spawn(function()
         local order={}
         for _,name in ipairs({"spark-orb","sun-orb","nova-orb","companion-head","companion-torso","companion-shoulder","companion-hand","companion-boot"}) do if M.TrialIDs[name] then table.insert(order,name) end end
+        for _,name in ipairs({"companion-arm","companion-thigh","companion-shin"}) do table.insert(order,name) end
         for _,name in ipairs({"vault","pylon","rare","stadium-arch","sky-engine","temple-portal","reactor-core","frost-crystal","harbor-crane","runner-helmet","runner-armor","runner-shoulder","runner-upper-arm","runner-gauntlet","runner-thigh","runner-shin","runner-boot","vault-receiver","arcade-gateway"}) do table.insert(order,name) end
         local environment={}
         for name in pairs(M.EnvironmentIDs) do table.insert(environment,name) end
