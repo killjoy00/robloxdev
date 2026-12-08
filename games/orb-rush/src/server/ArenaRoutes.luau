@@ -32,17 +32,7 @@ function Routes.topology(map,id,theme,part,ramp,orbNodes)
         table.insert(route.landmarks,{name=name,pos=center})
         table.insert(route.decks,routeDeck)
     end
-    local markings=Instance.new("Folder"); markings.Name="Arena-specific route markings"; markings.Parent=folder
-    for _,path in ipairs(cfg.lanes) do
-        for j=2,#path do
-            local a=Vector3.new(path[j-1][1],.065,path[j-1][2]); local b=Vector3.new(path[j][1],.065,path[j][2])
-            local strip=part(markings,cfg.name.." route",Vector3.new(.30,.06,(b-a).Magnitude),CFrame.lookAt((a+b)*.5,b),theme.accent,Enum.Material.Neon,false)
-            strip.Transparency=.40
-            for n=1,math.floor((b-a).Magnitude/7) do
-                local p=a:Lerp(b,n/(math.floor((b-a).Magnitude/7)+1)); local arrow=part(markings,"Route direction",Vector3.new(1.8,.04,.35),CFrame.lookAt(p,p+b-a),theme.accent,Enum.Material.Neon,false); arrow.Transparency=.55
-            end
-        end
-    end
+    -- Physical deck outlines communicate the route. No redundant floor paths.
     return route
 end
 function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
@@ -64,30 +54,21 @@ function Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     -- Keep real decks/ramps, remove decorative collidable dividers,
     -- machinery, walls and cargo that used to interrupt pad approaches.
     -- Floor markings preserve the themed route identities.
-    local function stripe(name,x,z,w,d,color)
-        local p=block(name,x,.035,z,w,.045,d,Enum.Material.SmoothPlastic,false,color or theme.accent)
-        p.Transparency=.68
-    end
     if id=="stadium" then
-        for _,x in ipairs({-18,18}) do stripe("Sprint lane edge",x,-39,.3,18) end
-        stripe("North sprint lane",0,-41,12,20)
         table.insert(pads,pad(map,Vector3.new(0,0,-37),"speed"))
         table.insert(landmarks,{name="Sprint lane",pos=Vector3.new(0,0,-40)})
     elseif id=="sky" then
         deck("Sky bridge",0,-42,22,8,5.2,Enum.Material.Metal)
         table.insert(pads,pad(map,Vector3.new(0,5.2,-42),"jump"))
     elseif id=="temple" then
-        for _,x in ipairs({-19,0,19}) do stripe("Courtyard mosaic",x,-43,4,4) end
         table.insert(landmarks,{name="Open courtyard",pos=Vector3.new(0,0,-44)})
     elseif id=="reactor" then
-        for _,x in ipairs({-17,17}) do stripe("Coolant floor stripe",x,-43,.5,12) end
         table.insert(pads,pad(map,Vector3.new(0,0,-41),"speed"))
         table.insert(landmarks,{name="Coolant corridor",pos=Vector3.new(0,0,-43)})
     elseif id=="frost" then
         deck("Research walk",0,-36,15,7,3.8,Enum.Material.Metal)
         table.insert(landmarks,{name="Research walk",pos=Vector3.new(0,0,-36)})
     else
-        for _,x in ipairs({-25,-9,9,25}) do stripe("Cargo lane",x,-42,.28,12) end
         table.insert(landmarks,{name="Cargo lanes",pos=Vector3.new(0,0,-42)})
     end
     for _,link in ipairs(id=="sky" and Plan.connectors(id) or {}) do

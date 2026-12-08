@@ -89,9 +89,7 @@ function D.build(map,id,mode)
         end
         assert(#state.legs>=2,id.." moving vault path unavailable")
         local pathFolder=Instance.new("Folder"); pathFolder.Name="Vault route"; pathFolder.Parent=folder
-        for _,path in ipairs(state.legs) do
-            for j=2,#path do line(pathFolder,"Vault track",path[j-1]+Vector3.new(0,.07,0),path[j]+Vector3.new(0,.07,0),.25,Color3.fromRGB(255,205,88),.58) end
-        end
+        -- Only the destination marker and current vault are visible.
         state.destination=make(pathFolder,"Next vault stop",Vector3.new(.08,4,4),CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(255,205,88),.64)
         state.destination.Shape=Enum.PartType.Cylinder
         local mobile=Instance.new("Folder"); mobile.Name="Moving vault"; mobile.Parent=folder
@@ -185,18 +183,17 @@ function D.build(map,id,mode)
                     table.insert(ring.parts,brace)
                 end
             end
-            line(folder,"Launch direction",entry+Vector3.new(0,.075,0),entry+dir*5+Vector3.new(0,.075,0),.36,color,.18)
-            local arrow=make(folder,"Launch arrow",Vector3.new(2.4,.08,.7),CFrame.lookAt(entry+dir*4+Vector3.new(0,.11,0),entry+dir*5+Vector3.new(0,.11,0)),color,.18)
-            local target=make(folder,"Launch landing",Vector3.new(.07,4,4),CFrame.new(landing+Vector3.new(0,.07,0))*CFrame.Angles(0,0,math.pi/2),color,.70)
-            target.Shape=Enum.PartType.Cylinder
+            -- Compact entrance mark; no painted landing circle.
+            local arrow=make(folder,"Launch entrance",Vector3.new(1.8,.07,.38),CFrame.lookAt(entry-dir*2.5+Vector3.new(0,.10,0),entry+Vector3.new(0,.10,0)),color,.18)
+            ring.marker=arrow
             table.insert(state.rings,ring)
         end
     end
     -- Identity-specific edge lights are low-profile and never strobe.
     for _,side in ipairs({-1,1}) do
-        for j=1,8 do
-            local x=side*54; local z=-42+(j-1)*12
-            local p=make(folder,cfg.name.." edge signal",Vector3.new(1.0,.08,6.5),CFrame.new(x,.06,z),color,.75)
+        for j=1,3 do
+            local x=side*56; local z=-32+(j-1)*32
+            local p=make(folder,cfg.name.." edge signal",Vector3.new(.34,.08,9),CFrame.new(x,.06,z),color,1)
             table.insert(state.signals,p)
         end
     end
@@ -263,7 +260,7 @@ function D.step(state,elapsed)
     if state.open~=open or state.final~=final then
         state.open=open; state.final=final
         for _,ring in ipairs(state.rings) do for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end end
-        for _,p in ipairs(state.signals) do p.Transparency=final and .12 or .75 end
+        for _,p in ipairs(state.signals) do p.Transparency=final and .15 or 1 end
     end
     state.eta=eta
     if #state.legs>0 then

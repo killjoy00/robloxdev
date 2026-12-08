@@ -16,15 +16,15 @@ function Look.light(id,theme)
     Lighting.ClockTime=cfg.hour; Lighting.Brightness=cfg.brightness
     Lighting.Ambient=theme.ground:Lerp(cfg.fill,cfg.ambient)
     Lighting.OutdoorAmbient=theme.ground:Lerp(cfg.fill,cfg.outdoor)
-    Lighting.EnvironmentDiffuseScale=.55; Lighting.EnvironmentSpecularScale=.65
+    Lighting.EnvironmentDiffuseScale=.66; Lighting.EnvironmentSpecularScale=.85
     Lighting.ShadowSoftness=.35
     local bloom=Lighting:FindFirstChild("OrbRushBloom") or Instance.new("BloomEffect")
-    bloom.Name="OrbRushBloom"; bloom.Intensity=cfg.bloom; bloom.Size=18; bloom.Threshold=1.6; bloom.Parent=Lighting
+    bloom.Name="OrbRushBloom"; bloom.Intensity=cfg.bloom*.65; bloom.Size=12; bloom.Threshold=1.85; bloom.Parent=Lighting
     local atmosphere=Lighting:FindFirstChild("OrbRushAtmosphere") or Instance.new("Atmosphere")
     atmosphere.Name="OrbRushAtmosphere"; atmosphere.Density=cfg.density; atmosphere.Haze=cfg.haze
     atmosphere.Color=cfg.sky; atmosphere.Decay=theme.ground:Lerp(white,.62); atmosphere.Glare=.025; atmosphere.Parent=Lighting
     local grade=Lighting:FindFirstChild("OrbRushGrade") or Instance.new("ColorCorrectionEffect")
-    grade.Name="OrbRushGrade"; grade.Brightness=.015; grade.Contrast=cfg.contrast; grade.Saturation=cfg.saturation
+    grade.Name="OrbRushGrade"; grade.Brightness=.025; grade.Contrast=cfg.contrast*.65; grade.Saturation=cfg.saturation+.045
     grade.TintColor=white:Lerp(cfg.fill,.10); grade.Parent=Lighting
 end
 function Look.decorate(map,id,theme,part,sign)

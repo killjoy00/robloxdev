@@ -112,17 +112,16 @@ local function pad(parent,pos,kind)
     local color=kind=="jump" and Arena.Colors.purple or Arena.Colors.cyan
     disk(parent,kind.." pad",pos+Vector3.new(0,.08,0),3.6,.14,color,Enum.Material.Neon,false)
     disk(parent,kind.." pad inset",pos+Vector3.new(0,.17,0),3.05,.05,Color3.fromRGB(25,38,64),Enum.Material.Metal,false)
-    for i=1,4 do
-        local a=i*math.pi/2
-        local arrow=pos+Vector3.new(math.cos(a)*1.55,.22,math.sin(a)*1.55)
-        for side=-1,1,2 do
-            part(parent,kind.." chevron",Vector3.new(1.25,.04,.24),CFrame.new(arrow)*CFrame.Angles(0,-a+side*.5,0)*CFrame.new(0,0,side*.30),color,Enum.Material.Neon,false)
-        end
+    -- One large readable symbol instead of eight little competing marks.
+    if kind=="jump" then
+        for side=-1,1,2 do part(parent,"Launch symbol",Vector3.new(.38,.045,2.35),CFrame.new(pos+Vector3.new(side*.52,.23,0))*CFrame.Angles(0,side*.51,0),color,Enum.Material.Neon,false) end
+    else
+        for z=-1,1,2 do part(parent,"Boost symbol",Vector3.new(2.05,.045,.36),CFrame.new(pos+Vector3.new(0,.23,z*.56)),color,Enum.Material.Neon,false) end
     end
     -- A single wide outer ring and high-contrast floor chevrons. The launch
     -- cylinder has no decorative objects above it.
     local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "Launch" or "Boost","",color,96)
-    label.Parent.MaxDistance=21; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
+    label.Parent.MaxDistance=13; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
     return {pos=pos,kind=kind,folder=group}
 end
 local function ramp(parent,from,to,width,color)
@@ -145,43 +144,8 @@ function Arena.build(parent,id)
         flat(map,"Rail",side*57,3.2,0,.35,.25,116,theme.accent,Enum.Material.Neon,false)
         flat(map,"Rail",0,3.2,side*57,116,.25,.35,theme.accent,Enum.Material.Neon,false)
     end
-    -- Distinct large-scale field surfaces under all route markings. They
-    -- are visual overlays only: the same safe, solid recovery floor remains.
-    local function panel(name,x,z,w,d,mat,tint,alpha)
-        local p=flat(map,name,x,.010,z,w,.016,d,tint,mat,false); p.Transparency=alpha or .22
-        return p
-    end
-    local dark=floorColor:Lerp(Color3.new(0,0,0),.14)
-    local mid=floorColor:Lerp(theme.accent,.13)
-    if id=="stadium" then
-        for side=-1,1,2 do panel("Grand Prix asphalt straight",side*31,0,13,82,Enum.Material.Asphalt,dark,.13) end
-        for side=-1,1,2 do panel("Grand Prix turn",0,side*35,49,12,Enum.Material.Asphalt,dark,.13) end
-    elseif id=="sky" then
-        for side=-1,1,2 do
-            panel("Flight recovery runway",side*23,0,12,91,Enum.Material.Metal,mid,.30)
-            panel("Cloud terminal apron",side*36,-31,10,14,Enum.Material.Metal,mid,.24)
-        end
-    elseif id=="temple" then
-        for sx=-1,1,2 do for sz=-1,1,2 do
-            panel("Sandstone courtyard",sx*29,sz*28,24,23,Enum.Material.Sandstone,floorColor:Lerp(markColor,.23),.17)
-        end end
-    elseif id=="reactor" then
-        for side=-1,1,2 do
-            panel("Reactor steel corridor",side*29,side*8,13,76,Enum.Material.DiamondPlate,dark,.22)
-            panel("Coolant transfer bay",side*15,-side*29,12,12,Enum.Material.Metal,mid,.22)
-        end
-        for i=-3,3 do flat(map,"Grid line",i*14,.025,0,.10,.05,98,markColor,Enum.Material.SmoothPlastic,false).Transparency=.80 end
-    elseif id=="frost" then
-        panel("West ice field",-30,-6,24,73,Enum.Material.Ice,mid,.26)
-        panel("East ice field",30,13,20,61,Enum.Material.Ice,mid,.23)
-        panel("Research landing",0,-36,24,14,Enum.Material.Metal,dark,.23)
-    else
-        for _,x in ipairs({-32,32}) do
-            panel("Cargo staging boards",x,-20,18,42,Enum.Material.WoodPlanks,floorColor:Lerp(markColor,.19),.16)
-            panel("Cargo pier apron",x,27,18,26,Enum.Material.WoodPlanks,dark,.18)
-        end
-    end
-    Signature.field(map,id,theme,part)
+    -- One uninterrupted matte field. No decorative grids, overlapping
+    -- material overlays, lane carpets or mosaic art under the gameplay.
     local pads,hotspots,spawns={}, {}, {}
     local orbNodes={}
     local topology=Routes.topology(map,id,theme,part,ramp,orbNodes)
@@ -215,9 +179,6 @@ function Arena.build(parent,id)
         else
             table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
-            for _,z in ipairs({-1,1}) do
-                flat(map,"Sprint lane",side*17,.032,z*25,8,.05,20,theme.accent,Enum.Material.Neon,false).Transparency=.7
-            end
         end
     end
     for _,site in ipairs(LayoutPlan.Maps[id].hotspots) do table.insert(hotspots,Vector3.new(site[1],0,site[2])) end
@@ -231,27 +192,10 @@ function Arena.build(parent,id)
     local function scenery(name,x,y,z,sx,sy,sz,color,mat)
         return flat(scenic,name,x,y,z,sx,sy,sz,color,mat,false)
     end
+    -- Leave gaps between the isolated side hero models and north skyline.
     local deep=theme.ground:Lerp(Color3.new(0,0,0),.22)
     for side=-1,1,2 do
-        scenery("Exterior platform",side*82,-.8,0,36,1.6,106,deep,Enum.Material.Metal)
-        -- Two corner clusters; vary height, leave broad gaps in between.
-        local z=side*31
-        if id=="stadium" then
-            for tier=1,3 do scenery("Grandstand",side*(78+tier*4),tier*1.5,z,5,tier*3,36,theme.ground,Enum.Material.Concrete) end
-        elseif id=="sky" then
-            scenery("Floating foundation",side*83,-7,z,26,5,31,theme.ground,Enum.Material.Metal)
-            local cloud=scenery("Cloud",side*96,-9,-z,25,5,26,white,Enum.Material.SmoothPlastic); cloud.Shape=Enum.PartType.Ball; cloud.Transparency=.4
-        elseif id=="temple" then
-            for tier=1,3 do scenery("Ruined terrace",side*86,tier*1.6,z,24-tier*5,3.2,29-tier*5,Color3.fromRGB(135,125,93),Enum.Material.Sandstone) end
-        elseif id=="reactor" then
-            scenery("Power station",side*85,6,z,12,12,25,deep,Enum.Material.Metal)
-            scenery("Exhaust stack",side*93,15,z+side*12,4,30,4,theme.ground,Enum.Material.Metal)
-        elseif id=="frost" then
-            local peak=scenery("Glacial ridge",side*88,6,z,17,18,25,Color3.fromRGB(141,186,215),Enum.Material.Ice); peak.Transparency=.2
-        else
-            scenery("Quay",side*82,-1,z,28,1,38,theme.ground,Enum.Material.WoodPlanks)
-            scenery("Water",side*90,-2,0,56,.3,116,Color3.fromRGB(49,99,133),Enum.Material.Glass).Transparency=.4
-        end
+        scenery("Exterior foundation",side*86,-2,0,28,2,48,deep,Enum.Material.Metal)
     end
     Clarity.guard(scenic)
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
@@ -263,7 +207,6 @@ function Arena.build(parent,id)
     -- Map identity comes from two exterior hero silhouettes, separated in
     -- depth and height. Validate the complete model before showing it.
     local sceneKey=({stadium="stadium-arch",sky="sky-engine",temple="temple-portal",reactor="reactor-core",frost="frost-crystal",harbor="harbor-crane"})[id]
-    local storyKey=({stadium="transit-kiosk",sky="transit-kiosk",temple="temple-relic",reactor="utility-station",frost="utility-station",harbor="utility-station"})[id]
     local function landmark(key,pos,width,height,yaw)
         Imported.whenReady(key,scenic,function()
             local model=Imported.landmark(key,nil,pos,width,height,theme.accent,yaw)
@@ -272,9 +215,8 @@ function Arena.build(parent,id)
             end
         end)
     end
-    landmark(sceneKey,Vector3.new(-83,id=="sky" and -5 or 0,-31),22,18,math.pi/2)
-    landmark(sceneKey,Vector3.new(86,id=="sky" and -9 or 0,35),16,13,-math.pi/2)
-    landmark(storyKey,Vector3.new(79,0,-34),8,7,-math.pi/2)
+    landmark(sceneKey,Vector3.new(-87,id=="sky" and -5 or 0,0),24,19,math.pi/2)
+    landmark(sceneKey,Vector3.new(87,id=="sky" and -5 or 0,0),24,19,-math.pi/2)
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
