@@ -15,3 +15,9 @@ print("Resolved match highlight selection verified")
 
 local deep=A.highlights({players={{id="a",dives={{depth=500,points=17,outcome="escaped",closeCallBonus=2}}},{id="b",dives={{depth=900,points=47,outcome="escaped",closeCallBonus=2}}}}});assert(deep.close.player.id=="b" and deep.close.value==900)
 print("Deepest close call uses actual resolved escape depth")
+
+local complete={id="complete",status="escaped",total=12,dives={}}
+for i=1,6 do complete.dives[i]={round=i,outcome="escaped",points=2,depth=100}end
+local partial={id="partial",status="away",total=99,dives={{round=1,outcome="escaped",points=99,depth=999}}}
+local done={phase="finished",round=6,players={complete,partial}};local win,score=A.winners(done,true);assert(#win==1 and win[1]==complete and score==12);assert(#A.standings(done,true)==1 and A.highlights(done).deepest.player==complete)
+print("Final podium and highlights exclude incomplete matches")

@@ -1,6 +1,8 @@
 local L=require("../src/shared/ProfileLedger")
 local function record(i,practice)
- return {id="game:"..i,at=i,rank=i==1 and 1 or 2,total=i==1 and 999 or i,practice=practice,dives={{outcome="escaped",depth=i==1 and 1500 or 100,solo=i==1,closeCallBonus=2,soloLaunchBonus=1}}}
+ local dives={{round=1,outcome="escaped",depth=i==1 and 1500 or 100,solo=i==1,closeCallBonus=2,soloLaunchBonus=1}}
+ for round=2,6 do table.insert(dives,{round=round,outcome="lost",depth=200})end
+ return {id="game:"..i,at=i,rank=i==1 and 1 or 2,total=i==1 and 999 or i,practice=practice,dives=dives}
 end
 local p=L.normalize({records={record(1,false),record(1,false)},unlocked={spotlight=true}})
 assert(p.lifetime.matches==1 and p.lifetime.best==999 and p.unlocked.spotlight)
@@ -24,3 +26,8 @@ L.apply(pp,a,nil,0);assert(pp.progress.days[tostring(Progress.keys(time))].match
 L.apply(pp,{id="new:2",at=time+1,rank=1,total=999,practice=false,eligibleOnline=true,dives={{round=1,outcome="escaped",depth=900}}},nil,0);assert(Progress.view(pp.progress,L.summary(pp),time).dayScore==60 and pp.progress.days[tostring(Progress.keys(time))].matches==1)
 local cp=L.copy(pp);L.apply(cp,{id="new:3",at=time+2,rank=1,total=80,practice=false,eligibleOnline=true,dives=six},nil,0);assert(Progress.view(cp.progress,L.summary(cp),time).dayScore==80 and Progress.view(pp.progress,L.summary(pp),time).dayScore==60)
 print("Progression migration, incomplete-match exclusion, duplicate receipt and copy isolation passed")
+
+assert(L.summary(pp).matches==1 and L.summary(pp).wins==1 and L.summary(pp).best==60)
+local dup=table.clone(six);dup[6]=dup[5];L.apply(pp,{id="duplicate-round",at=time+10,rank=1,total=999,dives=dup},nil,0);assert(L.summary(pp).matches==1)
+assert(L.summary(L.normalize({records={{id="legacy-partial",at=1,rank=1,total=5,dives={{round=1,outcome="escaped"}}}}})).matches==1,"legacy totals must not be silently rewritten")
+print("New partial/duplicate-round records rejected; legacy totals retained")

@@ -14,7 +14,7 @@ local function button(parent,txt,pos,size,fn)
 end
 function P.new(parent,id,react)
  local root=Instance.new("Frame");root.Name="RescuePodParty";root.Size=UDim2.new(1,-8,0,322);root.LayoutOrder=-100;root.BackgroundColor3=C(22,93,117);root.Parent=parent;root.Visible=false;rounded(root,10)
- local caption=Instance.new("TextLabel");caption.Position=UDim2.fromOffset(5,1);caption.Size=UDim2.new(1,-78,0,20);caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,244,213);caption.BackgroundTransparency=1;caption.TextSize=11;caption.TextXAlignment=Enum.TextXAlignment.Left;caption.Text="RESCUE POD PARTY";caption.Parent=root
+ local caption=Instance.new("TextLabel");caption.Position=UDim2.fromOffset(5,1);caption.Size=UDim2.new(1,-78,0,20);caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,244,213);caption.BackgroundTransparency=1;caption.TextSize=11;caption.TextXAlignment=Enum.TextXAlignment.Left;caption.Text="Rescue";caption.Parent=root
  local view=Instance.new("ViewportFrame");view.Position=UDim2.new(0,4,0,22);view.Size=UDim2.new(1,-8,0,145);view.BackgroundColor3=C(39,150,190);view.Ambient=C(75,107,141);view.LightColor=C(255,226,180);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=root;rounded(view,8)
  local world=Instance.new("WorldModel");world.Parent=view
  local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(0,4,16),Vector3.new(0,1,0));cam.FieldOfView=37;cam.Parent=view;view.CurrentCamera=cam
@@ -29,7 +29,8 @@ function P.new(parent,id,react)
  -- The four reaction buttons below the live feed are the only reaction row.
  self.next=button(root,"Next ›",UDim2.new(1,-71,0,2),UDim2.fromOffset(67,18),function()self.page=self.page%math.max(1,math.ceil(#self.roster/6))+1;P.build(self)end)
  for i,entry in ipairs({{"Dance","dance"},{"Love","heart"},{"Cheer","cheer"},{"Respect","respect"}})do self.reactionButtons[i]=button(root,entry[1],UDim2.new((i-1)*.25,3,0,290),UDim2.new(.25,-6,0,26),function()react(entry[2]);self.celebrate=os.clock()end)end
- local gameBox=Instance.new("Frame");gameBox.Name="RescueMinigames";gameBox.Position=UDim2.fromOffset(5,322);gameBox.Size=UDim2.new(1,-10,0,145);gameBox.BackgroundColor3=C(15,67,96);gameBox.Visible=false;gameBox.Parent=root;rounded(gameBox,8);self.gameBox=gameBox;self.gameMode="bubble";self.gameKey="";self.tiles={}
+ local gameBox=Instance.new("Frame");gameBox.Name="RescueMinigames";gameBox.Position=UDim2.fromOffset(5,322);gameBox.Size=UDim2.new(1,-10,0,145);gameBox.BackgroundColor3=C(15,67,96);gameBox.Visible=false;gameBox.Parent=root;rounded(gameBox,8);self.gameBox=gameBox;self.gameMode="bubble";self.gameKey="";self.gamesOpen=false;self.tiles={}
+ self.gamesButton=button(root,"Play minigames",UDim2.new(0,4,0,0),UDim2.new(1,-8,0,44),function()if not self.canPlay then return end;self.gamesOpen=not self.gamesOpen;self.gameBox.Visible=self.gamesOpen;self.gamesButton.Text=self.gamesOpen and "Hide minigames" or "Play minigames";self.root.Size=UDim2.new(1,-8,0,self.baseHeight+(self.gamesOpen and self.gameHeight+5 or 0));if self.gamesOpen then P.gameFrame(self)end end)
  local score=Instance.new("TextLabel");score.Size=UDim2.new(1,-8,0,20);score.Position=UDim2.fromOffset(4,30);score.BackgroundTransparency=1;score.Font=Enum.Font.GothamBold;score.TextSize=11;score.TextColor3=C(255,238,195);score.Parent=gameBox;self.gameScore=score
  self.bubbleTab=button(gameBox,"Bubble pop",UDim2.new(0,4,0,3),UDim2.new(.5,-6,0,25),function()self.gameMode="bubble";P.gameFrame(self)end)
  self.memoryTab=button(gameBox,"Shell match",UDim2.new(.5,2,0,3),UDim2.new(.5,-6,0,25),function()self.gameMode="memory";P.gameFrame(self)end)
@@ -48,9 +49,9 @@ function P.resize(self,plan)
  self.next.TextSize=compact and 13 or 10
  self.view.Position=UDim2.new(0,4,0,viewY);self.view.Size=UDim2.new(1,-8,0,viewH)
  local y=viewY+viewH+2
- self.broadcast.Position=UDim2.fromOffset(6,y);self.broadcast.Size=UDim2.new(1,-12,0,23)
- self.live.Position=UDim2.fromOffset(6,y+27);self.liveText.Position=UDim2.new(.48,4,0,y+27)
- for i,b in ipairs(self.reactionButtons)do b.Position=UDim2.new((i-1)*.25,3,0,l.base-l.tap-6);b.Size=UDim2.new(.25,-6,0,l.tap);b.TextSize=compact and 12 or 10 end
+ self.broadcast.Visible=false;self.live.Visible=false;self.liveText.Visible=false
+ for i,b in ipairs(self.reactionButtons)do b.Position=UDim2.new((i-1)*.25,3,0,viewY+viewH+4);b.Size=UDim2.new(.25,-6,0,l.tap);b.TextSize=compact and 12 or 10 end
+ self.gamesButton.Position=UDim2.new(0,4,0,viewY+viewH+l.tap+8);self.gamesButton.Size=UDim2.new(1,-8,0,l.tap)
  self.gameBox.Position=UDim2.fromOffset(5,l.base);self.gameBox.Size=UDim2.new(1,-10,0,l.game)
  local tab=compact and 44 or 25;self.bubbleTab.Size=UDim2.new(.5,-6,0,tab);self.memoryTab.Size=UDim2.new(.5,-6,0,tab)
  self.bubbleTab.TextSize=compact and 13 or 10;self.memoryTab.TextSize=self.bubbleTab.TextSize
@@ -63,7 +64,7 @@ function P.resize(self,plan)
 end
 function P.gameFrame(self)
  if not self.game then return end;local g=self.game;local bubble=self.gameMode=="bubble";local colors={C(236,184,102),C(228,131,163),C(119,202,177)};local names={"Star","Shell","Pearl"}
- self.gameScore.Text=bubble and ("Pop the bright bubble • "..g.pops.." popped") or (g.pairs==3 and "All matched! Tap any tile to play again." or ("Find matching pairs • "..g.pairs.."/3"));self.bubbleTab.BackgroundColor3=bubble and C(142,219,189) or C(236,208,151);self.memoryTab.BackgroundColor3=not bubble and C(142,219,189) or C(236,208,151)
+ self.gameScore.Text=bubble and ("Popped: "..g.pops.."") or (g.pairs==3 and "Matched. Tap to replay." or ("Pairs: "..g.pairs.."/3"));self.bubbleTab.BackgroundColor3=bubble and C(142,219,189) or C(236,208,151);self.memoryTab.BackgroundColor3=not bubble and C(142,219,189) or C(236,208,151)
  for i,button in ipairs(self.tiles)do if bubble then button.Text=i==g.bubble and "POP!" or "○";button.BackgroundColor3=i==g.bubble and C(161,232,218) or C(98,156,173) else local visible=Games.visible(g,i);button.Text=visible and names[g.tiles[i]] or "?";button.BackgroundColor3=visible and colors[g.tiles[i]] or C(98,156,173) end end
 end
 function P.build(self)
@@ -100,16 +101,17 @@ function P.update(self,s,watching)
  local roster={};local aboard=0;local survivors={};local me=nil
  for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)elseif q.status=="aboard" then aboard+=1;table.insert(survivors,q) end end
  self.root.Visible=watching==true or (watching and true) or false
- if not self.root.Visible then self.gameBox.Visible=false;return end
+ if not self.root.Visible then self.gameBox.Visible=false;self.gamesOpen=false;self.canPlay=false;return end
  local canPlay=me~=nil and me.status=="escaped" and s.phase=="dive" and not s.tutorial
- self.gameBox.Visible=canPlay;self.root.Size=UDim2.new(1,-8,0,self.baseHeight+(canPlay and self.gameHeight+5 or 0))
+ self.canPlay=canPlay;if not canPlay then self.gamesOpen=false end
+ self.gameBox.Visible=canPlay and self.gamesOpen;self.gamesButton.Visible=canPlay;self.gamesButton.Text=self.gamesOpen and "Hide minigames" or "Play minigames";self.root.Size=UDim2.new(1,-8,0,self.baseHeight+(self.gameBox.Visible and self.gameHeight+5 or 0))
  if canPlay then local key=tostring(s.match)..":"..tostring(s.round);if self.gameKey~=key then self.gameKey=key;self.game=Games.new(s.match*97+s.round*113+(tonumber(self.id) or 1)%100000);self.gameMode="bubble"end;P.gameFrame(self)end
  table.sort(roster,function(a,b)if a.id==self.id then return b.id~=self.id elseif b.id==self.id then return false end;return a.id<b.id end)
  local keys={};for _,q in ipairs(roster)do table.insert(keys,q.id)end
  local k=s.match..":"..s.round..":"..table.concat(keys,",");self.roster=roster
  if k~=self.key then self.key=k;self.page=1;P.build(self)end
  self.caption.Text=tostring(#roster).." rescued • "..aboard.." aboard"
- self.broadcast.Text="LIVE FROM THE SUB  •  "..tostring(s.depth or 100).."m  •  "..aboard.." still aboard"
+ self.broadcast.Text=""
  table.sort(survivors,function(a,b)return a.id<b.id end)
  local ids={};for _,q in ipairs(survivors)do table.insert(ids,q.id)end
  local lk=s.match..":"..s.round..":"..table.concat(ids,",")
@@ -128,7 +130,7 @@ function P.update(self,s,watching)
  self.liveText.Text=title.."\n"..(#names>0 and table.concat(names," / ") or tostring(aboard).." divers").."\n"..tostring(s.points or 0).." pts to bank"
  self.emotion={};for _,m in ipairs(s.messages or {})do if Workspace:GetServerTimeNow()-m.at<5 then self.emotion[m.player]=m.code end end
  -- Lost/late spectators can watch the party; only escaped crew get its dedicated action row.
- for _,b in ipairs(self.root:GetChildren())do if b:IsA("TextButton") and b~=self.next then b.Visible=me~=nil and me.status=="escaped" end end
+ for _,b in ipairs(self.root:GetChildren())do if b:IsA("TextButton") and b~=self.next and b~=self.gamesButton then b.Visible=me~=nil and me.status=="escaped" end end
 end
 function P.frame(self,reduced)
  if not self.root.Visible then return end
