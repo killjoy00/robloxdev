@@ -189,6 +189,12 @@ local function requestDash()
     end
 end
 dash.Activated:Connect(requestDash)
+local lastJumpRequest=-100
+UIS.JumpRequest:Connect(function()
+    local t=workspace:GetServerTimeNow(); local fresh=t-lastJumpRequest>.25; lastJumpRequest=t
+    local char=player.Character; local hum=char and char:FindFirstChildOfClass("Humanoid")
+    if fresh and state and state.playing and state.power=="jump" and t<(state.powerUntil or 0) and hum and hum.FloorMaterial==Enum.Material.Air then actionEvent:FireServer("airJump") end
+end)
 CAS:BindAction("OrbRushDash",function(_,inputState)
     if inputState==Enum.UserInputState.Begin and state and (state.playing or (not state.inMatch and not state.queued and state.tutorial==2)) then requestDash(); return Enum.ContextActionResult.Sink end
     return Enum.ContextActionResult.Pass
@@ -229,6 +235,9 @@ stateEvent.OnClientEvent:Connect(function(s)
         stage.Text=s.mode=="vault" and "VAULT HUNT" or "FULL HAUL"
         rank.Text=s.mode=="haul" and ("#"..s.rank.." • "..s.fullHauls.." hauls") or ("#"..s.rank.." / "..s.total)
     end
+    if s.inMatch and s.mode=="coop" then
+        stage.Text="SHARED VAULT"; rank.Text=tostring(s.coopBank or 0).."/"..tostring(s.coopGoal or 0); stage.TextColor3=view.modeColors.coop
+    elseif s.inMatch and s.mode=="power" then stage.Text="POWER RUSH"; stage.TextColor3=view.modeColors.power end
     local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
     view.bankCaption.Text=s.inMatch and (s.mode=="haul" and "FULL HAULS" or "BANKED") or "PERSONAL BEST"
@@ -249,11 +258,17 @@ stateEvent.OnClientEvent:Connect(function(s)
         elseif s.mode=="haul" then
             hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==Rules.Capacity and "FULL LOAD • bank now!" or "Fill to 12 • only full hauls count")
         elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
-        elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
         elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
-        elseif s.carry>=10 then hint.Text="Almost full • return to the gold bank"
+        elseif s.power and workspace:GetServerTimeNow()<(s.powerUntil or 0) then
+            local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
+            hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
+        elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
+        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to 12 for the team goal" or "Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
+        elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
+        elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
+        elseif s.mode=="power" and #(s.powerTargets or {})>0 then hint.Text="COLLECT A POWER • magnet, jump or dash"
         elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
         else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
@@ -288,7 +303,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     local reward=s.careerReward
     local personal=nil
     for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
-    local personalScore=personal and ("YOU #"..personal.rank.."  •  "..personal.objective..(s.mode=="haul" and " hauls" or " pts")) or ""
+    local personalScore=personal and (s.mode=="coop" and ("YOU CONTRIBUTED "..personal.points.." pts") or ("YOU #"..personal.rank.."  •  "..personal.objective..(s.mode=="haul" and " hauls" or " pts"))) or ""
     resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
     local summary=Screen.result(personal,reward)
     local values=summary and {summary.banked,summary.orbs,summary.largest}

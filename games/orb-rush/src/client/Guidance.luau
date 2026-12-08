@@ -13,14 +13,16 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         if t>=nextGuideAt then
         nextGuideAt=t+.20
         if state.playing then
+            local teamFull=state.mode=="teams" and state.teamGoal and not state.teamGoal.complete and state.seconds>10
+            local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds) and (not teamFull or state.carry==Rules.Capacity)
             if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.vaultPos; name="ACTIVE VAULT"
             elseif state.mode=="haul" and state.carry==Rules.Capacity then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
             elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
-            elseif state.mode~="haul" and Experience.canDeposit(state.mode,state.carry,state.seconds) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
-            elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name="ORB EVENT"
-            elseif Experience.bankAdvice(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+            elseif state.mode~="haul" and (not teamFull or state.carry==Rules.Capacity) and Experience.canDeposit(state.mode,state.carry,state.seconds) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
+            elseif bankNow then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+            elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name=state.eventName=="ORB STORM" and "ORB STORM" or "ORB EVENT"
             else
                 local nearest,nearestDistance=nil,math.huge
                 for _,orb in ipairs(orbs:GetChildren()) do
@@ -31,7 +33,15 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
                         if dist<nearestDistance then nearest,nearestDistance=orb,dist end
                     end
                 end
-                if nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
+                local powerTarget,powerDistance=nil,18
+                if not state.power and state.carry<=6 and state.seconds>10 then
+                    for _,pickup in ipairs(state.powerTargets or {}) do
+                        local d=(root.Position-pickup.pos).Magnitude
+                        if d<powerDistance then powerTarget,powerDistance=pickup,d end
+                    end
+                end
+                if powerTarget then target=powerTarget.pos; name=({magnet="MAGNET",jump="DOUBLE JUMP",dash="QUICK DASH"})[powerTarget.kind] or "POWER"
+                elseif nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
                 elseif Experience.canDeposit(state.mode,state.carry,state.seconds) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
                 else name="FIND FITTING ORBS" end
             end
@@ -54,7 +64,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT") and gold or (name=="ORB EVENT" and purple or cyan)
+            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
         else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
     end

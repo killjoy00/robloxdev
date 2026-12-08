@@ -8,6 +8,10 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("RushRules","src/shared/RushRules.luau",{}),
+    ("Arcade","src/shared/Arcade.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
     ("ClarityPlan","src/shared/ClarityPlan.luau",{}),
     ("ArenaClarity","src/server/ArenaClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("Match","src/shared/Match.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
@@ -33,7 +37,9 @@ modules=[
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
         'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
     }),
+    ("RushFeatures","src/server/RushFeatures.luau",{"require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.Rules)":"Rules","require(script.Parent.ArenaClarity)":"ArenaClarity"}),
     ("OrbPool","src/server/OrbPool.luau",{"require(script.Parent.Arena)":"Arena",'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
+    ("OrbField","src/server/OrbField.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.EventFormation)":"EventFormation","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.OrbPool)":"OrbPool"}),
     ("BotPresentation","src/server/BotPresentation.luau",{"require(RS.Shared.Match)":"Match","require(RS.Shared.RunnerChoreography)":"RunnerChoreography","require(script.Parent.ImportedModels)":"Imported"}),
 ]
 chunks=[]

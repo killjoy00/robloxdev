@@ -128,7 +128,8 @@ function S.boost(route,root,hum,st,now)
     local d=root.Position-route.origin
     if not Rules.inLane(d.X,d.Y,d.Z) then return false end
     st.mechanicAt=now+2
-    st.boostStart=now; st.boostUntil=now+1.25; hum.WalkSpeed=34
+    if now>=st.boostUntil then st.boostStart=now end
+    st.boostUntil=now+1.25; hum.WalkSpeed=34
     local velocity=root.AssemblyLinearVelocity
     local direction=Vector3.new(velocity.X,0,velocity.Z)
     if direction.Magnitude<.5 then direction=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z) end

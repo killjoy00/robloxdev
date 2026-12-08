@@ -4,18 +4,20 @@ local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
+local Rush=require(RS.Shared.RushRules)
 local Pool=require(script.Parent.OrbPool)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context)
     local self={}
     local pool=Pool.create(orbFolder,90)
-    self.clear=pool.clear
+    local storm={}
+    function self.clear() table.clear(storm); pool.clear() end
     function self.supply(scores)
         local count=0; for _ in pairs(scores) do count+=1 end
         return Match.supply(count)
     end
-    function self.clearSpot(map,pos,elevated)
+    function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
         if not elevated then
             local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
@@ -23,7 +25,7 @@ function Field.create(orbFolder,rng,context)
             local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
             if not hit or math.abs(hit.Position.Y)>.6 then return false end
         end
-        for _,orb in ipairs(orbFolder:GetChildren()) do if (orb.Position-pos).Magnitude<3 then return false end end
+        for _,orb in ipairs(orbFolder:GetChildren()) do if orb~=ignore and (orb.Position-pos).Magnitude<3 then return false end end
         return true
     end
     function self.spawn(kind,spot,elevated)
@@ -55,16 +57,42 @@ function Field.create(orbFolder,rng,context)
                     if orb then break end
                 end
             end
-            if orb then placed+=1 end
+            if orb then
+                placed+=1
+                if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=workspace:GetServerTimeNow(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
+            end
         end
         return placed
     end
+    function self.stepStorm(t)
+        local map,_,_,active=context()
+        local sum,count=Vector3.zero,0
+        for i=#storm,1,-1 do
+            local e=storm[i]; local orb=e.orb
+            if not active or t-e.at>=8 or orb.Parent~=orbFolder or orb:GetAttribute("Generation")~=e.generation then table.remove(storm,i)
+            else
+                local offset=e.axis*(7*math.sin((t-e.at)*.48))
+                local delta=e.start+offset-orb.Position
+                if delta.Magnitude>.01 then
+                    local nextPos=orb.Position+delta.Unit*math.min(.55,delta.Magnitude)
+                    if self.clearSpot(map,nextPos,false,orb) then orb.CFrame=orb.CFrame+(nextPos-orb.Position) end
+                end
+                sum+=orb.Position; count+=1
+            end
+        end
+        return count>0 and Vector3.new(sum.X/count,0,sum.Z/count) or nil
+    end
     function self.collect(contenders,serial,slots,onCapacity,onCollect)
+        local map=context()
+        local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
+        ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
         for _,orb in ipairs(orbFolder:GetChildren()) do
             local kind=orb:GetAttribute("Kind")
             local value=Rules.Orbs[kind]
             for _,c in ipairs(contenders) do
                 c.distance=(c.pos-orb.Position).Magnitude
+                c.pickupRadius=c.magnet and Rush.MagnetRadius or Rules.PickupRadius
+                if c.distance<=c.pickupRadius and c.distance>.01 and workspace:Raycast(c.pos,orb.Position-c.pos,ray) then c.distance=math.huge end
                 if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.Capacity then
                     onCapacity(c,value)
                 end

@@ -264,7 +264,9 @@ function Arena.modeArt(map,mode)
         solo={title="SOLO RUSH",sub="YOUR BANK • YOUR SCORE",color=Arena.Colors.cyan},
         teams={title="TEAM RUSH",sub="CYAN + GOLD • BANK FOR YOUR TEAM",color=Color3.fromRGB(116,226,170)},
         vault={title="VAULT HUNT",sub="FOLLOW THE ACTIVE GOLD VAULT",color=Arena.Colors.gold},
-        haul={title="FULL HAUL",sub="FILL 12 • BANK COMPLETE LOADS",color=Arena.Colors.purple}
+        haul={title="FULL HAUL",sub="FILL 12 • BANK COMPLETE LOADS",color=Arena.Colors.purple},
+        coop={title="CO-OP RUSH",sub="FILL THE SHARED VAULT",color=Color3.fromRGB(74,240,195)},
+        power={title="POWER RUSH",sub="COLLECT TEMPORARY POWERS",color=Color3.fromRGB(255,149,91)}
     }
     local spec=specs[mode] or specs.solo
     local folder=Instance.new("Folder"); folder.Name="Mode visual identity"; folder.Parent=map.folder

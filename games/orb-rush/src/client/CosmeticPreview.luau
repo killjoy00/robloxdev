@@ -78,8 +78,10 @@ function Preview.create(parent)
         elseif slot=="celebration" then
             for i=1,14 do
                 local a=i*math.pi*2/14
-                local r=item.id=="rings" and 2.4 or (1.5+i%3*.65)
-                part("Victory sample",Vector3.new(.22,.5,.22),CFrame.new(math.cos(a)*r,1.5+i%4*.78,math.sin(a)*r)*CFrame.Angles(a,0,a),item.id=="prism" and Color3.fromHSV(i/14,.65,1) or (i%2==0 and color or cyan),nil,Enum.Material.Neon)
+                local r=item.id=="rings" and 2.4 or (item.id=="crown" and 2.15 or (1.5+i%3*.65))
+                local y=item.id=="crown" and (4.5+(i%2)*.8) or (1.5+i%4*.78)
+                local c=(item.id=="prism" or item.id=="fireworks") and Color3.fromHSV(i/14,.65,1) or (item.id=="crown" and color or (i%2==0 and color or cyan))
+                part("Victory sample",Vector3.new(.22,.5,.22),CFrame.new(math.cos(a)*r,y,math.sin(a)*r)*CFrame.Angles(a,0,a),c,nil,Enum.Material.Neon)
             end
         elseif slot=="title" then
             subtitle.Text=(equipped and "EQUIPPED" or (unlocked and "UNLOCKED" or "LOCKED")).." • title above your runner"

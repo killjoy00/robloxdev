@@ -625,6 +625,29 @@ assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
 assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
+do
+    local Rush=require("../src/shared/RushRules")
+    assert(A.choose({[1]="coop"})=="coop" and A.choose({[1]="power"})=="power")
+    assert(A.choose({[1]="coop",[2]="power"})=="solo")
+    assert(Rush.coopGoal(6)==180 and Rush.coopWon(180,180) and not Rush.coopWon(179,180))
+    local team=Rush.newTeam()
+    assert(not Rush.teamDeposit(team,1,11) and team.hauls==0)
+    for _=1,3 do assert(not Rush.teamDeposit(team,1,12)) end
+    assert(Rush.teamDeposit(team,2,12) and team.complete and not Rush.teamDeposit(team,3,12))
+    local jump=Rush.grant("jump",1)
+    assert(not Rush.consumeJump(jump,2,false,4,0) and not Rush.consumeJump(jump,2,true,19,0))
+    assert(Rush.consumeJump(jump,2,true,6,0) and not Rush.consumeJump(jump,3,true,6,0))
+    assert(Rush.active(Rush.grant("magnet",1),8.99)=="magnet" and Rush.active(Rush.grant("magnet",1),9)==nil)
+    assert(Rush.shortcut(0) and not Rush.shortcut(8) and Rush.shortcut(18))
+    assert(Rush.onRail(0,1,3,8) and not Rush.onRail(0,2,3,8))
+    local magnetCandidates={{slot=1,distance=8,s=R.new(),pickupRadius=Rush.MagnetRadius},{slot=2,distance=4,s=R.new()}}
+    assert(M.claim(magnetCandidates,"gold",0,2)==magnetCandidates[2])
+    assert(M.claim({magnetCandidates[1]},"gold",0,2)==magnetCandidates[1])
+    magnetCandidates[1].s.carry=11
+    assert(M.claim({magnetCandidates[1]},"gold",0,2)==nil)
+    assert(C.item("celebration","fireworks") and C.item("celebration","crown"))
+    print("ORB_RUSH_EXPANSION_RULES_PASS")
+end
 
 -- Actual geometry checks in engine smoke complement this pure boundary policy.
 local Clarity=require("../src/shared/ClarityPlan")

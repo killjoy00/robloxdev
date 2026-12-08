@@ -1,0 +1,193 @@
+-- Server-owned floor-level traversal and temporary power pickups.
+local RS=game:GetService("ReplicatedStorage")
+local R=require(RS.Shared.RushRules)
+local Rules=require(RS.Shared.Rules)
+local Clarity=require(script.Parent.ArenaClarity)
+local F={}
+local colors={magnet=Color3.fromRGB(74,240,195),jump=Color3.fromRGB(180,126,255),dash=Color3.fromRGB(255,203,72)}
+local function planar(v) return Vector3.new(v.X,0,v.Z) end
+local function art(parent,name,size,cf,color)
+    local p=Instance.new("Part"); p.Name=name; p.Anchored=true; p.Size=size; p.CFrame=cf
+    p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+    p.Material=Enum.Material.Neon; p.Color=color; p.Parent=parent
+    return p
+end
+function F.build(map,mode)
+    local folder=Instance.new("Folder"); folder.Name="Rush routes and powers"; folder.Parent=map.folder
+    local state={folder=folder,rails={},powers={},pickups={},teams={cyan=R.newTeam(),gold=R.newTeam()},mode=mode,nextPower=0,cycle=0}
+    local solids=Clarity.solids(map.folder,map.mechanism)
+    local zones=Clarity.zones(map)
+    local function clear(center,axis,half)
+        for i=-half,half,2 do
+            local p=center+axis*i
+            if math.abs(p.X)>48 or math.abs(p.Z)>48 then return false end
+            if Clarity.obstruction({x=p.X,y=0,z=p.Z,radius=2.1,height=5.5},solids) then return false end
+            for _,z in ipairs(zones) do
+                if z.y<3 and (Vector3.new(z.x,0,z.z)-p).Magnitude<z.radius+2 then return false end
+            end
+            for _,old in ipairs(state.rails) do
+                local d=p-old.center
+                if math.abs(d:Dot(old.axis))<old.half+4 and math.abs(d:Dot(old.cross))<5 then return false end
+            end
+        end
+        return true
+    end
+    for _,timed in ipairs({false,true}) do
+        local found=false
+        for _,half in ipairs({10,8,6}) do
+            if found then break end
+            for _,axis in ipairs({Vector3.zAxis,Vector3.xAxis}) do
+                if found then break end
+                local cross=Vector3.new(axis.Z,0,-axis.X)
+                for _,side in ipairs(timed and {1,-1} or {-1,1}) do
+                    if found then break end
+                    for _,lateral in ipairs({18,22,30,12,34,46}) do
+                        if found then break end
+                        for _,offset in ipairs({0,-16,16,-29,29}) do
+                            local center=cross*lateral*side+axis*offset
+                            if clear(center,axis,half) then
+                                local name=timed and "Timed shortcut" or "Grind rail"
+                                local color=timed and colors.dash or colors.magnet
+                                local cf=CFrame.lookAt(center+Vector3.new(0,.12,0),center+Vector3.new(0,.12,0)+axis)
+                                local bed=art(folder,name.." bed",Vector3.new(2.8,.12,half*2),cf,color)
+                                bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
+                                local line=art(folder,name.." energy",Vector3.new(.42,.09,half*2),cf+Vector3.new(0,.10,0),color)
+                                -- Low twin steel guide rails, with no colliding bars above the floor.
+                                for _,sideOffset in ipairs({-.9,.9}) do
+                                    local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
+                                    guide.Material=Enum.Material.Metal
+                                end
+                                local ends={}
+                                for _,sign in ipairs({-1,1}) do
+                                    table.insert(ends,art(folder,name.." entry",Vector3.new(3.4,.10,1.3),cf+axis*half*sign,color))
+                                end
+                                local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
+                                local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
+                                table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,text=title})
+                                found=true; break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if not found then warn("ORB_RUSH_NO_RAIL",map.folder.Name,timed) end
+    end
+    map.rush=state
+    return state
+end
+function F.power(state,id,t)
+    if not state then return nil,0 end
+    local p=state.powers[id]
+    return R.active(p,t),p and p.untilAt or 0
+end
+function F.grant(state,id,kind,t)
+    if state then state.powers[id]=R.grant(kind,t) end
+end
+function F.dropPower(state,id)
+    if state then state.powers[id]=nil end
+end
+function F.updateRoutes(state,elapsed)
+    if not state then return end
+    local open,seconds=R.shortcut(elapsed)
+    for _,rail in ipairs(state.rails) do
+        if rail.timed then
+            rail.active=open; rail.line.Transparency=open and .05 or .88
+            for _,p in ipairs(rail.ends) do p.Transparency=open and .08 or .8 end
+            rail.text.Text=open and ("SHORTCUT "..seconds.."s") or ("OPENS "..seconds.."s")
+        end
+    end
+end
+function F.railAt(state,pos,direction)
+    if not state then return nil end
+    for _,rail in ipairs(state.rails) do
+        local d=pos-rail.center
+        if rail.active and R.onRail(d:Dot(rail.axis),d:Dot(rail.cross),d.Y,rail.half)
+            and math.abs(direction:Dot(rail.axis))>.65 then return rail end
+    end
+    return nil
+end
+function F.ride(state,root,hum,st,t)
+    if not state or t<st.dashUntil or t<(st.railAt or 0) then return nil end
+    local v=root.AssemblyLinearVelocity; local d=planar(v)
+    if d.Magnitude<3 then return nil end
+    local rail=F.railAt(state,root.Position,d.Unit)
+    if not rail then return nil end
+    st.railAt=t+.35
+    if t>=st.boostUntil then st.boostStart=t end
+    st.boostUntil=t+1.25
+    hum.WalkSpeed=R.RailSpeed
+    local direction=rail.axis*(d:Dot(rail.axis)>0 and 1 or -1)
+    root.AssemblyLinearVelocity=direction*R.RailSpeed+Vector3.new(0,v.Y,0)
+    return rail,direction
+end
+function F.rideBot(state,bot,t)
+    if not state or t<(bot.railAt or 0) then return end
+    local d=planar(bot.model:GetPivot().LookVector)
+    if d.Magnitude<.1 then return end
+    if F.railAt(state,bot.pos,d.Unit) then bot.railAt=t+.5; bot.laneUntil=t+1.25 end
+end
+function F.clearPickups(state)
+    if not state then return end
+    for _,pickup in ipairs(state.pickups) do pickup.part:Destroy() end
+    table.clear(state.pickups)
+end
+function F.spawnPowers(state,map,field,t,remaining)
+    if not state or not R.powerMode(state.mode) or remaining<=10 or t<state.nextPower then return end
+    F.clearPickups(state); state.nextPower=t+13; state.cycle+=1
+    local count=0
+    -- Rotate protected, tested ground sites rather than dropping on a bank,
+    -- spawn, launch pad or another pickup.
+    local points={}
+    for _,hotspot in ipairs(map.hotspots) do
+        for _,offset in ipairs({Vector3.zero,Vector3.new(5,0,0),Vector3.new(-5,0,0),Vector3.new(0,0,5),Vector3.new(0,0,-5)}) do table.insert(points,hotspot+offset) end
+    end
+    for _,x in ipairs({-34,-24,24,34}) do for _,z in ipairs({-12,0,12}) do table.insert(points,Vector3.new(x,0,z)) end end
+    local zones=Clarity.zones(map)
+    local function safe(pos)
+        for _,zone in ipairs(zones) do if zone.y<3 and planar(pos-Vector3.new(zone.x,0,zone.z)).Magnitude<zone.radius+1.5 then return false end end
+        for _,pickup in ipairs(state.pickups) do if (pickup.part.Position-pos).Magnitude<8 then return false end end
+        for _,rail in ipairs(state.rails) do local d=pos-rail.center; if math.abs(d:Dot(rail.axis))<rail.half+2 and math.abs(d:Dot(rail.cross))<3 then return false end end
+        return field.clearSpot(map,pos,false)
+    end
+    for n=1,#points do
+        if count>=3 then break end
+        local index=(n+state.cycle-2)%#points+1
+        local pos=points[index]+Vector3.new(0,2.1,0)
+        if safe(pos) then
+            count+=1
+            local kind=R.Powers[(count+state.cycle-2)%#R.Powers+1]
+            local p=art(state.folder,R.PowerNames[kind].." pickup",Vector3.new(1.8,1.8,1.8),CFrame.new(pos)*CFrame.Angles(0,.8,.8),colors[kind])
+            p.Shape=kind=="magnet" and Enum.PartType.Ball or (kind=="dash" and Enum.PartType.Cylinder or Enum.PartType.Block)
+            p:SetAttribute("OrbRushPower",kind)
+            local label=Instance.new("BillboardGui"); label.Name="Power name"; label.Size=UDim2.fromOffset(106,22); label.StudsOffset=Vector3.new(0,1.65,0); label.MaxDistance=38; label.AlwaysOnTop=false; label.Parent=p
+            local title=Instance.new("TextLabel"); title.Text=R.PowerNames[kind]; title.TextScaled=true; title.TextColor3=colors[kind]; title.TextStrokeTransparency=.25; title.Font=Enum.Font.GothamBold; title.BackgroundTransparency=1; title.Size=UDim2.fromScale(1,1); title.Parent=label
+            table.insert(state.pickups,{part=p,kind=kind})
+        end
+    end
+end
+function F.targets(state)
+    local targets={}
+    if state then for _,p in ipairs(state.pickups) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
+    return targets
+end
+function F.collectPowers(state,contenders,t,onGrant)
+    if not state then return end
+    local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={state.folder.Parent}; ray.RespectCanCollide=true
+    for i=#state.pickups,1,-1 do
+        local pickup=state.pickups[i]
+        local winner,dist=nil,math.huge
+        for _,c in ipairs(contenders) do
+            local d=(c.pos-pickup.part.Position).Magnitude
+            if (c.p or pickup.kind~="jump") and not F.power(state,c.id,t) and d<=Rules.PickupRadius
+                and (d<.01 or not workspace:Raycast(c.pos,pickup.part.Position-c.pos,ray))
+                and (d<dist-.001 or (math.abs(d-dist)<=.001 and (not winner or c.slot<winner.slot))) then winner,dist=c,d end
+        end
+        if winner then
+            F.grant(state,winner.id,pickup.kind,t)
+            onGrant(winner,pickup.kind,pickup.part.Position)
+            pickup.part:Destroy(); table.remove(state.pickups,i)
+        end
+    end
+end
+return F

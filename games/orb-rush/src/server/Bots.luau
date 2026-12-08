@@ -10,12 +10,16 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups)
     if not bot.model.Parent then return end
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
     if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.Capacity end
+    if mode=="teams" and teamGoal and not teamGoal.complete and remaining>15 then
+        -- Cooperate toward full-haul goals, but bank safely if no fitting orb remains.
+        shouldBank=score.carry==Rules.Capacity
+    end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
     local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed
@@ -37,6 +41,16 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     end
     local goal=shouldBank and bank or (bot.target and bot.target.Parent and bot.target.Position or bank)
     local elevated=not shouldBank and bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated")
+    if not shouldBank and not power and score.carry<=6 and remaining>15 and pickups then
+        local nearest,distance=nil,12
+        for _,pickup in ipairs(pickups) do
+            if pickup.kind~="jump" and pickup.part.Parent then
+                local d=(pickup.part.Position-bot.pos).Magnitude
+                if d<distance then nearest,distance=pickup.part,d end
+            end
+        end
+        if nearest then goal=nearest.Position; elevated=false end
+    end
     local dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65)
     if failed and elevated then bot.avoid[bot.target]={untilTime=now+8,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
     local diff=planar(dest-bot.pos)
@@ -45,7 +59,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     local speed=profile.speed
     -- Faster bots occasionally dash along the same routes as players.
     if now>=bot.nextDash and diff.Magnitude>18 then
-        bot.nextDash=now+profile.dash; bot.boostUntil=now+.28
+        bot.nextDash=now+(power=="dash" and 1.2 or profile.dash); bot.boostUntil=now+.28
     end
     if (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
     local distance=math.min(speed*dt,diff.Magnitude)
