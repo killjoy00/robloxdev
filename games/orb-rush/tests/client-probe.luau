@@ -28,7 +28,14 @@ for _,size in ipairs(sizes) do
         assert(view.quickPlay.dock.Size.Y.Offset==44)
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
-        assert(view.quickPlay.panel.Size.Y.Offset==160)
+        assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
+        for _,entries in ipairs({view.quickPlay.maps,view.quickPlay.modes}) do
+            for _,entry in pairs(entries) do
+                assert(bottom(entry.button)<=ballot.footerY and entry.button.Size.Y.Offset>=44)
+                assert(bottom(entry.title)<=entry.sub.Position.Y.Offset and bottom(entry.sub)<=entry.button.Size.Y.Offset)
+                assert(entry.count.Position.Y.Offset==entry.sub.Position.Y.Offset and not entry.title.TextWrapped and not entry.sub.TextWrapped)
+            end
+        end
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset
         assert(bottom(view.awards)<=footer,"awards/personal overlap")
         if view.haulAward.Visible then
@@ -46,6 +53,7 @@ end
 local quick=view.quickPlay
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,counts={},modeCounts={}})
 assert(not quick.opened and not quick.panel.Visible,"ballot must not automatically take over the screen")
+assert(quick.auto.Text=="Auto: off" and quick.toggleAuto() and sends[#sends][1]=="autoJoin" and sends[#sends][2]==true)
 quick.setOpen(true); assert(quick.panel.Visible)
 for _,id in ipairs(__Rules.Maps) do
     assert(quick.maps[id].button.Visible and quick.choose("arena",id))
@@ -55,7 +63,7 @@ assert(not quick.choose("mode","solo"))
 quick.setPage("mode")
 for _,id in ipairs(__Arcade.ModeOrder) do
     assert(quick.modes[id].button.Visible and quick.choose("mode",id))
-    assert(quick.modes[id].button.Position.Y.Offset+quick.modes[id].button.Size.Y.Offset<=141)
+    assert(bottom(quick.modes[id].button)<=quick.footer.Position.Y.Offset)
     assert(sends[#sends][1]=="mode" and sends[#sends][2]==id)
 end
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=4,counts={sky=1},modeCounts={solo=1},vote="sky",modeVote="solo"})
@@ -241,6 +249,7 @@ handler("event","TEST EVENT",Vector3.zero)
 handler("vaultMove",Vector3.zero,20)
 handler("speed",root.Position)
 handler("power","MAGNET",root.Position); assert(lastText=="MAGNET ACQUIRED")
+handler("carryUpgrade",root.Position,13); assert(string.find(lastText,"13",1,true))
 handler("teamGoal",Vector3.zero); assert(lastText=="TEAM GOAL COMPLETE • MAGNET!")
 handler("coopGoal",Vector3.zero); assert(lastText=="SHARED VAULT FILLED!")
 handler("rail",false,root.Position); assert(lastText=="GRIND RAIL")

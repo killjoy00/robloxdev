@@ -285,9 +285,10 @@ function D.step(state,elapsed)
         local hover=(state.config.hover or 0)*math.sin(alpha*math.pi)
         pos+=Vector3.new(0,hover,0)
         state.position=pos; state.leg=leg; state.moving=moving; state.seconds=seconds
-        state.destination.Transparency=(pos-path[#path]).Magnitude>12 and .64 or 1
+        local showDestination=(pos-path[#path]).Magnitude>12
+        state.destination.Transparency=showDestination and .64 or 1; state.destinationLabel.Enabled=showDestination
         if state.lastDestination~=path[#path] then
-            state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
+            state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))
         end
         if state.lastPosition~=pos then
             state.lastPosition=pos
