@@ -58,7 +58,7 @@ function S.new(gui,command,id)
    local top=harbor and 6 or plan.strip+4;local bottom=decision and plan.console+9 or 8
    local h=math.max(70,math.min(430,plan.h-top-bottom));panel.Position=UDim2.new(.5,0,0,top);panel.Size=UDim2.new(.96,0,0,h);lim.MaxSize=Vector2.new(620,h)
   else
-   strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,1);strip.Size=UDim2.new(.94,0,0,44);max.MaxSize=Vector2.new(650,44)
+   strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,outside and -54 or 0,0,1);strip.Size=UDim2.new(.94,outside and -108 or 0,0,44);max.MaxSize=Vector2.new(650,44)
    local h=math.max(100,math.min(430,plan.h-52-(decision and plan.console+9 or 8)));panel.Position=UDim2.new(.5,0,0,harbor and 6 or 49);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
   end
   local head=plan.compact and 50 or 37

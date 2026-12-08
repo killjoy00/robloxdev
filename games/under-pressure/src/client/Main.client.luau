@@ -88,7 +88,7 @@ local inHarbor=false
 local port;port=HarborUI.new(gui,function()task.spawn(function()pcall(function()command:InvokeServer("leaveBay")end)end)end,function(kind)
  if kind=="sound" then Audio.mute(audio,not audio.muted)elseif kind=="avatars" then HarborCrew.setEnabled(harborCrew,not harborCrew.enabled)else toggleMotion()end
  soundToggle.Text=audio.muted and "Sound off" or "Sound on";reduced.Text=motionLabel()
-end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end,function()if capture then social.panel.Visible=false;port.options.Visible=false;CaptureAssistant.open(capture)end end)
+end,function()social:station("help")end,function(key)return command:InvokeServer("boardBay",key)end,function()social:station("crew")end,function()if capture then social.panel.Visible=false;port.options.Visible=false;CaptureAssistant.open(capture)end end,function(key)if key=="settings" then port.options.Visible=true else social:station(key)end end)
 local function applyPreferences()
  readPreferences();reduced.Text=motionLabel();reduced.Active=not systemReduced;reduced.AutoButtonColor=not systemReduced
  port.motion.Text=systemReduced and "Reduced motion (system)" or fx.reduced and "Reduced motion" or "Full motion";port.motion.Active=not systemReduced;port.motion.AutoButtonColor=not systemReduced
@@ -120,7 +120,7 @@ local function update(new)
  if s.tutorial then social.lookButton.Visible=false;if s.phase=="finished"then social.panel.Visible=false end end
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then
-  if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false;outside.collapsed=true;Exterior.resize(outside,layout) end
+  if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false;Exterior.resize(outside,layout) end
   key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil;authoritativeChoice=selected;choiceUncertain=false;choiceRejected=false;choiceFlight=nil;choiceQueue=nil;confirmLeaveKey=nil;returnBusy=false
  end
  local p=me()
@@ -408,7 +408,7 @@ RunService.RenderStepped:Connect(function(dt)
  local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome))
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
  if cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil) then cinematic:update(s);cameraPose=nil end
- if layout.compact then Exterior.setEmpty(outside,#cinematic.seats==0);Exterior.show(outside,not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true))) end
+ Exterior.setEmpty(outside,#cinematic.seats==0);Exterior.show(outside,not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)))
  cinematic:frame(fx.reduced,liveDepth);Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
@@ -431,7 +431,8 @@ RunService.RenderStepped:Connect(function(dt)
     local fit=Mobile.fit(cinematic.seats,aspect,clear)
    if fit then aim=Vector3.new(fit.x,fit.y,fit.z);distance=fit.distance;pos=aim+Vector3.new(0,math.min(6,distance*.10),distance)end
   end
-  local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.06,0),aim)
+  local divePitch=not fx.reduced and s.phase=="dive" and math.sin(math.pi*math.clamp(fraction/.30,0,1)) or 0
+  local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.10-divePitch*.24,0),aim)*CFrame.Angles(0,0,divePitch*.011)
   if layout.compact then
    -- Aim the actual crew into the unobstructed band above the decision console.
    local y=Mobile.cameraBand(layout,fullY,fullH)
@@ -455,7 +456,7 @@ RunService.RenderStepped:Connect(function(dt)
  else stay.BackgroundColor3=Color3.fromRGB(114,194,174);escape.BackgroundColor3=Color3.fromRGB(204,227,219);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
  if s.phase=="dive" then
-  title.Text="Hull: "..names[stage+1]..(layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
+  title.Text="Hull: "..names[stage+1]..(outside.collapsed and layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
  end
  banner.Visible=false
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end

@@ -3,6 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local D=require(RS:WaitForChild("Shared"):WaitForChild("Destinations"))
 local W={}
+local Motion=require(game:GetService("ReplicatedStorage").Shared:WaitForChild("DiveMotion"))
 local C=Color3.fromRGB
 local function rgb(t)return C(t[1],t[2],t[3])end
 local function part(m,n,size,pos,color,shape,alpha,rot,material)
@@ -39,11 +40,32 @@ function W.new(parent,mini)
  local self={root=Instance.new("Folder"),round=0,items={},mini=mini};self.root.Name="DestinationVista";self.root.Parent=parent;return self
 end
 function W.set(self,round)
- round=math.clamp(math.floor(tonumber(round) or 1),1,6);if self.round==round then return end;self.round=round;self.root:ClearAllChildren();self.items={}
+ round=math.clamp(math.floor(tonumber(round) or 1),1,6);if self.round==round then return end;self.round=round;self.root:ClearAllChildren();self.items={};self.flow={}
  local function place(q,x,y,z,kind,i)
   local scale=self.mini and .22 or 1;local pos=self.mini and Vector3.new(x*.22,(y-9)*.22,z*.10) or Vector3.new(x,y,z-37)
   if self.mini then q:ScaleTo(q:GetScale()*scale)end
   q:PivotTo(CFrame.new(pos));table.insert(self.items,{q=q,pos=pos,kind=kind or "static",i=i or 1})
+ end
+ -- A persistent field of silhouettes and motes at multiple depths. Every
+ -- feature has a deterministic world-space origin; upward movement is
+ -- relative to the boat. No per-frame instance allocation.
+ local sc=self.mini and .22 or 1
+ for layer=0,2 do
+  for i=1,8 do
+   local side=i%2==0 and -1 or 1
+   local x=side*(21+layer*4+(i%3)*3)*sc
+   local z=self.mini and (-7-layer*2) or (-54-layer*7)
+   local size=Vector3.new(10+layer*4,17+i%3*4,4+layer)*sc
+   local col=C(39+layer*12,77+layer*11,96+layer*12)
+   local q=part(self.root,"Passing trench wall",size,Vector3.new(x,0,z),col,Enum.PartType.Ball,.15+layer*.15,CFrame.Angles(0,0,side*.23))
+   table.insert(self.flow,{q=q,x=x,y=(i*13-48)*sc,z=z,layer=layer,span=104*sc,rock=true,color=col,angle=side*.23})
+  end
+ end
+ for i=1,36 do
+  local layer=i%3;local x=((i*17.31)%70-35)*sc
+  local z=self.mini and (-3-layer*2) or (-43-layer*5)
+  local q=part(self.root,"Water particulate",Vector3.new(.13+layer*.05,.45+layer*.13,.13+layer*.05)*sc,Vector3.new(x,0,z),C(184,227,221),Enum.PartType.Ball,.46+layer*.10)
+  table.insert(self.flow,{q=q,x=x,y=((i*19.7)%90-45)*sc,z=z,layer=layer,span=100*sc,rock=false})
  end
  local palette={C(234,150,172),C(255,197,132),C(185,163,223),C(120,204,188),C(243,167,127)}
  if round==1 then
@@ -97,9 +119,15 @@ function W.set(self,round)
  end
  if round==1 or round==2 or round==3 or round==5 then for i=1,7 do local q=fish(self.root,0,0,0,.6+i%3*.12,palette[i%5+1]);place(q,-32+i*9,6+i%3*3,-3-i%3*3,"fish",i)end end
 end
-function W.color(round,depth)local a=D.at(round);return rgb(a.water):Lerp(rgb(a.deep),math.clamp((depth-100)/850,0,1)*.90)end
+function W.color(round,depth)local a=D.at(round);local d=math.clamp((depth-100)/650,0,1);return rgb(a.water):Lerp(rgb(a.deep),d):Lerp(C(6,17,34),d*.74)end
 function W.frame(self,depth,reduced,t)
- t=reduced and 0 or t;local sc=self.mini and .22 or 1
+ t=reduced and 0 or t;local sc=self.mini and .22 or 1;local motion=Motion.pose(depth,0,false,reduced)
+ for _,o in ipairs(self.flow or {})do
+  local drift=o.rock and 0 or t*(.35+o.layer*.18)*sc
+  local y=Motion.bandY(o.y,motion.travel*sc+drift,o.layer,o.span)
+  o.q.CFrame=CFrame.new(o.x,y,o.z)*CFrame.Angles(0,0,o.angle or 0)
+  if o.rock then o.q.Color=o.color:Lerp(C(8,21,39),motion.dark*.80)end
+ end
  for _,o in ipairs(self.items)do local p=o.pos;local angle=0;local k=o.kind
   if k=="kelp" then angle=math.sin(t*.75+o.i)*.065
   elseif k=="fish" or k=="swim" then local bound=34*sc;local x=((p.X+bound+t*(k=="swim" and 3 or 5)*sc)%(bound*2))-bound;p=Vector3.new(x,p.Y+math.sin(t*.8+o.i)*.55*sc,p.Z);angle=math.sin(t+o.i)*.045
@@ -107,7 +135,7 @@ function W.frame(self,depth,reduced,t)
   elseif k=="giant" then p+=Vector3.new(math.sin(t*.21)*18*sc,math.sin(t*.65)*1.8*sc,0);angle=math.sin(t*.6)*.035
   elseif k=="jelly" then p+=Vector3.new(math.sin(t*.40+o.i)*1.7*sc,math.sin(t*.7+o.i)*1.4*sc,0)
   elseif k=="mote" then p+=Vector3.new(math.sin(t*.25+o.i)*1.2*sc,math.sin(t*.45+o.i)*1.1*sc,0)end
-  p+=Vector3.new(0,math.clamp((depth-100)*.009,0,5)*sc,0);o.q:PivotTo(CFrame.new(p)*CFrame.Angles(0,0,angle))
+  p+=Vector3.new(0,motion.travel*sc*(k=="fish" and .65 or .90),0);o.q:PivotTo(CFrame.new(p)*CFrame.Angles(0,0,angle))
  end
 end
 return W

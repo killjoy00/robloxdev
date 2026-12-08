@@ -20,7 +20,7 @@ local function group(name,volume)
  return g
 end
 function A.new()
- local self={muted=false,music=group("DeepTroubleAcousticMusic",.42),fx=group("DeepTroubleGentleFX",.46),step=0,nextNote=0,mode="",dive="",event="",phase="",stage=-1,clockKey="",quietUntil=0,priorityUntil=0,lastInput=-math.huge,voices={},templates={},generation=0}
+ local self={muted=false,music=group("DeepTroubleAcousticMusic",.42),fx=group("DeepTroubleGentleFX",.46),step=0,nextNote=0,mode="",dive="",event="",phase="",stage=-1,clockKey="",quietUntil=0,priorityUntil=0,lastInput=-math.huge,voices={},templates={},generation=0,motorTurn="",motorAt=0}
  local preload={}
  for k,id in pairs(IDs)do
   if type(id)=="string" and string.match(id,"^%d+$") then
@@ -121,6 +121,11 @@ function A.frame(self,s,remain,id)
  local party=me and me.status=="escaped"
  local depth=s.depth+math.clamp(1-remain/math.max(.1,s.deadline-s.started),0,1)*100
  local stage=depth>=650 and 4 or depth>=500 and 3 or depth>=350 and 2 or depth>=200 and 1 or 0
+ local progress=math.clamp(1-remain/math.max(.1,s.deadline-s.started),0,1)
+ local motorKey=self.dive..":"..s.turn
+ if me and me.status=="aboard" and motorKey~=self.motorTurn and progress<.40 then self.motorTurn=motorKey;self.motorAt=now
+  if now>=self.priorityUntil and beginCue(self,.75,false)then play(self,"bubble",.58,.12,.03);note(self,math.max(36,48-stage*3),.11,.08,"piano",.65)end
+ end
  local mode=party and "party" or n==1 and "solo" or (n<=4 or stage>=3) and "few" or "explore";local score=scores[mode]
  if self.mode~=mode then self.mode=mode;self.step=0;self.nextNote=math.max(self.quietUntil,now+.4)end
  local clockKey=self.dive..":"..s.turn
@@ -130,6 +135,6 @@ function A.frame(self,s,remain,id)
  if stage~=self.stage then local prior=self.stage;self.stage=stage;if me and me.status=="aboard" and prior>=0 and stage>=2 and stage>prior and remain>1.6 and now>=self.quietUntil then A.cue(self,"creak")end end
  if now<self.quietUntil or now<self.nextNote then return end
  local i=self.step%#score.notes;self.step+=1;local pitch=score.notes[i+1];self.nextNote=now+score.beat
- if pitch>0 then note(self,pitch,i%8==0 and .29 or .23,0,"guitar",score.beat*.76)end
+ if pitch>0 then note(self,pitch-(party and 0 or stage>=3 and 12 or stage>=1 and 5 or 0),i%8==0 and .24 or .19,0,"guitar",score.beat*.76)end
 end
 return A
