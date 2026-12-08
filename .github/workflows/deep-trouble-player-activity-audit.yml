@@ -1,0 +1,24 @@
+name: Deep Trouble player activity read-only audit
+on:
+  push:
+    branches: [audit/deep-trouble-player-activity-20261208]
+    paths: ['.github/workflows/deep-trouble-player-activity-audit.yml']
+permissions:
+  contents: read
+jobs:
+  activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Query public counts and existing read permissions for Deep Trouble only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 games/under-pressure/tests/read-player-activity.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deep-trouble-player-activity-aggregate
+          path: deep-trouble-player-activity.json
+          retention-days: 7
