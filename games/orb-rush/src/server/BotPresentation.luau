@@ -60,7 +60,7 @@ function Visual.create(parent,index,pos)
     if head.art then visor.Transparency=1 end
     local eyes={}
     for i,sign in ipairs({-1,1}) do
-        local eye=piece(model,"Expression eye "..i,Vector3.new(.27,.36,.11),color,Vector3.new(sign*.30,1.76,-.91),Enum.PartType.Ball)
+        local eye=piece(model,"Expression eye "..i,Vector3.new(.30,.38,.10),color:Lerp(Color3.new(1,1,1),.22),Vector3.new(sign*.30,1.76,-.91),Enum.PartType.Ball)
         eye.Material=Enum.Material.Neon; eyes[i]=eye
     end
     local mouth=piece(model,"Expression smile",Vector3.new(.30,.075,.075),color,Vector3.new(0,1.44,-.90),Enum.PartType.Ball); mouth.Material=Enum.Material.Neon
@@ -71,22 +71,25 @@ function Visual.create(parent,index,pos)
         local side={
             sign=sign,
             shoulder=shell(model,"Shoulder","companion-shoulder",Vector3.new(.96,.72,.90),ceramic,Vector3.new(x,.62,0),Enum.PartType.Ball,true),
-            upper=shell(model,"Upper arm","runner-upper-arm",Vector3.new(.58,.84,.60),ceramic,Vector3.new(x,.05,0)),
+            upper=shell(model,"Upper arm","companion-arm",Vector3.new(.62,.84,.64),ceramic,Vector3.new(x,.05,0),Enum.PartType.Ball,true),
             gauntlet=shell(model,"Gauntlet","companion-hand",Vector3.new(.75,.82,.74),ceramic,Vector3.new(x,-.77,0),Enum.PartType.Ball,true),
             elbow=joint(model,"Elbow bearing",.39,Vector3.new(x,-.4,0)),
-            thigh=shell(model,"Thigh","runner-thigh",Vector3.new(.73,.98,.73),ceramic,Vector3.new(sign*.54,-1.08,0)),
-            shin=shell(model,"Shin","runner-shin",Vector3.new(.73,.96,.76),ceramic,Vector3.new(sign*.54,-2.04,0)),
+            thigh=shell(model,"Thigh","companion-thigh",Vector3.new(.76,.98,.78),ceramic,Vector3.new(sign*.54,-1.08,0),Enum.PartType.Ball,true),
+            shin=shell(model,"Shin","companion-shin",Vector3.new(.75,.96,.81),ceramic,Vector3.new(sign*.54,-2.04,0),Enum.PartType.Ball,true),
             knee=joint(model,"Knee bearing",.46,Vector3.new(sign*.54,-1.56,0)),
             boot=shell(model,"Boot","companion-boot",Vector3.new(.86,.60,1.32),ceramic,Vector3.new(sign*.54,-2.62,-.10),Enum.PartType.Ball,true),
         }
+        -- Enamel shoulder badge, attached flush to the animated shell.
+        side.badge=piece(model,"Shoulder enamel",Vector3.new(.50,.29,.12),color,Vector3.new(x,.66,-.43),Enum.PartType.Ball)
+        side.badge.Material=Enum.Material.SmoothPlastic; side.badge.Reflectance=.10
         table.insert(sides,side)
     end
-    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=44; gui.Parent=root
-    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=13; t.Parent=gui
+    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=24; gui.Parent=root
+    local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=12; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",personalities[index])
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,sides=sides,pos=pos,personality=index,runBlend=0,
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,sides=sides,color=color,pos=pos,personality=index,runBlend=0,
         profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
 end
 local duration={dash=.36,bank=.58,victory=3.6}
@@ -123,10 +126,15 @@ function Visual.animate(bot,cf,moving,dt,now)
     bot.visor.Transparency=bot.head.art and 1 or 0
     local blink=(now+bot.personality*.73)%4.8
     local openness=blink<.13 and (.20+.80*math.abs(blink-.065)/.065) or 1
-    local height=.36*openness*(1-.38*sample.dash)
+    local eyeStyle=({{.30,.36},{.34,.28},{.28,.40},{.31,.30},{.25,.39},{.35,.32}})[bot.personality]
+    local height=eyeStyle[2]*openness*(1-.38*sample.dash)
+    local team=bot.model:GetAttribute("OrbRushTeam")
+    local accent=team=="cyan" and Color3.fromRGB(53,232,255) or (team=="gold" and Color3.fromRGB(255,205,70) or bot.color)
+    bot.chest.Color=accent; bot.mouth.Color=accent
     for i,eye in ipairs(bot.eyes) do
         local sign=i==1 and -1 or 1
-        eye.Size=Vector3.new(.27,height,.11)
+        eye.Size=Vector3.new(eyeStyle[1],height,.10)
+        eye.Color=accent:Lerp(Color3.new(1,1,1),.20)
         eye.CFrame=headCF*CFrame.new(sign*.30,.03,-.93)*CFrame.Angles(0,sign*.10,sign*(.13*sample.cheer-.17*sample.dash))
     end
     bot.mouth.Size=Vector3.new(.25+.20*sample.cheer,.075+.035*sample.cheer,.075)
@@ -137,7 +145,9 @@ function Visual.animate(bot,cf,moving,dt,now)
         local shoulder=torso*CFrame.new(sign*1.24,.64,0)
         local swing=sign*sample.arm+.75*sample.dash-1.18*sample.bank+(sign<0 and victory.left or victory.right)
         local arm=shoulder*CFrame.Angles(swing,sign*.08*sample.bank,sign*(.11+.24*sample.bank+victory.wide))
-        move(side.shoulder,shoulder*CFrame.Angles(swing*.28,0,sign*.15))
+        local shoulderCF=shoulder*CFrame.Angles(swing*.28,0,sign*.15)
+        move(side.shoulder,shoulderCF)
+        side.badge.CFrame=shoulderCF*CFrame.new(0,.035,-.44); side.badge.Color=accent
         move(side.upper,arm*CFrame.new(0,-.43,0))
         local elbow=arm*CFrame.new(0,-.86,0)
         side.elbow.CFrame=elbow
