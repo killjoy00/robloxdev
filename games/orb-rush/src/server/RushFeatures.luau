@@ -125,28 +125,50 @@ function F.railAt(state,pos,direction)
     return nil
 end
 function F.ride(state,root,hum,st,t)
-    if not state or t<st.dashUntil or t<(st.railAt or 0) then return nil end
-    local v=root.AssemblyLinearVelocity; local d=planar(v)
-    -- Accept entry from any direction, and use intent/recent displacement
-    -- when native client ownership has not replicated a usable velocity.
-    if d.Magnitude<1.5 then d=planar(hum.MoveDirection or Vector3.zero) end
-    if d.Magnitude<.1 then d=planar(st.railIntent or Vector3.zero) end
-    if d.Magnitude<.1 then return nil end
-    local rail
-    for _,candidate in ipairs(state.rails) do
-        local delta=root.Position-candidate.center
-        if candidate.active and R.onRail(delta:Dot(candidate.axis),delta:Dot(candidate.cross),delta.Y,candidate.half) then rail=candidate; break end
+    if not state then return nil end
+    local v=root.AssemblyLinearVelocity
+    local ride=st.railRide
+    if ride then
+        local rail=ride.rail
+        local d=root.Position-rail.center
+        local reason=R.railExit(d:Dot(rail.axis),ride.sign,rail.half,d:Dot(rail.cross),d.Y,v.Y,t,ride.untilAt,t<st.dashUntil)
+        if not table.find(state.rails,rail) then reason="round" end
+        if reason then
+            st.railRide=nil; st.railAt=t+.8
+            -- No lingering rail boost when jumping, dashing or leaving.
+            if reason~="finish" then st.boostUntil=math.min(st.boostUntil,t) end
+            return nil,nil,reason
+        end
+    else
+        if t<st.dashUntil or t<(st.railAt or 0) or v.Y>12 then return nil end
+        local d=planar(v)
+        if d.Magnitude<1.5 then d=planar(hum.MoveDirection or Vector3.zero) end
+        if d.Magnitude<.1 then d=planar(st.railIntent or Vector3.zero) end
+        if d.Magnitude<.1 then return nil end
+        for _,rail in ipairs(state.rails) do
+            local delta=root.Position-rail.center
+            if rail.active and R.onRail(delta:Dot(rail.axis),delta:Dot(rail.cross),delta.Y,rail.half) then
+                local dot=d.Unit:Dot(rail.axis)
+                local along=delta:Dot(rail.axis)
+                local sign=math.abs(dot)>.20 and (dot>0 and 1 or -1) or (along<0 and 1 or -1)
+                if along*sign<rail.half-1.4 then
+                    ride={rail=rail,sign=sign,untilAt=t+((rail.half-along*sign)/R.RailSpeed)+.85}
+                    st.railRide=ride
+                    break
+                end
+            end
+        end
+        if not ride then return nil end
     end
-    if not rail then return nil end
-    st.railAt=t+.18
+    local rail=ride.rail
+    local d=root.Position-rail.center
+    local along,across=R.railVelocity(ride.sign,d:Dot(rail.cross))
+    local velocity=rail.axis*along+rail.cross*across
     if t>=st.boostUntil then st.boostStart=t end
-    st.boostUntil=t+1.25
+    st.boostUntil=t+.30
     hum.WalkSpeed=R.RailSpeed
-    local dot=d.Unit:Dot(rail.axis)
-    local along=(root.Position-rail.center):Dot(rail.axis)
-    local direction=rail.axis*(math.abs(dot)>.20 and (dot>0 and 1 or -1) or (along<0 and 1 or -1))
-    root.AssemblyLinearVelocity=direction*R.RailSpeed+Vector3.new(0,v.Y,0)
-    return rail,direction
+    root.AssemblyLinearVelocity=velocity+Vector3.new(0,v.Y,0)
+    return rail,rail.axis*ride.sign,nil
 end
 function F.rideBot(state,bot,t)
     if not state or t<(bot.railAt or 0) then return end

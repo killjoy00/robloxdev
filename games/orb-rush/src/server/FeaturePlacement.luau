@@ -69,7 +69,6 @@ function P.catalog(map,id)
     end
     local fixed={}
     table.insert(fixed,P.foot("bank","bank",Vector3.zero,nil,9,2))
-    for i,pos in ipairs(map.spawns) do table.insert(fixed,P.foot("spawn"..i,"spawn",flat(pos),nil,1.5,1)) end
     local mech=map.mechanism
     local axis=mech.deck and Vector3.xAxis or Vector3.zAxis
     local half=mech.deck and 13 or (mech.lane and 10 or 3)
@@ -82,7 +81,19 @@ function P.catalog(map,id)
             table.insert(fixed,P.foot("raisedPad"..i,"raised",pad.pos,nil,3.6,1))
         else padCount+=1; table.insert(padKinds,pad.kind) end
     end
-    local cat={id=id,cfg=cfg,fixed=fixed,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},vaults={}}
+    -- Relocate any authored spawn that conflicts with the full mechanism
+    -- footprint. Never weaken spacing to accommodate a fixed spawn.
+    local spawns={}
+    for i,original in ipairs(map.spawns) do
+        local best,bestDistance=nil,math.huge
+        for x=-36,36,3 do for z=-36,36,3 do
+            local p=ground(x,z); local d=(p-flat(original)).Magnitude
+            if d<bestDistance and p.Magnitude>=16 and p.Magnitude<=36 and safe(p,2.1,6) and supported(p) and P.free(fixed,P.foot("spawn"..i,"spawn",p,nil,1.5,2)) then best=p; bestDistance=d end
+        end end
+        assert(best,"unavailable spawn "..i)
+        table.insert(fixed,P.foot("spawn"..i,"spawn",best,nil,1.5,2)); table.insert(spawns,best+Vector3.new(0,3,0))
+    end
+    local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},vaults={}}
     local function staticFree(foot) return P.free(fixed,foot) end
     for x=-48,48,4 do for z=-48,48,4 do
         local p=ground(x,z)
@@ -165,7 +176,7 @@ function P.plan(cat,mode,rng,maxAttempts)
     local reject={}
     for attempt=1,maxAttempts or 40 do
         local ledger=table.clone(cat.fixed)
-        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},attempt=attempt,mode=mode}
+        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},spawns=cat.spawns,attempt=attempt,mode=mode}
         local failure=nil
         if mode=="vault" then
             local legs=cat.vaults[rng:NextInteger(1,#cat.vaults)]

@@ -4,6 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
 local Tags=game:GetService("CollectionService")
 local Rules=require(RS.Shared.Rules)
+local Rush=require(RS.Shared.RushRules)
 local Clarity=require(RS.Shared.ClarityPlan)
 local podiumCenter=Vector3.new(table.unpack(Clarity.podium))
 local Career=require(RS.Shared.Career)
@@ -125,6 +126,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
             depositSignature(a+Vector3.new(0,3.5,0),b,c or "pulse",motion,true)
         end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
+        if kind=="dash" then railAssist=nil end
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
             local now=workspace:GetServerTimeNow()
             local started=type(c)=="number" and c or now
@@ -171,14 +173,17 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         flash("DOUBLE JUMP",purple,2); ring(a,purple,8); play("dash",1.2)
     elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
     elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
+    elseif kind=="layoutUnavailable" then flash("Arena placement retry • still queued",gold,4)
+    elseif kind=="railEnd" then railAssist=nil
     elseif kind=="rail" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
         if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.65 and (root.Position-b).Magnitude<18 then
             local hum=char:FindFirstChildOfClass("Humanoid")
-            if hum then hum.WalkSpeed=34 end
-            root.AssemblyLinearVelocity=Vector3.new(c.X*34,root.AssemblyLinearVelocity.Y,c.Z*34)
+            if root.AssemblyLinearVelocity.Y>12 then railAssist=nil; return end
+            if hum then hum.WalkSpeed=Rush.RailSpeed end
+            root.AssemblyLinearVelocity=Vector3.new(c.X*Rush.RailSpeed,root.AssemblyLinearVelocity.Y,c.Z*Rush.RailSpeed)
             if typeof(e)=="Vector3" and typeof(f)=="Vector3" and type(g)=="number" then
-                railAssist={root=root,direction=c,center=e,axis=f,half=g,untilAt=d+.40,round=state.round}
+                railAssist={root=root,direction=c,center=e,axis=f,half=g,untilAt=d+.30,round=state.round}
             end
         end
         if stamp-lastRailCue>=1.8 then lastRailCue=stamp; flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1) end
@@ -317,11 +322,12 @@ end
     if railAssist then
         local a=railAssist; local delta=root and root.Position-a.center
         local cross=Vector3.new(a.axis.Z,0,-a.axis.X)
-        if not state or not state.playing or state.round~=a.round or root~=a.root or t>=a.untilAt or not delta or math.abs(delta:Dot(a.axis))>a.half+1 or math.abs(delta:Dot(cross))>2.5 or delta.Y<.6 or delta.Y>5.8 then railAssist=nil
+        if not state or not state.playing or state.round~=a.round or root~=a.root or t>=a.untilAt or not delta or math.abs(delta:Dot(a.axis))>a.half+1 or math.abs(delta:Dot(cross))>2.5 or Rush.railExit(delta:Dot(a.axis),a.direction:Dot(a.axis),a.half,delta:Dot(cross),delta.Y,root.AssemblyLinearVelocity.Y,t,a.untilAt,false) then railAssist=nil
         else
             local hum=root.Parent:FindFirstChildOfClass("Humanoid")
-            if hum then hum.WalkSpeed=34 end
-            root.AssemblyLinearVelocity=a.direction*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
+            if hum then hum.WalkSpeed=Rush.RailSpeed end
+            local along,across=Rush.railVelocity(a.direction:Dot(a.axis),delta:Dot(cross))
+            root.AssemblyLinearVelocity=a.axis*along+cross*across+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
         end
     end
     -- A modest client-only color lift, never fog, strobe, or reduced visibility.

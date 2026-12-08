@@ -261,6 +261,7 @@ function Arena.applyLayout(map,plan)
             pad.pos=pos
         end
     end
+    map.spawns=table.clone(plan.spawns)
     map.groundPadCount=i
     assert(i==#plan.pads,"planned pad count mismatch")
 end

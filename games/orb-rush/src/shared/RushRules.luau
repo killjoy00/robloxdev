@@ -35,6 +35,20 @@ function R.shortcut(elapsed)
     local phase=math.max(0,elapsed)%18
     return phase<8,math.ceil((phase<8 and 8 or 18)-phase)
 end
+-- Signed axis velocity with gentle centering, never exceeding RailSpeed.
+function R.railVelocity(sign,across)
+    local lateral=math.clamp(-across*6,-8,8)
+    return sign*math.sqrt(R.RailSpeed^2-lateral^2),lateral
+end
+function R.railExit(along,sign,half,across,height,vy,now,untilAt,dashing)
+    if dashing then return "dash" end
+    if vy>12 or height>5.1 then return "jump" end
+    if height<.6 or math.abs(across)>3.1 then return "left" end
+    if along*sign>=half-.35 then return "finish" end
+    if now>=untilAt then return "timeout" end
+    if along*sign< -half-1 then return "left" end
+    return nil
+end
 function R.onRail(along,across,height,half)
     return math.abs(along)<=half and math.abs(across)<=2.3 and height>.6 and height<5.8
 end
