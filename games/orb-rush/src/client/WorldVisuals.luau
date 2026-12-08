@@ -4,6 +4,8 @@ local RS=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
 local Tags=game:GetService("CollectionService")
 local Rules=require(RS.Shared.Rules)
+local Clarity=require(RS.Shared.ClarityPlan)
+local podiumCenter=Vector3.new(table.unpack(Clarity.podium))
 local Career=require(RS.Shared.Career)
 local Pool=require(script.Parent.EffectPool)
 local Visual={}
@@ -137,11 +139,11 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         local localWon=d==true
         flash("ROUND COMPLETE",gold); cue("finish",localWon and {0,4,7,12} or {0,-3,-7})
         if not b then return end
-        local center=Vector3.new(0,5,183)
+        local center=(podiumCenter+Vector3.new(0,5,0))
         signatureFX.victory(center,stamp,budget.particles,motion)
-        ring(Vector3.new(0,0,183),gold,28)
+        ring(podiumCenter,gold,28)
         if c=="rings" then
-            for i=1,3 do task.delay(i*.18,function() ring(Vector3.new(0,0,183),i%2==0 and cyan or gold,18+i*8) end) end
+            for i=1,3 do task.delay(i*.18,function() ring(podiumCenter,i%2==0 and cyan or gold,18+i*8) end) end
         elseif c=="comet" then
             for i=1,5 do task.delay(i*.12,function() burst(center+Vector3.new((i-3)*4,4+i,0),purple,8,5) end) end
         elseif c=="prism" then
@@ -150,7 +152,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
             for i=1,4 do task.delay(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
         end
         for i=1,12 do
-            local pos=Vector3.new(0,5,183); local spark=transient:acquire("Celebration",i%2==0 and gold or cyan,.5,pos); if not spark then break end
+            local pos=(podiumCenter+Vector3.new(0,5,0)); local spark=transient:acquire("Celebration",i%2==0 and gold or cyan,.5,pos); if not spark then break end
             local angle=i*math.pi/6
             local animation=Tween:Create(spark,TweenInfo.new(1.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+Vector3.new(math.cos(angle)*12,5+i%4,math.sin(angle)*12),Transparency=1})
             animation.Completed:Once(function() transient:release(spark) end); animation:Play()
@@ -192,7 +194,7 @@ local function decorate(model,root,amount,t,state)
     local teamVisible=state and state.inMatch and (team=="cyan" or team=="gold")
     d.label.Text=teamVisible and (team=="cyan" and "CYAN TEAM" or "GOLD TEAM") or ("Lv "..level.."  •  "..(title and title.name or "Rookie"))
     d.label.TextColor3=teamVisible and (team=="cyan" and cyan or gold) or color
-    d.tag.Enabled=teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil)
+    d.tag.Enabled=not model:GetAttribute("OrbRushPersonality") and (teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil))
     d.outline.Enabled=teamVisible==true and model:GetAttribute("OrbRushLocalProxy")~=true
     if teamVisible then d.outline.OutlineColor=team=="cyan" and cyan or gold; d.outline.FillColor=d.outline.OutlineColor end
     local auraId=model:GetAttribute("OrbRushAura") or "none"
@@ -296,8 +298,16 @@ end
     end
     for model in pairs(decorations) do if not active[model] then clearDecoration(model) end end
     local practiceFolder=world:FindFirstChild("Orb Rush Lobby")
-    local practiceOrb=practiceFolder and practiceFolder:FindFirstChild("Practice collectible")
-    if practiceOrb and state then practiceOrb.LocalTransparencyModifier=state.tutorial>=1 and 1 or 0 end
+    local training=practiceFolder and practiceFolder:FindFirstChild("Training")
+    local practiceOrb=training and training:FindFirstChild("Practice collectible")
+    if practiceOrb and state then
+        local hidden=state.tutorial>=1 or state.inMatch
+        practiceOrb.LocalTransparencyModifier=hidden and 1 or 0
+        for _,obj in ipairs(practiceOrb:GetDescendants()) do
+            if obj:IsA("BasePart") then obj.LocalTransparencyModifier=hidden and 1 or 0
+            elseif obj:IsA("BillboardGui") then obj.Enabled=not hidden end
+        end
+    end
     local activityTarget=state and not state.inMatch and state.activityTarget and state.activity and t<state.activity.deadline
     if activityTarget then
         if not activityMarker then activityMarker=effectPart("Arcade target","cyan",2,state.activityTarget) end
@@ -336,10 +346,10 @@ end
     local show=state and state.playing and state.eventPos and t<state.eventUntil
     if show then
         if not eventMarker then
-            eventMarker=effectPart("Event beacon","purple",1,state.eventPos+Vector3.new(0,7,0))
-            eventMarker.Shape=Enum.PartType.Block; eventMarker.Size=Vector3.new(.5,14,.5); eventMarker.Transparency=.4
+            eventMarker=effectPart("Event beacon","purple",1,state.eventPos+Vector3.new(0,2.5,0))
+            eventMarker.Shape=Enum.PartType.Block; eventMarker.Size=Vector3.new(.22,5,.22); eventMarker.Transparency=.67
         end
-        eventMarker.Position=state.eventPos+Vector3.new(0,7,0)
+        eventMarker.Position=state.eventPos+Vector3.new(0,2.5,0)
     elseif eventMarker then eventMarker:Destroy(); eventMarker=nil end
     end
     return self
