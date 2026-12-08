@@ -43,10 +43,12 @@ function LOD.create(world)
         local template=key and templates:FindFirstChild(key.."-low")
         if not template or typeof(target)~="Vector3" or typeof(frame)~="CFrame" or not templateReady(template) then return false end
         local originals={}
+        local cameraRelief=false
         for _,p in ipairs(model:GetDescendants()) do
             if p:IsA("MeshPart") then
                 if p.CanCollide or p.CanTouch or p.CanQuery or not p.Anchored then return false end
                 table.insert(originals,p)
+                if Tags:HasTag(p,"OrbRushCameraRelief") then cameraRelief=true end
             end
         end
         if #originals~=(model:GetAttribute("OrbRushLODParts") or -1) then return false end
@@ -65,6 +67,7 @@ function LOD.create(world)
         for _,p in ipairs(proxy:GetDescendants()) do
             if p:IsA("MeshPart") then
                 p.LocalTransparencyModifier=0; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+                if cameraRelief then Tags:AddTag(p,"OrbRushCameraRelief") end
                 if tint and not p:FindFirstChildOfClass("SurfaceAppearance") then p.Color=p.Color:Lerp(tint,.38) end
             end
         end

@@ -1,6 +1,7 @@
 -- Geometry-based guard: use actual rotated part bounds, not just centers.
 -- Decorative descendants are rejected before becoming visible in play.
 local RS=game:GetService("ReplicatedStorage")
+local Tags=game:GetService("CollectionService")
 local P=require(RS.Shared.ClarityPlan)
 local C={}
 function C.bounds(p)
@@ -24,9 +25,14 @@ end
 function C.guard(folder)
     -- Existing and future async geometry must obey the same perimeter rule.
     local function validate(obj)
-        if obj:IsA("BasePart") and not C.scenicPart(obj) then
-            warn("ORB_CLARITY_REJECT",obj.Name,obj.Position)
-            obj:Destroy()
+        if obj:IsA("BasePart") then
+            if not C.scenicPart(obj) then
+                warn("ORB_CLARITY_REJECT",obj.Name,obj.Position)
+                obj:Destroy()
+            elseif obj.Anchored and obj.Size.Y>=.5 then
+                -- Explicit opt-in, never tag a gameplay surface or target.
+                Tags:AddTag(obj,"OrbRushCameraRelief")
+            end
         end
     end
     for _,obj in ipairs(folder:GetDescendants()) do validate(obj) end
@@ -59,15 +65,25 @@ function C.solids(folder,mechanism)
 end
 -- Camera visibility is different from collision. Test visible parts in their
 -- actual oriented coordinate system, including non-queryable scenery.
-function C.sightline(folder,from,to,target)
+function C.visibleParts(folder)
+    local parts={}
     for _,p in ipairs(folder:GetDescendants()) do
-        if p:IsA("BasePart") and p~=target and p.Transparency<.90 then
+        if p:IsA("BasePart") and p.Transparency<.90 then table.insert(parts,p) end
+    end
+    return parts
+end
+function C.sightlineParts(parts,from,to,target,filter)
+    for _,p in ipairs(parts) do
+        if p~=target and (not filter or filter(p)) then
             local a,b=p.CFrame:PointToObjectSpace(from),p.CFrame:PointToObjectSpace(to)
             local s=p.Size*.5
             if P.segmentBox(a.X,a.Y,a.Z,b.X,b.Y,b.Z,s.X,s.Y,s.Z) then return p end
         end
     end
     return nil
+end
+function C.sightline(folder,from,to,target)
+    return C.sightlineParts(C.visibleParts(folder),from,to,target)
 end
 function C.obstruction(zone,solids)
     for _,entry in ipairs(solids) do

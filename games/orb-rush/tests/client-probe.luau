@@ -116,6 +116,60 @@ assert(#proxyFolder:GetChildren()[1]:GetChildren()==1,"old facet retained")
 art.update(orbs,root.Position,110.3,quality,false)
 assert(first.LocalTransparencyModifier==.25 and #proxyFolder:GetChildren()==0,"reduced-motion teardown leaked")
 art.destroy(); collectible:Destroy(); late:Destroy()
+-- Test the exact runtime local fade controller using real rotated geometry.
+local tags=game:GetService("CollectionService")
+local function scenePart(name,position,collide,tag)
+    local p=Instance.new("Part"); p.Name=name; p.Size=Vector3.new(2,5,2)
+    p.CFrame=CFrame.new(position)*CFrame.Angles(0,.55,0); p.Anchored=true
+    p.CanCollide=collide; p.CanTouch=false; p.CanQuery=collide
+    p.Parent=folder; p.LocalTransparencyModifier=.18
+    if tag then tags:AddTag(p,"OrbRushCameraRelief") end
+    return p
+end
+local camera=CFrame.lookAt(Vector3.new(0,104,14),Vector3.new(0,101,0))
+local prop=scenePart("Nonqueryable scenic obstruction",Vector3.new(0,102,7),false,true)
+local wall=scenePart("Actual gameplay obstacle",Vector3.new(0,102,4),true,true)
+local orb=scenePart("Unmarked target",Vector3.new(0,102,3),false,false)
+local relief=__CameraClarity.create(folder)
+assert(relief.update(1,camera,Vector3.new(0,100,0),Vector3.zero)==1)
+local function alphaIs(p,expected) return math.abs(p.LocalTransparencyModifier-expected)<.0001 end
+assert(alphaIs(prop,.84) and alphaIs(wall,.18) and alphaIs(orb,.18),"fade leaked beyond safe scenery")
+relief.clear()
+assert(alphaIs(prop,.18),"original opacity not restored")
+-- Preserve the previous LOD alpha, including a mid-fade value.
+prop.LocalTransparencyModifier=.42
+assert(relief.update(1.1,camera,Vector3.new(0,100,0),Vector3.zero)==1)
+local away=CFrame.lookAt(Vector3.new(0,104,14),Vector3.new(0,104,24))
+assert(relief.update(1.2,away,Vector3.new(0,100,0),Vector3.zero)==0)
+assert(alphaIs(prop,.42),"LOD opacity not restored")
+-- Camera-to-runner clear, but the look-ahead route is obstructed.
+prop.CFrame=CFrame.new(5,102,7)
+assert(relief.update(1.4,camera,Vector3.new(0,100,0),Vector3.new(35,0,0))==1)
+relief.update(1.5,nil,nil,nil)
+assert(alphaIs(prop,.42),"lost camera did not restore opacity")
+-- A coarse local architecture clone is eligible, but unrelated tagged
+-- geometry and scenery that became collidable must never fade.
+local coarse=Instance.new("Folder"); coarse.Name="Orb Rush coarse architecture"; coarse.Parent=workspace
+local low=scenePart("Coarse blocker",Vector3.new(0,102,7),false,true); low.Parent=coarse
+local outside=scenePart("Other scene",Vector3.new(0,102,7),false,true); outside.Parent=workspace
+prop.CanCollide=true
+assert(relief.update(2,camera,Vector3.new(0,100,0),Vector3.zero)==1)
+assert(alphaIs(low,.84) and alphaIs(outside,.18) and alphaIs(prop,.42))
+relief.clear(); assert(alphaIs(low,.18))
+coarse:Destroy(); outside:Destroy()
+prop:Destroy(); wall:Destroy(); orb:Destroy()
+-- A stale interpolation tag may exist during streaming or place migration;
+-- the local controller must still refuse to proxy a physical deck.
+local deckModel=Instance.new("Folder"); deckModel.Parent=folder
+local deck=Instance.new("Part"); deck.Name="Moving deck"; deck.Anchored=true; deck.Position=Vector3.new(0,100,5); deck.Parent=deckModel
+tags:AddTag(deck,"OrbRushInterpolate")
+local interp=__VisualInterpolation.create(folder)
+interp.update(.05,10,Vector3.new(0,100,0),quality,true,root,{inMatch=true})
+assert(deck.LocalTransparencyModifier==0 and #workspace:FindFirstChild("Orb Rush interpolated visuals"):GetChildren()==0,"physical deck proxied")
+deck.Position+=Vector3.new(1,0,0)
+interp.update(.05,10.5,Vector3.new(0,100,0),quality,true,root,{inMatch=true})
+assert(deck.LocalTransparencyModifier==0 and #workspace:FindFirstChild("Orb Rush interpolated visuals"):GetChildren()==0)
+workspace:FindFirstChild("Orb Rush interpolated visuals"):Destroy(); deckModel:Destroy()
 local handler
 local lastText,lastPriority
 local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=bots,

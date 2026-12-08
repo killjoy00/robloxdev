@@ -78,6 +78,7 @@ visualBlock.Size=Vector3.new(2,2,2); visualBlock.Position=(eye+target.Position)/
 assert(__ArenaClarity.sightline(lobby.folder,eye,target.Position,target)==visualBlock,"noncolliding visual blocker missed")
 visualBlock:Destroy()
 local mapReport={}
+local Tags=game:GetService("CollectionService")
 for _,id in ipairs(__Rules.Maps) do
     local map=__Arena.build(folder,id)
     local solids=__ArenaClarity.solids(map.folder,map.mechanism)
@@ -107,9 +108,84 @@ for _,id in ipairs(__Rules.Maps) do
         assert(map.activeVault and map.activeVault.Parent==map.folder)
         for _,p in ipairs(map.activeVault:GetDescendants()) do if p:IsA("BasePart") then assert(not p.CanCollide and not p.CanQuery and not p.CanTouch) end end
     end
+    -- Exercise the actual mechanism through its cycle, not simply its
+    -- construction pose. Every protected volume is checked at each step.
+    local route=map.mechanism
+    local phaseChecks=0
+    local viewChecks,clearViews,sceneryBlocks=0,0,0
+    local rider,history
+    if route.deck then
+        assert(not Tags:HasTag(route.deck,"OrbRushInterpolate") and not Tags:HasTag(route.strip,"OrbRushInterpolate"),"physical deck has smoothing proxy tag")
+        rider=Instance.new("Part"); rider.Anchored=true; rider.CanCollide=false
+        __StageMechanics.step(route,0,{})
+        rider.Position=route.deck.Position+Vector3.new(0,3.5,0)
+        history={accepted=rider.Position,windowPos=rider.Position}
+    end
+    local targets={}
+    for _,pad in ipairs(map.pads) do table.insert(targets,pad.pos) end
+    table.insert(targets,Vector3.zero)
+    for _,vault in ipairs(map.vaults) do table.insert(targets,vault) end
+    local period=route.config.period
+    for sample=0,48 do
+        local elapsed=period*sample/48
+        __StageMechanics.step(route,elapsed,{})
+        if rider then
+            __StageMechanics.carry(route,rider,history)
+            assert((rider.Position-(route.deck.Position+Vector3.new(0,3.5,0))).Magnitude<.05,"shuttle passenger separated")
+            assert((rider.Position-history.accepted).Magnitude<.05 and (rider.Position-history.windowPos).Magnitude<.05,"shuttle movement credit differs")
+        end
+        local currentSolids=__ArenaClarity.solids(map.folder)
+        for _,zone in ipairs(__ArenaClarity.zones(map)) do
+            local block=__ArenaClarity.obstruction(zone,currentSolids)
+            assert(not block,id.." mechanism phase "..sample.." obstructs "..zone.name..(block and (" : "..block.Name) or ""))
+            phaseChecks+=1
+        end
+        if sample%12==0 then
+            -- Four actual mechanism phases + repeat at cycle end. Sample the
+            -- camera following a runner at three approach distances, two
+            -- zooms and four bearings. Structural occlusion is reported,
+            -- not silently classified as a decorative defect.
+            local visible=__ArenaClarity.visibleParts(map.folder)
+            for _,target in ipairs(targets) do
+                local nearClear=0
+                for _,direction in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+                    for _,distance in ipairs({4,9,14}) do
+                        local runner=target+direction*distance+Vector3.new(0,3,0)
+                        for _,zoom in ipairs({7,16}) do
+                            local eye=runner+direction*zoom+Vector3.new(0,4,0)
+                            if math.abs(eye.X)<=55 and math.abs(eye.Z)<=55 then
+                                viewChecks+=1
+                                local aim=target+Vector3.new(0,1.2,0)
+                                local avatar=runner+Vector3.new(0,1,0)
+                                local hit=__ArenaClarity.sightlineParts(visible,eye,aim,nil)
+                                local bodyHit=__ArenaClarity.sightlineParts(visible,eye,avatar,nil)
+                                local decor=function(p) return Tags:HasTag(p,"OrbRushCameraRelief") end
+                                if __ArenaClarity.sightlineParts(visible,eye,aim,nil,decor) or __ArenaClarity.sightlineParts(visible,eye,avatar,nil,decor) then sceneryBlocks+=1 end
+                                if not hit and not bodyHit then
+                                    clearViews+=1
+                                    if zoom==7 then nearClear+=1 end
+                                end
+                            end
+                        end
+                    end
+                end
+                assert(nearClear>0,id.." no clear near-camera approach to "..tostring(target).." at "..elapsed)
+            end
+        end
+    end
+    if rider then rider:Destroy() end
+    if route.gate then
+        local occupant=Instance.new("Part"); occupant.Anchored=true; occupant.Position=route.origin+Vector3.new(0,3,0)
+        __StageMechanics.step(route,route.config.open+.1,{occupant})
+        assert(not route.gate.CanCollide and route.displayStatus=="SAFE HOLD","occupied gate closed")
+        __StageMechanics.step(route,route.config.open+.2,{})
+        assert(route.gate.CanCollide and route.displayStatus=="CLOSED","unoccupied gate did not close")
+        occupant:Destroy()
+    end
+    assert(sceneryBlocks==0,id.." decorative sightline intrusion")
     local expected=({stadium=5,sky=9,temple=4,reactor=5,frost=4,harbor=4})[id]
     assert(#map.pads==expected,id.." pad count")
-    mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,spawnMoves=map.spawnMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers}
+    mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,spawnMoves=map.spawnMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers,phaseChecks=phaseChecks,viewChecks=viewChecks,clearViews=clearViews,sceneryBlocks=sceneryBlocks}
     map.folder:Destroy()
 end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
