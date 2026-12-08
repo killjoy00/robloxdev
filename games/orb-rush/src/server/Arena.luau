@@ -1,7 +1,8 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
 local Signature=require(script.Parent:WaitForChild("SignatureArt"))
 local Story=require(script.Parent:WaitForChild("EnvironmentStory"))
-local LobbyArt=require(script.Parent:WaitForChild("LobbyArt"))
+local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
+local Plan=require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
@@ -11,15 +12,16 @@ Imported.preload()
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
-Arena.PracticeOrb = Arena.Lobby + Vector3.new(-18,2.3,-5)
-Arena.PracticeBank = Arena.Lobby + Vector3.new(18,0,-5)
+Arena.PracticeOrb=Vector3.new(table.unpack(Plan.practiceOrb))
+Arena.PracticeBank=Vector3.new(table.unpack(Plan.practiceBank))
+Arena.Podium=Vector3.new(table.unpack(Plan.podium))
 Arena.Maps = {
     stadium={name="Neon Stadium",sub="Speed lanes and center shortcuts",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
     sky={name="Sky Circuit",sub="Floating decks and boost lanes",accent=Color3.fromRGB(125,169,255),ground=Color3.fromRGB(42,61,100)},
-    temple={name="Lost Temple",sub="Ancient ramps and golden ruins",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
+    temple={name="Lost Temple",sub="Open courtyard and raised routes",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
     reactor={name="Reactor Core",sub="Industrial catwalks and energy conduits",accent=Color3.fromRGB(255,117,71),ground=Color3.fromRGB(62,42,45)},
     frost={name="Frost Station",sub="Ice arches and raised research decks",accent=Color3.fromRGB(139,225,255),ground=Color3.fromRGB(50,81,104)},
-    harbor={name="Sunset Harbor",sub="Cargo routes and illuminated cranes",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
+    harbor={name="Sunset Harbor",sub="Open cargo lanes and shuttle",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
 }
 Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
 local white=Color3.fromRGB(237,246,255)
@@ -77,18 +79,17 @@ function Arena.bank(parent,center,practice)
         local pos=center+Vector3.new(math.cos(a)*5.6,.49,math.sin(a)*5.6)
         part(parent,"Vault channel",Vector3.new(3.0,.06,.17),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
     end
+    -- Mark the bank at floor level. No posts, raised rings or floating crown
+    -- to hide runners, pickups or the approach.
     for i=1,8 do
         local a=i*math.pi/4
-        local pos=center+Vector3.new(math.cos(a)*9.3,2.25,math.sin(a)*9.3)
-        flat(parent,"Bank marker",pos.X,pos.Y,pos.Z,.48,4.5,.48,Arena.Colors.gold,Enum.Material.Neon,false)
-        flat(parent,"Vault marker foot",pos.X,.25,pos.Z,1.25,.5,1.25,Color3.fromRGB(56,50,60),Enum.Material.Metal,false)
-        flat(parent,"Vault marker crown",pos.X,4.7,pos.Z,.95,.45,.95,Arena.Colors.gold,Enum.Material.Neon,false)
+        local pos=center+Vector3.new(math.cos(a)*9.3,.47,math.sin(a)*9.3)
+        part(parent,"Bank edge marker",Vector3.new(1.25,.06,.45),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
     end
     if not practice then
-        ArtKit.vault(parent,part,center,Arena.Colors.gold)
         Imported.whenReady("vault-receiver",parent,function()
             if parent:FindFirstChild("Imported vault-receiver") then return end
-            local receiver=Imported.clone("vault-receiver",parent,center+Vector3.new(0,.43,0),4.8,.52,Arena.Colors.gold)
+            local receiver=Imported.clone("vault-receiver",parent,center+Vector3.new(0,.41,0),4.8,.12,Arena.Colors.gold)
             -- Async visual completion cannot make an inactive center bank appear open.
             if receiver then
                 for _,p in ipairs(receiver:GetDescendants()) do
@@ -100,9 +101,10 @@ function Arena.bank(parent,center,practice)
             end
         end)
     end
-    Arena.sign(parent,"Bank label",center+Vector3.new(0,8,0),practice and "PRACTICE BANK" or "BANK ORBS",practice and "Walk into the gold circle" or "Secure your points here",Arena.Colors.gold,260)
-    local beam=flat(parent,"Bank beacon",center.X,8,center.Z,.5,15,.5,Arena.Colors.gold,Enum.Material.Neon,false)
-    beam.Transparency=.55
+    local label=Arena.sign(parent,"Bank label",center+Vector3.new(0,5.5,0),practice and "Practice bank" or "Bank", "",Arena.Colors.gold,120)
+    label.Parent.MaxDistance=32; label.Parent.Size=UDim2.fromOffset(120,30); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=17
+    local beam=flat(parent,"Bank beacon",center.X,.50,center.Z,2.5,.08,2.5,Arena.Colors.gold,Enum.Material.Neon,false)
+    beam.Transparency=.2
     return beam
 end
 local function pad(parent,pos,kind)
@@ -116,21 +118,10 @@ local function pad(parent,pos,kind)
             part(parent,kind.." chevron",Vector3.new(1.25,.04,.24),CFrame.new(arrow)*CFrame.Angles(0,-a+side*.5,0)*CFrame.new(0,0,side*.30),color,Enum.Material.Neon,false)
         end
     end
-    ArtKit.pad(parent,part,pos,color)
-    -- A layered non-colliding pad crown makes jump and boost shapes distinct.
-    for i=1,8 do
-        local a=i*math.pi/4
-        local cf=CFrame.new(pos+Vector3.new(math.cos(a)*3.18,.22,math.sin(a)*3.18))*CFrame.Angles(0,-a,0)
-        local socket=part(parent,kind.." directional socket",Vector3.new(.28,.15,1.55),cf,color,Enum.Material.Neon,false)
-        socket.Transparency=.18; socket:SetAttribute("DetailDistance",85); Tags:AddTag(socket,"OrbRushSceneDetail")
-    end
-    if kind=="jump" then
-        for i=1,3 do
-            local halo=disk(parent,"Launch halo",pos+Vector3.new(0,.25+i*.34,0),1.6-i*.20,.055,color,Enum.Material.Neon,false)
-            halo.Transparency=.74; halo:SetAttribute("SceneMotion","float"); halo:SetAttribute("DetailDistance",65); Tags:AddTag(halo,"OrbRushSceneDetail")
-        end
-    end
-    Arena.sign(parent,kind.." marker",pos+Vector3.new(0,3.4,0),kind=="jump" and "JUMP" or "BOOST","",color,110)
+    -- A single wide outer ring and high-contrast floor chevrons. The launch
+    -- cylinder has no decorative objects above it.
+    local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "Launch" or "Boost","",color,96)
+    label.Parent.MaxDistance=21; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
     return {pos=pos,kind=kind}
 end
 local function ramp(parent,from,to,width,color)
@@ -191,10 +182,6 @@ function Arena.build(parent,id)
         if id=="temple" then
             table.insert(pads,pad(map,Vector3.new(side*29,0,-37),"jump"))
             table.insert(pads,pad(map,Vector3.new(side*15,0,35),"speed"))
-            for _,z in ipairs({-40,40}) do
-                flat(map,"Ruined stone gate",side*33,1.9,z,3.5,3.8,5,Color3.fromRGB(118,109,79),Enum.Material.Sandstone,true)
-                flat(map,"Ancient gold cap",side*33,4.1,z,4.2,.5,5.6,Arena.Colors.gold,Enum.Material.Metal,false)
-            end
         elseif id=="sky" then
             table.insert(pads,pad(map,Vector3.new(side*20,0,-38),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*28,0,34),"jump"))
@@ -203,12 +190,6 @@ function Arena.build(parent,id)
             local ox=id=="reactor" and 23 or (id=="frost" and 31 or 26)
             table.insert(pads,pad(map,Vector3.new(side*ox,0,-36),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*ox,0,36),"jump"))
-            -- Open central ring; short route dividers in the outer corners.
-            for _,z in ipairs({-43,43}) do
-                local c=theme.ground:Lerp(theme.accent,.32)
-                flat(map,id=="harbor" and "Cargo stack" or (id=="frost" and "Research block" or "Reactor housing"),side*32,1.5,z,5,3,4,c,id=="frost" and Enum.Material.Slate or Enum.Material.Metal,true)
-                flat(map,"Route edge light",side*32,3.1,z,5.1,.18,4.1,theme.accent,Enum.Material.Neon,false)
-            end
         else
             table.insert(pads,pad(map,Vector3.new(side*17,0,-35),"speed"))
             table.insert(pads,pad(map,Vector3.new(side*17,0,35),"jump"))
@@ -216,167 +197,63 @@ function Arena.build(parent,id)
                 flat(map,"Sprint lane",side*17,.032,z*25,8,.05,20,theme.accent,Enum.Material.Neon,false).Transparency=.7
             end
         end
-        for z=-49,49,98 do
-            local h=id=="temple" and 14 or (id=="sky" and 22 or 12)
-            flat(map,"Landmark base",side*51,1,z,5,2,5,theme.ground:Lerp(white,.2),Enum.Material.Metal,true)
-            flat(map,"Landmark",side*51,h/2+2,z,2.5,h,2.5,theme.ground:Lerp(white,.18),Enum.Material.Metal,true)
-            flat(map,"Landmark crown",side*51,h+2,z,5,.65,5,theme.accent,Enum.Material.Neon,false)
-        end
     end
     for i=1,12 do
         local a=(i-1)*math.pi/6
         table.insert(spawns,Vector3.new(math.cos(a)*27,3,math.sin(a)*27))
     end
-    -- Stadium seating / temple terraces / sky underdeck are non-gameplay scenery.
-    for side=-1,1,2 do
-        for tier=1,3 do
-            local material=id=="temple" and Enum.Material.Sandstone or Enum.Material.Metal
-            local z=side*(63+tier*4)
-            flat(map,"Outer terrace",0,tier*2,z,110,2,4,theme.ground:Lerp(theme.accent,tier*.08),material,true)
-            flat(map,"Terrace lighting",0,tier*2+1.05,z,110,.15,.3,theme.accent,Enum.Material.Neon,false)
-        end
+    -- One coherent backdrop layer instead of three overlapping scenery kits.
+    -- Nothing in this folder may occupy the playable floor or have collision.
+    local scenic=Instance.new("Folder"); scenic.Name="Perimeter scenery"; scenic.Parent=map
+    local function scenery(name,x,y,z,sx,sy,sz,color,mat)
+        return flat(scenic,name,x,y,z,sx,sy,sz,color,mat,false)
     end
-    if id=="temple" then
-        -- Monumental ruins and foliage are outside the competition deck.
-        for side=-1,1,2 do
-            for _,z in ipairs({-42,-18,18,42}) do
-                flat(map,"Temple column",side*64,5,z,3,10,3,Color3.fromRGB(138,128,92),Enum.Material.Sandstone,false)
-                local crown=flat(map,"Canopy",side*68,11,z,8,5,8,Color3.fromRGB(51,111,69),Enum.Material.Grass,false); crown.Shape=Enum.PartType.Ball
-            end
-        end
-    elseif id=="sky" then
-        for side=-1,1,2 do
-            for i=1,4 do
-                local cloud=flat(map,"Cloud island",side*(70+i*7),-10-i*2,(i-2.5)*25,17,5,12,Color3.fromRGB(198,220,249),Enum.Material.SmoothPlastic,false)
-                cloud.Shape=Enum.PartType.Ball; cloud.Transparency=.24
-            end
-        end
-    elseif id=="stadium" then
-        for side=-1,1,2 do
-            for i=1,5 do
-                flat(map,"Stadium banner",side*65,8,(i-3)*22,.3,6,10,theme.accent,Enum.Material.SmoothPlastic,false)
-            end
-        end
-    end
-    -- Identity landmarks outside the movement footprint; never affect route raycasts.
+    local deep=theme.ground:Lerp(Color3.new(0,0,0),.22)
     for side=-1,1,2 do
+        scenery("Exterior platform",side*82,-.8,0,36,1.6,106,deep,Enum.Material.Metal)
+        -- Two corner clusters; vary height, leave broad gaps in between.
+        local z=side*31
         if id=="stadium" then
-            for i=1,6 do
-                local x=(i-3.5)*16
-                flat(map,"Spectator platform",x,5,side*76,13,2,5,Color3.fromRGB(45,60,92),Enum.Material.Metal,false)
-                for j=1,5 do
-                    flat(map,"Crowd light",x+(j-3)*2,6.5,side*76,1,1,1,({theme.accent,Arena.Colors.gold,Arena.Colors.purple})[(i+j)%3+1],Enum.Material.Neon,false).Transparency=.28
-                end
-            end
-            flat(map,"Stadium truss",0,17,side*63,116,.8,1.6,theme.accent,Enum.Material.Neon,false)
-        elseif id=="temple" then
-            for i=1,3 do
-                flat(map,"Temple terrace",side*(65+i*3),i*1.4,0,5,i*2.8,78,Color3.fromRGB(105,100,75),Enum.Material.Sandstone,false)
-            end
-            for _,z in ipairs({-47,47}) do
-                flat(map,"Ruin lintel",side*64,10,z,11,1.4,4,Color3.fromRGB(138,128,92),Enum.Material.Sandstone,false)
-            end
+            for tier=1,3 do scenery("Grandstand",side*(78+tier*4),tier*1.5,z,5,tier*3,36,theme.ground,Enum.Material.Concrete) end
         elseif id=="sky" then
-            for i=1,4 do
-                local x=(i-2.5)*24
-                flat(map,"Sky antenna",x,12,side*64,.55,19,.55,theme.accent,Enum.Material.Metal,false)
-                local sphere=flat(map,"Sky antenna light",x,21.5,side*64,2,2,2,theme.accent,Enum.Material.Neon,false); sphere.Shape=Enum.PartType.Ball
-            end
+            scenery("Floating foundation",side*83,-7,z,26,5,31,theme.ground,Enum.Material.Metal)
+            local cloud=scenery("Cloud",side*96,-9,-z,25,5,26,white,Enum.Material.SmoothPlastic); cloud.Shape=Enum.PartType.Ball; cloud.Transparency=.4
+        elseif id=="temple" then
+            for tier=1,3 do scenery("Ruined terrace",side*86,tier*1.6,z,24-tier*5,3.2,29-tier*5,Color3.fromRGB(135,125,93),Enum.Material.Sandstone) end
+        elseif id=="reactor" then
+            scenery("Power station",side*85,6,z,12,12,25,deep,Enum.Material.Metal)
+            scenery("Exhaust stack",side*93,15,z+side*12,4,30,4,theme.ground,Enum.Material.Metal)
+        elseif id=="frost" then
+            local peak=scenery("Glacial ridge",side*88,6,z,17,18,25,Color3.fromRGB(141,186,215),Enum.Material.Ice); peak.Transparency=.2
+        else
+            scenery("Quay",side*82,-1,z,28,1,38,theme.ground,Enum.Material.WoodPlanks)
+            scenery("Water",side*90,-2,0,56,.3,116,Color3.fromRGB(49,99,133),Enum.Material.Glass).Transparency=.4
         end
     end
-    -- New map silhouettes: props stay outside the competitive floor and are non-colliding.
-    if id=="reactor" then
-        for side=-1,1,2 do
-            for i=1,4 do
-                local z=(i-2.5)*26
-                disk(map,"Reactor tower",Vector3.new(side*66,7,z),5,14,Color3.fromRGB(70,65,73),Enum.Material.Metal,false)
-                disk(map,"Core glow",Vector3.new(side*66,14.2,z),4.7,.4,theme.accent,Enum.Material.Neon,false)
-                if i==1 then flat(map,"Energy conduit",side*66,12,0,2,1,108,theme.accent,Enum.Material.Neon,false).Transparency=.35 end
-            end
-        end
-    elseif id=="frost" then
-        for side=-1,1,2 do
-            for i=1,7 do
-                local z=(i-4)*17
-                local crystal=part(map,"Ice crystal",Vector3.new(4,10+i%3*3,4),CFrame.new(side*66,5,z)*CFrame.Angles(.15,math.pi/4,side*.2),Color3.fromRGB(145,216,255),Enum.Material.Ice,false)
-                crystal.Transparency=.25
-                flat(map,"Station lamp",side*61,6,z,.3,12,.3,theme.accent,Enum.Material.Neon,false)
-            end
-        end
-    elseif id=="harbor" then
-        for side=-1,1,2 do
-            for i=1,3 do
-                local z=(i-2)*36
-                flat(map,"Cargo crane leg",side*66,10,z,2,20,2,Color3.fromRGB(95,79,112),Enum.Material.Metal,false)
-                flat(map,"Cargo crane arm",side*71,20,z,14,1.5,2,Color3.fromRGB(95,79,112),Enum.Material.Metal,false)
-                flat(map,"Crane tip",side*64.5,20,z,.8,.7,2,theme.accent,Enum.Material.Neon,false)
-                for j=1,3 do flat(map,"Dock container",side*76,1.5+(j-1)*3,z,8,2.8,10,({theme.ground,Color3.fromRGB(116,67,92),Color3.fromRGB(61,90,119)})[j],Enum.Material.Metal,false) end
-            end
-        end
-    end
-    for side=-1,1,2 do
-        local position=Vector3.new(side*73,0,0)
-        if not Imported.clone("pylon",map,position,5,9,theme.accent) then ArtKit.pylon(map,part,position,9,theme.accent,theme.ground) end
-    end
+    Clarity.guard(scenic)
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     local mechanism=StageMechanics.build(map,id,theme,part,Arena.sign)
     table.insert(landmarks,{name=mechanism.config.label,pos=mechanism.origin})
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
     local beam=Arena.bank(centerBank,Arena.Bank,false)
-    -- Scene silhouettes, material detail and illuminated floor markings are decorative only.
-    local themeDetails={stadium={"Sprint track",Enum.Material.Metal},sky={"Flight deck",Enum.Material.Metal},temple={"Mosaic",Enum.Material.Sandstone},reactor={"Conduit",Enum.Material.Metal},frost={"Ice inlay",Enum.Material.Ice},harbor={"Dock stripe",Enum.Material.WoodPlanks}}
-    local detail=themeDetails[id]
-    for side=-1,1,2 do
-        for i=1,7 do
-            local z=(i-4)*14
-            local strip=flat(map,detail[1],side*54,.06,z,3.6,.09,11,theme.accent,detail[2],false); strip.Transparency=.55
-            local x=(i-4)*14
-            flat(map,detail[1],x,.06,side*54,11,.09,3.6,theme.accent,detail[2],false).Transparency=.55
-            flat(map,"Perimeter inset",side*57,1.3,z,.12,1.2,8,theme.accent,Enum.Material.Neon,false).Transparency=.55
-        end
-        if id=="stadium" or id=="sky" then
-            for i=1,5 do
-                local z=(i-3)*23
-                flat(map,id=="sky" and "Antenna deck" or "Scoreboard housing",side*79,7,z,4,4,12,theme.ground:Lerp(white,.12),Enum.Material.Metal,false)
-                flat(map,"Crown display",side*76.9,7,z,.15,2.6,10,theme.accent,Enum.Material.Neon,false).Transparency=.35
-            end
-        elseif id=="temple" then
-            for i=1,5 do
-                local z=(i-3)*24
-                local pillar=flat(map,"Carved obelisk",side*77,5,z,5,10,5,Color3.fromRGB(141,135,102),Enum.Material.Sandstone,false)
-                for level=1,3 do flat(map,"Carved band",pillar.Position.X,level*2.6,z,5.2,.35,5.2,theme.accent,Enum.Material.Sandstone,false).Transparency=.2 end
-            end
-        elseif id=="reactor" then
-            for i=1,4 do
-                local z=(i-2.5)*27
-                flat(map,"Cooling fins",side*78,6,z,3,12,14,Color3.fromRGB(77,73,89),Enum.Material.Metal,false)
-                for j=1,4 do flat(map,"Heat vent",side*76.4,2+j*2,z,.15,.42,12,theme.accent,Enum.Material.Neon,false).Transparency=.32 end
-            end
-        elseif id=="frost" then
-            for i=1,4 do
-                local z=(i-2.5)*31
-                local dome=flat(map,"Research dome",side*78,3,z,14,10,14,Color3.fromRGB(113,174,210),Enum.Material.Glass,false); dome.Shape=Enum.PartType.Ball; dome.Transparency=.42
-                flat(map,"Research base",side*78,-.1,z,16,1,16,theme.ground,Enum.Material.Metal,false)
-            end
-        else
-            for i=1,4 do
-                local z=(i-2.5)*30
-                flat(map,"Waterline dock",side*78,-1,z,19,1,25,Color3.fromRGB(74,59,72),Enum.Material.WoodPlanks,false)
-                for j=1,3 do flat(map,"Dock lamp",side*86,3,z+(j-2)*8,.5,6,.5,theme.accent,Enum.Material.Neon,false).Transparency=.28 end
-            end
-        end
-    end
-    Look.decorate(map,id,theme,part,Arena.sign)
-    Story.decorate(map,id,theme,part,Arena.sign)
+    -- Map identity comes from two exterior hero silhouettes, separated in
+    -- depth and height. Validate the complete model before showing it.
     local sceneKey=({stadium="stadium-arch",sky="sky-engine",temple="temple-portal",reactor="reactor-core",frost="frost-crystal",harbor="harbor-crane"})[id]
-    Imported.whenReady(sceneKey,map,function()
-        for side=-1,1,2 do
-            local pos=Vector3.new(side*72,id=="sky" and -6 or 0,-36)
-            Imported.landmark(sceneKey,map,pos,id=="stadium" and 24 or 15,id=="stadium" and 16 or 18,theme.accent,side*math.pi/2)
-        end
-    end)
-    Arena.sign(map,"Arena name",Vector3.new(0,10,-53),theme.name:upper(),theme.sub,theme.accent,300)
-    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(-24,0,-23),Vector3.new(24,0,-23),Vector3.new(0,0,34)}}
+    local storyKey=({stadium="transit-kiosk",sky="transit-kiosk",temple="temple-relic",reactor="utility-station",frost="utility-station",harbor="utility-station"})[id]
+    local function landmark(key,pos,width,height,yaw)
+        Imported.whenReady(key,scenic,function()
+            local model=Imported.landmark(key,nil,pos,width,height,theme.accent,yaw)
+            if model then
+                if Clarity.scenicModel(model) then model.Parent=scenic else model:Destroy() end
+            end
+        end)
+    end
+    landmark(sceneKey,Vector3.new(-83,id=="sky" and -5 or 0,-31),22,18,math.pi/2)
+    landmark(sceneKey,Vector3.new(86,id=="sky" and -9 or 0,35),16,13,-math.pi/2)
+    landmark(storyKey,Vector3.new(79,0,-34),8,7,-math.pi/2)
+    -- No floating map names or mode marquees over the field; the HUD names
+    -- the map and mode. Low edge stripes remain useful for orientation.
+    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
 end
 function Arena.modeArt(map,mode)
     local specs={
@@ -388,7 +265,6 @@ function Arena.modeArt(map,mode)
     local spec=specs[mode] or specs.solo
     local folder=Instance.new("Folder"); folder.Name="Mode visual identity"; folder.Parent=map.folder
     for side=-1,1,2 do
-        Arena.sign(folder,"Mode marquee",Vector3.new(side*56,8,0),spec.title,spec.sub,spec.color,300)
         for i=1,6 do
             local color=mode=="teams" and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
             local z=-30+(i-1)*12
@@ -413,11 +289,12 @@ function Arena.setVault(map,pos)
     end
     disk(folder,"Vault inset",pos+Vector3.new(0,.18,0),7.8,.08,Color3.fromRGB(84,66,38),Enum.Material.Metal,false).Transparency=.24
     for i=1,8 do
-        local a=i*math.pi/4; local p=pos+Vector3.new(math.cos(a)*9.2,2,math.sin(a)*9.2)
-        flat(folder,"Vault marker",p.X,p.Y,p.Z,.4,4,.4,Arena.Colors.gold,Enum.Material.Neon,false)
+        local a=i*math.pi/4
+        local p=pos+Vector3.new(math.cos(a)*9.2,.22,math.sin(a)*9.2)
+        part(folder,"Vault floor marker",Vector3.new(1.4,.05,.5),CFrame.new(p)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
     end
-    flat(folder,"Vault beam",pos.X,8,pos.Z,.8,16,.8,Arena.Colors.gold,Enum.Material.Neon,false).Transparency=.45
-    Arena.sign(folder,"Vault label",pos+Vector3.new(0,6.8,0),"ACTIVE VAULT","Bank here before it moves",Arena.Colors.gold,230)
+    local label=Arena.sign(folder,"Vault label",pos+Vector3.new(0,5.3,0),"Active vault","",Arena.Colors.gold,135)
+    label.Parent.MaxDistance=38; label.Parent.Size=UDim2.fromOffset(135,32); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=17
 end
 -- Lobby is a quiet arrival plaza, not a showroom full of floating signs.
 -- Preserve training targets, podium positions, arcade prompts and timed course.
