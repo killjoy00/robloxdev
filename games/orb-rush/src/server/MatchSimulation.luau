@@ -62,7 +62,7 @@ task.spawn(function()
                         if launched then pose(p,"jump"); fx:FireClient(p,"launchRing",root.Position,impulse,t)
                         else
                             local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
-                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t) end
+                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t,rail.center,rail.axis,rail.half) end
                         end
                         if not launched and t>=st.padAt then
                             for _,pad in ipairs(map.pads) do

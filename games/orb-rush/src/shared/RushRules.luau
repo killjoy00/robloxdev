@@ -36,6 +36,6 @@ function R.shortcut(elapsed)
     return phase<8,math.ceil((phase<8 and 8 or 18)-phase)
 end
 function R.onRail(along,across,height,half)
-    return math.abs(along)<=half and math.abs(across)<1.8 and height>1 and height<5.2
+    return math.abs(along)<=half and math.abs(across)<=2.3 and height>.6 and height<5.8
 end
 return R

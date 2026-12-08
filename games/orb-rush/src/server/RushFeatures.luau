@@ -54,9 +54,9 @@ function F.build(map,mode)
                                 local name=timed and "Timed shortcut" or "Grind rail"
                                 local color=timed and colors.dash or colors.magnet
                                 local cf=CFrame.lookAt(center+Vector3.new(0,.12,0),center+Vector3.new(0,.12,0)+axis)
-                                local bed=art(folder,name.." bed",Vector3.new(2.8,.12,half*2),cf,color)
+                                local bed=art(folder,name.." bed",Vector3.new(3.8,.12,half*2),cf,color)
                                 bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
-                                local line=art(folder,name.." energy",Vector3.new(.42,.09,half*2),cf+Vector3.new(0,.10,0),color)
+                                local line=art(folder,name.." energy",Vector3.new(.80,.09,half*2),cf+Vector3.new(0,.10,0),color)
                                 -- Low twin steel guide rails, with no colliding bars above the floor.
                                 for _,sideOffset in ipairs({-.9,.9}) do
                                     local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
@@ -64,7 +64,7 @@ function F.build(map,mode)
                                 end
                                 local ends={}
                                 for _,sign in ipairs({-1,1}) do
-                                    table.insert(ends,art(folder,name.." entry",Vector3.new(3.4,.10,1.3),cf+axis*half*sign,color))
+                                    table.insert(ends,art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color))
                                 end
                                 bed.Transparency=.18
                                 local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
@@ -117,14 +117,24 @@ end
 function F.ride(state,root,hum,st,t)
     if not state or t<st.dashUntil or t<(st.railAt or 0) then return nil end
     local v=root.AssemblyLinearVelocity; local d=planar(v)
-    if d.Magnitude<3 then return nil end
-    local rail=F.railAt(state,root.Position,d.Unit)
+    -- Accept entry from any direction, and use intent/recent displacement
+    -- when native client ownership has not replicated a usable velocity.
+    if d.Magnitude<1.5 then d=planar(hum.MoveDirection or Vector3.zero) end
+    if d.Magnitude<.1 then d=planar(st.railIntent or Vector3.zero) end
+    if d.Magnitude<.1 then return nil end
+    local rail
+    for _,candidate in ipairs(state.rails) do
+        local delta=root.Position-candidate.center
+        if candidate.active and R.onRail(delta:Dot(candidate.axis),delta:Dot(candidate.cross),delta.Y,candidate.half) then rail=candidate; break end
+    end
     if not rail then return nil end
-    st.railAt=t+.35
+    st.railAt=t+.18
     if t>=st.boostUntil then st.boostStart=t end
     st.boostUntil=t+1.25
     hum.WalkSpeed=R.RailSpeed
-    local direction=rail.axis*(d:Dot(rail.axis)>0 and 1 or -1)
+    local dot=d.Unit:Dot(rail.axis)
+    local along=(root.Position-rail.center):Dot(rail.axis)
+    local direction=rail.axis*(math.abs(dot)>.20 and (dot>0 and 1 or -1) or (along<0 and 1 or -1))
     root.AssemblyLinearVelocity=direction*R.RailSpeed+Vector3.new(0,v.Y,0)
     return rail,direction
 end
