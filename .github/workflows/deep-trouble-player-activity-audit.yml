@@ -1,5 +1,5 @@
 name: Deep Trouble player activity read-only audit
-# Follow-up: inspect anonymized response structure and account-field coverage.
+# Follow-up: aggregate actual gameplay events and anonymous first-session grouping.
 on:
   push:
     branches: [audit/deep-trouble-player-activity-20261208]

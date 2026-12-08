@@ -86,7 +86,19 @@ def sessions(step=None):
             safe=[str(v) for v in vs if isinstance(v,(int,bool)) or isinstance(v,str) and v in ("Phone","Tablet","Desktop","Console","VR","Windows","Mac","Android","iOS","Crashed","Left","Teleported","Disconnected","Unknown","Studio","Live","Public","Private","Reserved","Client","Playtest")]
             if safe:breakdown[p]=dict(collections.Counter(safe))
     result={"http":200,"complete":complete,"sessions_observed":len(rows),"distinct_known_accounts":len(users),"sessions_without_account_id":unknown,"identity_candidates":candidates}
-    if step is None:result.update({"response_shape":shape,"safe_breakdown":breakdown})
+    if step is None:
+        allowed_events={"HarborVisit","SubmarineBoarded","DepartureReady","ExpeditionArrival","ExpeditionStarted","FirstChoiceAccepted","ExpeditionAbandoned","GuidedLessonStarted","GuidedLessonSelfReportedComplete","GuidedLessonSkipped","ExpeditionRematch","ExpeditionCompleted","SixDivesCompleted"}
+        allowed_steps={"Harbor entered","Boarded submarine","Expedition joined","First accepted choice","Six dives completed"}
+        groups=collections.defaultdict(list);unlinked=[]
+        for row in rows:
+            fid=row.get("firstPlaySessionId")
+            if isinstance(fid,str) and fid:groups[fid].append(row)
+            else:unlinked.append(row)
+        def summary(rs):
+            events=collections.Counter(e for row in rs for e in (row.get("customEventNames") or []) if e in allowed_events)
+            progress=collections.Counter(str(f.get("stepName")) for row in rs for f in (row.get("funnelProgresses") or []) if isinstance(f,dict) and f.get("stepName") in allowed_steps)
+            return {"sessions":len(rs),"versions":sorted({row["placeVersion"] for row in rs if isinstance(row.get("placeVersion"),int)}),"duration_seconds":round(sum(row.get("durationMilliseconds",0) for row in rs if isinstance(row.get("durationMilliseconds"),(int,float)))/1000,1),"known_event_sessions":dict(events),"known_funnel_steps":dict(progress)}
+        result.update({"response_shape":shape,"safe_breakdown":breakdown,"distinct_first_session_identifiers":len(groups),"first_session_group_sizes":sorted(len(g) for g in groups.values()),"anonymous_group_summaries":sorted((summary(g) for g in groups.values()),key=lambda x:(x["sessions"],x["versions"],x["duration_seconds"])),"unlinked_sessions":len(unlinked),"all_sessions_summary":summary(rows)})
     if owner:
         result.update({"creator_sessions":owner_sessions,"other_account_sessions":nonowner,"distinct_other_accounts":len(users-{owner})})
     return result
