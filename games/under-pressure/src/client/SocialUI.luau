@@ -204,7 +204,7 @@ function S:update(s)
   local dives=p and p.dives or {};local cells={};for i=1,6 do local d=nil;for _,v in ipairs(dives) do if v.round==i then d=v;break end end;cells[i]=d and ("D"..i..": "..d.points.." pts ("..d.depth.."m)"..(d.solo and " ★" or "")..(((d.soloLaunchBonus or 0)+(d.closeCallBonus or 0))>0 and (" +"..((d.soloLaunchBonus or 0)+(d.closeCallBonus or 0)).." bonus") or "")) or ("D"..i..": —") end
   line(table.concat({cells[1],cells[2],cells[3]},"  •  "));line(table.concat({cells[4],cells[5],cells[6]},"  •  "))
   if self.watching then
-   line(Follow a diver · ..#aboard.." aboard",C(45,87,104))
+   line("Follow a diver · "..#aboard.." aboard",C(45,87,104))
    for _,q in ipairs(aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "★ " or "")..q.name.." • Watch",UDim2.new(),UDim2.new(1,-8,0,self.compact and 44 or 29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(s);self.panel.Visible=false end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
    line("Escaped divers",C(45,87,104));for _,q in ipairs(s.players) do if q.status=="escaped" then line(q.name.." • +"..q.earned.." pts"..((q.soloLaunchBonus or 0)>0 and " • Solo +1" or "")..((q.closeCallBonus or 0)>0 and " • Close Call +2" or ""),C(59,119,101))end end
   elseif s.logbook then local l=s.logbook;line("Expeditions "..l.matches.."  •  Wins/ties "..l.wins);line("Best "..l.best.." pts  •  Deepest "..l.deepest.." m");line("Solo escapes "..l.solos.."  •  Dives "..l.dives);line(s.logbookSaved and "Career saved" or "History not saved",C(45,87,104))

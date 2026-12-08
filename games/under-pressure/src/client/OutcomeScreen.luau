@@ -97,7 +97,7 @@ local function nextDive(self)
  local rows=Awards.standings(self.state,true);local names={};local top=rows[1] and rows[1].points or 0
  for _,r in ipairs(rows)do if r.rank==1 and #names<3 then table.insert(names,r.player.name)end end
  local lead=label(self.content,"Leader",UDim2.fromScale(.04,.50),UDim2.fromScale(.92,.42),20);lead.ZIndex=14;lead.Text=top>0 and ("Overall lead: "..table.concat(names,", ").." • "..top.." pts") or "No points banked yet"
- local h=Awards.highlights(self.state);self.detail.Text=h.solo and (Last aboard: ..h.solo.player.name.." • +"..h.solo.value.." pts") or h.deepest and ("Deepest escape: "..h.deepest.player.name.." • "..h.deepest.value.."m") or ("Dive "..(self.state.round+1).." of 6")
+ local h=Awards.highlights(self.state);self.detail.Text=h.solo and ("Last aboard: "..h.solo.player.name.." • +"..h.solo.value.." pts") or h.deepest and ("Deepest escape: "..h.deepest.player.name.." • "..h.deepest.value.."m") or ("Dive "..(self.state.round+1).." of 6")
 end
 function O.resize(self,plan,finished)
  local key=plan.w..":"..plan.h..":"..tostring(finished)

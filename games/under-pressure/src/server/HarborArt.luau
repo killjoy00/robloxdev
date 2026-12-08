@@ -24,7 +24,7 @@ local function sign(root,name,x,y,z,w,h,sub,color,headingColor)
  local board=box(root,name.." board",x,y,z+.35,w,h,.22,color or navy,false)
  local surf=Instance.new("SurfaceGui");surf.Face=Enum.NormalId.Back;surf.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surf.PixelsPerStud=38;surf.LightInfluence=0;surf.Parent=board
  local title=Instance.new("TextLabel");title.Size=UDim2.fromScale(.96,.57);title.Position=UDim2.fromScale(.02,0);title.BackgroundTransparency=1;title.Font=Enum.Font.GothamBlack;title.TextScaled=true;title.TextColor3=headingColor or cream;title.Text=name;title.Parent=surf
- local d=Instance.new("TextLabel");d.Position=UDim2.fromScale(.035,.57);d.Size=UDim2.fromScale(.93,.38);d.BackgroundTransparency=1;d.Font=Enum.Font.GothamBold;d.TextScaled=true;d.TextColor3=C(225,244,223);d.Text=sub;d.Parent=surf
+ local d=Instance.new("TextLabel");d.Position=UDim2.fromScale(.035,.57);d.Size=UDim2.fromScale(.93,.38);d.BackgroundTransparency=1;d.Font=Enum.Font.GothamBold;d.TextScaled=true;d.TextColor3=C(225,244,223);d.Text=sub;d.Parent=surf;if sub=="" then title.Position=UDim2.fromScale(.02,.10);title.Size=UDim2.fromScale(.96,.80);d.Visible=false end
  return d,board
 end
 local function floorMark(root,text,x,z,w,h,col)
@@ -100,12 +100,12 @@ function H.build(activate,board)
   local bird=orb(root,"Gull silhouette",x,y,z,3.7,.25,.72,cream);motion(bird,"gull",i)
  end
  local spawn=Instance.new("SpawnLocation");spawn.Name="HarborSpawn";spawn.Size=Vector3.new(12,.22,9);spawn.Position=O+Vector3.new(0,.70,38);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=.68;spawn.Color=mint;spawn.Parent=root;self.spawn=spawn
- floorMark(root,"WELCOME ABOARD",0,44,19,3.0,cream)
+ floorMark(root,"HARBOR",0,44,19,3.0,cream)
  floorMark(root,"DEPARTURE DOCKS  ↑",0,9,24,3.2,C(237,213,161))
  floorMark(root,"← LOCKER & SCHOOL",-28,8,20,2.65,C(246,218,177));floorMark(root,"CREW & WORKSHOP →",28,8,20,2.65,C(246,218,177))
  -- Port arch and departure board: view all ships from the central promenade.
  for _,x in ipairs({-19,19})do cylinder(root,"Arch pillar",x,5.5,-1,10,1.8,navy,true);orb(root,"Arch finial",x,10.7,-1,2.5,2.5,2.5,gold)end
- sign(root,"DIVE CLUB HARBOR",0,11.6,-1,36,4.2,"SIX DIVES • ONE CREW • A LOT OF TROUBLE",navy)
+ sign(root,"DIVE CLUB HARBOR",0,11.6,-1,36,4.2,"Board a submarine",navy)
  for i,key in ipairs(Layout.order)do local d=sign(root,({"KELP CRUISER","CORAL COMET","LITTLE DIPPER","MEGA MARINER"})[i],(i-2.5)*11.7,7.8,-.5,10.7,2.7,"READY",navy);self.boards[key]=d end
  -- Distinct stalls rather than identical menu booths. Warm wood frames and props.
  local function kiosk(key,name,desc,x,z,col,roof)
@@ -144,10 +144,10 @@ function H.build(activate,board)
  kiosk("look","DIVER LOCKER","ANIMALS • SUITS • PODS",-39,18,C(188,100,117),coral)
  kiosk("career","CAPTAIN'S LOG","CAREER • RIVALS • AWARDS",0,18,C(64,136,157),C(85,156,186))
  kiosk("crew","CREW OFFICE","FRIENDS • PRIVATE PARTIES",39,18,C(74,155,131),mint)
- kiosk("lesson","DIVE SCHOOL","LEARN YOUR FIRST DIVE",-39,39,C(109,125,176),C(137,148,202))
+ kiosk("lesson","DIVE SCHOOL","Learn to play",-39,39,C(109,125,176),C(137,148,202))
  kiosk("settings","WORKSHOP","SOUND • MOTION • AVATARS",39,39,C(176,126,75),gold)
  -- A small cafe on the east-west promenade, with open seating and a photo spot.
- kiosk("social","BUBBLE CAFE","CHAT • WAVE • MEET THE CREW",0,38,C(183,116,97),C(232,157,118))
+ kiosk("social","BUBBLE CAFE","Chat and reactions",0,38,C(183,116,97),C(232,157,118))
  -- Keep spawn in front of the central plaza rather than inside the cafe counter.
  spawn.Position=O+Vector3.new(0,.70,29.2)
  floorMark(root,"MEET THE CREW",0,27,17,2.0,cream)
@@ -158,7 +158,7 @@ function H.build(activate,board)
  end
  local photoX=22;box(root,"Postcard deck",photoX,.72,47,12,.24,7,C(227,182,134),true)
  for _,dx in ipairs({-5.4,5.4})do box(root,"Postcard pole",photoX+dx,4.15,50,.68,7.0,.68,navy,true);orb(root,"Photo float",photoX+dx,7.8,50,1.2,1.2,1.2,mint)end
- sign(root,"WISH YOU WERE HERE",photoX,7.0,50,10.1,1.9,"POSTCARD SPOT",teal)
+ sign(root,"PHOTO SPOT",photoX,7.0,50,10.1,1.9,"",teal)
  lifeRing(root,photoX,4.45,50,.9)
  for i=1,7 do local x=-45+(i-1)*15;local y=13+math.sin(i)*1.2
   local flag=box(root,"Pennant",x,y,6,2.0,1.5,.10,i%2==0 and coral or mint,false,Enum.Material.Fabric);motion(flag,"flag",i)
@@ -208,7 +208,7 @@ function H.build(activate,board)
    cylinder(root,"Safety bollard",x+dx,1.97,-16.2,2.2,1.0,navy,true);orb(root,"Pier lantern",x+dx,3.2,-16.2,1.5,.86,1.5,C(255,225,151),Enum.Material.Neon)
   end
  end
- sign(root,"SHELL HUNT",-51,4.8,2,7.2,2.05,"FIND FIVE LITTLE SHELLS",teal)
+ sign(root,"SHELL HUNT",-51,4.8,2,7.2,2.05,"Find 5 shells",teal)
  for i,v in ipairs(Layout.shells)do
   local y=v.id=="pier" and 1.53 or 1.05
   local shell=orb(root,"Harbor shell "..v.id,v.x,y,v.z,1.12,.78,.75,({coral,cream,gold,C(166,144,203),mint})[i])
@@ -216,10 +216,10 @@ function H.build(activate,board)
   local p=prompt(shell,"Little shell","Collect",function(player)activate(player,"shell:"..v.id)end,7);p:SetAttribute("ShellId",v.id)
  end
  -- Harbor club extension: distinct real station buildings and recreation.
- sign(root,"THE DIVE CLUB",0,11,54,32,3.6,"TROPHIES • JOURNAL • SHOWROOM • PLAY",navy)
+ sign(root,"THE DIVE CLUB",0,11,54,32,3.6,"Records and activities",navy)
  for _,x in ipairs({-17,17})do cylinder(root,"Club arch",x,5.5,54,10,1.2,navy,true);orb(root,"Club arch lamp",x,10.8,54,1.8,1.8,1.8,gold,Enum.Material.Neon)end
  -- The annex is approached through the gaps between original kiosks.
- kiosk("trophy","TROPHY HALL","YOUR AWARDS AND RECORDS",-42,70,C(183,133,64),gold)
+ kiosk("trophy","TROPHY HALL","Awards and records",-42,70,C(183,133,64),gold)
  kiosk("journal","COLLECTOR'S JOURNAL","DAILY • WEEKLY • DISCOVERIES",-14,70,C(79,143,155),mint)
  kiosk("showroom","SUBMARINE SHOWROOM","SELECT YOUR PAINT",14,70,C(105,132,177),C(142,168,210))
  kiosk("boards","RECORD BOARD","DAILY & WEEKLY RANKINGS",42,70,C(67,146,130),mint)
@@ -229,7 +229,7 @@ function H.build(activate,board)
   local pad=box(root,title.." entrance",x,.63,z+2.0,9,.06,2.9,cream,false);local pr=prompt(pad,title,"Visit",function(player)activate(player,key)end,7);pr:SetAttribute("StationId",key)
  end
  station("events","WEEKEND DIVE CUP","FREE TO ENTER • GLOBAL RANKINGS",-24,7,teal)
- station("patron","HARBOR PATRON","OPTIONAL COSMETIC PAINT",52,44,C(105,92,146))
+ station("patron","HARBOR PATRON","Cosmetic paint",52,44,C(105,92,146))
  for i,key in ipairs(ShipCatalog.order)do
   local m=ShipArt.create(root,ShipCatalog.catalog[key]);m.Name="Showroom miniature "..key;m:ScaleTo(.30);m:PivotTo(CFrame.new(O+Vector3.new(14+(i-2.5)*2.75,4.10,68.2)))
  end
@@ -243,7 +243,7 @@ function H.build(activate,board)
  box(root,"Aquarium glass",tankX,4.0,tankZ,12,4.6,5.2,C(122,211,214),false,Enum.Material.Glass,.53)
  box(root,"Aquarium top",tankX,6.35,tankZ,13,.50,5.8,cream,false)
  for i=1,6 do local x=tankX-4.7+i*1.55;local y=2.4+i%3*.85;local fish=orb(root,"Aquarium fish",x,y,tankZ,1.12,.60,.43,({coral,gold,mint})[i%3+1]);motion(fish,"tankfish",i);orb(root,"Aquarium coral",x,2.1,tankZ-.6,.65,1.1,.75,i%2==0 and coral or mint)end
- sign(root,"AQUARIUM",tankX,7.4,tankZ,10,1.5,"FEED THE FISH",teal)
+ sign(root,"AQUARIUM",tankX,7.4,tankZ,10,1.5,"Feed fish",teal)
  local ap=box(root,"Aquarium activity",tankX,.64,tankZ+3.7,6,.06,2,cream,false);prompt(ap,"Aquarium","Feed fish",function(p)activate(p,"activity:aquarium")end,7)
  -- Sand playcourt. A server-owned ball is bounded and returned after rolling away.
  local courtX,courtZ=44,55.5
@@ -262,7 +262,7 @@ function H.build(activate,board)
  box(root,"Springboard step",24,1.08,60,3.5,1.0,2.4,wood,true);box(root,"Springboard upper step",24,1.88,58.8,3.0,1.1,1.8,cream,true)
  local spring=box(root,"Springboard",24,2.9,56.7,2.4,.34,4.5,mint,true);self.spring=spring
  prompt(spring,"Splash board","Jump!",function(p)activate(p,"activity:splash")end,5)
- sign(root,"SPLASH!",24,5.4,59.2,7,1.6,"JUMP INTO THE POOL",teal)
+ sign(root,"SPLASH!",24,5.4,59.2,7,1.6,"Jump in",teal)
  for _,x in ipairs({-29,29})do lantern(root,x,7.4,78,gold);planter(root,x,80,coral)end
  -- Personal frontage: roof vents, carved cornices, window displays and welcoming planters.
  for _,v in ipairs({{-39,18,coral},{0,18,teal},{39,18,mint},{-39,39,C(134,150,198)},{0,38,coral},{39,39,gold},{-42,70,gold},{-14,70,mint},{14,70,C(134,150,198)},{42,70,teal}})do
@@ -278,7 +278,7 @@ function H.build(activate,board)
  end
  -- Front-facing welcome sign and a modest homecoming stage. The server only
  -- fills it from a returning player's verified saved first-place record.
- self.champion=sign(root,"HARBOR CHAMPION",24,8.15,6,16,2.4,"Awaiting the next crew",navy,gold)
+ self.champion=sign(root,"HARBOR CHAMPION",24,8.15,6,16,2.4,"No winner yet",navy,gold)
  box(root,"Homecoming stage",24,.83,8.5,10,.55,4.8,wood,true)
  for _,dx in ipairs({-4.2,4.2})do cylinder(root,"Celebration post",24+dx,3.4,6.5,5.7,.5,navy,true);orb(root,"Celebration globe",24+dx,6.3,6.5,.95,.95,.95,gold,Enum.Material.Neon)end
  root:SetAttribute("ArtReady",true);return self

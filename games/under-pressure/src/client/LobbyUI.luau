@@ -85,7 +85,7 @@ function L.frame(self)
  if held then text=text.." • waiting for friends"
  elseif s.autoStartAt then text=text.." • sails in "..math.max(0,math.ceil(s.autoStartAt-now)).."s"
  elseif humans+bots<3 and not s.harbor then text=text.." • need "..(3-humans-bots).." more"end
- self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and (Private code: ..s.partyCode) or text
+ self.status.Text=self.inviteNote~="" and self.inviteNote or s.partyCode and ("Private code: "..s.partyCode) or text
 end
 function L.update(self,s)
  local was=self.state;self.state=s
