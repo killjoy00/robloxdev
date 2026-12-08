@@ -22,10 +22,11 @@ function S.build(parent,id,theme,part,sign)
         -- Low carrier travels over a safe floor. Boarding never needs a leap
         -- across a void; fixed ramps and other arena routes remain available.
         local y=id=="sky" and 2.6 or 1.2
-        route.deck=make("Moving deck",Vector3.new(8,1,7),Vector3.new(-12,y,0),theme.ground:Lerp(theme.accent,.38),Enum.Material.Metal,true)
+        route.sweepHalf=Rules.ShuttleHalfTravel
+        route.deck=make("Moving deck",Vector3.new(8,1,7),Vector3.new(-route.sweepHalf,y,0),theme.ground:Lerp(theme.accent,.38),Enum.Material.Metal,true)
         route.deck:SetAttribute("OrbRushMovingDeck",true)
         route.deckTop=y+.5
-        route.strip=make("Moving deck energy",Vector3.new(7.5,.08,6.5),Vector3.new(-12,y+.55,0),theme.accent,Enum.Material.Neon,false)
+        route.strip=make("Moving deck energy",Vector3.new(7.5,.08,6.5),Vector3.new(-route.sweepHalf,y+.55,0),theme.accent,Enum.Material.Neon,false)
         route.strip.Transparency=.68
         Tags:AddTag(route.deck,"OrbRushInterpolate"); Tags:AddTag(route.strip,"OrbRushInterpolate")
         for _,x in ipairs({-15,15}) do

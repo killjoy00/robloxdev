@@ -25,6 +25,24 @@ function P.intersectsZone(zone,b)
     return b.y+b.hy>zone.y+.55 and b.y-b.hy<zone.y+zone.height
         and P.circleBox(zone.x,zone.z,zone.radius,b.x,b.z,b.hx,b.hz)
 end
+-- Conservative continuous travel envelope, not only the deck's initial position.
+function P.sweepX(b,centerX,halfTravel)
+    return {x=centerX,y=b.y,z=b.z,hx=b.hx+halfTravel,hy=b.hy,hz=b.hz}
+end
+-- Segment vs oriented box: callers transform the endpoints into part space.
+-- Test the complete finite segment, including a point inside the box.
+function P.segmentBox(ax,ay,az,bx,by,bz,hx,hy,hz)
+    local enter,leave=0,1
+    local function slab(a,b,h)
+        local d=b-a
+        if math.abs(d)<1e-8 then return math.abs(a)<=h end
+        local first,last=(-h-a)/d,(h-a)/d
+        if first>last then first,last=last,first end
+        enter=math.max(enter,first); leave=math.min(leave,last)
+        return enter<=leave
+    end
+    return slab(ax,bx,hx) and slab(ay,by,hy) and slab(az,bz,hz)
+end
 function P.corridor(b)
     local c=P.lobbyCorridor
     return b.x+b.hx>c.x0 and b.x-b.hx<c.x1 and b.z+b.hz>c.z0 and b.z-b.hz<c.z1 and b.y+b.hy>.55 and b.y-b.hy<8

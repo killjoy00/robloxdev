@@ -1,5 +1,6 @@
 -- Deterministic arena cycles driven by elapsed match time, not frame count.
 local M={}
+M.ShuttleHalfTravel=12
 M.Config={
     stadium={kind="pulse",label="PULSE LANE",x=0,z=39,period=12,open=7},
     sky={kind="shuttle",label="SKY SHUTTLE",x=0,z=40,period=12,open=12},
@@ -22,7 +23,7 @@ function M.shuttle(config,elapsed)
     elseif phase<.62 then x=1 else
         local u=(phase-.62)/.38; x=1-2*u*u*(3-2*u)
     end
-    return x*12
+    return x*M.ShuttleHalfTravel
 end
 function M.shuttleStatus(config,elapsed)
     local phase=(math.max(0,elapsed)%config.period)/config.period

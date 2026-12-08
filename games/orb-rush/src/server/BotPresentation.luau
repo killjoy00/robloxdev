@@ -84,12 +84,12 @@ function Visual.create(parent,index,pos)
         side.badge.Material=Enum.Material.SmoothPlastic; side.badge.Reflectance=.10
         table.insert(sides,side)
     end
-    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=24; gui.Parent=root
+    local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=24; gui.AlwaysOnTop=false; gui.Parent=root
     local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=12; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",personalities[index])
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
-    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,sides=sides,color=color,pos=pos,personality=index,runBlend=0,
+    return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,nameLabel=t,sides=sides,color=color,pos=pos,personality=index,runBlend=0,
         profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
 end
 local duration={dash=.36,bank=.58,victory=3.6}
@@ -131,6 +131,8 @@ function Visual.animate(bot,cf,moving,dt,now)
     local team=bot.model:GetAttribute("OrbRushTeam")
     local accent=team=="cyan" and Color3.fromRGB(53,232,255) or (team=="gold" and Color3.fromRGB(255,205,70) or bot.color)
     bot.chest.Color=accent; bot.mouth.Color=accent
+    -- The nameplate agrees with the team-colored armor and face.
+    bot.nameLabel.TextColor3=accent:Lerp(Color3.new(1,1,1),.15)
     for i,eye in ipairs(bot.eyes) do
         local sign=i==1 and -1 or 1
         eye.Size=Vector3.new(eyeStyle[1],height,.10)

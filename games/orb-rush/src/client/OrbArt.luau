@@ -3,6 +3,7 @@
 local A={}
 local keys={cyan="spark-orb",gold="sun-orb",purple="nova-orb"}
 local function release(entry)
+    for _,connection in ipairs(entry.connections) do connection:Disconnect() end
     for p,old in pairs(entry.hidden) do if p.Parent then p.LocalTransparencyModifier=old end end
     entry.proxy:Destroy()
 end
@@ -31,7 +32,14 @@ local function make(root,parent)
     proxy.Parent=parent
     local hidden={}
     for _,p in ipairs(original) do hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
-    return {proxy=proxy,hidden=hidden,generation=root:GetAttribute("Generation"),source=model,count=n}
+    local entry={proxy=proxy,hidden=hidden,generation=root:GetAttribute("Generation"),source=model,count=n,dirty=false,connections={}}
+    local function changed(p)
+        if p:IsA("MeshPart") then entry.dirty=true end
+    end
+    -- A partially streamed model can gain/lose mesh pieces without changing
+    -- its Generation or parent. Rebuild the whole local jewel together.
+    entry.connections={model.DescendantAdded:Connect(changed),model.DescendantRemoving:Connect(changed)}
+    return entry
 end
 function A.create(parent)
     local folder=Instance.new("Folder"); folder.Name="Local polished collectibles"; folder.Parent=parent
@@ -82,7 +90,7 @@ function A.create(parent)
             if motion and distance<range and animated<cap then
                 local e=entries[root]
                 if e then
-                    local valid=e.generation==root:GetAttribute("Generation") and e.source.Parent==root
+                    local valid=not e.dirty and e.generation==root:GetAttribute("Generation") and e.source.Parent==root
                     if valid then for p in pairs(e.hidden) do if not p:IsDescendantOf(e.source) then valid=false; break end end end
                     if not valid then release(e); entries[root]=nil; e=nil end
                 end

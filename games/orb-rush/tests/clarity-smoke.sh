@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${ROBLOX_API_KEY:?shared key unavailable}"
-test "${GITHUB_REF:-}" = refs/heads/orb-rush/clarity-pass
+case "${GITHUB_REF:-}" in
+  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup) ;;
+  *) exit 2;;
+esac
 u=10780662936;p=130425295935465
 jq -e --arg p "$p" --arg u "$u" '.games[]|select(.id=="orb-rush" and .place_id==$p and .universe_id==$u)' games.json >/dev/null
 probe="${1:-engine}"
