@@ -1,11 +1,9 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
 local Signature=require(script.Parent:WaitForChild("SignatureArt"))
-local Story=require(script.Parent:WaitForChild("EnvironmentStory"))
 local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
 local Plan=require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)
 local Tags=game:GetService("CollectionService")
 local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
-local ArtKit=require(script.Parent:WaitForChild("ArtKit"))
 local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
 local Imported=require(script.Parent:WaitForChild("ImportedModels"))
 Imported.preload()
@@ -108,6 +106,8 @@ function Arena.bank(parent,center,practice)
     return beam
 end
 local function pad(parent,pos,kind)
+    local group=Instance.new("Folder"); group.Name=kind.." pad assembly"; group.Parent=parent
+    parent=group
     local color=kind=="jump" and Arena.Colors.purple or Arena.Colors.cyan
     disk(parent,kind.." pad",pos+Vector3.new(0,.08,0),3.6,.14,color,Enum.Material.Neon,false)
     disk(parent,kind.." pad inset",pos+Vector3.new(0,.17,0),3.05,.05,Color3.fromRGB(25,38,64),Enum.Material.Metal,false)
@@ -122,7 +122,7 @@ local function pad(parent,pos,kind)
     -- cylinder has no decorative objects above it.
     local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "Launch" or "Boost","",color,96)
     label.Parent.MaxDistance=21; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
-    return {pos=pos,kind=kind}
+    return {pos=pos,kind=kind,folder=group}
 end
 local function ramp(parent,from,to,width,color)
     local mid=(from+to)/2
@@ -253,7 +253,9 @@ function Arena.build(parent,id)
     landmark(storyKey,Vector3.new(79,0,-34),8,7,-math.pi/2)
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
-    return {folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    Clarity.placePads(result)
+    return result
 end
 function Arena.modeArt(map,mode)
     local specs={
