@@ -110,8 +110,9 @@ function Field.create(orbFolder,rng,context)
         return pool.acquire(kind,pos,elevated)
     end
     function self.wave(spec,pos,count,previewTurn)
+        local map,_,remaining,active=context()
         local turn=previewTurn or rng:NextInteger(0,3)
-        local placed=0
+        local placed=0; local sum=Vector3.zero
         for i=1,count do
             local x,z=Formation.offset(spec.pattern,i,count,turn)
             local kind=i%3==0 and "purple" or "gold"
@@ -124,12 +125,23 @@ function Field.create(orbFolder,rng,context)
                     if orb then break end
                 end
             end
+            if not orb and map.plan and #orbFolder:GetChildren()<90 and active and Rules.canSpawn(remaining) then
+                -- The preview is an intended formation, but occupied slots
+                -- must not silently eat the shower. Find the closest clear
+                -- ground cell without relaxing feature or orb separation.
+                local nearest,best=nil,math.huge
+                for gx=-51,51,3 do for gz=-51,51,3 do
+                    local p=Vector3.new(gx,2.1,gz); local d=(p-candidate).Magnitude
+                    if d<best and self.clearSpot(map,p,false) then nearest=p; best=d end
+                end end
+                if nearest then orb=self.spawn(kind,nearest,false) end
+            end
             if orb then
-                placed+=1
+                placed+=1; sum+=orb.Position
                 if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=workspace:GetServerTimeNow(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
             end
         end
-        return placed
+        return placed,placed>0 and Vector3.new(sum.X/placed,0,sum.Z/placed) or nil
     end
     function self.stepStorm(t)
         local map,_,_,active=context()

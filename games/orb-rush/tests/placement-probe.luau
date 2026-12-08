@@ -7,7 +7,7 @@ local cat=__FeaturePlacement.catalog(map,stressArena)
 local modes=__Arcade.ModeOrder
 local signatures={}; local attempts=0; local maxAttempt=0; local retry={}; local modeCounts={}
 local minGap=math.huge; local minShortcut=math.huge
-local traversalChecks=0; local modeChecks=0; local featureUses={}
+local traversalChecks=0; local modeChecks=0; local featureUses={}; local rejectionChecks=0; local waveOrbs=0
 local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
 for seed=1,240 do
@@ -103,8 +103,8 @@ local function verifyBotRoutes(built)
     end
     -- Not every randomized pad has a useful target in every direction. The
     -- test requires a genuine traversal for at least one of each kind.
-    if speed then hit("speedPadArena") end
-    if jump then hit("jumpPadArena") end
+    assert(speed and jump,stressArena.." missing deliberate speed/jump pad traversal")
+    hit("speedPadArena"); hit("jumpPadArena")
     local mech=built.mechanism
     __StageMechanics.step(mech,0,{})
     if mech.lane or mech.gate then
@@ -112,7 +112,8 @@ local function verifyBotRoutes(built)
         for _,sign in ipairs({-1,1}) do
             if routeCase(kind,context(mech),mech.origin+Vector3.new(0,3,(mech.lane and -8 or -5)*sign),mech.origin+Vector3.new(0,3,(mech.lane and 13 or 5)*sign)) then success=true; break end
         end
-        if success then hit("mechanismArena") end
+        assert(success,stressArena.." missing deliberate "..kind.." traversal")
+        hit("mechanismArena")
     elseif mech.deck then
         local goal=Vector3.new(mech.deck.Position.X,mech.deckTop+2,mech.deck.Position.Z)
         local success=false
@@ -121,7 +122,8 @@ local function verifyBotRoutes(built)
             local startPos=Vector3.new(goal.X,3,goal.Z)+Vector3.new(math.cos(angle)*6,0,math.sin(angle)*6)
             if routeCase("shuttle",context(mech),startPos,goal) then success=true; break end
         end
-        if success then hit("mechanismArena") end
+        assert(success,stressArena.." missing deliberate shuttle boarding")
+        hit("mechanismArena")
     end
 end
 
@@ -129,6 +131,23 @@ end
 for i,mode in ipairs(modes) do
     local built,valid,reason=__RoundLayout.build(folder,stressArena,mode,Random.new(i+3108),true)
     assert(valid,stressArena.." materialization "..mode.." "..tostring(reason))
+    assert(__RoundLayout.valid(built,mode))
+    -- Negative admission tests: actual missing devices, mistyped pads and
+    -- missing reserved locations may never be accepted by the validator.
+    local function removeLast(list)
+        local saved=table.remove(list)
+        assert(not __RoundLayout.valid(built,mode),"accepted incomplete feature list")
+        table.insert(list,saved); rejectionChecks+=1
+    end
+    removeLast(built.pads); removeLast(built.spawns); removeLast(built.rush.rails); removeLast(built.identity.rings)
+    if mode=="vault" then removeLast(built.identity.legs) end
+    if mode=="coop" or mode=="power" then removeLast(built.plan.powerSites) end
+    for _,key in ipairs({"capacity","relay","charge"}) do
+        if built.plan[key] then local old=built.plan[key]; built.plan[key]=nil; assert(not __RoundLayout.valid(built,mode),"accepted absent "..key); built.plan[key]=old; rejectionChecks+=1 end
+    end
+    local pad=built.pads[1]; local kind=pad.kind; pad.kind=kind=="speed" and "jump" or "speed"
+    assert(not __RoundLayout.valid(built,mode),"accepted wrong pad type"); pad.kind=kind; rejectionChecks+=1
+    local mech=built.mechanism; built.mechanism=nil; assert(not __RoundLayout.valid(built,mode),"accepted missing mechanism"); built.mechanism=mech; rejectionChecks+=1
     assert(__RoundLayout.valid(built,mode))
     if i==1 then verifyBotRoutes(built) end
     local orbs=Instance.new("Folder"); orbs.Parent=folder
@@ -139,6 +158,10 @@ for i,mode in ipairs(modes) do
     assert(#built.rush.pickups==((mode=="power" or mode=="coop") and 3 or 0))
     local spawned=0; for j=1,60 do if field.spawn() then spawned+=1 end end
     assert(spawned==60,stressArena.." "..mode.." insufficient orb sites "..spawned)
+    local before=#orbs:GetChildren()
+    local added,center=field.wave({pattern="storm"},built.hotspots[1],12,0)
+    assert(added==12 and center and #orbs:GetChildren()==before+12,stressArena.." "..mode.." incomplete event wave "..added)
+    waveOrbs+=added
     -- Exercise the same live score operations against a real collected orb.
     local score=__Rules.new(); local other=__Rules.new()
     local upgrade=built.rush.capacityPickup.part
@@ -258,4 +281,4 @@ if stressArena=="sky" then
     fixture:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=6,modeChecks=modeChecks,traversals=traversalChecks,featureUses=featureUses,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=6,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}

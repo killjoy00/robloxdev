@@ -77,7 +77,7 @@ function C.create(gui,action)
         local entries=self.page=="arena" and mapButtons or modeButtons
         local first,last=nil,nil
         for _,e in pairs(entries) do if e.index==1 then first=e.button end; if e.index==6 then last=e.button end end
-        tabs[self.page].NextSelectionDown=first; close.NextSelectionDown=first; nextStep.NextSelectionUp=last
+        tabs.arena.NextSelectionDown=first; tabs.mode.NextSelectionDown=first; close.NextSelectionDown=first; nextStep.NextSelectionUp=last
         tabs.arena.NextSelectionRight=tabs.mode; tabs.mode.NextSelectionLeft=tabs.arena; tabs.mode.NextSelectionRight=close; close.NextSelectionLeft=tabs.mode
     end
     function self.choose(category,id)

@@ -14,7 +14,7 @@ function M.choose(bot,goal,remaining,map,now,folder)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
     local speed=bot.profile.speed; local ray=Launch.params(folder)
     local direct=d(bot.pos,goal)/speed
-    if direct<.6 and math.abs(goal.Y-bot.pos.Y)<1.5 then return nil end
+    if direct<.15 and math.abs(goal.Y-bot.pos.Y)<1.5 then return nil end
     local best,gain=nil,.07
     local function offer(kind,entry,exit,duration,device,flight,bonus)
         local first=d(bot.pos,entry)

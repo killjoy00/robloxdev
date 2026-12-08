@@ -68,6 +68,7 @@ for _,id in ipairs(__Rules.Maps) do
 end
 assert(not quick.choose("mode","solo"))
 quick.setPage("mode")
+assert(quick.tabs.arena.NextSelectionDown==quick.modes.solo.button and quick.tabs.mode.NextSelectionDown==quick.modes.solo.button,"tab focus points to hidden ballot page")
 for _,id in ipairs(__Arcade.ModeOrder) do
     assert(quick.modes[id].button.Visible and quick.choose("mode",id))
     assert(bottom(quick.modes[id].button)<=quick.footer.Position.Y.Offset)

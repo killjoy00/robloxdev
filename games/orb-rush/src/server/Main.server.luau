@@ -403,9 +403,12 @@ end)
 local function supplyLimit() return field.supply(scores) end
 local spawnOrb=field.spawn
 local function wave(spec,pos,count,turn)
-    eventName=spec.name; eventPos=pos; eventUntil=clock()+8
-    field.wave(spec,pos,count,turn)
-    fx:FireAllClients("event",spec.name,pos)
+    local placed,actualCenter=field.wave(spec,pos,count,turn)
+    if placed<count then warn("ORB_EVENT_SUPPLY_SHORT",mapId,mode,spec.name,placed,count) end
+    if placed>0 then
+        eventName=spec.name; eventPos=actualCenter or pos; eventUntil=clock()+8
+        fx:FireAllClients("event",spec.name,eventPos)
+    end
 end
 local function updateVault(remaining,announce)
     if not map.identity then return end
@@ -544,7 +547,11 @@ local function begin()
             local spec=map.identity.config
             local pos=map.hotspots[(round-1)%#map.hotspots+1]
             -- A single authored formation at 15s; never spawn during the last 10s.
-            if seconds>Identity.DepositSeconds then field.wave({pattern=spec.style},pos,8,round%4) end
+            if seconds>Identity.DepositSeconds then
+                local placed,center=field.wave({pattern=spec.style},pos,8,round%4)
+                if placed<8 then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,8) end
+                pos=center or pos
+            end
             eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
             for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
         end
