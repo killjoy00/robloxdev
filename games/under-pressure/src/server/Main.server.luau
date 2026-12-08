@@ -84,7 +84,7 @@ local function publish()
 end
 travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
  local id=tostring(p.UserId);local session=sessions[id]
- return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0 and not returning[p.UserId]
+ return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0 and not returning[p.UserId] and not (harbor and harbor:busy(p))
 end,publish,function()return harbor and harbor:snapshot() or nil end,function(p)pushPrivate(tostring(p.UserId))end)
 local function readyForTravel(p)
  local session=sessions[tostring(p.UserId)]
@@ -172,7 +172,7 @@ Players.PlayerRemoving:Connect(function(p)
    if other~=id and s.players[other] and s.players[other].connected then s.host=other;break end
   end
  end
- if s.phase=="lobby" or s.phase=="finished" then s.players[id]=nil end
+ -- Finished roster remains immutable for standings; Rules.start removes disconnected members on rematch.
  publish()
 end)
 for _,p in ipairs(Players:GetPlayers()) do add(p) end

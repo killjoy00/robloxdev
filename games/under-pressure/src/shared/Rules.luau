@@ -121,7 +121,7 @@ end
 -- Disconnect does not erase accepted decisions.
 function R.disconnect(s,id)
  local p=s.players[id];if not p then return false end
- p.connected=false;s.revision+=1;return true
+ p.connected=false;if s.phase=="lobby" then s.players[id]=nil end;s.revision+=1;return true
 end
 function R.choiceReceipt(s,id,match,round,turn,accepted)
  local same=s.match==match and s.round==round and s.turn==turn and s.phase=="dive"

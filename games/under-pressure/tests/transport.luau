@@ -283,3 +283,17 @@ a,go=Crew.rematch(soloCrew,soloState.players,ready,1,50);assert(not go and a.due
 a,go=Crew.rematch(soloCrew,soloState.players,ready,1,55);assert(go and R.start(soloState,"17",55))
 assert(soloState.round==1 and soloState.players["17"].total==0)
 print("Solo expedition: one human, seven bots, six resolved dives, idempotent save model, rematch passed")
+
+-- A completed winner leaving after the final receipt must not promote another
+-- player or mutate historical ranks; the next match prunes disconnected divers.
+local Awards=require("../src/shared/RoundAwards")
+local finalState=R.new(4,function()return .99 end)
+for _,k in ipairs({"a","b","c","d"})do assert(R.add(finalState,k,k,false))end
+assert(R.start(finalState,"a",0))
+while finalState.phase~="finished"do assert(R.advance(finalState,finalState.deadline))end
+assert(R.completed(finalState.players.a));finalState.players.a.total=100;finalState.players.a.rank=1;for _,k in ipairs({"b","c","d"})do finalState.players[k].rank=2 end
+assert(R.disconnect(finalState,"a") and finalState.players.a~=nil)
+local winners,score=Awards.winners(R.snapshot(finalState,nil),true);assert(score==100 and #winners==1 and winners[1].id=="a")
+finalState.host="b";assert(R.start(finalState,"b",200) and finalState.players.a==nil)
+local harborState=R.new(4);R.add(harborState,"a","A",false);assert(R.disconnect(harborState,"a") and not harborState.players.a)
+print("Finished roster retains departed completed winner until rematch")
