@@ -8,7 +8,7 @@ P.bankRadius=10
 P.bankHeadroom=7
 P.lobbyOrigin={0,0,165}
 P.podium={-34,0,185}
-P.lobbyCorridor={x0=-10,x1=10,z0=137,z1=234}
+P.lobbyCorridor={x0=-10,x1=10,z0=150,z1=234}
 P.practiceOrb={-24,2.3,160}
 P.practiceBank={24,0,160}
 P.locker={37,1.0,185}
