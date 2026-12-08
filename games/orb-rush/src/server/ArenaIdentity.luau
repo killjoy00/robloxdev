@@ -89,7 +89,7 @@ function D.build(map,id,mode)
             local path=connect(stops[j-1],stops[j]); if path then table.insert(state.legs,path) end
         end
         end
-        if #state.legs<3 then map.layoutFailed=true; map.identity=state; return state end
+        if #state.legs<3 or (map.plan and #state.legs~=#cfg.nodes+1) then map.layoutFailed=true; map.identity=state; return state end
         local pathFolder=Instance.new("Folder"); pathFolder.Name="Vault route"; pathFolder.Parent=folder
         -- Only the destination marker and current vault are visible.
         state.destination=make(pathFolder,"Next vault stop",Vector3.new(.08,4,4),CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(255,205,88),.64)

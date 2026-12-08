@@ -95,6 +95,17 @@ function Field.create(orbFolder,rng,context)
                 end
             end
         end
+        if not pos and not spot then
+            -- Dense rounds must still have a chance to fill the intended
+            -- supply. Exhaust the supported grid only when sampling failed.
+            local best=math.huge
+            for x=-51,51,3 do for z=-51,51,3 do
+                local candidate=Vector3.new(x,2.1,z)
+                local radius=planar(candidate).Magnitude
+                local penalty=math.max(0,minRadius-radius,radius-maxRadius)
+                if penalty<best and self.clearSpot(map,candidate,false) then pos=candidate; best=penalty end
+            end end
+        end
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
         return pool.acquire(kind,pos,elevated)
     end

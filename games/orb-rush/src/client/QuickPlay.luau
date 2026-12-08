@@ -74,6 +74,11 @@ function C.create(gui,action)
         for _,entry in pairs(modeButtons) do entry.button.Visible=self.page=="mode" end
         for key,b in pairs(tabs) do b.BackgroundColor3=self.page==key and c.selected or c.button end
         nextStep.Text=self.page=="arena" and "Next: mode" or "Done"
+        local entries=self.page=="arena" and mapButtons or modeButtons
+        local first,last=nil,nil
+        for _,e in pairs(entries) do if e.index==1 then first=e.button end; if e.index==6 then last=e.button end end
+        tabs[self.page].NextSelectionDown=first; close.NextSelectionDown=first; nextStep.NextSelectionUp=last
+        tabs.arena.NextSelectionRight=tabs.mode; tabs.mode.NextSelectionLeft=tabs.arena; tabs.mode.NextSelectionRight=close; close.NextSelectionLeft=tabs.mode
     end
     function self.choose(category,id)
         if not self.eligible or not self.opened or self.page~=category then return false end
@@ -113,7 +118,7 @@ function C.create(gui,action)
                 local index=entry.index
                 entry.button.NextSelectionLeft=ordered[index-1] and index%plan.cols~=1 and ordered[index-1].button or tabs.arena
                 entry.button.NextSelectionRight=ordered[index+1] and index%plan.cols~=0 and ordered[index+1].button or tabs.mode
-                entry.button.NextSelectionUp=ordered[index-plan.cols] and ordered[index-plan.cols].button or tabs[self.page]
+                entry.button.NextSelectionUp=ordered[index-plan.cols] and ordered[index-plan.cols].button or tabs[entries==mapButtons and "arena" or "mode"]
                 entry.button.NextSelectionDown=ordered[index+plan.cols] and ordered[index+plan.cols].button or nextStep
             end
         end

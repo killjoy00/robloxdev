@@ -23,7 +23,7 @@ function L.valid(map,mode)
         if ring.entry.Y>1 then raised+=1 end
     end
     if map.folder.Name=="Sky Circuit" and raised<1 then return false,"missing elevated ring" end
-    if mode=="vault" and #map.identity.legs<3 then return false,"missing moving vault legs" end
+    if mode=="vault" and #map.identity.legs~=#map.identity.config.nodes+1 then return false,"missing moving vault legs" end
     if not plan.capacity or (mode~="vault" and not plan.relay) or ((mode=="vault" or mode=="haul") and not plan.charge) or ((mode=="coop" or mode=="power") and #plan.powerSites~=3) then return false,"missing reserved reward/event" end
     return Placement.check(plan.ledger)
 end

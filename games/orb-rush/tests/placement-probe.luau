@@ -21,7 +21,7 @@ for seed=1,240 do
     assert((mode=="vault")==(plan.relay==nil))
     assert((mode=="vault" or mode=="haul")== (plan.charge~=nil))
     assert(#plan.powerSites==((mode=="coop" or mode=="power") and 3 or 0))
-    if mode=="vault" then assert(#plan.legs>=3 and plan.legs[1][1]==Vector3.zero and plan.legs[#plan.legs][2]==Vector3.zero) end
+    if mode=="vault" then assert(#plan.legs==#cat.cfg.nodes+1 and plan.legs[1][1]==Vector3.zero and plan.legs[#plan.legs][2]==Vector3.zero) end
     local sig={}
     for i,p in ipairs(plan.pads) do
         table.insert(sig,tostring(p))
@@ -54,7 +54,7 @@ for i,mode in ipairs(modes) do
     __RushFeatures.spawnPowers(built.rush,built,field,0,90)
     assert(#built.rush.pickups==((mode=="power" or mode=="coop") and 3 or 0))
     local spawned=0; for j=1,60 do if field.spawn() then spawned+=1 end end
-    assert(spawned>=48,stressArena.." "..mode.." insufficient orb sites "..spawned)
+    assert(spawned==60,stressArena.." "..mode.." insufficient orb sites "..spawned)
     field.clear(); orbs:Destroy(); built.folder:Destroy()
 end
 folder:Destroy()

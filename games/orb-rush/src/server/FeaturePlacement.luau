@@ -173,11 +173,31 @@ function P.catalog(map,id)
     local points={}
     for _,v in ipairs(cfg.nodes) do local p=Vector3.new(table.unpack(v)); if vaultSegment(Vector3.zero,p) then table.insert(points,p) end end
     for x=-30,30,10 do for z=-30,30,10 do local p=ground(x,z); if p.Magnitude>=17 and p.Magnitude<=35 and vaultSegment(Vector3.zero,p) then table.insert(points,p) end end end
-    for i,a in ipairs(points) do for j,b in ipairs(points) do
-        if j~=i and (b-a).Magnitude>=15 and vaultSegment(a,b) then
-            table.insert(cat.vaults,{{Vector3.zero,a},{a,b},{b,Vector3.zero}})
+    local edges={}
+    for i,a in ipairs(points) do
+        edges[i]={}
+        for j,b in ipairs(points) do if j~=i and (b-a).Magnitude>=15 and vaultSegment(a,b) then edges[i][j]=true end end
+    end
+    -- Preserve every authored outer stop, not merely the previous minimum
+    -- of two. Sample closed routes through the verified connectivity graph.
+    local seen={}; local random=Random.new(63129)
+    local indices={}; for i=1,#points do table.insert(indices,i) end
+    for _=1,900 do
+        local order=shuffled(random,indices); local used={}
+        for _,i in ipairs(order) do
+            if #used==#cfg.nodes then break end
+            local clear=#used==0 or edges[used[#used]][i]==true
+            for _,j in ipairs(used) do if (points[i]-points[j]).Magnitude<15 then clear=false end end
+            if clear then table.insert(used,i) end
         end
-    end end
+        if #used==#cfg.nodes then
+            local legs={}; local last=Vector3.zero; local key={}
+            for _,i in ipairs(used) do table.insert(legs,{last,points[i]}); last=points[i]; table.insert(key,tostring(last)) end
+            table.insert(legs,{last,Vector3.zero})
+            local sig=table.concat(key,";")
+            if not seen[sig] then seen[sig]=true; table.insert(cat.vaults,legs) end
+        end
+    end
     if id=="sky" then assert(#cat.raised>0,"raised Sky ring has no valid approach") end
     assert(#cat.pads>=padCount and #cat.rails>0 and #cat.shortcuts>0 and #cat.rings>=cfg.count and #cat.vaults>0,"ORB_PLACEMENT_CATALOG "..id.." pads="..#cat.pads.." rails="..#cat.rails.." shortcuts="..#cat.shortcuts.." rings="..#cat.rings.." vaults="..#cat.vaults)
     return cat
