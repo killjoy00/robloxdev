@@ -54,7 +54,7 @@ local s=nil
 local seq=0
 local selected=nil
 local confirmed=false
-local authoritativeChoice=nil;local choiceUncertain=false;local choiceFlight=nil;local choiceQueue=nil
+local authoritativeChoice=nil;local choiceUncertain=false;local choiceRejected=false;local choiceFlight=nil;local choiceQueue=nil
 local confirmLeaveKey=nil;local returnBusy=false
 local key=""
 local reduced=Instance.new("TextButton");reduced.Name="MotionToggle";reduced.AnchorPoint=Vector2.new(1,0);reduced.Position=UDim2.new(1,-12,0,12);reduced.Size=UDim2.fromOffset(76,32);reduced.BackgroundColor3=Color3.fromRGB(18,48,64);reduced.TextColor3=Color3.fromRGB(220,246,247);reduced.Text="Full motion";reduced.Font=Enum.Font.GothamBold;reduced.TextSize=13;reduced.Parent=gui;local rc=Instance.new("UICorner");rc.Parent=reduced
@@ -121,7 +121,7 @@ local function update(new)
  local k=tostring(s.match)..":"..tostring(s.round)..":"..tostring(s.turn)..":"..s.phase
  if k~=key then
   if Mobile.closeForDecision(layout.compact,key,k,active()==true) then social.panel.Visible=false;outside.collapsed=true;Exterior.resize(outside,layout) end
-  key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil;authoritativeChoice=selected;choiceUncertain=false;choiceFlight=nil;choiceQueue=nil;confirmLeaveKey=nil;returnBusy=false
+  key=k;seq=s.ownChoice and s.ownChoice.seq or 0;selected=s.ownChoice and s.ownChoice.choice or nil;confirmed=selected~=nil;authoritativeChoice=selected;choiceUncertain=false;choiceRejected=false;choiceFlight=nil;choiceQueue=nil;confirmLeaveKey=nil;returnBusy=false
  end
  local p=me()
  zone.Text=s.phase=="lobby" and "READY ROOM" or Destinations.at(s.round).name
@@ -222,7 +222,7 @@ local function choose(choice)
  if not active() then return end
  seq+=1
  local n=seq;local k=key;local m,r,t=s.match,s.round,s.turn
- selected=choice;confirmed=false;choiceUncertain=false;Audio.cue(audio,choice=="escape" and "escapeChoice" or "stayChoice")
+ selected=choice;confirmed=false;choiceUncertain=false;choiceRejected=false;Audio.cue(audio,choice=="escape" and "escapeChoice" or "stayChoice")
  if training then confirmed=Tutorial.choose(training,m,r,t,choice,n,Workspace:GetServerTimeNow());if not confirmed then selected=authoritativeChoice else authoritativeChoice=choice end;return end
  -- Serialize requests within each checkpoint. Rapid taps replace only the
  -- queued intent. The response includes the server's last accepted choice,
@@ -237,7 +237,7 @@ local function choose(choice)
    local ok,receipt=pcall(function()return command:InvokeServer("choose",m,r,t,request.choice,request.seq)end)
    if choiceFlight~=flight or key~=k then return end
    if ok and type(receipt)=="table" and receipt.match==m and receipt.round==r and receipt.turn==t and receipt.phase=="dive" then
-    authoritativeChoice=receipt.choice;seq=math.max(seq,receipt.seq or 0);choiceUncertain=false
+    authoritativeChoice=receipt.choice;seq=math.max(seq,receipt.seq or 0);choiceUncertain=false;choiceRejected=receipt.accepted~=true
    else choiceUncertain=true end
    if not choiceQueue then
     selected=authoritativeChoice;if choiceUncertain then selected=nil end;confirmed=selected~=nil
@@ -451,7 +451,7 @@ RunService.RenderStepped:Connect(function(dt)
   escape.BackgroundColor3=selected=="escape" and Color3.fromRGB(154,230,186) or Color3.fromRGB(97,189,151)
   panel.BackgroundColor3=Color3.fromRGB(244,244,226):Lerp(Color3.fromRGB(250,225,205),math.clamp((s.depth-300)/400,0,1))
   panelStroke.Color=s.depth>=500 and Color3.fromRGB(223,146,116) or Color3.fromRGB(102,165,164)
-  if active() then status.Text=choiceUncertain and not choiceFlight and "Choice not confirmed. Tap to retry." or selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." · change before timer ends") or (cinematic.total==1 and "Last aboard" or cinematic.total<=4 and ("Last "..cinematic.total.." aboard") or "No choice = automatic escape") end
+  if active() then status.Text=choiceUncertain and not choiceFlight and "Choice not confirmed. Tap to retry." or choiceRejected and not choiceFlight and (selected and ("Still selected: "..(selected=="stay" and "Stay" or "Escape").." · change rejected") or "Choice rejected. Tap to retry.") or selected and ((confirmed and "Selected: " or "Sending: ")..(selected=="stay" and "Stay" or "Escape").." · change before timer ends") or (cinematic.total==1 and "Last aboard" or cinematic.total<=4 and ("Last "..cinematic.total.." aboard") or "No choice = automatic escape") end
  else stay.BackgroundColor3=Color3.fromRGB(114,194,174);escape.BackgroundColor3=Color3.fromRGB(204,227,219);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
  if s.phase=="dive" then

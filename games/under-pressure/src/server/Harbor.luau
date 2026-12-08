@@ -137,13 +137,13 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   if #remaining<Queue.specs[key].min then pcall(function()tickets:RemoveAsync(privateId)end);return abort("Crew changed during departure.")end
   if #remaining<#ready then t.ids=remainingIds;local updated=Routing.writeMemory(tickets,privateId,t,1800);if not updated then return abort("Departure service unavailable. Board again.")end end
   ready=remaining
-  for _,p in ipairs(ready)do local pending=self.pending[tostring(p.UserId)];pending.serverId=privateId;pending.deadline=os.clock()+45 end
+  for _,p in ipairs(ready)do local pending=original[p];if Routing.currentAttempt(self.pending,tostring(p.UserId),pending)then pending.serverId=privateId;pending.deadline=os.clock()+45 end end
+  task.delay(45,function()for p,pending in pairs(original)do if Routing.currentAttempt(self.pending,tostring(p.UserId),pending)then fail(p,"Departure timed out. Board again.",pending)end end end)
   for first=1,#ready,50 do
    local batch={};for i=first,math.min(first+49,#ready)do local p=ready[i];if p.Parent==Players and atBay(p,key) and Routing.currentAttempt(self.pending,tostring(p.UserId),original[p])then table.insert(batch,p)else fail(p,"You left the boarding area.",original[p])end end
    if #batch>0 then sendBatch(batch,privateId)end
   end
   Queue.finish(self.queue,key);changed()
-  task.delay(45,function()for p,pending in pairs(original)do if Routing.currentAttempt(self.pending,tostring(p.UserId),pending)then fail(p,"Departure timed out. Board again.",pending)end end end)
  end
  function self:tick(now)
   if now-self.lastTick<.25 then return end;self.lastTick=now

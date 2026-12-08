@@ -40,7 +40,8 @@ local function snap()return R.snapshot(state,id)end
 local function choice(q,c)assert(R.choose(state,q,state.match,state.round,state.turn,c,1,state.started+.25))end
 local function advance()assert(R.advance(state,state.deadline));return snap()end
 push(snap())
-check(social.loungeButton.Visible and social.lookButton.Visible,"lobby controls unavailable")
+check(social.loungeButton.Visible and social.menuButton.Visible and social.lookButton.Parent==social.menuPage,"lobby controls unavailable")
+local nav=0;for _,child in ipairs(social.strip:GetChildren())do if child:IsA("TextButton") and child.Visible then nav+=1 end end;check(nav==4,"expected four ready-room controls")
 check(not O.pending(outcome),"result present before dive")
 social:station("crew")
 social:update(snap());social:resize(plan,false,false)
@@ -86,7 +87,11 @@ for round=1,6 do
  local finished=round==6
  show,console=push(s);rounds+=1
  check(s.phase==(finished and "finished" or "break") and s.last.imploded,"expected resolved implosion")
- check(O.pending(outcome) and show and not console and outcome.stage=="collapse","result did not own mobile area")
+ if round%2==1 then
+  check(social.panel.Visible and social.page=="deck" and not show and not console,"deliberately opened rescue drawer lost on intermission")
+  social.panel.Visible=false;show,console=push(s)
+ end
+ check(O.pending(outcome) and show and not console and outcome.stage=="collapse","result did not own mobile area after closing drawer")
  check(not social.party.gameBox.Visible and not social.party.root.Visible,"rescue game survived round")
  check(exterior.failed,"outside scene missed implosion")
  local reaction=outcome.reactions:FindFirstChildOfClass("TextButton")

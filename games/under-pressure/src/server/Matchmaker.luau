@@ -78,6 +78,7 @@ function M.new(state,notify,canLeave,onParty,bays,onGuide)
    local opt=Instance.new("TeleportOptions")
    if entry.party then
     local found,target=pcall(function()return parties:GetAsync(entry.party)end)
+    if not Routing.currentAttempt(self.busy,p.UserId,transfer)then opt:Destroy();return end
     if not found or not Routing.partyEntry(target,game.PlaceId,os.time())then opt:Destroy();return finish(p,transfer,"Friend party no longer available.")end
     if target.privateId==game.PrivateServerId then opt:Destroy();self:guide(p,entry.bay);return finish(p,transfer,"You're already in your friend's crew.")end
     opt.ReservedServerId=target.privateId;opt:SetTeleportData({party=entry.party,joinBay=entry.bay})
@@ -113,6 +114,7 @@ function M.new(state,notify,canLeave,onParty,bays,onGuide)
     local options=Instance.new("TeleportOptions");options.ReservedServerId=privateId;options:SetTeleportData({party=code});return send(p,options,transfer)
    elseif action=="joinParty" then
     local code=Routing.code(raw);local ok,entry=pcall(function()return parties:GetAsync(code)end)
+    if not Routing.currentAttempt(self.busy,id,transfer)then return end
     if not ok or not Routing.partyEntry(entry,game.PlaceId,os.time()) then return finish(p,transfer,"Crew code expired or not found. Ask your host for a new one.")end
     if entry.privateId==game.PrivateServerId then return finish(p,transfer,"You are already in that crew.")end
     local options=Instance.new("TeleportOptions");options.ReservedServerId=entry.privateId;options:SetTeleportData({party=code,finishedExpedition=receipt,ship=paint});return send(p,options,transfer)

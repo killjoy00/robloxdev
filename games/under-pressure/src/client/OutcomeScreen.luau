@@ -46,7 +46,7 @@ local function awards(self,overall)
  clear(self);self.stage=overall and "overall" or "round"
  local winners,points=Awards.winners(self.state,overall)
  self.heading.Text=overall and "Winner" or "DIVE "..self.state.round.." WINNER"
- if #winners==0 then self.heading.Text=overall and "EXPEDITION COMPLETE" or "NO POINTS BANKED";self.detail.Text="Everyone scored zero";label(self.content,"Zero",UDim2.fromScale(0,0),UDim2.fromScale(1,1),54).Text="0";return end
+ if #winners==0 then self.heading.Text=overall and "EXPEDITION COMPLETE" or "NO POINTS BANKED";self.detail.Text=overall and #Awards.standings(self.state,true)==0 and "No completed expeditions" or "Everyone scored zero";label(self.content,"Zero",UDim2.fromScale(0,0),UDim2.fromScale(1,1),54).Text="0";return end
  if #winners>1 then self.heading.Text=overall and "Tied for first" or "DIVE "..self.state.round.." TIE"end
  local names={};for i=1,math.min(3,#winners)do table.insert(names,winners[i].name)end
  self.detail.Text=table.concat(names,", ")..(#winners>3 and " +"..(#winners-3) or "").."  •  "..points.." pts"..(overall and " total" or " this dive")
@@ -89,7 +89,7 @@ local function personal(self)
   local fill=Instance.new("Frame");fill.AnchorPoint=Vector2.new(0,1);fill.Position=UDim2.fromScale(.17,.7);fill.Size=UDim2.fromScale(.66,math.max(.035,.40*d.points/max));fill.BackgroundColor3=d.outcome=="escaped" and C(245,196,91) or C(208,138,142);fill.BorderSizePixel=0;fill.ZIndex=15;fill.Parent=slot
   local pts=label(slot,"Points",UDim2.fromScale(.02,.72),UDim2.fromScale(.96,.25),14);pts.Text=d.outcome=="escaped" and ("+"..d.points) or d.outcome=="lost" and "0" or "—";pts.ZIndex=16
  end
- self.detail.Text=rec.total.." pts • "..rec.banked.." safe • "..rec.lost.." lost • "..rec.deepest.."m deepest\n"..rec.bonuses.." bonus pts • "..rec.lastAboard.." last aboard"
+ self.detail.Text=(not rec.complete and "Incomplete · no career credit\n" or "")..rec.total.." pts • "..rec.banked.." safe • "..rec.lost.." lost • "..rec.deepest.."m deepest\n"..rec.bonuses.." bonus pts • "..rec.lastAboard.." last aboard"
 end
 local function nextDive(self)
  clear(self);self.stage="next";local destination=Destinations.at(self.state.round+1);self.heading.Text="Next dive"
