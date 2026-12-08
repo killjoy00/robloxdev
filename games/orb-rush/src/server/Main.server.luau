@@ -16,6 +16,8 @@ local RushFeatures=require(script.Parent:WaitForChild("RushFeatures"))
 local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
+local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
+local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
 local boards=Boards.new()
@@ -335,8 +337,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         st.profileRefreshAt=0
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
-        st.queueTouched=true; st.queued=arg
-        if not arg then st.autoJoin=false end
+        st.queueTouched=true; Queue.join(st,arg)
         if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else
             st.activity=nil; st.activityContact=nil
             if st.tutorial<3 then
@@ -346,10 +347,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         end
         broadcast()
     elseif action=="autoJoin" and type(arg)=="boolean" then
-        st.autoJoin=arg
-        -- Explicit toggle does not enroll a lobby player. A manual join is
-        -- required to start the sequence; opt-out cancels future auto joins.
-        if not arg and participants[p.UserId]==p then st.queued=false end
+        Queue.setAuto(st,arg,participants[p.UserId]==p)
         broadcast()
     elseif action=="settings" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.key)~="string" or Experience.Settings[arg.key]==nil or type(arg.value)~="boolean" then return end
@@ -439,7 +437,7 @@ local function deposit(id,s,pos,p,bot,bankTarget)
         end
     end
     local signature=p and players[p] and Career.equipped(profileView(players[p]),"deposit") or "pulse"
-    if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget,signature)
+    if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget,signature,Rules.capacity(s))
     else bot.model:SetAttribute("OrbRushCarry",0); Bots.pose(bot,"bank",clock()) end
     fx:FireAllClients("bankWorld",bankTarget or pos,amount,signature,id)
 end
@@ -484,13 +482,10 @@ local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
     mapId=chosen; mode=Modes.choose(modeVotes)
-    -- Try seeded, spaced layouts; preserve required features and use the
-    -- authored baseline only as a last-resort fallback.
-    for attempt=1,5 do
-        maps:ClearAllChildren(); map=Arena.build(maps,mapId,attempt<5 and Random.new(rng:NextInteger(1,2147483646)) or nil)
-        Arena.modeArt(map,mode); RushFeatures.build(map,mode); ArenaIdentity.build(map,mapId,mode)
-        if not map.layoutFailed and #map.rush.rails==2 and #map.identity.rings==map.identity.config.count and (mode~="vault" or #map.identity.legs>=3) then break end
-    end
+    maps:ClearAllChildren()
+    local valid
+    map,valid=RoundLayout.build(maps,mapId,mode,rng)
+    if not valid then warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode); return false end
     ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
     local roster={}
@@ -511,7 +506,7 @@ local function begin()
     for i,p in ipairs(roster) do
         local st=players[p]
         if st then
-            st.queued=st.autoJoin==true
+            Queue.nextRound(st)
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
             if mode=="teams" then teams[p.UserId]=Modes.team(i) end
             st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
@@ -615,7 +610,7 @@ local function finish()
         end
     end
     for p,st in pairs(players) do
-        if participants[p.UserId]==p then st.queued=st.autoJoin==true; carryVisual(p,nil); place(p,lobbyPos(p)) end
+        if participants[p.UserId]==p then Queue.nextRound(st); carryVisual(p,nil); place(p,lobbyPos(p)) end
     end
     for i=1,math.min(3,#results) do
         local podiumRows=results

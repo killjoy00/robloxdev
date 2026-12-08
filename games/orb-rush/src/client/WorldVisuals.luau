@@ -99,9 +99,9 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         if a=="purple" then signatureFX.rare(b,stamp,budget.particles,motion) end
     elseif kind=="bank" then
         pickupChain=0
-        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3)
+        flash("+"..a.." BANKED!"..(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and " • FULL HAUL" or ""),gold,3)
         local pitches={pulse=1,shockwave=.83,prism=1.19,firework=1.35,crown=.95}
-        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==Rules.Capacity and 1.12 or 1)) else cue("bank",{0,7,12}) end
+        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and 1.12 or 1)) else cue("bank",{0,7,12}) end
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         local amount=math.min(10,math.max(2,math.floor(a*budget.particles)))
         for i=1,amount do
@@ -427,7 +427,7 @@ end
             local l=Instance.new("TextLabel"); l.Name="Charge time"; l.BackgroundTransparency=1; l.Size=UDim2.fromScale(1,1); l.TextColor3=cyan; l.TextStrokeTransparency=.25; l.Font=Enum.Font.GothamBold; l.TextSize=15; l.Parent=tag
         end
         chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))
-        chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="CHARGE "..math.ceil(state.chargeUntil-t).."s"
+        chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="DASH RECHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
     local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and state.trial
     if trialTarget then

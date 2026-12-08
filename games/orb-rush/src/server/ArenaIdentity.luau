@@ -87,11 +87,15 @@ function D.build(map,id,mode)
         for j=2,#stops do
             local path=connect(stops[j-1],stops[j]); if path then table.insert(state.legs,path) end
         end
-        assert(#state.legs>=2,id.." moving vault path unavailable")
+        if #state.legs<3 then map.layoutFailed=true; map.identity=state; return state end
         local pathFolder=Instance.new("Folder"); pathFolder.Name="Vault route"; pathFolder.Parent=folder
         -- Only the destination marker and current vault are visible.
         state.destination=make(pathFolder,"Next vault stop",Vector3.new(.08,4,4),CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(255,205,88),.64)
-        state.destination.Shape=Enum.PartType.Cylinder
+        state.destination.Shape=Enum.PartType.Block; state.destination.Size=Vector3.new(4,.08,4)
+        state.destination.CFrame=CFrame.identity
+        local destinationLabel=Instance.new("BillboardGui"); destinationLabel.Name="Destination label"; destinationLabel.Size=UDim2.fromOffset(110,24); destinationLabel.StudsOffset=Vector3.new(0,2.4,0); destinationLabel.MaxDistance=24; destinationLabel.AlwaysOnTop=false; destinationLabel.Parent=state.destination
+        local caption=Instance.new("TextLabel"); caption.Text="NEXT VAULT"; caption.TextColor3=Color3.fromRGB(255,220,115); caption.Font=Enum.Font.GothamBold; caption.TextSize=12; caption.Size=UDim2.fromScale(1,1); caption.BackgroundTransparency=1; caption.TextStrokeTransparency=.35; caption.Parent=destinationLabel
+        state.destinationLabel=destinationLabel
         local mobile=Instance.new("Folder"); mobile.Name="Moving vault"; mobile.Parent=folder
         state.vaultParts={}
         local gold=Color3.fromRGB(255,205,72)
