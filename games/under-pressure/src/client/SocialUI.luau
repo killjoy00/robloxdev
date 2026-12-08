@@ -25,7 +25,7 @@ end
 local function send(command,...)
  local args=table.pack(...);task.spawn(function()pcall(function()command:InvokeServer(table.unpack(args,1,args.n))end)end)
 end
-local function sorted(s)local a={};for _,p in ipairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end;table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end);local n=0;local t=nil;for i,p in ipairs(a) do if t~=p.total then n=i;t=p.total end;p.displayRank=n end;return a end
+local function sorted(s)local a={};for _,p in ipairs(s.players) do if p.status~="spectator" and (s.phase~="finished" or s.tutorial or Rules.completed(p))then table.insert(a,p) end end;table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end);local n=0;local t=nil;for i,p in ipairs(a) do if t~=p.total then n=i;t=p.total end;p.displayRank=n end;return a end
 local function animalPortrait(parent,q)
  local kind,color=Layout.kind(q.id,q.animal,q.suit)
  local view=Instance.new("ViewportFrame");view.Size=UDim2.fromScale(1,.67);view.BackgroundColor3=colors[color];view.BackgroundTransparency=.2;view.Ambient=C(222,235,228);view.LightColor=C(255,244,214);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=parent;rounded(view,9)

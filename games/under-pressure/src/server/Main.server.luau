@@ -29,7 +29,7 @@ local Patron=require(script.Parent:WaitForChild("Patron"))
 local PatronCatalog=require(ReplicatedStorage.Shared:WaitForChild("PatronCatalog"))
 local patronActive={};local lessonStarted={};local lessonDone={};local firstChoice={};local lastOffer={};local matchStartedAt=0
 local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
-local travel
+local travel;local returning={}
 local HttpService=game:GetService("HttpService")
 local serverSession=HttpService:GenerateGUID(false)
 local profiles={};local sessions={};local identityChanged={};local recorded={};local saveStatus={};local privateVersions={};local homecomings={}
@@ -84,7 +84,7 @@ local function publish()
 end
 travel=Matchmaker.new(s,function(p,msg)stateEvent:FireClient(p,"travel",msg)end,function(p)
  local id=tostring(p.UserId);local session=sessions[id]
- return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0
+ return s.players[id]~=nil and (s.phase=="lobby" or s.phase=="finished") and session~=nil and not session.loading and #session.queue==0 and not returning[p.UserId]
 end,publish,function()return harbor and harbor:snapshot() or nil end,function(p)pushPrivate(tostring(p.UserId))end)
 local function readyForTravel(p)
  local session=sessions[tostring(p.UserId)]
@@ -106,7 +106,7 @@ local function spawnHarbor(p)
  p.CharacterAdded:Connect(onCharacter)
  if p.Character then task.spawn(onCharacter,p.Character)else task.spawn(function()pcall(function()p:LoadCharacterAsync()end)end)end
 end
-local arrivalDeadline=nil;local returning={};local attemptedParty={};local attemptedOrigin={}
+local arrivalDeadline=nil;local attemptedParty={};local attemptedOrigin={}
 local function homecoming(p,id,data)
  if not harborMode or homecomings[id] then return end
  local join=p:GetJoinData();local td=join.TeleportData

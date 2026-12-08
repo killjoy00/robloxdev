@@ -23,7 +23,7 @@ function R.completed(p)
  if type(p)~="table" or type(p.dives)~="table" or #p.dives~=6 then return false end
  local seen={}
  for _,d in ipairs(p.dives)do
-  if type(d.round)~="number" or d.round%1~=0 or d.round<1 or d.round>6 or seen[d.round] or (d.outcome~="escaped" and d.outcome~="lost")then return false end
+  if type(d)~="table" or type(d.round)~="number" or d.round%1~=0 or d.round<1 or d.round>6 or seen[d.round] or (d.outcome~="escaped" and d.outcome~="lost")then return false end
   seen[d.round]=true
  end
  return true
