@@ -647,6 +647,32 @@ do
     assert(M.claim({magnetCandidates[1]},"gold",0,2)==nil)
     assert(C.item("celebration","fireworks") and C.item("celebration","crown"))
     print("ORB_RUSH_EXPANSION_RULES_PASS")
+    local I=require("../src/shared/IdentityRules")
+    for _,id in ipairs(R.Maps) do
+        local cfg=I.Config[id]; assert(cfg and cfg.count>=2 and cfg.relay>=8)
+        assert(I.ringsOpen(cfg,76,true))
+    end
+    for legs=3,5 do
+        local leg,u,moving=I.vaultPhase(0,legs); assert(leg==1 and u==0 and not moving)
+        leg,u,moving=I.vaultPhase(80,legs); assert(leg==legs and u==1 and not moving)
+        for t=0,90,.25 do local l,a=I.vaultPhase(t,legs); assert(l>=1 and l<=legs and a>=0 and a<=1) end
+    end
+    local donor,receiver=R.new(),R.new(); donor.carry=9; receiver.carry=8
+    assert(I.transfer("solo","cyan","cyan",donor,receiver,10,0,0,4,8,true)==0)
+    assert(I.transfer("teams","cyan","gold",donor,receiver,10,0,0,4,8,true)==0)
+    assert(I.transfer("teams","cyan","cyan",donor,receiver,10,11,0,4,8,true)==0)
+    assert(I.transfer("teams","cyan","cyan",donor,receiver,10,0,0,9,8,true)==0)
+    assert(I.transfer("teams","cyan","cyan",donor,receiver,10,0,0,4,8,false)==0)
+    assert(I.transfer("teams","cyan","cyan",donor,receiver,10,0,0,4,8,true)==4)
+    assert(donor.carry==5 and receiver.carry==12 and donor.bank+receiver.bank==0 and donor.collected+receiver.collected==0)
+    receiver.carry=0; assert(I.transfer("coop",nil,nil,donor,receiver,20,0,0,4,8,true)==5)
+    assert(donor.carry==0 and receiver.carry==5)
+    assert(I.musicPressure(50,false,false)==0 and I.musicPressure(50,true,false)==.66 and I.musicPressure(50,false,true)==.32 and I.musicPressure(15,false,false)==1)
+    assert(P.normalize(nil).deposit=="pulse" and P.normalize({deposit="crown"}).deposit=="pulse")
+    local deposit=P.applyOperation(P.normalize({points=2000}),{kind="equip",id="deposit-equip",slot="deposit",item="shockwave"})
+    assert(deposit.deposit=="shockwave" and P.public(deposit).deposit=="shockwave")
+    assert(P.applyOperation(deposit,{kind="equip",id="deposit-locked",slot="deposit",item="crown"}).deposit=="shockwave")
+    print("ORB_ARENA_IDENTITY_RULES_PASS")
 end
 
 -- Actual geometry checks in engine smoke complement this pure boundary policy.

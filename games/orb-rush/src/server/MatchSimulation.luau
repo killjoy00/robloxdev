@@ -29,7 +29,7 @@ Run.Heartbeat:Connect(function()
     local roots={}
     for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
     for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
-    StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots)
+    StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots,endsAt-t<=15)
     updateVault(math.max(0,endsAt-t),true)
     for _,p in pairs(participants) do
         local root=rootFor(p); local st=players[p]
