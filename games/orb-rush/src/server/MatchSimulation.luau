@@ -7,6 +7,8 @@ local Match=require(RS.Shared.Match)
 local Arcade=require(RS.Shared.Arcade)
 local Experience=require(RS.Shared.Experience)
 local StageMechanics=require(script.Parent.StageMechanics)
+local Rush=require(RS.Shared.RushRules)
+local RushFeatures=require(script.Parent.RushFeatures)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
 local LobbyPractice=require(script.Parent.LobbyPractice)
@@ -40,7 +42,7 @@ task.spawn(function()
         local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
         local snapshot=ctx.snapshot()
         local active=Match.isActive(snapshot.phase,t,snapshot.endsAt)
-        if active then updateVault(Match.remaining(t,snapshot.endsAt),true); snapshot=ctx.snapshot() end
+        if active then updateVault(Match.remaining(t,snapshot.endsAt),true); snapshot=ctx.snapshot(); RushFeatures.updateRoutes(snapshot.map.rush,Rules.RoundSeconds-(snapshot.endsAt-t)) end
         local phase,endsAt,map,participants,bots,players=snapshot.phase,snapshot.endsAt,snapshot.map,snapshot.participants,snapshot.bots,snapshot.players
         local scores,seats,claimSerial,slots,mode=snapshot.scores,snapshot.seats,snapshot.claimSerial,snapshot.slots,snapshot.mode
         local vaultPos,relayPos,relayUntil,chargePos,chargeUntil,chargeUsed,round=snapshot.vaultPos,snapshot.relayPos,snapshot.relayUntil,snapshot.chargePos,snapshot.chargeUntil,snapshot.chargeUsed,snapshot.round
@@ -54,6 +56,8 @@ task.spawn(function()
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position) end
+                        local rail=RushFeatures.ride(map.rush,root,hum,st,t)
+                        if rail and t>=(st.railCueAt or 0) then st.railCueAt=t+2; fx:FireClient(p,"rail",rail.timed,root.Position) end
                         if t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
                                 if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
@@ -73,7 +77,7 @@ task.spawn(function()
                         if chargePos and Arcade.canCharge(chargeUsed[p.UserId],t,chargeUntil,planar(root.Position-chargePos).Magnitude,root.Position.Y-chargePos.Y,st.nextDash) then
                             chargeUsed[p.UserId]=true; st.nextDash=t; fx:FireClient(p,"recharged",chargePos)
                         end
-                        table.insert(contenders,{id=p.UserId,p=p,pos=root.Position,s=s,slot=seats[p.UserId]})
+                        table.insert(contenders,{id=p.UserId,p=p,pos=root.Position,s=s,slot=seats[p.UserId],magnet=RushFeatures.power(map.rush,p.UserId,t)=="magnet"})
                     end
                 elseif phase=="COUNTDOWN" and participants[p.UserId]==p then
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
@@ -84,15 +88,23 @@ task.spawn(function()
             end
         end
         if active then
+            RushFeatures.spawnPowers(map.rush,map,field,t,Match.remaining(t,endsAt))
+            if Match.remaining(t,endsAt)<=10 then RushFeatures.clearPickups(map.rush) end
+            ctx.setStormCenter(field.stepStorm(t))
             for id,bot in pairs(bots) do
                 local s=scores[id]
                 local bankTarget=mode=="vault" and vaultPos or Arena.Bank
                 if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
-                StageMechanics.boostBot(map.mechanism,bot,t)
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode)
+                StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,RushFeatures.power(map.rush,id,t))
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
-                table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id]})
+                table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end
+            RushFeatures.collectPowers(map.rush,contenders,t,function(c,kind,pos)
+                if kind=="magnet" then c.magnet=true end
+                if kind=="dash" then if c.p then players[c.p].nextDash=t else c.bot.nextDash=t end end
+                if c.p then fx:FireClient(c.p,"power",Rush.PowerNames[kind],pos) end
+            end)
             claimSerial=field.collect(contenders,claimSerial,slots,function(c,value)
                 local st=players[c.p]
                 if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.Capacity-c.s.carry) end

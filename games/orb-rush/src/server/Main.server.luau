@@ -11,6 +11,8 @@ local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
 local Arcade=require(RS.Shared:WaitForChild("Arcade"))
 local Experience=require(RS.Shared:WaitForChild("Experience"))
+local Rush=require(RS.Shared:WaitForChild("RushRules"))
+local RushFeatures=require(script.Parent:WaitForChild("RushFeatures"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
@@ -42,6 +44,7 @@ local mode,modeVotes,teams,departed="solo",{}, {}, {cyan=0,gold=0}
 local relayPos,relayUntil=nil,0
 local chargePos,chargeUntil,chargeUsed=nil,0,{}
 local vaultLeg,vaultPos=-1,Arena.Bank
+local coopBank,coopGoal=0,0
 local players={}
 local reconnects={}
 local results={}
@@ -108,6 +111,7 @@ end
 local function lose(p,why)
     local s=scoreFor(p)
     if not s then return end
+    RushFeatures.dropPower(map.rush,p.UserId)
     local dropped=Rules.lose(s); carryVisual(p,s)
     if dropped>0 then fx:FireClient(p,"lost",dropped,why) end
 end
@@ -141,6 +145,8 @@ local function stateFor(p,rows,counts)
     local tutorial=st.tutorial
     local _,modeCounts=Modes.choose(modeVotes)
     local teamScores=Modes.totals(scores,teams,departed)
+    local power,powerUntil=RushFeatures.power(map.rush,p.UserId,nowTime)
+    local teamGoal=map.rush and teams[p.UserId] and map.rush.teams[teams[p.UserId]]
     local inMatch=(phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p
     local playing=phase=="PLAYING" and inMatch
     local currentEvent=clock()<eventUntil and eventName or ""
@@ -150,6 +156,7 @@ local function stateFor(p,rows,counts)
     stateEvent:FireClient(p,{
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
+        coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
@@ -173,7 +180,7 @@ local function broadcast()
     if phase=="PLAYING" or phase=="COUNTDOWN" then
         local leader=rows[1]
         local teamScore=Modes.totals(scores,teams,departed)
-        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(mode=="teams" and ("\nCyan "..teamScore.cyan.." : "..teamScore.gold.." Gold") or (leader and ("\n#1 "..leader.name.." • "..leader.points) or ""))
+        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(mode=="teams" and ("\nCyan "..teamScore.cyan.." : "..teamScore.gold.." Gold") or (mode=="coop" and ("\nShared vault "..coopBank.." / "..coopGoal) or (leader and ("\n#1 "..leader.name.." • "..leader.points) or "")))
     elseif phase=="RESULTS" then
         lobby.live.Text=winnerText
     elseif phase=="INTERMISSION" then
@@ -237,6 +244,7 @@ Players.PlayerRemoving:Connect(function(p)
         if #st.pending>0 then retired[st]=true; saveWorker(st) end
         players[p]=nil
     end
+    RushFeatures.dropPower(map.rush,p.UserId)
     if phase~="RESULTS" and participants[p.UserId]==p then
         local id=p.UserId; local team=teams[id]
         if phase=="PLAYING" and st and scores[id] then
@@ -275,7 +283,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" and action~="activity" and action~="settings" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" then return end
     st.actionAt[action]=t
     if action=="ready" then
         st.profileRefreshAt=0
@@ -313,11 +321,20 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         end
     elseif action=="vote" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and Arena.Maps[arg] then
         votes[p.UserId]=arg; broadcast()
+    elseif action=="airJump" and Match.isActive(phase,t,endsAt) and participants[p.UserId]==p and Rush.powerMode(mode) then
+        local root,hum=rootFor(p)
+        if not root or not hum or not st.accepted or t<st.rejectUntil or planar(root.Position-st.accepted).Magnitude>10 then return end
+        local power=map.rush and map.rush.powers[p.UserId]
+        if Rush.consumeJump(power,t,hum.FloorMaterial==Enum.Material.Air,root.Position.Y,root.AssemblyLinearVelocity.Y) then
+            local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z)
+            hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump"); fx:FireClient(p,"powerJump",root.Position)
+        end
     elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then
         local root,hum=rootFor(p)
         local training=participants[p.UserId]~=p
         local direction=Movement.dash(st,root,hum,t,arg,training,Arena.Lobby)
         if not direction then return end
+        if not training and RushFeatures.power(map.rush,p.UserId,t)=="dash" then st.nextDash=t+Rush.PowerDashCooldown end
         pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction,t)
         if training then
             st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
@@ -348,6 +365,17 @@ end
 local function deposit(id,s,pos,p,bot,bankTarget)
     local amount=Rules.deposit(s)
     if amount==0 then return end
+    if mode=="coop" then coopBank+=amount end
+    if mode=="teams" and map.rush and teams[id] then
+        local team=teams[id]
+        if Rush.teamDeposit(map.rush.teams[team],id,amount) then
+            local t=clock()
+            for member,side in pairs(teams) do if side==team then
+                RushFeatures.grant(map.rush,member,"magnet",t)
+                if participants[member] then fx:FireClient(participants[member],"teamGoal",bankTarget or pos) end
+            end end
+        end
+    end
     if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget)
     else bot.model:SetAttribute("OrbRushCarry",0); Bots.pose(bot,"bank",clock()) end
     fx:FireAllClients("bankWorld",bankTarget or pos,amount)
@@ -359,6 +387,7 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
             relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round}
     end,
     setClaimSerial=function(value) claimSerial=value end,
+    setStormCenter=function(pos) if eventName=="ORB STORM" and pos then eventPos=pos end end,
     clock=clock,rootFor=rootFor,scoreFor=scoreFor,eligible=eligible,place=place,lobbyPos=lobbyPos,fx=fx,pose=pose,
     lobby=lobby,orbFolder=orbFolder,field=field,updateVault=updateVault,carryVisual=carryVisual,supplyLimit=supplyLimit,spawnOrb=spawnOrb,deposit=deposit,
 })
@@ -367,6 +396,8 @@ local function anyQueued()
     return false
 end
 local function intermission()
+    RushFeatures.clearPickups(map.rush)
+    coopBank,coopGoal=0,0
     phase="INTERMISSION"; reconnects={}; votes={}; modeVotes={}; scores={}; participants={}; bots={}; results={}; seats={}; teams={}; departed={cyan=0,gold=0}; claimSerial=0; relayPos=nil; relayUntil=0
     botFolder:ClearAllChildren(); field.clear()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
@@ -384,7 +415,7 @@ end
 local function begin()
     local chosen
     if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
-    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId); Arena.modeArt(map,mode)
+    mapId=chosen; mode=Modes.choose(modeVotes); maps:ClearAllChildren(); map=Arena.build(maps,mapId); Arena.modeArt(map,mode); RushFeatures.build(map,mode)
     if mode=="vault" then updateVault(Rules.RoundSeconds,false) end
     local roster={}
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
@@ -392,10 +423,13 @@ local function begin()
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
     eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646)); eventPreview=nil
+    if Rush.powerMode(mode) then eventPlan[65]={name="ORB STORM",pattern="storm"}; eventPlan[30]={name="ORB STORM",pattern="storm"} end
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
+    coopBank,coopGoal=0,mode=="coop" and Rush.coopGoal(count) or 0
     local function startPos(i)
-        local a=(i-1)*2*math.pi/count
-        return Vector3.new(math.cos(a)*27,3,math.sin(a)*27)
+        -- Use the actual positions verified by ArenaClarity.
+        local index=count<=#map.spawns and math.floor((i-1)*#map.spawns/count)+1 or (i-1)%#map.spawns+1
+        return map.spawns[index]
     end
     phase="COUNTDOWN"; seconds=3; endsAt=clock()+3
     for i,p in ipairs(roster) do
@@ -459,19 +493,25 @@ local function finish()
     local winners,best=Arcade.winners(mode,scores)
     local teamTotals,winningTeams
     if mode=="teams" then winners,best,teamTotals,winningTeams=Modes.winners(scores,teams,departed) end
+    if mode=="coop" then
+        winners={}; best=coopBank
+        if Rush.coopWon(coopBank,coopGoal) then for id in pairs(scores) do table.insert(winners,id) end end
+    end
     local names={}
     for _,id in ipairs(winners) do
         local p=participants[id]; local b=bots[id]
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
-    if mode=="teams" and best>0 then
+    if mode=="coop" then
+        winnerText=(Rush.coopWon(coopBank,coopGoal) and "VAULT FILLED!" or "VAULT NOT FILLED").." • "..coopBank.." / "..coopGoal
+    elseif mode=="teams" and best>0 then
         winnerText=(winningTeams.cyan and winningTeams.gold and "Team tie" or (winningTeams.cyan and "Cyan wins" or "Gold wins")).." • "..teamTotals.cyan.." : "..teamTotals.gold
     else
         local unit=mode=="haul" and " full hauls" or " points"
         winnerText=best>0 and (#names>1 and "Shared victory • "..best..unit or (names[1].." wins • "..best..unit)) or (mode=="haul" and "No full hauls completed" or "No points banked")
     end
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
-    field.clear()
+    field.clear(); RushFeatures.clearPickups(map.rush)
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
         if st and s then
@@ -504,14 +544,9 @@ local function finish()
             end
         end
     end
-    local celebration="burst"
-    for _,row in ipairs(results) do
-        local p=participants[row.id]
-        if p and players[p] and table.find(winners,row.id) then celebration=Career.equipped(profileView(players[p]),"celebration"); break end
-    end
     -- Personal victory audio must not depend on snapshot/RemoteEvent ordering.
     for id,p in pairs(participants) do
-        if players[p] then fx:FireClient(p,"finish",winnerText,best>0,celebration,table.find(winners,id)~=nil) end
+        if players[p] then fx:FireClient(p,"finish",winnerText,mode=="coop" and #winners>0 or (mode~="coop" and best>0),Career.equipped(profileView(players[p]),"celebration"),table.find(winners,id)~=nil) end
     end
     local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do

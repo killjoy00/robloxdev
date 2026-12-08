@@ -6,7 +6,7 @@ local Motion={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Motion.reset(st,position,now)
     st.accepted=position; st.sampleAt=now; st.windowPos=position; st.windowAt=st.sampleAt
-    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.mechanicAt=0; st.rejectUntil=0
+    st.dashUntil=0; st.dashStart=0; st.boostUntil=0; st.boostStart=0; st.padAt=0; st.mechanicAt=0; st.railAt=0; st.railCueAt=0; st.rejectUntil=0
 end
 function Motion.eligible(st,p,root,t,lose,place)
     if not st or not root or not st.accepted then return false end

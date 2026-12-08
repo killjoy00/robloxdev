@@ -10,7 +10,7 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power)
     if not bot.model.Parent then return end
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
@@ -45,7 +45,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode)
     local speed=profile.speed
     -- Faster bots occasionally dash along the same routes as players.
     if now>=bot.nextDash and diff.Magnitude>18 then
-        bot.nextDash=now+profile.dash; bot.boostUntil=now+.28
+        bot.nextDash=now+(power=="dash" and 1.2 or profile.dash); bot.boostUntil=now+.28
     end
     if (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
     local distance=math.min(speed*dt,diff.Magnitude)
