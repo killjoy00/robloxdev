@@ -7,7 +7,7 @@ A.ModeInfo={
     teams={name="Team Rush",goal="Bank together; 3 full loads by 2 teammates unlock a team magnet"},
     coop={name="Co-op Rush",goal="Fill the shared vault together before time expires"},
     power={name="Power Rush",goal="Bank the most points using temporary power-ups"},
-    vault={name="Vault Hunt",goal="Follow the active vault"},
+    vault={name="Vault Hunt",goal="Intercept the moving vault; bank before it returns to center"},
     haul={name="Full Haul",goal="Bank complete 12-point loads"},
 }
 A.Events={

@@ -87,9 +87,10 @@ end
 function F.dropPower(state,id)
     if state then state.powers[id]=nil end
 end
-function F.updateRoutes(state,elapsed)
+function F.updateRoutes(state,elapsed,finalRush)
     if not state then return end
     local open,seconds=R.shortcut(elapsed)
+    if finalRush then open=true; seconds=math.max(0,math.ceil(90-elapsed)) end
     for _,rail in ipairs(state.rails) do
         if rail.timed then
             rail.active=open; rail.line.Transparency=open and .05 or .88
