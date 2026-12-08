@@ -22,9 +22,18 @@ local function clearWalk(a,b,ray)
     end
     return true
 end
+L.params=params; L.clearWalk=clearWalk
 function L.travelTime(ring)
     local g=workspace.Gravity
-    return (ring.vertical+math.sqrt(ring.vertical^2+2*g*ring.entry.Y))/g
+    local h=ring.entry.Y-(ring.landing and ring.landing.Y or 0)
+    return (ring.vertical+math.sqrt(math.max(0,ring.vertical^2+2*g*h)))/g
+end
+function L.begin(bot,ring,now,kind)
+    local duration=L.travelTime(ring)
+    local entry=ring.entry+Vector3.new(0,3,0)
+    bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry,kind=kind or "ring"}
+    bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
+    bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
 end
 function L.choose(bot,goal,remaining,state,now,folder)
     if not state or not state.open or now<(bot.launchReady or 0) or remaining<1.4 then return nil end
@@ -46,7 +55,7 @@ function L.choose(bot,goal,remaining,state,now,folder)
             and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
             and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
             local saved=direct/speed-(first/speed+3.2/speed+flight+after/speed)
-            if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state}; gain=saved end
+            if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state,gain=saved}; gain=saved end
         end
     end
     return best
@@ -70,10 +79,7 @@ function L.route(bot,goal,remaining,state,now,folder)
     local entry=ring.entry+Vector3.new(0,3,0)
     if plan.stage==2 and (bot.pos-entry).Magnitude<=1.25 then
         bot.launchPlan=nil
-        local duration=L.travelTime(ring)
-        bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry}
-        bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
-        bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
+        L.begin(bot,ring,now,"ring")
         return nil,true
     end
     return plan.stage==1 and plan.approach or entry,false
@@ -89,6 +95,18 @@ local function blocked(a,b,ray)
     end
     return false
 end
+function L.clearFlight(ring,folder)
+    local ray=params(folder); local duration=L.travelTime(ring)
+    if duration<=0 or duration>1.6 then return false end
+    local function pos(t) return ring.entry+ring.direction*((ring.speed or 34)*t)+Vector3.new(0,3+ring.vertical*t-.5*workspace.Gravity*t*t,0) end
+    local last=pos(0)
+    for i=1,math.ceil(duration/.035) do
+        local t=math.min(duration,i*.035); local p=pos(t)
+        if math.abs(p.X)>52 or math.abs(p.Z)>52 or blocked(last,p,ray) then return false end
+        last=p
+    end
+    return surface(ring.landing,ray)
+end
 function L.step(bot,now,folder)
     local f=bot.flight
     if not f then return false end
@@ -101,7 +119,7 @@ function L.step(bot,now,folder)
     local function point(age)
         local u=age/f.duration
         local height=ring.entry.Y+ring.vertical*age-.5*workspace.Gravity*age*age
-        return ring.entry+ring.direction*(34*age)+Vector3.new(0,3+height-ring.entry.Y,0)+f.offset*(1-u)
+        return ring.entry+ring.direction*((ring.speed or 34)*age)+Vector3.new(0,3+height-ring.entry.Y,0)+f.offset*(1-u)
     end
     local last=f.last or 0
     local nextPos=bot.pos
@@ -129,6 +147,7 @@ function L.step(bot,now,folder)
             bot.launchFall={at=now,vy=0}
         end
         bot.flight=nil; bot.launchLanded=(bot.launchLanded or 0)+1
+        if not bot.launchFall then bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1 end
     end
     bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
     return true

@@ -13,7 +13,15 @@ function Field.create(orbFolder,rng,context)
     local self={}
     local pool=Pool.create(orbFolder,90)
     local storm={}
-    function self.clear() table.clear(storm); pool.clear() end
+    local transport=nil
+    function self.clear() table.clear(storm); transport=nil; pool.clear() end
+    function self.stepTransport()
+        local map,_,_,active=context()
+        if not transport then return end
+        if not active or not map.mechanism or not map.mechanism.deck or transport.Parent~=orbFolder or not transport:GetAttribute("Transport") then transport=nil; return end
+        local deck=map.mechanism.deck
+        transport.CFrame=CFrame.new(deck.Position+Vector3.new(0,deck.Size.Y*.5+2,0))
+    end
     function self.supply(scores)
         local count=0; for _ in pairs(scores) do count+=1 end
         return Match.supply(count)
@@ -58,6 +66,13 @@ function Field.create(orbFolder,rng,context)
         -- The moving vault and temporary relay are deliberately exceptions.
         local minRadius,maxRadius=({cyan={13,34},gold={30,48},purple={44,73}})[kind][1],({cyan={13,34},gold={30,48},purple={44,73}})[kind][2]
         local pos=spot
+        if not pos and map.plan and map.mechanism and map.mechanism.deck and kind=="gold" and (not transport or transport.Parent~=orbFolder or not transport:GetAttribute("Transport")) then
+            local deck=map.mechanism.deck
+            local p=deck.Position+Vector3.new(0,deck.Size.Y*.5+2,0)
+            local clear=true
+            for _,orb in ipairs(orbFolder:GetChildren()) do if (orb.Position-p).Magnitude<4.8 then clear=false; break end end
+            if clear then transport=pool.acquire(kind,p,true); if transport then transport:SetAttribute("Transport",true); return transport end end
+        end
         if not pos and map.orbNodes and #map.orbNodes>0 and kind~="cyan" and rng:NextNumber()<.20 then
             -- Maintain a reason to use raised routes throughout the match.
             -- Respect the existing supply limit and rarity distribution.

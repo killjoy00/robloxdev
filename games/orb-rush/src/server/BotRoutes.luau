@@ -1,0 +1,126 @@
+-- Purposeful movement planning. Evaluate the approach, traversal and exit
+-- against the current target; no forced demonstration, score or teleport.
+local RS=game:GetService("ReplicatedStorage")
+local R=require(RS.Shared.RushRules)
+local Launch=require(script.Parent:WaitForChild("BotLaunch"))
+local M={}
+local function planar(v) return Vector3.new(v.X,0,v.Z) end
+local function d(a,b) return planar(a-b).Magnitude end
+local up=Vector3.new(0,3,0)
+local function count(bot,kind)
+    bot.featureUses=bot.featureUses or {}; bot.featureUses[kind]=(bot.featureUses[kind] or 0)+1
+end
+function M.choose(bot,goal,remaining,map,now,folder)
+    if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
+    local speed=bot.profile.speed; local ray=Launch.params(folder)
+    local direct=d(bot.pos,goal)/speed
+    if direct<.6 then return nil end
+    local best,gain=nil,.07
+    local function offer(kind,entry,exit,duration,device,flight,bonus)
+        local first=d(bot.pos,entry)
+        local total=first/speed+duration+d(exit,goal)/speed
+        local saved=direct-total+(bonus or 0)
+        if first>24 or math.abs(bot.pos.Y-entry.Y)>1.4 or total>=remaining or saved<=gain then return end
+        if not Launch.clearWalk(bot.pos,entry,ray) then return end
+        if not flight and kind~="shuttle" and not Launch.clearWalk(entry,exit,ray) then return end
+        best={kind=kind,entry=entry,exit=exit,device=device,flight=flight,gain=saved,goal=goal,phase="approach",expires=now+first/speed+duration+2,map=map}; gain=saved
+    end
+    for _,rail in ipairs(map.rush and map.rush.rails or {}) do
+        if rail.active then for _,sign in ipairs({-1,1}) do
+            local entry=rail.center-rail.axis*rail.half*sign+up
+            local exit=rail.center+rail.axis*rail.half*sign+up
+            offer(rail.timed and "shortcut" or "grind",entry,exit,d(entry,exit)/R.RailSpeed,rail,nil)
+        end end
+    end
+    local function boost(kind,entry,device)
+        local delta=planar(goal-entry)
+        if delta.Magnitude<8 then return end
+        local exit=entry+delta.Unit*math.min(delta.Magnitude,34*1.25)
+        offer(kind,entry,exit,d(entry,exit)/34,device,nil)
+    end
+    for _,pad in ipairs(map.pads or {}) do
+        local entry=pad.pos+up
+        if pad.kind=="speed" and now>=(bot.padReady or 0) then boost("speedPad",entry,pad)
+        elseif pad.kind=="jump" and now>=(bot.launchReady or 0) and d(entry,goal)>13 then
+            local delta=planar(goal-entry)
+            local direction=delta.Unit
+            local flight={entry=pad.pos,direction=direction,vertical=66}
+            local duration=Launch.travelTime(flight)
+            local landing=planar(pad.pos)+direction*34*duration
+            flight.landing=landing
+            if Launch.clearFlight(flight,folder) then offer("jumpPad",entry,landing+up,duration,pad,flight) end
+        end
+    end
+    local mech=map.mechanism
+    if mech and mech.active then
+        if mech.lane and now>=(bot.mechanicAt or 0) then
+            -- Both ends of the lane are deliberate choices; conveyor follows
+            -- its north/south axis, pulse and ice may continue toward goal.
+            for _,sign in ipairs({-1,1}) do
+                local entry=mech.origin+Vector3.new(0,3,-8*sign)
+                local exit=mech.origin+Vector3.new(0,3,13*sign)
+                offer(mech.config.kind,entry,exit,d(entry,exit)/34,mech,nil)
+            end
+        elseif mech.gate and not mech.gate.CanCollide then
+            for _,sign in ipairs({-1,1}) do
+                local entry=mech.origin+Vector3.new(0,3,-5*sign)
+                local exit=mech.origin+Vector3.new(0,3,5*sign)
+                -- A straight open crossing avoids a detour around the
+                -- physical gate when it closes. Never route through it closed.
+                offer("gate",entry,exit,d(entry,exit)/speed,mech,nil,.25)
+            end
+        elseif mech.deck and mech.displayStatus=="BOARD" then
+            local deck=mech.deck
+            local deckGoal=Vector3.new(deck.Position.X,mech.deckTop+2,deck.Position.Z)
+            if (goal-deckGoal).Magnitude<4 then
+                -- Board only for an actual moving-deck collectible. Walking
+                -- the common floor is otherwise faster than waiting for it.
+                local toward=planar(deck.Position-bot.pos)
+                if toward.Magnitude>1 then
+                    local dir=toward.Unit
+                    local entry=Vector3.new(deck.Position.X,0,deck.Position.Z)-dir*6+up
+                    local landing=Vector3.new(deck.Position.X,mech.deckTop,deck.Position.Z)
+                    local flight={entry=entry-up,direction=dir,vertical=48,landing=landing}
+                    local duration=Launch.travelTime(flight)
+                    if duration>.15 then
+                        flight.speed=d(entry,landing)/duration
+                        if flight.speed<=34 and Launch.clearFlight(flight,folder) then offer("shuttle",entry,landing+up,duration,mech,flight,2) end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+function M.cancel(bot,now)
+    bot.featurePlan=nil; bot.featureReady=now+.8
+end
+function M.route(bot,goal,remaining,map,now,folder)
+    local p=bot.featurePlan
+    if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now); p=nil end
+    if p and p.phase=="approach" then
+        local device=p.device
+        if (p.kind=="grind" or p.kind=="shortcut") and not device.active or p.kind=="gate" and device.gate.CanCollide or p.kind=="shuttle" and (device.displayStatus~="BOARD" or d(device.deck.Position,p.exit)>1.1) or (p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide") and not device.active then M.cancel(bot,now); p=nil end
+    end
+    if not p and not bot.launchPlan and now>=(bot.featureThink or 0) then
+        bot.featureThink=now+.5
+        local candidate=M.choose(bot,goal,remaining,map,now,folder)
+        local ring=Launch.choose(bot,goal,remaining,map and map.identity,now,folder)
+        if candidate and (not ring or candidate.gain>ring.gain) then p=candidate; bot.featurePlan=p end
+    end
+    if not p then return nil end
+    if p.phase=="approach" and (bot.pos-p.entry).Magnitude<=1.2 then
+        if p.flight then
+            if not Launch.clearFlight(p.flight,folder) then M.cancel(bot,now); return nil end
+            Launch.begin(bot,p.flight,now,p.kind); M.cancel(bot,now)
+            return nil,nil,true
+        end
+        p.phase="traverse"; bot.boostUntil=0; bot.laneUntil=0
+        if p.kind=="speedPad" then bot.padReady=now+2 end
+        if p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide" then bot.mechanicAt=now+2 end
+    end
+    if p.phase=="traverse" and d(bot.pos,p.exit)<=1.1 then count(bot,p.kind); M.cancel(bot,now); return nil end
+    if p.phase=="traverse" and p.kind=="gate" and p.device.gate.CanCollide then M.cancel(bot,now); return nil end
+    return p.phase=="approach" and p.entry or p.exit,p.phase=="traverse" and (p.kind=="gate" and bot.profile.speed or 34) or bot.profile.speed,false
+end
+return M

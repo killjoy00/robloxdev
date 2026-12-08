@@ -126,7 +126,11 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
             depositSignature(a+Vector3.new(0,3.5,0),b,c or "pulse",motion,true)
         end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
-        if kind=="dash" then railAssist=nil end
+        if kind=="dash" or kind=="jump" then railAssist=nil end
+        if (kind=="jump" or kind=="speed") and state and state.playing and typeof(b)=="Vector3" and type(c)=="number" and stamp>=c-.05 and stamp-c<.50 then
+            local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+            if root and (root.Position-a).Magnitude<14 then root.AssemblyLinearVelocity=b end
+        end
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
             local now=workspace:GetServerTimeNow()
             local started=type(c)=="number" and c or now
