@@ -46,9 +46,10 @@ modules=[
     ("RushFeatures","src/server/RushFeatures.luau",{"require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.Rules)":"Rules","require(script.Parent.ArenaClarity)":"ArenaClarity"}),
     ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
     ("ArenaIdentity","src/server/ArenaIdentity.luau",{"require(RS.Shared.IdentityRules)":"IdentityRules","require(script.Parent.ArenaClarity)":"ArenaClarity","require(script.Parent.ArenaKinetics)":"ArenaKinetics"}),
-    ("RoundLayout","src/server/RoundLayout.luau",{"require(script.Parent.Arena)":"Arena","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.ArenaIdentity)":"ArenaIdentity"}),
+    ("FeaturePlacement","src/server/FeaturePlacement.luau",{"require(script.Parent.ArenaClarity)":"ArenaClarity","require(RS.Shared.IdentityRules)":"IdentityRules"}),
+    ("RoundLayout","src/server/RoundLayout.luau",{"require(script.Parent.Arena)":"Arena","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.ArenaIdentity)":"ArenaIdentity","require(script.Parent.FeaturePlacement)":"FeaturePlacement"}),
     ("OrbPool","src/server/OrbPool.luau",{"require(script.Parent.Arena)":"Arena",'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
-    ("OrbField","src/server/OrbField.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.EventFormation)":"EventFormation","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.OrbPool)":"OrbPool"}),
+    ("OrbField","src/server/OrbField.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.EventFormation)":"EventFormation","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.OrbPool)":"OrbPool","require(script.Parent.FeaturePlacement)":"FeaturePlacement"}),
     ("BotPresentation","src/server/BotPresentation.luau",{"require(RS.Shared.Match)":"Match","require(RS.Shared.RunnerChoreography)":"RunnerChoreography","require(script.Parent.ImportedModels)":"Imported"}),
     ("BotNavigation","src/server/BotNavigation.luau",{}),
     ("BotLaunch","src/server/BotLaunch.luau",{}),
@@ -63,6 +64,11 @@ for name,path,replacements in modules:
         s=s.replace(old,"__"+new)
     chunks.append(f"local __{name}=(function()\n"+s+"\nend)()")
 # Test file refers to injected aliases to avoid existing live place modules.
-chunks.append((root/"tests/engine-probe.luau").read_text())
+if len(sys.argv)>2:
+    arena=sys.argv[2]
+    assert arena in ("stadium","sky","temple","reactor","frost","harbor")
+    chunks.append(f'local stressArena="{arena}"\n'+(root/"tests/placement-probe.luau").read_text())
+else:
+    chunks.append((root/"tests/engine-probe.luau").read_text())
 out.write_text("\n".join(chunks))
 print("Combined candidate module bytes:",out.stat().st_size)

@@ -1,7 +1,7 @@
 name: Orb Rush clarity geometry smoke
 on:
   push:
-    branches: [orb-rush/clarity-pass, orb-rush/clarity-followup, orb-rush/movement-visibility, orb-rush/gameplay-expansion, orb-rush/arena-identity, orb-rush/distinct-arena-gameplay, orb-rush/visual-restoration, orb-rush/playability-feedback]
+    branches: [orb-rush/clarity-pass, orb-rush/clarity-followup, orb-rush/movement-visibility, orb-rush/gameplay-expansion, orb-rush/arena-identity, orb-rush/distinct-arena-gameplay, orb-rush/visual-restoration, orb-rush/playability-feedback, orb-rush/engineering-closeout]
     paths: [games/orb-rush/tests/clarity-smoke-request.json]
 permissions:
   contents: read
@@ -10,7 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [engine, client]
+        probe: [engine, client, stadium, sky, temple, reactor, frost, harbor]
+      max-parallel: 4
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
