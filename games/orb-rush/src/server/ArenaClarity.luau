@@ -84,6 +84,31 @@ function C.placeVaults(map)
     end
     map.vaultMoves=moves
 end
+function C.placeSpawns(map)
+    local solids=C.solids(map.folder)
+    local moves=0
+    for i,origin in ipairs(map.spawns) do
+        local function clear(pos)
+            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or Vector3.new(pos.X,0,pos.Z).Magnitude<15 then return false end
+            for j,other in ipairs(map.spawns) do if i~=j and (pos-other).Magnitude<5 then return false end end
+            return not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=2.1,height=6},solids)
+        end
+        if not clear(origin) then
+            local chosen=nil
+            for radius=1,16 do
+                for j=0,15 do
+                    local angle=j*math.pi/8
+                    local pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                    if clear(pos) then chosen=pos; break end
+                end
+                if chosen then break end
+            end
+            if chosen then map.spawns[i]=chosen; moves+=1
+            else warn("ORB_CLARITY_NO_SPAWN_SITE",map.folder.Name,origin) end
+        end
+    end
+    map.spawnMoves=moves
+end
 function C.placePads(map)
     local solids=C.solids(map.folder)
     local moves=0
