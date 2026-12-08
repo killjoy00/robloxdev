@@ -446,15 +446,15 @@ function Arena.orb(parent,kind,position)
     if kind~="cyan" and not imported then
         local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
     end
-    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.65; l.Range=6; l.Enabled=kind~="cyan"; l.Parent=p
+    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=5.5; l.Enabled=false; l.Parent=p
     if kind~="cyan" then
-        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(42,22); label.StudsOffset=Vector3.new(0,1.7,0); label.MaxDistance=32; label.AlwaysOnTop=false; label.Parent=p
-        local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.2; value.Font=Enum.Font.GothamMedium; value.TextSize=15; value.Parent=label
+        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(38,20); label.StudsOffset=Vector3.new(0,1.75,0); label.MaxDistance=22; label.AlwaysOnTop=false; label.Parent=p
+        local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.45; value.Font=Enum.Font.GothamMedium; value.TextSize=14; value.Parent=label
     end
     local att=Instance.new("Attachment"); att.Parent=p
     local emitter=Instance.new("ParticleEmitter")
     emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"; emitter.Color=ColorSequence.new(p.Color); emitter.LightEmission=.8
-    emitter.Rate=kind=="cyan" and 0 or 1; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
+    emitter.Enabled=false; emitter.Rate=kind=="purple" and 1 or 0; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
     emitter.Size=NumberSequence.new(.35,0); emitter.Parent=att
     return p
 end
