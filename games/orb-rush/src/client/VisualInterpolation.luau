@@ -48,15 +48,12 @@ function I.create(world)
         groups[key]=g
     end
     local self={}
-    function self.update(dt,t,focus,quality,motion,localRoot,state)
+    function self.update(dt,t,focus,quality,motion,_localRoot,state)
         local enabled=motion and quality.avatarDistance>48 and focus~=nil
-        local localPos=localRoot and localRoot.Position
-        -- A nearby physical platform must render exactly at its collision
-        -- location; never smooth a deck that the local runner may be boarding.
+        -- Only bot assemblies are eligible; physical decks are native.
         for key,g in pairs(groups) do
             if not enabled or not g.root:IsDescendantOf(world)
-                or (g.root.Position-focus).Magnitude>quality.avatarDistance+10
-                or (not g.bot and localPos and (g.root.Position-localPos).Magnitude<18) then
+                or (g.root.Position-focus).Magnitude>quality.avatarDistance+10 then
                 remove(key,g)
             end
         end
@@ -69,8 +66,7 @@ function I.create(world)
                     if not bot then continue end -- physical mechanisms always use their native transform
                     local key=bot
                     local root=bot:FindFirstChild("HumanoidRootPart")
-                    if root and (root.Position-focus).Magnitude<quality.avatarDistance
-                        and (bot or not localPos or (root.Position-localPos).Magnitude>=18) then
+                    if root and (root.Position-focus).Magnitude<quality.avatarDistance then
                         local spec=found[key]
                         if not spec then spec={key=key,root=root,bot=bot~=nil,parts={},distance=(root.Position-focus).Magnitude}; found[key]=spec end
                         table.insert(spec.parts,p)
@@ -105,7 +101,7 @@ function I.create(world)
             local target=g.root.CFrame
             local desired=g.cf:Lerp(target,alpha)
             local delta=desired.Position-target.Position
-            local maxLag=g.bot and 1.1 or .45
+            local maxLag=1.1
             if (target.Position-g.cf.Position).Magnitude>12 then desired=target
             elseif delta.Magnitude>maxLag then desired=desired+(delta.Unit*maxLag-delta) end
             g.cf=desired

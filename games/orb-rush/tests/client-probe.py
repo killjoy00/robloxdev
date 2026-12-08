@@ -30,6 +30,8 @@ modules=[
     ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("OrbArt","src/client/OrbArt.luau",{}),
     ("CameraClarity","src/client/CameraClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
+    ("PresentationRules","src/shared/PresentationRules.luau",{}),
+    ("VisualInterpolation","src/client/VisualInterpolation.luau",{'require(game:GetService("ReplicatedStorage").Shared.PresentationRules)':"PresentationRules"}),
     ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Experience) else require("./Experience")':"Experience",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
     ("TutorialDemo","src/shared/TutorialDemo.luau",{}),
     ("TrainingDemonstration","src/client/TrainingDemonstration.luau",{'require(game:GetService("ReplicatedStorage").Shared.TutorialDemo)':"TutorialDemo"}),

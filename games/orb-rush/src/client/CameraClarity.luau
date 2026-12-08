@@ -56,7 +56,9 @@ function C.create(world)
                     local old=p.LocalTransparencyModifier
                     local applied=math.max(old,.84)
                     p.LocalTransparencyModifier=applied
-                    hidden[p]={old=old,applied=applied}
+                    -- Roblox stores this property at engine precision. Read back the
+                    -- actual value so restoration is exact, even for .84.
+                    hidden[p]={old=old,applied=p.LocalTransparencyModifier}
                     count+=1
                     break
                 end
