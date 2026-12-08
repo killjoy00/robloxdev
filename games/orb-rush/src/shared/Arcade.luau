@@ -8,7 +8,7 @@ A.ModeInfo={
     coop={name="Co-op Rush",goal="Fill the shared vault together before time expires"},
     power={name="Power Rush",goal="Bank the most points using temporary power-ups"},
     vault={name="Vault Hunt",goal="Intercept the moving vault; bank before it returns to center"},
-    haul={name="Full Haul",goal="Bank complete 12-point loads"},
+    haul={name="Full Haul",goal="Bank full carry loads"},
 }
 A.Events={
     [65]={name="ORB LANES",pattern="lanes"},
@@ -75,9 +75,9 @@ function A.formation(pattern,i,n,turn)
     local a=(turn or 0)*math.pi/2
     return x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
 end
-function A.bankTarget(mode,carry,remaining,primaryDistance,height,relayDistance,relayOpen)
+function A.bankTarget(mode,carry,remaining,primaryDistance,height,relayDistance,relayOpen,capacity)
     if carry<=0 or height>=8 or height<=-1 then return nil end
-    if mode=="haul" and carry~=Rules.Capacity and remaining>10 then return nil end
+    if mode=="haul" and carry~=(capacity or Rules.Capacity) and remaining>10 then return nil end
     if primaryDistance<=Rules.BankRadius then return "primary" end
     if mode~="vault" and relayOpen and relayDistance and relayDistance<=6 then return "relay" end
     return nil

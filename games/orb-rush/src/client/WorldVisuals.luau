@@ -36,6 +36,7 @@ local chargeMarker=nil
 local pickupChain=0
 local lastPickupAt=0
 local lastRailCue=-math.huge
+local railAssist=nil
 local ambient={}
 local ambientRefresh=0
 local budget={avatarDistance=105,orbDistance=75,particles=1,auraCount=4}
@@ -85,7 +86,7 @@ local function depositSignature(pos,amount,style,motion,worldOnly)
         burst(pos+Vector3.new(0,.8,0),tint,worldOnly and 5 or 10,4)
     end
 end
-fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
+fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
     local state=getState()
     local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
     local stamp=workspace:GetServerTimeNow()
@@ -98,9 +99,9 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         if a=="purple" then signatureFX.rare(b,stamp,budget.particles,motion) end
     elseif kind=="bank" then
         pickupChain=0
-        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3)
+        flash("+"..a.." BANKED!"..(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and " • FULL HAUL" or ""),gold,3)
         local pitches={pulse=1,shockwave=.83,prism=1.19,firework=1.35,crown=.95}
-        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==Rules.Capacity and 1.12 or 1)) else cue("bank",{0,7,12}) end
+        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and 1.12 or 1)) else cue("bank",{0,7,12}) end
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         local amount=math.min(10,math.max(2,math.floor(a*budget.particles)))
         for i=1,amount do
@@ -140,6 +141,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         ring(a,kind=="jump" and purple or cyan,10)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
+    elseif kind=="carryUpgrade" then flash("CARRY CAPACITY "..tostring(b).." • THIS ROUND",Color3.fromRGB(107,255,164),3); cue("bank",{0,7,12})
     elseif kind=="power" then flash(a.." ACQUIRED",cyan,3); ring(b,cyan,9); cue("bank",{0,7,12})
     elseif kind=="launchRing" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -171,16 +173,21 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
     elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
     elseif kind=="rail" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
-        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.22 and (root.Position-b).Magnitude<10 then
+        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.65 and (root.Position-b).Magnitude<18 then
+            local hum=char:FindFirstChildOfClass("Humanoid")
+            if hum then hum.WalkSpeed=34 end
             root.AssemblyLinearVelocity=Vector3.new(c.X*34,root.AssemblyLinearVelocity.Y,c.Z*34)
+            if typeof(e)=="Vector3" and typeof(f)=="Vector3" and type(g)=="number" then
+                railAssist={root=root,direction=c,center=e,axis=f,half=g,untilAt=d+.40,round=state.round}
+            end
         end
-        if stamp-lastRailCue>=1.8 then lastRailCue=stamp; flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1); ring(b,cyan,6) end
+        if stamp-lastRailCue>=1.8 then lastRailCue=stamp; flash(a and "SHORTCUT BOOST" or "GRIND RAIL",cyan,1) end
     elseif kind=="lost" then pickupChain=0; flash("-"..a.." unbanked • "..b,Color3.fromRGB(255,115,125),3)
     elseif kind=="eventPreview" then
         if state and state.playing then flash(a.." INCOMING",purple,2); play("event",.85) end
     elseif kind=="event" then
         if state and state.playing then flash(a,purple,2); cue("event",{0,3,7,12}); ring(b,purple,24) end
-    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • match queued"),cyan); play("bank",1.2)
+    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • join the queue"),cyan); play("bank",1.2)
     elseif kind=="relay" then
         if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
     elseif kind=="vaultMove" then
@@ -305,6 +312,18 @@ end
     local self={}
     function self.update(state,t,root,motion,quality)
     if quality then budget=quality end
+    -- Brief, bounded local assist while the authoritative route is active.
+    -- Never continue after leaving its footprint or changing rounds.
+    if railAssist then
+        local a=railAssist; local delta=root and root.Position-a.center
+        local cross=Vector3.new(a.axis.Z,0,-a.axis.X)
+        if not state or not state.playing or state.round~=a.round or root~=a.root or t>=a.untilAt or not delta or math.abs(delta:Dot(a.axis))>a.half+1 or math.abs(delta:Dot(cross))>2.5 or delta.Y<.6 or delta.Y>5.8 then railAssist=nil
+        else
+            local hum=root.Parent:FindFirstChildOfClass("Humanoid")
+            if hum then hum.WalkSpeed=34 end
+            root.AssemblyLinearVelocity=a.direction*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
+        end
+    end
     -- A modest client-only color lift, never fog, strobe, or reduced visibility.
     -- Perimeter signals remain readable even on low-graphics clients.
     local finale=state and state.playing and state.finalRush and state.identity and state.identity.color
@@ -403,12 +422,12 @@ end
     if charge then
         if not chargeMarker then
             chargeMarker=effectPart("Dash recharge","cyan",1,state.chargePos)
-            chargeMarker.Shape=Enum.PartType.Cylinder; chargeMarker.Size=Vector3.new(.15,9,9); chargeMarker.Transparency=.28
-            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,30); tag.StudsOffset=Vector3.new(0,3.2,0); tag.MaxDistance=85; tag.Parent=chargeMarker
+            chargeMarker.Shape=Enum.PartType.Block; chargeMarker.Size=Vector3.new(5,.15,5); chargeMarker.Transparency=.36
+            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,30); tag.StudsOffset=Vector3.new(0,3.2,0); tag.MaxDistance=26; tag.Parent=chargeMarker
             local l=Instance.new("TextLabel"); l.Name="Charge time"; l.BackgroundTransparency=1; l.Size=UDim2.fromScale(1,1); l.TextColor3=cyan; l.TextStrokeTransparency=.25; l.Font=Enum.Font.GothamBold; l.TextSize=15; l.Parent=tag
         end
-        chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))*CFrame.Angles(0,0,math.pi/2)
-        chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="CHARGE "..math.ceil(state.chargeUntil-t).."s"
+        chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))
+        chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="DASH RECHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
     local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and state.trial
     if trialTarget then
@@ -422,8 +441,8 @@ end
     if relay then
         if not relayMarker then
             relayMarker=effectPart("Relay vault","gold",1,state.relayPos)
-            relayMarker.Shape=Enum.PartType.Cylinder; relayMarker.Size=Vector3.new(.15,12,12); relayMarker.Transparency=.45
-            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,36); tag.StudsOffset=Vector3.new(0,4,0); tag.MaxDistance=95; tag.Parent=relayMarker
+            relayMarker.Shape=Enum.PartType.Cylinder; relayMarker.Size=Vector3.new(.15,12,12); relayMarker.Transparency=.72
+            local tag=Instance.new("BillboardGui"); tag.Size=UDim2.fromOffset(130,36); tag.StudsOffset=Vector3.new(0,4,0); tag.MaxDistance=32; tag.Parent=relayMarker
             local title=Instance.new("TextLabel"); title.Name="Relay time"; title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextColor3=gold; title.TextStrokeTransparency=.3; title.Font=Enum.Font.GothamBlack; title.TextSize=16; title.Parent=tag
         end
         relayMarker.CFrame=CFrame.new(state.relayPos+Vector3.new(0,.12,0))*CFrame.Angles(0,0,math.pi/2)

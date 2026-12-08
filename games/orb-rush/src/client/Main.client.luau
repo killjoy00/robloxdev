@@ -71,7 +71,7 @@ local function visibility()
     vote.Visible=voting
     quickPlay.dock.Visible=lobby and not (voting and ballotPlan.replacesDock)
     career.Visible=profileOpen
-    quickPlay.queue.Visible=not profileOpen
+    quickPlay.queue.Visible=not profileOpen; quickPlay.auto.Visible=not profileOpen
     quickPlay.open.Visible=not profileOpen and quickPlay.eligible
     quickPlay.status.Visible=not profileOpen and not quickPlay.eligible
     careerToggle.Visible=true
@@ -140,6 +140,9 @@ toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showS
 careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.opened=false; visibility() end)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
+    if prompt.Name=="OrbRushQueuePrompt" then
+        cameraFX:restore(); actionEvent:FireServer("queue",not state.queued); return
+    end
     if prompt.Name=="OrbRushActivity" then
         if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
         elseif state.queued then flash("Leave the queue first to play arcade games",cyan,2) else
@@ -256,12 +259,12 @@ stateEvent.OnClientEvent:Connect(function(s)
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
     view.bankCaption.Text=s.inMatch and (s.mode=="haul" and "FULL HAULS" or "BANKED") or "PERSONAL BEST"
     bank.Text=tostring(s.inMatch and (s.mode=="haul" and s.fullHauls or s.bank) or s.profile.best)
-    view.carryCaption.Text=s.inMatch and "CARRY" or (s.phase=="RESULTS" and s.wasParticipant and "ROUND SCORE" or "CAREER LEVEL")
+    view.carryCaption.Text=s.inMatch and (s.capacity>Rules.Capacity and "CARRY +1" or "CARRY") or (s.phase=="RESULTS" and s.wasParticipant and "ROUND SCORE" or "CAREER LEVEL")
     carry.Text=s.inMatch and (s.carry.." / "..s.capacity) or tostring(s.phase=="RESULTS" and s.wasParticipant and s.objective or (s.profile.progress and s.profile.progress.level or 1))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
     carry.TextColor3=s.inMatch and s.carry==s.capacity and gold or white
-    for _,tick in ipairs(carryTicks) do tick.Visible=s.inMatch end
+    for i,tick in ipairs(carryTicks) do tick.Visible=s.inMatch and i<s.capacity; tick.Position=UDim2.new(i/s.capacity,-1,0,0) end
     if fill:GetAttribute("LastFraction")~=progress then
         fill:SetAttribute("LastFraction",progress)
         Tween:Create(fill,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromScale(progress,1)}):Play()
@@ -270,7 +273,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         if s.mode=="vault" then
             hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or (s.vaultMoving and ("VAULT MOVING • arrives "..(s.vaultETA or 0).."s") or ("VAULT STOPS • departs "..(s.vaultETA or 0).."s"))
         elseif s.mode=="haul" then
-            hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==Rules.Capacity and "FULL LOAD • bank now!" or "Fill to 12 • only full hauls count")
+            hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==s.capacity and "FULL LOAD • bank now!" or "Fill to "..s.capacity.." • only full hauls count")
         elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
         elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
         elseif s.finalRush and s.identity then hint.Text=s.identity.final.." • bank before time expires"
@@ -278,7 +281,7 @@ stateEvent.OnClientEvent:Connect(function(s)
             local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
             hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
         elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
-        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to 12 for the team goal" or "Almost full • return to the gold bank"
+        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to "..s.capacity.." for the team goal" or "Almost full • return to the gold bank"
         elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
         elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
         elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
@@ -300,7 +303,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
     elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
-    else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
+    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
         view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end

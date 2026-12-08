@@ -33,26 +33,30 @@ function F.build(map,mode)
         end
         return true
     end
+    local function order(values)
+        if map.layoutRng then for i=#values,2,-1 do local j=map.layoutRng:NextInteger(1,i); values[i],values[j]=values[j],values[i] end end
+        return values
+    end
     for _,timed in ipairs({false,true}) do
         local found=false
         for _,half in ipairs({10,8,6}) do
             if found then break end
-            for _,axis in ipairs({Vector3.zAxis,Vector3.xAxis}) do
+            for _,axis in ipairs(order({Vector3.zAxis,Vector3.xAxis})) do
                 if found then break end
                 local cross=Vector3.new(axis.Z,0,-axis.X)
-                for _,side in ipairs(timed and {1,-1} or {-1,1}) do
+                for _,side in ipairs(order(timed and {1,-1} or {-1,1})) do
                     if found then break end
-                    for _,lateral in ipairs({18,22,30,12,34,46}) do
+                    for _,lateral in ipairs(order({18,22,30,12,34,46})) do
                         if found then break end
-                        for _,offset in ipairs({0,-16,16,-29,29}) do
+                        for _,offset in ipairs(order({0,-16,16,-29,29})) do
                             local center=cross*lateral*side+axis*offset
                             if clear(center,axis,half) then
                                 local name=timed and "Timed shortcut" or "Grind rail"
                                 local color=timed and colors.dash or colors.magnet
                                 local cf=CFrame.lookAt(center+Vector3.new(0,.12,0),center+Vector3.new(0,.12,0)+axis)
-                                local bed=art(folder,name.." bed",Vector3.new(2.8,.12,half*2),cf,color)
+                                local bed=art(folder,name.." bed",Vector3.new(3.8,.12,half*2),cf,color)
                                 bed.Material=Enum.Material.Metal; bed.Color=Color3.fromRGB(41,55,70)
-                                local line=art(folder,name.." energy",Vector3.new(.42,.09,half*2),cf+Vector3.new(0,.10,0),color)
+                                local line=art(folder,name.." energy",Vector3.new(.80,.09,half*2),cf+Vector3.new(0,.10,0),color)
                                 -- Low twin steel guide rails, with no colliding bars above the floor.
                                 for _,sideOffset in ipairs({-.9,.9}) do
                                     local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
@@ -60,7 +64,7 @@ function F.build(map,mode)
                                 end
                                 local ends={}
                                 for _,sign in ipairs({-1,1}) do
-                                    table.insert(ends,art(folder,name.." entry",Vector3.new(3.4,.10,1.3),cf+axis*half*sign,color))
+                                    table.insert(ends,art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color))
                                 end
                                 bed.Transparency=.18
                                 local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
@@ -113,14 +117,24 @@ end
 function F.ride(state,root,hum,st,t)
     if not state or t<st.dashUntil or t<(st.railAt or 0) then return nil end
     local v=root.AssemblyLinearVelocity; local d=planar(v)
-    if d.Magnitude<3 then return nil end
-    local rail=F.railAt(state,root.Position,d.Unit)
+    -- Accept entry from any direction, and use intent/recent displacement
+    -- when native client ownership has not replicated a usable velocity.
+    if d.Magnitude<1.5 then d=planar(hum.MoveDirection or Vector3.zero) end
+    if d.Magnitude<.1 then d=planar(st.railIntent or Vector3.zero) end
+    if d.Magnitude<.1 then return nil end
+    local rail
+    for _,candidate in ipairs(state.rails) do
+        local delta=root.Position-candidate.center
+        if candidate.active and R.onRail(delta:Dot(candidate.axis),delta:Dot(candidate.cross),delta.Y,candidate.half) then rail=candidate; break end
+    end
     if not rail then return nil end
-    st.railAt=t+.35
+    st.railAt=t+.18
     if t>=st.boostUntil then st.boostStart=t end
     st.boostUntil=t+1.25
     hum.WalkSpeed=R.RailSpeed
-    local direction=rail.axis*(d:Dot(rail.axis)>0 and 1 or -1)
+    local dot=d.Unit:Dot(rail.axis)
+    local along=(root.Position-rail.center):Dot(rail.axis)
+    local direction=rail.axis*(math.abs(dot)>.20 and (dot>0 and 1 or -1) or (along<0 and 1 or -1))
     root.AssemblyLinearVelocity=direction*R.RailSpeed+Vector3.new(0,v.Y,0)
     return rail,direction
 end
@@ -170,9 +184,54 @@ function F.spawnPowers(state,map,field,t,remaining)
         end
     end
 end
+function F.clearCapacity(state)
+    if state and state.capacityPickup then state.capacityPickup.part:Destroy(); state.capacityPickup=nil end
+end
+function F.spawnCapacity(state,map,field,t,remaining)
+    if not state or state.capacityPickup or remaining<=10 or t<(state.capacityNext or 0) then return nil end
+    local best,bestDistance=nil,-1
+    -- Choose the farthest reachable clear ground location across a dense
+    -- deterministic grid. Reserve this location before normal orb spawning.
+    for x=-50,50,5 do for z=-50,50,5 do
+        local pos=Vector3.new(x,2.1,z); local d=planar(pos).Magnitude
+        if d>bestDistance and d>=45 and field.clearSpot(map,pos,false) then best=pos; bestDistance=d end
+    end end
+    if not best then state.capacityNext=t+2; return nil end
+    local color=Color3.fromRGB(107,255,164)
+    local p=art(state.folder,"Carry capacity upgrade",Vector3.new(2.3,2.3,2.3),CFrame.new(best)*CFrame.Angles(0,math.pi/4,0),Color3.fromRGB(34,84,65))
+    p.Material=Enum.Material.Metal; p:SetAttribute("OrbRushPower","capacity")
+    local tag=Instance.new("BillboardGui"); tag.Name="Capacity label"; tag.Size=UDim2.fromOffset(125,45); tag.StudsOffset=Vector3.new(0,1.8,0); tag.MaxDistance=34; tag.AlwaysOnTop=false; tag.Parent=p
+    local title=Instance.new("TextLabel"); title.Text="+1 CARRY"; title.TextColor3=color; title.TextStrokeTransparency=.25; title.Font=Enum.Font.GothamBold; title.TextSize=17; title.BackgroundTransparency=1; title.Size=UDim2.new(1,0,0,24); title.Parent=tag
+    local sub=Instance.new("TextLabel"); sub.Text="THIS ROUND"; sub.TextColor3=Color3.fromRGB(219,246,230); sub.Font=Enum.Font.GothamMedium; sub.TextSize=11; sub.BackgroundTransparency=1; sub.Position=UDim2.fromOffset(0,24); sub.Size=UDim2.new(1,0,0,16); sub.Parent=tag
+    for _,face in ipairs({Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right,Enum.NormalId.Top}) do
+        local gui=Instance.new("SurfaceGui"); gui.Face=face; gui.LightInfluence=0; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=35; gui.Parent=p
+        local plus=Instance.new("TextLabel"); plus.Text="+1"; plus.TextScaled=true; plus.Font=Enum.Font.GothamBold; plus.TextColor3=color; plus.BackgroundTransparency=1; plus.Size=UDim2.fromScale(.86,.86); plus.Position=UDim2.fromScale(.07,.07); plus.Parent=gui
+    end
+    state.capacityPickup={kind="capacity",part=p}; return state.capacityPickup
+end
+function F.collectCapacity(state,contenders,t,onGrant)
+    local pickup=state and state.capacityPickup
+    if not pickup or not pickup.part.Parent then return false end
+    local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={state.folder.Parent}; ray.RespectCanCollide=true
+    local winner,dist=nil,math.huge
+    for _,c in ipairs(contenders) do
+        local d=(c.pos-pickup.part.Position).Magnitude
+        if Rules.capacity(c.s)<Rules.MaxCapacity and d<=Rules.PickupRadius and (d<.01 or not workspace:Raycast(c.pos,pickup.part.Position-c.pos,ray)) and (d<dist-.001 or (math.abs(d-dist)<=.001 and (not winner or c.slot<winner.slot))) then winner,dist=c,d end
+    end
+    if winner and Rules.upgradeCarry(winner.s) then
+        local pos=pickup.part.Position; F.clearCapacity(state); state.capacityNext=t+12; onGrant(winner,pos); return true
+    end
+    return false
+end
+function F.botTargets(state)
+    if not state then return nil end
+    local result=table.clone(state.pickups)
+    if state.capacityPickup then table.insert(result,state.capacityPickup) end
+    return result
+end
 function F.targets(state)
     local targets={}
-    if state then for _,p in ipairs(state.pickups) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
+    if state then for _,p in ipairs(F.botTargets(state)) do if p.part.Parent then table.insert(targets,{kind=p.kind,pos=p.part.Position}) end end end
     return targets
 end
 function F.collectPowers(state,contenders,t,onGrant)

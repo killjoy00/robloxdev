@@ -612,19 +612,34 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==44 and b.panel.h==160 and b.cardHeight==44)
-    assert(b.headerHeight==44 and b.rowY+b.cardHeight*2+2<=b.footerY)
+    assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(b.headerHeight==36 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
     assert(b.footerY+16<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=400 and b.dock.w<=400)
+    assert(b.panel.w<=510 and b.dock.w<=480)
 end
 assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
 assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
+do
+    local Q=require("../src/shared/QueueRules")
+    local s={queued=false,autoJoin=false}
+    Q.join(s,true); assert(s.queued and not s.autoJoin)
+    Q.nextRound(s); assert(not s.queued)
+    Q.setAuto(s,true,false); assert(not s.queued and s.autoJoin)
+    Q.join(s,true); Q.nextRound(s); assert(s.queued and s.autoJoin)
+    Q.setAuto(s,false,true); assert(not s.queued and not s.autoJoin)
+    Q.join(s,true); Q.setAuto(s,true,false); Q.join(s,false); assert(not s.queued and not s.autoJoin)
+    local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13 and not R.upgradeCarry(carry))
+    carry.carry=12; assert(R.collect(carry,"cyan") and not R.collect(carry,"cyan"))
+    assert(A.bankTarget("haul",12,50,0,3,nil,false,13)==nil and A.bankTarget("haul",13,50,0,3,nil,false,13)=="primary")
+    assert(E.canDeposit("haul",13,50,13) and not E.canDeposit("haul",12,50,13))
+    assert(R.deposit(carry)==13 and carry.fullHauls==1 and R.capacity(R.new())==12)
+end
 do
     local Rush=require("../src/shared/RushRules")
     assert(A.choose({[1]="coop"})=="coop" and A.choose({[1]="power"})=="power")
@@ -639,7 +654,7 @@ do
     assert(Rush.consumeJump(jump,2,true,6,0) and not Rush.consumeJump(jump,3,true,6,0))
     assert(Rush.active(Rush.grant("magnet",1),8.99)=="magnet" and Rush.active(Rush.grant("magnet",1),9)==nil)
     assert(Rush.shortcut(0) and not Rush.shortcut(8) and Rush.shortcut(18))
-    assert(Rush.onRail(0,1,3,8) and not Rush.onRail(0,2,3,8))
+    assert(Rush.onRail(0,1,3,8) and Rush.onRail(0,2.3,3,8) and not Rush.onRail(0,2.5,3,8))
     local magnetCandidates={{slot=1,distance=8,s=R.new(),pickupRadius=Rush.MagnetRadius},{slot=2,distance=4,s=R.new()}}
     assert(M.claim(magnetCandidates,"gold",0,2)==magnetCandidates[2])
     assert(M.claim({magnetCandidates[1]},"gold",0,2)==magnetCandidates[1])

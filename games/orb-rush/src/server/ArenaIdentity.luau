@@ -87,11 +87,15 @@ function D.build(map,id,mode)
         for j=2,#stops do
             local path=connect(stops[j-1],stops[j]); if path then table.insert(state.legs,path) end
         end
-        assert(#state.legs>=2,id.." moving vault path unavailable")
+        if #state.legs<3 then map.layoutFailed=true; map.identity=state; return state end
         local pathFolder=Instance.new("Folder"); pathFolder.Name="Vault route"; pathFolder.Parent=folder
         -- Only the destination marker and current vault are visible.
         state.destination=make(pathFolder,"Next vault stop",Vector3.new(.08,4,4),CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(255,205,88),.64)
-        state.destination.Shape=Enum.PartType.Cylinder
+        state.destination.Shape=Enum.PartType.Block; state.destination.Size=Vector3.new(4,.08,4)
+        state.destination.CFrame=CFrame.identity
+        local destinationLabel=Instance.new("BillboardGui"); destinationLabel.Name="Destination label"; destinationLabel.Size=UDim2.fromOffset(110,24); destinationLabel.StudsOffset=Vector3.new(0,2.4,0); destinationLabel.MaxDistance=24; destinationLabel.AlwaysOnTop=false; destinationLabel.Parent=state.destination
+        local caption=Instance.new("TextLabel"); caption.Text="NEXT VAULT"; caption.TextColor3=Color3.fromRGB(255,220,115); caption.Font=Enum.Font.GothamBold; caption.TextSize=12; caption.Size=UDim2.fromScale(1,1); caption.BackgroundTransparency=1; caption.TextStrokeTransparency=.35; caption.Parent=destinationLabel
+        state.destinationLabel=destinationLabel
         local mobile=Instance.new("Folder"); mobile.Name="Moving vault"; mobile.Parent=folder
         state.vaultParts={}
         local gold=Color3.fromRGB(255,205,72)
@@ -155,6 +159,14 @@ function D.build(map,id,mode)
         local origin=Vector3.new(candidate[1],candidate[5] or 0,candidate[2]); local preferred=Vector3.new(candidate[3],0,candidate[4])
         local options={preferred,Vector3.new(-preferred.Z,0,preferred.X),-preferred,Vector3.new(preferred.Z,0,-preferred.X)}
         local entry,dir,landing
+        if map.layoutRng and not candidate[5] then
+            for _=1,100 do
+                local p=Vector3.new(map.layoutRng:NextInteger(-44,44),0,map.layoutRng:NextInteger(-44,44))
+                local d=options[map.layoutRng:NextInteger(1,#options)]
+                local dest=launchClear(p,d,cfg.vertical)
+                if dest then entry,dir,landing=p,d,dest; break end
+            end
+        end
         for radius=0,(candidate[5] and 8 or 24),4 do
             if entry then break end
             for n=0,7 do
@@ -187,6 +199,8 @@ function D.build(map,id,mode)
             -- Compact entrance mark; no painted landing circle.
             local arrow=make(folder,"Launch entrance",Vector3.new(1.8,.07,.38),CFrame.lookAt(entry-dir*2.5+Vector3.new(0,.10,0),entry+Vector3.new(0,.10,0)),color,.18)
             ring.marker=arrow
+            local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
+            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag
             table.insert(state.rings,ring)
         end
     end
@@ -271,9 +285,10 @@ function D.step(state,elapsed)
         local hover=(state.config.hover or 0)*math.sin(alpha*math.pi)
         pos+=Vector3.new(0,hover,0)
         state.position=pos; state.leg=leg; state.moving=moving; state.seconds=seconds
-        state.destination.Transparency=(pos-path[#path]).Magnitude>12 and .64 or 1
+        local showDestination=(pos-path[#path]).Magnitude>12
+        state.destination.Transparency=showDestination and .64 or 1; state.destinationLabel.Enabled=showDestination
         if state.lastDestination~=path[#path] then
-            state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
+            state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))
         end
         if state.lastPosition~=pos then
             state.lastPosition=pos
@@ -312,7 +327,7 @@ function D.relayCandidate(state,mode,teams,scores,fromId,fromPos,positions,t,ray
     for id,pos in pairs(positions) do
         local s=scores[id]
         local distance=(fromPos-pos).Magnitude
-        if id~=fromId and s and s.carry<12 and I.sameSide(mode,teams[fromId],teams[id]) and t>=(state.relayReady[id] or 0) and distance<=state.config.relay
+        if id~=fromId and s and s.carry<(s.capacity==13 and 13 or 12) and I.sameSide(mode,teams[fromId],teams[id]) and t>=(state.relayReady[id] or 0) and distance<=state.config.relay
             and (distance<.01 or not ray(fromPos,pos)) and (distance<bestDistance-.001 or (math.abs(distance-bestDistance)<=.001 and (not best or id<best))) then
             best,bestDistance=id,distance
         end

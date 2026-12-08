@@ -111,17 +111,16 @@ local function pad(parent,pos,kind)
     local group=Instance.new("Folder"); group.Name=kind.." pad assembly"; group.Parent=parent
     parent=group
     local color=kind=="jump" and Arena.Colors.purple or Arena.Colors.cyan
-    disk(parent,kind.." pad",pos+Vector3.new(0,.08,0),3.6,.14,color,Enum.Material.Neon,false)
-    disk(parent,kind.." pad inset",pos+Vector3.new(0,.17,0),3.05,.05,Color3.fromRGB(25,38,64),Enum.Material.Metal,false)
-    -- One large readable symbol instead of eight little competing marks.
-    if kind=="jump" then
-        for side=-1,1,2 do part(parent,"Launch symbol",Vector3.new(.38,.045,2.35),CFrame.new(pos+Vector3.new(side*.52,.23,0))*CFrame.Angles(0,side*.51,0),color,Enum.Material.Neon,false) end
-    else
-        for z=-1,1,2 do part(parent,"Boost symbol",Vector3.new(2.05,.045,.36),CFrame.new(pos+Vector3.new(0,.23,z*.56)),color,Enum.Material.Neon,false) end
+    local frame=kind=="speed" and Vector3.new(6.4,.16,5.8) or Vector3.new(5.9,.16,5.9)
+    part(parent,kind.." pad housing",frame,CFrame.new(pos+Vector3.new(0,.08,0)),Color3.fromRGB(27,36,52),Enum.Material.Metal,false)
+    part(parent,kind.." inset",Vector3.new(frame.X-.40,.06,frame.Z-.40),CFrame.new(pos+Vector3.new(0,.18,0)),Color3.fromRGB(46,65,83),Enum.Material.SmoothPlastic,false)
+    for side=-1,1,2 do
+        part(parent,"Pad accent",Vector3.new(.18,.08,frame.Z-.65),CFrame.new(pos+Vector3.new(side*(frame.X/2-.27),.23,0)),color,Enum.Material.Neon,false)
     end
-    -- A single wide outer ring and high-contrast floor chevrons. The launch
-    -- cylinder has no decorative objects above it.
-    local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "Launch" or "Boost","",color,96)
+    local badge=part(parent,"Pad face",Vector3.new(4.2,.045,4.2),CFrame.new(pos+Vector3.new(0,.24,0)),Color3.fromRGB(27,36,52),Enum.Material.SmoothPlastic,false)
+    local surface=Instance.new("SurfaceGui"); surface.Name="Pad symbol"; surface.Face=Enum.NormalId.Top; surface.LightInfluence=0; surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; surface.PixelsPerStud=40; surface.Parent=badge
+    local symbol=Instance.new("TextLabel"); symbol.BackgroundTransparency=1; symbol.Size=UDim2.fromScale(1,1); symbol.Text=kind=="jump" and "↑" or "»»"; symbol.TextColor3=color; symbol.Font=Enum.Font.GothamBold; symbol.TextScaled=true; symbol.Parent=surface
+    local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "JUMP" or "SPEED","",color,96)
     label.Parent.MaxDistance=13; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
     return {pos=pos,kind=kind,folder=group}
 end
@@ -130,7 +129,7 @@ local function ramp(parent,from,to,width,color)
     local length=(to-from).Magnitude
     return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
 end
-function Arena.build(parent,id)
+function Arena.build(parent,id,layoutRng)
     Imported.preload()
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
@@ -222,6 +221,7 @@ function Arena.build(parent,id)
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
     Clarity.placeVaults(result)
     Clarity.placeSpawns(result)
+    result.layoutRng=layoutRng
     Clarity.placePads(result)
     -- Keep elevated collectible sites distinct from their supporting launch
     -- pad. Find a nearby supported point with real space on the deck.
@@ -392,6 +392,10 @@ function Arena.lobby(parent)
     p("Locker accent",37,2.05,17.95,6,.13,.15,Arena.Colors.cyan,Enum.Material.SmoothPlastic,false)
     sign("Locker sign",37,4.3,20,"Locker","",ink,125)
     local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Locker"; prompt.HoldDuration=0; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=locker
+    local station=p("Match queue kiosk",18,1.0,12,6,2,3,shell,Enum.Material.Metal,true)
+    p("Queue kiosk accent",18,2.05,12,5.6,.12,.4,Arena.Colors.cyan,Enum.Material.Neon,false)
+    sign("Queue sign",18,4.1,12,"Match queue","Join one round",Arena.Colors.cyan,160)
+    local join=Instance.new("ProximityPrompt"); join.Name="OrbRushQueuePrompt"; join.ActionText="Join / leave"; join.ObjectText="Match queue"; join.MaxActivationDistance=10; join.RequiresLineOfSight=false; join.Parent=station
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=true; spawn.Parent=folder
     local course=Instance.new("Folder"); course.Name="Time trial"; course.Parent=folder

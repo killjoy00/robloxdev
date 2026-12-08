@@ -1,7 +1,7 @@
 name: Orb Rush clarity geometry smoke
 on:
   push:
-    branches: [orb-rush/clarity-pass, orb-rush/clarity-followup, orb-rush/movement-visibility, orb-rush/gameplay-expansion, orb-rush/arena-identity, orb-rush/distinct-arena-gameplay, orb-rush/visual-restoration]
+    branches: [orb-rush/clarity-pass, orb-rush/clarity-followup, orb-rush/movement-visibility, orb-rush/gameplay-expansion, orb-rush/arena-identity, orb-rush/distinct-arena-gameplay, orb-rush/visual-restoration, orb-rush/playability-feedback]
     paths: [games/orb-rush/tests/clarity-smoke-request.json]
 permissions:
   contents: read

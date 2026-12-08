@@ -36,7 +36,8 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
         else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=110 and billboards<=6 and displays==3 and prompts==3 and floorLabels==2,"lobby clutter or lost destinations")
+assert(parts<=110 and billboards<=6 and displays==3 and prompts==4 and floorLabels==2,"lobby clutter or lost destinations")
+assert(lobby.folder:FindFirstChild("OrbRushQueuePrompt",true) and lobby.folder:FindFirstChild("Queue sign",true))
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
@@ -226,7 +227,9 @@ for _,id in ipairs(__Rules.Maps) do
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
         assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.5)==rail and runnerState.boostStart==5 and runnerState.boostUntil==6.75,"contiguous boost interval lost")
-        assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"sideways runner snapped onto rail")
+        assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"directional bot rail check changed")
+        testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
+        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,7)==rail,"diagonal human rail entry failed")
     end
     testRider:Destroy()
     __RushFeatures.updateRoutes(rush,9)
@@ -438,6 +441,20 @@ for _,id in ipairs(__Rules.Maps) do
     end
     assert(minimum>=4.79,id.." stacked orbs")
     mapReport[id].supply=placed; mapReport[id].orbSpacing=math.floor(minimum*10)/10; mapReport[id].orbPairs=count
+    local stats={cyan={sum=0,n=0},gold={sum=0,n=0},purple={sum=0,n=0}}
+    for _,p in ipairs(orbList) do local s=stats[p:GetAttribute("Kind")]; s.sum+=Vector3.new(p.Position.X,0,p.Position.Z).Magnitude; s.n+=1 end
+    local means={}
+    for k,s in pairs(stats) do assert(s.n>0,id.." missing orb tier"); means[k]=s.sum/s.n end
+    assert(means.cyan<means.gold and means.gold<means.purple,id.." rarity distance inversion")
+    mapReport[id].rarityMean=means
+    local upgrade=assert(__RushFeatures.spawnCapacity(rush,map,field,400,60))
+    local position=upgrade.part.Position
+    local score=__Rules.new()
+    assert(Vector3.new(position.X,0,position.Z).Magnitude>=45 and #__RushFeatures.targets(rush)>0)
+    assert(__RushFeatures.collectCapacity(rush,{{id=1,slot=1,s=score,pos=position}},400,function() end))
+    assert(__Rules.capacity(score)==13 and not __Rules.upgradeCarry(score) and not rush.capacityPickup)
+    assert(not __RushFeatures.spawnCapacity(rush,map,field,405,60))
+    mapReport[id].capacityDistance=Vector3.new(position.X,0,position.Z).Magnitude
     local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
     local scores={__Rules.new(),__Rules.new()}
     local serial=0; local clock=300
@@ -481,6 +498,9 @@ for _,id in ipairs(__Rules.Maps) do
     assert(donor.carry==5 and recipient.carry==12 and recipient.bank==0)
     recipient.carry=0; assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],101,clear)==0)
     assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],103,clear)==5)
+    donor.carry=2; recipient.carry=12; assert(__Rules.upgradeCarry(recipient))
+    assert(__ArenaIdentity.relayCandidate(identity,"teams",teams,scores,1,from,positions,110,clear)==2)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],110,clear)==1 and recipient.carry==13)
     mapReport[id].launchRings=#identity.rings; mapReport[id].raisedRings=raised; mapReport[id].skylineParts=#identity.skyline:GetChildren(); mapReport[id].vaultLegs=#identity.legs; mapReport[id].vaultChecks=checked; mapReport[id].vaultTravel=math.floor(travel)
     map.folder:Destroy()
 end
@@ -505,6 +525,32 @@ do
     runner.s.carry=0
     assert(field.collect({runner},0,1,function() end,picked)==1 and calls==1 and runner.s.carry==3 and orb.Parent==nil,"magnet failed to claim clear pickup")
     field.clear(); collectFolder:Destroy(); fixture:Destroy()
+end
+-- Verify actual seeded round generation, with no lost required features.
+local variation={}
+for _,id in ipairs(__Rules.Maps) do
+    local previous=nil; local distinct=false; local randomLayouts=0
+    for seed=1,2 do
+        local map,valid=__RoundLayout.build(folder,id,seed==1 and "solo" or "vault",Random.new(7123+seed))
+        assert(valid,id.." invalid generated layout")
+        if map.layoutRng then randomLayouts+=1 end
+        local positions={}
+        for i,pad in ipairs(map.pads) do
+            if pad.pos.Y<1 then
+                table.insert(positions,tostring(pad.pos))
+                for j,other in ipairs(map.pads) do if i~=j and other.pos.Y<1 and map.layoutRng then assert((pad.pos-other.pos).Magnitude>=15.99,id.." randomized pad overlap") end end
+            end
+        end
+        local event=__ArenaClarity.eventSite(map,Random.new(seed+40),{Vector3.zero},nil,3)
+        if event then
+            for _,pad in ipairs(map.pads) do if pad.pos.Y<3 then assert((Vector3.new(pad.pos.X,0,pad.pos.Z)-event).Magnitude>=10.99,id.." event on pad") end end
+        end
+        local signature=table.concat(positions,";")
+        if previous and signature~=previous then distinct=true end
+        previous=signature; map.folder:Destroy()
+    end
+    assert(distinct and randomLayouts==2,id.." failed to randomize both layouts")
+    variation[id]=randomLayouts
 end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
 local pool=__OrbPool.create(orbFolder,3)
@@ -558,4 +604,4 @@ for i=1,6 do
     bot.model:Destroy()
 end
 folder:Destroy()
-return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6,corridorBlockers=#lobbyBlocks,floorLabels=floorLabels,sightlines=sightReport,maps=mapReport}
+return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6,corridorBlockers=#lobbyBlocks,floorLabels=floorLabels,sightlines=sightReport,maps=mapReport,randomLayouts=variation}

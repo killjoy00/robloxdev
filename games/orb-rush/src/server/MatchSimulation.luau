@@ -62,7 +62,7 @@ task.spawn(function()
                         if launched then pose(p,"jump"); fx:FireClient(p,"launchRing",root.Position,impulse,t)
                         else
                             local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
-                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t) end
+                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t,rail.center,rail.axis,rail.half) end
                         end
                         if not launched and t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
@@ -95,8 +95,9 @@ task.spawn(function()
             end
         end
         if active then
+            RushFeatures.spawnCapacity(map.rush,map,field,t,Match.remaining(t,endsAt))
             RushFeatures.spawnPowers(map.rush,map,field,t,Match.remaining(t,endsAt))
-            if Match.remaining(t,endsAt)<=10 then RushFeatures.clearPickups(map.rush) end
+            if Match.remaining(t,endsAt)<=10 then RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush) end
             ctx.setStormCenter(field.stepStorm(t))
             for id,bot in pairs(bots) do
                 local s=scores[id]
@@ -105,10 +106,13 @@ task.spawn(function()
                 if not bot.flight and not bot.launchFall then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,map.rush and map.rush.pickups,map.identity)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity)
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end
+            RushFeatures.collectCapacity(map.rush,contenders,t,function(c,pos)
+                if c.p then fx:FireClient(c.p,"carryUpgrade",pos,Rules.capacity(c.s)) end
+            end)
             RushFeatures.collectPowers(map.rush,contenders,t,function(c,kind,pos)
                 if kind=="magnet" then c.magnet=true end
                 if kind=="dash" then if c.p then players[c.p].nextDash=t else c.bot.nextDash=t end end
@@ -116,7 +120,7 @@ task.spawn(function()
             end)
             claimSerial=field.collect(contenders,claimSerial,slots,function(c,value)
                 local st=players[c.p]
-                if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.Capacity-c.s.carry) end
+                if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.capacity(c.s)-c.s.carry) end
             end,function(closest,kind,pos,value)
                 if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                 else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
@@ -138,7 +142,7 @@ task.spawn(function()
                     local relayOpen=mode~="vault" and relayPos~=nil and t<relayUntil
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
-                    local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen)
+                    local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen,Rules.capacity(c.s))
                     if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos) end
                 end
             end

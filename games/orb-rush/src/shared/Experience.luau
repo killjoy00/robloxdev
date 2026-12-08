@@ -40,13 +40,13 @@ function E.eventOffset(pattern,i,n)
     end
     return nil,nil
 end
-function E.bankAdvice(mode,carry,remaining)
+function E.bankAdvice(mode,carry,remaining,capacity)
     if carry<=0 then return false end
-    if mode=="haul" then return carry==R.Capacity or remaining<=10 end
+    if mode=="haul" then return carry==(capacity or R.Capacity) or remaining<=10 end
     return carry>=7 or remaining<=10
 end
-function E.canDeposit(mode,carry,remaining)
-    return carry>0 and (mode~="haul" or carry==R.Capacity or remaining<=10)
+function E.canDeposit(mode,carry,remaining,capacity)
+    return carry>0 and (mode~="haul" or carry==(capacity or R.Capacity) or remaining<=10)
 end
 function E.tutorial(step,signal)
     if step==0 and signal=="pickup" then return 1 end

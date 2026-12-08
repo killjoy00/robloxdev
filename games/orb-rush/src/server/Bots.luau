@@ -20,10 +20,10 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
-    if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.Capacity end
+    if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.capacity(score) end
     if mode=="teams" and teamGoal and not teamGoal.complete and remaining>15 then
         -- Cooperate toward full-haul goals, but bank safely if no fitting orb remains.
-        shouldBank=score.carry==Rules.Capacity
+        shouldBank=score.carry==Rules.capacity(score)
     end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
@@ -56,7 +56,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     if not shouldBank and not power and score.carry<=6 and remaining>15 and pickups then
         local nearest,distance=nil,12
         for _,pickup in ipairs(pickups) do
-            if pickup.kind~="jump" and pickup.part.Parent then
+            if pickup.kind~="jump" and (pickup.kind~="capacity" or Rules.capacity(score)<Rules.MaxCapacity) and pickup.part.Parent then
                 local d=(pickup.part.Position-bot.pos).Magnitude
                 if d<distance then nearest,distance=pickup.part,d end
             end
