@@ -2,6 +2,7 @@
 local Run=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
 local P=require(game:GetService("ReplicatedStorage").Shared.PresentationRules)
+local Clarity=require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)
 local Scene={}
 local UI=require(script.Parent.UI)
 function Scene.create(player,gui)
@@ -50,8 +51,8 @@ function Scene.create(player,gui)
             focus=Vector3.new(0,2,0); local a=math.rad(-48+42*f)
             position=Vector3.new(math.sin(a)*76,47-10*f,math.cos(a)*76)
         else
-            focus=Vector3.new(0,8.2,183); local a=math.rad(-24+24*f)
-            position=focus+Vector3.new(math.sin(a)*25,7-1.5*f,-math.cos(a)*25)
+            focus=Vector3.new(table.unpack(Clarity.podium))+Vector3.new(0,5.5,0); local a=math.rad(25+15*f)
+            position=focus+Vector3.new(math.sin(a)*23,7-1.5*f,-math.cos(a)*23)
         end
         shot.camera.CFrame=CFrame.lookAt(position,focus); shot.camera.Focus=CFrame.new(focus)
     end)
