@@ -17,7 +17,7 @@ jobs:
           persist-credentials: true
       - name: Fetch exact candidate and bundle modules and tests
         run: |
-          git fetch origin 19d72cdeb79d61b3370000a1d9519b506db670f6
+          git fetch origin d83515f354b1865d10668a57fe4505fb5fb92254
           python3 games/under-pressure/tests/prepare-reliability-engine.py
       - name: Run in an isolated Roblox engine task based on revision 32
         env:
