@@ -2,7 +2,7 @@
 -- collision geometry. Reuse the catalogue; do not create 240 visual worlds.
 assert(game.PlaceId==130425295935465 and game.GameId==10780662936)
 local folder=Instance.new("Folder"); folder.Name="Isolated placement stress"; folder.Parent=workspace
-local map=__Arena.build(folder,stressArena)
+local map=__Arena.build(folder,stressArena,nil,true)
 local cat=__FeaturePlacement.catalog(map,stressArena)
 local modes=__Arcade.ModeOrder
 local signatures={}; local attempts=0; local maxAttempt=0; local retry={}; local modeCounts={}
@@ -45,7 +45,7 @@ assert(distinct>=230,stressArena.." insufficient variety "..distinct)
 map.folder:Destroy()
 -- Sample all six modes through actual materialization and reserved rewards.
 for i,mode in ipairs(modes) do
-    local built,valid,reason=__RoundLayout.build(folder,stressArena,mode,Random.new(i+3108))
+    local built,valid,reason=__RoundLayout.build(folder,stressArena,mode,Random.new(i+3108),true)
     assert(valid,stressArena.." materialization "..mode.." "..tostring(reason))
     assert(__RoundLayout.valid(built,mode))
     local orbs=Instance.new("Folder"); orbs.Parent=folder

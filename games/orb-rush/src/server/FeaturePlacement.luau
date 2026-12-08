@@ -55,6 +55,14 @@ local function shuffled(rng,items)
     return out
 end
 local function ground(x,z) return Vector3.new(x,0,z) end
+function P.fingerprint(map)
+    local rows={}
+    for _,e in ipairs(C.solids(map.folder,map.mechanism)) do
+        local b=e.bounds
+        table.insert(rows,string.format("%s:%.3f,%.3f,%.3f,%.3f,%.3f,%.3f",e.part.Name,b.x,b.y,b.z,b.hx,b.hy,b.hz))
+    end
+    table.sort(rows); return table.concat(rows,";")
+end
 function P.catalog(map,id)
     local cfg=Identity.Config[id]
     local solids=C.solids(map.folder,map.mechanism)
@@ -93,13 +101,15 @@ function P.catalog(map,id)
         assert(best,"unavailable spawn "..i)
         table.insert(fixed,P.foot("spawn"..i,"spawn",best,nil,1.5,2)); table.insert(spawns,best+Vector3.new(0,3,0))
     end
-    local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},vaults={}}
+    local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},relaySites={},chargeSites={},vaults={},fingerprint=P.fingerprint(map)}
     local function staticFree(foot) return P.free(fixed,foot) end
     for x=-48,48,4 do for z=-48,48,4 do
         local p=ground(x,z)
         if p.Magnitude>=22 and supported(p) then
             if safe(p,7,8) and staticFree(P.foot("candidate","pad",p,nil,6,4)) then table.insert(cat.pads,p) end
             if safe(p,4,6) and staticFree(P.foot("candidate","site",p,nil,3,2)) then table.insert(cat.sites,p) end
+            if safe(p,7,7) and staticFree(P.foot("candidate","event",p,nil,6,2)) then table.insert(cat.relaySites,p) end
+            if safe(p,5.5,6) and staticFree(P.foot("candidate","event",p,nil,4.5,2)) then table.insert(cat.chargeSites,p) end
         end
     end end
     -- Require a real, continuously walkable strip and a useful radial route:
@@ -168,6 +178,7 @@ function P.catalog(map,id)
             table.insert(cat.vaults,{{Vector3.zero,a},{a,b},{b,Vector3.zero}})
         end
     end end
+    if id=="sky" then assert(#cat.raised>0,"raised Sky ring has no valid approach") end
     assert(#cat.pads>=padCount and #cat.rails>0 and #cat.shortcuts>0 and #cat.rings>=cfg.count and #cat.vaults>0,"ORB_PLACEMENT_CATALOG "..id.." pads="..#cat.pads.." rails="..#cat.rails.." shortcuts="..#cat.shortcuts.." rings="..#cat.rings.." vaults="..#cat.vaults)
     return cat
 end
@@ -232,13 +243,13 @@ function P.plan(cat,mode,rng,maxAttempts)
             if not plan.capacity then failure="capacity" end
         end
         if not failure then
-            local function site(key,kind,radius)
-                for _,p in ipairs(shuffled(rng,cat.sites)) do
+            local function site(key,kind,radius,candidates)
+                for _,p in ipairs(shuffled(rng,candidates or cat.sites)) do
                     if add(ledger,P.foot(key,kind,p,nil,radius,2)) then return p end
                 end
             end
-            if mode~="vault" then plan.relay=site("relay","event",6); if not plan.relay then failure="relay" end end
-            if mode=="vault" or mode=="haul" then plan.charge=site("charge","event",4.5); if not plan.charge then failure="charge" end end
+            if mode~="vault" then plan.relay=site("relay","event",6,cat.relaySites); if not plan.relay then failure="relay" end end
+            if mode=="vault" or mode=="haul" then plan.charge=site("charge","event",4.5,cat.chargeSites); if not plan.charge then failure="charge" end end
             if mode=="power" or mode=="coop" then
                 for i=1,3 do local p=site("power"..i,"pickup",3); if not p then failure="power"; break end; table.insert(plan.powerSites,p) end
             end

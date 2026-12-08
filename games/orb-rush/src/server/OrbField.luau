@@ -21,6 +21,7 @@ function Field.create(orbFolder,rng,context)
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
         if not Placement.orbFree(map.plan,pos,elevated) then return false end
+        if map.plan and map.identity and map.identity.mode=="vault" and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)

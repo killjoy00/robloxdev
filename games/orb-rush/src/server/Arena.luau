@@ -129,8 +129,8 @@ local function ramp(parent,from,to,width,color)
     local length=(to-from).Magnitude
     return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
 end
-function Arena.build(parent,id,layoutRng)
-    Imported.preload()
+function Arena.build(parent,id,layoutRng,noImportedArt)
+    if not noImportedArt then Imported.preload() end
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
     Look.light(id,theme)
@@ -214,8 +214,10 @@ function Arena.build(parent,id,layoutRng)
             end
         end)
     end
-    landmark(sceneKey,Vector3.new(-87,id=="sky" and -5 or 0,0),24,19,math.pi/2)
-    landmark(sceneKey,Vector3.new(87,id=="sky" and -5 or 0,0),24,19,-math.pi/2)
+    if not noImportedArt then
+        landmark(sceneKey,Vector3.new(-87,id=="sky" and -5 or 0,0),24,19,math.pi/2)
+        landmark(sceneKey,Vector3.new(87,id=="sky" and -5 or 0,0),24,19,-math.pi/2)
+    end
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
