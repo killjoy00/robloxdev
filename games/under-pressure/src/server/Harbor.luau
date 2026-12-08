@@ -129,13 +129,13 @@ function H.new(notify,activate,canBoard,changed,partyCode,shipFor)
   if #ready<Queue.specs[key].min then return abort("Crew changed before departure.")end
   local t={place=game.PlaceId,privateId=privateId,ids=memberIds,mode=Queue.specs[key].mode,expires=os.time()+1800,partyCode=partyCode(),ship=shipFor(memberIds[1]),originJob=game.PrivateServerId=="" and game.JobId or nil,bay=key}
   if not Routing.expeditionTicket(t,privateId,game.PlaceId,os.time())then return abort("Submarine crew ticket invalid. Board again.")end
-  local saved,result=pcall(function()return tickets:SetAsync(privateId,t,1800)end)
-  if not saved or result==false then warn("[DeepTrouble] departure ticket write failed");return abort("Departure service unavailable. Your profile is safe.")end
+  local saved=Routing.writeMemory(tickets,privateId,t,1800)
+  if not saved then warn("[DeepTrouble] departure ticket write failed");return abort("Departure service unavailable. Your profile is safe.")end
   for _,p in ipairs(ready)do if p.Parent==Players then activate(p,"passage",{id=privateId,bay=key,ship=t.ship,count=#ready})end end
   task.wait(3.8)
   local remaining,remainingIds={},{};for _,p in ipairs(ready)do if p.Parent==Players and atBay(p,key) and self.pending[tostring(p.UserId)]then table.insert(remaining,p);table.insert(remainingIds,tostring(p.UserId))else fail(p,"You left the boarding area.")end end
   if #remaining<Queue.specs[key].min then pcall(function()tickets:RemoveAsync(privateId)end);return abort("Crew changed during departure.")end
-  if #remaining<#ready then t.ids=remainingIds;local updated,res=pcall(function()return tickets:SetAsync(privateId,t,1800)end);if not updated or res==false then return abort("Departure service unavailable. Board again.")end end
+  if #remaining<#ready then t.ids=remainingIds;local updated=Routing.writeMemory(tickets,privateId,t,1800);if not updated then return abort("Departure service unavailable. Board again.")end end
   ready=remaining
   for _,p in ipairs(ready)do local pending=self.pending[tostring(p.UserId)];pending.serverId=privateId;pending.deadline=os.clock()+45 end
   for first=1,#ready,50 do
