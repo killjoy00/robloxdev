@@ -498,6 +498,9 @@ for _,id in ipairs(__Rules.Maps) do
     assert(donor.carry==5 and recipient.carry==12 and recipient.bank==0)
     recipient.carry=0; assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],101,clear)==0)
     assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],103,clear)==5)
+    donor.carry=2; recipient.carry=12; assert(__Rules.upgradeCarry(recipient))
+    assert(__ArenaIdentity.relayCandidate(identity,"teams",teams,scores,1,from,positions,110,clear)==2)
+    assert(__ArenaIdentity.relay(identity,"teams",teams,scores,1,2,from,positions[2],110,clear)==1 and recipient.carry==13)
     mapReport[id].launchRings=#identity.rings; mapReport[id].raisedRings=raised; mapReport[id].skylineParts=#identity.skyline:GetChildren(); mapReport[id].vaultLegs=#identity.legs; mapReport[id].vaultChecks=checked; mapReport[id].vaultTravel=math.floor(travel)
     map.folder:Destroy()
 end

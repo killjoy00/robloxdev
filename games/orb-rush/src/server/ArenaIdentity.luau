@@ -327,7 +327,7 @@ function D.relayCandidate(state,mode,teams,scores,fromId,fromPos,positions,t,ray
     for id,pos in pairs(positions) do
         local s=scores[id]
         local distance=(fromPos-pos).Magnitude
-        if id~=fromId and s and s.carry<12 and I.sameSide(mode,teams[fromId],teams[id]) and t>=(state.relayReady[id] or 0) and distance<=state.config.relay
+        if id~=fromId and s and s.carry<(s.capacity==13 and 13 or 12) and I.sameSide(mode,teams[fromId],teams[id]) and t>=(state.relayReady[id] or 0) and distance<=state.config.relay
             and (distance<.01 or not ray(fromPos,pos)) and (distance<bestDistance-.001 or (math.abs(distance-bestDistance)<=.001 and (not best or id<best))) then
             best,bestDistance=id,distance
         end
