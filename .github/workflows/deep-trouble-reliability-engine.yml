@@ -1,0 +1,50 @@
+name: Deep Trouble isolated candidate engine acceptance
+on:
+  push:
+    branches: [qa/deep-trouble-reliability-engine]
+    paths: ['.github/workflows/deep-trouble-reliability-engine.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/qa/deep-trouble-reliability-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bundle pinned candidate modules and tests
+        run: python3 games/under-pressure/tests/prepare-reliability-engine.py
+      - name: Run in an isolated Roblox engine task based on revision 32
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ROBLOX_API_KEY"
+          u=10780662763;p=111700655370661;v=32
+          mkdir -p engine-results
+          api(){ curl -fsS --max-time 40 -H "x-api-key: $ROBLOX_API_KEY" "$@"; }
+          api "https://apis.roblox.com/cloud/v2/universes/$u" > engine-results/universe.json
+          jq -e --arg u "$u" --arg p "$p" '.path==("universes/"+$u) and .rootPlace==("universes/"+$u+"/places/"+$p)' engine-results/universe.json >/dev/null
+          jq -n --rawfile script candidate-engine.luau '{script:$script,timeout:"120s"}' > /tmp/request.json
+          api -X POST -H 'Content-Type: application/json' --data-binary @/tmp/request.json "https://apis.roblox.com/cloud/v2/universes/$u/places/$p/versions/$v/luau-execution-session-tasks" > engine-results/task.json
+          path=$(jq -er .path engine-results/task.json)
+          [[ "$path" == universes/"$u"/places/"$p"/versions/"$v"/luau-execution-sessions/*/tasks/* ]]
+          for i in $(seq 1 55);do
+            api "https://apis.roblox.com/cloud/v2/$path?view=FULL" > engine-results/engine.json
+            state=$(jq -r .state engine-results/engine.json)
+            case "$state" in COMPLETE|FAILED|CANCELLED) break;;esac
+            sleep 3
+          done
+          jq -c '{state,output,error}' engine-results/engine.json
+          api "https://apis.roblox.com/cloud/v2/$path/logs" > engine-results/logs.json || true
+          test ! -s engine-results/logs.json || jq -c . engine-results/logs.json
+          jq -e '.state=="COMPLETE" and .error==null and (.output.results|tostring|contains("DT_CANDIDATE_ENGINE_COMPLETE"))' engine-results/engine.json >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-candidate-engine-evidence
+          path: engine-results/
+          if-no-files-found: warn
