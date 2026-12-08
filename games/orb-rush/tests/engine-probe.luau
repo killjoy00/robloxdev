@@ -264,6 +264,30 @@ for _,id in ipairs(__Rules.Maps) do
         prev=pos; checked+=1
     end
     assert(travel>65,id.." vault route too short")
+    -- New ring/skyline art must preserve at least one clear camera approach
+    -- to every pad and sampled vault position with final signals active.
+    local sightChecks=0
+    for _,elapsed in ipairs({0,18,36,54,72,80}) do
+        local pos=__ArenaIdentity.step(identity,elapsed)
+        __StageMechanics.step(map.mechanism,elapsed,{},elapsed>=75)
+        local visible=__ArenaClarity.visibleParts(map.folder)
+        local approachTargets={pos}
+        for _,pad in ipairs(map.pads) do table.insert(approachTargets,pad.pos) end
+        for _,target in ipairs(approachTargets) do
+            local clear=0
+            for _,direction in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+                local runner=target+direction*4+Vector3.new(0,3,0)
+                local eye=runner+direction*7+Vector3.new(0,4,0)
+                if math.abs(eye.X)<=55 and math.abs(eye.Z)<=55 then
+                    sightChecks+=1
+                    local avatar=runner+Vector3.new(0,1,0)
+                    if not __ArenaClarity.sightlineParts(visible,eye,target+Vector3.new(0,1.4,0),nil) and not __ArenaClarity.sightlineParts(visible,eye,avatar,nil) then clear+=1 end
+                end
+            end
+            assert(clear>0,id.." no clear new-art camera approach at "..tostring(target).." t="..elapsed)
+        end
+    end
+    mapReport[id].identitySightChecks=sightChecks
     local ringRider=Instance.new("Part"); ringRider.Anchored=true; ringRider.Parent=folder
     local humanoid={ChangeState=function() end}
     __ArenaIdentity.step(identity,0)

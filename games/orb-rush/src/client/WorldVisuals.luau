@@ -19,6 +19,9 @@ local transient=Pool.new(localFX,96)
 local persistent=Pool.new(localFX,160)
 local signatureFX=require(script.Parent.SignatureFX).create(localFX)
 local effectRound,effectPhase=nil,nil
+local finaleGrade=nil
+local finaleMix=0
+localFX.Destroying:Connect(function() if finaleGrade then finaleGrade:Destroy(); finaleGrade=nil end end)
 local orbArt=require(script.Parent.OrbArt).create(localFX)
 local holograms=require(script.Parent.WorldHolograms).create(localFX)
 local flying={}
@@ -302,6 +305,20 @@ end
     local self={}
     function self.update(state,t,root,motion,quality)
     if quality then budget=quality end
+    -- A modest client-only color lift, never fog, strobe, or reduced visibility.
+    -- Perimeter signals remain readable even on low-graphics clients.
+    local finale=state and state.playing and state.finalRush and state.identity and state.identity.color
+    local low=state and state.profile and state.profile.settings and state.profile.settings.lowGraphics
+    if finale and not low then
+        if not finaleGrade then
+            finaleGrade=Instance.new("ColorCorrectionEffect"); finaleGrade.Name="Orb Rush Final Rush Grade"; finaleGrade.Parent=game:GetService("Lighting")
+        end
+        finaleMix=motion and math.min(1,finaleMix+.10) or 1
+        finaleGrade.TintColor=Color3.new(1,1,1):Lerp(Color3.fromRGB(table.unpack(state.identity.color)),.08*finaleMix)
+        finaleGrade.Brightness=.035*finaleMix; finaleGrade.Contrast=.018*finaleMix; finaleGrade.Saturation=.06*finaleMix
+    elseif finaleGrade then
+        finaleGrade:Destroy(); finaleGrade=nil; finaleMix=0
+    end
     if state then
         if effectRound~=nil and (state.round~=effectRound or (state.phase~=effectPhase and (state.phase=="WAITING" or state.phase=="INTERMISSION"))) then signatureFX.clear() end
         effectRound=state.round; effectPhase=state.phase

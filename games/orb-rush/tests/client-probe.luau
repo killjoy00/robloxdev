@@ -206,6 +206,12 @@ handler("launchRing",root.Position,Vector3.new(34,60,0),workspace:GetServerTimeN
 handler("teamPass",4,true,root.Position,root.Position+Vector3.new(4,0,0)); assert(string.find(lastText,"PASSED +4",1,true))
 handler("teamPass",4,false,root.Position,root.Position+Vector3.new(4,0,0)); assert(string.find(lastText,"RECEIVED +4",1,true))
 handler("finalRush","SKY SURGE",Color3.new(1,1,1)); assert(lastText=="SKY SURGE • FINAL RUSH")
+state.finalRush=true; state.identity={color={158,194,255}}
+effects.update(state,workspace:GetServerTimeNow(),root,true)
+local lighting=game:GetService("Lighting")
+local grade=lighting:FindFirstChild("Orb Rush Final Rush Grade"); assert(grade and grade.Brightness>=0 and grade.Contrast<.025)
+state.finalRush=false; effects.update(state,workspace:GetServerTimeNow(),root,true)
+assert(not lighting:FindFirstChild("Orb Rush Final Rush Grade"),"final grade leaked")
 for _,style in ipairs({"pulse","shockwave","prism","firework","crown"}) do handler("bank",12,root.Position,Vector3.zero,style); assert(string.find(lastText,"FULL HAUL",1,true)) end
 state.profile.settings.motion=false
 handler("dash",root.Position,Vector3.new(1,0,0))

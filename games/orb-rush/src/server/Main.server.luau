@@ -404,10 +404,11 @@ end
 local function updateVault(remaining,announce)
     if not map.identity then return end
     local old=map.identity.leg
+    local wasMoving=map.identity.moving
     local pos=ArenaIdentity.step(map.identity,math.clamp(Rules.RoundSeconds-remaining,0,Rules.RoundSeconds))
     if mode=="vault" and pos then
         vaultPos=pos; vaultLeg=map.identity.leg or 1
-        if announce and old~=vaultLeg then fx:FireAllClients("vaultMove",vaultPos,map.identity.seconds) end
+        if announce and (old~=vaultLeg or (map.identity.moving and not wasMoving)) then fx:FireAllClients("vaultMove",vaultPos,map.identity.seconds) end
     end
 end
 local function deposit(id,s,pos,p,bot,bankTarget)
@@ -536,7 +537,7 @@ local function begin()
             fx:FireAllClients("eventPreview",spec.name,eventPreview.pos)
         end
         local e=Match.nextEvent(triggered,seconds)
-        if e then
+        if e and not finalRush then
             local preview=eventPreview and eventPreview.at==e.at and eventPreview or nil
             local pos=preview and preview.pos or map.hotspots[rng:NextInteger(1,#map.hotspots)]
             wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
