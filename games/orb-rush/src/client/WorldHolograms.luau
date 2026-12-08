@@ -13,8 +13,8 @@ function H.create(parent)
     local parts={}
     local marker=Instance.new("Part"); marker.Name="Local instruction beacon"; marker.Size=Vector3.new(.2,.2,.2)
     marker.Anchored=true; marker.CanCollide=false; marker.CanQuery=false; marker.CanTouch=false; marker.Transparency=1
-    local label=Instance.new("BillboardGui"); label.Size=UDim2.fromOffset(200,54); label.StudsOffset=Vector3.new(0,3.5,0); label.MaxDistance=65; label.AlwaysOnTop=false; label.Parent=marker
-    local text=Instance.new("TextLabel"); text.Size=UDim2.fromScale(1,1); text.BackgroundTransparency=1; text.TextColor3=cyan; text.TextStrokeTransparency=.22; text.Font=Enum.Font.GothamBlack; text.TextSize=16; text.TextWrapped=true; text.Parent=label
+    local label=Instance.new("BillboardGui"); label.Size=UDim2.fromOffset(150,28); label.StudsOffset=Vector3.new(0,2.0,0); label.MaxDistance=32; label.AlwaysOnTop=false; label.Parent=marker
+    local text=Instance.new("TextLabel"); text.Size=UDim2.fromScale(1,1); text.BackgroundTransparency=1; text.TextColor3=cyan; text.TextStrokeTransparency=.22; text.Font=Enum.Font.GothamMedium; text.TextSize=14; text.TextWrapped=true; text.Parent=label
     local function resize(n,color)
         while #parts>n do pool:release(table.remove(parts)) end
         while #parts<n do
@@ -30,10 +30,12 @@ function H.create(parent)
         if key~=currentKey then
             currentKey=key; resize(0,cyan)
         end
-        if lesson~=nil and lesson~=false then demonstration.update(lesson,state,root,t,motion) else demonstration.hide() end
+        -- Do not project a second robot over the real objective. Use the real orb,
+        -- bank, and a short floor trail plus the HUD guidance instead.
+        demonstration.hide()
         if preview and t<preview.untilAt+.25 then
             marker.Parent=parent; marker.Position=preview.pos+Vector3.new(0,3,0)
-            text.Text=preview.name.."\nAREA PREVIEW • "..math.max(0,math.ceil(preview.untilAt-t)).."s"; text.TextColor3=violet
+            text.Text=preview.name.." · "..math.max(0,math.ceil(preview.untilAt-t)).."s"; text.TextColor3=violet
             resize(preview.count,violet)
             for i,p in ipairs(parts) do
                 local x,z=Formation.offset(preview.pattern,i,preview.count,preview.turn)
@@ -46,9 +48,9 @@ function H.create(parent)
             if not target then marker.Parent=nil; resize(0,cyan); return end
             marker.Parent=parent; marker.Position=target
             local color=lesson==1 and gold or (lesson==2 and violet or cyan)
-            text.Text=lesson==0 and "01  COLLECT\nWalk to the glowing orb" or (lesson==1 and "02  BANK\nCarry it to the gold circle" or "03  DASH\nQ / X / DASH")
+            text.Text=lesson==0 and "Collect" or (lesson==1 and "Bank" or "Dash")
             text.TextColor3=color
-            resize(lesson==2 and 5 or 8,color)
+            resize(lesson==2 and 3 or 4,color)
             local start=root.Position; local flat=Vector3.new(target.X-start.X,0,target.Z-start.Z)
             for i,p in ipairs(parts) do
                 local fraction=i/(#parts+1)
