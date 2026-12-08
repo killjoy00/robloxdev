@@ -7,6 +7,7 @@ local Routes=require(script.Parent:WaitForChild("ArenaRoutes"))
 local LayoutPlan=require(game:GetService("ReplicatedStorage").Shared.ArenaLayoutPlan)
 local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
 local Imported=require(script.Parent:WaitForChild("ImportedModels"))
+local Jewels=require(script.Parent:WaitForChild("OrbJewels"))
 Imported.preload()
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
@@ -408,40 +409,23 @@ function Arena.lobby(parent)
     return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
 function Arena.refreshOrbArt(orb)
-    local kind=orb:GetAttribute("Kind")
-    if Imported.attachOrb(orb,kind) then
-        local fallback=orb:FindFirstChild("Rare orb halo")
-        if fallback then fallback:Destroy() end
-    elseif kind=="purple" and Imported.attachRare(orb) then
-        local fallback=orb:FindFirstChild("Rare orb halo")
-        if fallback then fallback:Destroy() end
-    end
+    Jewels.build(orb,orb:GetAttribute("Kind"))
 end
 function Arena.orb(parent,kind,position)
     local size=kind=="purple" and 2.6 or (kind=="gold" and 2.1 or 1.65)
     local p=flat(parent,kind.." orb",position.X,position.Y,position.Z,size,size,size,Arena.Colors[kind],Enum.Material.Neon,false)
-    p.Shape=kind=="gold" and Enum.PartType.Block or Enum.PartType.Ball; p.CanQuery=false
-    if kind=="gold" then p.CFrame=CFrame.new(position)*CFrame.Angles(0,0,math.pi/4); p.Material=Enum.Material.Glass; p.Transparency=.08 end
+    p.Shape=Enum.PartType.Ball; p.CanQuery=false
     p:SetAttribute("Kind",kind); p:SetAttribute("OriginY",position.Y)
-    -- Shell geometry is a non-colliding visual child, never a second pickup.
-    local attShell=Instance.new("Attachment"); attShell.Name="Orb shell"; attShell.Parent=p
-    local imported=Imported.attachOrb(p,kind) or (kind=="purple" and Imported.attachRare(p))
-    local artKey=({cyan="spark-orb",gold="sun-orb",purple="nova-orb"})[kind]
-    if artKey and not p:FindFirstChild("Imported "..artKey) then
-        Imported.whenReady(artKey,p,function() Arena.refreshOrbArt(p) end)
-    end
-    if kind~="cyan" and not imported then
-        local shell=Instance.new("SelectionSphere"); shell.Name="Rare orb halo"; shell.Adornee=p; shell.Color3=p.Color; shell.SurfaceTransparency=1; shell.Transparency=.3; shell.Parent=p
-    end
-    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.5; l.Range=5.5; l.Enabled=false; l.Parent=p
+    Jewels.build(p,kind)
+    local l=Instance.new("PointLight"); l.Color=p.Color; l.Brightness=.35; l.Range=4.0; l.Enabled=false; l.Parent=p
     if kind~="cyan" then
-        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(38,20); label.StudsOffset=Vector3.new(0,1.75,0); label.MaxDistance=22; label.AlwaysOnTop=false; label.Enabled=false; label.Parent=p
+        local label=Instance.new("BillboardGui"); label.Name="Orb value"; label.Size=UDim2.fromOffset(38,20); label.StudsOffset=Vector3.new(0,1.9,0); label.MaxDistance=15; label.AlwaysOnTop=false; label.Enabled=false; label.Parent=p
         local value=Instance.new("TextLabel"); value.Size=UDim2.fromScale(1,1); value.BackgroundTransparency=1; value.Text=kind=="gold" and "+3" or "+5"; value.TextColor3=p.Color; value.TextStrokeTransparency=.45; value.Font=Enum.Font.GothamMedium; value.TextSize=14; value.Parent=label
     end
     local att=Instance.new("Attachment"); att.Parent=p
     local emitter=Instance.new("ParticleEmitter")
     emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"; emitter.Color=ColorSequence.new(p.Color); emitter.LightEmission=.8
-    emitter.Enabled=false; emitter.Rate=kind=="purple" and 1 or 0; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
+    emitter.Enabled=false; emitter.Rate=kind=="purple" and .65 or 0; emitter.Lifetime=NumberRange.new(.35,.6); emitter.Speed=NumberRange.new(.3,1.2)
     emitter.Size=NumberSequence.new(.35,0); emitter.Parent=att
     return p
 end
