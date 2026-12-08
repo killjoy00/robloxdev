@@ -74,7 +74,9 @@ local function place(p,pos)
     st.spawn=pos; Movement.reset(st,pos,clock())
     local root,hum=rootFor(p)
     if root and hum then
-        p.Character:PivotTo(CFrame.new(pos,Vector3.new(0,pos.Y,0)==pos and pos+Vector3.new(0,0,-1) or Vector3.new(0,pos.Y,0)))
+        local look=pos.Z>120 and Vector3.new(0,pos.Y,Arena.Lobby.Z+25) or Vector3.new(0,pos.Y,0)
+        if (look-pos).Magnitude<.01 then look=pos+Vector3.new(0,0,-1) end
+        p.Character:PivotTo(CFrame.lookAt(pos,look))
         root.AssemblyLinearVelocity=Vector3.zero
         local countdown=phase=="COUNTDOWN" and participants[p.UserId]==p
         p.Character:SetAttribute("OrbRushActive",phase=="PLAYING" and participants[p.UserId]==p)

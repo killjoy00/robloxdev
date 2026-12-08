@@ -625,3 +625,18 @@ assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
 assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
+
+-- Actual geometry checks in engine smoke complement this pure boundary policy.
+local Clarity=require("../src/shared/ClarityPlan")
+assert(Clarity.outside(83,0,12,9))
+assert(not Clarity.outside(64,0,8,4))
+assert(Clarity.outside(0,-80,10,15))
+local zone={x=0,y=0,z=0,radius=7,height=8}
+assert(Clarity.intersectsZone(zone,{x=5,y=2,z=0,hx=1,hy=2,hz=1}))
+assert(not Clarity.intersectsZone(zone,{x=5,y=.12,z=0,hx=1,hy=.1,hz=1}))
+assert(not Clarity.intersectsZone(zone,{x=10,y=2,z=0,hx=1,hy=1,hz=1}))
+assert(Clarity.corridor({x=0,y=2,z=185,hx=3,hy=2,hz=2}))
+assert(not Clarity.corridor({x=-34,y=1.5,z=185,hx=4,hy=1.5,hz=3}))
+assert(not Clarity.corridor({x=0,y=.02,z=185,hx=8,hy=.02,hz=48}))
+assert(Clarity.vaults[3][3]==24)
+print("ORB_CLARITY_GEOMETRY_POLICY_PASS")

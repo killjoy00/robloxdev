@@ -8,6 +8,8 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("ClarityPlan","src/shared/ClarityPlan.luau",{}),
+    ("ArenaClarity","src/server/ArenaClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("Match","src/shared/Match.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("PoolLedger","src/shared/PoolLedger.luau",{}),
     ("MechanicRules","src/shared/MechanicRules.luau",{}),
@@ -25,10 +27,9 @@ modules=[
     ("Arena","src/server/Arena.luau",{
         'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
         'require(script.Parent:WaitForChild("SignatureArt"))':"SignatureArt",
-        'require(script.Parent:WaitForChild("EnvironmentStory"))':"EnvironmentStory",
-        'require(script.Parent:WaitForChild("LobbyArt"))':"LobbyArt",
+        'require(script.Parent:WaitForChild("ArenaClarity"))':"ArenaClarity",
+        'require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)':"ClarityPlan",
         'require(script.Parent:WaitForChild("ArenaRoutes"))':"Routes",
-        'require(script.Parent:WaitForChild("ArtKit"))':"ArtKit",
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
         'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
     }),

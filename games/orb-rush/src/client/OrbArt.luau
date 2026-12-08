@@ -1,67 +1,107 @@
--- Collectible ornament animation lives exclusively on the client.
-local Pool=require(script.Parent.EffectPool)
+-- Polished close-range collectible display. Rotate the actual jewel meshes
+-- locally, never the authoritative root. No orbiting filler cubes.
 local A={}
+local keys={cyan="spark-orb",gold="sun-orb",purple="nova-orb"}
+local function release(entry)
+    for p,old in pairs(entry.hidden) do if p.Parent then p.LocalTransparencyModifier=old end end
+    entry.proxy:Destroy()
+end
+local function make(root,parent)
+    local key=keys[root:GetAttribute("Kind")]
+    local model=key and root:FindFirstChild("Imported "..key)
+    if not model or not model:IsA("Model") then return nil end
+    local original={}
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then table.insert(original,p) end end
+    if #original==0 or #original>8 then return nil end
+    local proxy=model:Clone()
+    if not proxy then return nil end
+    local n=0
+    for _,p in ipairs(proxy:GetDescendants()) do
+        if p:IsA("MeshPart") then
+            n+=1; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+            p.LocalTransparencyModifier=0
+            for _,child in ipairs(p:GetChildren()) do
+                if not (child:IsA("SurfaceAppearance") or child:IsA("Decal") or child:IsA("Texture")) then child:Destroy() end
+            end
+        end
+    end
+    if n~=#original then proxy:Destroy(); return nil end
+    proxy.WorldPivot=CFrame.new(root.Position)
+    proxy.Name="Animated "..key
+    proxy.Parent=parent
+    local hidden={}
+    for _,p in ipairs(original) do hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
+    return {proxy=proxy,hidden=hidden,generation=root:GetAttribute("Generation"),source=model,count=n}
+end
 function A.create(parent)
-    local pool=Pool.new(parent,120)
+    local folder=Instance.new("Folder"); folder.Name="Local polished collectibles"; folder.Parent=parent
     local entries={}
     local candidates={}
     local nextScan=0
-    local colors={cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
     local self={}
     function self.update(orbs,focus,t,quality,motion)
-        local alive={}
-        local count=0
-        local limit=quality.avatarDistance<=48 and 15 or 36
         if t>=nextScan then
             nextScan=t+.25; table.clear(candidates)
             if focus then
-                for _,orb in ipairs(orbs:GetChildren()) do
-                    if orb:IsA("BasePart") then
-                        local distance=(orb.Position-focus).Magnitude
-                        local light=orb:FindFirstChildOfClass("PointLight")
-                        local emitter=orb:FindFirstChildWhichIsA("ParticleEmitter",true)
-                        local kind=orb:GetAttribute("Kind")
-                        if light then light.Enabled=kind~="cyan" and distance<quality.orbDistance*.65 end
-                        if emitter then emitter.Enabled=kind~="cyan" and motion and quality.particles>.3 and distance<quality.orbDistance*.65 end
-                        if distance<quality.orbDistance then table.insert(candidates,{orb=orb,distance=distance}) end
+                for _,root in ipairs(orbs:GetChildren()) do
+                    if root:IsA("BasePart") and keys[root:GetAttribute("Kind")] then
+                        local distance=(root.Position-focus).Magnitude
+                        table.insert(candidates,{root=root,distance=distance})
                     end
                 end
                 table.sort(candidates,function(a,b) return a.distance<b.distance end)
             end
         end
+        local alive={}
+        local animated=0
+        local cap=quality.avatarDistance<=48 and 6 or (quality.avatarDistance<=72 and 12 or 18)
+        local range=math.min(quality.orbDistance,quality.avatarDistance<=48 and 24 or 40)
+        local labelled,lit,sparkled=0,0,0
         for _,candidate in ipairs(candidates) do
-            local orb=candidate.orb
-            local kind=orb:GetAttribute("Kind")
-            if orb.Parent==orbs and kind and colors[kind] and focus and (orb.Position-focus).Magnitude<quality.orbDistance and count<limit then
-                count+=1; alive[orb]=true
-                local generation=orb:GetAttribute("Generation")
-                local e=entries[orb]
-                if e and e.generation~=generation then for _,p in ipairs(e.parts) do pool:release(p) end; e=nil end
-                if not e then e={generation=generation,parts={}}; entries[orb]=e end
-                local n=kind=="cyan" and 1 or (kind=="gold" and 2 or 3)
-                if quality.avatarDistance<=48 then n=math.min(n,2) end
-                if not motion then n=1 end
-                while #e.parts>n do pool:release(table.remove(e.parts)) end
-                while #e.parts<n do
-                    local p=pool:acquire("Orb ornament",colors[kind],.20,orb.Position)
-                    if not p then break end
-                    table.insert(e.parts,p)
+            local root=candidate.root
+            if root.Parent~=orbs then continue end
+            local kind=root:GetAttribute("Kind")
+            if not keys[kind] then continue end
+            local distance=focus and (root.Position-focus).Magnitude or math.huge
+            local light=root:FindFirstChildOfClass("PointLight")
+            if light then
+                light.Enabled=kind~="cyan" and distance<range and lit<6
+                if light.Enabled then lit+=1 end
+                light.Brightness=.45+(motion and .10*(.5+.5*math.sin(t*2.2+root.Position.X*.23)) or .05)
+            end
+            local emitter=root:FindFirstChildWhichIsA("ParticleEmitter",true)
+            if emitter then
+                emitter.Enabled=kind=="purple" and motion and distance<18 and quality.particles>.3 and sparkled<4
+                if emitter.Enabled then sparkled+=1 end
+            end
+            local tag=root:FindFirstChild("Orb value")
+            if tag and tag:IsA("BillboardGui") then
+                tag.Enabled=distance<22 and labelled<5
+                if tag.Enabled then labelled+=1 end
+            end
+            if motion and distance<range and animated<cap then
+                local e=entries[root]
+                if e then
+                    local valid=e.generation==root:GetAttribute("Generation") and e.source.Parent==root
+                    if valid then for p in pairs(e.hidden) do if not p:IsDescendantOf(e.source) then valid=false; break end end end
+                    if not valid then release(e); entries[root]=nil; e=nil end
                 end
-                local spin=motion and t*(kind=="purple" and 1.8 or 2.6) or 0
-                for i,p in ipairs(e.parts) do
-                    local a=spin+(i-1)*math.pi*2/n
-                    local radius=orb.Size.X*.73
-                    local offset=Vector3.new(math.cos(a)*radius,kind=="cyan" and .35 or math.sin(a*2)*.35,math.sin(a)*radius)
-                    p.Shape=kind=="cyan" and Enum.PartType.Ball or Enum.PartType.Block
-                    p.Size=kind=="cyan" and Vector3.new(.16,.16,.16) or (kind=="gold" and Vector3.new(.12,.30,.12) or Vector3.new(.18,.36,.18))
-                    p.CFrame=CFrame.new(orb.Position+offset)*CFrame.Angles(a*.6,a,math.pi/4)
-                    p.Transparency=.25
+                if not e then e=make(root,folder); entries[root]=e end
+                if e then
+                    animated+=1; alive[root]=true
+                    local phase=t+root.Position.X*.071+root.Position.Z*.053
+                    local lift=math.sin(phase*2.3)*.12
+                    local yaw=phase*(kind=="cyan" and .75 or (kind=="gold" and .92 or .58))
+                    local tilt=kind=="purple" and .12*math.sin(phase*1.4) or .04*math.sin(phase*2)
+                    e.proxy:PivotTo(CFrame.new(root.Position+Vector3.new(0,lift,0))*CFrame.Angles(tilt,yaw,tilt*.4))
                 end
             end
         end
-        for orb,e in pairs(entries) do
-            if not alive[orb] then for _,p in ipairs(e.parts) do pool:release(p) end; entries[orb]=nil end
-        end
+        for root,e in pairs(entries) do if not alive[root] then release(e); entries[root]=nil end end
+    end
+    function self.destroy()
+        for _,e in pairs(entries) do release(e) end
+        table.clear(entries); folder:Destroy()
     end
     return self
 end

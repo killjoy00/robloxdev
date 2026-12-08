@@ -1,0 +1,25 @@
+{
+  "source_commit": "27ba826783440da1b3c97f17f3de268b9ebe33aa",
+  "workflow_run": 47958034536,
+  "artifact": 16122890074,
+  "models": {
+    "companion-arm": {
+      "asset_id": "86174697187461",
+      "moderation": "Approved",
+      "triangles": 888,
+      "sha256": "4478fd5bed69182b327ad54389d012be9e98365387da5833e3923ba566c82cba"
+    },
+    "companion-thigh": {
+      "asset_id": "97435644547956",
+      "moderation": "Approved",
+      "triangles": 976,
+      "sha256": "1b00cb1992d0c9817bd81ad9f44f44c7553863fc037ef22b97f309703aa37ced"
+    },
+    "companion-shin": {
+      "asset_id": "81435199548405",
+      "moderation": "Approved",
+      "triangles": 976,
+      "sha256": "56117b163dc33caead29d6bd140c81351aa76ead5bdb7efad8ae98ef854e0ac5"
+    }
+  }
+}

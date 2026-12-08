@@ -2,7 +2,7 @@
 -- live match simulation, scoring changes or publication.
 assert(game.PlaceId==130425295935465 and game.GameId==10780662936,"wrong place")
 local folder=Instance.new("Folder"); folder.Name="OrbRushTrialEphemeralProbe"; folder.Parent=workspace
-local names={"spark-orb","sun-orb","nova-orb","companion-head","companion-torso","companion-shoulder","companion-hand","companion-boot"}
+local names={"spark-orb","sun-orb","nova-orb","companion-head","companion-torso","companion-shoulder","companion-hand","companion-boot","companion-arm","companion-thigh","companion-shin"}
 local loaded={}
 local deadline=os.clock()+55
 repeat
@@ -34,11 +34,47 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
     elseif obj:IsA("SurfaceGui") then displays+=1
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=120 and billboards<=9 and displays==3 and prompts==3,"lobby clutter or lost destinations")
+assert(parts<=110 and billboards<=6 and displays==3 and prompts==3,"lobby clutter or lost destinations")
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
 assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Imported spark-orb"))
+-- Verify the open central approach from actual rotated part geometry.
+local lobbyBlocks={}
+for _,p in ipairs(lobby.folder:GetDescendants()) do
+    if p:IsA("BasePart") and p.Transparency<.95 and __ClarityPlan.corridor(__ArenaClarity.bounds(p)) then
+        table.insert(lobbyBlocks,p.Name)
+    end
+end
+assert(#lobbyBlocks==0,"lobby sightline obstructions: "..table.concat(lobbyBlocks,", "))
+assert(math.abs(lobby.podium[1].X-__ClarityPlan.podium[1])<.01)
+local mapReport={}
+for _,id in ipairs(__Rules.Maps) do
+    local map=__Arena.build(folder,id)
+    local solids=__ArenaClarity.solids(map.folder)
+    local blockers={}
+    for _,zone in ipairs(__ArenaClarity.zones(map)) do
+        local blocker=__ArenaClarity.obstruction(zone,solids)
+        if blocker then table.insert(blockers,zone.name..":"..blocker.Name) end
+    end
+    assert(#blockers==0,id.." blocked protected areas: "..table.concat(blockers,", "))
+    assert(__ArenaClarity.scenicModel(map.scenery),id.." scenery intrudes onto field")
+    for _,obj in ipairs(map.folder:GetDescendants()) do
+        if obj:IsA("BasePart") and obj.CanCollide then
+            assert(obj.Name~="Cargo stack" and obj.Name~="Ruined stone gate" and obj.Name~="Research block" and obj.Name~="Reactor housing" and obj.Name~="Track divider" and obj.Name~="Cargo container",id.." legacy decorative collision")
+        end
+    end
+    -- Moving vault visual ring must stay out of the route and ground pad headroom.
+    for _,pos in ipairs(map.vaults) do
+        __Arena.setVault(map,pos)
+        assert(map.activeVault and map.activeVault.Parent==map.folder)
+        for _,p in ipairs(map.activeVault:GetDescendants()) do if p:IsA("BasePart") then assert(not p.CanCollide and not p.CanQuery and not p.CanTouch) end end
+    end
+    local expected=({stadium=5,sky=9,temple=4,reactor=5,frost=4,harbor=4})[id]
+    assert(#map.pads==expected,id.." pad count")
+    mapReport[id]={pads=#map.pads,moved=map.padMoves,vaultMoves=map.vaultMoves,spawnMoves=map.spawnMoves,protected=#map.pads+4+#map.spawns,obstructions=#blockers}
+    map.folder:Destroy()
+end
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Trial collectible roots"; orbFolder.Parent=folder
 local pool=__OrbPool.create(orbFolder,3)
 for _,kind in ipairs({"cyan","gold","purple"}) do
@@ -64,7 +100,7 @@ for i=1,6 do
     local pos=Vector3.new(i*12,100,0)
     local bot=__BotPresentation.create(bots,i,pos)
     assert(bot.head.art and bot.body.art and #bot.eyes==2 and bot.mouth)
-    for _,side in ipairs(bot.sides) do assert(side.shoulder.art and side.gauntlet.art and side.boot.art) end
+    for _,side in ipairs(bot.sides) do assert(side.shoulder.art and side.gauntlet.art and side.boot.art and side.upper.art and side.thigh.art and side.shin.art and side.badge) end
     local cf=CFrame.new(pos+Vector3.new(1,0,2))*CFrame.Angles(0,1,0)
     bot.model:PivotTo(cf)
     __BotPresentation.animate(bot,cf,true,.1,100)
@@ -77,4 +113,4 @@ for i=1,6 do
     bot.model:Destroy()
 end
 folder:Destroy()
-return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6}
+return "ORB_POLISH_ENGINE_PASS",game.PlaceVersion,loaded,{parts=parts,billboards=billboards,displays=displays,prompts=prompts,orbs=3,bots=6,corridorBlockers=#lobbyBlocks,maps=mapReport}
