@@ -155,11 +155,11 @@ function Arena.build(parent,id)
     local mid=floorColor:Lerp(theme.accent,.13)
     if id=="stadium" then
         for side=-1,1,2 do panel("Grand Prix asphalt straight",side*31,0,13,82,Enum.Material.Asphalt,dark,.13) end
-        for side=-1,1,2 do panel("Grand Prix turn",0,side*35,64,12,Enum.Material.Asphalt,dark,.13) end
+        for side=-1,1,2 do panel("Grand Prix turn",0,side*35,49,12,Enum.Material.Asphalt,dark,.13) end
     elseif id=="sky" then
         for side=-1,1,2 do
             panel("Flight recovery runway",side*23,0,12,91,Enum.Material.Metal,mid,.30)
-            panel("Cloud terminal apron",side*34,-31,16,14,Enum.Material.Metal,mid,.24)
+            panel("Cloud terminal apron",side*36,-31,10,14,Enum.Material.Metal,mid,.24)
         end
     elseif id=="temple" then
         for sx=-1,1,2 do for sz=-1,1,2 do
@@ -168,7 +168,7 @@ function Arena.build(parent,id)
     elseif id=="reactor" then
         for side=-1,1,2 do
             panel("Reactor steel corridor",side*29,side*8,13,76,Enum.Material.DiamondPlate,dark,.22)
-            panel("Coolant transfer bay",side*20,-side*29,19,12,Enum.Material.Metal,mid,.22)
+            panel("Coolant transfer bay",side*15,-side*29,12,12,Enum.Material.Metal,mid,.22)
         end
         for i=-3,3 do flat(map,"Grid line",i*14,.025,0,.10,.05,98,markColor,Enum.Material.SmoothPlastic,false).Transparency=.80 end
     elseif id=="frost" then

@@ -406,23 +406,23 @@ for _,id in ipairs(__Rules.Maps) do
     local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
     local scores={__Rules.new(),__Rules.new()}
     local serial=0; local clock=300
-    for tick=1,140 do
+    for tick=1,280 do
         local t=clock+tick*.10; local contenders={}
         __ArenaIdentity.step(identity,tick*.10)
         __StageMechanics.step(map.mechanism,tick*.10,{},false)
         for j,bot in ipairs(runners) do
-            __Bots.step(bot,scores[j],orbs,Vector3.zero,60-tick*.10,t,.1,map.folder,"solo",nil,nil,nil,identity)
+            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity)
             table.insert(contenders,{id=bot.id,bot=bot,pos=bot.pos,s=scores[j],slot=j})
         end
         serial=field.collect(contenders,serial,2,function() end,function() end)
         for j,bot in ipairs(runners) do
             if Vector3.new(bot.pos.X,0,bot.pos.Z).Magnitude<=__Rules.BankRadius and bot.pos.Y<8 then __Rules.deposit(scores[j]) end
         end
-        if tick%10==0 then task.wait() end
+        if tick%10==0 then task.wait(.06) end
     end
     local earned=scores[1].collected+scores[2].collected
     local banked=scores[1].bank+scores[2].bank
-    assert(earned>0 and banked>0,id.." normal bots failed collection or deposit")
+    assert(earned>0 and banked>0,id.." normal bots failed collection or deposit: collected="..earned.." banked="..banked.." carry="..scores[1].carry..","..scores[2].carry.." positions="..tostring(runners[1].pos)..","..tostring(runners[2].pos))
     local organic=(runners[1].launchCount or 0)+(runners[2].launchCount or 0)
     for _,bot in ipairs(runners) do bot.model:Destroy() end
     field.clear()

@@ -27,10 +27,13 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
-    local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed
+    local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed and now<(bot.elevationUntil or 0)
     if not shouldBank and ((now>=bot.retarget and not pursuingElevation) or not bot.target or not bot.target.Parent) then
         bot.retarget=now+profile.think
         local best,utility=nil,-math.huge
+        if bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.elevationUntil and now>=bot.elevationUntil and (bot.pos-bot.target.Position).Magnitude>Rules.PickupRadius then
+            bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}
+        end
         for _,orb in ipairs(orbs:GetChildren()) do
             local kind=orb:GetAttribute("Kind")
             local blocked=bot.avoid[orb]
@@ -39,6 +42,10 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
                 local u=Match.targetUtility(profile,score,kind,dist,planar(orb.Position-bank).Magnitude,remaining)
                 if u>utility then best,utility=orb,u end
             end
+        end
+        if best~=bot.target then
+            Nav.reset(bot)
+            bot.elevationUntil=best and best:GetAttribute("Elevated") and now+4 or nil
         end
         bot.target=best; bot.targetGeneration=best and best:GetAttribute("Generation") or nil
         for orb,entry in pairs(bot.avoid) do if orb.Parent~=orbs or now>=entry.untilTime or entry.generation~=orb:GetAttribute("Generation") then bot.avoid[orb]=nil end end
