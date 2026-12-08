@@ -330,7 +330,8 @@ function Arena.lobby(parent)
         p("Recessed edge",side*45.45,3.05,0,.16,.10,56,trim,Enum.Material.SmoothPlastic,false)
         p("Recessed edge",side*45.45,3.05,50,.16,.10,44,trim,Enum.Material.SmoothPlastic,false)
         -- Two understated wall wings frame the arena arrival; no repeated panels.
-        p("Arrival wing",side*39,4.2,-27.3,12,8.4,.8,shell,Enum.Material.Metal,false)
+        local wing=p("Arrival wing",side*39,4.2,-27.3,12,8.4,.8,shell,Enum.Material.Metal,false)
+        Tags:AddTag(wing,"OrbRushCameraRelief")
         p("Arrival accent",side*39,7.9,-26.8,10,.16,.14,Arena.Colors.cyan,Enum.Material.Neon,false)
     end
     p("North boundary",0,1.5,-28,92,3,1,shell,Enum.Material.Metal,true)

@@ -66,8 +66,9 @@ function I.create(world)
             for _,p in ipairs(Tags:GetTagged("OrbRushInterpolate")) do
                 if p:IsA("BasePart") and p:IsDescendantOf(world) and p.Transparency<1 then
                     local bot=botOwner(p,world)
-                    local key=bot or p.Parent
-                    local root=bot and bot:FindFirstChild("HumanoidRootPart") or key:FindFirstChild("Moving deck")
+                    if not bot then continue end -- physical mechanisms always use their native transform
+                    local key=bot
+                    local root=bot:FindFirstChild("HumanoidRootPart")
                     if root and (root.Position-focus).Magnitude<quality.avatarDistance
                         and (bot or not localPos or (root.Position-localPos).Magnitude>=18) then
                         local spec=found[key]
