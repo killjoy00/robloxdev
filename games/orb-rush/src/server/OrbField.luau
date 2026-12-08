@@ -161,7 +161,7 @@ function Field.create(orbFolder,rng,context)
                 c.pickupRadius=c.magnet and Rush.MagnetRadius or Rules.PickupRadius
                 if orb:GetAttribute("Transport") and map.mechanism and map.mechanism.deck then
                     local d=c.pos-map.mechanism.deck.Position
-                    if c.pos.Y<map.mechanism.deckTop+1 or math.abs(d.X)>4.8 or math.abs(d.Z)>4.3 then c.distance=math.huge end
+                    if c.pos.Y<map.mechanism.deckTop+1.8 or math.abs(d.X)>4.8 or math.abs(d.Z)>4.3 then c.distance=math.huge end
                 end
                 if c.distance<=c.pickupRadius and c.distance>.01 and workspace:Raycast(c.pos,orb.Position-c.pos,ray) then c.distance=math.huge end
                 if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.capacity(c.s) then

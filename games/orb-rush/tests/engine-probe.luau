@@ -476,7 +476,12 @@ for _,id in ipairs(__Rules.Maps) do
     local banked=scores[1].bank+scores[2].bank
     assert(earned>0 and banked>0,id.." normal bots failed collection or deposit: collected="..earned.." banked="..banked.." carry="..scores[1].carry..","..scores[2].carry.." positions="..tostring(runners[1].pos)..","..tostring(runners[2].pos))
     local organic=(runners[1].launchCount or 0)+(runners[2].launchCount or 0)
-    for _,bot in ipairs(runners) do bot.model:Destroy() end
+    local movementUses={}
+    for _,bot in ipairs(runners) do
+        for kind,n in pairs(bot.featureUses or {}) do movementUses[kind]=(movementUses[kind] or 0)+n end
+        bot.model:Destroy()
+    end
+    mapReport[id].ordinaryFeatureUses=movementUses
     field.clear()
     orbs:Destroy(); botFolder:Destroy()
     mapReport[id].targetLaunches=targetLaunches; mapReport[id].targetCases=testedTargets; mapReport[id].ordinaryLaunches=organic; mapReport[id].ordinaryBanked=banked; mapReport[id].ordinaryCollected=earned

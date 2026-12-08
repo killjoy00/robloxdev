@@ -12,6 +12,7 @@ local RushFeatures=require(script.Parent.RushFeatures)
 local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
+local Launch=require(script.Parent.BotLaunch)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
@@ -73,9 +74,17 @@ task.spawn(function()
                                     if pad.kind=="jump" then
                                         local d=planar(root.AssemblyLinearVelocity)
                                         if d.Magnitude<.5 then d=planar(root.CFrame.LookVector) end
-                                        if t>=st.boostUntil then st.boostStart=t end
-                                        st.boostUntil=t+1.25
-                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); root.AssemblyLinearVelocity=d.Unit*34+Vector3.new(0,66,0); pose(p,"jump")
+                                        local origin=root.Position-Vector3.new(0,3,0)
+                                        local direction=d.Magnitude>.01 and d.Unit or Vector3.zAxis
+                                        local flight={entry=origin,direction=direction,vertical=66}
+                                        local duration=Launch.travelTime(flight)
+                                        flight.landing=planar(origin)+direction*34*duration
+                                        local horizontal=planar(root.AssemblyLinearVelocity)
+                                        if Launch.clearFlight(flight,map.folder) then
+                                            if t>=st.boostUntil then st.boostStart=t end
+                                            st.boostUntil=t+1.25; horizontal=direction*34
+                                        end
+                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); root.AssemblyLinearVelocity=horizontal+Vector3.new(0,66,0); pose(p,"jump")
                                     else
                                         if t>=st.boostUntil then st.boostStart=t end
                                         st.boostUntil=t+1.25; hum.WalkSpeed=34

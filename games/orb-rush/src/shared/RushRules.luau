@@ -50,6 +50,6 @@ function R.railExit(along,sign,half,across,height,vy,now,untilAt,dashing)
     return nil
 end
 function R.onRail(along,across,height,half)
-    return math.abs(along)<=half and math.abs(across)<=2.3 and height>.6 and height<5.8
+    return math.abs(along)<=half and math.abs(across)<=2.3 and height>.6 and height<=5.1
 end
 return R

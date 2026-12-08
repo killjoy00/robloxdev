@@ -179,10 +179,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
     elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
     elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
     elseif kind=="layoutUnavailable" then flash("Arena placement retry • still queued",gold,4)
-    elseif kind=="railEnd" then railAssist=nil
+    elseif kind=="railEnd" then railAssist=nil; railInterrupted=math.max(railInterrupted,type(b)=="number" and b or stamp)
     elseif kind=="rail" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
-        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.65 and d>railInterrupted and (root.Position-b).Magnitude<18 then
+        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.30 and d>railInterrupted and (root.Position-b).Magnitude<18 then
             local hum=char:FindFirstChildOfClass("Humanoid")
             if root.AssemblyLinearVelocity.Y>12 then railAssist=nil; return end
             if hum then hum.WalkSpeed=Rush.RailSpeed end

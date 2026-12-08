@@ -5,10 +5,13 @@ local Identity=require(script.Parent.ArenaIdentity)
 local Placement=require(script.Parent.FeaturePlacement)
 local L={}
 local catalogs={}
+local expected={stadium={5,0,"pulse"},sky={2,3,"shuttle"},temple={4,0,"gate"},reactor={5,0,"conveyor"},frost={4,0,"glide"},harbor={4,0,"shuttle"}}
 function L.valid(map,mode)
     local plan=map and map.plan
     if not plan or map.layoutFailed or not map.rush or not map.identity then return false,"missing layout" end
     if #map.rush.rails~=2 or #map.identity.rings~=map.identity.config.count or #plan.pads~=map.groundPadCount or #map.spawns~=12 then return false,"missing required device" end
+    local manifest=expected[plan.arenaId]
+    if not manifest or #map.pads~=manifest[1]+manifest[2] or map.groundPadCount~=manifest[1] or not map.mechanism or map.mechanism.config.kind~=manifest[3] or not map.mechanism.folder.Parent then return false,"arena manifest mismatch" end
     local i=0
     for _,pad in ipairs(map.pads) do if pad.pos.Y<.1 then i+=1; if pad.pos~=plan.pads[i] or not pad.folder.Parent then return false,"pad materialization mismatch" end end end
     for _,rail in ipairs(map.rush.rails) do
@@ -40,7 +43,7 @@ function L.build(parent,id,mode,rng,noImportedArt)
         for why,count in pairs(rejected) do warn("ORB_LAYOUT_REJECTED",id,mode,why,count) end
         return map,false,"could not place complete layout"
     end
-    map.plan=plan; map.layoutFailed=nil; map.layoutRng=rng; map.layoutAttempt=plan.attempt
+    plan.arenaId=id; map.plan=plan; map.layoutFailed=nil; map.layoutRng=rng; map.layoutAttempt=plan.attempt
     Arena.applyLayout(map,plan)
     Arena.modeArt(map,mode); Rush.build(map,mode); Identity.build(map,id,mode)
     local valid,why=L.valid(map,mode)
