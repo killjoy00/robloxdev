@@ -181,6 +181,32 @@ deck.Position+=Vector3.new(1,0,0)
 interp.update(.05,10.5,Vector3.new(0,100,0),quality,true,root,{inMatch=true})
 assert(deck.LocalTransparencyModifier==0 and #workspace:FindFirstChild("Orb Rush interpolated visuals"):GetChildren()==0)
 workspace:FindFirstChild("Orb Rush interpolated visuals"):Destroy(); deckModel:Destroy()
+-- Run the actual client scene controller against every authored set piece.
+local sceneParts=0
+for _,id in ipairs(__Rules.Maps) do
+    local sceneWorld=Instance.new("Folder"); sceneWorld.Parent=folder
+    local scene=__ArenaKinetics.build({scenery=sceneWorld},id,{ground=Color3.fromRGB(35,46,58),accent=Color3.fromRGB(53,232,255)})
+    local controller=__SceneDetail.create(sceneWorld)
+    local bases={}
+    for _,p in ipairs(scene.parts) do bases[p]={cf=p.CFrame,alpha=p.Transparency}; sceneParts+=1 end
+    local q={avatarDistance=105,particles=1}
+    controller.update(100,Vector3.zero,q,true,false)
+    controller.update(101.4,Vector3.zero,q,true,true)
+    local changed=0
+    for _,p in ipairs(scene.parts) do
+        if p.CFrame~=bases[p].cf or math.abs(p.Transparency-bases[p].alpha)>.01 then changed+=1 end
+    end
+    assert(changed>0,id.." client choreography not running")
+    controller.update(102,Vector3.zero,q,false,false)
+    for _,p in ipairs(scene.parts) do assert(p.CFrame==bases[p].cf and p.Transparency==bases[p].alpha,id.." reduced motion did not restore art") end
+    controller.update(103,Vector3.zero,{avatarDistance=48,particles=.3},true,false)
+    for _,p in ipairs(scene.parts) do assert(p.CFrame==bases[p].cf and p.Transparency==bases[p].alpha,id.." low-graphics choreography still active") end
+    controller.update(104,Vector3.zero,q,true,false)
+    for _,p in ipairs(scene.parts) do tags:RemoveTag(p,"OrbRushSceneDetail") end
+    controller.update(105,Vector3.zero,q,true,false)
+    for _,p in ipairs(scene.parts) do assert(p.CFrame==bases[p].cf and p.Transparency==bases[p].alpha,"removed tag retained animation") end
+    sceneWorld:Destroy()
+end
 local handler
 local lastText,lastPriority
 local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=bots,
@@ -220,4 +246,4 @@ task.wait(.8)
 local fx=workspace:FindFirstChild("Local Orb Rush Effects")
 if fx then fx:Destroy() end
 folder:Destroy()
-return "ORB_CLIENT_CONTRACT_PASS",game.PlaceVersion,layouts,4,"real widget construction, layout, tabs, guidance, effects; no rendered client"
+return "ORB_CLIENT_CONTRACT_PASS",game.PlaceVersion,layouts,4,"real widgets, layout, tabs, guidance, effects, scene animation and reduced motion; no rendered client",sceneParts

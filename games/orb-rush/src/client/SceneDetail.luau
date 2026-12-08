@@ -12,7 +12,7 @@ function Scene.create(world)
             nextScan=t+.8
             local found={}
             for _,p in ipairs(Tags:GetTagged("OrbRushSceneDetail")) do
-                if p:IsA("BasePart") and p:IsDescendantOf(world) then
+                if p:IsA("BasePart") and p:IsDescendantOf(world) and p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch then
                     found[p]=entries[p] or {base=p.CFrame,kind=p:GetAttribute("SceneMotion"),threshold=p:GetAttribute("DetailDistance") or 110,pivot=p:GetAttribute("ScenePivot"),phase=p:GetAttribute("ScenePhase") or 0,alpha=p:GetAttribute("SceneAlpha"),emitter=p:GetAttribute("SceneEmitter") and p:FindFirstChildWhichIsA("ParticleEmitter",true) or nil}
                 end
             end
@@ -20,7 +20,11 @@ function Scene.create(world)
             entries=found
         end
         for p,e in pairs(entries) do
-            if p.Parent then
+            if p.Parent and (p.CanCollide or p.CanQuery or p.CanTouch or not p.Anchored) then
+                -- Never animate a part that became authoritative between scans.
+                if e.kind then p.CFrame=e.base end; if e.alpha~=nil then p.Transparency=e.alpha end
+                p.LocalTransparencyModifier=0; if e.emitter then e.emitter.Enabled=false end; entries[p]=nil
+            elseif p.Parent then
                 local distance=focus and (e.base.Position-focus).Magnitude or math.huge
                 local limit=quality.avatarDistance<=48 and e.threshold*.58 or (quality.avatarDistance<=72 and e.threshold*.80 or e.threshold)
                 -- Three visual levels: near animated, mid static/fading, far hidden.

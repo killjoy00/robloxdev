@@ -372,7 +372,62 @@ for _,id in ipairs(__Rules.Maps) do
         used+=1; if ring.entry.Y>1 then raisedUsed+=1 end
         bot.model:Destroy()
     end
+    -- Use real spawned collectibles, normal target scoring and authoritative
+    -- pickup/deposit functions. No forced launchPlan, no synthetic bank goal.
+    local field=__OrbField.create(orbs,Random.new(51),function() return map,"PLAYING",60,true end)
+    local targetLaunches=0; local testedTargets=0
+    for _,ring in ipairs(identity.rings) do
+        local start=ring.entry-ring.direction*4+Vector3.new(0,3,0)
+        local spot=ring.landing+ring.direction*3+Vector3.new(0,2.1,0)
+        local orb=field.spawn("purple",spot,false)
+        if orb then
+            local bot=__Bots.create(botFolder,2,start)
+            local score=__Rules.new()
+            if __BotLaunch.choose(bot,spot,60,identity,200,map.folder) then
+                testedTargets+=1
+                for i=0,60 do
+                    local t=200+i*.05
+                    __Bots.step(bot,score,orbs,Vector3.zero,60,t,.05,map.folder,"solo",nil,nil,nil,identity)
+                    field.collect({{id=bot.id,bot=bot,pos=bot.pos,s=score,slot=1}},0,1,function() end,function() end)
+                    if bot.launchLanded and score.carry==5 then break end
+                end
+                assert(bot.launchCount and bot.launchCount>0 and bot.launchLanded and score.carry==5,id.." failed purposeful orb flight")
+                assert(score.bank==0 and score.collected==1,id.." orb accounting changed")
+                targetLaunches+=1
+            end
+            bot.model:Destroy()
+            field.clear()
+        end
+    end
+    -- Representative unforced collection and banking decisions on the actual
+    -- map from two normal spawn locations, including elevated pickups.
+    for _=1,26 do field.spawn() end
+    for _,node in ipairs(map.orbNodes) do field.spawn("purple",node.pos,true) end
+    local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
+    local scores={__Rules.new(),__Rules.new()}
+    local serial=0; local clock=300
+    for tick=1,140 do
+        local t=clock+tick*.10; local contenders={}
+        __ArenaIdentity.step(identity,tick*.10)
+        __StageMechanics.step(map.mechanism,tick*.10,{},false)
+        for j,bot in ipairs(runners) do
+            __Bots.step(bot,scores[j],orbs,Vector3.zero,60-tick*.10,t,.1,map.folder,"solo",nil,nil,nil,identity)
+            table.insert(contenders,{id=bot.id,bot=bot,pos=bot.pos,s=scores[j],slot=j})
+        end
+        serial=field.collect(contenders,serial,2,function() end,function() end)
+        for j,bot in ipairs(runners) do
+            if Vector3.new(bot.pos.X,0,bot.pos.Z).Magnitude<=__Rules.BankRadius and bot.pos.Y<8 then __Rules.deposit(scores[j]) end
+        end
+        if tick%10==0 then task.wait() end
+    end
+    local earned=scores[1].collected+scores[2].collected
+    local banked=scores[1].bank+scores[2].bank
+    assert(earned>0 and banked>0,id.." normal bots failed collection or deposit")
+    local organic=(runners[1].launchCount or 0)+(runners[2].launchCount or 0)
+    for _,bot in ipairs(runners) do bot.model:Destroy() end
+    field.clear()
     orbs:Destroy(); botFolder:Destroy()
+    mapReport[id].targetLaunches=targetLaunches; mapReport[id].targetCases=testedTargets; mapReport[id].ordinaryLaunches=organic; mapReport[id].ordinaryBanked=banked; mapReport[id].ordinaryCollected=earned
     mapReport[id].botLaunches=used; mapReport[id].botFlightSteps=flightSteps; mapReport[id].botRaisedLaunches=raisedUsed
     if cfg.period>0 then __ArenaIdentity.step(identity,cfg.open+.1); assert(not identity.open,id.." timed ring never closes") end
     __ArenaIdentity.step(identity,75); assert(identity.open and identity.final)

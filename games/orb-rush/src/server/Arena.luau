@@ -145,9 +145,41 @@ function Arena.build(parent,id)
         flat(map,"Rail",side*57,3.2,0,.35,.25,116,theme.accent,Enum.Material.Neon,false)
         flat(map,"Rail",0,3.2,side*57,116,.25,.35,theme.accent,Enum.Material.Neon,false)
     end
-    for i=-4,4 do
-        flat(map,"Grid line",i*12,.025,0,.08,.05,112,markColor,Enum.Material.SmoothPlastic,false).Transparency=.86
-        flat(map,"Grid line",0,.025,i*12,112,.05,.08,markColor,Enum.Material.SmoothPlastic,false).Transparency=.86
+    -- Distinct large-scale field surfaces under all route markings. They
+    -- are visual overlays only: the same safe, solid recovery floor remains.
+    local function panel(name,x,z,w,d,mat,tint,alpha)
+        local p=flat(map,name,x,.010,z,w,.016,d,tint,mat,false); p.Transparency=alpha or .22
+        return p
+    end
+    local dark=floorColor:Lerp(Color3.new(0,0,0),.14)
+    local mid=floorColor:Lerp(theme.accent,.13)
+    if id=="stadium" then
+        for side=-1,1,2 do panel("Grand Prix asphalt straight",side*31,0,13,82,Enum.Material.Asphalt,dark,.13) end
+        for side=-1,1,2 do panel("Grand Prix turn",0,side*35,64,12,Enum.Material.Asphalt,dark,.13) end
+    elseif id=="sky" then
+        for side=-1,1,2 do
+            panel("Flight recovery runway",side*23,0,12,91,Enum.Material.Metal,mid,.30)
+            panel("Cloud terminal apron",side*34,-31,16,14,Enum.Material.Metal,mid,.24)
+        end
+    elseif id=="temple" then
+        for sx=-1,1,2 do for sz=-1,1,2 do
+            panel("Sandstone courtyard",sx*29,sz*28,24,23,Enum.Material.Sandstone,floorColor:Lerp(markColor,.23),.17)
+        end end
+    elseif id=="reactor" then
+        for side=-1,1,2 do
+            panel("Reactor steel corridor",side*29,side*8,13,76,Enum.Material.DiamondPlate,dark,.22)
+            panel("Coolant transfer bay",side*20,-side*29,19,12,Enum.Material.Metal,mid,.22)
+        end
+        for i=-3,3 do flat(map,"Grid line",i*14,.025,0,.10,.05,98,markColor,Enum.Material.SmoothPlastic,false).Transparency=.80 end
+    elseif id=="frost" then
+        panel("West ice field",-30,-6,24,73,Enum.Material.Ice,mid,.26)
+        panel("East ice field",30,13,20,61,Enum.Material.Ice,mid,.23)
+        panel("Research landing",0,-36,24,14,Enum.Material.Metal,dark,.23)
+    else
+        for _,x in ipairs({-32,32}) do
+            panel("Cargo staging boards",x,-20,18,42,Enum.Material.WoodPlanks,floorColor:Lerp(markColor,.19),.16)
+            panel("Cargo pier apron",x,27,18,26,Enum.Material.WoodPlanks,dark,.18)
+        end
     end
     Signature.field(map,id,theme,part)
     local pads,hotspots,spawns={}, {}, {}

@@ -10,6 +10,9 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("ArenaMotion","src/shared/ArenaMotion.luau",{}),
+    ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
+    ("SceneDetail","src/client/SceneDetail.luau",{'require(game:GetService("ReplicatedStorage").Shared.ArenaMotion)':"ArenaMotion"}),
     ("ClarityPlan","src/shared/ClarityPlan.luau",{}),
     ("Layout","src/shared/Layout.luau",{}),
     ("Arcade","src/shared/Arcade.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
