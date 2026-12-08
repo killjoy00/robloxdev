@@ -63,6 +63,25 @@ local function ring(pos,color,size)
     local tween=Tween:Create(p,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.12,size,size),Transparency=1})
     tween.Completed:Once(function() transient:release(p) end); tween:Play()
 end
+local function depositSignature(pos,amount,style,motion,worldOnly)
+    local item=Career.item("deposit",style) or Career.item("deposit","pulse")
+    local tint=Color3.fromRGB(table.unpack(item.rgb))
+    local full=amount>=Rules.Capacity
+    local size=full and 24 or 15
+    ring(pos,tint,worldOnly and size*.72 or size)
+    if not motion then return end
+    if style=="shockwave" then
+        ring(pos+Vector3.new(0,.3,0),cyan,size*.65)
+    elseif style=="prism" then
+        for i=1,3 do burst(pos,Color3.fromHSV(i/3,.65,1),worldOnly and 3 or 6,full and 6 or 4) end
+    elseif style=="firework" then
+        burst(pos+Vector3.new(0,2,0),tint,worldOnly and 5 or 12,full and 7 or 4)
+        burst(pos+Vector3.new(0,.8,0),gold,5,4)
+    elseif style=="crown" then
+        ring(pos+Vector3.new(0,.8,0),gold,size*.7)
+        burst(pos+Vector3.new(0,.8,0),tint,worldOnly and 5 or 10,4)
+    end
+end
 fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
     local state=getState()
     local motion=not state or not state.profile or not state.profile.settings or state.profile.settings.motion
@@ -76,7 +95,9 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         if a=="purple" then signatureFX.rare(b,stamp,budget.particles,motion) end
     elseif kind=="bank" then
         pickupChain=0
-        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3); cue("bank",{0,7,12})
+        flash("+"..a.." BANKED!"..(a==Rules.Capacity and " • FULL HAUL" or ""),gold,3)
+        local pitches={pulse=1,shockwave=.83,prism=1.19,firework=1.35,crown=.95}
+        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==Rules.Capacity and 1.12 or 1)) else cue("bank",{0,7,12}) end
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         local amount=math.min(10,math.max(2,math.floor(a*budget.particles)))
         for i=1,amount do
@@ -85,7 +106,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
             table.insert(deposits,{part=spark,start=spark.Position,target=target,t=workspace:GetServerTimeNow(),duration=.36+i*.025,angle=angle})
         end
         signatureFX.bank(target,a,stamp,budget.particles,motion)
-        ring(target,gold,math.min(28,12+a)); bank.TextColor3=white
+        depositSignature(target,a,d or "pulse",motion,false); bank.TextColor3=white
         local pillar=transient:acquire("Deposit energy column",gold,.6,target)
         if pillar then
             pillar.Shape=Enum.PartType.Cylinder; pillar.CFrame=CFrame.new(target)*CFrame.Angles(0,0,math.pi/2); pillar.Size=Vector3.new(1,.8,.8); pillar.Transparency=.28
@@ -94,9 +115,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         end
         task.delay(.18,function() if bank.Parent then bank.TextColor3=gold end end)
     elseif kind=="bankWorld" then
-        if state and state.inMatch then
-            signatureFX.bank(a+Vector3.new(0,3.5,0),b,stamp,budget.particles*.5,motion)
-            ring(a,gold,math.min(22,8+b))
+        local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+        if state and state.inMatch and d~=player.UserId and root and (root.Position-a).Magnitude<55 then
+            signatureFX.bank(a+Vector3.new(0,3.5,0),b,stamp,budget.particles*.35,motion)
+            depositSignature(a+Vector3.new(0,3.5,0),b,c or "pulse",motion,true)
         end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" and typeof(b)=="Vector3" and b.Magnitude>.1 then
@@ -116,6 +138,26 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
         burst(a,kind=="jump" and purple or cyan,6,4)
     elseif kind=="capacity" then flash("ORB +"..a.." • only "..b.." capacity left",gold,0)
     elseif kind=="power" then flash(a.." ACQUIRED",cyan,3); ring(b,cyan,9); cue("bank",{0,7,12})
+    elseif kind=="launchRing" then
+        local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+        if state and state.playing and root and typeof(b)=="Vector3" and type(c)=="number" and stamp>=c-.05 and stamp-c<.22 and (root.Position-a).Magnitude<10 then
+            root.AssemblyLinearVelocity=b
+        end
+        flash("LAUNCH RING",cyan,2); ring(a,cyan,9); play("dash",1.35)
+        if motion then burst(a,cyan,8,5) end
+    elseif kind=="teamPass" then
+        flash((b and "PASSED +" or "RECEIVED +")..a.." • TEAM RELAY",cyan,3)
+        if typeof(c)=="Vector3" and typeof(d)=="Vector3" then
+            local spark=transient:acquire("Team relay",cyan,.8,c)
+            if spark then
+                local tween=Tween:Create(spark,TweenInfo.new(.22,Enum.EasingStyle.Quad),{Position=d,Transparency=1})
+                tween.Completed:Once(function() transient:release(spark) end); tween:Play()
+            end
+            ring(d,cyan,7)
+        end
+        play("bank",1.24)
+    elseif kind=="finalRush" then
+        if state and state.playing then flash(a.." • FINAL RUSH",typeof(b)=="Color3" and b or gold,4); cue("event",{0,7,12}) end
     elseif kind=="powerJump" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
         if state and state.playing and root and type(b)=="number" and stamp>=b-.05 and stamp-b<.22 and (root.Position-a).Magnitude<10 then
@@ -139,7 +181,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d)
     elseif kind=="relay" then
         if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
     elseif kind=="vaultMove" then
-        if state and state.playing then flash("VAULT MOVED • follow gold",gold,3); cue("event",{0,7,12}); ring(a,gold,20) end
+        if state and state.playing then flash("VAULT MOVING • follow gold",gold,3); cue("event",{0,7,12}); ring(a,gold,20) end
     elseif kind=="chargeOpen" then
         if state and state.playing then flash("DASH RECHARGE OPEN",cyan); cue("event",{0,5,12}); ring(a,cyan,12) end
     elseif kind=="recharged" then flash("DASH RECHARGED",cyan,2); burst(a,cyan,8,4); cue("bank",{0,12})

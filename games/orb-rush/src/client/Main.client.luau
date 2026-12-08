@@ -106,7 +106,7 @@ local function visibility()
     local activity=lobby and state.activityTarget~=nil
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
     view.pass.Visible=guide.Visible and state.playing and state.passTarget~=nil and (state.passAmount or 0)>0
-    if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE").."  [E]" end
+    if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE")..(UIS.TouchEnabled and "" or "  [E]") end
     if state.playing then put(guide,plan.guide); put(dash,plan.dash)
     else
         put(guide,ballotPlan.guide)

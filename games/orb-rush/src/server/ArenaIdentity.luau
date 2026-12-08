@@ -199,9 +199,15 @@ function D.step(state,elapsed)
         local hover=(state.config.hover or 0)*math.sin(alpha*math.pi)
         pos+=Vector3.new(0,hover,0)
         state.position=pos; state.leg=leg; state.moving=moving; state.seconds=seconds
-        state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
-        for _,part in ipairs(state.vaultParts) do part.part.CFrame=CFrame.new(pos)*part.offset end
-        state.vaultText.Text=moving and "VAULT MOVING" or (remaining<=10 and "FINAL BANK" or "BANK HERE")
+        if state.lastDestination~=path[#path] then
+            state.lastDestination=path[#path]; state.destination.CFrame=CFrame.new(path[#path]+Vector3.new(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
+        end
+        if state.lastPosition~=pos then
+            state.lastPosition=pos
+            for _,part in ipairs(state.vaultParts) do part.part.CFrame=CFrame.new(pos)*part.offset end
+        end
+        local label=moving and "VAULT MOVING" or (remaining<=10 and "FINAL BANK" or "BANK HERE")
+        if state.vaultText.Text~=label then state.vaultText.Text=label end
     end
     return state.position
 end

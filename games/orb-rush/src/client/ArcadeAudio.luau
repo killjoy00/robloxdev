@@ -3,6 +3,7 @@
 local SoundService=game:GetService("SoundService")
 local Run=game:GetService("RunService")
 local P=require(game:GetService("ReplicatedStorage").Shared.PresentationRules)
+local Identity=require(game:GetService("ReplicatedStorage").Shared.IdentityRules)
 local Audio={}
 local IDs={lobby="122021305389817",match="111364284419693",rush="96938352210826",pickup="83915882074139",rare="127283280164557",bank="140620752603409",dash="77564714465712",countdown="122146017045762",event="77199587572860",finish="135798634976014"}
 local ArenaIDs={stadium="85810469384278",sky="132422707501406",temple="80187525712380",reactor="101453022811097",frost="103111860781374",harbor="74086454293125"}
@@ -87,12 +88,22 @@ function Audio.create(gui)
         local seconds=state and state.seconds or 90
         local lobbyMix,matchMix,rushMix=P.musicMix(phase,playing,seconds,enabled)
         local now=workspace:GetServerTimeNow()
+        local event=state and state.eventName and state.eventName~="" and now<(state.eventUntil or 0)
+        if enabled and playing then
+            rushMix=Identity.musicPressure(seconds,event,state.vaultMoving==true)
+            matchMix=seconds<=15 and .80 or (event and .90 or 1)
+        end
         local active=enabled and state and (playing or phase=="COUNTDOWN" and state.inMatch)
         local position=active and playing and math.max(0,90-(state.endsAt-now)) or nil
         -- Start the stem at the base track's timeline, including when it is silent.
         track(tracks.lobby,lobbyMix*.58,step,nil,false)
         local chosen=state and arenaTracks[state.mapId]
         local base=chosen and chosen.IsLoaded and chosen or tracks.match
+        -- Match stems share a timeline; do not pitch-shift one layer independently.
+        local cfg=state and Identity.Config[state.mapId]
+        local pitch=playing and cfg and cfg.pitch or 1
+        if playing and seconds<=15 then pitch*=1.04 end
+        base.PlaybackSpeed=pitch; tracks.rush.PlaybackSpeed=pitch
         for _,s in pairs(arenaTracks) do track(s,s==base and matchMix*.68 or 0,step,s==base and position or nil,s==base and active==true) end
         track(tracks.match,base==tracks.match and matchMix*.68 or 0,step,position,base==tracks.match and active==true)
         track(tracks.rush,rushMix*.65,step,base.IsPlaying and base.TimePosition or position,active==true)
@@ -115,9 +126,9 @@ function Audio.create(gui)
         musicBus.Volume+=( (enabled and (now<duckUntil and .20 or .52) or 0)-musicBus.Volume)*P.smoothAlpha(step,8)
         local desired=active and base or tracks.lobby
         if enabled and not desired.IsLoaded and now>=nextBeat then
-            nextBeat=now+(playing and seconds<=10 and .22 or (playing and .42 or .65))
+            nextBeat=now+(playing and seconds<=15 and .22 or (playing and event and .32 or (playing and .42 or .65)))
             fallbackStep=fallbackStep%8+1
-            fallbackMusic.PlaybackSpeed=2^(({0,7,3,10,5,12,7,3})[fallbackStep]/12)
+            fallbackMusic.PlaybackSpeed=pitch*2^(({0,7,3,10,5,12,7,3})[fallbackStep]/12)
             fallbackMusic:Stop(); fallbackMusic:Play()
         end
     end)
