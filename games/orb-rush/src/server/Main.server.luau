@@ -200,7 +200,7 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.Capacity,rank=rank,total=#rows,leaders=leaders,
         coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
-        profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
+        profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,autoJoin=st.autoJoin==true,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
         finalRush=playing and finalRush,identity=identity and {name=identity.config.name,final=identity.config.final,open=identity.open,eta=identity.eta,rings=#identity.rings,color=identity.config.color} or nil,
@@ -251,14 +251,14 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     local resume=reconnects[p.UserId]
     if resume and resume.round==round and phase=="PLAYING" and clock()<resume.expires and next(participants)~=nil then
         reconnects[p.UserId]=nil
         participants[p.UserId]=p; scores[p.UserId]=resume.score; seats[p.UserId]=resume.seat; teams[p.UserId]=resume.team
         if resume.team then departed[resume.team]=math.max(0,departed[resume.team]-resume.score.bank) end
-        st.roundSpawn=resume.spawn; st.nextDash=resume.nextDash; st.queued=true; st.queueTouched=true; st.tutorial=3
+        st.roundSpawn=resume.spawn; st.nextDash=resume.nextDash; st.queued=false; st.autoJoin=resume.autoJoin==true; st.queueTouched=true; st.tutorial=3
     end
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
@@ -275,7 +275,7 @@ local function onPlayer(p)
         end
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true
-        if st.committed.tutorialDone then st.tutorial=3; if not st.queueTouched then st.queued=true end end
+        if st.committed.tutorialDone then st.tutorial=3 end
         saveWorker(st)
         if players[p]==st then syncCosmetics(p,st); broadcast() end
     end)
@@ -295,7 +295,7 @@ Players.PlayerRemoving:Connect(function(p)
         local id=p.UserId; local team=teams[id]
         if phase=="PLAYING" and st and scores[id] then
             Rules.lose(scores[id])
-            reconnects[id]={round=round,score=table.clone(scores[id]),seat=seats[id],team=team,spawn=st.roundSpawn,nextDash=st.nextDash,expires=clock()+20}
+            reconnects[id]={round=round,score=table.clone(scores[id]),seat=seats[id],team=team,spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin,expires=clock()+20}
         end
         if mode=="teams" and team and scores[id] then departed[team]+=scores[id].bank end
         scores[id]=nil; participants[id]=nil; seats[id]=nil; teams[id]=nil
@@ -329,13 +329,14 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" then return end
     st.actionAt[action]=t
     if action=="ready" then
         st.profileRefreshAt=0
         local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
         st.queueTouched=true; st.queued=arg
+        if not arg then st.autoJoin=false end
         if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else
             st.activity=nil; st.activityContact=nil
             if st.tutorial<3 then
@@ -343,6 +344,12 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
                 table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
             end
         end
+        broadcast()
+    elseif action=="autoJoin" and type(arg)=="boolean" then
+        st.autoJoin=arg
+        -- Explicit toggle does not enroll a lobby player. A manual join is
+        -- required to start the sequence; opt-out cancels future auto joins.
+        if not arg and participants[p.UserId]==p then st.queued=false end
         broadcast()
     elseif action=="settings" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.key)~="string" or Experience.Settings[arg.key]==nil or type(arg.value)~="boolean" then return end
@@ -385,7 +392,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if not training and RushFeatures.power(map.rush,p.UserId,t)=="dash" then st.nextDash=t+Rush.PowerDashCooldown end
         pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction,t)
         if training then
-            st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=true; st.profileRefreshAt=0
+            st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=false; st.profileRefreshAt=0
             table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
         end
     end
@@ -496,6 +503,7 @@ local function begin()
     for i,p in ipairs(roster) do
         local st=players[p]
         if st then
+            st.queued=st.autoJoin==true
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
             if mode=="teams" then teams[p.UserId]=Modes.team(i) end
             st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
@@ -598,7 +606,7 @@ local function finish()
         end
     end
     for p,st in pairs(players) do
-        if participants[p.UserId]==p then carryVisual(p,nil); place(p,lobbyPos(p)) end
+        if participants[p.UserId]==p then st.queued=st.autoJoin==true; carryVisual(p,nil); place(p,lobbyPos(p)) end
     end
     for i=1,math.min(3,#results) do
         local podiumRows=results

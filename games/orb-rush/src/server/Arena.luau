@@ -392,6 +392,10 @@ function Arena.lobby(parent)
     p("Locker accent",37,2.05,17.95,6,.13,.15,Arena.Colors.cyan,Enum.Material.SmoothPlastic,false)
     sign("Locker sign",37,4.3,20,"Locker","",ink,125)
     local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Locker"; prompt.HoldDuration=0; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=locker
+    local station=p("Match queue kiosk",18,1.0,12,6,2,3,shell,Enum.Material.Metal,true)
+    p("Queue kiosk accent",18,2.05,12,5.6,.12,.4,Arena.Colors.cyan,Enum.Material.Neon,false)
+    sign("Queue sign",18,4.1,12,"Match queue","Join one round",Arena.Colors.cyan,160)
+    local join=Instance.new("ProximityPrompt"); join.Name="OrbRushQueuePrompt"; join.ActionText="Join / leave"; join.ObjectText="Match queue"; join.MaxActivationDistance=10; join.RequiresLineOfSight=false; join.Parent=station
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=true; spawn.Parent=folder
     local course=Instance.new("Folder"); course.Name="Time trial"; course.Parent=folder

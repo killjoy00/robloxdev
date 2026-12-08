@@ -14,10 +14,12 @@ function C.create(gui,action)
     local self={page="arena",opened=false,eligible=false}
     local dock=UI.card(gui,"Quick play dock",UDim2.new(),UDim2.new())
     dock.BackgroundTransparency=.04
-    local queue=UI.button(dock,"Queue toggle","Play",UDim2.new(0,3,0,0),UDim2.new(.30,-5,1,0),c.selected)
-    local open=UI.button(dock,"Vote chooser","Vote",UDim2.new(.30,2,0,0),UDim2.new(.40,-4,1,0))
-    local status=UI.label(dock,"Queue status","Practice",UDim2.new(.30,2,0,0),UDim2.new(.40,-4,1,0),12,c.muted,false)
-    local career=UI.button(dock,"Profile","Profile",UDim2.new(.70,2,0,0),UDim2.new(.30,-5,1,0))
+    local queue=UI.button(dock,"Queue toggle","Play",UDim2.new(0,3,0,0),UDim2.new(.29,-5,1,0),c.selected)
+    local open=UI.button(dock,"Vote chooser","Vote",UDim2.new(.29,2,0,0),UDim2.new(.25,-4,1,0))
+    local status=UI.label(dock,"Queue status","Practice",UDim2.new(.29,2,0,0),UDim2.new(.25,-4,1,0),12,c.muted,false)
+    local auto=UI.button(dock,"Auto join","Auto: off",UDim2.new(.54,2,0,0),UDim2.new(.25,-4,1,0))
+    local career=UI.button(dock,"Profile","Profile",UDim2.new(.79,2,0,0),UDim2.new(.21,-5,1,0))
+    auto.TextSize=12; auto.TextWrapped=false
     queue.TextSize=13; queue.TextWrapped=true; open.TextSize=13; career.TextSize=13
     local panel=UI.card(gui,"Round vote",UDim2.new(),UDim2.new())
     panel.Visible=false; panel.ZIndex=10
@@ -39,7 +41,9 @@ function C.create(gui,action)
         title.TextWrapped=true; title.TextTruncate=Enum.TextTruncate.None; title.ZIndex=12
         local sub=UI.label(b,"Info",caption,UDim2.fromOffset(8,22),UDim2.new(1,-12,0,18),10,c.muted,false)
         sub.TextWrapped=true; sub.ZIndex=12
-        return {button=b,title=title,sub=sub,accent=accent,heading=heading,caption=caption}
+        local count=UI.label(b,"Votes","0",UDim2.new(1,-33,0,4),UDim2.fromOffset(27,18),12,c.white,true)
+        count.TextXAlignment=Enum.TextXAlignment.Center; count.ZIndex=12
+        return {button=b,title=title,sub=sub,count=count,strip=strip,index=i,accent=accent,heading=heading,caption=caption}
     end
     for i,id in ipairs(Rules.Maps) do
         local entry=tile(id,names[id],"0 votes",accents[id],i,6); mapButtons[id]=entry
@@ -71,6 +75,21 @@ function C.create(gui,action)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,plan.dock); put(panel,plan.panel)
         self.replacesDock=plan.replacesDock; self.narrow=plan.panel.w<355
+        for _,tab in pairs(tabs) do tab.Size=UDim2.new(.36,-5,0,plan.headerHeight) end
+        close.Size=UDim2.new(.28,-7,0,plan.headerHeight)
+        for _,entries in ipairs({mapButtons,modeButtons}) do
+            for _,entry in pairs(entries) do
+                local i=entry.index-1; local h=plan.cardHeight
+                entry.button.Position=UDim2.new((i%plan.cols)/plan.cols,5,0,plan.rowY+math.floor(i/plan.cols)*(h+6))
+                entry.button.Size=UDim2.new(1/plan.cols,-10,0,h)
+                entry.strip.Size=UDim2.fromOffset(3,h-12)
+                entry.title.Position=UDim2.fromOffset(10,3); entry.title.Size=UDim2.new(1,-43,0,math.floor(h*.49))
+                entry.title.TextSize=self.narrow and 13 or 14; entry.title.TextWrapped=false; entry.title.TextTruncate=Enum.TextTruncate.AtEnd
+                entry.sub.Position=UDim2.fromOffset(10,math.floor(h*.49)+2); entry.sub.Size=UDim2.new(1,-18,0,math.floor(h*.40))
+                entry.sub.TextSize=12; entry.sub.TextWrapped=false; entry.sub.TextTruncate=Enum.TextTruncate.AtEnd
+            end
+        end
+        footer.Position=UDim2.fromOffset(8,plan.footerY); footer.Size=UDim2.new(1,-16,0,23); footer.TextSize=13
         if self.lastState then self.update(self.lastState) end
     end
     function self.setOpen(value)
@@ -88,19 +107,20 @@ function C.create(gui,action)
         open.AutoButtonColor=self.eligible; open.Active=self.eligible; open.Selectable=self.eligible
         open.BackgroundColor3=self.eligible and c.selected or c.button
         open.TextColor3=self.eligible and c.white or c.muted
-        queue.Text=state.queued and "Leave" or (state.tutorial<3 and "Skip & play" or "Play")
+        queue.Text=state.queued and "Leave" or (state.tutorial<3 and "Skip & join" or "Join queue")
+        auto.Text=state.autoJoin and "Auto: on" or "Auto: off"; auto.BackgroundColor3=state.autoJoin and c.selected or c.button
         queue.BackgroundColor3=state.queued and c.button or c.selected
         for id,e in pairs(mapButtons) do
             local picked=state.vote==id
             e.title.Text=(picked and "✓ " or "")..(self.narrow and shortNames[id] or e.heading)
-            e.sub.Text=specialties[id].." · "..tostring((state.counts or {})[id] or 0)
+            e.sub.Text=specialties[id]; e.count.Text=tostring((state.counts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
         for id,e in pairs(modeButtons) do
             local picked=state.modeVote==id
             e.title.Text=(picked and "✓ " or "")..e.heading
-            e.sub.Text=e.caption.." · "..tostring((state.modeCounts or {})[id] or 0)
+            e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[id] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
@@ -109,11 +129,12 @@ function C.create(gui,action)
         footer.Text=self.page=="arena" and (state.vote and names[state.vote].." selected" or "Choose an arena") or (state.modeVote and B.modeNames[state.modeVote].." selected" or "Choose a mode")
     end
     for key,b in pairs(tabs) do b.Activated:Connect(function() self.setPage(key) end) end
+    auto.Activated:Connect(function() if self.lastState then action:FireServer("autoJoin",not self.lastState.autoJoin) end end)
     open.Activated:Connect(function() self.setOpen(not self.opened) end)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
     self.dock=dock; self.panel=panel; self.queue=queue; self.profile=career; self.open=open; self.close=close
-    self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
+    self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
     return self
 end
 return C

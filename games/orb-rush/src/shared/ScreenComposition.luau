@@ -24,7 +24,7 @@ function S.nextUnlock(profile)
 end
 function S.lobby(queued,tutorial,phase)
     if queued then
-        return phase=="INTERMISSION" and "QUEUED • choose your next arena and mode" or "QUEUED • automatically join the next round","Leave queue"
+        return phase=="INTERMISSION" and "QUEUED • choose your next arena and mode" or "QUEUED • join the next round","Leave queue"
     end
     if tutorial<3 then return "TRAINING BAY • collect, bank, dash","Skip & join" end
     return "PRACTICE • join whenever you are ready","Join next"

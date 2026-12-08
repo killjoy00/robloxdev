@@ -71,7 +71,7 @@ local function visibility()
     vote.Visible=voting
     quickPlay.dock.Visible=lobby and not (voting and ballotPlan.replacesDock)
     career.Visible=profileOpen
-    quickPlay.queue.Visible=not profileOpen
+    quickPlay.queue.Visible=not profileOpen; quickPlay.auto.Visible=not profileOpen
     quickPlay.open.Visible=not profileOpen and quickPlay.eligible
     quickPlay.status.Visible=not profileOpen and not quickPlay.eligible
     careerToggle.Visible=true
@@ -140,6 +140,9 @@ toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showS
 careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.opened=false; visibility() end)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
+    if prompt.Name=="OrbRushQueuePrompt" then
+        cameraFX:restore(); actionEvent:FireServer("queue",not state.queued); return
+    end
     if prompt.Name=="OrbRushActivity" then
         if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
         elseif state.queued then flash("Leave the queue first to play arcade games",cyan,2) else
@@ -300,7 +303,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
     elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
-    else hint.Text=not s.queued and "Practice mode • tap Join next when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
+    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
     for i,row in ipairs(leaderRows) do
         view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end
