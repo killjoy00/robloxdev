@@ -57,7 +57,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     if not shouldBank and not power and score.carry<=6 and remaining>15 and pickups then
         local nearest,distance=nil,12
         for _,pickup in ipairs(pickups) do
-            if pickup.kind~="jump" and (pickup.kind~="capacity" or Rules.capacity(score)<Rules.MaxCapacity) and pickup.part.Parent then
+            if (pickup.kind~="capacity" or Rules.capacity(score)<Rules.MaxCapacity) and pickup.part.Parent then
                 local d=(pickup.part.Position-bot.pos).Magnitude
                 if d<distance then nearest,distance=pickup.part,d end
             end

@@ -52,8 +52,9 @@ modules=[
     ("OrbField","src/server/OrbField.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.EventFormation)":"EventFormation","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.OrbPool)":"OrbPool","require(script.Parent.FeaturePlacement)":"FeaturePlacement"}),
     ("BotPresentation","src/server/BotPresentation.luau",{"require(RS.Shared.Match)":"Match","require(RS.Shared.RunnerChoreography)":"RunnerChoreography","require(script.Parent.ImportedModels)":"Imported"}),
     ("BotNavigation","src/server/BotNavigation.luau",{}),
-    ("BotLaunch","src/server/BotLaunch.luau",{}),
-    ("Bots","src/server/Bots.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match",'require(script.Parent:WaitForChild("BotNavigation"))':"BotNavigation",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch",'require(script.Parent:WaitForChild("BotPresentation"))':"BotPresentation"}),
+    ("BotLaunch","src/server/BotLaunch.luau",{'require(game:GetService("ReplicatedStorage").Shared.RushRules)':"RushRules"}),
+    ("BotRoutes","src/server/BotRoutes.luau",{"require(RS.Shared.RushRules)":"RushRules",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch"}),
+    ("Bots","src/server/Bots.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match",'require(script.Parent:WaitForChild("BotNavigation"))':"BotNavigation",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch",'require(script.Parent:WaitForChild("BotRoutes"))':"BotRoutes",'require(script.Parent:WaitForChild("BotPresentation"))':"BotPresentation"}),
 ]
 chunks=[]
 for name,path,replacements in modules:

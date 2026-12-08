@@ -38,6 +38,7 @@ local pickupChain=0
 local lastPickupAt=0
 local lastRailCue=-math.huge
 local railAssist=nil
+local railInterrupted=-math.huge
 local ambient={}
 local ambientRefresh=0
 local budget={avatarDistance=105,orbDistance=75,particles=1,auraCount=4}
@@ -126,7 +127,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
             depositSignature(a+Vector3.new(0,3.5,0),b,c or "pulse",motion,true)
         end
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
-        if kind=="dash" or kind=="jump" then railAssist=nil end
+        if kind=="dash" or kind=="jump" then railAssist=nil; railInterrupted=stamp end
         if (kind=="jump" or kind=="speed") and state and state.playing and typeof(b)=="Vector3" and type(c)=="number" and stamp>=c-.05 and stamp-c<.50 then
             local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
             if root and (root.Position-a).Magnitude<14 then root.AssemblyLinearVelocity=b end
@@ -181,7 +182,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
     elseif kind=="railEnd" then railAssist=nil
     elseif kind=="rail" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
-        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.65 and (root.Position-b).Magnitude<18 then
+        if state and state.playing and root and typeof(c)=="Vector3" and type(d)=="number" and stamp>=d-.05 and stamp-d<.65 and d>railInterrupted and (root.Position-b).Magnitude<18 then
             local hum=char:FindFirstChildOfClass("Humanoid")
             if root.AssemblyLinearVelocity.Y>12 then railAssist=nil; return end
             if hum then hum.WalkSpeed=Rush.RailSpeed end

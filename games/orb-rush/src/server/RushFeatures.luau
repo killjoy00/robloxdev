@@ -279,7 +279,7 @@ function F.collectPowers(state,contenders,t,onGrant)
         local winner,dist=nil,math.huge
         for _,c in ipairs(contenders) do
             local d=(c.pos-pickup.part.Position).Magnitude
-            if (c.p or pickup.kind~="jump") and not F.power(state,c.id,t) and d<=Rules.PickupRadius
+            if not F.power(state,c.id,t) and d<=Rules.PickupRadius
                 and (d<.01 or not workspace:Raycast(c.pos,pickup.part.Position-c.pos,ray))
                 and (d<dist-.001 or (math.abs(d-dist)<=.001 and (not winner or c.slot<winner.slot))) then winner,dist=c,d end
         end

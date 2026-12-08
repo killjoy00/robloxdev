@@ -14,7 +14,7 @@ function M.choose(bot,goal,remaining,map,now,folder)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
     local speed=bot.profile.speed; local ray=Launch.params(folder)
     local direct=d(bot.pos,goal)/speed
-    if direct<.6 then return nil end
+    if direct<.6 and math.abs(goal.Y-bot.pos.Y)<1.5 then return nil end
     local best,gain=nil,.07
     local function offer(kind,entry,exit,duration,device,flight,bonus)
         local first=d(bot.pos,entry)
@@ -51,6 +51,17 @@ function M.choose(bot,goal,remaining,map,now,folder)
             if Launch.clearFlight(flight,folder) then offer("jumpPad",entry,landing+up,duration,pad,flight) end
         end
     end
+    local jump=map.rush and map.rush.powers and map.rush.powers[bot.id]
+    if R.active(jump,now)=="jump" and goal.Y>bot.pos.Y+1.5 and now>=(bot.launchReady or 0) then
+        local delta=planar(goal-bot.pos)
+        local landing=Vector3.new(goal.X,goal.Y-2,goal.Z)
+        local flight={entry=bot.pos-up,direction=delta.Magnitude>.1 and delta.Unit or Vector3.xAxis,vertical=48,secondAt=.22,secondVy=48,power=jump,landing=landing}
+        local duration=Launch.travelTime(flight)
+        if duration>0 and jump.untilAt>now+.22 then
+            flight.speed=delta.Magnitude/duration
+            if flight.speed<=34 and Launch.clearFlight(flight,folder) then offer("doubleJump",bot.pos,landing+up,duration,nil,flight,2.5) end
+        end
+    end
     local mech=map.mechanism
     if mech and mech.active then
         if mech.lane and now>=(bot.mechanicAt or 0) then
@@ -76,7 +87,7 @@ function M.choose(bot,goal,remaining,map,now,folder)
                 -- Board only for an actual moving-deck collectible. Walking
                 -- the common floor is otherwise faster than waiting for it.
                 local toward=planar(deck.Position-bot.pos)
-                if toward.Magnitude>1 then
+                if toward.Magnitude>.1 then
                     local dir=toward.Unit
                     local entry=Vector3.new(deck.Position.X,0,deck.Position.Z)-dir*6+up
                     local landing=Vector3.new(deck.Position.X,mech.deckTop,deck.Position.Z)
@@ -84,8 +95,23 @@ function M.choose(bot,goal,remaining,map,now,folder)
                     local duration=Launch.travelTime(flight)
                     if duration>.15 then
                         flight.speed=d(entry,landing)/duration
-                        if flight.speed<=34 and Launch.clearFlight(flight,folder) then offer("shuttle",entry,landing+up,duration,mech,flight,2) end
+                        local phase=(mech.lastElapsed%mech.config.period)/mech.config.period
+                        local dwell=((phase<.12 and .12 or .62)-phase)*mech.config.period
+                        if flight.speed<=34 and d(bot.pos,entry)/speed+duration+.1<=dwell and Launch.clearFlight(flight,folder) then offer("shuttle",entry,landing+up,duration,mech,flight,2) end
                     end
+                end
+            end
+        elseif mech.deck and bot.target and bot.target:GetAttribute("Transport") then
+            -- Meet the shuttle at its next terminal rather than chasing its
+            -- moving position underneath the deck. A short bounded wait.
+            local phase=(mech.lastElapsed%mech.config.period)/mech.config.period
+            local sign=phase<.5 and 1 or -1
+            local entry=mech.origin+Vector3.new(12*sign,3,-6)
+            if d(bot.pos,entry)<30 and math.abs(bot.pos.Y-entry.Y)<1.4 and remaining>6 and Launch.clearWalk(bot.pos,entry,ray) then
+                local wait=mech.config.period*(phase<.5 and .5-phase or 1-phase)
+                local saved=.12
+                if saved>gain and d(bot.pos,entry)/speed+wait<remaining-2 then
+                    best={kind="shuttleWait",entry=entry,exit=entry,device=mech,goal=goal,gain=saved,phase="approach",expires=now+wait+2,map=map}
                 end
             end
         end
@@ -97,7 +123,11 @@ function M.cancel(bot,now)
 end
 function M.route(bot,goal,remaining,map,now,folder)
     local p=bot.featurePlan
-    if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now); p=nil end
+    if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and p.kind~="shuttleWait" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now); p=nil end
+    if p and p.kind=="shuttleWait" then
+        if not bot.target or not bot.target.Parent or not bot.target:GetAttribute("Transport") or p.device.displayStatus=="BOARD" then bot.featurePlan=nil; bot.featureThink=0; p=nil
+        else return p.entry,bot.profile.speed,false end
+    end
     if p and p.phase=="approach" then
         local device=p.device
         if (p.kind=="grind" or p.kind=="shortcut") and not device.active or p.kind=="gate" and device.gate.CanCollide or p.kind=="shuttle" and (device.displayStatus~="BOARD" or d(device.deck.Position,p.exit)>1.1) or (p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide") and not device.active then M.cancel(bot,now); p=nil end

@@ -1,6 +1,7 @@
 -- Intentional launch-ring navigation. Compare the walking route against an
 -- approach + flight + exit route. A bot never teleports to a ring or through
 -- solid geometry; flight is a bounded arc along the player ring's trajectory.
+local R=require(game:GetService("ReplicatedStorage").Shared.RushRules)
 local L={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function params(folder)
@@ -26,7 +27,21 @@ L.params=params; L.clearWalk=clearWalk
 function L.travelTime(ring)
     local g=workspace.Gravity
     local h=ring.entry.Y-(ring.landing and ring.landing.Y or 0)
-    return (ring.vertical+math.sqrt(math.max(0,ring.vertical^2+2*g*h)))/g
+    if ring.secondAt then
+        local first=ring.secondAt; h+=ring.vertical*first-.5*g*first^2
+        local v=ring.secondVy or 48; local disc=v^2+2*g*h
+        return disc>=0 and first+(v+math.sqrt(disc))/g or 0
+    end
+    local disc=ring.vertical^2+2*g*h
+    return disc>=0 and (ring.vertical+math.sqrt(disc))/g or 0
+end
+local function flightHeight(ring,age)
+    local g=workspace.Gravity
+    if ring.secondAt and age>ring.secondAt then
+        local s=ring.secondAt; local t=age-s
+        return ring.vertical*s-.5*g*s^2+(ring.secondVy or 48)*t-.5*g*t^2
+    end
+    return ring.vertical*age-.5*g*age^2
 end
 function L.begin(bot,ring,now,kind)
     local duration=L.travelTime(ring)
@@ -98,7 +113,7 @@ end
 function L.clearFlight(ring,folder)
     local ray=params(folder); local duration=L.travelTime(ring)
     if duration<=0 or duration>1.6 then return false end
-    local function pos(t) return ring.entry+ring.direction*((ring.speed or 34)*t)+Vector3.new(0,3+ring.vertical*t-.5*workspace.Gravity*t*t,0) end
+    local function pos(t) return ring.entry+ring.direction*((ring.speed or 34)*t)+Vector3.new(0,3+flightHeight(ring,t),0) end
     local last=pos(0)
     for i=1,math.ceil(duration/.035) do
         local t=math.min(duration,i*.035); local p=pos(t)
@@ -118,10 +133,17 @@ function L.step(bot,now,folder)
     -- validated landing position. Integrate along short substeps on stalls.
     local function point(age)
         local u=age/f.duration
-        local height=ring.entry.Y+ring.vertical*age-.5*workspace.Gravity*age*age
-        return ring.entry+ring.direction*((ring.speed or 34)*age)+Vector3.new(0,3+height-ring.entry.Y,0)+f.offset*(1-u)
+        local height=flightHeight(ring,age)
+        return ring.entry+ring.direction*((ring.speed or 34)*age)+Vector3.new(0,3+height,0)+f.offset*(1-u)
     end
     local last=f.last or 0
+    if ring.secondAt and t>=ring.secondAt and not f.secondUsed then
+        local s=ring.secondAt
+        if not R.consumeJump(ring.power,f.at+s,true,ring.entry.Y+3+flightHeight(ring,s),ring.vertical-workspace.Gravity*s) then
+            bot.flight=nil; bot.launchFall={at=now,vy=0}; bot.launchReady=now+2; return true
+        end
+        f.secondUsed=true
+    end
     local nextPos=bot.pos
     local failed=false
     local n=math.max(1,math.ceil((t-last)/.035))
@@ -146,8 +168,8 @@ function L.step(bot,now,folder)
         else
             bot.launchFall={at=now,vy=0}
         end
-        bot.flight=nil; bot.launchLanded=(bot.launchLanded or 0)+1
-        if not bot.launchFall then bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1 end
+        bot.flight=nil
+        if not bot.launchFall then bot.launchLanded=(bot.launchLanded or 0)+1; bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1 end
     end
     bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
     return true
