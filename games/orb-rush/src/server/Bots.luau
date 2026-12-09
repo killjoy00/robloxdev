@@ -3,6 +3,7 @@ local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Nav=require(script.Parent:WaitForChild("BotNavigation"))
 local Launch=require(script.Parent:WaitForChild("BotLaunch"))
+local Routes=require(script.Parent:WaitForChild("BotRoutes"))
 local Bots={}
 local Visual=require(script.Parent:WaitForChild("BotPresentation"))
 Bots.create=Visual.create
@@ -11,7 +12,7 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map)
     if not bot.model.Parent then return end
     if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
         Visual.animate(bot,bot.model:GetPivot(),false,dt,now)
@@ -56,33 +57,37 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     if not shouldBank and not power and score.carry<=6 and remaining>15 and pickups then
         local nearest,distance=nil,12
         for _,pickup in ipairs(pickups) do
-            if pickup.kind~="jump" and (pickup.kind~="capacity" or Rules.capacity(score)<Rules.MaxCapacity) and pickup.part.Parent then
+            if (pickup.kind~="capacity" or Rules.capacity(score)<Rules.MaxCapacity) and pickup.part.Parent then
                 local d=(pickup.part.Position-bot.pos).Magnitude
                 if d<distance then nearest,distance=pickup.part,d end
             end
         end
         if nearest then goal=nearest.Position; elevated=false end
     end
-    local ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder)
+    local featureGoal,featureSpeed,featureFlight=Routes.route(bot,goal,remaining,map,now,mapFolder)
+    if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
+    local ringGoal,launched
+    if not featureGoal then ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder) end
     if launched then
         Nav.reset(bot); Visual.pose(bot,"jump",now); Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return
     end
     local dest,failed
-    if ringGoal then
+    if featureGoal then dest,failed=featureGoal,false
+    elseif ringGoal then
         -- The ring route has already checked its approach/support. Walk
         -- directly through the staging point and through the hoop.
         dest,failed=ringGoal,false
     else dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65) end
-    if failed and elevated then bot.avoid[bot.target]={untilTime=now+8,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
+    if failed and elevated and bot.target then bot.avoid[bot.target]={untilTime=now+8,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
     local diff=planar(dest-bot.pos)
     if diff.Magnitude<.35 then Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local dir=diff.Unit
     local speed=profile.speed
     -- Faster bots occasionally dash along the same routes as players.
-    if not ringGoal and now>=bot.nextDash and diff.Magnitude>18 then
+    if not ringGoal and not featureGoal and now>=bot.nextDash and diff.Magnitude>18 then
         bot.nextDash=now+(power=="dash" and 1.2 or profile.dash); bot.boostUntil=now+.28
     end
-    if (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
+    if featureSpeed then speed=featureSpeed elseif (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
     local distance=math.min(speed*dt,diff.Magnitude)
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={mapFolder}; params.RespectCanCollide=true
@@ -94,7 +99,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         local rotated=CFrame.Angles(0,turn,0):VectorToWorldSpace(dir)
         local candidate=current+rotated*distance
         local hit=workspace:Raycast(candidate+Vector3.new(0,10,0),Vector3.new(0,-24,0),params)
-        if hit and math.abs(hit.Position.Y-(current.Y-3))<2.5 and math.abs(candidate.X)<55 and math.abs(candidate.Z)<55 then
+        if hit and hit.Position.Y-(current.Y-3)<2.5 and hit.Position.Y-(current.Y-3)>-3.5 and math.abs(candidate.X)<55 and math.abs(candidate.Z)<55 then
             local wall=workspace:Raycast(current,rotated*(distance+.7),params)
             if not wall or wall.Normal.Y>.35 then
                 bestPos=Vector3.new(candidate.X,hit.Position.Y+3,candidate.Z); break
@@ -103,6 +108,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     local progress=bestPos and (diff.Magnitude-planar(dest-bestPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
+    if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now) end
     if ringGoal and bot.stuck>.65 then Launch.cancel(bot); bot.launchReady=now+2; bot.launchThink=now+2 end
     if bot.stuck>1.8 then
         if bot.target then bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0 end

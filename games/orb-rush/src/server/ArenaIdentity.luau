@@ -69,6 +69,7 @@ function D.build(map,id,mode)
         return best
     end
     if mode=="vault" then
+        if map.plan then state.legs=map.plan.legs else
         local center=Vector3.zero
         local stops={center}
         for _,node in ipairs(cfg.nodes) do
@@ -87,7 +88,8 @@ function D.build(map,id,mode)
         for j=2,#stops do
             local path=connect(stops[j-1],stops[j]); if path then table.insert(state.legs,path) end
         end
-        if #state.legs<3 then map.layoutFailed=true; map.identity=state; return state end
+        end
+        if #state.legs<3 or (map.plan and #state.legs~=#cfg.nodes+1) then map.layoutFailed=true; map.identity=state; return state end
         local pathFolder=Instance.new("Folder"); pathFolder.Name="Vault route"; pathFolder.Parent=folder
         -- Only the destination marker and current vault are visible.
         state.destination=make(pathFolder,"Next vault stop",Vector3.new(.08,4,4),CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(255,205,88),.64)
@@ -154,11 +156,13 @@ function D.build(map,id,mode)
         end
         return landing
     end
-    for _,candidate in ipairs(cfg.rings) do
+    local candidates=map.plan and map.plan.rings or cfg.rings
+    for _,candidate in ipairs(candidates) do
         if #state.rings>=cfg.count then break end
+        local entry,dir,landing
+        if map.plan then entry,dir,landing=candidate.entry,candidate.direction,candidate.landing else
         local origin=Vector3.new(candidate[1],candidate[5] or 0,candidate[2]); local preferred=Vector3.new(candidate[3],0,candidate[4])
         local options={preferred,Vector3.new(-preferred.Z,0,preferred.X),-preferred,Vector3.new(preferred.Z,0,-preferred.X)}
-        local entry,dir,landing
         if map.layoutRng and not candidate[5] then
             for _=1,100 do
                 local p=Vector3.new(map.layoutRng:NextInteger(-44,44),0,map.layoutRng:NextInteger(-44,44))
@@ -177,6 +181,7 @@ function D.build(map,id,mode)
                 end
                 if entry then break end
             end
+        end
         end
         if entry then
             local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={}}

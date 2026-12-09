@@ -129,8 +129,8 @@ local function ramp(parent,from,to,width,color)
     local length=(to-from).Magnitude
     return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
 end
-function Arena.build(parent,id,layoutRng)
-    Imported.preload()
+function Arena.build(parent,id,layoutRng,noImportedArt)
+    if not noImportedArt then Imported.preload() end
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
     Look.light(id,theme)
@@ -214,8 +214,10 @@ function Arena.build(parent,id,layoutRng)
             end
         end)
     end
-    landmark(sceneKey,Vector3.new(-87,id=="sky" and -5 or 0,0),24,19,math.pi/2)
-    landmark(sceneKey,Vector3.new(87,id=="sky" and -5 or 0,0),24,19,-math.pi/2)
+    if not noImportedArt then
+        landmark(sceneKey,Vector3.new(-87,id=="sky" and -5 or 0,0),24,19,math.pi/2)
+        landmark(sceneKey,Vector3.new(87,id=="sky" and -5 or 0,0),24,19,-math.pi/2)
+    end
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
@@ -251,12 +253,26 @@ function Arena.build(parent,id,layoutRng)
     end
     return result
 end
+function Arena.applyLayout(map,plan)
+    local i=0
+    for _,pad in ipairs(map.pads) do
+        if pad.pos.Y<.1 then
+            i+=1; local pos=assert(plan.pads[i],"missing planned pad")
+            local delta=pos-pad.pos
+            for _,part in ipairs(pad.folder:GetDescendants()) do if part:IsA("BasePart") then part.CFrame+=delta end end
+            pad.pos=pos
+        end
+    end
+    map.spawns=table.clone(plan.spawns)
+    map.groundPadCount=i
+    assert(i==#plan.pads,"planned pad count mismatch")
+end
 function Arena.modeArt(map,mode)
     local specs={
         solo={title="SOLO RUSH",sub="YOUR BANK • YOUR SCORE",color=Arena.Colors.cyan},
         teams={title="TEAM RUSH",sub="CYAN + GOLD • BANK FOR YOUR TEAM",color=Color3.fromRGB(116,226,170)},
         vault={title="VAULT HUNT",sub="FOLLOW THE ACTIVE GOLD VAULT",color=Arena.Colors.gold},
-        haul={title="FULL HAUL",sub="FILL 12 • BANK COMPLETE LOADS",color=Arena.Colors.purple},
+        haul={title="FULL HAUL",sub="FILL YOUR CARRY • BANK COMPLETE LOADS",color=Arena.Colors.purple},
         coop={title="CO-OP RUSH",sub="FILL THE SHARED VAULT",color=Color3.fromRGB(74,240,195)},
         power={title="POWER RUSH",sub="COLLECT TEMPORARY POWERS",color=Color3.fromRGB(255,149,91)}
     }

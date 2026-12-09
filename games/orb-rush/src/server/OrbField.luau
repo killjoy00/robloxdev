@@ -6,19 +6,30 @@ local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
 local Rush=require(RS.Shared.RushRules)
 local Pool=require(script.Parent.OrbPool)
+local Placement=require(script.Parent.FeaturePlacement)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context)
     local self={}
     local pool=Pool.create(orbFolder,90)
     local storm={}
-    function self.clear() table.clear(storm); pool.clear() end
+    local transport=nil
+    function self.clear() table.clear(storm); transport=nil; pool.clear() end
+    function self.stepTransport()
+        local map,_,_,active=context()
+        if not transport then return end
+        if not active or not map.mechanism or not map.mechanism.deck or transport.Parent~=orbFolder or not transport:GetAttribute("Transport") then transport=nil; return end
+        local deck=map.mechanism.deck
+        transport.CFrame=CFrame.new(deck.Position+Vector3.new(0,deck.Size.Y*.5+2,0))
+    end
     function self.supply(scores)
         local count=0; for _ in pairs(scores) do count+=1 end
         return Match.supply(count)
     end
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
+        if not Placement.orbFree(map.plan,pos,elevated) then return false end
+        if map.plan and map.identity and map.identity.mode=="vault" and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
@@ -55,6 +66,13 @@ function Field.create(orbFolder,rng,context)
         -- The moving vault and temporary relay are deliberately exceptions.
         local minRadius,maxRadius=({cyan={13,34},gold={30,48},purple={44,73}})[kind][1],({cyan={13,34},gold={30,48},purple={44,73}})[kind][2]
         local pos=spot
+        if not pos and map.plan and map.mechanism and map.mechanism.deck and kind=="gold" and (not transport or transport.Parent~=orbFolder or not transport:GetAttribute("Transport")) then
+            local deck=map.mechanism.deck
+            local p=deck.Position+Vector3.new(0,deck.Size.Y*.5+2,0)
+            local clear=true
+            for _,orb in ipairs(orbFolder:GetChildren()) do if (orb.Position-p).Magnitude<4.8 then clear=false; break end end
+            if clear then transport=pool.acquire(kind,p,true); if transport then transport:SetAttribute("Transport",true); return transport end end
+        end
         if not pos and map.orbNodes and #map.orbNodes>0 and kind~="cyan" and rng:NextNumber()<.20 then
             -- Maintain a reason to use raised routes throughout the match.
             -- Respect the existing supply limit and rarity distribution.
@@ -77,12 +95,24 @@ function Field.create(orbFolder,rng,context)
                 end
             end
         end
+        if not pos and not spot then
+            -- Dense rounds must still have a chance to fill the intended
+            -- supply. Exhaust the supported grid only when sampling failed.
+            local best=math.huge
+            for x=-51,51,3 do for z=-51,51,3 do
+                local candidate=Vector3.new(x,2.1,z)
+                local radius=planar(candidate).Magnitude
+                local penalty=math.max(0,minRadius-radius,radius-maxRadius)
+                if penalty<best and self.clearSpot(map,candidate,false) then pos=candidate; best=penalty end
+            end end
+        end
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
         return pool.acquire(kind,pos,elevated)
     end
     function self.wave(spec,pos,count,previewTurn)
+        local map,_,remaining,active=context()
         local turn=previewTurn or rng:NextInteger(0,3)
-        local placed=0
+        local placed=0; local sum=Vector3.zero
         for i=1,count do
             local x,z=Formation.offset(spec.pattern,i,count,turn)
             local kind=i%3==0 and "purple" or "gold"
@@ -95,12 +125,23 @@ function Field.create(orbFolder,rng,context)
                     if orb then break end
                 end
             end
+            if not orb and map.plan and #orbFolder:GetChildren()<90 and active and Rules.canSpawn(remaining) then
+                -- The preview is an intended formation, but occupied slots
+                -- must not silently eat the shower. Find the closest clear
+                -- ground cell without relaxing feature or orb separation.
+                local nearest,best=nil,math.huge
+                for gx=-51,51,3 do for gz=-51,51,3 do
+                    local p=Vector3.new(gx,2.1,gz); local d=(p-candidate).Magnitude
+                    if d<best and self.clearSpot(map,p,false) then nearest=p; best=d end
+                end end
+                if nearest then orb=self.spawn(kind,nearest,false) end
+            end
             if orb then
-                placed+=1
+                placed+=1; sum+=orb.Position
                 if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=workspace:GetServerTimeNow(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
             end
         end
-        return placed
+        return placed,placed>0 and Vector3.new(sum.X/placed,0,sum.Z/placed) or nil
     end
     function self.stepStorm(t)
         local map,_,_,active=context()
@@ -130,6 +171,10 @@ function Field.create(orbFolder,rng,context)
             for _,c in ipairs(contenders) do
                 c.distance=(c.pos-orb.Position).Magnitude
                 c.pickupRadius=c.magnet and Rush.MagnetRadius or Rules.PickupRadius
+                if orb:GetAttribute("Transport") and map.mechanism and map.mechanism.deck then
+                    local d=c.pos-map.mechanism.deck.Position
+                    if c.pos.Y<map.mechanism.deckTop+1.8 or math.abs(d.X)>4.8 or math.abs(d.Z)>4.3 then c.distance=math.huge end
+                end
                 if c.distance<=c.pickupRadius and c.distance>.01 and workspace:Raycast(c.pos,orb.Position-c.pos,ray) then c.distance=math.huge end
                 if c.p and value and c.distance<3.4 and c.s.carry+value>Rules.capacity(c.s) then
                     onCapacity(c,value)

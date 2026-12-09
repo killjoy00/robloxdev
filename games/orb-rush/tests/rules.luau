@@ -613,7 +613,7 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
     assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
-    assert(b.headerHeight==36 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
+    assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
     assert(b.footerY+16<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
@@ -715,3 +715,40 @@ assert(not Clarity.segmentBox(-3,2,0,3,2,0,1,1,1))
 assert(not Clarity.segmentBox(-3,0,0,-2,0,0,1,1,1))
 assert(Clarity.segmentBox(3,0,0,-3,0,0,1,1,1))
 print("ORB_CLARITY_GEOMETRY_POLICY_PASS")
+
+-- Audit the authoritative scoring contract across all mode/capacity/time edges.
+do
+    local S=require("../src/shared/RoundScoring")
+    local Rush=require("../src/shared/RushRules")
+    local audited=0
+    for _,mode in ipairs(A.ModeOrder) do
+        for _,capacity in ipairs({12,13}) do
+            for carry=0,capacity do for _,remaining in ipairs({90,11,10,1}) do
+                local score=R.new(); score.capacity=capacity; score.carry=carry
+                local expected=carry>0 and (mode~="haul" or carry==capacity or remaining<=10)
+                assert((A.bankTarget(mode,carry,remaining,0,3,nil,false,capacity)~=nil)==expected)
+                assert(not A.bankTarget(mode,carry,remaining,20,8,0,true,capacity))
+                assert((A.bankTarget(mode,carry,remaining,20,3,0,true,capacity)~=nil)==(expected and mode~="vault"))
+                if expected then
+                    local amount,shared=S.deposit(mode,score,1,Rush.newTeam(),0,30)
+                    assert(amount==carry and score.bank==carry and score.carry==0)
+                    assert(score.fullHauls==(carry==capacity and 1 or 0))
+                    assert(shared==(mode=="coop" and carry or 0))
+                    assert(S.deposit(mode,score,1,nil,shared,30)==0)
+                end
+                audited+=1
+            end end
+        end
+    end
+    local goal=Rush.newTeam(); local scores={[1]=R.new(),[2]=R.new(),[3]=R.new()}
+    scores[1].carry=12; local _,_,_,done=S.deposit("teams",scores[1],1,goal,0,0); assert(not done)
+    scores[1].carry=12; local _,_,_,done=S.deposit("teams",scores[1],1,goal,0,0); assert(not done)
+    scores[2].capacity=13; scores[2].carry=13; local _,_,_,done=S.deposit("teams",scores[2],2,goal,0,0); assert(done and goal.complete)
+    scores[3].bank=25
+    local win,best=S.winners("teams",scores,{[1]="cyan",[2]="cyan",[3]="gold"},{gold=12,cyan=0},0,0); assert(#win==3 and best==37)
+    local coop=R.new(); coop.carry=13; coop.capacity=13
+    local _,shared,done=S.deposit("coop",coop,1,nil,17,30); assert(shared==30 and done)
+    coop.carry=1; local _,shared,done=S.deposit("coop",coop,1,nil,shared,30); assert(shared==31 and not done)
+    local win=S.winners("coop",{[1]=coop,[2]=R.new()},{},{},shared,30); assert(#win==2)
+    print("ORB_ALL_MODE_AUDIT_PASS",audited)
+end

@@ -12,6 +12,7 @@ local RushFeatures=require(script.Parent.RushFeatures)
 local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
+local Launch=require(script.Parent.BotLaunch)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
@@ -31,6 +32,7 @@ Run.Heartbeat:Connect(function()
     for _,bot in pairs(bots) do if bot.root and bot.root.Parent then table.insert(roots,bot.root) end end
     StageMechanics.step(map.mechanism,math.max(0,Rules.RoundSeconds-(endsAt-t)),roots,endsAt-t<=15)
     updateVault(math.max(0,endsAt-t),true)
+    field.stepTransport()
     for _,p in pairs(participants) do
         local root=rootFor(p); local st=players[p]
         if root and st then StageMechanics.carry(map.mechanism,root,st) end
@@ -57,27 +59,39 @@ task.spawn(function()
                     if s and eligible(p,root,t) then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
-                        if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position) end
+                        if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position,root.AssemblyLinearVelocity,t) end
                         local launched,impulse=ArenaIdentity.launch(map.identity,root,hum,st,t)
                         if launched then pose(p,"jump"); fx:FireClient(p,"launchRing",root.Position,impulse,t)
                         else
-                            local rail,direction=RushFeatures.ride(map.rush,root,hum,st,t)
-                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t,rail.center,rail.axis,rail.half) end
+                            local rail,direction,ended=RushFeatures.ride(map.rush,root,hum,st,t)
+                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t,rail.center,rail.axis,rail.half)
+                            elseif ended then fx:FireClient(p,"railEnd",ended,t) end
                         end
                         if not launched and t>=st.padAt then
                             for _,pad in ipairs(map.pads) do
                                 if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
                                     st.padAt=t+2
                                     if pad.kind=="jump" then
-                                        root.AssemblyLinearVelocity=Vector3.new(root.AssemblyLinearVelocity.X,66,root.AssemblyLinearVelocity.Z)
-                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump")
+                                        local d=planar(root.AssemblyLinearVelocity)
+                                        if d.Magnitude<.5 then d=planar(root.CFrame.LookVector) end
+                                        local origin=root.Position-Vector3.new(0,3,0)
+                                        local direction=d.Magnitude>.01 and d.Unit or Vector3.zAxis
+                                        local flight={entry=origin,direction=direction,vertical=66}
+                                        local duration=Launch.travelTime(flight)
+                                        flight.landing=planar(origin)+direction*34*duration
+                                        local horizontal=planar(root.AssemblyLinearVelocity)
+                                        if Launch.clearFlight(flight,map.folder) then
+                                            if t>=st.boostUntil then st.boostStart=t end
+                                            st.boostUntil=t+1.25; horizontal=direction*34
+                                        end
+                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); root.AssemblyLinearVelocity=horizontal+Vector3.new(0,66,0); pose(p,"jump")
                                     else
                                         if t>=st.boostUntil then st.boostStart=t end
                                         st.boostUntil=t+1.25; hum.WalkSpeed=34
                                         local direction=planar(root.AssemblyLinearVelocity)
                                         if direction.Magnitude>.5 then root.AssemblyLinearVelocity=direction.Unit*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
                                     end
-                                    fx:FireClient(p,pad.kind,root.Position); break
+                                    fx:FireClient(p,pad.kind,root.Position,root.AssemblyLinearVelocity,t); break
                                 end
                             end
                         end
@@ -103,10 +117,10 @@ task.spawn(function()
                 local s=scores[id]
                 local bankTarget=mode=="vault" and vaultPos or Arena.Bank
                 if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
-                if not bot.flight and not bot.launchFall then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
+                if not bot.flight and not bot.launchFall and not bot.featurePlan then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map)
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end

@@ -225,10 +225,10 @@ for _,id in ipairs(__Rules.Maps) do
         testRider.AssemblyLinearVelocity=rail.axis*20
         local runnerState={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5)==rail)
-        assert(dummyHum.WalkSpeed==34 and runnerState.boostUntil==6.25)
-        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.5)==rail and runnerState.boostStart==5 and runnerState.boostUntil==6.75,"contiguous boost interval lost")
+        assert(dummyHum.WalkSpeed==34 and math.abs(runnerState.boostUntil-5.3)<.001,"rail speed window")
+        assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,5.2)==rail and runnerState.boostStart==5 and math.abs(runnerState.boostUntil-5.5)<.001,"contiguous boost interval lost")
         assert(not __RushFeatures.railAt(rush,testRider.Position,rail.cross),"directional bot rail check changed")
-        testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
+        runnerState.railRide=nil; testRider.AssemblyLinearVelocity=rail.cross*20; runnerState.railAt=0
         assert(__RushFeatures.ride(rush,testRider,dummyHum,runnerState,7)==rail,"diagonal human rail entry failed")
     end
     testRider:Destroy()
@@ -463,7 +463,7 @@ for _,id in ipairs(__Rules.Maps) do
         __ArenaIdentity.step(identity,tick*.10)
         __StageMechanics.step(map.mechanism,tick*.10,{},false)
         for j,bot in ipairs(runners) do
-            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity)
+            __Bots.step(bot,scores[j],orbs,Vector3.zero,math.max(.1,28-tick*.10),t,.1,map.folder,"solo",nil,nil,nil,identity,map)
             table.insert(contenders,{id=bot.id,bot=bot,pos=bot.pos,s=scores[j],slot=j})
         end
         serial=field.collect(contenders,serial,2,function() end,function() end)
@@ -476,7 +476,12 @@ for _,id in ipairs(__Rules.Maps) do
     local banked=scores[1].bank+scores[2].bank
     assert(earned>0 and banked>0,id.." normal bots failed collection or deposit: collected="..earned.." banked="..banked.." carry="..scores[1].carry..","..scores[2].carry.." positions="..tostring(runners[1].pos)..","..tostring(runners[2].pos))
     local organic=(runners[1].launchCount or 0)+(runners[2].launchCount or 0)
-    for _,bot in ipairs(runners) do bot.model:Destroy() end
+    local movementUses={}
+    for _,bot in ipairs(runners) do
+        for kind,n in pairs(bot.featureUses or {}) do movementUses[kind]=(movementUses[kind] or 0)+n end
+        bot.model:Destroy()
+    end
+    mapReport[id].ordinaryFeatureUses=movementUses
     field.clear()
     orbs:Destroy(); botFolder:Destroy()
     mapReport[id].targetLaunches=targetLaunches; mapReport[id].targetCases=testedTargets; mapReport[id].ordinaryLaunches=organic; mapReport[id].ordinaryBanked=banked; mapReport[id].ordinaryCollected=earned

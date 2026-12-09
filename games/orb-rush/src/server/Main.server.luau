@@ -16,7 +16,7 @@ local RushFeatures=require(script.Parent:WaitForChild("RushFeatures"))
 local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
-local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
+local Scoring=require(RS.Shared:WaitForChild("RoundScoring"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -403,9 +403,12 @@ end)
 local function supplyLimit() return field.supply(scores) end
 local spawnOrb=field.spawn
 local function wave(spec,pos,count,turn)
-    eventName=spec.name; eventPos=pos; eventUntil=clock()+8
-    field.wave(spec,pos,count,turn)
-    fx:FireAllClients("event",spec.name,pos)
+    local placed,actualCenter=field.wave(spec,pos,count,turn)
+    if placed<count then warn("ORB_EVENT_SUPPLY_SHORT",mapId,mode,spec.name,placed,count) end
+    if placed>0 then
+        eventName=spec.name; eventPos=actualCenter or pos; eventUntil=clock()+8
+        fx:FireAllClients("event",spec.name,eventPos)
+    end
 end
 local function updateVault(remaining,announce)
     if not map.identity then return end
@@ -418,24 +421,20 @@ local function updateVault(remaining,announce)
     end
 end
 local function deposit(id,s,pos,p,bot,bankTarget)
-    local amount=Rules.deposit(s)
+    local team=mode=="teams" and teams[id]
+    local teamGoal=team and map.rush and map.rush.teams[team]
+    local amount,shared,coopCompleted,teamCompleted=Scoring.deposit(mode,s,id,teamGoal,coopBank,coopGoal)
     if amount==0 then return end
-    if mode=="coop" then
-        local alreadyWon=Rush.coopWon(coopBank,coopGoal)
-        coopBank+=amount
-        if not alreadyWon and Rush.coopWon(coopBank,coopGoal) then
-            for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
-        end
+    coopBank=shared
+    if coopCompleted then
+        for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
     end
-    if mode=="teams" and map.rush and teams[id] then
-        local team=teams[id]
-        if Rush.teamDeposit(map.rush.teams[team],id,amount,Rules.capacity(s)) then
-            local t=clock()
-            for member,side in pairs(teams) do if side==team then
-                RushFeatures.grant(map.rush,member,"magnet",t)
-                if participants[member] then fx:FireClient(participants[member],"teamGoal",bankTarget or pos) end
-            end end
-        end
+    if teamCompleted then
+        local t=clock()
+        for member,side in pairs(teams) do if side==team then
+            RushFeatures.grant(map.rush,member,"magnet",t)
+            if participants[member] then fx:FireClient(participants[member],"teamGoal",bankTarget or pos) end
+        end end
     end
     local signature=p and players[p] and Career.equipped(profileView(players[p]),"deposit") or "pulse"
     if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget,signature,Rules.capacity(s))
@@ -485,8 +484,13 @@ local function begin()
     mapId=chosen; mode=Modes.choose(modeVotes)
     maps:ClearAllChildren()
     local valid
-    map,valid=RoundLayout.build(maps,mapId,mode,rng)
-    if not valid then warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode); return false end
+    local reason
+    map,valid,reason=RoundLayout.build(maps,mapId,mode,rng)
+    if not valid then
+        warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode,reason)
+        for p,st in pairs(players) do if st.queued then fx:FireClient(p,"layoutUnavailable") end end
+        return false
+    end
     ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
     local roster={}
@@ -528,7 +532,9 @@ local function begin()
         local st=players[p]; if st then place(p,st.roundSpawn) end
     end
     RushFeatures.spawnCapacity(map.rush,map,field,clock(),Rules.RoundSeconds)
-    for _=1,supplyLimit() do spawnOrb() end
+    local initialSupply=supplyLimit(); local placed=0
+    for _=1,initialSupply do if spawnOrb() then placed+=1 end end
+    if placed<initialSupply then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply) end
     for _,node in ipairs(map.orbNodes) do spawnOrb("purple",node.pos,true) end
     fx:FireAllClients("start",mapId)
     local triggered={}; finalRush=false
@@ -541,7 +547,11 @@ local function begin()
             local spec=map.identity.config
             local pos=map.hotspots[(round-1)%#map.hotspots+1]
             -- A single authored formation at 15s; never spawn during the last 10s.
-            if seconds>Identity.DepositSeconds then field.wave({pattern=spec.style},pos,8,round%4) end
+            if seconds>Identity.DepositSeconds then
+                local placed,center=field.wave({pattern=spec.style},pos,8,round%4)
+                if placed<8 then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,8) end
+                pos=center or pos
+            end
             eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
             for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
         end
@@ -558,14 +568,14 @@ local function begin()
             wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
             eventPreview=nil
             if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
-                chargePos=Clarity.eventSite(map,rng,{pos,vaultPos},orbFolder,3)
+                chargePos=map.plan.charge
                 chargeUntil=chargePos and clock()+10 or 0; chargeUsed={}
                 map.chargeSpot=chargePos
                 if chargePos then fx:FireAllClients("chargeOpen",chargePos,chargeUntil) end
             end
             if e.at==43 and mode~="vault" then
                 local _,theme=Career.season(os.time())
-                relayPos=Clarity.eventSite(map,rng,chargePos and {pos,chargePos} or {pos},orbFolder,6)
+                relayPos=map.plan.relay
                 relayUntil=relayPos and clock()+12 or 0; map.relaySpot=relayPos
                 if relayPos then fx:FireAllClients("relay",relayPos,relayUntil,theme.event) end
             end
@@ -579,13 +589,7 @@ end
 local function finish()
     phase="RESULTS"; finalRush=false; seconds=0; endsAt=clock()+Rules.ResultsSeconds
     results=ranking()
-    local winners,best=Arcade.winners(mode,scores)
-    local teamTotals,winningTeams
-    if mode=="teams" then winners,best,teamTotals,winningTeams=Modes.winners(scores,teams,departed) end
-    if mode=="coop" then
-        winners={}; best=coopBank
-        if Rush.coopWon(coopBank,coopGoal) then for id in pairs(scores) do table.insert(winners,id) end end
-    end
+    local winners,best,teamTotals,winningTeams=Scoring.winners(mode,scores,teams,departed,coopBank,coopGoal)
     local names={}
     for _,id in ipairs(winners) do
         local p=participants[id]; local b=bots[id]
