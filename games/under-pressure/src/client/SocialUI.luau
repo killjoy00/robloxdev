@@ -9,7 +9,6 @@ local PodArt=require(script.Parent:WaitForChild("PodArt"))
 local VictoryArt=require(script.Parent:WaitForChild("VictoryArt"))
 local RescueParty=require(script.Parent:WaitForChild("RescueParty"))
 local LobbyUI=require(script.Parent:WaitForChild("LobbyUI"))
-local Workspace=game:GetService("Workspace")
 local ProgressUI=require(script.Parent:WaitForChild("ProgressionUI"))
 local S={}
 local C=Color3.fromRGB
@@ -38,8 +37,6 @@ function S.new(gui,command,id)
  local self={command=command,id=id,key="",lastMsg=0,animal=1,suit=1,accessory=1,pod=1,victory=1,nextReaction=0,unlocked={confetti=true}}
  local strip=Instance.new("Frame");strip.Name="SocialControls";strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,49);strip.Size=UDim2.new(.94,0,0,38);strip.BackgroundTransparency=1;strip.Parent=gui;self.strip=strip
  local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(650,38);max.Parent=strip
- self.info=label(gui,"",UDim2.new(.05,0,0,88),UDim2.new(.9,0,0,35),13);self.info.TextStrokeTransparency=.45
- self.liveFeed=label(gui,"",UDim2.new(.05,0,0,122),UDim2.new(.9,0,0,24),12);self.liveFeed.BackgroundTransparency=.15;self.liveFeed.BackgroundColor3=C(38,82,100);self.liveFeed.Visible=false;rounded(self.liveFeed,8)
  local panel=Instance.new("Frame");panel.Name="SocialDrawer";panel.AnchorPoint=Vector2.new(.5,0);panel.Position=UDim2.new(.5,0,0,149);panel.Size=UDim2.new(.92,0,0,210);panel.BackgroundColor3=C(32,77,94);panel.BackgroundTransparency=.05;panel.Visible=false;panel.ZIndex=5;panel.ClipsDescendants=true;panel.Parent=gui;rounded(panel,14);local lim=Instance.new("UISizeConstraint");lim.MaxSize=Vector2.new(560,210);lim.Parent=panel;self.panel=panel;self.panelLimit=lim
  local heading=label(panel,"Chat",UDim2.new(0,10,0,5),UDim2.new(1,-58,0,23),15);self.heading=heading
  self.close=btn(panel,"X",UDim2.new(1,-44,0,3),UDim2.fromOffset(40,31),function()panel.Visible=false end)
@@ -186,14 +183,7 @@ function S:update(s)
  self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";local ownedKeys={};for v,owned in pairs(self.unlocked)do if owned then table.insert(ownedKeys,v)end end;table.sort(ownedKeys);unlockKey=table.concat(ownedKeys,";");local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=ready
  if not lobby and self.page=="look" then self.panel.Visible=false end
  if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit)..":"..tostring(p.accessory)..":"..tostring(p.pod)..":"..tostring(p.victory);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.accessory=table.find(Rules.accessories,p.accessory) or 1;self.pod=table.find(Rules.pods,p.pod) or 1;self.victory=table.find(Rules.victories,p.victory) or 1;self.savedLook={animal=self.animal,suit=self.suit,accessory=self.accessory,pod=self.pod,victory=self.victory};self.refresh()elseif unlockChanged and self.panel.Visible and self.page=="look" then self.refresh()end end
- local ranks=sorted(s);local out=s.soloOutcome;local final=s.phase=="finished"
- local msg=""
- if s.phase=="dive" and #aboard==1 then msg=aboard[1].name.." • LAST ABOARD • "..s.points.." pts to bank"
- elseif s.phase=="dive" and #aboard>=2 and #aboard<=4 then local names={};for _,q in ipairs(aboard)do table.insert(names,q.name)end;msg=(#aboard==2 and "HEAD TO HEAD" or "FINAL "..#aboard).." • "..table.concat(names," / ").." • "..s.points.." pts"
- elseif out and (s.phase=="break" or final) then msg=(nameBy[out.id] or "Diver")..(out.escaped and " survived! +"..out.points.." pts" or " went down with the sub!")
- elseif s.phase=="lobby" and s.autoStartAt then msg="Public crew assembled — starting shortly"
- elseif ranks[1] then msg=ranks[1].name.." leads • "..ranks[1].total.." pts" end
- self.info.Text=msg
+ local ranks=sorted(s);local final=s.phase=="finished"
  self.watching=s.phase=="dive" and p and p.status~="aboard";self.deckButton.Text=self.watching and "Rescue" or "Dive log";RescueParty.update(self.party,s,self.watching)
  if self.focus and not table.find((function()local ids={};for _,q in ipairs(aboard) do table.insert(ids,q.id)end;return ids end)(),self.focus) then self.focus=nil end
  if #aboard==1 then self.focus=aboard[1].id end
@@ -212,7 +202,6 @@ function S:update(s)
   else line("No dives yet.") end
  end
  local messages={};for i=math.max(1,#(s.messages or {})-2),#(s.messages or {}) do local m=s.messages[i];table.insert(messages,(nameBy[m.player] or "Diver")..": "..(Rules.reactions[m.code] or ""))end;self.feed.Text=#messages>0 and table.concat(messages,"\n") or "No messages"
- local last=s.messages and s.messages[#s.messages];self.lastFeedAt=last and last.at;self.liveFeed.Visible=not self.compact and last~=nil and s.phase=="dive" and Workspace:GetServerTimeNow()-last.at<8;self.liveFeed.Text=self.liveFeed.Visible and ((nameBy[last.player] or "Diver")..": "..(Rules.reactions[last.code] or "")) or ""
  local key=tostring(s.revision)..":"..s.phase..":"..s.round
  if key~=self.key then self.key=key;self.winnerArt=nil
   for _,v in ipairs(self.scoreScroll:GetChildren()) do if v:IsA("GuiObject") then v:Destroy() end end
@@ -239,5 +228,5 @@ function S:update(s)
  if self.phaseKey~=phaseKey then self.phaseKey=phaseKey end -- Main closes optional drawers on a new compact timed choice.
  local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching and not self.compact then self.open("deck","Rescue") end;self.wasWatching=watching
 end
-function S:frame(reduced)if self.liveFeed.Visible and self.lastFeedAt and Workspace:GetServerTimeNow()-self.lastFeedAt>=8 then self.liveFeed.Visible=false end;if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
+function S:frame(reduced)if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
 return S

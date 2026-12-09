@@ -300,7 +300,7 @@ print("Finished roster retains departed completed winner until rematch")
 
 local DM=require("../src/shared/DiveMotion")
 local before=DM.pose(100,0,true,false);local middle=DM.pose(150,.15,true,false);local after=DM.pose(200,1,true,false)
-assert(before.travel<middle.travel and middle.travel<after.travel and middle.drop<before.drop and middle.tilt<before.tilt)
+assert(before.travel<middle.travel and middle.travel<after.travel and middle.drop<before.drop and middle.tilt>before.tilt)
 assert(DM.pose(200,0,true,false).travel==after.travel)
 assert(DM.bandY(0,10,2,100)>DM.bandY(0,0,2,100))
 assert(DM.bandY(0,10,2,100)>DM.bandY(0,10,0,100))

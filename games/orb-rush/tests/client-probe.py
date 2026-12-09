@@ -10,6 +10,7 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("RushRules","src/shared/RushRules.luau",{}),
     ("ArenaMotion","src/shared/ArenaMotion.luau",{}),
     ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
     ("SceneDetail","src/client/SceneDetail.luau",{'require(game:GetService("ReplicatedStorage").Shared.ArenaMotion)':"ArenaMotion"}),
@@ -41,7 +42,7 @@ modules=[
     ("TrainingDemonstration","src/client/TrainingDemonstration.luau",{'require(game:GetService("ReplicatedStorage").Shared.TutorialDemo)':"TutorialDemo"}),
     ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.EventFormation)":"EventFormation","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.TrainingDemonstration)":"TrainingDemonstration"}),
     ("Guidance","src/client/Guidance.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Experience)":"Experience"}),
-    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.ClarityPlan)":"ClarityPlan","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms","require(script.Parent.SignatureFX)":"SignatureFX"}),
+    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.ClarityPlan)":"ClarityPlan","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms","require(script.Parent.SignatureFX)":"SignatureFX"}),
 ]
 chunks=['''local __Presentation={create=function() return {enabled=true} end}
 local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}

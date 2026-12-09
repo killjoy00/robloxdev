@@ -119,7 +119,13 @@ function W.set(self,round)
  end
  if round==1 or round==2 or round==3 or round==5 then for i=1,7 do local q=fish(self.root,0,0,0,.6+i%3*.12,palette[i%5+1]);place(q,-32+i*9,6+i%3*3,-3-i%3*3,"fish",i)end end
 end
-function W.color(round,depth)local a=D.at(round);local d=math.clamp((depth-100)/650,0,1);return rgb(a.water):Lerp(rgb(a.deep),d):Lerp(C(6,17,34),d*.74)end
+function W.color(round,depth)
+ local destination=D.at(round)
+ local descent=math.clamp((depth-100)/650,0,1)
+ local shallow=rgb(destination.water):Lerp(C(17,55,76),.65)
+ local deep=rgb(destination.deep):Lerp(C(7,18,34),.82)
+ return shallow:Lerp(deep,descent)
+end
 function W.frame(self,depth,reduced,t)
  t=reduced and 0 or t;local sc=self.mini and .22 or 1;local motion=Motion.pose(depth,0,false,reduced)
  for _,o in ipairs(self.flow or {})do
