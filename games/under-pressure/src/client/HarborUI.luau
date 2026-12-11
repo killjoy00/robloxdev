@@ -83,8 +83,8 @@ function H.frame(self,s,id,now,blocked)
  for _,b in ipairs(s.bays or {})do
   local aboard=table.find(b.members,id)~=nil;if aboard then own=b end;if self.target==b.id then selected=b end
   local chip=self.chips[b.id];if chip then
-   local name=b.id=="kelp" and "KELP" or b.id=="coral" and "CORAL" or b.id=="mega" and "MEGA" or "SOLO"
-   local next=b.open==false and "CLOSED" or b.launching and "GO" or b.due and (math.max(0,math.ceil(b.due-now)).."s") or (b.count.."/"..b.min)
+   local name=b.id=="kelp" and "PUBLIC KELP" or b.id=="coral" and "PUBLIC CORAL" or b.id=="mega" and "MEGA" or "PRACTICE"
+   local next=b.open==false and "CLOSED" or b.launching and "GO" or b.due and (math.max(0,math.ceil(b.due-now)).."s") or b.id=="practice" and "Solo + bots" or (b.count.."/"..b.min)
    chip.Text=name.."\n"..next;chip.BackgroundColor3=aboard and C(161,133,65) or self.target==b.id and C(58,156,153) or b.open==false and C(64,91,107) or b.due and C(50,143,105) or C(54,116,126)
   end
  end
@@ -92,7 +92,7 @@ function H.frame(self,s,id,now,blocked)
  local hasNote=os.clock()-self.noteAt<self.noteDuration and self.note~=""
  if hasNote then self.status.Text=self.note
  elseif own then self.status.Text=own.name.." • "..own.count.."/"..own.capacity.." • "..(own.launching and "Departing..." or own.due and ("Sails in "..math.max(0,math.ceil(own.due-now)).."s") or ("Need "..math.max(0,own.min-own.count).." more"))
- else self.status.Text="Choose a submarine."..(self.shellCount>0 and (" • Shells "..self.shellCount.."/5") or "")end
+ else self.status.Text="Choose public crew or solo practice."..(self.shellCount>0 and (" • Shells "..self.shellCount.."/5") or "")end
  self.canBoard=false;self.pin.Enabled=false
  if own then self.target=nil;selected=nil;self.choosing=true end
  local layout=selected and Layout.bays[selected.id];local char=Players.LocalPlayer.Character;local pos=char and char:FindFirstChild("HumanoidRootPart")
@@ -103,10 +103,10 @@ function H.frame(self,s,id,now,blocked)
   self.canBoard=not blocked and atBay and selected.open~=false and not selected.launching and selected.count<selected.capacity and s.logbook~=nil
   local unavailable=selected.open==false and "Event closed" or selected.launching and "Departing" or selected.count>=selected.capacity and "Full" or nil
   local direction="follow arrow";local cam=Workspace.CurrentCamera;if cam and distance and not atBay then local _,visible=cam:WorldToViewportPoint(target);if not visible then local rel=cam.CFrame:PointToObjectSpace(target);direction=rel.X<0 and "turn left" or "turn right" end end
-  self.routeText.Text=selected.name.." • "..(unavailable or (atBay and (self.canBoard and "Ready to board" or "Loading…") or (distance and (distance.." studs • "..direction) or "Follow arrow")))
+  self.routeText.Text=selected.name.." • "..(unavailable or (self.boardBusy and "Boarding…" or atBay and (self.canBoard and "Ready to board" or "Loading crew profile…") or (distance and (distance.." studs • "..direction) or "Follow arrow")))
   self.badge.Text=selected.name.."\n"..(distance and distance.." studs" or "Board here");self.pin.Enabled=not blocked and not unavailable and not atBay
   self.routeButton.Text=self.canBoard and (self.boardBusy and "Boarding…" or "Board") or "Clear"
- else self.routeText.Text="Choose a submarine.";self.routeButton.Text="Back" end
+ else self.routeText.Text="Choose public crew or solo practice.";self.routeButton.Text="Back" end
  -- Never show the boarding instruction and ordinary harbor status over one another.
  self.status.Visible=own~=nil or hasNote or selected==nil
  self.routeText.Visible=selected~=nil and own==nil and not hasNote

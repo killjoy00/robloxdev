@@ -184,9 +184,8 @@ function S:update(s)
  if not lobby and self.page=="look" then self.panel.Visible=false end
  if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit)..":"..tostring(p.accessory)..":"..tostring(p.pod)..":"..tostring(p.victory);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.accessory=table.find(Rules.accessories,p.accessory) or 1;self.pod=table.find(Rules.pods,p.pod) or 1;self.victory=table.find(Rules.victories,p.victory) or 1;self.savedLook={animal=self.animal,suit=self.suit,accessory=self.accessory,pod=self.pod,victory=self.victory};self.refresh()elseif unlockChanged and self.panel.Visible and self.page=="look" then self.refresh()end end
  local ranks=sorted(s);local final=s.phase=="finished"
- self.watching=s.phase=="dive" and p and p.status~="aboard";self.deckButton.Text=self.watching and "Rescue" or "Dive log";RescueParty.update(self.party,s,self.watching)
- if self.focus and not table.find((function()local ids={};for _,q in ipairs(aboard) do table.insert(ids,q.id)end;return ids end)(),self.focus) then self.focus=nil end
- if #aboard==1 then self.focus=aboard[1].id end
+ local diveKey=tostring(s.match)..":"..tostring(s.round);if self.focusDive~=diveKey then self.focusDive=diveKey;self.focus=nil;self.rescueOpened=false end
+ local live=Mobile.rescueView(s,self.id,self.focus);self.watching=live.watching;self.focus=live.focus;self.deckButton.Text=self.watching and "Rescue" or "Dive log";RescueParty.update(self.party,s,live)
  local deckKey=tostring(s.revision)..":"..s.phase..":"..tostring(s.logbook and s.logbook.matches)..":"..tostring(s.logbookSaved)..":"..tostring(self.focus)
  if deckKey~=self.deckKey then self.deckKey=deckKey
   for _,v in ipairs(self.deckScroll:GetChildren()) do if v:IsA("GuiObject") and v~=self.party.root then v:Destroy()end end
@@ -195,7 +194,8 @@ function S:update(s)
   line(table.concat({cells[1],cells[2],cells[3]},"  •  "));line(table.concat({cells[4],cells[5],cells[6]},"  •  "))
   if self.watching then
    line("Follow a diver · "..#aboard.." aboard",C(45,87,104))
-   for _,q in ipairs(aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "★ " or "")..q.name.." • Watch",UDim2.new(),UDim2.new(1,-8,0,self.compact and 44 or 29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(s);self.panel.Visible=false end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
+   local all=btn(self.deckScroll,self.focus and "Watch crew" or "✓ Watching crew",UDim2.new(),UDim2.new(1,-8,0,self.compact and 44 or 29),function()self.focus=nil;self.deckKey="";self:update(self.state)end);all.BackgroundColor3=not self.focus and C(178,137,71) or C(61,119,132)
+   for _,q in ipairs(live.aboard) do local target=q;local n=btn(self.deckScroll,(self.focus==q.id and "✓ " or "")..q.name.." • "..q.total.." pts",UDim2.new(),UDim2.new(1,-8,0,self.compact and 44 or 29),function()self.focus=self.focus==target.id and nil or target.id;self.deckKey="";self:update(self.state)end);n.BackgroundColor3=self.focus==q.id and C(178,137,71) or C(61,119,132) end
    line("Escaped divers",C(45,87,104));for _,q in ipairs(s.players) do if q.status=="escaped" then line(q.name.." • +"..q.earned.." pts"..((q.soloLaunchBonus or 0)>0 and " • Solo +1" or "")..((q.closeCallBonus or 0)>0 and " • Close Call +2" or ""),C(59,119,101))end end
   elseif s.logbook then local l=s.logbook;line("Expeditions "..l.matches.."  •  Wins/ties "..l.wins);line("Best "..l.best.." pts  •  Deepest "..l.deepest.." m");line("Solo escapes "..l.solos.."  •  Dives "..l.dives);line(s.logbookSaved and "Career saved" or "History not saved",C(45,87,104))
    for _,milestone in ipairs({{"First Expedition",l.matches>=1},{"Into the Abyss",l.deepest>=600},{"Last Aboard Legend",l.solos>=1},{"Captain",l.wins>=1},{"Veteran",l.dives>=60}}) do line((milestone[2] and "✓ " or "○ ")..milestone[1],milestone[2] and C(147,112,58) or C(58,103,117)) end
@@ -226,7 +226,8 @@ function S:update(s)
  end
  local phaseKey=s.match..":"..s.round..":"..s.phase
  if self.phaseKey~=phaseKey then self.phaseKey=phaseKey end -- Main closes optional drawers on a new compact timed choice.
- local watching=s.phase=="dive" and p and p.status~="aboard";if watching and not self.wasWatching and not self.compact then self.open("deck","Rescue") end;self.wasWatching=watching
+ if live.watching and live.escaped and not s.tutorial and not self.rescueOpened then self.rescueOpened=true;if not(self.panel.Visible and self.page=="deck")then self.open("deck","Rescue")end end
+ if self.wasWatching and not live.watching and self.page=="deck" then self.panel.Visible=false end;self.wasWatching=live.watching
 end
 function S:frame(reduced)if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
 return S

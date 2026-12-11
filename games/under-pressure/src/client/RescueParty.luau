@@ -43,13 +43,15 @@ end
 function P.resize(self,plan)
  local compact=plan.compact
  local l=Mobile.rescue(compact);self.baseHeight=l.base;self.gameHeight=l.game
- local header=l.header;local viewY=header+2;local viewH=l.view
+ local header=l.header;local liveY=header+2;local viewY=liveY+l.live+4;local viewH=l.view
  self.caption.Position=UDim2.fromOffset(5,1);self.caption.Size=UDim2.new(1,-84,0,header);self.caption.TextSize=compact and 13 or 11
  self.next.Position=UDim2.new(1,-75,0,1);self.next.Size=UDim2.fromOffset(71,compact and 44 or 18)
  self.next.TextSize=compact and 13 or 10
  self.view.Position=UDim2.new(0,4,0,viewY);self.view.Size=UDim2.new(1,-8,0,viewH)
  local y=viewY+viewH+2
- self.broadcast.Visible=false;self.live.Visible=false;self.liveText.Visible=false
+ self.broadcast.Visible=false;self.live.Visible=true;self.liveText.Visible=true
+ self.live.Position=UDim2.fromOffset(4,liveY);self.live.Size=UDim2.new(.47,-6,0,l.live)
+ self.liveText.Position=UDim2.new(.47,2,0,liveY);self.liveText.Size=UDim2.new(.53,-6,0,l.live)
  for i,b in ipairs(self.reactionButtons)do b.Position=UDim2.new((i-1)*.25,3,0,viewY+viewH+4);b.Size=UDim2.new(.25,-6,0,l.tap);b.TextSize=compact and 12 or 10 end
  self.gamesButton.Position=UDim2.new(0,4,0,viewY+viewH+l.tap+8);self.gamesButton.Size=UDim2.new(1,-8,0,l.tap)
  self.gameBox.Position=UDim2.fromOffset(5,l.base);self.gameBox.Size=UDim2.new(1,-10,0,l.game)
@@ -97,10 +99,10 @@ function P.build(self)
  end
  self.next.Visible=#self.roster>6;self.next.Text=tostring(self.page).."/"..math.ceil(#self.roster/6).." ›"
 end
-function P.update(self,s,watching)
- local roster={};local aboard=0;local survivors={};local me=nil
- for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)elseif q.status=="aboard" then aboard+=1;table.insert(survivors,q) end end
- self.root.Visible=watching==true or (watching and true) or false
+function P.update(self,s,live)
+ local roster={};local aboard=#live.aboard;local survivors=live.preview;local me=nil
+ for _,q in ipairs(s.players)do if q.id==self.id then me=q end;if q.status=="escaped" then table.insert(roster,q)end end
+ self.root.Visible=live.watching==true
  if not self.root.Visible then self.gameBox.Visible=false;self.gamesOpen=false;self.canPlay=false;return end
  local canPlay=me~=nil and me.status=="escaped" and s.phase=="dive" and not s.tutorial
  self.canPlay=canPlay;if not canPlay then self.gamesOpen=false end
@@ -114,20 +116,19 @@ function P.update(self,s,watching)
  self.broadcast.Text=""
  table.sort(survivors,function(a,b)return a.id<b.id end)
  local ids={};for _,q in ipairs(survivors)do table.insert(ids,q.id)end
- local lk=s.match..":"..s.round..":"..table.concat(ids,",")
+ local lk=s.match..":"..s.round..":"..table.concat(ids,",")..":"..tostring(live.focus)
  if self.liveKey~=lk then
   self.liveKey=lk;self.liveWorld:ClearAllChildren();self.liveRigs={}
-  if aboard>0 and aboard<=4 then
-   local scale=aboard==1 and 1 or .62
-   for i,q in ipairs(survivors)do local kind,color=Layout.kind(q.id,q.animal,q.suit);local rig=Animal.create(self.liveWorld,q.id,q.name,kind,color,false,q.accessory);rig.model:ScaleTo(scale);rig.tag.Enabled=false;table.insert(self.liveRigs,{rig=rig,x=(i-(aboard+1)/2)*2.4,scale=scale,index=i})end
+  if #survivors>0 then
+   local scale=#survivors==1 and 1 or .62
+   for i,q in ipairs(survivors)do local kind,color=Layout.kind(q.id,q.animal,q.suit);local rig=Animal.create(self.liveWorld,q.id,q.name,kind,color,false,q.accessory);rig.model:ScaleTo(scale);rig.tag.Enabled=false;table.insert(self.liveRigs,{rig=rig,x=(i-(#survivors+1)/2)*2.4,scale=scale,index=i})end
   else
    local hull=Instance.new("Part");hull.Name="LiveSubmarine";hull.Shape=Enum.PartType.Ball;hull.Size=Vector3.new(8,3.2,3);hull.Position=Vector3.new(0,1.3,0);hull.Anchored=true;hull.Color=C(244,180,83);hull.Parent=self.liveWorld
    for i=-1,1 do local window=Instance.new("Part");window.Shape=Enum.PartType.Ball;window.Size=Vector3.new(1.4,1.4,.35);window.Position=Vector3.new(i*2.2,1.5,1.45);window.Anchored=true;window.Color=C(39,130,162);window.Parent=self.liveWorld end
   end
  end
- local title=aboard==1 and "LAST ABOARD" or aboard==2 and "HEAD TO HEAD" or aboard<=4 and "FINAL "..aboard or "CREW STILL DIVING"
- local names={};if aboard<=4 then for _,q in ipairs(survivors)do table.insert(names,q.name)end end
- self.liveText.Text=title.."\n"..(#names>0 and table.concat(names," / ") or tostring(aboard).." divers").."\n"..tostring(s.points or 0).." pts to bank"
+ local title=live.focus and ("Following "..survivors[1].name) or aboard==1 and ("Last aboard: "..survivors[1].name) or (aboard.." aboard")
+ self.liveText.Text=title.."\n"..live.points.." pts to bank\n"..(live.rank and ("You #"..live.rank.." · "..live.total.." pts\n") or "").."Lead: "..live.leader.." pts"
  self.emotion={};for _,m in ipairs(s.messages or {})do if Workspace:GetServerTimeNow()-m.at<5 then self.emotion[m.player]=m.code end end
  -- Lost/late spectators can watch the party; only escaped crew get its dedicated action row.
  for _,b in ipairs(self.root:GetChildren())do if b:IsA("TextButton") and b~=self.next and b~=self.gamesButton then b.Visible=me~=nil and me.status=="escaped" end end

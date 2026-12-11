@@ -49,7 +49,7 @@ readPreferences()
 local Cinematics=require(script.Parent:WaitForChild("Cinematics"))
 local cinematic=Cinematics.new(fx.root)
 local Exterior=require(script.Parent:WaitForChild("ExteriorCamera"));local outside=Exterior.new(gui)
-local Outcome=require(script.Parent:WaitForChild("OutcomeScreen"));local outcome=Outcome.new(gui,function(code)task.spawn(function()pcall(function()command:InvokeServer("react",code)end)end)end)
+local Outcome=require(script.Parent:WaitForChild("OutcomeScreen"));local outcome=Outcome.new(gui,function(code)task.spawn(function()pcall(function()command:InvokeServer("react",code)end)end)end,tostring(player.UserId))
 local s=nil
 local seq=0
 local selected=nil
@@ -63,7 +63,7 @@ local function toggleMotion()if not systemReduced then playerReduced=not playerR
 reduced.Text=motionLabel();reduced.Active=not systemReduced;reduced.AutoButtonColor=not systemReduced;reduced.Activated:Connect(toggleMotion)
 local resolutionKey, recentEscape, recentEscapeUntil = "", "", 0
 local summary=label("RoundResult",UDim2.fromScale(.05,.695),UDim2.fromScale(.9,.265),18);summary.TextColor3=Color3.fromRGB(48,119,94);summary.BackgroundColor3=Color3.fromRGB(225,240,206);summary.BackgroundTransparency=.04;summary.TextScaled=true;summary.Visible=false;local sr=Instance.new("UICorner");sr.CornerRadius=UDim.new(0,13);sr.Parent=summary;local sl=Instance.new("UITextSizeConstraint");sl.MaxTextSize=20;sl.MinTextSize=12;sl.Parent=summary;local ss=Instance.new("UIStroke");ss.Thickness=1.5;ss.Color=Color3.fromRGB(157,196,156);ss.Parent=summary
-local receiptKey="";local cameraPose=nil;local cameraDive=""
+local receiptKey="";local cameraPose=nil;local cameraDive="";local firstReceiptReported=nil;local receiptInFlight=false;local receiptAttemptAt=-100
 local id=tostring(player.UserId)
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"));local Tutorial=require(RS:WaitForChild("Shared"):WaitForChild("Tutorial"))
 local training=nil;local liveState=nil;local guide=nil;local captureDemo=false;local capture=nil;local CaptureAssistant=require(script.Parent:WaitForChild("CaptureAssistant"));local CapturePlan=require(RS.Shared:WaitForChild("CapturePlan"));local lessonReported=false;local lessonId=0;local trainingRevision=-1;local completedLesson=false
@@ -124,7 +124,7 @@ local function update(new)
  if resolved then
   local lost=p.status=="lost";local diveRecord=nil;for _,d in ipairs(p.dives or {})do if d.round==s.round then diveRecord=d;break end end
   local solo=(p.soloLaunchBonus or 0)>0;local close=(p.closeCallBonus or 0)>0
-  local heading=lost and "Hull collapsed · 0 pts" or (close and "Close call" or solo and "Solo launch" or "Escaped").."  •  +"..p.earned.." pts"
+  local heading=lost and "Hull collapsed · 0 pts" or (close and "Close call" or solo and "Solo launch" or diveRecord and diveRecord.solo and "Last aboard" or "Escaped").."  •  +"..p.earned.." pts"
   local detail=lost and "Banked points are safe" or tostring(p.basePoints or p.earned).." base"..(solo and " +1 solo" or "")..(close and " +2 close call" or "").."  •  "..tostring(diveRecord and diveRecord.depth or s.depth).." m"
   summary.Text=heading.."\n"..detail;summary.TextColor3=lost and Color3.fromRGB(114,54,55) or Color3.fromRGB(33,91,68);summary.BackgroundColor3=lost and Color3.fromRGB(246,221,206) or Color3.fromRGB(230,244,211);ss.Color=lost and Color3.fromRGB(213,164,148) or Color3.fromRGB(157,196,156)
   local rk=s.match..":"..s.round..":"..p.status..":"..p.earned;if rk~=receiptKey then receiptKey=rk;summary.BackgroundTransparency=Mobile.backgroundTransparency(.04,preferredTransparency)end
@@ -166,7 +166,7 @@ local function update(new)
   stay.Visible=p and p.status=="aboard" or false;escape.Visible=stay.Visible
   stay.Text="STAY\n"..s.nextPoints.." next · "..s.points.." at risk"
   escape.Text="ESCAPE\nBank "..s.points.." pts"
-  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (p and p.status=="escaped" and "Escaped" or "Spectating")
+  status.Text=p and p.status=="aboard" and (aboard==1 and "YOU ARE THE LAST ABOARD" or "Risk the next depth?") or (aboard.." aboard · "..s.points.." pts to bank")
  end
 end
 local function lessonLabels()
@@ -317,7 +317,7 @@ local function responsive()
  reduced.Position=UDim2.new(.52,0,0,4);reduced.Size=UDim2.new(.44,0,0,44)
  lessonButton.Position=UDim2.new(.04,0,0,52);lessonButton.Size=UDim2.new(.92,0,0,44)
  HarborUI.resize(port,layout);Guide.resize(guide,layout);Passage.resize(passage,layout);Exterior.resize(outside,layout);CaptureAssistant.resize(capture,layout)
- social:resize(layout,inHarbor,active()==true)
+ social:resize(layout,inHarbor,active()==true or (s~=nil and (s.phase=="break" or social.watching==true)))
  if s then lessonLabels()end
 end
 responsive()
@@ -382,7 +382,7 @@ RunService.RenderStepped:Connect(function(dt)
  if capture then CaptureAssistant.frame(capture)end
  if training then Tutorial.advance(training,Workspace:GetServerTimeNow());if trainingRevision~=training.state.revision then trainingRevision=training.state.revision;update(Tutorial.snapshot(training))end end
  if not s then return end
- social:resize(layout,inHarbor,active()==true)
+ social:resize(layout,inHarbor,active()==true or (s~=nil and (s.phase=="break" or social.watching==true)))
  if captureDemo and training and active() and not selected then local action=CapturePlan.choice(s.turn,Workspace:GetServerTimeNow()-s.started);if action then choose(action)end end
  if inHarbor then
   if guide then local boarded=false;for _,bay in ipairs(s.bays or {})do if table.find(bay.members,id)then boarded=true;guide.dismissed=true;break end end;Guide.update(guide,s,boarded or social.panel.Visible or port.options.Visible or passage.root.Visible or capture.root.Visible or CaptureAssistant.busy(capture))end
@@ -397,7 +397,7 @@ RunService.RenderStepped:Connect(function(dt)
  Effects.frame(fx,liveDepth,s.phase=="dive" or s.phase=="break" and s.last and s.last.imploded)
  local stage=Layout.hullStage(liveDepth);local names={"Stable","Strained","Leaking","Severe","Critical"}
  Outcome.resize(outcome,layout,s.phase=="finished")
- local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome))
+ local showOutcome,showConsole=Mobile.presentation(layout.compact,s.phase,active()==true,social.panel.Visible,Outcome.pending(outcome),s.phase=="break" or social.watching==true)
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
  if cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil) then cinematic:update(s);cameraPose=nil end
  Exterior.setEmpty(outside,#cinematic.seats==0);Exterior.show(outside,not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)))
@@ -451,6 +451,10 @@ RunService.RenderStepped:Connect(function(dt)
   title.Text="Hull: "..names[stage+1]..(outside.collapsed and layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
  end
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
+ -- Bounded acknowledgement after the actual personal receipt was displayed; never reports choices.
+ if not training and s.round==1 and panel.Visible and summary.Visible and firstReceiptReported~=s.match and not receiptInFlight and os.clock()-receiptAttemptAt>2 then
+  local match=s.match;receiptInFlight=true;receiptAttemptAt=os.clock();task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("firstResultViewed",match)end);receiptInFlight=false;if ok and result then firstReceiptReported=match end end)
+ end
  -- Acknowledge only after the cabin, HUD and camera have rendered a frame.
  if not training and not s.harbor and s.expedition and (s.phase=="lobby" or s.phase=="finished") and clientReadyMatch~=s.match and not readyInFlight and os.clock()-readyRequestAt>2 then
   local m=s.match;readyInFlight=true;readyRequestAt=os.clock();task.spawn(function()local ok,result=pcall(function()return command:InvokeServer("clientReady",m)end);readyInFlight=false;if ok and result then clientReadyMatch=m end end)

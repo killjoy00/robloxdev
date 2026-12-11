@@ -152,6 +152,16 @@ for _,phase in ipairs({"break","finished"})do
 end
 local result,console=ML.presentation(true,"dive",true,true,true);assert(not result and console)
 result,console=ML.presentation(true,"dive",false,true,false);assert(not result and not console)
+result,console=ML.presentation(true,"dive",false,true,false,true);assert(not result and console)
+result,console=ML.presentation(true,"break",false,true,true,true);assert(not result and console)
+local watchPlayers={{id="own",status="escaped",total=12},{id="tie",status="aboard",total=12},{id="lead",status="aboard",total=20},{id="late",status="spectator",total=100}};for i=1,96 do table.insert(watchPlayers,{id="bot"..i,status="aboard",total=0})end
+local watchState={phase="dive",points=6,players=watchPlayers,fragility=.7,ownChoice={choice="stay"}}
+local live=ML.rescueView(watchState,"own");assert(live.watching and live.rank==2 and live.leader==20 and live.points==6 and #live.preview==4 and live.preview[1].id=="lead" and live.fragility==nil and live.ownChoice==nil)
+live=ML.rescueView(watchState,"own","tie");assert(live.focus=="tie" and #live.preview==1 and live.preview[1].id=="tie")
+assert(ML.rescueView(watchState,"own","late").focus==nil);assert(ML.rescueView(watchState,"own","own").focus==nil)
+local soloView=ML.rescueView({phase="dive",points=8,players={watchPlayers[1],watchPlayers[2]}},"own");assert(#soloView.preview==1 and soloView.preview[1].id=="tie")
+watchState.phase="break";assert(not ML.rescueView(watchState,"own","tie").watching)
+print("Rescue public score, tied ranks, last aboard and bounded Mega preview passed")
 for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local h=ML.outcomeHeight(plan)
  assert(h>=130 and plan.strip+4+h+52+8<=plan.h,"outcome clipped or too small")
@@ -184,7 +194,7 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local passage=ML.passage(plan);local rescue=ML.rescue(true)
  assert(plan.strip==44 and passage.view>=120 and passage.height<=plan.h-12)
  assert(passage.header+passage.footer+passage.view==passage.height)
- assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.base>=rescue.header+rescue.view+2*rescue.tap+16 and rescue.base<=322 and rescue.game>=170)
+ assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.live>=88 and rescue.base>=rescue.header+rescue.live+rescue.view+2*rescue.tap+16 and rescue.base<=400 and rescue.game>=170)
  assert(plan.harbor<plan.h*.46)
 end
 print("Mobile transition scene and touch target budgets passed")
