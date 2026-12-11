@@ -42,8 +42,15 @@ function UX.queueUnlocks(u,unlocks)
         if #u.queue<8 then table.insert(u.queue,(entry.kind=="HANGAR" and "UPGRADE INSTALLED" or entry.kind.." UNLOCKED").."  •  "..entry.name) end
     end
 end
-function UX.tick(u,dt)
+function UX.tick(u,dt,blocked)
     u.clock+=dt
+    -- Upgrade/unlock feedback must not obscure a modal or reappear after
+    -- departure. The existing profile, station and results UI still shows
+    -- the authoritative purchase/progression; audio feedback is retained.
+    if blocked then
+        u.toast.Visible=false;table.clear(u.queue);u.untilTime=u.clock
+        return
+    end
     if u.clock>=u.untilTime then
         if #u.queue>0 then
             u.toastText.Text=table.remove(u.queue,1);u.toast.Visible=true;u.untilTime=u.clock+3.2

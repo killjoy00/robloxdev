@@ -1654,11 +1654,11 @@ RunService.RenderStepped:Connect(function(dt)
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
+    local r=latest and latest.run
+    UX.tick(ux,dt,not root.Visible or overlay.Visible or r~=nil)
     if starport and not root.Visible then return end
     FX.tick(shockwaves,dt)
-    UX.tick(ux,dt)
     UX.tickWarp(ux,dt)
-    local r=latest and latest.run
     local combat=r and r.phase=="combat"
     if combat and not presentation.low then
         for _,v in ipairs(stars) do
