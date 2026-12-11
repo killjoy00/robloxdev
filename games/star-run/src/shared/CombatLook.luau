@@ -39,6 +39,45 @@ function L.slot(slots,style)
     end
     return pick
 end
+-- Only advertise counters which are actually equipped and valid for this
+-- attack. Defensive blocks are distinct from an interrupted beam.
+local interruptOrder={"emp","nova","nova_aegis","shieldstorm","stasis_lock","ghost_signal","jammer"}
+local interrupt={}
+for _,id in ipairs(interruptOrder) do interrupt[id]=true end
+local block={aegis=true}
+local function ready(r,id)
+    return table.find(r.slots or {},id)~=nil and (r.cooldowns[id] or 0)<=0
+end
+function L.beamCounter(r)
+    if (r.guard or 0)>r.beam then return nil,"Shield active / hold" end
+    for _,id in ipairs(interruptOrder) do
+        if ready(r,id) and (id~="jammer" or r.beam<=1.5) then return id,"interrupt" end
+    end
+    if ready(r,"aegis") then return "aegis","block" end
+    if ready(r,"jammer") then return "jammer","wait" end
+    for _,id in ipairs(r.slots or {}) do
+        if interrupt[id] or block[id] then return nil,"Counter cooling down" end
+    end
+    return nil,"No counter ready / destroy emitter"
+end
+function L.counterOutcome(r)
+    if r.lastBeam=="cancelled" then return "Beam interrupted",true end
+    if r.beamOutcome=="blocked" then return "Beam blocked",true end
+    if r.beamOutcome=="shield" then return "Beam hit shields",false end
+    if r.beamOutcome=="hull" then return "Beam hit hull",false end
+    return nil,false
+end
+function L.cardPayoff(id,r,catalog)
+    if id=="aegis" then return "Blocks heavy hits, including beams" end
+    if interrupt[id] then return id=="jammer" and "Interrupts during final 1.5s of charge" or "Interrupts charging beams" end
+    if id=="flak" then return "Counters missiles and slag, not beams" end
+    if id=="barrier" or id=="deflector" or id=="guard_drones" then return "Small-shot defense, not a beam counter" end
+    local rank=(r.weaponRanks or {})[id]
+    if rank and rank<5 and math.min(10,rank+3)>=5 then return "Next pick reaches rank 5 / evolution available" end
+    if rank and rank<10 and math.min(10,rank+3)>=10 then return "Next pick reaches max rank 10" end
+    if catalog.ById[id] and catalog.ById[id].role=="support" then return "Restore or support your build during combat" end
+    return nil
+end
 function L.motion(dx,dz,dt)
     local speed=math.sqrt(dx*dx+dz*dz)/math.max(dt,.016)
     local lateral=math.clamp(dx/math.max(.3,math.abs(dz)+.25),-1,1)

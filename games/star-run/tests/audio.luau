@@ -26,7 +26,11 @@ assert(#A.events(state,n,1)==0)
 local cast=table.clone(n); cast.castId=1;cast.lastCast="aegis";cast.beam=1;cast.shieldBreakId=1;cast.hitId=1
 ev=A.events(state,cast,2); assert(has(ev,"shield","cast") and has(ev,"warning","alert") and has(ev,"impact","alert"))
 assert(ev[1].priority>=ev[#ev].priority)
-local destroy=table.clone(cast);destroy.destroyId=1;destroy.lastDestroy="light";destroy.cooldowns={aegis=0}
+local beamBlocked=table.clone(cast);beamBlocked.beam=0;beamBlocked.beamEvent=1;beamBlocked.lastBeam="fired";beamBlocked.beamOutcome="blocked"
+ev=A.events(state,beamBlocked,2.5);assert(has(ev,"shield","alert") and not has(ev,"nova","alert"))
+local beamHit=table.clone(beamBlocked);beamHit.beamEvent=2;beamHit.beamOutcome="hull"
+ev=A.events(state,beamHit,2.6);assert(has(ev,"nova","alert"))
+local destroy=table.clone(cast);destroy.beamEvent=2;destroy.destroyId=1;destroy.lastDestroy="light";destroy.cooldowns={aegis=0}
 ev=A.events(state,destroy,3);assert(has(ev,"explosion","destruction") and has(ev,"readyaegis","ui"))
 local boss=table.clone(destroy);boss.boss=true;boss.beam=0
 ev=A.events(state,boss,4);assert(has(ev,"warning","alert"))

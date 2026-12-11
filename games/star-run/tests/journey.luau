@@ -98,7 +98,7 @@ local function play(s,reactive,budget,buildPolicy)
         end
     end
     table.sort(signature)
-    return {wall=wall,decisions=decisions,firstDraft=firstDraft,firstBoss=firstBoss,firstSector=firstSector,worlds=s.stageClears,ended=s.phase=="ended",win=s.win==true,death=s.phase=="ended" and s.hull<=0,cores=s.cores,kills=s.kills,level=s.level,seconds=s.t,drafts=draftCount,tight=tight,rankSum=rankSum,build=table.concat(signature,";")}
+    return {wall=wall,decisions=decisions,firstDraft=firstDraft,firstBoss=firstBoss,firstSector=firstSector,worlds=s.stageClears,ended=s.phase=="ended",win=s.win==true,death=s.phase=="ended" and s.hull<=0,cores=s.cores,kills=s.kills,level=s.level,seconds=s.t,drafts=draftCount,tight=tight,rankSum=rankSum,score=Run.Modes.score(s),earnedLevel=s.earnedLevel or s.level,build=table.concat(signature,";")}
 end
 local function buy(p,id,receipt)
     local price=assert(Meta.price(id,p.hangar[id]))
@@ -202,11 +202,19 @@ end
 -- baseline above is retained unchanged for reproducibility.
 local matrixSeeds=table.clone(seeds)
 for i=1,24 do table.insert(matrixSeeds,7919*i+101) end
-local policies={"legacy","balanced","earlylate"}
+local policies={"legacy","balanced","earlylate","banked","moderate"}
 assert(not Run.DraftFlow.Policies.earlylate)
 Run.DraftFlow.Policies.earlylate={
     early={3,4,5,6,7,8,9,10,11,12,12,12},ramp=4,cap=44,
     gaps={1.2,3.2,6.0},
+}
+-- Separate XP cost from combat interruption: banked keeps the exact legacy
+-- XP curve, while moderate uses an intermediate integer cap and ramp.
+Run.DraftFlow.Policies.banked={
+    early={3,4,5,6,7,8,9,10,11,12},ramp=0,cap=12,gaps={2.8,4.5,6.0},
+}
+Run.DraftFlow.Policies.moderate={
+    early={3,4,5,6,7,8,9,10,11,12},ramp=2,cap=24,gaps={2.8,3.5,4.5},
 }
 local inputPolicies={"reactive","defense","passive"}
 local populations={"fresh","starter","veteran","convoy"}
@@ -217,7 +225,7 @@ local function add(bucket,key,policy,row)
     table.insert(bucket[key][policy],row)
 end
 local function metrics(rows)
-    local m={n=#rows,ended=0,wins=0,deaths=0,bosses=0,sectors=0,combat=0,drafts=0,tight=0,firstDraft=0,firstDraftN=0,firstBoss=0,firstSector=0,cores=0,rankSum=0,worlds=0,builds={}}
+    local m={n=#rows,ended=0,wins=0,deaths=0,bosses=0,sectors=0,combat=0,drafts=0,tight=0,firstDraft=0,firstDraftN=0,firstBoss=0,firstSector=0,cores=0,rankSum=0,score=0,earnedLevel=0,worlds=0,builds={}}
     for _,row in ipairs(rows) do
         m.ended+=row.ended and 1 or 0;m.wins+=row.win and row.ended and 1 or 0
         m.deaths+=row.death and 1 or 0
@@ -225,7 +233,7 @@ local function metrics(rows)
         if row.firstSector then m.sectors+=1;m.firstSector+=row.firstSector end
         if row.firstDraft then m.firstDraftN+=1;m.firstDraft+=row.firstDraft end
         m.combat+=row.seconds;m.drafts+=row.drafts;m.tight+=row.tight
-        m.cores+=row.cores;m.rankSum+=row.rankSum;m.worlds+=row.worlds
+        m.cores+=row.cores;m.rankSum+=row.rankSum;m.score+=row.score;m.earnedLevel+=row.earnedLevel;m.worlds+=row.worlds
         m.builds[row.build]=true
     end
     local diversity=0;for _ in pairs(m.builds) do diversity+=1 end
@@ -234,11 +242,11 @@ end
 local function report(label,group)
     for _,policy in ipairs(policies) do
         local rows=assert(group[policy]);local m,diversity=metrics(rows);local n=m.n
-        print(string.format("PACING_MATRIX %s %s n=%d ended=%d wins=%d deaths=%d first_boss=%d first_sector=%d avg_worlds=%.2f avg_combat=%.1f avg_drafts=%.1f drafts_per_combat_min=%.2f avg_tight=%.1f avg_first_draft=%.1f first_draft_n=%d avg_first_boss=%.1f avg_first_sector=%.1f avg_cores=%.1f avg_rank_sum=%.1f unique_builds=%d",label,policy,n,m.ended,m.wins,m.deaths,m.bosses,m.sectors,m.worlds/n,m.combat/n,m.drafts/n,m.drafts/math.max(1,m.combat)*60,m.tight/n,m.firstDraft/math.max(1,m.firstDraftN),m.firstDraftN,m.firstBoss/math.max(1,m.bosses),m.firstSector/math.max(1,m.sectors),m.cores/n,m.rankSum/n,diversity))
+        print(string.format("PACING_MATRIX %s %s n=%d ended=%d wins=%d deaths=%d first_boss=%d first_sector=%d avg_worlds=%.2f avg_combat=%.1f avg_drafts=%.1f drafts_per_combat_min=%.2f avg_tight=%.1f avg_first_draft=%.1f first_draft_n=%d avg_first_boss=%.1f avg_first_sector=%.1f avg_cores=%.1f avg_rank_sum=%.1f avg_score=%.1f avg_earned_level=%.1f unique_builds=%d",label,policy,n,m.ended,m.wins,m.deaths,m.bosses,m.sectors,m.worlds/n,m.combat/n,m.drafts/n,m.drafts/math.max(1,m.combat)*60,m.tight/n,m.firstDraft/math.max(1,m.firstDraftN),m.firstDraftN,m.firstBoss/math.max(1,m.bosses),m.firstSector/math.max(1,m.sectors),m.cores/n,m.rankSum/n,m.score/n,m.earnedLevel/n,diversity))
         if policy~="legacy" then
             local baseline=group.legacy
             assert(#baseline==n)
-            local gained,lost,sectorGained,sectorLost,deltaDraft,deltaCombat=0,0,0,0,0,0
+            local gained,lost,sectorGained,sectorLost,deltaDraft,deltaCombat,sameWinN,sameWinScore=0,0,0,0,0,0,0,0
             for i,row in ipairs(rows) do
                 local prior=baseline[i]
                 assert(row.seed==prior.seed and row.ship==prior.ship and row.input==prior.input)
@@ -246,8 +254,9 @@ local function report(label,group)
                 if b and not a then gained+=1 elseif a and not b then lost+=1 end
                 if row.firstSector and not prior.firstSector then sectorGained+=1 elseif prior.firstSector and not row.firstSector then sectorLost+=1 end
                 deltaDraft+=row.drafts-prior.drafts;deltaCombat+=row.seconds-prior.seconds
+                if a and b then sameWinN+=1;sameWinScore+=row.score-prior.score end
             end
-            print(string.format("PACING_PAIRED %s %s n=%d win_gained=%d win_lost=%d first_sector_gained=%d first_sector_lost=%d mean_delta_drafts=%.2f mean_delta_combat=%.2f",label,policy,n,gained,lost,sectorGained,sectorLost,deltaDraft/n,deltaCombat/n))
+            print(string.format("PACING_PAIRED %s %s n=%d win_gained=%d win_lost=%d first_sector_gained=%d first_sector_lost=%d mean_delta_drafts=%.2f mean_delta_combat=%.2f paired_both_won=%d mean_score_delta_both_won=%.1f",label,policy,n,gained,lost,sectorGained,sectorLost,deltaDraft/n,deltaCombat/n,sameWinN,sameWinScore/math.max(1,sameWinN)))
         end
     end
 end
@@ -290,7 +299,7 @@ for _,population in ipairs({"veteran","convoy"}) do
         local key=population.."/"..ship;report(key,byShip[key])
     end
 end
-assert(matrixRuns==32*4*3*3)
-Run.DraftFlow.Policies.earlylate=nil
+assert(matrixRuns==32*4*3*#policies)
+for _,policy in ipairs({"earlylate","banked","moderate"}) do Run.DraftFlow.Policies[policy]=nil end
 print("PACING_MATRIX completed "..matrixRuns.." deterministic runs; candidate is test-only; no production eligibility or leaderboard rules changed")
 return true

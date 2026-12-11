@@ -568,6 +568,9 @@ local hitFade=0
 local castFade=0
 local beamEvent=0
 local beamFade=0
+local counterCueUntil=0
+local counterCue=""
+local counterSuccess=false
 local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
@@ -580,6 +583,10 @@ local pressureCue=""
 local weaponFx={free={}}
 local weaponColors={pulse=C.cyan,seeker=Color3.fromRGB(120,220,255),arc=Color3.fromRGB(155,194,255),lance=Color3.fromRGB(185,154,255),execution=C.white,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
+    -- A charging hostile beam gets the visual channel; friendly effects
+    -- remain visible, but cannot saturate the arena during the warning.
+    local charging=latest and latest.run and latest.run.beam>0
+    if charging and #weaponFx>=6 then return end
     if presentation.low and #weaponFx>=12 then return end
     if #weaponFx>=40 then return end
     local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
@@ -596,8 +603,8 @@ local function weaponFlash(event)
         p.Transparency=alpha
         table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
     end
-    if reduced or presentation.low then
-        segment(a,b,width,color,.30)
+    if reduced or presentation.low or charging then
+        segment(a,b,width,color,charging and .68 or .30)
     elseif event.kind=="arc" or event.kind=="storm" then
         local dir=(b-a).Unit
         local normal=Vector3.new(dir.Z,0,-dir.X)
@@ -758,6 +765,15 @@ draw=function(s)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
     if r and r.coop then detail.Text=string.upper(r.coopRole).." / "..string.upper(Campaign.Ships[r.personalShipId or r.shipId].name).." / LV "..r.level
     elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
+    if r and root.AbsoluteSize.Y<440 and root.AbsoluteSize.X>=560 then
+        if r.firstFlight then header.Text="FIRST FLIGHT"
+        elseif r.dailyDay then header.Text="DAILY / "..r.world
+        elseif r.coop then header.Text="CONVOY / "..r.world
+        elseif r.mode=="archive" then header.Text="SILENT ARCHIVE"
+        elseif r.mode=="endless" then header.Text="ENDLESS / "..r.endlessDepth
+        else header.Text=stage.name end
+        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..r.kills.." K"
+    end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil and r.phase=="combat";worldText.Visible=xp.Visible
@@ -771,7 +787,7 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; counterCueUntil=0; counterCue=""; bossIntro=0; lastWeaponEvent=0 end
         if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
             pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
         end
@@ -857,6 +873,10 @@ draw=function(s)
         if r.beamEvent~=beamEvent then
             beamEvent=r.beamEvent
             if r.lastBeam=="fired" then beamFade=.30 else burst(0,-14,C.cyan,true) end
+            if oldRun and not r.coop and not r.firstFlight and r.mode~="archive" then
+                local outcome,success=Look.counterOutcome(r)
+                counterCue=outcome or "";counterSuccess=success;counterCueUntil=visualTime+2.4
+            end
         end
         beam.Transparency=r.beam>0 and .80 or (beamFade>0 and .28 or 1)
         if r.phase=="combat" then
@@ -870,14 +890,26 @@ draw=function(s)
                 local early=not r.coop and not r.dailyDay and (s.profile.stats.finishedRuns or 0)<3
                 if (r.firstFlight or early) and table.find(r.slots,"aegis") then
                     cue.Text=(r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
-                else cue.Text="BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION" end
+                else
+                    local id,kind=Look.beamCounter(r)
+                    local spec=id and Catalog.ById[id]
+                    if spec then
+                        cue.Text=spec.name..(kind=="interrupt" and " / interrupt now" or kind=="block" and " / block now" or " / wait until 1.5s")
+                    else cue.Text=kind end
+                end
+            elseif not r.firstFlight and visualTime<counterCueUntil and counterCue~="" then
+                cue.Text=counterCue;cue.TextColor3=counterSuccess and C.green or C.amber
             elseif r.firstFlight and r.guideDefenseAt and r.t-r.guideDefenseAt<3.2 then
                 cue.Text=r.guideDefense=="blocked" and "Beam blocked! Save Aegis for heavy attacks." or "Beam hit. Time Aegis before the next shot."
                 cue.TextColor3=r.guideDefense=="blocked" and C.green or C.amber
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and (string.upper(route.name).." / "..route.tag) or (stage.subtitle.." / "..stage.description)
             elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then
-                cue.Text=(s.profile.stats.finishedRuns or 0)<3 and "Auto-fire · tap ready abilities below" or "Auto-fire · draft abilities and weapons"
+                local escort=false
+                for _,enemy in ipairs(r.enemies) do if enemy.formationName=="Gunship escort" and enemy.kind=="gunship" then escort=true;break end end
+                if escort and not r.dailyDay and not r.coop then
+                    cue.Text=table.find(r.slots,"flak") and "Gunship missiles / use Flak" or table.find(r.slots,"aegis") and "Gunship missiles / time Aegis" or "Gunship missiles / focus heavy threats"
+                else cue.Text=(s.profile.stats.finishedRuns or 0)<3 and "Auto-fire · tap ready abilities" or "Auto-fire · draft weapons and abilities" end
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
             elseif r.boss and r.bossCue and r.bossCue~="" then
                 cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
@@ -1180,6 +1212,10 @@ draw=function(s)
                     if r.firstFlight then
                         local roleHint=({arc="Crowd control · chain between clustered ships",seeker="Focused damage · missiles track armored targets",lance="Piercing · line up several enemies",pulse="Reliable rapid fire"})[id]
                         if roleHint then cardInfo.hint=roleHint end
+                    end
+                    if not r.firstFlight then
+                        local payoff=Look.cardPayoff(id,r,Catalog)
+                        if payoff then cardInfo.hint=payoff..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
                     end
                     if r.curatedOffer==id then cardInfo.hint=(r.firstFlight and "Recommended" or "Build pick")..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
                     if hint then label..="\n"..(r.curatedOffer==id and "BUILD PICK: " or "")..hint end
@@ -1683,7 +1719,7 @@ RunService.RenderStepped:Connect(function(dt)
         if o.incoming and not glow then
             glow=part(o.instance,Vector3.new(.10,3.1,3.1),C.cyan,CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Shape=Enum.PartType.Cylinder;glow.Transparency=.74
         elseif glow and not o.incoming then glow:Destroy() end
-        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=.71+.10*math.sin(visualTime*8) end
+        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,reduced and 0 or visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=reduced and .74 or .71+.10*math.sin(visualTime*8) end
         local field=o.instance:FindFirstChild("ProtectiveField")
         if o.protected and not field then
             field=part(o.instance,Vector3.new(.12,5.3,5.3),C.cyan,CFrame.new(o.x,.65,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon);field.Name="ProtectiveField";field.Shape=Enum.PartType.Cylinder;field.Transparency=.83
@@ -1738,6 +1774,11 @@ RunService.RenderStepped:Connect(function(dt)
             p.part.CFrame=CFrame.new(p.x,.5,p.z)*CFrame.Angles(0,p.angle+visualTime,0)
             p.part.Transparency=1-p.left/p.life
         end
+    end
+    if combat and r.beam>0 then
+        -- Existing pooled friendly trails are suppressed immediately, not
+        -- merely on the next shot, so the emitter lanes remain readable.
+        for _,fx in ipairs(weaponFx) do fx.part.Transparency=math.max(fx.part.Transparency,.68) end
     end
     if combat and bossIntro>0 then
         bossIntro=math.max(0,bossIntro-dt)

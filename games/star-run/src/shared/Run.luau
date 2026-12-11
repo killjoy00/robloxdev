@@ -52,7 +52,7 @@ local opener={
     {t=10.1, ships={{"fighter",0}}},
     {t=13.3, ships={{"scout",-9},{"scout",9}}},
     {t=16.5, ships={{"fighter",-5},{"fighter",5}}},
-    {t=20.1, ships={{"gunship",0},{"scout",-10},{"scout",10}}},
+    {t=20.1, ships={{"gunship",0},{"scout",-10},{"scout",10}}, lesson="Gunship escort"},
     {t=23, ships={{"fighter",-6},{"fighter",6}}},
 }
 local function rand(s)
@@ -245,6 +245,7 @@ local function cancelBeam(s)
         s.prevented+=s.rivalBeam and s.rivalBeamDamage or (s.bossBeamDamage>0 and Bosses.beamDamage(s) or 37*Continuation.stage(s).damage)
         s.bossBeamDamage=0; s.bossEmitters={}; s.rivalBeamLanes={}; s.rivalBeamSource=nil
         s.beam=0; s.rivalBeam=false; s.beamIn=7; s.beamEvent+=1; s.lastBeam="cancelled"; s.beamsCancelled+=1
+        s.beamOutcome="cancelled";s.beamOutcomeEvent=s.beamEvent
         return true
     end
     return false
@@ -291,7 +292,12 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
     if s.pilotId=="tactician" and not s.counterUsed and s.t<=s.counterUntil then s.counterUsed=true; s.counterPending=true; proc(s,"TACTICIAN COUNTER") end
     -- Scale before damage prevention so training statistics reflect the actual threat.
     if s.firstFlight then d*=kind=="beam" and .35 or .055 end
-    if s.guard>0 or (kind=="chaff" and active(s,"barrier")) then s.lastHit="blocked"; s.prevented+=d; s.results.blocked+=d; return end
+    local trackedBeam=kind=="beam" and source~="raid" and s.lastBeam=="fired" and s.beamEvent>0
+    if s.guard>0 or (kind=="chaff" and active(s,"barrier")) then
+        s.lastHit="blocked"; s.prevented+=d; s.results.blocked+=d
+        if trackedBeam then s.beamOutcome="blocked";s.beamOutcomeEvent=s.beamEvent end
+        return
+    end
     if status or kind=="void" then d*=Passives.statusDamage(s) end
     if kind=="beam" or Campaign.isHeavy(kind) then d*=(1-.03*meta(s,"beam_plating"))*(1-Passives.bonus(s,"ablative",.03,.05,.05)) end
     if bossShot and kind~="beam" then d*=1-.05*meta(s,"point_defense") end
@@ -311,6 +317,7 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
         if s.pilotId=="engineer" then deployTurret(s) end
     end
     s.lastHit=absorbed<d and "hull" or "shield"
+    if trackedBeam then s.beamOutcome=s.lastHit;s.beamOutcomeEvent=s.beamEvent end
     local hullDamage=(d-absorbed)*Expeditions.factor(s,"hullRisk")
     if s.synergyFlags.fortress then hullDamage*=.85 end
     if s.synergyFlags.assault then hullDamage*=1.28 end
@@ -1489,7 +1496,17 @@ function Run.step(s,dt)
     elseif s.mode=="campaign" and s.world==1 and not s.boss and s.worldT<24 then
         local wave=opener[s.openerIndex]
         while wave and s.worldT>=wave.t and (s.director.enabled and Pacing.count(s) or #s.enemies)+#wave.ships<=14 and #s.enemies<=Pacing.PhysicalCap-12 do
-            for _,spec in ipairs(wave.ships) do spawn(s,spec[1],spec[2]) end
+            for _,spec in ipairs(wave.ships) do
+                local e=spawn(s,spec[1],spec[2])
+                if e and wave.lesson and not s.firstFlight and not s.dailyDay then
+                    e.formation=true;e.formationName=wave.lesson
+                    if e.pack then
+                        for _,member in ipairs(s.enemies) do
+                            if member.pack==e.pack then member.formation=true;member.formationName=wave.lesson end
+                        end
+                    end
+                end
+            end
             s.openerIndex+=1; wave=opener[s.openerIndex]
         end
     elseif not s.boss then
@@ -1795,6 +1812,6 @@ function Run.snapshot(s)
         escortCount=math.max(active(s,"wing_drones") and s.escortCount or 0,(s.artifactId=="drone_armada" and 3 or Campaign.escortCount(s,Build.sources(s,Catalog)))),guardCount=active(s,"guard_drones") and s.guardCount or 0,salvageCores=s.salvageCores,
         shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,
         destroyId=s.destroyId,lastDestroy=s.lastDestroy,destroyEvents=table.clone(s.destroyEvents),shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
-        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,cores=s.cores,win=s.win,reason=s.reason}
+        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run
