@@ -8,6 +8,7 @@ local R=require(RS.Shared.Rules)
 local Career=require(RS.Shared.Career)
 local Season=require(RS.Shared.Season)
 local Show=require(RS.Shared.ShowFlow)
+local MatchReceipt=require(RS.Shared.MatchReceipt)
 local Contestants=require(script.Parent.Contestants)
 local Stage=require(script.Parent.Stage)
 local Bots=require(script.Parent.Bots)
@@ -233,46 +234,24 @@ local function applyProfile(p,old)
     for _,t in ipairs(Career.Trophies) do if old.trophies[t.id] then table.insert(names,t.id) end end
     p:SetAttribute("TriviaTrophies",table.concat(names,","))
 end
+local latestMatchReceipt={}
 local function record(p,s,won,id,wasSolo,flags,categories,matchEvent,matchMode,learned)
     pending+=1
+    latestMatchReceipt[p]=id
     p:SetAttribute("TriviaSave","Saving…")
     p:SetAttribute("TriviaResultProgress",Http:JSONEncode({matchId=id,state="saving"}))
     task.spawn(function()
         local receiptProgress
         local ok,result=pcall(function()
             return store:UpdateAsync(tostring(p.UserId),function(old)
-                receiptProgress=nil
-                old=Career.profile(old)
-                local receipts=type(old.receipts)=="table" and old.receipts or {}
-                for _,receipt in ipairs(receipts) do if receipt==id then return old end end
-                table.insert(receipts,id);while #receipts>24 do table.remove(receipts,1) end
-                local before=Show.progressSnapshot(old)
-                local graduated=Show.recordTutorial(old,learned)
-                local function receipt(updated)
-                    receiptProgress=Show.progressDelta(before,Show.progressSnapshot(updated))
-                    receiptProgress.matchId=id;receiptProgress.state="saved";receiptProgress.graduated=graduated
-                    receiptProgress.level=Career.level(updated.xp)
-                    receiptProgress.levelUp=receiptProgress.level>Career.level(before.xp)
-                    return updated
-                end
-                if Modes.special(matchMode) then
-                    old.receipts=receipts
-                    return receipt(Modes.record(Club.login(old,Club.day(os.time())),matchMode,s,won))
-                end
-                if matchMode=="classic" then old.bestShowdown2=math.max(tonumber(old.bestShowdown2) or 0,s.points) end
-                old.games=(tonumber(old.games) or 0)+1
-                old.correct=(tonumber(old.correct) or 0)+s.correct
-                old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and matchMode=="classic" and 1 or 0)
-                old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
-                old.receipts=receipts
-                local day=Club.day(os.time())
-                local updated=Career.award(Club.login(old,day),s,won and matchMode=="classic",wasSolo,flags)
-                if matchMode=="team" and won then updated.xp+=35 end
-                Club.match(updated,day,{score=s,categories=categories,event=matchEvent.name,featured=matchEvent.categories,won=won,solo=wasSolo,mode=matchMode})
-                return receipt(Prizes.match(updated,{score=s,won=won,mode=matchMode}))
+                local updated,delta=MatchReceipt.apply(old,{
+                    score=s,won=won,id=id,solo=wasSolo,flags=flags,categories=categories,event=matchEvent,mode=matchMode,learned=learned,
+                },{Career=Career,Show=Show,Modes=Modes,Club=Club,Prizes=Prizes},Club.day(os.time()))
+                receiptProgress=delta
+                return updated
             end)
         end)
-        if p.Parent==Players then
+        if p.Parent==Players and latestMatchReceipt[p]==id then
             if ok and type(result)=="table" then
                 applyProfile(p,result);p:SetAttribute("TriviaSave","Saved")
                 p:SetAttribute("TriviaResultProgress",Http:JSONEncode(receiptProgress or {matchId=id,state="alreadySaved"}))
@@ -344,7 +323,7 @@ end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,p in ipairs(Players:GetPlayers()) do setupPlayer(p) end
 Players.PlayerRemoving:Connect(function(p)
-    releasePodium(p);tutorialLocks[p]=nil
+    releasePodium(p);tutorialLocks[p]=nil;latestMatchReceipt[p]=nil
     Analytics.remove(p);profileStars[p]=nil
     Contestants.unbind(p);rate[p]=nil;predictions[p]=nil;predictionStats[p]=nil;profileBusy[p]=nil;votes[p]=nil;modeVotes[p]=nil;savedCosmetics[p]=nil;profileUnlocks[p]=nil
 end)

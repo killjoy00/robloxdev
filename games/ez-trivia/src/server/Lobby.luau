@@ -6,6 +6,7 @@ local R=require(RS.Shared.Rules)
 local Prizes=require(RS.Shared.Prizes)
 local Layout=require(RS.Shared.LobbyLayout)
 local Modes=require(RS.Shared.Modes)
+local Warmup=require(RS.Shared.WarmupSession)
 local Analytics=require(script.Parent.SessionAnalytics)
 local L={}
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaLobby";remote.Parent=RS
@@ -19,15 +20,17 @@ local function close(p,reason)
     send(p,{phase="closed",message=reason})
 end
 function L.busy(p) return sessions[p]~=nil end
-function L.blocksArena(p) local s=sessions[p];return s~=nil and not s.handoff end
+function L.blocksArena(p) return Warmup.blocksArena(sessions[p]) end
 function L.cancel(p) if sessions[p] then close(p,"The arena match is starting.") end end
 local function admitted(p)
     return p.Parent==Players and canPlay(p)
 end
 local function question(p,s)
-    if sessions[p]~=s or not admitted(p) then close(p);return end
-    s.index+=1
-    if s.index>#s.questions then
+    if sessions[p]~=s then return end
+    if not admitted(p) then close(p);return end
+    local phase,duration=Warmup.advance(s,sessions[p],true,now())
+    if not phase then return end
+    if phase=="complete" then
         sessions[p]=nil
         local total=#s.questions;local perfect=s.correct==total
         if perfect then
@@ -36,7 +39,6 @@ local function question(p,s)
         send(p,{phase="complete",correct=s.correct,total=total,perfect=perfect,game=s.game})
         return
     end
-    s.phase="question";local duration=s.game=="lightning" and 9 or 18;s.deadline=now()+duration
     send(p,{phase="question",question=R.public(s.questions[s.index],false),index=s.index,total=#s.questions,game=s.game,token=s.token,deadline=s.deadline})
     local idx=s.index
     task.delay(duration+.1,function()
@@ -47,11 +49,8 @@ local function question(p,s)
 end
 function L.answer(p,token,index,answer,timeout)
     local s=sessions[p]
-    if not s or not admitted(p) or s.phase~="question" or s.token~=token or s.index~=index then return end
-    if not timeout and (now()>=s.deadline or type(answer)~="number" or answer%1~=0 or answer<1 or answer>4) then return end
-    s.phase="reveal"
-    local q=s.questions[index];local correct=answer==q.correct
-    if correct then s.correct+=1 end
+    if not Warmup.answer(s,sessions[p],admitted(p),token,index,answer,timeout,now()) then return end
+    local q=s.questions[index]
     if not timeout then Analytics.answer(p,s.game=="warmup" and "warmup" or "practice") end
     send(p,{phase="reveal",question=R.public(q,true),index=index,total=#s.questions,game=s.game,selected=answer or 0,correct=s.correct})
     task.delay(2.4,function() if sessions[p]==s then question(p,s) end end)
@@ -85,7 +84,7 @@ local function start(p,gameId,handoff)
     end
     local total=game=="warmup" and 3 or Prizes.Arcades[game].total
     if not qs or #qs~=total then L.notice(p,"Arcade unavailable. Try again.");return end
-    local s={token=Http:GenerateGUID(false),questions=qs,index=0,correct=0,game=game,handoff=game=="warmup" and handoff==true}
+    local s=Warmup.new(Http:GenerateGUID(false),qs,game,handoff)
     sessions[p]=s;question(p,s)
 end
 local function move(p,location)

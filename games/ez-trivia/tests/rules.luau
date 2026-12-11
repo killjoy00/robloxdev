@@ -756,3 +756,74 @@ do
     assert(Show.guideProgress(2):find("FINISH SHOW",1,true))
     print("EZ_BROADCAST_TIMELINE_AND_PAD_CUES_PASS")
 end
+
+do
+    local Warmup=require("../src/shared/WarmupSession")
+    local Lobby=require("../src/shared/LobbyLayout")
+    local Receipt=require("../src/shared/MatchReceipt")
+    local Show=require("../src/shared/ShowFlow")
+    local Career=require("../src/shared/Career")
+    local Club=require("../src/shared/Club")
+    local Prizes=require("../src/shared/Prizes")
+    local Modes=require("../src/shared/Modes")
+    local Season=require("../src/shared/Season")
+    local deps={Career=Career,Show=Show,Modes=Modes,Club=Club,Prizes=Prizes}
+    local questions={{correct=1},{correct=2},{correct=3}}
+    local runs=0
+    for _,auto in ipairs({false,true}) do for _,once in ipairs({false,true}) do
+        for _,skip in ipairs({false,true}) do for _,handoff in ipairs({false,true}) do
+            local s=Warmup.new("old",questions,"warmup",handoff)
+            assert(Warmup.advance(s,s,true,0)=="question")
+            assert(not Warmup.answer(s,s,true,"wrong",1,1,false,1))
+            assert(not Warmup.answer(s,s,true,"old",1,1,false,18))
+            assert(Warmup.answer(s,s,true,"old",1,1,false,17))
+            assert(not Warmup.answer(s,s,true,"old",1,1,false,17))
+            local admitted=Lobby.eligible(auto,once,skip,false,false,false,Warmup.blocksArena(s),false)
+            assert(admitted==(handoff and Lobby.queued(auto,once,skip)))
+            local nextOnce,nextSkip=Lobby.advance(once,skip,admitted)
+            assert(nextOnce==(once and not admitted) and not nextSkip)
+            if admitted then
+                local successor=Warmup.new("new",questions,"warmup",false)
+                assert(not Warmup.advance(s,successor,true,20))
+                assert(not Warmup.answer(s,successor,true,"old",1,1,false,20))
+                assert(successor.index==0 and successor.correct==0)
+            else
+                assert(Warmup.advance(s,s,true,20)=="question")
+                assert(not Warmup.answer(s,s,true,"old",2,nil,true,37))
+                assert(Warmup.answer(s,s,true,"old",2,nil,true,38))
+                assert(Warmup.advance(s,s,true,41)=="question")
+                assert(Warmup.answer(s,s,true,"old",3,3,false,42))
+                assert(Warmup.advance(s,s,true,45)=="complete" and s.correct==2)
+                assert(not Warmup.advance(s,s,true,46))
+            end
+            runs+=1
+        end end
+    end end
+    assert(Warmup.blocksArena(Warmup.new("arcade",questions,"lightning",true)))
+    for _,mode in ipairs({"classic","team","survival","rapid"}) do
+        local old=Career.profile({})
+        local score=R.newScore()
+        for i=1,Modes.rounds(mode) do R.grade(score,nil,1,i) end
+        local function entry(id,learned,s)
+            return {id=id,learned=learned,score=s,won=false,solo=false,flags=0,categories={},event=Season.Events[1],mode=mode}
+        end
+        local updated,delta=Receipt.apply(old,entry("unanswered",false,score),deps,20801)
+        assert(not Show.profileTutorialSeen(updated) and delta.state=="saved" and not delta.graduated)
+        local xp=updated.xp
+        local replay,duplicate=Receipt.apply(updated,entry("unanswered",true,score),deps,20801)
+        assert(replay.xp==xp and duplicate==nil and not Show.profileTutorialSeen(replay))
+        local locks={};Show.noteLock(locks,1,1);Show.noteLock(locks,2,2)
+        score=R.newScore();for i=1,Modes.rounds(mode) do R.grade(score,1,1,i) end
+        local finished,award=Receipt.apply(replay,entry("qualified",Show.learned(locks),score),deps,20801)
+        assert(Show.profileTutorialSeen(finished) and award.graduated and award.xp==finished.xp-xp and award.xp>0)
+        local again,receipt=Receipt.apply(finished,entry("qualified",true,score),deps,20801)
+        assert(again.xp==finished.xp and receipt==nil)
+        local later,laterDelta=Receipt.apply(again,entry("later",false,score),deps,20801)
+        assert(Show.profileTutorialSeen(later) and not laterDelta.graduated)
+    end
+    print("EZ_WARMUP_LIFECYCLE_AND_ACTUAL_RECEIPT_TRANSFORM_PASS",runs,4)
+end
+do
+    local count=require("./qa/CatalogQuality")(categories)
+    assert(count==5033)
+end

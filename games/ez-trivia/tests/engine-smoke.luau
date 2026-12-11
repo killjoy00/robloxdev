@@ -91,7 +91,7 @@ end
 local q={id="smoke",tier="easy",category="Test",prompt="Two plus two?",answers={"One","Two","Three","Four"},correct=4,explanation="Four."}
 stage:phase("question",q,1,"rapid")
 for i,answer in ipairs(q.answers) do
-    assert(stage.captions[i].Text==R.Letters[i].."  /  "..answer,"floor answer mapping changed")
+    assert(stage.captions[i].Text==R.answerLabel(i).."  /  "..answer,"floor answer mapping changed")
 end
 print("EZ_ANSWER_ORIENTATION_PASS",#stage.pads)
 stage:showLobby({mode="rapid",phase="question",question=R.public(q,false),standings={}})
