@@ -57,6 +57,8 @@ function L.choose(bot,goal,remaining,state,now,folder)
     local speed=bot.profile.speed
     local direct=planar(goal-bot.pos).Magnitude
     if direct<13 then return nil end
+    local baseline=direct/speed
+    if bot.nextDash and now>=bot.nextDash and direct>18 then baseline-=.28*(39/speed-1) end
     local best,gain=nil,.10
     for _,ring in ipairs(state.rings) do
         local start=ring.entry+Vector3.new(0,3,0)
@@ -70,7 +72,7 @@ function L.choose(bot,goal,remaining,state,now,folder)
         if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
             and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
             and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
-            local saved=direct/speed-(first/speed+3.2/speed+flight+after/speed)
+            local saved=baseline-(first/speed+3.2/speed+flight+after/speed)
             if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state,gain=saved}; gain=saved end
         end
     end

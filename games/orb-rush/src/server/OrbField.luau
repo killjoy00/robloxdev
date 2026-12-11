@@ -223,8 +223,10 @@ function Field.create(orbFolder,rng,context,clock)
             local closest=Match.claim(contenders,kind,serial,slots)
             if closest and Rules.collect(closest.s,kind) then
                 serial+=1
-                local pos=orb.Position; pool.release(orb)
-                onCollect(closest,kind,pos,value)
+                local pos=orb.Position
+                local source=orb:GetAttribute("Transport") and "shuttle" or (orb:GetAttribute("Elevated") and "elevated" or (orb:GetAttribute("EventOrb") and "event" or "ordinary"))
+                pool.release(orb)
+                onCollect(closest,kind,pos,value,source)
             end
         end
         return serial

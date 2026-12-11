@@ -12,7 +12,7 @@ local fieldRng={}
 function fieldRng:NextNumber(...) return fieldRandom:NextNumber(...) end
 function fieldRng:NextInteger(...) return fieldRandom:NextInteger(...) end
 local field=__OrbField.create(orbs,fieldRng,function() return map,phase,__Match.remaining(now,endsAt),__Match.isActive(phase,now,endsAt) end,function() return now end)
-local totals={matches=0,ticks=0,mechanicTicks=0,events=0,eventOrbs=0,recycled=0,points=0,bank=0,transfers=0,departures=0,rejoins=0,cutoffChecks=0,capacityGrants=0,fullHauls=0,shuttleClaims=0,routeStats={},modeStats={},recoveries=0,journeys=0,journeySaved=0,journeyWaitRejected=0}
+local totals={matches=0,ticks=0,mechanicTicks=0,events=0,eventOrbs=0,recycled=0,points=0,bank=0,transfers=0,departures=0,rejoins=0,cutoffChecks=0,capacityGrants=0,fullHauls=0,shuttleClaims=0,elevatedClaims=0,eventClaims=0,routeStats={},modeStats={},recoveries=0,journeys=0,journeySaved=0,journeyWaitRejected=0}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 local function mergeStats(bot)
     totals.recoveries+=bot.recoveries or 0
@@ -135,8 +135,9 @@ local function match(modeName,seed,baseline)
             local pos=__ArenaIdentity.step(map.identity,90-remaining)
             if mode=="vault" and pos then vaultPos=pos end
         end,carryVisual=no,supplyLimit=function() return field.supply(scores) end,spawnOrb=field.spawn,deposit=deposit,
-        onCollect=function(c,kind,pos,value)
+        onCollect=function(c,kind,pos,value,source)
             claims+=1; collectedValue+=value
+            if source=="shuttle" then totals.shuttleClaims+=1 elseif source=="elevated" then totals.elevatedClaims+=1 elseif source=="event" then totals.eventClaims+=1 end
         end,
     })
     -- Restore the route clock after the isolated journey benchmark.
@@ -211,10 +212,10 @@ local function match(modeName,seed,baseline)
     local winners,best,teamTotals=__RoundScoring.winners(mode,scores,teams,departed,bankedShared,coopGoal)
     if mode=="coop" then assert(bankedShared==bank and (#winners>0)==(bank>=coopGoal)) end
     if mode=="teams" then assert(teamTotals.cyan+teamTotals.gold==bank) end
-    local row=totals.modeStats[mode] or {enabledBank=0,baselineBank=0,enabledMatches=0,baselineMatches=0,enabledHauls=0,baselineHauls=0}
+    local row=totals.modeStats[mode] or {enabledBank=0,baselineBank=0,enabledMatches=0,baselineMatches=0,enabledHauls=0,baselineHauls=0,enabledClaims=0,baselineClaims=0,enabledPoints=0,baselinePoints=0}
     totals.modeStats[mode]=row
     local prefix=baseline and "baseline" or "enabled"
-    row[prefix.."Bank"]+=bank; row[prefix.."Matches"]+=1; row[prefix.."Hauls"]+=hauls
+    row[prefix.."Bank"]+=bank; row[prefix.."Matches"]+=1; row[prefix.."Hauls"]+=hauls; row[prefix.."Claims"]+=claims; row[prefix.."Points"]+=collectedValue
     if not baseline then for _,b in pairs(bots) do mergeStats(b) end end
     totals.matches+=1; totals.events+=eventsSeen; totals.eventOrbs+=placedEvents; totals.points+=collectedValue; totals.bank+=bank; totals.capacityGrants+=upgrades; totals.fullHauls+=hauls
     -- Process old delayed callbacks after a reset, with a new round ID.

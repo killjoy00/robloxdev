@@ -108,8 +108,8 @@ function self.score(t,dt)
             claimSerial=field.collect(contenders,claimSerial,slots,function(c,value)
                 local st=players[c.p]
                 if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.capacity(c.s)-c.s.carry) end
-            end,function(closest,kind,pos,value)
-                if ctx.onCollect then ctx.onCollect(closest,kind,pos,value) end
+            end,function(closest,kind,pos,value,source)
+                if ctx.onCollect then ctx.onCollect(closest,kind,pos,value,source) end
                 if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                 else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
                 local thisRound=round

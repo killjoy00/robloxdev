@@ -17,7 +17,11 @@ end
 function M.choose(bot,goal,remaining,map,now,folder)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
     local speed=bot.profile.speed; local ray=Launch.params(folder)
-    local direct=d(bot.pos,goal)/speed
+    local directDistance=d(bot.pos,goal)
+    local direct=directDistance/speed
+    -- Don't detour for a nominal saving that an already-ready ordinary
+    -- dash would beat. The bot's actual dash lasts .28s at 39 studs/s.
+    if bot.nextDash and now>=bot.nextDash and directDistance>18 then direct=direct-.28*(39/speed-1) end
     if direct<.15 and math.abs(goal.Y-bot.pos.Y)<1.5 then return nil end
     local best,gain=nil,.07
     local function offer(kind,entry,exit,duration,device,flight,bonus,wait)
