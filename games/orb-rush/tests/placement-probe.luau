@@ -59,6 +59,24 @@ for seed=1,240 do
     local valid,reason
     current,valid,reason=__RoundLayout.materialize(built,stressArena,mode,plan,Random.new(seed))
     assert(valid,stressArena.." seed "..seed.." "..tostring(reason))
+    -- Entry cues must remain paired with the actual authoritative devices.
+    for _,rail in ipairs(built.rush.rails) do
+        assert(#rail.endCues==2 and rail.endCues[1].direction~=rail.endCues[2].direction)
+        for _,plate in ipairs(rail.ends) do assert(not plate.CanCollide and not plate.CanTouch and not plate.CanQuery) end
+    end
+    __RushFeatures.updateRoutes(built.rush,8,false)
+    for _,rail in ipairs(built.rush.rails) do if rail.timed then
+        assert(not rail.active and rail.endCues[1].label.Text=="×" and rail.endCues[2].label.Text=="×")
+    end end
+    __RushFeatures.updateRoutes(built.rush,0,false)
+    for _,rail in ipairs(built.rush.rails) do assert(rail.active and rail.endCues[1].label.Text==rail.endCues[1].direction) end
+    for _,ring in ipairs(built.identity.rings) do
+        assert(ring.entryCue and ring.purpose and not ring.marker.CanCollide and not ring.marker.CanTouch and not ring.marker.CanQuery)
+        if stressArena=="stadium" or stressArena=="sky" then
+            assert(ring.landingMark and not ring.landingMark.CanCollide and not ring.landingMark.CanTouch and not ring.landingMark.CanQuery)
+            assert((ring.landingMark.Position-ring.landing).Magnitude<.2)
+        end
+    end
     clock,remaining,phase=0,90,"PLAYING"
     __ArenaIdentity.step(built.identity,0)
     assert(__RushFeatures.spawnCapacity(built.rush,built,field,clock,remaining))

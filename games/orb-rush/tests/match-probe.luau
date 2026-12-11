@@ -75,6 +75,38 @@ local function journeyCheck(map)
     end
     root:Destroy()
 end
+-- Static clear-walk comparisons over actual seeded geometry. These are
+-- modelled travel times, not measured human physics or claims of improvement.
+local function routeComparisons(map)
+    if stressArena~="stadium" and stressArena~="sky" then return end
+    totals.signatureJourneys=totals.signatureJourneys or {cases=0,unavailable=0,faster=0,slower=0,totalSaved=0,byCarry={}}
+    local report=totals.signatureJourneys
+    local ray=__BotLaunch.params(map.folder)
+    local offset=Vector3.new(0,3,0)
+    for _,spawn in ipairs(map.spawns) do
+        for _,ring in ipairs(map.identity.rings) do
+            local approach=ring.entry+offset-ring.direction*3.2
+            local entry=ring.entry+offset
+            local landing=ring.landing+offset
+            -- Use actual active bank positions at the beginning and final
+            -- phase; vault mode starts/ends at center by contract.
+            for _,carry in ipairs({0,6,12}) do
+                local row=report.byCarry[tostring(carry)] or {cases=0,unavailable=0,faster=0,slower=0,saved=0}
+                report.byCarry[tostring(carry)]=row
+                local target=carry==0 and landing or offset
+                report.cases+=1; row.cases+=1
+                if __BotLaunch.clearWalk(spawn,target,ray) and __BotLaunch.clearWalk(spawn,approach,ray) and __BotLaunch.clearWalk(approach,entry,ray) and __BotLaunch.clearWalk(landing,target,ray) then
+                    local speed=__Rules.BaseSpeed
+                    local direct=(target-spawn).Magnitude/speed
+                    local via=((spawn-approach).Magnitude+(entry-approach).Magnitude+(landing-target).Magnitude)/speed+__BotLaunch.travelTime(ring)
+                    local saved=direct-via
+                    report.totalSaved+=saved; row.saved+=saved
+                    if saved>.07 then report.faster+=1; row.faster+=1 else report.slower+=1; row.slower+=1 end
+                else report.unavailable+=1; row.unavailable+=1 end
+            end
+        end
+    end
+end
 local pairedInitial={}
 local function match(modeName,seed,baseline)
     fieldRandom=Random.new(seed+293)
@@ -82,7 +114,7 @@ local function match(modeName,seed,baseline)
     local valid,why
     map,valid,why=__RoundLayout.build(maps,stressArena,mode,Random.new(seed),true)
     assert(valid,stressArena.." "..mode.." "..tostring(why))
-    if not baseline then journeyCheck(map) end
+    if not baseline then journeyCheck(map); routeComparisons(map) end
     __ArenaIdentity.step(map.identity,0)
     local scores,bots,seats,teams,departed,receipts={},{},{},{},{cyan=0,gold=0},{}
     local function create(index,score)
