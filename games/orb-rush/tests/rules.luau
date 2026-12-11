@@ -813,3 +813,6 @@ assert(tracker.diagnostic("supply_shortfall",10,"solo",1,"stadium","refill",2) a
 local broken=Telemetry.new(function() error("sink unavailable") end,function() error("sink unavailable") end)
 assert(broken.first(fakePlayer,{},"first_round","solo",1,"stadium"))
 print("ORB_BOUNDED_TELEMETRY_PASS")
+
+local RouteCapture=require("../src/shared/RushRules")
+assert(RouteCapture.toCapture(4,9)==0 and RouteCapture.toCapture(19,9)==10 and RouteCapture.toCapture(19,6)==13 and RouteCapture.toCapture(19)==19)

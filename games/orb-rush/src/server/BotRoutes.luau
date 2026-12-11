@@ -14,10 +14,10 @@ end
 local function count(bot,kind)
     bot.featureUses=bot.featureUses or {}; bot.featureUses[kind]=(bot.featureUses[kind] or 0)+1; stat(bot,kind,"completed")
 end
-function M.choose(bot,goal,remaining,map,now,folder)
+function M.choose(bot,goal,remaining,map,now,folder,goalRadius)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
     local speed=bot.profile.speed; local ray=Launch.params(folder)
-    local directDistance=d(bot.pos,goal)
+    local directDistance=R.toCapture(d(bot.pos,goal),goalRadius)
     local direct=directDistance/speed
     -- Don't detour for a nominal saving that an already-ready ordinary
     -- dash would beat. The bot's actual dash lasts .28s at 39 studs/s.
@@ -27,13 +27,17 @@ function M.choose(bot,goal,remaining,map,now,folder)
     local function offer(kind,entry,exit,duration,device,flight,bonus,wait)
         local first=d(bot.pos,entry)
         wait=wait or 0
-        local total=first/speed+wait+duration+d(exit,goal)/speed
+        local total=first/speed+wait+duration+R.toCapture(d(exit,goal),goalRadius)/speed
         local saved=direct-total+(bonus or 0)
         if first>24 or math.abs(bot.pos.Y-entry.Y)>1.4 or total>=remaining or saved<=gain then return end
         if not Launch.clearWalk(bot.pos,entry,ray) then return end
         if not flight and kind~="shuttle" and not Launch.clearWalk(entry,exit,ray) then return end
         -- Require a reachable exit-to-goal leg for ordinary walking goals.
         local finish=Vector3.new(goal.X,exit.Y,goal.Z)
+        local toExit=planar(exit-finish)
+        if goalRadius and goalRadius>0 and toExit.Magnitude>.01 then
+            finish+=toExit.Unit*math.min(goalRadius,toExit.Magnitude)
+        end
         if kind~="gate" and kind~="shuttle" and kind~="doubleJump" and math.abs(goal.Y-exit.Y)<2.2 and not Launch.clearWalk(exit,finish,ray) then return end
         best={kind=kind,entry=entry,exit=exit,device=device,flight=flight,gain=saved,goal=goal,phase="approach",expires=now+first/speed+wait+duration+2,map=map,wait=wait,total=total,baseline=direct}; gain=saved
     end
@@ -85,7 +89,11 @@ function M.choose(bot,goal,remaining,map,now,folder)
             for _,sign in ipairs({-1,1}) do
                 local entry=mech.origin+Vector3.new(0,3,-8*sign)
                 local exit=mech.origin+Vector3.new(0,3,13*sign)
-                offer(mech.config.kind,entry,exit,d(entry,exit)/34,mech,nil)
+                -- An open pulse now is not necessarily open when we arrive.
+                local arrival=(mech.lastElapsed or 0)+d(bot.pos,entry)/speed
+                if arrival%mech.config.period+.10<mech.config.open then
+                    offer(mech.config.kind,entry,exit,d(entry,exit)/34,mech,nil)
+                end
             end
         elseif mech.gate and not mech.gate.CanCollide then
             for _,sign in ipairs({-1,1}) do
@@ -124,8 +132,13 @@ function M.choose(bot,goal,remaining,map,now,folder)
             local entry=mech.origin+Vector3.new(12*sign,3,-6)
             if d(bot.pos,entry)<30 and math.abs(bot.pos.Y-entry.Y)<1.4 and remaining>6 and Launch.clearWalk(bot.pos,entry,ray) then
                 local wait=mech.config.period*(phase<.5 and .5-phase or 1-phase)
-                local saved=.12
-                if saved>gain and d(bot.pos,entry)/speed+wait<remaining-2 then
+                -- Do not assign a fictitious gain to waiting. Include actual
+                -- approach time, terminal dwell and a conservative boarding leg.
+                local approach=d(bot.pos,entry)/speed
+                local boarding=.50
+                local total=math.max(approach,wait)+boarding
+                local saved=direct-total
+                if saved>gain and approach+boarding<=wait+.12*mech.config.period and total<remaining-2 then
                     best={kind="shuttleWait",entry=entry,exit=entry,device=mech,goal=goal,gain=saved,phase="approach",expires=now+wait+2,map=map}
                 end
             end
@@ -137,7 +150,7 @@ function M.cancel(bot,now,reason)
     if bot.featurePlan and reason then stat(bot,bot.featurePlan.kind,"abandoned"); stat(bot,bot.featurePlan.kind,"reason_"..reason) end
     bot.featurePlan=nil; bot.featureReady=now+.8
 end
-function M.route(bot,goal,remaining,map,now,folder)
+function M.route(bot,goal,remaining,map,now,folder,goalRadius)
     local p=bot.featurePlan
     if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and p.kind~="shuttleWait" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now,"stale"); p=nil end
     if p and p.kind=="shuttleWait" then
@@ -151,8 +164,8 @@ function M.route(bot,goal,remaining,map,now,folder)
     end
     if not p and not bot.launchPlan and now>=(bot.featureThink or 0) then
         bot.featureThink=now+.5
-        local candidate=M.choose(bot,goal,remaining,map,now,folder)
-        local ring=Launch.choose(bot,goal,remaining,map and map.identity,now,folder)
+        local candidate=M.choose(bot,goal,remaining,map,now,folder,goalRadius)
+        local ring=Launch.choose(bot,goal,remaining,map and map.identity,now,folder,goalRadius)
         if candidate and (not ring or candidate.gain>ring.gain) then
             p=candidate; bot.featurePlan=p; stat(bot,p.kind,"chosen"); stat(bot,p.kind,"predictedSaved",p.gain)
         end
@@ -161,8 +174,8 @@ function M.route(bot,goal,remaining,map,now,folder)
     if p.phase=="approach" and (bot.pos-p.entry).Magnitude<=1.2 then
         if p.kind=="shortcut" and not p.device.active then
             local wait=R.shortcutWait(p.device.elapsed or (90-remaining),0)
-            local travel=d(p.entry,p.exit)/R.RailSpeed+d(p.exit,goal)/bot.profile.speed
-            if wait+travel+.07>=d(bot.pos,goal)/bot.profile.speed or remaining<=wait+travel then M.cancel(bot,now,"wait_cost"); return nil end
+            local travel=d(p.entry,p.exit)/R.RailSpeed+R.toCapture(d(p.exit,goal),goalRadius)/bot.profile.speed
+            if wait+travel+.07>=R.toCapture(d(bot.pos,goal),goalRadius)/bot.profile.speed or remaining<=wait+travel then M.cancel(bot,now,"wait_cost"); return nil end
             return p.entry,bot.profile.speed,false
         end
         if p.flight then

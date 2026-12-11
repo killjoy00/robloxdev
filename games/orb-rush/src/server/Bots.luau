@@ -27,6 +27,11 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         -- Cooperate toward full-haul goals, but bank safely if no fitting orb remains.
         shouldBank=score.carry==Rules.capacity(score)
     end
+    if shouldBank and not bot.banking then
+        -- Abandon an uncommitted collection detour, not a committed traversal.
+        if bot.featurePlan and bot.featurePlan.phase=="approach" then Routes.cancel(bot,now,"bank_intent") end
+        if bot.launchPlan then Launch.cancel(bot) end
+    end
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
     local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed and now<(bot.elevationUntil or 0)
@@ -66,11 +71,13 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         end
         if nearest then goal=nearest.Position; elevated=false end
     end
+    local routeGoal=shouldBank and bank+Vector3.new(0,3,0) or goal
+    local bankRadius=shouldBank and (map and map.relaySpot==bank and 6 or Rules.BankRadius) or 0
     local featureGoal,featureSpeed,featureFlight
-    if not bot.directOnly then featureGoal,featureSpeed,featureFlight=Routes.route(bot,goal,remaining,map,now,mapFolder) end
+    if not bot.directOnly then featureGoal,featureSpeed,featureFlight=Routes.route(bot,routeGoal,remaining,map,now,mapFolder,bankRadius) end
     if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local ringGoal,launched
-    if not bot.directOnly and not featureGoal then ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder) end
+    if not bot.directOnly and not featureGoal then ringGoal,launched=Launch.route(bot,routeGoal,remaining,identity,now,mapFolder,bankRadius) end
     if launched then
         Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return
     end

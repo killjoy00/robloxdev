@@ -51,11 +51,11 @@ function L.begin(bot,ring,now,kind)
     if kind=="ring" and not bot.routeStats then bot.routeStats={ring={chosen=1,completed=0,abandoned=0,predictedSaved=0}} end
     bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
 end
-function L.choose(bot,goal,remaining,state,now,folder)
+function L.choose(bot,goal,remaining,state,now,folder,goalRadius)
     if not state or not state.open or now<(bot.launchReady or 0) or remaining<1.4 then return nil end
     local ray=params(folder)
     local speed=bot.profile.speed
-    local direct=planar(goal-bot.pos).Magnitude
+    local direct=R.toCapture(planar(goal-bot.pos).Magnitude,goalRadius)
     if direct<13 then return nil end
     local baseline=direct/speed
     if bot.nextDash and now>=bot.nextDash and direct>18 then baseline-=.28*(39/speed-1) end
@@ -65,13 +65,20 @@ function L.choose(bot,goal,remaining,state,now,folder)
         local landing=ring.landing+Vector3.new(0,3,0)
         local approach=start-ring.direction*3.2
         local first=(bot.pos-approach).Magnitude
-        local after=planar(goal-landing).Magnitude
+        local after=R.toCapture(planar(goal-landing).Magnitude,goalRadius)
         local flight=L.travelTime(ring)
+        local bankExitClear=true
+        if goalRadius and goalRadius>0 then
+            local finish=Vector3.new(goal.X,landing.Y,goal.Z)
+            local away=planar(landing-finish)
+            if away.Magnitude>.01 then finish+=away.Unit*math.min(goalRadius,away.Magnitude) end
+            bankExitClear=clearWalk(landing,finish,ray)
+        end
         -- Only routes that save actual time, are close enough, are at the
         -- runner's current elevation and can be entered in the right direction.
         if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
             and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
-            and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
+            and bankExitClear and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
             local saved=baseline-(first/speed+3.2/speed+flight+after/speed)
             if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state,gain=saved}; gain=saved end
         end
@@ -82,14 +89,14 @@ function L.cancel(bot)
     if bot.launchPlan and bot.routeStats and bot.routeStats.ring then bot.routeStats.ring.abandoned+=1 end
     bot.launchPlan=nil
 end
-function L.route(bot,goal,remaining,state,now,folder)
+function L.route(bot,goal,remaining,state,now,folder,goalRadius)
     local plan=bot.launchPlan
     if plan and (plan.state~=state or not state.open or now>=plan.expires or (plan.goal-goal).Magnitude>8 or remaining<1) then
         L.cancel(bot); plan=nil
     end
     if not plan and now>=(bot.launchThink or 0) then
         bot.launchThink=now+.4
-        plan=L.choose(bot,goal,remaining,state,now,folder)
+        plan=L.choose(bot,goal,remaining,state,now,folder,goalRadius)
         bot.launchPlan=plan
         if plan then
             bot.routeStats=bot.routeStats or {}; local row=bot.routeStats.ring or {chosen=0,completed=0,abandoned=0,predictedSaved=0}; bot.routeStats.ring=row; row.chosen+=1; row.predictedSaved+=plan.gain

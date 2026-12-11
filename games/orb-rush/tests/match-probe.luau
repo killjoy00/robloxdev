@@ -93,12 +93,21 @@ local function routeComparisons(map)
             for _,carry in ipairs({0,6,12}) do
                 local row=report.byCarry[tostring(carry)] or {cases=0,unavailable=0,faster=0,slower=0,saved=0}
                 report.byCarry[tostring(carry)]=row
+                -- For carried orbs the destination is the actual bank
+                -- capture perimeter, not the center. A partial Full Haul
+                -- corresponds to the final-bank period (same walk speed).
                 local target=carry==0 and landing or offset
+                local radius=carry==0 and 0 or __Rules.BankRadius
+                local function captureFrom(from)
+                    local flat=Vector3.new(from.X-target.X,0,from.Z-target.Z)
+                    return flat.Magnitude>.01 and target+flat.Unit*math.min(radius,flat.Magnitude) or target
+                end
+                local directTarget=captureFrom(spawn); local exitTarget=captureFrom(landing)
                 report.cases+=1; row.cases+=1
-                if __BotLaunch.clearWalk(spawn,target,ray) and __BotLaunch.clearWalk(spawn,approach,ray) and __BotLaunch.clearWalk(approach,entry,ray) and __BotLaunch.clearWalk(landing,target,ray) then
+                if __BotLaunch.clearWalk(spawn,directTarget,ray) and __BotLaunch.clearWalk(spawn,approach,ray) and __BotLaunch.clearWalk(approach,entry,ray) and __BotLaunch.clearWalk(landing,exitTarget,ray) then
                     local speed=__Rules.BaseSpeed
-                    local direct=(target-spawn).Magnitude/speed
-                    local via=((spawn-approach).Magnitude+(entry-approach).Magnitude+(landing-target).Magnitude)/speed+__BotLaunch.travelTime(ring)
+                    local direct=(directTarget-spawn).Magnitude/speed
+                    local via=((spawn-approach).Magnitude+(entry-approach).Magnitude+(landing-exitTarget).Magnitude)/speed+__BotLaunch.travelTime(ring)
                     local saved=direct-via
                     report.totalSaved+=saved; row.saved+=saved
                     if saved>.07 then report.faster+=1; row.faster+=1 else report.slower+=1; row.slower+=1 end
