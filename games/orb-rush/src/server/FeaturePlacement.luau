@@ -147,7 +147,7 @@ function P.catalog(map,id)
             if initial and hit and hit.Instance==initial.Instance and math.abs(hit.Position.Y-origin.Y)<.5 and math.abs(floor.X)<=51 and math.abs(floor.Z)<=51 then
                 local gx,gz=math.round(floor.X/2)*2,math.round(floor.Z/2)*2
                 local cell=grid[key(gx,gz)]
-                if cell and seen[key(gx,gz)] and math.abs(cell.pos.Y-floor.Y)<1.4 and safe(floor,1.4,5) and staticFree(P.foot("candidate","orbNode",floor,nil,1.4,0)) then
+                if cell and seen[key(gx,gz)] and math.abs(cell.pos.Y-floor.Y)<1.4 and safe(floor,1.4,5) and staticFree(P.foot("candidate","orbNode",floor,nil,2.4,0)) then
                     table.insert(options,floor+Vector3.new(0,2,0))
                 end
             end
@@ -328,7 +328,7 @@ function P.plan(cat,mode,rng,maxAttempts)
             for i,options in ipairs(cat.elevatedSites) do
                 local chosen
                 for _,pos in ipairs(options) do
-                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,1.4,0)) then chosen=pos; break end
+                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,2.4,0)) then chosen=pos; break end
                 end
                 if not chosen then failure="elevated node"; break end
                 table.insert(plan.orbNodes,{pos=chosen,elevated=true})

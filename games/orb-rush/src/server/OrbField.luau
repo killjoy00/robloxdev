@@ -51,6 +51,7 @@ function Field.create(orbFolder,rng,context,clock)
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
         if not hit or (elevated and math.abs(hit.Position.Y-(pos.Y-2))>.65) or (not elevated and math.abs(hit.Position.Y)>.6) then return false end
+        if not map.plan then
         -- Avoid placing collectibles directly on pad centers, ring entrances
         -- or another pickup. Elevated positions are checked independently.
         for _,pad in ipairs(map.pads or {}) do
@@ -65,6 +66,7 @@ function Field.create(orbFolder,rng,context,clock)
                 local delta=pos-rail.center
                 if math.abs(delta:Dot(rail.axis))<rail.half+1.5 and math.abs(delta:Dot(rail.cross))<2.6 then return false end
             end
+        end
         end
         if not elevated and ((map.chargeSpot and planar(pos-map.chargeSpot).Magnitude<4) or (map.relaySpot and planar(pos-map.relaySpot).Magnitude<7)) then return false end
         local upgrade=map.rush and map.rush.capacityPickup
@@ -138,8 +140,8 @@ function Field.create(orbFolder,rng,context,clock)
                 if rank<priority or (rank==priority and gen<serial) then best,priority,serial=orb,rank,gen end
             end
         end
-        if best then pool.release(best); return true end
-        return false
+        if best then local pos=best.Position; pool.release(best); return pos end
+        return nil
     end
     function self.wave(spec,pos,count,previewTurn)
         local map,_,remaining,active=context()
@@ -150,7 +152,8 @@ function Field.create(orbFolder,rng,context,clock)
             local x,z=Formation.offset(spec.pattern,i,count,turn)
             local kind=i%3==0 and "purple" or "gold"
             local candidate=pos+Vector3.new(x,2.1,z)
-            if #orbFolder:GetChildren()>=90 and retireOrdinary() then recycled+=1 end
+            local recycledPos
+            if #orbFolder:GetChildren()>=90 then recycledPos=retireOrdinary(); if recycledPos then recycled+=1 end end
             local orb=self.spawn(kind,candidate,false)
             if not orb then
                 for j=1,6 do
@@ -169,6 +172,7 @@ function Field.create(orbFolder,rng,context,clock)
                     if d<best and self.clearSpot(map,p,false) then nearest=p; best=d end
                 end end
                 if nearest then orb=self.spawn(kind,nearest,false) end
+                if not orb and recycledPos then orb=self.spawn(kind,recycledPos,false) end
             end
             if orb then
                 orb:SetAttribute("EventOrb",true)

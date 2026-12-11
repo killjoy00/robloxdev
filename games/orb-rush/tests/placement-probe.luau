@@ -1,5 +1,5 @@
--- Stress the exact production catalogue and planner against actual Roblox
--- collision geometry. Reuse the catalogue; do not create 240 visual worlds.
+-- Stress all 240 plans through actual materialization, initial field supply,
+-- elevated destinations, reserved pickups, event waves and cutoff.
 assert(game.PlaceId==130425295935465 and game.GameId==10780662936)
 local folder=Instance.new("Folder"); folder.Name="Isolated placement stress"; folder.Parent=workspace
 local map=__Arena.build(folder,stressArena,nil,true)
@@ -10,6 +10,12 @@ local minGap=math.huge; local minShortcut=math.huge
 local traversalChecks=0; local modeChecks=0; local featureUses={}; local rejectionChecks=0; local waveOrbs=0
 local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
+local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,journeyCases=0,0,0,0,0,0
+local layoutFolder=Instance.new("Folder"); layoutFolder.Name="Full field stress"; layoutFolder.Parent=folder
+local layoutOrbs=Instance.new("Folder"); layoutOrbs.Parent=folder
+local current,clock,remaining,phase=nil,0,90,"PLAYING"
+local field=__OrbField.create(layoutOrbs,Random.new(781),function() return current,phase,remaining,phase=="PLAYING" end,function() return clock end)
+map.folder:Destroy()
 for seed=1,240 do
     local mode=modes[(seed-1)%#modes+1]
     local plan,rejected=__FeaturePlacement.plan(cat,mode,Random.new(10007+seed*97),80)
@@ -34,6 +40,14 @@ for seed=1,240 do
         if r.timed then
             local saved=r.half*2*(1/20-1/34)
             minShortcut=math.min(minShortcut,saved); assert(saved>=.49)
+            assert(plan.journey and r.journey==plan.journey)
+            for _,elapsed in ipairs({0,6,7.8,8,17.8,74.8,75}) do
+                local total,wait=__RushRules.shortcutJourney(elapsed,plan.journey.approach,r.half*2,plan.journey.exit,20)
+                assert(total>=.7 and wait>=0)
+                if elapsed==0 or elapsed>=75 then assert(plan.journey.baseline-total>=.49) end
+                if elapsed==8 then assert(total>plan.journey.baseline) end
+                journeyCases+=1
+            end
         end
     end
     for _,r in ipairs(plan.rings) do table.insert(sig,tostring(r.entry)..tostring(r.direction)) end
@@ -41,10 +55,45 @@ for seed=1,240 do
     for why,n in pairs(rejected) do retry[why]=(retry[why] or 0)+n end
     attempts+=plan.attempt; maxAttempt=math.max(maxAttempt,plan.attempt)
     modeCounts[mode]=(modeCounts[mode] or 0)+1
+    local built=__Arena.build(layoutFolder,stressArena,nil,true)
+    local valid,reason
+    current,valid,reason=__RoundLayout.materialize(built,stressArena,mode,plan,Random.new(seed))
+    assert(valid,stressArena.." seed "..seed.." "..tostring(reason))
+    clock,remaining,phase=0,90,"PLAYING"
+    __ArenaIdentity.step(built.identity,0)
+    assert(__RushFeatures.spawnCapacity(built.rush,built,field,clock,remaining))
+    __RushFeatures.spawnPowers(built.rush,built,field,clock,remaining)
+    local expectedPowers=__RushRules.powerMode(mode) and 3 or 0
+    assert(#built.rush.pickups==expectedPowers)
+    local count,required=field.seed(60)
+    assert(count==60 and required==#built.orbNodes+2,stressArena.." seed "..seed.." supply "..count.." required "..required.." expected "..(#built.orbNodes+2))
+    testedSupply+=count; testedElevated+=#built.orbNodes; testedPickups+=expectedPowers+1
+    for _,node in ipairs(built.orbNodes) do
+        local found=false; for _,orb in ipairs(layoutOrbs:GetChildren()) do if orb:GetAttribute("Elevated") and (orb.Position-node.pos).Magnitude<.1 then found=true; break end end
+        assert(found,stressArena.." seed "..seed.." lost elevated node")
+    end
+    local events=__RoundEvents.new(mode,seed)
+    -- No collection on purpose: stress event pressure on a saturated field.
+    for _,sec in ipairs({69,65,47,43,34,30,24,20,15,10,1,0}) do
+        clock,remaining=90-sec,sec; __ArenaIdentity.step(built.identity,clock)
+        __RoundEvents.step(events,sec,seed,built,Random.new(seed+sec),function(kind,spec,pos,n,turn)
+            if kind=="wave" or kind=="final" then
+                local added,center,recycled=field.wave(kind=="final" and {pattern=spec.style} or spec,pos,n,turn)
+                assert(added==n and center,stressArena.." seed "..seed.." "..mode.." event "..sec.." placed "..added.."/"..n)
+                testedWaves+=added; recycledOrbs+=recycled
+            end
+        end)
+        __RushFeatures.spawnPowers(built.rush,built,field,clock,remaining)
+        if remaining<=10 then __RushFeatures.clearPickups(built.rush); __RushFeatures.clearCapacity(built.rush) end
+        assert(#layoutOrbs:GetChildren()<=90)
+    end
+    assert(not field.spawn() and #built.rush.pickups==0 and not built.rush.capacityPickup)
+    field.clear(); built.folder:Destroy()
+    if seed%24==0 then task.wait() end
 end
+field.destroy(); layoutOrbs:Destroy(); layoutFolder:Destroy()
 local distinct=0; for _ in pairs(signatures) do distinct+=1 end
 assert(distinct>=230,stressArena.." insufficient variety "..distinct)
-map.folder:Destroy()
 -- Exercise real route selection and bounded execution, including collision
 -- checks. A lightweight runner model omits presentation, not path logic.
 local up=Vector3.new(0,3,0)
@@ -281,4 +330,4 @@ if stressArena=="sky" then
     fixture:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=6,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}

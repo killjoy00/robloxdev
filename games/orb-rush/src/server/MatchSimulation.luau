@@ -118,6 +118,14 @@ function self.score(t,dt)
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
                 Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map)
+                -- Rare failed flights must recover like a human fall, with
+                -- no retained carry or ability advantage.
+                if math.abs(bot.pos.X)>59 or math.abs(bot.pos.Z)>59 or bot.pos.Y< -8 or bot.pos.Y>35 then
+                    Rules.lose(s); RushFeatures.dropPower(map.rush,id)
+                    bot.flight=nil; bot.launchFall=nil; bot.launchPlan=nil; bot.featurePlan=nil; bot.target=nil; bot.nav=nil; bot.retarget=0; bot.boostUntil=0; bot.laneUntil=0; bot.banking=false; bot.stuck=0
+                    bot.pos=map.spawns[(seats[id]-1)%#map.spawns+1]; bot.model:PivotTo(CFrame.new(bot.pos)); bot.model:SetAttribute("OrbRushCarry",0)
+                    bot.recoveries=(bot.recoveries or 0)+1
+                end
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end
@@ -133,6 +141,7 @@ function self.score(t,dt)
                 local st=players[c.p]
                 if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.capacity(c.s)-c.s.carry) end
             end,function(closest,kind,pos,value)
+                if ctx.onCollect then ctx.onCollect(closest,kind,pos,value) end
                 if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                 else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
                 local thisRound=round
