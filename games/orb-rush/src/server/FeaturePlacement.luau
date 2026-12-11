@@ -175,15 +175,35 @@ function P.catalog(map,id)
                             -- usable pickup/bank-approach cells, not just
                             -- the time spent on the rail. A 7-stud approach
                             -- and egress avoid the reserved rail footprint.
-                            local from,to=first-a*7,last+a*7
-                            local useful=from.Magnitude>=13 and to.Magnitude>=13 and (from.Magnitude>=30 or to.Magnitude>=30)
-                            for _,edge in ipairs({{from,first},{last,to}}) do
-                                for n=0,7 do local p=edge[1]:Lerp(edge[2],n/7); if not safe(p,1.6,5.6) or not supported(p) then useful=false; break end end
+                            local right=Vector3.new(a.Z,0,-a.X)
+                            local function endpoints(endPos,sign)
+                                local out={}
+                                for _,offset in ipairs({{7,0},{7,2},{7,-2},{6,4},{6,-4},{4,6},{4,-6},{2,7},{2,-7},{0,7},{0,-7},{8,0},{8,3},{8,-3}}) do
+                                    local pos=endPos+a*(sign*offset[1])+right*offset[2]
+                                    local mark=P.foot("candidate","journey",pos,nil,1.4,0)
+                                    local clear=pos.Magnitude>=13 and not P.conflict(foot,mark) and staticFree(mark)
+                                    local distance=(pos-endPos).Magnitude
+                                    if clear then
+                                        local steps=math.ceil(distance)
+                                        for n=0,steps do local q=endPos:Lerp(pos,n/steps); if not safe(q,1.6,5.6) or not supported(q) then clear=false; break end end
+                                    end
+                                    if clear then table.insert(out,{pos=pos,distance=distance}) end
+                                end
+                                return out
                             end
-                            if useful then
-                                spec.journey={from=from,to=to,approach=7,exit=7,baseline=(to-from).Magnitude/20}
-                                table.insert(cat.shortcuts,spec)
+                            local best,saving=nil,.24
+                            for _,f in ipairs(endpoints(first,-1)) do
+                                for _,t in ipairs(endpoints(last,1)) do
+                                    if f.pos.Magnitude>=30 or t.pos.Magnitude>=30 then
+                                        local baseline=(t.pos-f.pos).Magnitude/20
+                                        local gain=baseline-f.distance/20-t.distance/20-halfLen*2/34
+                                        if gain>saving then
+                                            best={from=f.pos,to=t.pos,approach=f.distance,exit=t.distance,baseline=baseline,saving=gain}; saving=gain
+                                        end
+                                    end
+                                end
                             end
+                            if best then spec.journey=best; table.insert(cat.shortcuts,spec) end
                         end
                     end
                 end
@@ -283,6 +303,19 @@ function P.plan(cat,mode,rng,maxAttempts)
             end
             if #plan.rings~=1 then failure="raised ring" end
         end
+        -- Reserve scarce raised reward locations before the ground device
+        -- search. Ground rails and pads choose around them rather than
+        -- repeatedly occupying the only accessible point on a small deck.
+        if not failure then
+            for i,options in ipairs(cat.elevatedSites) do
+                local chosen
+                for _,pos in ipairs(options) do
+                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,2.4,0)) then chosen=pos; break end
+                end
+                if not chosen then failure="elevated node"; break end
+                table.insert(plan.orbNodes,{pos=chosen,elevated=true})
+            end
+        end
         if not failure then
             for _,timed in ipairs({true,false}) do
                 local key=timed and "shortcut" or "grind"
@@ -323,16 +356,6 @@ function P.plan(cat,mode,rng,maxAttempts)
                 if add(ledger,P.foot("pad"..(#plan.pads+1),"pad",p,nil,6,4)) then table.insert(plan.pads,p) end
             end
             if #plan.pads~=cat.padCount then failure="pads" end
-        end
-        if not failure then
-            for i,options in ipairs(cat.elevatedSites) do
-                local chosen
-                for _,pos in ipairs(options) do
-                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,2.4,0)) then chosen=pos; break end
-                end
-                if not chosen then failure="elevated node"; break end
-                table.insert(plan.orbNodes,{pos=chosen,elevated=true})
-            end
         end
         if not failure then
             local far=table.clone(cat.sites)

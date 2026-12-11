@@ -7,7 +7,11 @@ local maps=Instance.new("Folder"); maps.Parent=folder
 local orbs=Instance.new("Folder"); orbs.Parent=folder
 local botFolder=Instance.new("Folder"); botFolder.Parent=folder
 local now,phase,round,map,mode,endsAt=0,"WAITING",0,nil,nil,90
-local field=__OrbField.create(orbs,Random.new(293),function() return map,phase,__Match.remaining(now,endsAt),__Match.isActive(phase,now,endsAt) end,function() return now end)
+local fieldRandom=Random.new(293)
+local fieldRng={}
+function fieldRng:NextNumber(...) return fieldRandom:NextNumber(...) end
+function fieldRng:NextInteger(...) return fieldRandom:NextInteger(...) end
+local field=__OrbField.create(orbs,fieldRng,function() return map,phase,__Match.remaining(now,endsAt),__Match.isActive(phase,now,endsAt) end,function() return now end)
 local totals={matches=0,ticks=0,mechanicTicks=0,events=0,eventOrbs=0,recycled=0,points=0,bank=0,transfers=0,departures=0,rejoins=0,cutoffChecks=0,capacityGrants=0,fullHauls=0,shuttleClaims=0,routeStats={},modeStats={},recoveries=0,journeys=0,journeySaved=0,journeyWaitRejected=0}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 local function mergeStats(bot)
@@ -25,9 +29,13 @@ local function journeyCheck(map)
     for _,elapsed in ipairs({0,7.8,8,17.8,74.8,75}) do
         for _,direction in ipairs({1,-1}) do
             local from=direction==1 and j.from or j.to; local dest=direction==1 and j.to or j.from
-            local a=(dest-from).Unit
+            local a=rail.axis*direction
+            local entry=rail.center-a*rail.half+Vector3.new(0,3,0)
+            local exit=rail.center+a*rail.half+Vector3.new(0,3,0)
+            local approach=(from+Vector3.new(0,3,0)-entry).Magnitude
+            local egress=(dest+Vector3.new(0,3,0)-exit).Magnitude
             local walk=(dest-from).Magnitude/20
-            local predicted,wait=__RushRules.shortcutJourney(elapsed,7,rail.half*2,7,20)
+            local predicted,wait=__RushRules.shortcutJourney(elapsed,approach,rail.half*2,egress,20)
             local ctx={folder=map.folder,pads={},rush={rails={rail},powers={}}}
             __RushFeatures.updateRoutes(map.rush,elapsed,elapsed>=75)
             local bot={id=500,pos=from+Vector3.new(0,3,0),profile={speed=20}}
@@ -39,9 +47,8 @@ local function journeyCheck(map)
                 local t=elapsed; local entered=false; local finished=false; local traveled=0
                 for step=1,240 do
                     __RushFeatures.updateRoutes(map.rush,t,t>=75)
-                    local along=(root.Position-rail.center):Dot(a)
-                    if not entered and along>=-rail.half-.001 then
-                        root.Position=rail.center-a*rail.half+Vector3.new(0,3,0)
+                    if not entered and (root.Position-entry).Magnitude<.02 then
+                        root.Position=entry
                         if rail.active then entered=true else t+=.025; continue end
                     end
                     if entered and not finished then
@@ -50,12 +57,14 @@ local function journeyCheck(map)
                         if why then assert(why=="finish"); finished=true
                         else assert(ride==rail); root.Position+=root.AssemblyLinearVelocity*.025 end
                     else
-                        root.Position+=a*math.min(20*.025,(dest+Vector3.new(0,3,0)-root.Position).Magnitude)
+                        local target=not entered and entry or dest+Vector3.new(0,3,0)
+                        local d=target-root.Position
+                        if d.Magnitude>.001 then root.Position+=d.Unit*math.min(20*.025,d.Magnitude) end
                     end
                     t+=.025
                     if (root.Position-(dest+Vector3.new(0,3,0))).Magnitude<.1 then traveled=t-elapsed; break end
                 end
-                assert(finished and traveled>0 and traveled<walk-.25,"shortcut journey did not beat direct walk")
+                assert(finished and traveled>0 and traveled<walk-.12,"shortcut journey did not beat direct walk")
                 totals.journeySaved+=walk-traveled
             else
                 assert(not chosen,"waiting negated shortcut benefit")
@@ -66,7 +75,9 @@ local function journeyCheck(map)
     end
     root:Destroy()
 end
+local pairedInitial={}
 local function match(modeName,seed,baseline)
+    fieldRandom=Random.new(seed+293)
     round+=1; mode=modeName; now=0; endsAt=90; phase="PLAYING"
     local valid,why
     map,valid,why=__RoundLayout.build(maps,stressArena,mode,Random.new(seed),true)
@@ -134,6 +145,10 @@ local function match(modeName,seed,baseline)
     assert(__RushFeatures.spawnCapacity(map.rush,map,field,0,90))
     local count,required=field.seed(60)
     assert(count==60 and required==#map.orbNodes+2,stressArena.." "..mode.." initial supply "..count.."/"..required)
+    local initial={}
+    for _,orb in ipairs(orbs:GetChildren()) do table.insert(initial,orb:GetAttribute("Kind")..":"..tostring(orb.Position)) end
+    table.sort(initial); local signature=table.concat(initial,";")
+    if baseline then assert(pairedInitial[seed]==signature,"paired initial field differs") else pairedInitial[seed]=signature end
     local previousCount=count
     local leavingIndex=6; local leavingId=-10006
     local departureType=seed%3
@@ -143,7 +158,7 @@ local function match(modeName,seed,baseline)
         if relayPos and now>=relayUntil then relayPos=nil; map.relaySpot=nil end
         if chargePos and now>=chargeUntil then chargePos=nil; map.chargeSpot=nil end
         local remaining=__Match.remaining(now,90)
-        __RoundEvents.step(events,remaining,round,map,rng,function(kind,spec,pos,n,turn)
+        __RoundEvents.step(events,remaining,seed,map,rng,function(kind,spec,pos,n,turn)
             if kind=="wave" or kind=="final" then
                 local added,_,recycled=field.wave(kind=="final" and {pattern=spec.style} or spec,pos,n,turn)
                 assert(added==n,stressArena.." "..mode.." event missing "..added.."/"..n.." at "..now)

@@ -375,7 +375,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if not root or not hum or not st.accepted or t<st.rejectUntil or planar(root.Position-st.accepted).Magnitude>10 then return end
         local power=map.rush and map.rush.powers[p.UserId]
         if Rush.consumeJump(power,t,hum.FloorMaterial==Enum.Material.Air,root.Position.Y,root.AssemblyLinearVelocity.Y) then
-            local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z)
+            local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z); st.airUntil=t+.30
             hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump"); fx:FireClient(p,"powerJump",root.Position,t)
         end
     elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then

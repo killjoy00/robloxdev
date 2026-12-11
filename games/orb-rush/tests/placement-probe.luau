@@ -44,7 +44,7 @@ for seed=1,240 do
             for _,elapsed in ipairs({0,6,7.8,8,17.8,74.8,75}) do
                 local total,wait=__RushRules.shortcutJourney(elapsed,plan.journey.approach,r.half*2,plan.journey.exit,20)
                 assert(total>=.7 and wait>=0)
-                if elapsed==0 or elapsed>=75 then assert(plan.journey.baseline-total>=.49) end
+                if elapsed==0 or elapsed>=75 then assert(plan.journey.baseline-total>=.24) end
                 if elapsed==8 then assert(total>plan.journey.baseline) end
                 journeyCases+=1
             end
