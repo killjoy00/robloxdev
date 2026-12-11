@@ -317,3 +317,15 @@ assert(DM.bandY(0,10,2,100)>DM.bandY(0,10,0,100))
 assert(DM.pose(175,.15,true,true).travel==0 and DM.pose(175,.15,true,true).tilt==0)
 assert(DM.pose(750,0,true,false).dark>DM.pose(200,0,true,false).dark)
 print("Depth-linked upward parallax, checkpoint continuity, nose-down pulse and reduced motion passed")
+
+-- Public checkpoint composition does not alter decision windows or read choices.
+assert(DM.beat("dive",.1,10,0,false)=="approach")
+assert(DM.beat("dive",.25,10,0,false)=="decision")
+assert(DM.beat("dive",.1,.1,3,false)=="release")
+assert(DM.beat("break",1,.2,3,true)=="release")
+assert(DM.beat("break",1,.45,3,true)=="collapse")
+assert(DM.beat("break",1,3,3,false)=="complete")
+local megaIds={};for i=1,100 do megaIds[i]=string.format("%03d",i)end
+local visible=DM.visiblePods(megaIds,"100");assert(#visible==12 and visible[1]=="100" and #megaIds==100)
+assert(#DM.visiblePods({"a","b"},"b")==2 and DM.visiblePods({"a","b"},"b")[1]=="b")
+print("Checkpoint beats and bounded public pod display OK")

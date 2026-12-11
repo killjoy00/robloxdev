@@ -26,7 +26,8 @@ function E.new(gui,id)
  local world=Instance.new("WorldModel");world.Parent=view;local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2,17),Vector3.new(0,0,0));camera.FieldOfView=43;camera.Parent=view;view.CurrentCamera=camera
  local sub=vessel(world,"classic")
  local bubbles={};for i=1,15 do local q=part(world,"Sea bubble",Vector3.one*(.10+i%4*.055),Vector3.zero,C(202,243,235));q.Transparency=.38;bubbles[i]=q end
- local self={gui=gui,visible=false,collapsed=false,frame=frame,caption=caption,view=view,camera=camera,world=world,sub=sub,paint="classic",bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=id or tostring(Players.LocalPlayer.UserId),burst={},beams={}}
+ local beatLabel=Instance.new("TextLabel");beatLabel.Name="CheckpointBeat";beatLabel.AnchorPoint=Vector2.new(.5,0);beatLabel.Position=UDim2.new(.5,0,0,6);beatLabel.Size=UDim2.new(.9,0,0,25);beatLabel.BackgroundTransparency=.22;beatLabel.BackgroundColor3=C(26,70,87);beatLabel.TextColor3=C(255,244,211);beatLabel.Font=Enum.Font.GothamSemibold;beatLabel.TextSize=13;beatLabel.TextScaled=true;beatLabel.Text="";beatLabel.ZIndex=2;beatLabel.Parent=frame;local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=11;cap.MaxTextSize=15;cap.Parent=beatLabel;local bc=Instance.new("UICorner");bc.CornerRadius=UDim.new(0,8);bc.Parent=beatLabel
+ local self={beatLabel=beatLabel,launchCount=0,gui=gui,visible=false,collapsed=false,frame=frame,caption=caption,view=view,camera=camera,world=world,sub=sub,paint="classic",bubbles=bubbles,pods={},key="",dive="",at=-100,failed=false,lastFrame=0,worldArt=Worlds.new(world,true),id=id or tostring(Players.LocalPlayer.UserId),burst={},beams={}}
  for _,side in ipairs({-1,1})do
   local beam=Instance.new("WedgePart");beam.Name="Headlight beam";beam.Anchored=true;beam.CanCollide=false;beam.CanTouch=false;beam.CanQuery=false;beam.CastShadow=false;beam.Material=Enum.Material.Neon;beam.Size=Vector3.new(.12,1.75,8);beam.Color=C(176,158,105);beam.Transparency=1;beam.Parent=world
   self.beams[side]=beam
@@ -67,23 +68,25 @@ function E.update(self,s)
  if key==self.key then return end;self.key=key
  if dive~=self.dive then self.dive=dive;self.failed=false;self.sub:ScaleTo(1);self.collapsed=false;E.resize(self,self.plan)end
  for _,entry in ipairs(self.pods)do entry.model:Destroy()end;self.pods={};for _,q in ipairs(self.burst)do q.Transparency=1 end
- self.at=os.clock();self.failed=s.last and s.last.imploded or false
+ self.at=os.clock();self.failed=s.last and s.last.imploded or false;self.launchCount=s.last and #s.last.escaped or 0
  if not s.last then return end
  local byId={};for _,q in ipairs(s.players)do byId[q.id]=q end
- local escaped=table.clone(s.last.escaped);table.sort(escaped,function(a,b)if a==self.id then return b~=self.id elseif b==self.id then return false end;return a<b end)
- for i,id in ipairs(escaped)do local q=byId[id];if q then local m=PodArt.create(self.world,q);m:ScaleTo(#escaped>32 and .14 or #escaped>12 and .22 or .37);if id==self.id then local halo=part(m,"Your pod marker",Vector3.new(.23,.23,.23),Vector3.new(0,1.5,.15),C(255,235,159));halo.Material=Enum.Material.Neon end;table.insert(self.pods,{model=m,delay=((i-1)%12)*.045})end end
+ local escaped=Motion.visiblePods(s.last.escaped,self.id)
+ for i,id in ipairs(escaped)do local q=byId[id];if q then local m=PodArt.create(self.world,q);m:ScaleTo(self.launchCount>12 and .25 or .37);if id==self.id then local halo=part(m,"Your pod marker",Vector3.new(.23,.23,.23),Vector3.new(0,1.5,.15),C(255,235,159));halo.Material=Enum.Material.Neon end;table.insert(self.pods,{model=m,delay=((i-1)%12)*.045})end end
 end
 function E.frame(self,s,depth,reduced)
  local now=os.clock();if now-self.lastFrame<.06 then return end;self.lastFrame=now
  if not self.frame.Visible or self.collapsed then return end
+ local age=math.max(0,now-self.at);local fraction=s.phase=="dive" and math.clamp(1-(s.deadline-workspace:GetServerTimeNow())/math.max(.1,s.deadline-s.started),0,1) or 0
+ local beat=Motion.beat(s.phase,fraction,age,self.launchCount,self.failed);local labels={ready="Ready room",approach="Approaching checkpoint",decision="Checkpoint · choose now",release=self.launchCount.." pod"..(self.launchCount==1 and "" or "s").." released",collapse="Hull collapsed",complete="Dive complete"};self.beatLabel.Text=labels[beat];self.beatLabel.BackgroundColor3=beat=="collapse" and C(110,55,56) or beat=="release" and C(36,103,82) or C(26,70,87)
  if self.plan then
   local size=self.view.AbsoluteSize;local aspect=math.max(.25,size.X/math.max(1,size.Y))
   local tan=math.tan(math.rad(21.5));local dist=math.max(17,6/(tan*aspect)+2,4.6/tan+2)
-  self.camera.CFrame=CFrame.lookAt(Vector3.new(0,2,dist),Vector3.zero)
+  local pull=not reduced and (beat=="release" or beat=="collapse") and math.sin(math.pi*math.clamp(age/2.15,0,1))*2.5 or 0;self.camera.CFrame=CFrame.lookAt(Vector3.new(0,2,dist+pull),Vector3.zero)
  else self.camera.CFrame=CFrame.lookAt(Vector3.new(0,2,17),Vector3.zero) end
- local t=reduced and 0 or now;local fraction=s.phase=="dive" and math.clamp(1-(s.deadline-workspace:GetServerTimeNow())/math.max(.1,s.deadline-s.started),0,1) or 0;local pose=Motion.pose(depth,fraction,s.phase=="dive",reduced)
+ local t=reduced and 0 or now;local pose=Motion.pose(depth,fraction,s.phase=="dive",reduced)
  self.view.BackgroundColor3=Worlds.color(s.round,depth);self.view.Ambient=C(106,127,142):Lerp(C(47,66,86),pose.dark);self.view.LightColor=C(226,213,185):Lerp(C(139,167,191),pose.dark);Worlds.frame(self.worldArt,depth,reduced,now)
- local age=math.max(0,now-self.at);local collapse=D.collapse(age,reduced);local scale=self.failed and collapse.scale or 1
+ local collapse=D.collapse(math.max(0,age-(self.launchCount>0 and .45 or 0)),reduced);local scale=self.failed and collapse.scale or 1
  self.sub:ScaleTo(scale);self.sub:PivotTo(CFrame.new(0,pose.drop+math.sin(t*1.4)*.12,0)*CFrame.Angles(0,0,pose.tilt+math.sin(t*.7)*.015));if self.failed and not collapse.showHull then self.sub:PivotTo(CFrame.new(0,-35,0))end
  for side,beam in pairs(self.beams)do
   beam.Transparency=self.failed and 1 or .95-pose.dark*.18

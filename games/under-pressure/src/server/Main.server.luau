@@ -162,7 +162,7 @@ end
 Players.PlayerAdded:Connect(add)
 Players.PlayerRemoving:Connect(function(p)
  local id=tostring(p.UserId)
- Crew.remove(crew,id);Telemetry.departed(p,s.phase,expedition and expedition.mode);patronActive[id]=nil;lessonStarted[id]=nil;lessonDone[id]=nil;firstChoice[id]=nil;firstResultSeen[id]=nil;secondDiveSeen[id]=nil;lastOffer[id]=nil;lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;lastProgress[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
+ Crew.remove(crew,id);Telemetry.departed(p,s.phase,expedition and expedition.mode);patronActive[id]=nil;lessonStarted[id]=nil;lessonDone[id]=nil;firstChoice[id]=nil;lastOffer[id]=nil;lastRequest[id]=nil;lastStateRequest[id]=nil;lastBoard[id]=nil;lastProgress[id]=nil;returning[p.UserId]=nil;attemptedParty[p.UserId]=nil;attemptedOrigin[p.UserId]=nil;homecomings[id]=nil;if harbor then harbor:remove(p)end
  Rules.disconnect(s,id)
  -- A departing player never stalls a dive. Preserve their current match result.
  if s.host==id then
@@ -259,7 +259,7 @@ local function launchMatch(t,admitted)
  end
  if not s.host or not Rules.start(s,s.host,t,admitted)then return false end
  Crew.reset(crew);arrivalView=nil;rematchView=nil;crewStamp="";arrivalDeadline=nil;s.waitingNotice=nil
- matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};Departure.release(s)
+ matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};firstResultSeen={};secondDiveSeen={};Departure.release(s)
  for _,who in ipairs(Players:GetPlayers())do local q=s.players[tostring(who.UserId)];if q and q.status~="spectator"then Telemetry.event(who,s.match>1 and "ExpeditionRematch" or "ExpeditionStarted",1,expedition and expedition.mode)end end;publish();return true
 end
 local currentDay=Progress.keys(DateTime.now().UnixTimestampMillis);local clockCheck=0
