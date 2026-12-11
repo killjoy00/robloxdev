@@ -37,7 +37,7 @@ function M.choose(bot,goal,remaining,map,now,folder)
         for _,sign in ipairs({-1,1}) do
             local entry=rail.center-rail.axis*rail.half*sign+up
             local exit=rail.center+rail.axis*rail.half*sign+up
-            local wait=rail.timed and R.shortcutWait(90-remaining,d(bot.pos,entry)/speed) or 0
+            local wait=rail.timed and R.shortcutWait(rail.elapsed or (90-remaining),d(bot.pos,entry)/speed) or 0
             -- Only wait if the complete trip still wins. Closed shortcuts
             -- are walkable but never grant their ride speed before opening.
             offer(rail.timed and "shortcut" or "grind",entry,exit,d(entry,exit)/R.RailSpeed,rail,nil,nil,wait)
@@ -155,7 +155,7 @@ function M.route(bot,goal,remaining,map,now,folder)
     if not p then return nil end
     if p.phase=="approach" and (bot.pos-p.entry).Magnitude<=1.2 then
         if p.kind=="shortcut" and not p.device.active then
-            local wait=R.shortcutWait(90-remaining,0)
+            local wait=R.shortcutWait(p.device.elapsed or (90-remaining),0)
             local travel=d(p.entry,p.exit)/R.RailSpeed+d(p.exit,goal)/bot.profile.speed
             if wait+travel+.07>=d(bot.pos,goal)/bot.profile.speed or remaining<=wait+travel then M.cancel(bot,now,"wait_cost"); return nil end
             return p.entry,bot.profile.speed,false

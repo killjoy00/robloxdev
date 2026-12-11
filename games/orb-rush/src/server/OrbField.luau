@@ -24,6 +24,21 @@ function Field.create(orbFolder,rng,context,clock)
         local deck=map.mechanism.deck
         transport.CFrame=CFrame.new(deck.Position+Vector3.new(0,deck.Size.Y*.5+2,0))
     end
+    -- Seed real route destinations before random spawning. All seeded
+    -- rewards count against the ordinary supply; no inflated initial cap.
+    function self.seed(count)
+        local map=context(); local placed=0
+        if map.plan and map.plan.journey then
+            for _,p in ipairs({map.plan.journey.from,map.plan.journey.to}) do
+                local kind=p.Magnitude>=44 and "purple" or (p.Magnitude>=30 and "gold" or "cyan")
+                if self.spawn(kind,p+Vector3.new(0,2.1,0),false) then placed+=1 end
+            end
+        end
+        for _,node in ipairs(map.orbNodes or {}) do if self.spawn("purple",node.pos,true) then placed+=1 end end
+        local required=placed
+        for _=placed+1,count do if self.spawn() then placed+=1 end end
+        return placed,required
+    end
     function self.supply(scores)
         local count=0; for _ in pairs(scores) do count+=1 end
         return Match.supply(count)

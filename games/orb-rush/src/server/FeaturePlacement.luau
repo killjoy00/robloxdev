@@ -101,7 +101,7 @@ function P.catalog(map,id)
         assert(best,"unavailable spawn "..i)
         table.insert(fixed,P.foot("spawn"..i,"spawn",best,nil,1.5,2)); table.insert(spawns,best+Vector3.new(0,3,0))
     end
-    local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},relaySites={},chargeSites={},vaults={},fingerprint=P.fingerprint(map)}
+    local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},relaySites={},chargeSites={},vaults={},elevatedSites={},fingerprint=P.fingerprint(map)}
     local function staticFree(foot) return P.free(fixed,foot) end
     for x=-48,48,4 do for z=-48,48,4 do
         local p=ground(x,z)
@@ -112,6 +112,50 @@ function P.catalog(map,id)
             if safe(p,5.5,6) and staticFree(P.foot("candidate","event",p,nil,4.5,2)) then table.insert(cat.chargeSites,p) end
         end
     end end
+    -- Static top-surface connectivity is computed once from actual geometry.
+    -- Reach every elevated node via a supported walkable ramp/connector.
+    -- The moving shuttle has its own separate boarding contract.
+    local grid={}; local queue={}; local seen={}
+    local function key(x,z) return x..":"..z end
+    for x=-52,52,2 do for z=-52,52,2 do
+        local hit=workspace:Raycast(Vector3.new(x,18,z),Vector3.new(0,-22,0),ray)
+        if hit and hit.Instance~=map.mechanism.deck and hit.Position.Y>=-.5 and hit.Normal.Y>.35 then
+            local pos=hit.Position; local k=key(x,z)
+            grid[k]={pos=pos,x=x,z=z}
+            if pos.Y<.6 then seen[k]=true; table.insert(queue,grid[k]) end
+        end
+    end end
+    local index=1
+    while index<=#queue do
+        local cell=queue[index]; index+=1
+        for _,offset in ipairs({{2,0},{-2,0},{0,2},{0,-2}}) do
+            local k=key(cell.x+offset[1],cell.z+offset[2]); local nextCell=grid[k]
+            if nextCell and not seen[k] and math.abs(nextCell.pos.Y-cell.pos.Y)<1.75 then
+                local from=cell.pos+Vector3.new(0,3,0); local to=nextCell.pos+Vector3.new(0,3,0)
+                if not workspace:Raycast(from,to-from,ray) then seen[k]=true; table.insert(queue,nextCell) end
+            end
+        end
+    end
+    for i,node in ipairs(map.orbNodes or {}) do
+        local origin=node.pos-Vector3.new(0,2,0); local options={}
+        local initial=workspace:Raycast(origin+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
+        -- Keep each reward on its original platform. The original point
+        -- may share a raised pad or a new launch-ring approach.
+        for dx=-8,8,1 do for dz=-8,8,1 do
+            local floor=origin+Vector3.new(dx,0,dz)
+            local hit=workspace:Raycast(floor+Vector3.new(0,2,0),Vector3.new(0,-4,0),ray)
+            if initial and hit and hit.Instance==initial.Instance and math.abs(hit.Position.Y-origin.Y)<.5 and math.abs(floor.X)<=51 and math.abs(floor.Z)<=51 then
+                local gx,gz=math.round(floor.X/2)*2,math.round(floor.Z/2)*2
+                local cell=grid[key(gx,gz)]
+                if cell and seen[key(gx,gz)] and math.abs(cell.pos.Y-floor.Y)<1.4 and safe(floor,1.4,5) and staticFree(P.foot("candidate","orbNode",floor,nil,1.4,0)) then
+                    table.insert(options,floor+Vector3.new(0,2,0))
+                end
+            end
+        end end
+        table.sort(options,function(a,b) return (a-node.pos).Magnitude<(b-node.pos).Magnitude end)
+        assert(#options>0,"unreachable elevated reward "..id.." #"..i.." "..tostring(node.pos))
+        table.insert(cat.elevatedSites,options)
+    end
     -- Require a real, continuously walkable strip and a useful radial route:
     -- the shortcut covers >=24 studs and saves >=0.49s over normal walking.
     for _,a in ipairs({Vector3.xAxis,Vector3.zAxis}) do
@@ -221,7 +265,7 @@ function P.plan(cat,mode,rng,maxAttempts)
     local reject={}
     for attempt=1,maxAttempts or 40 do
         local ledger=table.clone(cat.fixed)
-        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},spawns=cat.spawns,attempt=attempt,mode=mode}
+        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode}
         local failure=nil
         if mode=="vault" then
             local legs=cat.vaults[rng:NextInteger(1,#cat.vaults)]
@@ -244,7 +288,19 @@ function P.plan(cat,mode,rng,maxAttempts)
                 local key=timed and "shortcut" or "grind"
                 for _,r in ipairs(shuffled(rng,timed and cat.shortcuts or cat.rails)) do
                     local f=named(r.foot,key)
-                    if add(ledger,f) then local item=table.clone(r); item.timed=timed; table.insert(plan.rails,item); break end
+                    local endpoints={}
+                    if timed and r.journey then
+                        endpoints={P.foot("journeyFrom","journey",r.journey.from,nil,1.4,0),P.foot("journeyTo","journey",r.journey.to,nil,1.4,0)}
+                    end
+                    local clear=P.free(ledger,f)
+                    for _,endpt in ipairs(endpoints) do if not P.free(ledger,endpt) or P.conflict(f,endpt) then clear=false end end
+                    if clear then
+                        table.insert(ledger,f)
+                        for _,endpt in ipairs(endpoints) do table.insert(ledger,endpt) end
+                        local item=table.clone(r); item.timed=timed; table.insert(plan.rails,item)
+                        if timed then plan.journey=r.journey end
+                        break
+                    end
                 end
                 if #plan.rails~=(timed and 1 or 2) then failure=key; break end
             end
@@ -267,6 +323,16 @@ function P.plan(cat,mode,rng,maxAttempts)
                 if add(ledger,P.foot("pad"..(#plan.pads+1),"pad",p,nil,6,4)) then table.insert(plan.pads,p) end
             end
             if #plan.pads~=cat.padCount then failure="pads" end
+        end
+        if not failure then
+            for i,options in ipairs(cat.elevatedSites) do
+                local chosen
+                for _,pos in ipairs(options) do
+                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,1.4,0)) then chosen=pos; break end
+                end
+                if not chosen then failure="elevated node"; break end
+                table.insert(plan.orbNodes,{pos=chosen,elevated=true})
+            end
         end
         if not failure then
             local far=table.clone(cat.sites)
@@ -304,7 +370,7 @@ function P.orbFree(plan,pos,elevated)
         -- Start positions and the moving bank path are shared walkable
         -- surfaces. Do not reserve a whole swept path against ordinary orbs;
         -- the current active banking zone is checked by OrbField.
-        if f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and P.conflict(foot,f) then return false end
+        if f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and f.kind~="orbNode" and f.kind~="journey" and P.conflict(foot,f) then return false end
     end
     return true
 end

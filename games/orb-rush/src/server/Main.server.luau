@@ -531,10 +531,8 @@ local function begin()
         local st=players[p]; if st then place(p,st.roundSpawn) end
     end
     RushFeatures.spawnCapacity(map.rush,map,field,clock(),Rules.RoundSeconds)
-    local initialSupply=supplyLimit(); local placed=0
-    for _=1,initialSupply do if spawnOrb() then placed+=1 end end
-    if placed<initialSupply then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply) end
-    for _,node in ipairs(map.orbNodes) do spawnOrb("purple",node.pos,true) end
+    local initialSupply=supplyLimit(); local placed,required=field.seed(initialSupply)
+    if placed<initialSupply or required<#map.orbNodes+2 then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply,required,#map.orbNodes+2) end
     fx:FireAllClients("start",mapId)
     finalRush=false
     while clock()<endsAt and next(participants)~=nil do
