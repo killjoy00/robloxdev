@@ -63,6 +63,16 @@ local scores,participants,competing,botIds,flagCorrect={},{},{},{},{}
 local lastAnswers,lastEarned,predictions,predictionStats,predictionResults={},{},{},{},{}
 local tutorialLocks={}
 local recent=R.recentQuestions(120)
+local podiumHolds={}
+local function releasePodium(p,expected)
+    local hold=podiumHolds[p]
+    if not hold or expected and hold~=expected then return end
+    podiumHolds[p]=nil
+    if hold.root.Parent then hold.root.Anchored=hold.wasAnchored end
+end
+local function releaseAllPodiums()
+    for p in pairs(podiumHolds) do releasePodium(p) end
+end
 local matchId=""
 local roundIndex=0
 local matchNumber=0
@@ -108,7 +118,7 @@ local function standings()
         local active=participants[id]==p
         local s=active and scores[id] or R.newScore()
         local ps=predictionStats[p] or {correct=0,total=0}
-        table.insert(rows,{id=id,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,bestStreak=s.bestStreak,active=active,competing=competing[id]==true and active,predictionCorrect=ps.correct,predictionCount=ps.total,team=teams[id],lives=lives[id],eliminated=mode=="survival" and active and (lives[id] or 0)==0})
+        table.insert(rows,{id=id,name=p.DisplayName,points=s.points,correct=s.correct,attempts=s.attempts,streak=s.streak,bestStreak=s.bestStreak,guideLocks=Show.lockCount(tutorialLocks[p]),active=active,competing=competing[id]==true and active,predictionCorrect=ps.correct,predictionCount=ps.total,team=teams[id],lives=lives[id],eliminated=mode=="survival" and active and (lives[id] or 0)==0})
     end
     for _,bot in ipairs(Season.Bots) do
         if botIds[bot.id] then
@@ -176,6 +186,7 @@ local function moveToCenter(p,index)
     end
 end
 local function moveToLobby(p,index)
+    releasePodium(p)
     p:SetAttribute("TriviaInLobby",true)
     local char=p.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -288,6 +299,7 @@ local function setupPlayer(p)
     writeEnrollment(p,false,true,false)
     Contestants.bind(p)
     local function onCharacter(char)
+        releasePodium(p)
         noBodyBlock(char)
         task.spawn(function()
             local root=char:WaitForChild("HumanoidRootPart",8)
@@ -332,6 +344,7 @@ end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,p in ipairs(Players:GetPlayers()) do setupPlayer(p) end
 Players.PlayerRemoving:Connect(function(p)
+    releasePodium(p);tutorialLocks[p]=nil
     Analytics.remove(p);profileStars[p]=nil
     Contestants.unbind(p);rate[p]=nil;predictions[p]=nil;predictionStats[p]=nil;profileBusy[p]=nil;votes[p]=nil;modeVotes[p]=nil;savedCosmetics[p]=nil;profileUnlocks[p]=nil
 end)
@@ -397,7 +410,9 @@ Lobby.init(stage,catalog,lobbyAdmission,prizeAward,function(p,id) return profile
 end,Rooms.private(),function(key) return FlagPixels[key] or VisualPuzzles.visuals[key] end,function(p) return Prizes.starCount(profileStars[p])==#Prizes.Stars end)
 action.OnServerEvent:Connect(function(p,kind,a,b)
     if closing or type(kind)~="string" then return end
-    if kind=="vote" then
+    if kind=="skipCeremony" then
+        if currentPhase=="results" and a==matchId then releasePodium(p) end
+    elseif kind=="vote" then
         if not Rooms.private() and not Rooms.departing(p) and currentPhase=="lobby" and currentTime()<currentDeadline and a==matchId and type(b)=="number" and table.find(voteOptions,b) and not Daily.busy(p) and allowedRate(p,kind,.25) then
             votes[p]=b;p:SetAttribute("TriviaVoteMatch",matchId);p:SetAttribute("TriviaVote",b)
         end
@@ -443,7 +458,7 @@ action.OnServerEvent:Connect(function(p,kind,a,b)
     end
 end)
 game:BindToClose(function()
-    closing=true;Bots.clear()
+    closing=true;releaseAllPodiums();Bots.clear()
     Daily.shutdown()
     local limit=os.clock()+25
     while (pending>0 or Daily.pending()>0 or Party.pending()>0) and os.clock()<limit do task.wait(.1) end
@@ -545,7 +560,7 @@ while not closing do
         publish("waiting",0);task.wait(1)
     end
     if closing then break end
-    Bots.clear()
+    releaseAllPodiums();Bots.clear()
     scores={};participants={};competing={};botIds={};flagCorrect={};lastAnswers={};lastEarned={};predictions={};predictionStats={};predictionResults={}
     tutorialLocks={}
     matchId=Http:GenerateGUID(false)
@@ -660,6 +675,12 @@ while not closing do
                 p:SetAttribute("TriviaInLobby",false)
                 char:PivotTo(CFrame.lookAt(Vector3.new(x,y+3.2,33),Vector3.new(x,y+3.2,25)))
                 root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+                -- Brief presentation hold, never a match-length movement lock.
+                -- The same player's skip, respawn, disconnect and phase change
+                -- release the exact captured root, preserving prior anchoring.
+                local hold={root=root,wasAnchored=root.Anchored}
+                podiumHolds[p]=hold;root.Anchored=true
+                task.delay(Show.Ceremony.release,function() releasePodium(p,hold) end)
             end
             if p and table.find(winners,row.id) then Contestants.victory(p) end
         end
@@ -668,5 +689,5 @@ while not closing do
     for _,id in ipairs(winners) do local p=participants[id];if p and p:GetAttribute("TriviaVictory")=="crownPodium" then podiumStyle="crownPodium";break end end
     stage:ceremony(#winners>0,teamWinner,podiumStyle,ranked,winners,mode)
     deadline=currentTime()+R.ResultsSeconds
-    publish("results",deadline,playedRounds,nil,false,winners);waitUntil(deadline)
+    publish("results",deadline,playedRounds,nil,false,winners);waitUntil(deadline);releaseAllPodiums()
 end

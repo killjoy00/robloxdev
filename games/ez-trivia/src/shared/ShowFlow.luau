@@ -19,10 +19,23 @@ end
 function S.noteLock(locks,index,selection)
     if type(index)=="number" and index>=1 and index%1==0 and type(selection)=="number" and selection>=1 and selection<=4 and selection%1==0 then locks[index]=true end
 end
-function S.learned(locks)
+function S.lockCount(locks)
     local n=0
     for _,valid in pairs(locks or {}) do if valid then n+=1 end end
-    return n>=2
+    return n
+end
+function S.learned(locks) return S.lockCount(locks)>=2 end
+-- Shared broadcast timing. Results and queue actions remain available throughout.
+S.Ceremony={reveal=.65,champion=1.30,release=1.8,settle=3.4}
+function S.ceremonyStep(elapsed,reduced)
+    if reduced or elapsed>=S.Ceremony.settle then return "settled" end
+    if elapsed<S.Ceremony.reveal then return "anticipation" end
+    if elapsed<S.Ceremony.champion then return "finalists" end
+    return "celebration"
+end
+function S.guideProgress(count)
+    return count>=2 and "GUIDE: TWO ANSWERS LOCKED • FINISH SHOW" or
+        count==1 and "GUIDE: LOCK ONE MORE ANSWER" or "GUIDE: MOVE TO A PAD BEFORE ZERO"
 end
 function S.welcome(queued,auto,private)
     if private then return "QUIZZY'S GUIDE","Private practice. Read, move, and stay on your answer." end

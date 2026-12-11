@@ -10,6 +10,8 @@ R.BasePoints = 100
 R.Zones = {{-17,-17},{17,-17},{-17,17},{17,17}}
 R.ZoneHalf = 12
 R.Letters = {"A","B","C","D"}
+R.AnswerSymbols = {"●","▲","■","◆"}
+function R.answerLabel(i) return R.Letters[i].." "..R.AnswerSymbols[i] end
 R.Tiers = {"easy","easy","easy","medium","medium","medium","medium","hard","hard","hard"}
 
 function R.zone(x,y,z)

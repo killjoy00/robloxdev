@@ -737,3 +737,22 @@ do
     assert(#pool==2,"narrow pools must have fallback")
     print("EZ_TUTORIAL_RECEIPT_WINNER_RECENCY_PASS")
 end
+
+do
+    local Show=require("../src/shared/ShowFlow")
+    assert(Show.ceremonyStep(0,false)=="anticipation")
+    assert(Show.ceremonyStep(Show.Ceremony.reveal,false)=="finalists")
+    assert(Show.ceremonyStep(Show.Ceremony.champion,false)=="celebration")
+    assert(Show.ceremonyStep(Show.Ceremony.settle,false)=="settled")
+    assert(Show.ceremonyStep(0,true)=="settled")
+    assert(Show.Ceremony.champion<Show.Ceremony.release and Show.Ceremony.release<Show.Ceremony.settle)
+    local labels={}
+    for i=1,4 do
+        local label=R.answerLabel(i)
+        assert(label:sub(1,1)==R.Letters[i] and not labels[label]);labels[label]=true
+    end
+    assert(Show.guideProgress(0):find("MOVE",1,true))
+    assert(Show.guideProgress(1):find("ONE MORE",1,true))
+    assert(Show.guideProgress(2):find("FINISH SHOW",1,true))
+    print("EZ_BROADCAST_TIMELINE_AND_PAD_CUES_PASS")
+end
