@@ -12,7 +12,7 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map,captureRadius)
     if not bot.model.Parent then return end
     local animate=bot.headless and function() end or Visual.animate
     if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
@@ -71,8 +71,10 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         end
         if nearest then goal=nearest.Position; elevated=false end
     end
-    local routeGoal=shouldBank and bank+Vector3.new(0,3,0) or goal
-    local bankRadius=shouldBank and (map and map.relaySpot==bank and 6 or Rules.BankRadius) or 0
+    -- A production bank is a floor-level scoring zone. Exact-point route
+    -- callers (e.g. traversal acceptance) do not supply a capture radius.
+    local bankRadius=shouldBank and (captureRadius or 0) or 0
+    local routeGoal=bankRadius>0 and bank+Vector3.new(0,3,0) or goal
     local featureGoal,featureSpeed,featureFlight
     if not bot.directOnly then featureGoal,featureSpeed,featureFlight=Routes.route(bot,routeGoal,remaining,map,now,mapFolder,bankRadius) end
     if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return end

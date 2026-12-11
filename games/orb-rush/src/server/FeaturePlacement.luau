@@ -226,7 +226,31 @@ function P.catalog(map,id)
         for j=0,24 do local t=duration*j/24; if not safe(entry+dir*(34*t)+Vector3.new(0,vy*t-.5*g*t*t,0),1.7,5.6) then return end end
         local exit=P.foot("exit","landing",landing,nil,2.1,1)
         if not staticFree(exit) then return end
-        table.insert(raised and cat.raised or cat.rings,{entry=entry,direction=dir,landing=landing,vertical=vy,foot=foot,exit=exit,raised=raised})
+        local spec={entry=entry,direction=dir,landing=landing,vertical=vy,foot=foot,exit=exit,raised=raised}
+        if not raised and (id=="stadium" or id=="sky") then
+            local function walkable(a,b)
+                local n=math.max(1,math.ceil((b-a).Magnitude))
+                for i=0,n do
+                    local q=a:Lerp(b,i/n)
+                    if not safe(q,1.6,5.6) or not supported(q) then return false end
+                end
+                return true
+            end
+            local from=entry-dir*12
+            local pickup=P.foot("candidatePickup","orb",from,nil,1.4,0)
+            -- The bank perimeter is the actual deposit target. Choose a
+            -- useful inbound ring near a valid collection location.
+            if from.Magnitude>13 and landing.Magnitude>9 and not P.conflict(foot,pickup) and staticFree(pickup) then
+                local directEnd=from.Unit*9
+                local exitEnd=landing.Unit*9
+                local baseline=(from-directEnd).Magnitude/20
+                local travel=(from-entry).Magnitude/20+duration+(landing-exitEnd).Magnitude/20
+                if baseline-travel>=.15 and walkable(from,directEnd) and walkable(from,entry) and walkable(landing,exitEnd) then
+                    spec.bankJourney={from=from,directEnd=directEnd,exitEnd=exitEnd,baseline=baseline,travel=travel,saving=baseline-travel}
+                end
+            end
+        end
+        table.insert(raised and cat.raised or cat.rings,spec)
     end
     for x=-42,42,7 do for z=-42,42,7 do
         for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do ringAt(ground(x,z),dir,false) end
@@ -294,19 +318,56 @@ function P.plan(cat,mode,rng,maxAttempts)
             end
             plan.legs=legs
         end
+        -- Sky's raised ring and reward nodes are a constrained group. Try
+        -- compatible combinations locally before discarding the whole layout.
+        -- All original footprints, support checks and complete manifests stay.
         if not failure and #cat.raised>0 then
+            local function reserveNodes()
+                local groups={}
+                for i,options in ipairs(cat.elevatedSites) do
+                    local available={}
+                    for _,pos in ipairs(options) do
+                        local foot=P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,2.4,0)
+                        if P.free(ledger,foot) then table.insert(available,{pos=pos,foot=foot}) end
+                    end
+                    if #available==0 then return false end
+                    table.insert(groups,{index=i,options=available})
+                end
+                table.sort(groups,function(a,b)
+                    if #a.options==#b.options then return a.index<b.index end
+                    return #a.options<#b.options
+                end)
+                local budget=256
+                local chosen={}
+                local function solve(index)
+                    if index>#groups then return true end
+                    for _,candidate in ipairs(groups[index].options) do
+                        if budget<=0 then return false end
+                        budget-=1
+                        if add(ledger,candidate.foot) then
+                            chosen[groups[index].index]={pos=candidate.pos,elevated=true}
+                            if solve(index+1) then return true end
+                            chosen[groups[index].index]=nil
+                            table.remove(ledger)
+                        end
+                    end
+                    return false
+                end
+                if not solve(1) then return false end
+                plan.orbNodes=chosen
+                return true
+            end
             for _,r in ipairs(shuffled(rng,cat.raised)) do
-                -- Fixed elevated pair has narrower documented clearance.
                 local f=named(r.foot,"ring1"); f.gap=1; f.r=2.5
                 local e=named(r.exit,"landing1")
-                if P.free(ledger,f) and P.free(ledger,e) then table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r); break end
+                if P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
+                    table.insert(ledger,f); table.insert(ledger,e)
+                    if reserveNodes() then table.insert(plan.rings,r); break end
+                    table.remove(ledger); table.remove(ledger)
+                end
             end
-            if #plan.rings~=1 then failure="raised ring" end
-        end
-        -- Reserve scarce raised reward locations before the ground device
-        -- search. Ground rails and pads choose around them rather than
-        -- repeatedly occupying the only accessible point on a small deck.
-        if not failure then
+            if #plan.rings~=1 then failure="raised group" end
+        elseif not failure then
             for i,options in ipairs(cat.elevatedSites) do
                 local chosen
                 for _,pos in ipairs(options) do
@@ -340,15 +401,34 @@ function P.plan(cat,mode,rng,maxAttempts)
         end
         if not failure then
             local ringOrder=shuffled(rng,cat.rings)
-            for _,r in ipairs(ringOrder) do
-                if #plan.rings>=cat.cfg.count then break end
-                local i=#plan.rings+1
-                local f,e=named(r.foot,"ring"..i),named(r.exit,"landing"..i)
-                if P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
-                    table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r)
+            local before=#ledger; local raisedCount=#plan.rings
+            local function fillRings(preferBank)
+                if preferBank then
+                    for _,r in ipairs(ringOrder) do
+                        local i=#plan.rings+1
+                        local f,e=named(r.foot,"ring"..i),named(r.exit,"landing"..i)
+                        if r.bankJourney and P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
+                            table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r); break
+                        end
+                    end
                 end
+                for _,r in ipairs(ringOrder) do
+                    if #plan.rings>=cat.cfg.count then break end
+                    local i=#plan.rings+1
+                    local f,e=named(r.foot,"ring"..i),named(r.exit,"landing"..i)
+                    if P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
+                        table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r)
+                    end
+                end
+                return #plan.rings==cat.cfg.count
             end
-            if #plan.rings~=cat.cfg.count then failure="rings" end
+            if not fillRings(cat.id=="stadium" or cat.id=="sky") then
+                -- If the preference obstructs the complete ring manifest,
+                -- restore the original candidate order and solve normally.
+                while #ledger>before do table.remove(ledger) end
+                while #plan.rings>raisedCount do table.remove(plan.rings) end
+                if not fillRings(false) then failure="rings" end
+            end
         end
         if not failure then
             for _,p in ipairs(shuffled(rng,cat.pads)) do

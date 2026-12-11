@@ -409,6 +409,7 @@ for _,id in ipairs(__Rules.Maps) do
         assert(__BotLaunch.choose(bot,target,60,single,100,map.folder),id.." no useful ring route "..tostring(ring.entry))
         assert(not __BotLaunch.choose(bot,target,60,{open=false,rings={ring}},100,map.folder),"closed ring chosen")
         assert(not __BotLaunch.choose(bot,start-ring.direction*20,60,single,100,map.folder),"backwards route chosen")
+        assert(not __BotLaunch.choose(bot,start,60,single,100,map.folder,9),"ring detour for bank already in capture")
         local previous=start; local airborne=false
         for i=0,50 do
             local t=100+i*.05
