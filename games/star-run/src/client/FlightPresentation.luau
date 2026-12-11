@@ -34,7 +34,22 @@ function P.new(root,viewport,world,camera,C)
         local mark=new("Frame",root,{AnchorPoint=Vector2.new(.5,.5),BackgroundColor3=C.cyan,BackgroundTransparency=.5,BorderSizePixel=0,ZIndex=15,Visible=false})
         self.marks[i]=mark
     end
+    root.Destroying:Connect(function() self:playerList(false) end)
     return self
+end
+-- The native list can cover the HUD or the first ability on short screens.
+-- Keep Roblox's menu and chat intact, and restore the player's prior list
+-- preference whenever the flight ends and the station returns.
+function P:playerList(flight)
+    local starter=game:GetService("StarterGui")
+    local kind=Enum.CoreGuiType.PlayerList
+    if flight then
+        if self.listBefore~=nil then return end
+        local ok,enabled=pcall(starter.GetCoreGuiEnabled,starter,kind)
+        if ok and pcall(starter.SetCoreGuiEnabled,starter,kind,false) then self.listBefore=enabled end
+    elseif self.listBefore~=nil then
+        if pcall(starter.SetCoreGuiEnabled,starter,kind,self.listBefore) then self.listBefore=nil end
+    end
 end
 function P:clear()
     self.sequence=nil;self.banner.Visible=false;self.skip.Visible=false
@@ -70,6 +85,7 @@ function P:begin(kind,duration,title,sub,color,roster)
     end
 end
 function P:observe(s,old)
+    self:playerList(s.run~=nil)
     local settings=s.profile.settings or {}
     self.quality=Quality.valid(settings.quality) and settings.quality or "auto";self.reduced=settings.reduced==true;self.highContrast=settings.highContrast==true
     if self.reduced then self:clear();return end

@@ -399,8 +399,8 @@ local function resultNote(label,note,color)
     local body=text(row,UDim2.new(),UDim2.new(1,0,0,0),note,16,C.white);body.ZIndex=8;body.AutomaticSize=Enum.AutomaticSize.Y;body.LayoutOrder=2;Typography.fixed(body,16)
 end
 local function fmt(n) return tostring(math.floor((n or 0)+.5)) end
-local function showResults(r,page,profile,settled)
-    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page..":"..tostring(settled)..":"..profile.cores
+local function showResults(r,page,profile,settled,practice)
+    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
     if key==resultKey then return end
     resultKey=key;resultScroll.CanvasPosition=Vector2.zero
     for _,child in ipairs(resultContent:GetChildren()) do if child~=resultLayout then child:Destroy() end end
@@ -412,7 +412,10 @@ local function showResults(r,page,profile,settled)
             else
                 resultNote("Training ended early","You can replay First Flight from the flight simulator. Normal runs let you improve your build and try again.",C.amber)
             end
-            if settled and r.cores>0 then resultNote("Recovery grant saved","+"..r.cores.." Cores. Spend them on permanent upgrades before the next launch.",C.cyan) end
+            if settled and r.cores>0 then
+                resultNote(practice and "Recovery grant · practice" or "Recovery grant saved",
+                    "+"..r.cores.." Cores. "..(practice and "Use them during this practice session. Not saved." or "Spend them on permanent upgrades before the next launch."),C.cyan)
+            end
         end
         if settled then
             local goal=Progression.next(profile,Campaign,Meta)
@@ -1082,7 +1085,7 @@ draw=function(s)
             desc.Text=string.format("%s / Level %d  •  %s\n%s",stage.name,r.level,Campaign.Ships[r.shipId].name,s.busy and "Saving flight..." or (s.message and s.message:find("failed",1,true) and s.message or "Combat stopped. Inspect, change speed or suspend."))
             local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"pause")
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list)
-            resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false)
+            resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false,s.practice or s.simulator)
             for i=1,4 do setChoice(i,nil,nil) end
             for i,v in ipairs({{"build","Build"},{"dealt","Dealt"},{"taken","Taken"}}) do
                 local key,label=v[1],v[2];place(choices[i],m.tabs[i])
@@ -1307,7 +1310,7 @@ draw=function(s)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
             desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.mode=="endless" and (r.endlessCleared.." bonus sectors") or (r.stageClears.."/4 worlds"))).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
-            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled)
+            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled,s.practice or s.simulator)
             local tabs={{"overview","Summary"},{"dealt","Dealt"},{"taken","Taken"},{"build","Build"}}
             for i,v in ipairs(tabs) do
                 local key,label=v[1],v[2]
