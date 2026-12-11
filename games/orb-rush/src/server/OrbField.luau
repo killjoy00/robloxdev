@@ -111,14 +111,31 @@ function Field.create(orbFolder,rng,context,clock)
         if not pos or not self.clearSpot(map,pos,elevated) then return nil end
         return pool.acquire(kind,pos,elevated)
     end
+    -- At the pool cap, recycle only unclaimed ordinary orbs. Preserve
+    -- event rewards, transport rewards and the final-bank spawn cutoff.
+    -- Explicitly report the replaced ordinary supply to the caller.
+    local function retireOrdinary()
+        local best,priority,serial=nil,math.huge,math.huge
+        for _,orb in ipairs(orbFolder:GetChildren()) do
+            if not orb:GetAttribute("EventOrb") and not orb:GetAttribute("Transport") and not orb:GetAttribute("Elevated") then
+                local rank=Rules.Orbs[orb:GetAttribute("Kind")] or 99
+                local gen=orb:GetAttribute("Generation") or 0
+                if rank<priority or (rank==priority and gen<serial) then best,priority,serial=orb,rank,gen end
+            end
+        end
+        if best then pool.release(best); return true end
+        return false
+    end
     function self.wave(spec,pos,count,previewTurn)
         local map,_,remaining,active=context()
         local turn=previewTurn or rng:NextInteger(0,3)
-        local placed=0; local sum=Vector3.zero
+        local placed,recycled=0,0; local sum=Vector3.zero
+        if not active or not Rules.canSpawn(remaining) then return 0,nil,0 end
         for i=1,count do
             local x,z=Formation.offset(spec.pattern,i,count,turn)
             local kind=i%3==0 and "purple" or "gold"
             local candidate=pos+Vector3.new(x,2.1,z)
+            if #orbFolder:GetChildren()>=90 and retireOrdinary() then recycled+=1 end
             local orb=self.spawn(kind,candidate,false)
             if not orb then
                 for j=1,6 do
@@ -139,11 +156,12 @@ function Field.create(orbFolder,rng,context,clock)
                 if nearest then orb=self.spawn(kind,nearest,false) end
             end
             if orb then
+                orb:SetAttribute("EventOrb",true)
                 placed+=1; sum+=orb.Position
                 if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=clock(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
             end
         end
-        return placed,placed>0 and Vector3.new(sum.X/placed,0,sum.Z/placed) or nil
+        return placed,placed>0 and Vector3.new(sum.X/placed,0,sum.Z/placed) or nil,recycled
     end
     function self.stepStorm(t)
         local map,_,_,active=context()
@@ -164,7 +182,8 @@ function Field.create(orbFolder,rng,context,clock)
         return count>0 and Vector3.new(sum.X/count,0,sum.Z/count) or nil
     end
     function self.collect(contenders,serial,slots,onCapacity,onCollect)
-        local map=context()
+        local map,_,_,active=context()
+        if not active then return serial end
         local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
         ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
         for _,orb in ipairs(orbFolder:GetChildren()) do

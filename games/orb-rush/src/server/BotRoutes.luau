@@ -7,8 +7,12 @@ local M={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function d(a,b) return planar(a-b).Magnitude end
 local up=Vector3.new(0,3,0)
+local function stat(bot,kind,field,amount)
+    bot.routeStats=bot.routeStats or {}; local row=bot.routeStats[kind] or {chosen=0,completed=0,abandoned=0,predictedSaved=0}
+    bot.routeStats[kind]=row; row[field]=(row[field] or 0)+(amount or 1)
+end
 local function count(bot,kind)
-    bot.featureUses=bot.featureUses or {}; bot.featureUses[kind]=(bot.featureUses[kind] or 0)+1
+    bot.featureUses=bot.featureUses or {}; bot.featureUses[kind]=(bot.featureUses[kind] or 0)+1; stat(bot,kind,"completed")
 end
 function M.choose(bot,goal,remaining,map,now,folder)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end
@@ -16,21 +20,28 @@ function M.choose(bot,goal,remaining,map,now,folder)
     local direct=d(bot.pos,goal)/speed
     if direct<.15 and math.abs(goal.Y-bot.pos.Y)<1.5 then return nil end
     local best,gain=nil,.07
-    local function offer(kind,entry,exit,duration,device,flight,bonus)
+    local function offer(kind,entry,exit,duration,device,flight,bonus,wait)
         local first=d(bot.pos,entry)
-        local total=first/speed+duration+d(exit,goal)/speed
+        wait=wait or 0
+        local total=first/speed+wait+duration+d(exit,goal)/speed
         local saved=direct-total+(bonus or 0)
         if first>24 or math.abs(bot.pos.Y-entry.Y)>1.4 or total>=remaining or saved<=gain then return end
         if not Launch.clearWalk(bot.pos,entry,ray) then return end
         if not flight and kind~="shuttle" and not Launch.clearWalk(entry,exit,ray) then return end
-        best={kind=kind,entry=entry,exit=exit,device=device,flight=flight,gain=saved,goal=goal,phase="approach",expires=now+first/speed+duration+2,map=map}; gain=saved
+        -- Require a reachable exit-to-goal leg for ordinary walking goals.
+        local finish=Vector3.new(goal.X,exit.Y,goal.Z)
+        if kind~="gate" and kind~="shuttle" and kind~="doubleJump" and math.abs(goal.Y-exit.Y)<2.2 and not Launch.clearWalk(exit,finish,ray) then return end
+        best={kind=kind,entry=entry,exit=exit,device=device,flight=flight,gain=saved,goal=goal,phase="approach",expires=now+first/speed+wait+duration+2,map=map,wait=wait,total=total,baseline=direct}; gain=saved
     end
     for _,rail in ipairs(map.rush and map.rush.rails or {}) do
-        if rail.active then for _,sign in ipairs({-1,1}) do
+        for _,sign in ipairs({-1,1}) do
             local entry=rail.center-rail.axis*rail.half*sign+up
             local exit=rail.center+rail.axis*rail.half*sign+up
-            offer(rail.timed and "shortcut" or "grind",entry,exit,d(entry,exit)/R.RailSpeed,rail,nil)
-        end end
+            local wait=rail.timed and R.shortcutWait(90-remaining,d(bot.pos,entry)/speed) or 0
+            -- Only wait if the complete trip still wins. Closed shortcuts
+            -- are walkable but never grant their ride speed before opening.
+            offer(rail.timed and "shortcut" or "grind",entry,exit,d(entry,exit)/R.RailSpeed,rail,nil,nil,wait)
+        end
     end
     local function boost(kind,entry,device)
         local delta=planar(goal-entry)
@@ -118,30 +129,39 @@ function M.choose(bot,goal,remaining,map,now,folder)
     end
     return best
 end
-function M.cancel(bot,now)
+function M.cancel(bot,now,reason)
+    if bot.featurePlan and reason then stat(bot,bot.featurePlan.kind,"abandoned"); stat(bot,bot.featurePlan.kind,"reason_"..reason) end
     bot.featurePlan=nil; bot.featureReady=now+.8
 end
 function M.route(bot,goal,remaining,map,now,folder)
     local p=bot.featurePlan
-    if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and p.kind~="shuttleWait" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now); p=nil end
+    if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and p.kind~="shuttleWait" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now,"stale"); p=nil end
     if p and p.kind=="shuttleWait" then
         if not bot.target or not bot.target.Parent or not bot.target:GetAttribute("Transport") or p.device.displayStatus=="BOARD" then bot.featurePlan=nil; bot.featureThink=0; p=nil
         else return p.entry,bot.profile.speed,false end
     end
     if p and p.phase=="approach" then
         local device=p.device
-        if (p.kind=="grind" or p.kind=="shortcut") and not device.active or p.kind=="gate" and device.gate.CanCollide or p.kind=="shuttle" and (device.displayStatus~="BOARD" or d(device.deck.Position,p.exit)>1.1) or (p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide") and not device.active then M.cancel(bot,now); p=nil end
+        if p.kind=="grind" and not device.active or p.kind=="gate" and device.gate.CanCollide or p.kind=="shuttle" and (device.displayStatus~="BOARD" or d(device.deck.Position,p.exit)>1.1) or (p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide") and not device.active then M.cancel(bot,now,"closed"); p=nil end
     end
     if not p and not bot.launchPlan and now>=(bot.featureThink or 0) then
         bot.featureThink=now+.5
         local candidate=M.choose(bot,goal,remaining,map,now,folder)
         local ring=Launch.choose(bot,goal,remaining,map and map.identity,now,folder)
-        if candidate and (not ring or candidate.gain>ring.gain) then p=candidate; bot.featurePlan=p end
+        if candidate and (not ring or candidate.gain>ring.gain) then
+            p=candidate; bot.featurePlan=p; stat(bot,p.kind,"chosen"); stat(bot,p.kind,"predictedSaved",p.gain)
+        end
     end
     if not p then return nil end
     if p.phase=="approach" and (bot.pos-p.entry).Magnitude<=1.2 then
+        if p.kind=="shortcut" and not p.device.active then
+            local wait=R.shortcutWait(90-remaining,0)
+            local travel=d(p.entry,p.exit)/R.RailSpeed+d(p.exit,goal)/bot.profile.speed
+            if wait+travel+.07>=d(bot.pos,goal)/bot.profile.speed or remaining<=wait+travel then M.cancel(bot,now,"wait_cost"); return nil end
+            return p.entry,bot.profile.speed,false
+        end
         if p.flight then
-            if not Launch.clearFlight(p.flight,folder) then M.cancel(bot,now); return nil end
+            if not Launch.clearFlight(p.flight,folder) then M.cancel(bot,now,"obstruction"); return nil end
             Launch.begin(bot,p.flight,now,p.kind); M.cancel(bot,now)
             return nil,nil,true
         end
@@ -150,7 +170,7 @@ function M.route(bot,goal,remaining,map,now,folder)
         if p.kind=="pulse" or p.kind=="conveyor" or p.kind=="glide" then bot.mechanicAt=now+2 end
     end
     if p.phase=="traverse" and d(bot.pos,p.exit)<=1.1 then count(bot,p.kind); M.cancel(bot,now); return nil end
-    if p.phase=="traverse" and p.kind=="gate" and p.device.gate.CanCollide then M.cancel(bot,now); return nil end
+    if p.phase=="traverse" and p.kind=="gate" and p.device.gate.CanCollide then M.cancel(bot,now,"gate_closed"); return nil end
     return p.phase=="approach" and p.entry or p.exit,p.phase=="traverse" and (p.kind=="gate" and bot.profile.speed or 34) or bot.profile.speed,false
 end
 return M

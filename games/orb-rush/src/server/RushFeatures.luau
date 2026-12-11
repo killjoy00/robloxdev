@@ -109,7 +109,7 @@ function F.updateRoutes(state,elapsed,finalRush)
     if finalRush then open=true; seconds=math.max(0,math.ceil(90-elapsed)) end
     for _,rail in ipairs(state.rails) do
         if rail.timed then
-            rail.active=open; rail.line.Transparency=open and .05 or .88
+            rail.active=open; rail.elapsed=elapsed; rail.line.Transparency=open and .05 or .88
             for _,p in ipairs(rail.ends) do p.Transparency=open and .08 or .8 end
             rail.text.Text=open and ("SHORTCUT "..seconds.."s") or ("OPENS "..seconds.."s")
         end

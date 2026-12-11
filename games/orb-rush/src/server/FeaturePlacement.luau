@@ -126,7 +126,21 @@ function P.catalog(map,id)
                     if valid then
                         local spec={center=center,axis=a,half=halfLen,foot=foot}
                         table.insert(cat.rails,spec)
-                        if halfLen>=12 and math.abs(first.Magnitude-last.Magnitude)>=10 then table.insert(cat.shortcuts,spec) end
+                        if halfLen>=12 and math.abs(first.Magnitude-last.Magnitude)>=10 then
+                            -- Benchmark a whole trip between two nearby
+                            -- usable pickup/bank-approach cells, not just
+                            -- the time spent on the rail. A 7-stud approach
+                            -- and egress avoid the reserved rail footprint.
+                            local from,to=first-a*7,last+a*7
+                            local useful=from.Magnitude>=13 and to.Magnitude>=13 and (from.Magnitude>=30 or to.Magnitude>=30)
+                            for _,edge in ipairs({{from,first},{last,to}}) do
+                                for n=0,7 do local p=edge[1]:Lerp(edge[2],n/7); if not safe(p,1.6,5.6) or not supported(p) then useful=false; break end end
+                            end
+                            if useful then
+                                spec.journey={from=from,to=to,approach=7,exit=7,baseline=(to-from).Magnitude/20}
+                                table.insert(cat.shortcuts,spec)
+                            end
+                        end
                     end
                 end
             end

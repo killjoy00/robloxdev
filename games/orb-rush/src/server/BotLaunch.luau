@@ -48,6 +48,9 @@ function L.begin(bot,ring,now,kind)
     local entry=ring.entry+Vector3.new(0,3,0)
     bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry,kind=kind or "ring"}
     bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
+    if kind=="ring" then
+        bot.routeStats=bot.routeStats or {}; local row=bot.routeStats.ring or {chosen=0,completed=0,abandoned=0,predictedSaved=0}; bot.routeStats.ring=row; row.chosen+=1
+    end
     bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
 end
 function L.choose(bot,goal,remaining,state,now,folder)
@@ -156,6 +159,7 @@ function L.step(bot,now,folder)
         -- A dynamic obstacle aborts flight into a real downward recovery.
         -- No scoring, extra impulse, or through-wall repositioning.
         bot.flight=nil; bot.launchAborts=(bot.launchAborts or 0)+1; bot.launchReady=now+2
+        local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end
         bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
         bot.launchFall={at=now,vy=0}
         return true
@@ -169,7 +173,10 @@ function L.step(bot,now,folder)
             bot.launchFall={at=now,vy=0}
         end
         bot.flight=nil
-        if not bot.launchFall then bot.launchLanded=(bot.launchLanded or 0)+1; bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1 end
+        if not bot.launchFall then
+            bot.launchLanded=(bot.launchLanded or 0)+1; bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1
+            local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.completed+=1 end
+        else local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end end
     end
     bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
     return true

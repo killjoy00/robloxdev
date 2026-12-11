@@ -15,6 +15,7 @@ local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map)
     if not bot.model.Parent then return end
     local animate=bot.headless and function() end or Visual.animate
+    local previousGoal=bot.target
     if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
         animate(bot,bot.model:GetPivot(),false,dt,now)
         return
@@ -109,7 +110,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     local progress=bestPos and (diff.Magnitude-planar(dest-bestPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
-    if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now) end
+    if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now,"stuck") end
     if ringGoal and bot.stuck>.65 then Launch.cancel(bot); bot.launchReady=now+2; bot.launchThink=now+2 end
     if bot.stuck>1.8 then
         if bot.target then bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0 end
