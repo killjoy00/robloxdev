@@ -3,13 +3,13 @@
 This branch includes a Studio-only QA inspector. Preview fixtures are synthetic; Studio server sessions use practice profiles, no production saves, purchases or leaderboard requests. The published client does not activate the inspector.
 
 ## Run the preview
-1. Download the Star/Run place artifact from the PR's successful build workflow. Extract the ZIP and open the Roblox place in Roblox Studio.
-2. Press Play (F5). In the lobby, click **QA • F8** or press F8.
+1. Use the connected, already-open Star/Run Studio place (place 94083437446941, universe 10780526228). Confirm Edit mode and practice/no-save safeguards. Synchronize its mapped scripts to the current reviewed PR commit through Studio MCP, checking for source conflicts and verifying readback. GitHub remains authoritative. Only use a downloaded local artifact if direct synchronization is genuinely unsafe or unsupported; do not routinely ask the owner to open one.
+2. Coordinate with other Studio sessions, then start Play through MCP (or F5). In the lobby, click **QA • F8** or press F8.
 3. Pick a fixture (Combat, Upgrade draft, Hangar upgrades, Paused build, Damage dealt, Damage taken, Run results, Departure, Recovery, Ship docking, Gravity Hop, Station map). Use the actual client UI and cinematics.
 4. Run **Audit current rendered text** and review Studio Output. A passing geometric audit is not a guarantee of visual quality; inspect actual text, spacing, alignment, clipping and controls.
 5. Use viewport presets for flight UI, and Studio's device emulator for whole-screen and lobby/cinematic checks. Hide QA for screenshots; F8 restores it.
 6. For Gravity Hop, run the course geometry audit and actually walk/jump from numbered pad 1 through 9. Check guidance, missed-jump reset and finish time. Studio practice does not post leaderboard results.
-7. Exit preview to restore the actual Studio session.
+7. Exit preview, stop the playtest you started, restore device simulation to default and leave the updated working copy in Edit mode. No direct publish or explicit cloud save without authorization.
 
 ## Release acceptance
 - Portrait and landscape: readable controls, no XP/world/pause/ability collisions; sufficient space to play.
