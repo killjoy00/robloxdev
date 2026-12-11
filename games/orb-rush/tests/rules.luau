@@ -290,6 +290,13 @@ assert(E.practiceBoostContact(3.5,3) and not E.practiceBoostContact(3.6,3) and n
 assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
 assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
 assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+local hints={mode="solo",carry=1,capacity=12,seconds=60,coopBank=8,coopGoal=30,teamGoal={hauls=1,count=1},vaultMoving=true,vaultETA=4}
+for _,id in ipairs({"solo","teams","vault","haul","coop","power"}) do
+    hints.mode=id; assert(#E.roundHint(hints,0)>0,id)
+end
+hints.mode="haul"; hints.seconds=10; assert(string.find(E.roundHint(hints,0),"partial scores",1,true))
+hints.mode="solo"; hints.seconds=60; hints.carry=12; hints.relayPos=true; hints.relayUntil=2
+assert(string.find(E.roundHint(hints,0),"either vault",1,true))
 for seed=1,100 do
     local plan=E.eventPlan(seed); local names={}
     for _,at in ipairs({65,43,30,20}) do

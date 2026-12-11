@@ -201,11 +201,18 @@ function D.build(map,id,mode)
                     table.insert(ring.parts,brace)
                 end
             end
-            -- Compact entrance mark; no painted landing circle.
-            local arrow=make(folder,"Launch entrance",Vector3.new(1.8,.07,.38),CFrame.lookAt(entry-dir*2.5+Vector3.new(0,.10,0),entry+Vector3.new(0,.10,0)),color,.18)
+            -- Reuse the run-up mark for a readable one-way entrance. The two
+            -- first-pass arenas also mark the validated landing, not an extra trigger.
+            local arrow=make(folder,"Launch entrance",Vector3.new(1.8,.07,2.2),CFrame.lookAt(entry-dir*2.5+Vector3.new(0,.10,0),entry+Vector3.new(0,.10,0)),color,.18)
             ring.marker=arrow
+            local gui=Instance.new("SurfaceGui"); gui.Name="Flight direction"; gui.Face=Enum.NormalId.Top; gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.Parent=arrow
+            local cue=Instance.new("TextLabel"); cue.BackgroundTransparency=1; cue.Size=UDim2.fromScale(1,1); cue.TextScaled=true; cue.Font=Enum.Font.GothamBold; cue.TextColor3=Color3.fromRGB(19,29,40); cue.Text="▲"; cue.Parent=gui
+            ring.entryCue=cue
+            if id=="stadium" or id=="sky" then
+                ring.landingMark=make(folder,"Flight landing",Vector3.new(2.6,.07,.45),CFrame.lookAt(landing+Vector3.new(0,.10,0),landing+dir+Vector3.new(0,.10,0)),color,.42)
+            end
             local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
-            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag
+            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag; ring.purpose=text
             table.insert(state.rings,ring)
         end
     end
@@ -279,7 +286,13 @@ function D.step(state,elapsed)
     local open,eta=I.ringsOpen(state.config,elapsed,final)
     if state.open~=open or state.final~=final then
         state.open=open; state.final=final
-        for _,ring in ipairs(state.rings) do for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end end
+        for _,ring in ipairs(state.rings) do
+            for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end
+            ring.marker.Transparency=open and .18 or .70
+            ring.entryCue.Text=open and "▲" or "×"
+            ring.purpose.Text=open and "FLIGHT RING" or "RING CLOSED"
+            if ring.landingMark then ring.landingMark.Transparency=open and .42 or 1 end
+        end
         for _,p in ipairs(state.signals) do p.Transparency=final and .15 or 1 end
     end
     state.eta=eta

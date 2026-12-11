@@ -46,14 +46,21 @@ function F.build(map,mode)
             local guide=art(folder,name.." steel guide",Vector3.new(.16,.14,half*2),cf+cross*sideOffset+Vector3.new(0,.06,0),Color3.fromRGB(130,158,178))
             guide.Material=Enum.Material.Metal
         end
-        local ends={}
+        local ends,endCues={},{}
         for _,sign in ipairs({-1,1}) do
-            table.insert(ends,art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color))
+            local plate=art(folder,name.." entry",Vector3.new(4.6,.10,1.3),cf+axis*half*sign,color)
+            table.insert(ends,plate)
+            local gui=Instance.new("SurfaceGui"); gui.Name="Entry direction"; gui.Face=Enum.NormalId.Top
+            gui.AlwaysOnTop=false; gui.LightInfluence=0; gui.PixelsPerStud=40; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.Parent=plate
+            local cue=Instance.new("TextLabel"); cue.Name="Route state"; cue.Size=UDim2.fromScale(1,1); cue.BackgroundTransparency=1
+            cue.TextScaled=true; cue.Font=Enum.Font.GothamBold; cue.TextColor3=Color3.fromRGB(19,29,40)
+            local direction=sign==-1 and "▲" or "▼"; cue.Text=direction; cue.Parent=gui
+            table.insert(endCues,{label=cue,direction=direction})
         end
         bed.Transparency=.18
         local label=Instance.new("SurfaceGui"); label.Name="Route floor label"; label.Face=Enum.NormalId.Top; label.AlwaysOnTop=false; label.PixelsPerStud=28; label.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; label.Parent=bed
         local title=Instance.new("TextLabel"); title.Size=UDim2.fromScale(1,1); title.BackgroundTransparency=1; title.TextScaled=true; title.TextTransparency=.30; title.Font=Enum.Font.GothamBold; title.TextColor3=color; title.Text=name:upper(); title.Rotation=90; title.Parent=label
-        table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,text=title})
+        table.insert(state.rails,{center=center,axis=axis,cross=cross,half=half,timed=timed,active=true,line=line,ends=ends,endCues=endCues,text=title})
     end
     if map.plan then
         for _,timed in ipairs({false,true}) do
@@ -110,7 +117,8 @@ function F.updateRoutes(state,elapsed,finalRush)
     for _,rail in ipairs(state.rails) do
         if rail.timed then
             rail.active=open; rail.elapsed=elapsed; rail.line.Transparency=open and .05 or .88
-            for _,p in ipairs(rail.ends) do p.Transparency=open and .08 or .8 end
+            for _,p in ipairs(rail.ends) do p.Transparency=open and .08 or .28; p.Color=open and colors.dash or Color3.fromRGB(83,95,110) end
+            for _,cue in ipairs(rail.endCues or {}) do cue.label.Text=open and cue.direction or "×" end
             rail.text.Text=open and ("SHORTCUT "..seconds.."s") or ("OPENS "..seconds.."s")
         end
     end

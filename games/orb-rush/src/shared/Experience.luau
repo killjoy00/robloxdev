@@ -54,6 +54,36 @@ function E.tutorial(step,signal)
     if step==2 and signal=="bank" then return 3 end
     return step
 end
+-- Prioritize immediate objectives over ambient arena/event descriptions.
+function E.roundHint(s,now)
+    local relay=s.relayPos and now<(s.relayUntil or 0)
+    local bank=relay and "Bank at either vault" or "Bank your carry"
+    if s.mode=="vault" then
+        if s.seconds<=10 then return "FINAL VAULT • center bank" end
+        return s.vaultMoving and ("Follow moving vault • "..(s.vaultETA or 0).."s") or ("Bank here • moves in "..(s.vaultETA or 0).."s")
+    elseif s.mode=="haul" then
+        if s.seconds<=10 then return "FINAL BANK • partial scores, full loads win" end
+        return s.carry==s.capacity and ("FULL LOAD • "..bank) or ("Fill to "..s.capacity.." • full loads win")
+    elseif s.seconds<=10 then
+        return s.carry>0 and ("FINAL BANK • "..bank) or "FINAL BANK • collect and bank"
+    elseif s.carry==s.capacity then
+        return "FULL LOAD • "..bank
+    elseif s.mode=="coop" then
+        return "SHARED VAULT • "..s.coopBank.."/"..s.coopGoal..(s.coopBank>=s.coopGoal and " filled" or "")
+    elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then
+        return "TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
+    elseif s.power and now<(s.powerUntil or 0) then
+        local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again",dash="QUICK DASH • faster recharge"}
+        return (names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-now).."s"
+    elseif relay then return "RELAY OPEN • bank at either vault"
+    elseif s.carry>=10 then return "Almost full • bank soon"
+    elseif s.mode=="power" and #(s.powerTargets or {})>0 then return "POWER RUSH • pick up a power"
+    elseif s.eventName and s.eventName~="" then return s.eventName.." • collect and bank"
+    elseif s.eventPreview then return s.eventPreview.name.." • incoming "..math.max(0,math.ceil(s.eventPreview.untilAt-now)).."s"
+    elseif s.mode=="teams" then return "TEAM RUSH • bank together"
+    elseif s.mode=="power" then return "POWER RUSH • bank points"
+    else return "SOLO RUSH • collect and bank" end
+end
 -- Practice is isolated from competitive scoring and queue intent.
 function E.practiceCarry(step)
     return (step==1 or step==2) and 1 or 0

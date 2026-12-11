@@ -270,26 +270,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         Tween:Create(fill,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromScale(progress,1)}):Play()
     end
     if s.playing then
-        if s.mode=="vault" then
-            hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or (s.vaultMoving and ("VAULT MOVING • arrives "..(s.vaultETA or 0).."s") or ("VAULT STOPS • departs "..(s.vaultETA or 0).."s"))
-        elseif s.mode=="haul" then
-            hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==s.capacity and "FULL LOAD • bank now!" or "Fill to "..s.capacity.." • only full hauls count")
-        elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
-        elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
-        elseif s.finalRush and s.identity then hint.Text=s.identity.final.." • bank before time expires"
-        elseif s.power and workspace:GetServerTimeNow()<(s.powerUntil or 0) then
-            local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
-            hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
-        elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
-        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to "..s.capacity.." for the team goal" or "Almost full • return to the gold bank"
-        elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
-        elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
-        elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
-        elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
-        elseif s.mode=="power" and #(s.powerTargets or {})>0 then hint.Text="COLLECT A POWER • magnet, jump or dash"
-        elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
-        elseif s.identity then hint.Text=s.identity.name..(s.identity.open and " • launch rings ready" or (" • rings open in "..(s.identity.eta or 0).."s"))
-        else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
+        hint.Text=Experience.roundHint(s,workspace:GetServerTimeNow())
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
         local reward=s.careerReward
