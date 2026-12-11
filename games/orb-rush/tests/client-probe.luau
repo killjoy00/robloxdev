@@ -247,6 +247,21 @@ local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=b
     cameraFX=view.cameraFX,bank=view.bank,white=view.white,cyan=view.cyan,gold=view.gold,purple=view.purple,colors=view.colors})
 assert(handler,"effect listener not installed")
 effects.update(nil,110,root,true)
+-- Regression: the lobby checkpoint needs the Vector3, not the trial state table.
+local lobbyState=table.clone(state)
+lobbyState.playing=false; lobbyState.inMatch=false; lobbyState.queued=false; lobbyState.tutorial=3
+lobbyState.activityTarget=nil; lobbyState.trial={next=1}; lobbyState.trialTarget=Vector3.new(8,100,0)
+effects.update(lobbyState,110.01,root,true)
+local markerFolder=workspace:FindFirstChild("Local Orb Rush Effects")
+local checkpoint=markerFolder and markerFolder:FindFirstChild("Next checkpoint")
+assert(checkpoint and (checkpoint.Position-(lobbyState.trialTarget-Vector3.new(0,2.62,0))).Magnitude<.01,"lobby checkpoint position")
+lobbyState.trialTarget={next=1}
+effects.update(lobbyState,110.02,root,true)
+assert(not markerFolder:FindFirstChild("Next checkpoint"),"invalid checkpoint position was not cleared")
+lobbyState.trialTarget=Vector3.new(8,100,0); lobbyState.queued=true
+effects.update(lobbyState,110.03,root,true)
+assert(not markerFolder:FindFirstChild("Next checkpoint"),"checkpoint shown while queued")
+effects.update(nil,110.04,root,true)
 handler("pickup","purple",root.Position+Vector3.new(3,0,0),5)
 assert(lastPriority==2 and string.find(lastText,"+5",1,true))
 handler("bank",12,root.Position,Vector3.zero)

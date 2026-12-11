@@ -449,7 +449,7 @@ end
         chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))
         chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="DASH RECHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
-    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and state.trial
+    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trial and typeof(state.trialTarget)=="Vector3" and state.trialTarget
     if trialTarget then
         if not trialMarker then
             trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)

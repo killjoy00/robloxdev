@@ -15,6 +15,7 @@ local Screen=require(RS.Shared:WaitForChild("ScreenComposition"))
 local Ballot=require(RS.Shared:WaitForChild("TrialBallot"))
 local chatFocus=require(script.Parent:WaitForChild("ChatFocus")).create()
 local GuiService=game:GetService("GuiService")
+local StarterGui=game:GetService("StarterGui")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
 local fxEvent=RS:WaitForChild("OrbRushFX")
@@ -61,6 +62,23 @@ local function layout()
     compact=plan.compact
     HudLayout.apply(view,plan,prefs)
 end
+-- The native roster can cover the compact match HUD. Keep native chat and
+-- restore the player's previous roster preference outside the compact match.
+local priorPlayerList=nil
+local function setCompactPlayerList(hidden)
+    if hidden then
+        if priorPlayerList~=nil then return end
+        local ok,prior=pcall(function()
+            local enabled=StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+            return enabled
+        end)
+        if ok then priorPlayerList=prior end
+    elseif priorPlayerList~=nil then
+        local ok=pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,priorPlayerList) end)
+        if ok then priorPlayerList=nil end
+    end
+end
 local function visibility()
     if not state or not plan then return end
     local lobby=not state.inMatch and not (state.phase=="RESULTS" and state.wasParticipant)
@@ -87,6 +105,7 @@ local function visibility()
     -- restore the player's prior chat state immediately when closed.
     chatFocus.set(voting or profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
+    setCompactPlayerList(compact and (state.inMatch or result.Visible))
     local scoreModal=state.playing and showScores and plan.short
     top.Visible=(state.inMatch or result.Visible) and not scoreModal
     dash.Visible=state.playing or (lobby and not state.queued and state.tutorial==2 and not profileOpen and not voting and not cameraFX.watching)
@@ -125,7 +144,7 @@ quickPlay.changed=function()
     showCareer=false
     visibility()
 end
-gui.Destroying:Connect(function() chatFocus.set(false) end)
+gui.Destroying:Connect(function() chatFocus.set(false); setCompactPlayerList(false) end)
 local viewportConnection=nil
 local function hookCamera()
     if viewportConnection then viewportConnection:Disconnect(); viewportConnection=nil end
