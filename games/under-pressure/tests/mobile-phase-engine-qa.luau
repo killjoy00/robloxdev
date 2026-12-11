@@ -25,10 +25,10 @@ local function check(v,msg)assert(v,msg);checks+=1 end
 local function note(k,v)results[k]=v;print("DT_PHASE",k,v)end
 local function count(p,cls)local n=0;for _,x in ipairs(p:GetChildren())do if x:IsA(cls)then n+=1 end end;return n end
 local function push(s)
- social:update(s);social:resize(plan,false,s.phase=="dive" and not social.watching)
+ social:update(s);social:resize(plan,false,s.phase=="break" or s.phase=="dive")
  O.update(outcome,s);O.resize(outcome,plan,s.phase=="finished")
  E.update(exterior,s);E.resize(exterior,plan);E.setEmpty(exterior,#L.roster(s)==0)
- local show,console=M.presentation(plan.compact,s.phase,s.phase=="dive" and not social.watching,social.panel.Visible,O.pending(outcome))
+ local show,console=M.presentation(plan.compact,s.phase,s.phase=="dive" and not social.watching,social.panel.Visible,O.pending(outcome),s.phase=="break" or social.watching==true)
  outcome.frame.Visible=show
  E.show(exterior,not show and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or s.phase=="finished" and s.last and s.last.imploded==true))
  return show,console
@@ -72,12 +72,15 @@ for round=1,6 do
   show,console=push(s);escapes+=1
   check(s.phase=="dive" and social.watching and social.party.canPlay and not social.party.gameBox.Visible and console and not show,"escape did not offer optional spectator game")
   check(#exterior.pods==1,"escaped diver pod missing")
+  check(social.panel.Visible and social.page=="deck","rescue did not auto-open")
+  check(social.party.live.Visible and #social.party.liveRigs==2 and string.find(social.party.liveText.Text,"pts to bank",1,true)~=nil,"public live rescue missing")
+  social.panel.Visible=false;push(s);check(not social.panel.Visible,"dismissed rescue reopened automatically")
   social.open("deck","Rescue")
   push(s)
   check(social.panel.Visible,"repeated same-state update closed rescue")
   check(social.focus==nil,"unexpected spectator focus")
   social.focus="1002";social.deckKey="";push(s)
-  check(social.focus=="1002","selected named survivor not retained")
+  check(social.focus=="1002" and #social.party.liveRigs==1,"selected named survivor not retained")
   plan=M.plan(390,650);social:resize(plan,false,false);E.resize(exterior,plan);O.resize(outcome,plan,false)
   check(social.party.tiles[1].Size.Y.Offset>=44 and social.close.Size.Y.Offset>=44,"rotation lost touch targets")
   plan=M.plan(570,240);rotation+=1
@@ -91,8 +94,7 @@ for round=1,6 do
  show,console=push(s);rounds+=1
  check(s.phase==(finished and "finished" or "break") and s.last.imploded,"expected resolved implosion")
  if round%2==1 then
-  check(social.panel.Visible and social.page=="deck" and not show and not console,"deliberately opened rescue drawer lost on intermission")
-  social.panel.Visible=false;show,console=push(s)
+  check(not social.panel.Visible and show and not console,"resolved rescue should yield to result ceremony")
  end
  check(O.pending(outcome) and show and not console and outcome.stage=="collapse","result did not own mobile area after closing drawer")
  check(not social.party.gameBox.Visible and not social.party.root.Visible,"rescue game survived round")
@@ -116,7 +118,7 @@ for round=1,6 do
  end
  social.open("scores","Live standings")
  local same=snap();show,console=push(same)
- check(social.panel.Visible and not show and not console,"drawer did not outrank results")
+ check(social.panel.Visible and not show and (finished and not console or not finished and console),"drawer did not preserve intermission console")
  social.panel.Visible=false;show,console=push(same)
  check(show and not console,"undismissed result did not resume")
  outcome.dismissed=true;show,console=push(same)
@@ -135,6 +137,12 @@ for i=1,3 do
  assert(T.advance(lesson,st.deadline))
 end
 push(T.snapshot(lesson));check(lesson.state.phase=="finished" and not O.pending(outcome),"lesson should not show normal expedition overlay")
+-- Mega launch rendering uses representative rigs, not a truncated public result.
+local mega=table.clone(snap());mega.match=mega.match+100;mega.round=1;mega.phase="break";mega.players={};local escaped={}
+for i=1,100 do local qid=tostring(1000+i);table.insert(escaped,qid);table.insert(mega.players,{id=qid,name="Diver "..i,animal="otter",suit="classic",status="escaped",total=1,earned=1})end
+mega.last={depth=100,escaped=escaped,imploded=false};E.update(exterior,mega);E.show(exterior,true);exterior.lastFrame=-100;E.frame(exterior,mega,100,true)
+check(#exterior.pods==12 and exterior.launchCount==100 and #mega.last.escaped==100,"Mega public results or exterior budget incorrect")
+check(exterior.beatLabel.Text=="100 pods released","resolved public launch count not displayed")
 note("checks",checks);note("resolved_rounds",rounds);note("local_escape_rounds",escapes);note("local_loss_rounds",losses);note("portrait_rotations",rotation);note("banked_total_before_rematch",lastTotal)
 gui:Destroy()
 return "DT_MOBILE_ENGINE_COMPLETE",results
