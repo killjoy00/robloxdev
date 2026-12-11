@@ -93,13 +93,13 @@ view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings
 assert(view.career:FindFirstChild("Career content"):FindFirstChildWhichIsA("GuiObject"),"missing deposit locker")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
-local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0)}
+local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}
 guide.update(state,root,100)
-assert(view.guideText.Text=="PRESS DASH" and not view.arrow.Visible,"tutorial dash overridden")
+assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true) and view.arrow.Visible,"first bank guidance missing")
 state.tutorial=0; guide.update(state,root,101)
 assert(string.find(view.guideText.Text,"PRACTICE ORB",1,true) and view.arrow.Visible)
 state.tutorial=1; guide.update(state,root,102)
-assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true))
+assert(string.find(view.guideText.Text,"BOOST PAD",1,true) and view.arrow.Visible)
 state.tutorial=3; guide.update(state,root,103)
 assert(string.find(view.guideText.Text,"TRIAL START",1,true))
 state.playing=true; state.inMatch=true; state.mode="haul"; state.carry=11; state.capacity=12; state.seconds=50

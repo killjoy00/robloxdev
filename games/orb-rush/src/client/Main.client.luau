@@ -301,9 +301,9 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif cameraFX.watching then hint.Text="WATCHING "..(watchingName or "match")
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
-    elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
-    elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
-    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
+    elseif s.tutorial==1 then hint.Text="2/3 • Run across the speed pad"
+    elseif s.tutorial==2 then hint.Text="3/3 • Bank the orb; dash optional"
+    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • voting optional") end
     for i,row in ipairs(leaderRows) do
         view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end
