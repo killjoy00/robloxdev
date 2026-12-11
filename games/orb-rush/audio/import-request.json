@@ -1,0 +1,15 @@
+{
+  "batch": "orb-audio-v1",
+  "assets": [
+    "lobby",
+    "match",
+    "rush",
+    "pickup",
+    "rare",
+    "bank",
+    "dash",
+    "countdown",
+    "event",
+    "finish"
+  ]
+}

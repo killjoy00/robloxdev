@@ -1,0 +1,55 @@
+{
+  "source_commit": "31e4dd7bec5937014e79ff8a0fafef2c9e50a0f0",
+  "workflow_run": 47942969030,
+  "artifact": 16113434000,
+  "models": {
+    "spark-orb": {
+      "asset_id": "105001026456879",
+      "moderation": "Approved",
+      "triangles": 1128,
+      "sha256": "ad25db6e028244b45ecc3277197ad644207c0d2d58cfe918540569f1d62ca880"
+    },
+    "sun-orb": {
+      "asset_id": "118640073175401",
+      "moderation": "Approved",
+      "triangles": 752,
+      "sha256": "f5c3fa1a0b116ba7802bbd4d222fd596198529d2a74682f30855d9f3d262919f"
+    },
+    "nova-orb": {
+      "asset_id": "70407693418724",
+      "moderation": "Approved",
+      "triangles": 828,
+      "sha256": "67514683682d55ee15dcd3adf1fe5bb497414842a3b3b09bc06114268dd90718"
+    },
+    "companion-head": {
+      "asset_id": "97128870173580",
+      "moderation": "Approved",
+      "triangles": 3448,
+      "sha256": "4332c595bbda70de0c63bf9639b735c3dd53ba4680c3242bd22c2c7f4c454e7a"
+    },
+    "companion-torso": {
+      "asset_id": "125550464365145",
+      "moderation": "Approved",
+      "triangles": 3352,
+      "sha256": "cbbca6cfcd807b1ccb6978a29a1eca8aa367785c587fc830a9bd200371e58575"
+    },
+    "companion-shoulder": {
+      "asset_id": "87203164052420",
+      "moderation": "Approved",
+      "triangles": 888,
+      "sha256": "e7bac8a396c9a60517201b42a8a8a42cf954b60a38cd6e18d1dda1c79468288f"
+    },
+    "companion-hand": {
+      "asset_id": "98868399875469",
+      "moderation": "Approved",
+      "triangles": 1248,
+      "sha256": "c1bbe0d6c57ff1c1c6b6a42bdcd9aa9312cc253f0eb1d30f74bbcf2e3d76291a"
+    },
+    "companion-boot": {
+      "asset_id": "98864871289310",
+      "moderation": "Approved",
+      "triangles": 1672,
+      "sha256": "72a9d590ee21eacb70e45e7d5ed16ee159bb8d3e3c90663938dc22f344e1496e"
+    }
+  }
+}

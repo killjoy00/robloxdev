@@ -1,0 +1,11 @@
+{
+  "batch": "orb-arena-score-v2",
+  "assets": [
+    "stadium",
+    "sky",
+    "temple",
+    "reactor",
+    "frost",
+    "harbor"
+  ]
+}

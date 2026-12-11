@@ -1,0 +1,59 @@
+{
+  "source_commit": "30d184662ffe32234127beedc185388d64bb175b",
+  "import_run": 47835008876,
+  "artifact": 16065593807,
+  "universe_id": "10780662936",
+  "permission_http": 200,
+  "assets": {
+    "lobby": {
+      "asset_id": "122021305389817",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "match": {
+      "asset_id": "111364284419693",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "rush": {
+      "asset_id": "96938352210826",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "pickup": {
+      "asset_id": "83915882074139",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "rare": {
+      "asset_id": "127283280164557",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "bank": {
+      "asset_id": "140620752603409",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "dash": {
+      "asset_id": "77564714465712",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "countdown": {
+      "asset_id": "122146017045762",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "event": {
+      "asset_id": "77199587572860",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "finish": {
+      "asset_id": "135798634976014",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    }
+  }
+}

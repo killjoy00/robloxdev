@@ -1,0 +1,23 @@
+name: Orb Rush development store art package
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/assets/package-request.json]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render original vector artwork and validate PNG sizes
+        run: |
+          python3 -m venv /tmp/orb-art-env
+          /tmp/orb-art-env/bin/pip install --quiet CairoSVG==2.7.1
+          /tmp/orb-art-env/bin/python games/orb-rush/assets/export_launch.py orb-store-media
+          cp games/orb-rush/assets/LAUNCH-LISTING.md orb-store-media/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orb-rush-store-media
+          path: orb-store-media/

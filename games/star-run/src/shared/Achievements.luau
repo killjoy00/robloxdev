@@ -20,4 +20,15 @@ function A.eligible(p)
     if (p.bestHop or 0)>=1000 and p.bestHop<=60000 then eligible.hop=true end
     return eligible
 end
+-- Inject the platform service so duplicate checks, disabled badges and
+-- transport failures can be tested without awarding real player badges.
+function A.project(service,userId,id)
+    local ok,has=pcall(service.UserHasBadgeAsync,service,userId,id)
+    if not ok then return false end
+    if has then return true end
+    local infoOK,info=pcall(service.GetBadgeInfoAsync,service,id)
+    if not infoOK or not info or not info.IsEnabled then return false end
+    local awarded,result=pcall(service.AwardBadgeAsync,service,userId,id)
+    return awarded and result==true
+end
 return A

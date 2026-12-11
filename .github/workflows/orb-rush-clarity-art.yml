@@ -1,0 +1,27 @@
+name: Orb Rush companion clarity art
+on:
+  push:
+    branches: [orb-rush/clarity-pass]
+    paths: [games/orb-rush/mesh/clarity-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-clarity-v6
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate original smooth limb geometry
+        run: python3 games/orb-rush/mesh/clarity_kit.py orb-clarity-output
+      - name: Import original models without publication
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import-clarity.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-clarity-art-receipts
+          path: orb-clarity-output/

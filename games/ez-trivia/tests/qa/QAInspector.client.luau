@@ -76,7 +76,7 @@ btn("Play sound cue sequence",function()
         end
     end)
 end)
-for _,fixture in ipairs({"Lobby","Vote","Classic intro","Long question","Flag question","Diagram question","Correct reveal","Wrong reveal","Classic results","Team question","Team results","Survival question","Eliminated","Rapid question","Rapid results","Daily home","Daily question","Daily reveal","Daily finished","Practice question","Lightning question","Flag Quest","Arcade complete","Career","Club","Gallery","Friends","Private practice"}) do
+for _,fixture in ipairs({"First welcome","First intro","First question","First correct","First missed","First no pick","Shared victory","No winner","Team draw","Survival results","Lobby","Vote","Classic intro","Long question","Flag question","Diagram question","Correct reveal","Wrong reveal","Classic results","Team question","Team results","Survival question","Eliminated","Rapid question","Rapid results","Daily home","Daily question","Daily reveal","Daily finished","Practice question","Lightning question","Flag Quest","Arcade complete","Career","Club","Gallery","Friends","Private practice"}) do
     btn(fixture,function() panel.Visible=false;remote:FireServer(fixture) end)
 end
 local function togglePanel()
@@ -89,6 +89,6 @@ remote.OnClientEvent:Connect(function(kind,value,serial)
         for _,n in ipairs({"CareerPanel","DailyCompetition","Clubhouse","FriendsRoom","LobbyWarmup","RoomInvitation"}) do local item=root:FindFirstChild(n);if item then item.Visible=false end end
     elseif kind=="fixture" then
         name=value
-        task.delay(.5,function() if name==value then audit() end end)
+        task.delay(1.7,function() if name==value then audit() end end)
     end
 end)

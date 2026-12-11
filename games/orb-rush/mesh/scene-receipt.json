@@ -1,0 +1,80 @@
+{
+  "source_commit": "e0683e2baa3ccd0abd0de7def7ea17ae76ded480",
+  "workflow_run": 47846520540,
+  "model_artifact": 16072335557,
+  "audio_artifact": 16071382464,
+  "models": {
+    "stadium-arch": {
+      "asset_id": "98268719709051",
+      "moderation": "Approved",
+      "triangles": 1296
+    },
+    "sky-engine": {
+      "asset_id": "108861365191884",
+      "moderation": "Approved",
+      "triangles": 840
+    },
+    "temple-portal": {
+      "asset_id": "117612421319371",
+      "moderation": "Approved",
+      "triangles": 728
+    },
+    "reactor-core": {
+      "asset_id": "85274892876624",
+      "moderation": "Approved",
+      "triangles": 960
+    },
+    "frost-crystal": {
+      "asset_id": "113375104022000",
+      "moderation": "Approved",
+      "triangles": 432
+    },
+    "harbor-crane": {
+      "asset_id": "89631848598578",
+      "moderation": "Approved",
+      "triangles": 348
+    },
+    "runner-helmet": {
+      "asset_id": "84089232876724",
+      "moderation": "Approved",
+      "triangles": 384
+    },
+    "runner-armor": {
+      "asset_id": "95603377616346",
+      "moderation": "Approved",
+      "triangles": 432
+    }
+  },
+  "music": {
+    "stadium": {
+      "asset_id": "85810469384278",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "sky": {
+      "asset_id": "132422707501406",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "temple": {
+      "asset_id": "80187525712380",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "reactor": {
+      "asset_id": "101453022811097",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "frost": {
+      "asset_id": "103111860781374",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    },
+    "harbor": {
+      "asset_id": "74086454293125",
+      "moderation_at_import": "Reviewing",
+      "universe_use_granted": true
+    }
+  }
+}

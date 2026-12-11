@@ -1,0 +1,79 @@
+{
+  "source_commit": "dc1dc155bd29a8e06c79ea1bc738741b4f023c60",
+  "workflow_run": 47925824521,
+  "artifact": 16107693122,
+  "models": {
+    "stadium-arch-low": {
+      "asset_id": "114833502328741",
+      "moderation": "Approved",
+      "triangles": 288,
+      "sha256": "70b427343a2df9e51275d75017e5e30dd2361fabea4fc7242100b69c29430fbd"
+    },
+    "sky-engine-low": {
+      "asset_id": "117889484060488",
+      "moderation": "Approved",
+      "triangles": 216,
+      "sha256": "25b342ddae65bd6a8045becbef3e04a657597eedd41c39c5a486f34a72605dc9"
+    },
+    "temple-portal-low": {
+      "asset_id": "126471911920842",
+      "moderation": "Approved",
+      "triangles": 168,
+      "sha256": "65671b3822fdbd98728c8f59f7d90c0197253ba31c7787263a893e1973a3efbe"
+    },
+    "reactor-core-low": {
+      "asset_id": "135723520923512",
+      "moderation": "Approved",
+      "triangles": 264,
+      "sha256": "8e9436f643d7b65c7d3d56f3f324420562ebcfc1c8d6a74747c9f52a298a7f85"
+    },
+    "frost-crystal-low": {
+      "asset_id": "89622136080605",
+      "moderation": "Approved",
+      "triangles": 128,
+      "sha256": "c3b66974e6e89811456baa15245038e7febd90bb1c10ef2879aa2e60955d6999"
+    },
+    "harbor-crane-low": {
+      "asset_id": "89077513397654",
+      "moderation": "Approved",
+      "triangles": 144,
+      "sha256": "4d5352d1ad4da873aa7bce70f93874b5b8d5f2ff0e4cb92f2ecf4710a1f676d2"
+    },
+    "transit-kiosk": {
+      "asset_id": "112792033562108",
+      "moderation": "Approved",
+      "triangles": 288,
+      "sha256": "ce5227bf1caadb4fbd375bd20aacc24c5fcb18443fd6288677a297852512e39c"
+    },
+    "transit-kiosk-low": {
+      "asset_id": "72686406448582",
+      "moderation": "Approved",
+      "triangles": 120,
+      "sha256": "5c97e89dfdc096f86ed995ac3cf5882c14b0295d456c8f7dbc779f19e1209cf5"
+    },
+    "temple-relic": {
+      "asset_id": "119470649410699",
+      "moderation": "Approved",
+      "triangles": 744,
+      "sha256": "5c0227654fb3d90209513044d27f140be2da7bd8a421c5eef13699c6078489f9"
+    },
+    "temple-relic-low": {
+      "asset_id": "108310593256194",
+      "moderation": "Approved",
+      "triangles": 120,
+      "sha256": "faddb6c9a4aab6fbe3da9ec106e64b6a3ee84519d2fa05f173579e936fef4ab6"
+    },
+    "utility-station": {
+      "asset_id": "75714335541177",
+      "moderation": "Approved",
+      "triangles": 596,
+      "sha256": "3495daa7ea8f6a53d168cece5c674c05c181d83c754d70fae261e2c2b6d9bd83"
+    },
+    "utility-station-low": {
+      "asset_id": "103237600007490",
+      "moderation": "Approved",
+      "triangles": 208,
+      "sha256": "fa9834cf9e2786ae95772bf0fe0f2ad4bc58fcc1c2f228637a49d0e999a7234f"
+    }
+  }
+}

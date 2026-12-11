@@ -1,0 +1,119 @@
+-- Polished close-range collectible display. Rotate the actual jewel meshes
+-- locally, never the authoritative root. No orbiting filler cubes.
+local A={}
+local keys={cyan="spark-orb",gold="sun-orb",purple="nova-orb"}
+local function release(entry)
+    for _,connection in ipairs(entry.connections) do connection:Disconnect() end
+    for p,old in pairs(entry.hidden) do if p.Parent then p.LocalTransparencyModifier=old end end
+    entry.proxy:Destroy()
+end
+local function make(root,parent)
+    local key=keys[root:GetAttribute("Kind")]
+    local model=root:FindFirstChild("Orb jewel") or (key and root:FindFirstChild("Imported "..key))
+    if not model or not model:IsA("Model") then return nil end
+    local original={}
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") then table.insert(original,p) end end
+    if #original==0 or #original>20 then return nil end
+    local proxy=model:Clone()
+    if not proxy then return nil end
+    local n=0; local parts={}
+    for _,p in ipairs(proxy:GetDescendants()) do
+        if p:IsA("BasePart") then
+            n+=1; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+            p.LocalTransparencyModifier=0
+            table.insert(parts,{part=p,offset=p:GetAttribute("OrbRushOrbOffset") or root.CFrame:ToObjectSpace(p.CFrame)})
+            for _,child in ipairs(p:GetChildren()) do
+                if not (child:IsA("SurfaceAppearance") or child:IsA("Decal") or child:IsA("Texture")) then child:Destroy() end
+            end
+        end
+    end
+    if n~=#original then proxy:Destroy(); return nil end
+    proxy.WorldPivot=root.CFrame
+    proxy.Name="Animated "..key
+    proxy.Parent=parent
+    local hidden={}
+    for _,p in ipairs(original) do hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
+    local entry={proxy=proxy,parts=parts,hidden=hidden,generation=root:GetAttribute("Generation"),source=model,count=n,dirty=false,connections={}}
+    local function changed(p)
+        if p:IsA("BasePart") then entry.dirty=true end
+    end
+    -- A partially streamed model can gain/lose mesh pieces without changing
+    -- its Generation or parent. Rebuild the whole local jewel together.
+    entry.connections={model.DescendantAdded:Connect(changed),model.DescendantRemoving:Connect(changed)}
+    return entry
+end
+function A.create(parent)
+    local folder=Instance.new("Folder"); folder.Name="Local polished collectibles"; folder.Parent=parent
+    local entries={}
+    local candidates={}
+    local nextScan=0
+    local self={}
+    function self.update(orbs,focus,t,quality,motion)
+        if t>=nextScan then
+            nextScan=t+.25; table.clear(candidates)
+            if focus then
+                for _,root in ipairs(orbs:GetChildren()) do
+                    if root:IsA("BasePart") and keys[root:GetAttribute("Kind")] then
+                        local distance=(root.Position-focus).Magnitude
+                        table.insert(candidates,{root=root,distance=distance})
+                    end
+                end
+                table.sort(candidates,function(a,b) return a.distance<b.distance end)
+            end
+        end
+        local alive={}
+        local animated=0
+        local cap=quality.avatarDistance<=48 and 5 or (quality.avatarDistance<=72 and 10 or 14)
+        local range=math.min(quality.orbDistance,quality.avatarDistance<=48 and 24 or 40)
+        local labelled,lit,sparkled=0,0,0
+        for _,candidate in ipairs(candidates) do
+            local root=candidate.root
+            if root.Parent~=orbs then continue end
+            local kind=root:GetAttribute("Kind")
+            if not keys[kind] then continue end
+            local distance=focus and (root.Position-focus).Magnitude or math.huge
+            local light=root:FindFirstChildOfClass("PointLight")
+            if light then
+                light.Enabled=kind~="cyan" and distance<range and lit<3
+                if light.Enabled then lit+=1 end
+                light.Brightness=.28+(motion and .07*(.5+.5*math.sin(t*2.2+root.Position.X*.23)) or .03)
+            end
+            local emitter=root:FindFirstChildWhichIsA("ParticleEmitter",true)
+            if emitter then
+                emitter.Enabled=kind=="purple" and motion and distance<14 and quality.particles>.3 and sparkled<2
+                if emitter.Enabled then sparkled+=1 end
+            end
+            local tag=root:FindFirstChild("Orb value")
+            if tag and tag:IsA("BillboardGui") then
+                tag.Enabled=distance<15 and labelled<3
+                if tag.Enabled then labelled+=1 end
+            end
+            if motion and distance<range and animated<cap then
+                local e=entries[root]
+                if e then
+                    local valid=not e.dirty and e.generation==root:GetAttribute("Generation") and e.source.Parent==root
+                    if valid then for p in pairs(e.hidden) do if not p:IsDescendantOf(e.source) then valid=false; break end end end
+                    if not valid then release(e); entries[root]=nil; e=nil end
+                end
+                if not e then e=make(root,folder); entries[root]=e end
+                if e then
+                    animated+=1; alive[root]=true
+                    local phase=t+root.Position.X*.071+root.Position.Z*.053
+                    local lift=math.sin(phase*2.3)*.12
+                    local yaw=phase*(kind=="cyan" and .75 or (kind=="gold" and .92 or .58))
+                    local tilt=kind=="purple" and .12*math.sin(phase*1.4) or .04*math.sin(phase*2)
+                    local frame=CFrame.new(root.Position+Vector3.new(0,lift,0))*CFrame.Angles(tilt,yaw,tilt*.4)
+                    -- Explicit part offsets, not a stale streamed Model pivot.
+                    for _,piece in ipairs(e.parts) do piece.part.CFrame=frame*piece.offset end
+                end
+            end
+        end
+        for root,e in pairs(entries) do if not alive[root] then release(e); entries[root]=nil end end
+    end
+    function self.destroy()
+        for _,e in pairs(entries) do release(e) end
+        table.clear(entries); folder:Destroy()
+    end
+    return self
+end
+return A

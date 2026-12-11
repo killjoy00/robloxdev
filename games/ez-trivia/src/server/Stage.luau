@@ -4,6 +4,8 @@ local Lighting=game:GetService("Lighting")
 local Tween=game:GetService("TweenService")
 local R=require(game:GetService("ReplicatedStorage").Shared.Rules)
 local Modes=require(game:GetService("ReplicatedStorage").Shared.Modes)
+local Show=require(game:GetService("ReplicatedStorage").Shared.ShowFlow)
+local Season=require(game:GetService("ReplicatedStorage").Shared.Season)
 local FlagView=require(game:GetService("ReplicatedStorage").Shared.FlagView)
 local Themes=require(script.Parent.Themes)
 local LobbyDecor=require(script.Parent.LobbyDecor)
@@ -181,16 +183,22 @@ function Stage.new()
     text(board,"Title",UDim2.fromScale(.04,.03),UDim2.fromScale(.92,.17),"LIVE STANDINGS",gold,Enum.Font.GothamBlack)
     self.board=text(board,"Top five",UDim2.fromScale(.04,.23),UDim2.fromScale(.92,.73),"GET READY",ice)
     -- Podium display is safely outside the answer zones and has no scoring role.
-    self.podiums={}
-    for i,place in ipairs({{0,1.2},{-6,.8},{6,.5}}) do
-        local p=part(a,"Podium "..i,Vector3.new(5,place[2],4),Vector3.new(place[1],place[2]/2,33),i==1 and C(145,110,49) or steel)
-        local lip=strip(polish,"Podium illuminated edge",Vector3.new(4.8,.09,.12),Vector3.new(place[1],place[2]-.08,30.96),i==1 and gold or C(107,172,255));lip.CastShadow=false
-        local g=face(p,Enum.NormalId.Front,300,90)
-        text(g,"Rank",UDim2.fromScale(0,0),UDim2.fromScale(1,1),tostring(i),ice,Enum.Font.GothamBlack)
-        local m=part(a,"Podium label anchor",Vector3.new(.2,.2,.2),Vector3.new(place[1],5.2,33),gold,nil,false)
+    self.podiums={};self.podiumRankLabels={};self.podiumLips={}
+    for i,place in ipairs(Show.PodiumSlots) do
+        local x,y=place.x,place.height
+        local p=part(a,"Podium "..i,Vector3.new(5,y,4),Vector3.new(x,y/2,33),steel)
+        local lip=strip(polish,"Podium illuminated edge",Vector3.new(4.8,.09,.12),Vector3.new(x,y-.08,30.96),C(107,172,255));lip.CastShadow=false
+        self.podiumLips[i]=lip
+        local g=face(p,Enum.NormalId.Front,450,110)
+        self.podiumRankLabels[i]=text(g,"Rank",UDim2.fromScale(.04,.06),UDim2.fromScale(.92,.88),"SHOWTIME",ice,Enum.Font.GothamBlack)
+        -- Label above heads rather than across their faces.
+        local m=part(a,"Podium label anchor",Vector3.new(.2,.2,.2),Vector3.new(x,7.65,33),gold,nil,false)
         m.Transparency=1
-        local b=Instance.new("BillboardGui");b.Adornee=m;b.Size=UDim2.fromScale(6,1.5);b.MaxDistance=65;b.LightInfluence=0;b.Parent=m
+        local b=Instance.new("BillboardGui");b.Adornee=m;b.Size=UDim2.fromScale(5.6,1.05);b.MaxDistance=110;b.LightInfluence=0;b.Parent=m
         self.podiums[i]=text(b,"Winner",UDim2.fromScale(0,0),UDim2.fromScale(1,1),"",gold)
+        for _,z in ipairs({30.82,35.18}) do
+            strip(polish,"Podium floor trim",Vector3.new(5.4,.045,.12),Vector3.new(x,.205,z),C(94,135,193)).CastShadow=false
+        end
     end
     self.lobby=LobbyDecor.build(a)
     local spawn=Instance.new("SpawnLocation")
@@ -241,7 +249,7 @@ function Stage:phase(phase,q,index,mode)
     end
     local spec=Modes.spec(mode,index or 1,R.roundSpec(index or 1))
     self.title.Text="EZ TRIVIA / "..((index or 0)>0 and spec.name or "SHOWDOWN")
-    if phase~="results" then for _,p in ipairs(self.podiums) do p.Text="" end end
+    if phase~="results" then for i,p in ipairs(self.podiums) do p.Text="";self.podiumRankLabels[i].Text="SHOWTIME";self.podiumLips[i].Color=C(107,172,255) end end
     for _,l in ipairs(self.lights) do
         l.Color=phase=="results" and gold or (phase=="reveal" and green or ice)
         local tween=Tween:Create(l,TweenInfo.new(.45,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=phase=="results" and 2.8 or phase=="reveal" and 2.2 or 1.6});tween:Play();table.insert(self.tweens,tween)
@@ -268,15 +276,15 @@ function Stage:standings(rows,winners,mode,played)
             for _,r in ipairs(rows) do if r.id==id then table.insert(places,r.name) end end
         end
         self.prompt.Text=#places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
-        local ranked={}
-        for _,r in ipairs(rows) do if r.active and (table.find(winners,r.id) or r.attempts==(mode=="rapid" and 5 or mode=="survival" and played or R.Rounds)) then table.insert(ranked,r) end end
-        table.sort(ranked,function(a,b)
-            local aw,bw=table.find(winners,a.id)~=nil,table.find(winners,b.id)~=nil
-            if aw~=bw then return aw end
-            if a.points~=b.points then return a.points>b.points end
-            return a.id<b.id
-        end)
-        for i=1,3 do self.podiums[i].Text=ranked[i] and ranked[i].name or "" end
+        local ranked=Season.podium(rows,winners,mode,played)
+        for i=1,3 do
+            local row=ranked[i]
+            local won=row and table.find(winners,row.id)~=nil
+            self.podiums[i].Text=row and row.name or ""
+            self.podiums[i].TextColor3=won and gold or ice
+            self.podiumRankLabels[i].Text=row and Show.podiumLabel(row,winners,mode) or "SHOWTIME"
+            self.podiumLips[i].Color=won and gold or C(107,172,255)
+        end
     end
 end
 function Stage:distribution(counts,skipped,correct)
@@ -302,20 +310,42 @@ function Stage:teamScore(summary,phase,winner,result,swing)
         self.prompt.Text=winner>0 and ((winner==1 and "RED" or "BLUE").." TEAM WINS!") or result=="incomplete" and "TEAM MATCH INCOMPLETE" or "TEAM DRAW!"
     end
 end
-function Stage:ceremony(won,teamWinner,podiumStyle)
+function Stage:ceremony(won,teamWinner,podiumStyle,ranked,winners,mode)
     for _,t in ipairs(self.celebrationTweens or {}) do t:Cancel() end;self.celebrationTweens={}
     if self.celebration then self.celebration:Destroy() end
-    if not won then self.celebration=nil;return end
     local folder=Instance.new("Folder");folder.Name="Podium celebration";folder.Parent=self.model;self.celebration=folder
     local celebrationColor=teamWinner==1 and C(246,87,109) or teamWinner==2 and C(67,160,255) or gold
+    local function valid() return folder.Parent~=nil and self.celebration==folder end
+    -- Illuminate finalists in reverse order, then give actual winners a
+    -- distinct gold/team-color spotlight. Draws get neutral finalist lights.
+    for i,slot in ipairs(Show.PodiumSlots) do
+        local row=ranked and ranked[i]
+        if row then
+            local champion=table.find(winners or {},row.id)~=nil
+            local anchor=part(folder,"Finalist light "..i,Vector3.new(.2,.2,.2),Vector3.new(slot.x,5.6,31.7),ice,nil,false)
+            anchor.Transparency=1
+            local light=Instance.new("PointLight");light.Range=12;light.Color=champion and celebrationColor or ice;light.Brightness=0;light.Parent=anchor
+            task.delay((3-i)*.32,function()
+                if not valid() then return end
+                local t=Tween:Create(light,TweenInfo.new(.32,Enum.EasingStyle.Sine),{Brightness=champion and 3.5 or 1.35});t:Play();table.insert(self.celebrationTweens,t)
+            end)
+        end
+    end
+    if not won then return end
     for i,x in ipairs({-10,10}) do
         local p=part(folder,"Celebration fountain",Vector3.new(.2,.2,.2),Vector3.new(x,1,33),gold,nil,false)
         p.Transparency=1
         local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(celebrationColor,ice);e.Lifetime=NumberRange.new(1.2,2.5);e.Speed=NumberRange.new(8,15)
-        e.Rate=18;e.SpreadAngle=Vector2.new(24,24);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
+        e.Rate=0;e.SpreadAngle=Vector2.new(30,30);e.Acceleration=Vector3.new(0,-5,0);e.LightEmission=.65
         e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(1,0)})
-        e.Parent=p;e:Emit(40)
-        local l=Instance.new("PointLight");l.Color=celebrationColor;l.Range=15;l.Brightness=2;l.Parent=p
+        e.Parent=p
+        local l=Instance.new("PointLight");l.Color=celebrationColor;l.Range=15;l.Brightness=0;l.Parent=p
+        task.delay(.72,function()
+            if not valid() then return end
+            e:Emit(48)
+            local t=Tween:Create(l,TweenInfo.new(.24),{Brightness=2.4});t:Play();table.insert(self.celebrationTweens,t)
+        end)
+        task.delay(2.2,function() if valid() then e:Emit(20) end end)
     end
     if podiumStyle=="crownPodium" then
         for i=1,12 do

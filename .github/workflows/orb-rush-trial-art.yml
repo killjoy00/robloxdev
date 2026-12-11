@@ -1,0 +1,27 @@
+name: Orb Rush trial art refresh
+on:
+  push:
+    branches: [orb-rush/trial-polish]
+    paths: [games/orb-rush/mesh/trial-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-trial-v5
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate original smooth-normal GLBs
+        run: python3 games/orb-rush/mesh/trial_kit.py orb-trial-output
+      - name: Import models without publication
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import-trial.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-trial-art-receipts
+          path: orb-trial-output/

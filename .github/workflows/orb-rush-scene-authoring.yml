@@ -1,0 +1,39 @@
+name: Orb Rush scene and arena score asset authoring
+on:
+  push:
+    branches: [orb-rush/arcade-overhaul]
+    paths: [games/orb-rush/mesh/scene-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-scene-v2
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 games/orb-rush/mesh/scene_kit.py orb-scene-output
+      - env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/mesh/import-scene.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-scene-receipts
+          path: orb-scene-output/
+  arena-score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 games/orb-rush/audio/arena_score.py orb-arena-audio-output
+      - env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash games/orb-rush/audio/import-arena.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-arena-score-receipts
+          path: orb-arena-audio-output/

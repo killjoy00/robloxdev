@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Orb Rush — experience icon</title>
+<defs><radialGradient id="bg"><stop stop-color="#204c76"/><stop offset="1" stop-color="#08152e"/></radialGradient><linearGradient id="g" x2="1" y2="1"><stop stop-color="#fff0a8"/><stop offset="1" stop-color="#ff9e32"/></linearGradient><radialGradient id="c" cx=".32" cy=".26"><stop stop-color="#f4ffff"/><stop offset=".4" stop-color="#52f1ff"/><stop offset="1" stop-color="#1477d2"/></radialGradient></defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<path d="M0 420L512 60M0 470L512 110M-40 390L470 30" stroke="#41b9e8" stroke-width="8" opacity=".14"/>
+<g fill="none" stroke-linecap="round" transform="rotate(-24 256 225)"><ellipse cx="256" cy="225" rx="190" ry="98" stroke="#ffbd52" stroke-width="15" stroke-dasharray="245 80 55 500"/><ellipse cx="256" cy="225" rx="155" ry="79" stroke="#58e8ff" stroke-width="8" stroke-dasharray="120 28 70 800"/></g>
+<circle cx="256" cy="208" r="111" fill="#1e9ad4" opacity=".25"/><circle cx="256" cy="208" r="83" fill="url(#c)" stroke="#c0f8ff" stroke-width="5"/><ellipse cx="232" cy="176" rx="24" ry="13" fill="white" opacity=".8" transform="rotate(-25 232 176)"/>
+<circle cx="396" cy="134" r="25" fill="url(#g)" stroke="#ffe5a0" stroke-width="3"/><circle cx="121" cy="286" r="20" fill="#c477ff" stroke="#f5c7ff" stroke-width="3"/>
+<path d="M58 194H143M44 217H128M77 240H141" stroke="#6cecff" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+<text x="256" y="399" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="900" font-size="85" letter-spacing="4" fill="#fff">ORB</text>
+<text x="256" y="474" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="900" font-size="83" letter-spacing="3" fill="#ffd366">RUSH</text>
+</svg>

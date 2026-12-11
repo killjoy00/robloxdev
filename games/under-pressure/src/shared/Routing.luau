@@ -1,5 +1,16 @@
 -- Public-only server selection, no Roblox dependency.
 local R={}
+-- MemoryStore HashMap AND SortedMap SetAsync return whether an existing key
+-- was overwritten. false is a successful INSERT, not a rejected write.
+-- The protected-call status is the success indicator. Keep raw provider
+-- errors and ticket/code contents out of client messages and logs.
+function R.writeMemory(map,key,value,expiration,sortKey)
+ local ok=pcall(function()
+  if sortKey~=nil then map:SetAsync(key,value,expiration,sortKey)
+  else map:SetAsync(key,value,expiration)end
+ end)
+ return ok
+end
 -- Roblox's current reserved-server route uses a server-generated GUID. The
 -- destination's game.PrivateServerId is that exact ID; no access code is needed.
 function R.reservedId(id)
@@ -17,6 +28,21 @@ end
 function R.partyEntry(entry,place,now)
  if type(entry)~="table" or entry.place~=place or type(entry.expires)~="number" or entry.expires<=now or not R.reservedId(entry.privateId) then return nil end
  return entry
+end
+-- Correlation only: these tokens never grant admission.
+function R.transferData(data,token)
+ local out=table.clone(data or {});out.transferToken=token;return out
+end
+function R.matchesTransfer(token,options)
+ if not R.reservedId(token) or not options then return false end
+ local ok,data=pcall(function()return options:GetTeleportData()end)
+ return ok and type(data)=="table" and data.transferToken==token
+end
+function R.currentAttempt(map,key,attempt)
+ return attempt~=nil and map[key]==attempt
+end
+function R.canRecoverSave(session,now)
+ return session~=nil and not session.loading and #session.queue>0 and type(session.failedSince)=="number" and now-session.failedSince>=10
 end
 function R.retryDelay(attempt,reason)
  if attempt>=3 then return nil end

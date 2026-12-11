@@ -1,0 +1,20 @@
+{
+  "batch": "orb-environment-v4",
+  "models": [
+    "stadium-arch-low",
+    "sky-engine-low",
+    "temple-portal-low",
+    "reactor-core-low",
+    "frost-crystal-low",
+    "harbor-crane-low",
+    "transit-kiosk",
+    "transit-kiosk-low",
+    "temple-relic",
+    "temple-relic-low",
+    "utility-station",
+    "utility-station-low"
+  ],
+  "revision": 3,
+  "note": "Retry only after GitHub verifies revision 2 startup_failure with zero jobs and artifacts. Revision 1 had no workflow run and cannot pass source preflight. No automatic retries after creation.",
+  "previous_run": 47900827493
+}

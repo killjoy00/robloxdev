@@ -1,0 +1,13 @@
+{
+  "batch": "orb-scene-v2",
+  "models": [
+    "stadium-arch",
+    "sky-engine",
+    "temple-portal",
+    "reactor-core",
+    "frost-crystal",
+    "harbor-crane",
+    "runner-helmet",
+    "runner-armor"
+  ]
+}

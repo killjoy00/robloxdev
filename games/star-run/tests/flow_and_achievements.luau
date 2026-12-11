@@ -26,6 +26,48 @@ local win=assert(Profile.apply(loss,"coopReward","convoy-win",{record=row,cores=
 assert(A.eligible(win).convoy and not A.eligible(win).campaign)
 win.history={};assert(A.eligible(Profile.clean(win)).convoy,"retain durable badge evidence after history eviction")
 assert(A.eligible(Profile.clean({history={row}})).convoy,"retained historic win")
+local dailyRun=Run.newDaily("2026-12-06")
+local dailyRow=Profile.Career.summary(dailyRun,"daily-win","2026-12-06")
+dailyRow.world=4;dailyRow.win=true
+local dailyWin=assert(Profile.apply(Profile.clean(nil),"dailyReward","daily-win",{record=dailyRow,cores=15}))
+assert(count(A.eligible(dailyWin))==0,"Daily wins must not qualify for solo campaign, training or Convoy badges")
+local dailyAgain=assert(Profile.apply(dailyWin,"dailyReward","daily-win",{record=dailyRow,cores=15}))
+assert(dailyAgain.cores==dailyWin.cores and count(A.eligible(dailyAgain))==0)
+assert(not A.eligible(Profile.clean({stats={finishedRuns=1,maxWorld=0},firstFlightSeen=true})).training)
+-- Test the production service adapter with injected failures; no Roblox award calls.
+local function fakeService(fail,enabled,owned)
+    local calls={};local has=owned
+    local service={}
+    function service:UserHasBadgeAsync(user,id)
+        assert(user==42 and id==A.Specs.training.id);table.insert(calls,"has")
+        if fail=="has" then error("unavailable") end
+        return has
+    end
+    function service:GetBadgeInfoAsync(id)
+        assert(id==A.Specs.training.id);table.insert(calls,"info")
+        if fail=="info" then error("unavailable") end
+        return {IsEnabled=enabled}
+    end
+    function service:AwardBadgeAsync(user,id)
+        assert(user==42 and id==A.Specs.training.id);table.insert(calls,"award")
+        if fail=="award" then error("unavailable") end
+        if fail=="rejected" then return false end
+        has=true;return true
+    end
+    return service,calls
+end
+for _,failure in ipairs({"has","info","award","rejected"}) do
+    local service,calls=fakeService(failure,true,false)
+    assert(not A.project(service,42,A.Specs.training.id))
+    assert(#calls==(failure=="has" and 1 or failure=="info" and 2 or 3))
+end
+local disabled,disabledCalls=fakeService(nil,false,false)
+assert(not A.project(disabled,42,A.Specs.training.id) and #disabledCalls==2)
+local owned,ownedCalls=fakeService(nil,true,true)
+assert(A.project(owned,42,A.Specs.training.id) and #ownedCalls==1)
+local service,calls=fakeService(nil,true,false)
+assert(A.project(service,42,A.Specs.training.id) and #calls==3)
+assert(A.project(service,42,A.Specs.training.id) and #calls==4 and calls[4]=="has")
 assert(count(A.Specs)==5)
 local ids={}
 for _,key in ipairs(A.Order) do local id=A.Specs[key].id;assert(id>0 and id<9007199254740992 and id%1==0 and not ids[id]);ids[id]=true end

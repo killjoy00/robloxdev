@@ -1,0 +1,4 @@
+{
+  "batch": "hud-fix-v2",
+  "scope": "final small-screen overlay and analyzer negative control; ephemeral arena and UI contracts, no publication or persistence"
+}

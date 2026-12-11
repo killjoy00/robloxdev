@@ -52,18 +52,28 @@ function Client.new(root,openExisting,send,settings,cue)
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
     -- The station's physical signage and launch action already provide context.
     -- Only show a small status chip when an exceptional state needs attention.
-    self.status=text(self.hud,UDim2.fromOffset(14,12),UDim2.new(.52,-14,0,30),"Connecting...",white,14,Enum.Font.SourceSans)
+    self.status=text(self.hud,UDim2.fromOffset(0,12),UDim2.fromOffset(210,30),"Connecting...",white,14,Enum.Font.SourceSans)
     new("UISizeConstraint",self.status,{MaxSize=Vector2.new(210,30)})
     self.status.BackgroundColor3=dark;self.status.BackgroundTransparency=.08;self.status.TextWrapped=false
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
     rounded(self.status,Color3.fromRGB(86,116,140))
-    self.cores=text(self.hud,UDim2.new(1,-132,0,12),UDim2.fromOffset(118,28),"CORES 0",white,16);self.cores.TextXAlignment=Enum.TextXAlignment.Right
-    self.mapButton=button(self.hud,UDim2.new(1,-132,0,44),UDim2.fromOffset(118,42),"Directory",function() self:openCustom("map") end,white);Typography.set(self.mapButton,16)
-    self.nextStep=button(self.hud,UDim2.fromOffset(14,44),UDim2.fromOffset(142,42),"Upgrades",function()
+    self.cores=text(self.hud,UDim2.new(.5,-194,0,44),UDim2.fromOffset(120,42),"CORES 0",white,16)
+    self.mapButton=button(self.hud,UDim2.new(.5,-66,0,44),UDim2.fromOffset(132,42),"Directory",function() self:openCustom("map") end,white);Typography.set(self.mapButton,16)
+    self.nextStep=button(self.hud,UDim2.new(.5,74,0,44),UDim2.fromOffset(120,42),"Upgrades",function()
         if not Layout.available(self.state) then return end
         local goal=Progression.starter(self.state.profile,Meta)
         self:catalog("upgrades",goal and goal.id)
-    end,amber);Typography.fixed(self.nextStep,16);self.nextStep.Visible=false
+    end,amber);Typography.set(self.nextStep,16,12);self.nextStep.Visible=false
+    local function header()
+        local w=self.hud.AbsoluteSize.X
+        if w<=0 then return end
+        local rects=Layout.hudHeader(w)
+        for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
+            local r=rects[key]
+            control.Position=UDim2.fromOffset(r.x,r.y);control.Size=UDim2.fromOffset(r.w,r.h)
+        end
+    end
+    self.hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(header);header()
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
     self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
