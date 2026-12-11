@@ -180,7 +180,7 @@ function P.catalog(map,id)
                                 local out={}
                                 for _,offset in ipairs({{7,0},{7,2},{7,-2},{6,4},{6,-4},{4,6},{4,-6},{2,7},{2,-7},{0,7},{0,-7},{8,0},{8,3},{8,-3}}) do
                                     local pos=endPos+a*(sign*offset[1])+right*offset[2]
-                                    local mark=P.foot("candidate","journey",pos,nil,1.4,0)
+                                    local mark=P.foot("journeyEndpoint","journey",pos,nil,1.4,0)
                                     local clear=pos.Magnitude>=13 and not P.conflict(foot,mark) and staticFree(mark)
                                     local distance=(pos-endPos).Magnitude
                                     if clear then

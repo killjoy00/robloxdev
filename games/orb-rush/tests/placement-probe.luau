@@ -10,7 +10,7 @@ local minGap=math.huge; local minShortcut=math.huge
 local traversalChecks=0; local modeChecks=0; local featureUses={}; local rejectionChecks=0; local waveOrbs=0
 local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
-local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,journeyCases=0,0,0,0,0,0
+local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,journeyCases,interactionChecks=0,0,0,0,0,0,0
 local layoutFolder=Instance.new("Folder"); layoutFolder.Name="Full field stress"; layoutFolder.Parent=folder
 local layoutOrbs=Instance.new("Folder"); layoutOrbs.Parent=folder
 local current,clock,remaining,phase=nil,0,90,"PLAYING"
@@ -310,6 +310,31 @@ for i,mode in ipairs(modes) do
     local _,_,dashReason=__RushFeatures.ride(built.rush,root,{},dashRunner,300.1)
     assert(dashReason=="dash" and not dashRunner.railRide)
     traversalChecks+=1
+    -- Exercise the live player-device arbitration with intentionally
+    -- overlapping fixtures, even though generated rounds prohibit overlap.
+    local function state() return {dashUntil=0,padAt=0,launchAt=0,railAt=0,mechanicAt=0,boostUntil=0,boostStart=0,airUntil=0} end
+    local emissions={}; local function emit(kind,...) table.insert(emissions,kind) end
+    local humanoid={WalkSpeed=20,MoveDirection=Vector3.zero,ChangeState=function() end}
+    local pad=built.pads[1]; local s=state()
+    root.Position=pad.pos+up; root.AssemblyLinearVelocity=Vector3.new(54,0,0); s.dashUntil=401
+    assert(not __RunnerDevices.step(built,root,humanoid,s,400,emit) and s.padAt==0 and #emissions==0)
+    s.dashUntil=0; root.AssemblyLinearVelocity=Vector3.new(20,25,0)
+    assert(not __RunnerDevices.step(built,root,humanoid,s,400.1,emit) and s.padAt==0)
+    local fake=table.clone(built); fake.pads={{kind="jump",pos=rail.center}}
+    s=state(); root.Position=rail.center+up; root.AssemblyLinearVelocity=rail.axis*20
+    assert(__RunnerDevices.step(fake,root,humanoid,s,402,emit)=="rail" and s.padAt==0 and #emissions==1)
+    s.dashUntil=403
+    assert(__RunnerDevices.step(fake,root,humanoid,s,402.1,emit)=="railEnd" and not s.railRide and s.padAt==0)
+    __ArenaIdentity.step(built.identity,0)
+    local ring=built.identity.rings[1]
+    s=state(); fake.pads={{kind="jump",pos=ring.entry}}
+    root.Position=ring.entry+up; root.AssemblyLinearVelocity=ring.direction*20
+    assert(__RunnerDevices.step(fake,root,humanoid,s,404,emit)=="launchRing" and #emissions==3)
+    local before=root.AssemblyLinearVelocity
+    assert(not __RunnerDevices.step(fake,root,humanoid,s,404.1,emit) and root.AssemblyLinearVelocity==before)
+    local power=__RushRules.grant("jump",404)
+    assert(__RushRules.consumeJump(power,404.3,true,8,0) and not __RushRules.consumeJump(power,404.4,true,8,0))
+    interactionChecks+=7
     root:Destroy()
     remaining=10
     assert(not field.spawn() and not __RushFeatures.spawnCapacity(built.rush,built,field,100,remaining))
@@ -330,4 +355,4 @@ if stressArena=="sky" then
     fixture:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,interactionChecks=interactionChecks,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}

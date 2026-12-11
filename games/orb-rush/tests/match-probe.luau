@@ -218,10 +218,11 @@ local function match(modeName,seed,baseline)
     if not baseline then for _,b in pairs(bots) do mergeStats(b) end end
     totals.matches+=1; totals.events+=eventsSeen; totals.eventOrbs+=placedEvents; totals.points+=collectedValue; totals.bank+=bank; totals.capacityGrants+=upgrades; totals.fullHauls+=hauls
     -- Process old delayed callbacks after a reset, with a new round ID.
-    phase="WAITING"; round+=1
+    phase="PLAYING"; round+=1; endsAt=180
     field.clear(); __RushFeatures.clearPickups(map.rush); __RushFeatures.clearCapacity(map.rush); table.clear(map.rush.powers)
     now=92; for _,item in ipairs(delayed) do item.fn() end
     assert(#orbs:GetChildren()==0 and #map.rush.pickups==0 and not next(map.rush.powers))
+    phase="WAITING"
     botFolder:ClearAllChildren(); map.folder:Destroy()
 end
 local start=os.clock()
