@@ -3,9 +3,11 @@ local RS=game:GetService("ReplicatedStorage")
 local Analytics=game:GetService("AnalyticsService")
 local Http=game:GetService("HttpService")
 local S=require(RS.Shared.SessionRules)
+local Services=require(script.Parent.SessionServices)
 local A={}
 local sessions={}
 local function send(p,s,e)
+    if Services.studio then return end
     local ok=pcall(function()
         local fields={
             [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]=s.cohort or "unknown",

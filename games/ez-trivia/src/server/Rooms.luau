@@ -3,15 +3,15 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Teleport=game:GetService("TeleportService")
 local Http=game:GetService("HttpService")
-local Memory=game:GetService("MemoryStoreService")
+local Services=require(script.Parent.SessionServices)
 local Season=require(RS.Shared.Season)
 local Rules=require(RS.Shared.RoomRules)
 local R={}
-local map=Memory:GetHashMap("EZTriviaFriendRooms_v1")
+local map=not Services.studio and game:GetService("MemoryStoreService"):GetHashMap("EZTriviaFriendRooms_v1") or nil
 local remote=Instance.new("RemoteEvent");remote.Name="EZTriviaRooms";remote.Parent=RS
-local reserved=game.PrivateServerId~="" and game.PrivateServerOwnerId==0
+local reserved=not Services.studio and game.PrivateServerId~="" and game.PrivateServerOwnerId==0
 -- Native paid/private servers are also unranked; Roblox owns their membership.
-local nativePrivate=game.PrivateServerId~="" and game.PrivateServerOwnerId~=0
+local nativePrivate=not Services.studio and game.PrivateServerId~="" and game.PrivateServerOwnerId~=0
 local private=reserved or nativePrivate
 local config=nil
 local invitations,parties,departing,rate,holds={},{},{},{},{}
@@ -56,6 +56,7 @@ local function refresh(p)
     send(p,{kind="room",private=false,players=list,accepted=accepted,settings=party and party.settings})
 end
 local function teleport(group,options)
+    if Services.studio then return end
     for _,p in ipairs(group) do departing[p]=true;notice(p,"Joining your private room…") end
     local ok=pcall(function() Teleport:TeleportAsync(game.PlaceId,group,options) end)
     for _,p in ipairs(group) do
@@ -129,6 +130,7 @@ function R.init(admit)
         elseif kind=="decline" then
             invitations[p]=nil
         elseif kind=="start" and admission(p) then
+            if Services.studio then notice(p,"Private servers are unavailable in local Studio tests.");return end
             local party=parties[p]
             if not party or not party.settings or not R.holding(p) then notice(p,"Set your room options first.");return end
             local group={p}

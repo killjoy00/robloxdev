@@ -2,7 +2,8 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Market=game:GetService("MarketplaceService")
 local Http=game:GetService("HttpService")
-local Stores=game:GetService("DataStoreService")
+local Services=require(script.Parent.SessionServices)
+local Stores=Services.stores
 local Config=require(RS.Shared.ShopConfig)
 local Rules=require(RS.Shared.PartyCredits)
 local P={}
@@ -19,7 +20,7 @@ function P.refresh(p)
     if ok then display(p,row) end
 end
 function P.init()
-    if Config.Product.id<=0 then return end
+    if Services.studio or Config.Product.id<=0 then return end
     -- Single ProcessReceipt owner in this experience. Do not grant from a prompt event.
     Market.ProcessReceipt=function(receipt)
         if receipt.ProductId~=Config.Product.id or type(receipt.PurchaseId)~="string" or type(receipt.PlayerId)~="number" then return Enum.ProductPurchaseDecision.NotProcessedYet end

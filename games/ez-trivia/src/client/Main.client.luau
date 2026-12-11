@@ -22,8 +22,8 @@ local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
--- The separate unpublished QA place never opens a commerce prompt.
-local localQA=Run:IsStudio() and game.PlaceId==0 and game.GameId==0 and RS:GetAttribute("EZTriviaLocalQA")==true
+-- Neither fixture QA nor ordinary Studio gameplay opens commerce prompts.
+local localQA=Run:IsStudio()
 local ShopConfig=require(RS.Shared.ShopConfig)
 local player=Players.LocalPlayer
 local state=RS:WaitForChild("EZTriviaState")
@@ -337,6 +337,7 @@ local function careerUpdate()
     local ok,clubData=pcall(function() return Http:JSONDecode(player:GetAttribute("TriviaClub") or "{}") end)
     local unlockedCosmetics=ok and type(clubData)=="table" and clubData.unlocks or {}
     local save=player:GetAttribute("TriviaSave") or ""
+    if localQA then save="STUDIO SESSION ONLY • "..save end
     careerSummary.Text=string.format("LV %d • %s\n%d XP / %d next  |  %d PvP wins  •  %d AI wins",level,Career.title(level),xp,Career.threshold(math.min(100,level+1)),player:GetAttribute("TriviaWins") or 0,player:GetAttribute("TriviaBotWins") or 0)
     local unlocked={}
     for _,id in ipairs(string.split(player:GetAttribute("TriviaTrophies") or "",",")) do unlocked[id]=true end

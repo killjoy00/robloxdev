@@ -838,3 +838,28 @@ do
     local count=audit(categories)
     assert(count==5033)
 end
+
+do
+    local LocalStore=require("../src/shared/LocalStore")
+    local s=LocalStore.new()
+    local a=s:GetDataStore("profiles")
+    assert(a:GetAsync("p")==nil)
+    local written=a:UpdateAsync("p",function(old) assert(old==nil);return {xp=42,items={one=true}} end)
+    written.items.one=false
+    local read=a:GetAsync("p");assert(read.items.one)
+    read.xp=999
+    assert(a:UpdateAsync("p",function(old) old.xp=88;return nil end)==nil)
+    assert(a:GetAsync("p").xp==42)
+    assert(s:GetDataStore("profiles"):GetAsync("p").xp==42)
+    assert(s:GetDataStore("profiles","different"):GetAsync("p")==nil)
+    assert(LocalStore.new():GetDataStore("profiles"):GetAsync("p")==nil)
+    local ranked=s:GetOrderedDataStore("rank","today")
+    ranked:UpdateAsync("1",function() return 42 end)
+    ranked:UpdateAsync("2",function() return 81 end)
+    ranked:UpdateAsync("3",function() return 10 end)
+    local page=ranked:GetSortedAsync(false,2):GetCurrentPage()
+    assert(#page==2 and page[1].key=="2" and page[2].value==42)
+    assert(ranked:GetSortedAsync(true,1):GetCurrentPage()[1].key=="3")
+    assert(s:GetOrderedDataStore("rank","tomorrow"):GetAsync("1")==nil)
+    print("EZ_STUDIO_VOLATILE_STORAGE_PASS")
+end
