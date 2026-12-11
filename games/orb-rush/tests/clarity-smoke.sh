@@ -2,15 +2,15 @@
 set -euo pipefail
 : "${ROBLOX_API_KEY:?shared key unavailable}"
 case "${GITHUB_REF:-}" in
-  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout) ;;
+  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout|refs/heads/orb-rush/full-match-closeout) ;;
   *) exit 2;;
 esac
 u=10780662936;p=130425295935465
 jq -e --arg p "$p" --arg u "$u" '.games[]|select(.id=="orb-rush" and .place_id==$p and .universe_id==$u)' games.json >/dev/null
 probe="${1:-engine}"
-case "$probe" in engine) marker=ORB_POLISH_ENGINE_PASS;; client) marker=ORB_CLIENT_CONTRACT_PASS;; stadium|sky|temple|reactor|frost|harbor) marker=ORB_PLACEMENT_STRESS_PASS;; *) exit 2;; esac
+case "$probe" in engine) marker=ORB_POLISH_ENGINE_PASS;; client) marker=ORB_CLIENT_CONTRACT_PASS;; stadium|sky|temple|reactor|frost|harbor) marker=ORB_PLACEMENT_STRESS_PASS;; matches-*) marker=ORB_FULL_MATCH_PASS;; *) exit 2;; esac
 mkdir -p "orb-$probe-result"
-if [[ "$marker" == ORB_PLACEMENT_STRESS_PASS ]]; then
+if [[ "$marker" == ORB_PLACEMENT_STRESS_PASS || "$marker" == ORB_FULL_MATCH_PASS ]]; then
   python3 games/orb-rush/tests/engine-probe.py "orb-$probe-result/combined.luau" "$probe"
 else
   python3 "games/orb-rush/tests/$probe-probe.py" "orb-$probe-result/combined.luau"

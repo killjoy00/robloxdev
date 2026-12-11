@@ -48,6 +48,7 @@ function L.begin(bot,ring,now,kind)
     local entry=ring.entry+Vector3.new(0,3,0)
     bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry,kind=kind or "ring"}
     bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
+    if kind=="ring" and not bot.routeStats then bot.routeStats={ring={chosen=1,completed=0,abandoned=0,predictedSaved=0}} end
     bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
 end
 function L.choose(bot,goal,remaining,state,now,folder)
@@ -56,6 +57,8 @@ function L.choose(bot,goal,remaining,state,now,folder)
     local speed=bot.profile.speed
     local direct=planar(goal-bot.pos).Magnitude
     if direct<13 then return nil end
+    local baseline=direct/speed
+    if bot.nextDash and now>=bot.nextDash and direct>18 then baseline-=.28*(39/speed-1) end
     local best,gain=nil,.10
     for _,ring in ipairs(state.rings) do
         local start=ring.entry+Vector3.new(0,3,0)
@@ -69,24 +72,28 @@ function L.choose(bot,goal,remaining,state,now,folder)
         if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
             and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
             and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
-            local saved=direct/speed-(first/speed+3.2/speed+flight+after/speed)
+            local saved=baseline-(first/speed+3.2/speed+flight+after/speed)
             if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state,gain=saved}; gain=saved end
         end
     end
     return best
 end
 function L.cancel(bot)
+    if bot.launchPlan and bot.routeStats and bot.routeStats.ring then bot.routeStats.ring.abandoned+=1 end
     bot.launchPlan=nil
 end
 function L.route(bot,goal,remaining,state,now,folder)
     local plan=bot.launchPlan
     if plan and (plan.state~=state or not state.open or now>=plan.expires or (plan.goal-goal).Magnitude>8 or remaining<1) then
-        plan=nil; bot.launchPlan=nil
+        L.cancel(bot); plan=nil
     end
     if not plan and now>=(bot.launchThink or 0) then
         bot.launchThink=now+.4
         plan=L.choose(bot,goal,remaining,state,now,folder)
         bot.launchPlan=plan
+        if plan then
+            bot.routeStats=bot.routeStats or {}; local row=bot.routeStats.ring or {chosen=0,completed=0,abandoned=0,predictedSaved=0}; bot.routeStats.ring=row; row.chosen+=1; row.predictedSaved+=plan.gain
+        end
     end
     if not plan then return nil,false end
     if plan.stage==1 and (bot.pos-plan.approach).Magnitude<=1.25 then plan.stage=2 end
@@ -140,6 +147,7 @@ function L.step(bot,now,folder)
     if ring.secondAt and t>=ring.secondAt and not f.secondUsed then
         local s=ring.secondAt
         if not R.consumeJump(ring.power,f.at+s,true,ring.entry.Y+3+flightHeight(ring,s),ring.vertical-workspace.Gravity*s) then
+            local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end
             bot.flight=nil; bot.launchFall={at=now,vy=0}; bot.launchReady=now+2; return true
         end
         f.secondUsed=true
@@ -156,6 +164,7 @@ function L.step(bot,now,folder)
         -- A dynamic obstacle aborts flight into a real downward recovery.
         -- No scoring, extra impulse, or through-wall repositioning.
         bot.flight=nil; bot.launchAborts=(bot.launchAborts or 0)+1; bot.launchReady=now+2
+        local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end
         bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
         bot.launchFall={at=now,vy=0}
         return true
@@ -169,7 +178,10 @@ function L.step(bot,now,folder)
             bot.launchFall={at=now,vy=0}
         end
         bot.flight=nil
-        if not bot.launchFall then bot.launchLanded=(bot.launchLanded or 0)+1; bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1 end
+        if not bot.launchFall then
+            bot.launchLanded=(bot.launchLanded or 0)+1; bot.featureUses=bot.featureUses or {}; bot.featureUses[f.kind]=(bot.featureUses[f.kind] or 0)+1
+            local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.completed+=1 end
+        else local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end end
     end
     bot.pos=nextPos; bot.model:PivotTo(CFrame.lookAt(nextPos,nextPos+ring.direction))
     return true

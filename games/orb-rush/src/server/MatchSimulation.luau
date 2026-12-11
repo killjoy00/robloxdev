@@ -12,20 +12,21 @@ local RushFeatures=require(script.Parent.RushFeatures)
 local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
-local Launch=require(script.Parent.BotLaunch)
+local Devices=require(script.Parent.RunnerDevices)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Simulation.start(ctx)
+function Simulation.new(ctx)
+    local self={}
+    local schedule=ctx.schedule or task.delay
     local clock,rootFor,scoreFor,eligible,place,lobbyPos,fx,pose=ctx.clock,ctx.rootFor,ctx.scoreFor,ctx.eligible,ctx.place,ctx.lobbyPos,ctx.fx,ctx.pose
     local lobby,orbFolder,field,updateVault,carryVisual,supplyLimit,spawnOrb,deposit=ctx.lobby,ctx.orbFolder,ctx.field,ctx.updateVault,ctx.carryVisual,ctx.supplyLimit,ctx.spawnOrb,ctx.deposit
 -- Smooth mechanism motion independently of the 10 Hz score arbitration.
-local lastMechanic=0
-Run.Heartbeat:Connect(function()
-    local t=clock()
+local lastMechanic=-math.huge
+function self.mechanics(t)
     local snapshot=ctx.snapshot()
     local phase,endsAt,map,participants,bots,players=snapshot.phase,snapshot.endsAt,snapshot.map,snapshot.participants,snapshot.bots,snapshot.players
-    if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30 then return end
+    if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30-.00001 then return end
     lastMechanic=t
     local roots={}
     for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end
@@ -38,12 +39,8 @@ Run.Heartbeat:Connect(function()
         if root and st then StageMechanics.carry(map.mechanism,root,st) end
     end
     for _,bot in pairs(bots) do if not bot.flight and not bot.launchFall then StageMechanics.carryBot(map.mechanism,bot) end end
-end)
-task.spawn(function()
-    local last=clock()
-    while true do
-        task.wait(.1)
-        local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
+end
+function self.score(t,dt)
         local snapshot=ctx.snapshot()
         local active=Match.isActive(snapshot.phase,t,snapshot.endsAt)
         if active then RushFeatures.updateRoutes(snapshot.map.rush,Rules.RoundSeconds-(snapshot.endsAt-t),Match.remaining(t,snapshot.endsAt)<=15) end
@@ -59,42 +56,10 @@ task.spawn(function()
                     if s and eligible(p,root,t) then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
-                        if StageMechanics.boost(map.mechanism,root,hum,st,t) then fx:FireClient(p,"speed",root.Position,root.AssemblyLinearVelocity,t) end
-                        local launched,impulse=ArenaIdentity.launch(map.identity,root,hum,st,t)
-                        if launched then pose(p,"jump"); fx:FireClient(p,"launchRing",root.Position,impulse,t)
-                        else
-                            local rail,direction,ended=RushFeatures.ride(map.rush,root,hum,st,t)
-                            if rail then fx:FireClient(p,"rail",rail.timed,root.Position,direction,t,rail.center,rail.axis,rail.half)
-                            elseif ended then fx:FireClient(p,"railEnd",ended,t) end
-                        end
-                        if not launched and t>=st.padAt then
-                            for _,pad in ipairs(map.pads) do
-                                if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<3 then
-                                    st.padAt=t+2
-                                    if pad.kind=="jump" then
-                                        local d=planar(root.AssemblyLinearVelocity)
-                                        if d.Magnitude<.5 then d=planar(root.CFrame.LookVector) end
-                                        local origin=root.Position-Vector3.new(0,3,0)
-                                        local direction=d.Magnitude>.01 and d.Unit or Vector3.zAxis
-                                        local flight={entry=origin,direction=direction,vertical=66}
-                                        local duration=Launch.travelTime(flight)
-                                        flight.landing=planar(origin)+direction*34*duration
-                                        local horizontal=planar(root.AssemblyLinearVelocity)
-                                        if Launch.clearFlight(flight,map.folder) then
-                                            if t>=st.boostUntil then st.boostStart=t end
-                                            st.boostUntil=t+1.25; horizontal=direction*34
-                                        end
-                                        hum:ChangeState(Enum.HumanoidStateType.Jumping); root.AssemblyLinearVelocity=horizontal+Vector3.new(0,66,0); pose(p,"jump")
-                                    else
-                                        if t>=st.boostUntil then st.boostStart=t end
-                                        st.boostUntil=t+1.25; hum.WalkSpeed=34
-                                        local direction=planar(root.AssemblyLinearVelocity)
-                                        if direction.Magnitude>.5 then root.AssemblyLinearVelocity=direction.Unit*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
-                                    end
-                                    fx:FireClient(p,pad.kind,root.Position,root.AssemblyLinearVelocity,t); break
-                                end
-                            end
-                        end
+                        Devices.step(map,root,hum,st,t,function(kind,...)
+                            if kind=="jump" or kind=="launchRing" then pose(p,"jump") end
+                            fx:FireClient(p,kind,...)
+                        end)
                         if chargePos and Arcade.canCharge(chargeUsed[p.UserId],t,chargeUntil,planar(root.Position-chargePos).Magnitude,root.Position.Y-chargePos.Y,st.nextDash) then
                             chargeUsed[p.UserId]=true; st.nextDash=t; fx:FireClient(p,"recharged",chargePos)
                         end
@@ -121,6 +86,14 @@ task.spawn(function()
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
                 Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map)
+                -- Rare failed flights must recover like a human fall, with
+                -- no retained carry or ability advantage.
+                if math.abs(bot.pos.X)>59 or math.abs(bot.pos.Z)>59 or bot.pos.Y< -8 or bot.pos.Y>35 then
+                    Rules.lose(s); RushFeatures.dropPower(map.rush,id)
+                    bot.flight=nil; bot.launchFall=nil; bot.launchPlan=nil; bot.featurePlan=nil; bot.target=nil; bot.nav=nil; bot.retarget=0; bot.boostUntil=0; bot.laneUntil=0; bot.banking=false; bot.stuck=0
+                    bot.pos=map.spawns[(seats[id]-1)%#map.spawns+1]; bot.model:PivotTo(CFrame.new(bot.pos)); bot.model:SetAttribute("OrbRushCarry",0)
+                    bot.recoveries=(bot.recoveries or 0)+1
+                end
                 if chargePos and Arcade.canCharge(chargeUsed[id],t,chargeUntil,planar(bot.pos-chargePos).Magnitude,bot.pos.Y-chargePos.Y,bot.nextDash) then chargeUsed[id]=true; bot.nextDash=t end
                 table.insert(contenders,{id=id,bot=bot,pos=bot.pos,s=s,slot=seats[id],magnet=RushFeatures.power(map.rush,id,t)=="magnet"})
             end
@@ -135,11 +108,12 @@ task.spawn(function()
             claimSerial=field.collect(contenders,claimSerial,slots,function(c,value)
                 local st=players[c.p]
                 if st and t>=(st.capacityHintAt or 0) then st.capacityHintAt=t+1.1; fx:FireClient(c.p,"capacity",value,Rules.capacity(c.s)-c.s.carry) end
-            end,function(closest,kind,pos,value)
+            end,function(closest,kind,pos,value,source)
+                if ctx.onCollect then ctx.onCollect(closest,kind,pos,value,source) end
                 if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                 else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
                 local thisRound=round
-                task.delay(.8,function()
+                schedule(.8,function()
                     local latest=ctx.snapshot()
                     if Match.isActive(latest.phase,clock(),latest.endsAt) and latest.round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
                 end)
@@ -161,7 +135,20 @@ task.spawn(function()
                 end
             end
         end
-    end
-end)
+end
+    return self
+end
+function Simulation.start(ctx)
+    local loop=Simulation.new(ctx)
+    Run.Heartbeat:Connect(function() loop.mechanics(ctx.clock()) end)
+    task.spawn(function()
+        local last=ctx.clock()
+        while true do
+            task.wait(.1)
+            local t=ctx.clock(); local dt=math.clamp(t-last,.05,.2); last=t
+            loop.score(t,dt)
+        end
+    end)
+    return loop
 end
 return Simulation

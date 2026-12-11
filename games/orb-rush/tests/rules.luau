@@ -752,3 +752,29 @@ do
     local win=S.winners("coop",{[1]=coop,[2]=R.new()},{},{},shared,30); assert(#win==2)
     print("ORB_ALL_MODE_AUDIT_PASS",audited)
 end
+
+-- Arrival-aware timing and round receipt accounting are the live rules.
+do
+    local Rush=require("../src/shared/RushRules")
+    local Roster=require("../src/shared/RoundRoster")
+    assert(Rush.shortcutWait(7.5,.4)==0)
+    assert(math.abs(Rush.shortcutWait(7.5,.6)-9.9)<.001)
+    assert(Rush.shortcutWait(74.9,.2)==0)
+    local journey,wait=Rush.shortcutJourney(0,7,24,7,20)
+    assert(wait==0 and journey<1.9)
+    local later,w=Rush.shortcutJourney(8,7,24,7,20)
+    assert(w>9 and later>1.9)
+    local scores={[3]=R.new(),[5]=R.new()}; local seats={[3]=1,[5]=2}; local teams={[3]="cyan",[5]="gold"}; local departed={cyan=0,gold=0}; local receipts={}
+    scores[3].bank=17; scores[3].carry=8; scores[3].capacity=13
+    Roster.leave(scores,seats,teams,departed,receipts,3,11,"PLAYING",20,{spawn=1,nextDash=22,autoJoin=true})
+    assert(not scores[3] and departed.cyan==17 and receipts[3].score.carry==0 and receipts[3].score.lost==8)
+    assert(not Roster.rejoin(scores,seats,teams,departed,receipts,3,11,"PLAYING",21,false))
+    local receipt=Roster.rejoin(scores,seats,teams,departed,receipts,3,11,"PLAYING",22,true)
+    assert(receipt and scores[3].bank==17 and scores[3].capacity==13 and departed.cyan==0 and receipt.autoJoin)
+    assert(not Roster.rejoin(scores,seats,teams,departed,receipts,3,11,"PLAYING",23,true))
+    Roster.leave(scores,seats,teams,departed,receipts,3,11,"PLAYING",25,{spawn=1})
+    assert(not Roster.rejoin(scores,seats,teams,departed,receipts,3,11,"PLAYING",45,true) and departed.cyan==17)
+    Roster.leave(scores,seats,teams,departed,receipts,5,11,"COUNTDOWN",1,{spawn=1})
+    assert(not receipts[5] and not scores[5])
+    print("ORB_JOURNEY_AND_ROSTER_PASS")
+end

@@ -14,8 +14,9 @@ end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map)
     if not bot.model.Parent then return end
+    local animate=bot.headless and function() end or Visual.animate
     if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
-        Visual.animate(bot,bot.model:GetPivot(),false,dt,now)
+        animate(bot,bot.model:GetPivot(),false,dt,now)
         return
     end
     local toBank=planar(bank-bot.pos).Magnitude
@@ -29,7 +30,8 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     if shouldBank then bot.target=nil; bot.banking=true else bot.banking=false end
     if bot.target and (bot.target.Parent~=orbs or bot.target:GetAttribute("Generation")~=bot.targetGeneration) then bot.target=nil; bot.retarget=0; Nav.reset(bot) end
     local pursuingElevation=bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.nav and not bot.nav.failed and now<(bot.elevationUntil or 0)
-    if not shouldBank and ((now>=bot.retarget and not pursuingElevation) or not bot.target or not bot.target.Parent) then
+    local committing=(bot.featurePlan or bot.launchPlan) and bot.target and bot.target.Parent==orbs
+    if not shouldBank and ((now>=bot.retarget and not pursuingElevation and not committing) or not bot.target or not bot.target.Parent) then
         bot.retarget=now+profile.think
         local best,utility=nil,-math.huge
         if bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated") and bot.elevationUntil and now>=bot.elevationUntil and (bot.pos-bot.target.Position).Magnitude>Rules.PickupRadius then
@@ -64,12 +66,13 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         end
         if nearest then goal=nearest.Position; elevated=false end
     end
-    local featureGoal,featureSpeed,featureFlight=Routes.route(bot,goal,remaining,map,now,mapFolder)
-    if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
+    local featureGoal,featureSpeed,featureFlight
+    if not bot.directOnly then featureGoal,featureSpeed,featureFlight=Routes.route(bot,goal,remaining,map,now,mapFolder) end
+    if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local ringGoal,launched
-    if not featureGoal then ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder) end
+    if not bot.directOnly and not featureGoal then ringGoal,launched=Launch.route(bot,goal,remaining,identity,now,mapFolder) end
     if launched then
-        Nav.reset(bot); Visual.pose(bot,"jump",now); Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return
+        Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return
     end
     local dest,failed
     if featureGoal then dest,failed=featureGoal,false
@@ -80,7 +83,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     else dest,failed=Nav.destination(bot,goal,now,elevated==true or bot.pos.Y>4.8 or bot.stuck>.65) end
     if failed and elevated and bot.target then bot.avoid[bot.target]={untilTime=now+8,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0; Nav.reset(bot); return end
     local diff=planar(dest-bot.pos)
-    if diff.Magnitude<.35 then Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
+    if diff.Magnitude<.35 then animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local dir=diff.Unit
     local speed=profile.speed
     -- Faster bots occasionally dash along the same routes as players.
@@ -108,19 +111,19 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     end
     local progress=bestPos and (diff.Magnitude-planar(dest-bestPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
-    if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now) end
+    if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now,"stuck") end
     if ringGoal and bot.stuck>.65 then Launch.cancel(bot); bot.launchReady=now+2; bot.launchThink=now+2 end
     if bot.stuck>1.8 then
         if bot.target then bot.avoid[bot.target]={untilTime=now+5,generation=bot.targetGeneration}; bot.target=nil; bot.retarget=0 end
         Nav.reset(bot); bot.stuck=0
     end
-    if not bestPos then bot.retarget=0; Visual.animate(bot,bot.model:GetPivot(),false,dt,now); return end
+    if not bestPos then bot.retarget=0; animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local facing=planar(bestPos-current)
     bot.pos=bestPos
     if facing.Magnitude>.001 then
         local cf=CFrame.lookAt(bestPos,bestPos+facing)
         bot.model:PivotTo(cf)
-        Visual.animate(bot,cf,true,dt,now)
+        animate(bot,cf,true,dt,now)
     end
 end
 return Bots

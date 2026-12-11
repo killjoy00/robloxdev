@@ -264,6 +264,7 @@ function Arena.applyLayout(map,plan)
         end
     end
     map.spawns=table.clone(plan.spawns)
+    if plan.orbNodes then map.orbNodes=table.clone(plan.orbNodes) end
     map.groundPadCount=i
     assert(i==#plan.pads,"planned pad count mismatch")
 end

@@ -27,7 +27,7 @@ function Pool.create(folder,limit)
         end
         self.serial+=1
         orb:SetAttribute("Generation",self.serial)
-        orb:SetAttribute("Elevated",elevated==true); orb:SetAttribute("Transport",false)
+        orb:SetAttribute("Elevated",elevated==true); orb:SetAttribute("Transport",false); orb:SetAttribute("EventOrb",false)
         orb.Parent=folder
         Arena.refreshOrbArt(orb)
         return orb
@@ -39,6 +39,7 @@ function Pool.create(folder,limit)
     function self.clear()
         for _,orb in ipairs(folder:GetChildren()) do self.release(orb) end
     end
+    function self.destroy() self.clear(); ledger.destroyIdle() end
     return self
 end
 return Pool

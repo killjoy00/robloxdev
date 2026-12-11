@@ -31,6 +31,19 @@ function R.consumeJump(power,now,airborne,height,vy)
     power.used=true
     return true
 end
+-- Waiting is part of the journey, not a free acceleration. A ride that
+-- starts before closing may finish, and the final rush is always open.
+function R.shortcutWait(elapsed,approachSeconds)
+    local arrival=math.max(0,elapsed+math.max(0,approachSeconds))
+    if arrival>=75 then return 0 end
+    local phase=arrival%18
+    if phase<8 then return 0 end
+    return math.min(18-phase,75-arrival)
+end
+function R.shortcutJourney(elapsed,approach,travel,exit,speed)
+    local wait=R.shortcutWait(elapsed,approach/speed)
+    return approach/speed+wait+travel/R.RailSpeed+exit/speed,wait
+end
 function R.shortcut(elapsed)
     local phase=math.max(0,elapsed)%18
     return phase<8,math.ceil((phase<8 and 8 or 18)-phase)
