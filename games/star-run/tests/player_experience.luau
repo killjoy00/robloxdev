@@ -16,7 +16,23 @@ for _,size in ipairs(cases) do
     for _,a in ipairs(f.ability) do table.insert(bands,a);assert(a.h>=40 and a.w>=48) end
     for _,r in ipairs(bands) do inside(r,w,h) end
     disjoint(bands)
-    if h<440 and w>=560 then assert(f.side and f.viewport.h>=h-10,"landscape playfield lost") end
+    if h<440 and w>=560 then
+        assert(f.side and f.viewport.h>=h-10,"landscape playfield lost")
+        assert(f.music.h>=44 and f.effects.h>=44,"audio touch target too short")
+    end
+    for _,defense in ipairs({false,true}) do
+        local guide=L.guide(w,h,defense)
+        inside(guide.panel,w,h)
+        local parts={guide.title,guide.context,guide.skip}
+        assert(guide.skip.h>=44 and #guide.choices==(defense and 2 or 1))
+        for _,button in ipairs(guide.choices) do
+            assert(button.h>=44 and button.w>=44,"training touch target too small")
+            table.insert(parts,button)
+        end
+        for _,part in ipairs(parts) do inside(part,guide.panel.w,guide.panel.h) end
+        disjoint(parts)
+        assert(guide.context.h>=20,"training description unreadable")
+    end
     local a=L.arena(f,true)
     for _,r in ipairs({a.convoy,a.warning,a.charge,a.boss,a.wing,a.cue}) do
         inside(r,w,h)
@@ -78,5 +94,5 @@ for _,name in ipairs(F.Screens) do
     if name=="Combat" then assert(s.run.phase=="combat" and #s.run.slots==4) end
     if name=="Paused build" or name=="Damage dealt" or name=="Damage taken" then assert(s.run.phase=="paused" and s.run.results) end
 end
-print("Player experience: 13 safe-area device layouts, four modal types, continuous cinematic routes, 16 Studio fixture screens passed")
+print("Player experience: 13 safe-area device layouts, four modal types, 26 touch-sized training layouts, continuous cinematic routes, 16 Studio fixture screens passed")
 return true

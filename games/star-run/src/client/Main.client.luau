@@ -1101,9 +1101,11 @@ draw=function(s)
             primary.BackgroundColor3=s.busy and C.panel or C.cyan;primary.TextColor3=s.busy and C.white or C.bg
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "Incoming beam" or "First Flight"; title.TextColor3=C.cyan
-            descBox.Size=UDim2.fromScale(.90,.23)
-            choices[1].Position=UDim2.fromScale(.05,.43);choices[1].Size=UDim2.fromScale(.90,.14)
-            choices[2].Position=UDim2.fromScale(.05,.60);choices[2].Size=UDim2.fromScale(.90,.14)
+            local guideLayout=FlightLayout.guide(root.AbsoluteSize.X,root.AbsoluteSize.Y,r.guideBeat=="aegis")
+            place(overlay,guideLayout.panel);place(title,guideLayout.title);place(descBox,guideLayout.context)
+            place(choices[1],guideLayout.choices[1])
+            if guideLayout.choices[2] then place(choices[2],guideLayout.choices[2]) end
+            place(primary,guideLayout.skip)
             if r.guideBeat=="aegis" then
                 desc.Text="A sniper is charging a beam. Aegis protects your ship briefly. Activate it now to block this shot; then try it yourself on the next warning."
                 setChoice(1,"Activate Aegis",function() action("guide","aegis") end)

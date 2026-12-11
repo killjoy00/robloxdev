@@ -69,12 +69,13 @@ function L.screen(width,height,flight)
         s.header=rect(infoX,4,left,24);s.core=rect(infoX,30,left,20)
         s.detail=rect(infoX,52,left,20)
         local aw=math.floor((left-4)/2)
-        s.music=rect(infoX,75,aw,23);s.effects=rect(infoX+aw+4,75,left-aw-4,23)
-        s.hull=rect(infoX,102,left,18);s.shield=rect(infoX,123,left,18)
-        s.status=rect(infoX,144,left,17)
+        -- Side layout has vertical room: give audio controls real touch targets.
+        s.music=rect(infoX,75,aw,44);s.effects=rect(infoX+aw+4,75,left-aw-4,44)
+        s.hull=rect(infoX,122,left,18);s.shield=rect(infoX,143,left,18)
+        s.status=rect(infoX,164,left,17)
         local ww=math.floor(left*.48)
-        s.xp=rect(infoX,165,left-ww-3,20);s.world=rect(infoX+left-ww,165,ww,20)
-        s.rail=rect(infoX,188,left,4);s.loadout=rect(infoX,196,left,21)
+        s.xp=rect(infoX,185,left-ww-3,20);s.world=rect(infoX+left-ww,185,ww,20)
+        s.rail=rect(infoX,208,left,4);s.loadout=rect(infoX,216,left,21)
         s.viewport=rect(viewX,4,rightX-viewX-6,h-8)
         local ah=math.floor((h-8-40-4*4)/4)
         s.abilityHeight=ah
@@ -163,6 +164,34 @@ function L.modal(width,height,kind)
         out.list=rect(inner,y,iw,math.max(1,endY-controlH-y-6))
     end
     return out
+end
+-- First Flight is the highest-value touch path. A compact dialog with
+-- fixed-height actions is safer than proportional buttons in landscape.
+function L.guide(width,height,defense)
+    local w,h=math.max(240,math.floor(width)),math.max(240,math.floor(height))
+    local mw=math.min(w-16,720)
+    local mh=math.min(h-16,defense and 310 or 270)
+    local inner=12;local iw=mw-inner*2
+    local buttonH=44;local gap=6
+    local side=defense and mw>=520
+    local rows=defense and not side and 3 or 2
+    local last=mh-10-buttonH
+    local first=last-(rows-1)*(buttonH+gap)
+    local controls={rect(inner,first,iw,buttonH)}
+    if defense then
+        if side then
+            local half=math.floor((iw-gap)/2)
+            controls[1]=rect(inner,first,half,buttonH)
+            controls[2]=rect(inner+half+gap,first,iw-half-gap,buttonH)
+        else
+            controls[2]=rect(inner,first+buttonH+gap,iw,buttonH)
+        end
+    end
+    return {
+        panel=rect(math.floor((w-mw)/2),math.floor((h-mh)/2),mw,mh),
+        title=rect(inner,8,iw,30),context=rect(inner,42,iw,math.max(1,first-48)),
+        choices=controls,skip=rect(inner,last,iw,buttonH),
+    }
 end
 function L.overlaps(a,b)
     return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
