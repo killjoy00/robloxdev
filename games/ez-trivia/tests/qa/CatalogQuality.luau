@@ -1,6 +1,10 @@
 -- Review leads only. No edits, no answer-key changes, no semantic truth claims.
-return function(groups)
-    local function norm(s) return (string.lower(s):gsub("[%p%c]"," "):gsub("%s+"," "):gsub("^ ",""):gsub(" $","")) end
+return function(groups,emitLine)
+    local function log(...) if emitLine then emitLine(...) else print(...) end end
+    -- Punctuation can be the entire distinction between answer options (e.g.
+    -- hashtag symbols, operator signs). Strip it only for prompt similarity.
+    local function optionKey(s) return (string.lower(s):gsub("%s+"," "):gsub("^ ",""):gsub(" $","")) end
+    local function norm(s) return optionKey((s:gsub("[%p%c]"," "))) end
     local function words(s)
         local set,n={},0
         for w in string.gmatch(s,"%S+") do if not set[w] then set[w]=true;n+=1 end end
@@ -10,12 +14,12 @@ return function(groups)
     local flags={duplicateOptions=0,exactPrompt=0,conflictingKey=0,nearPrompt=0}
     local visual=0
     for _,group in ipairs(groups) do for _,q in ipairs(group.questions) do
-        local row={id=q[1],group=group.name,prompt=q[3],key=norm(q[4][q[5]])}
+        local row={id=q[1],group=group.name,prompt=q[3],key=optionKey(q[4][q[5]])}
         table.insert(rows,row)
         local opts={}
         for _,a in ipairs(q[4]) do
-            local k=norm(a)
-            if opts[k] then flags.duplicateOptions+=1;print("EZ_CATALOG_REVIEW duplicate-option",row.id,a) end
+            local k=optionKey(a)
+            if opts[k] then flags.duplicateOptions+=1;log("EZ_CATALOG_REVIEW duplicate-option",row.id,a) end
             opts[k]=true
         end
         if q[7] then visual+=1;continue end
@@ -48,10 +52,10 @@ return function(groups)
     local function emit(label,items)
         table.sort(items,function(a,b) return a[1].id..":"..a[2].id<b[1].id..":"..b[2].id end)
         for _,pair in ipairs(items) do
-            print("EZ_CATALOG_REVIEW",label,pair[1].id,pair[2].id,pair[1].prompt,pair[2].prompt,pair[1].key,pair[2].key)
+            log("EZ_CATALOG_REVIEW",label,pair[1].id,pair[2].id,pair[1].prompt,pair[2].prompt,pair[1].key,pair[2].key)
         end
     end
     emit("exact-prompt",exact);emit("conflicting-key",conflicts);emit("near-prompt",near)
-    print("EZ_CATALOG_QUALITY",#rows,visual,flags.duplicateOptions,flags.exactPrompt,flags.conflictingKey,flags.nearPrompt)
+    log("EZ_CATALOG_QUALITY",#rows,visual,flags.duplicateOptions,flags.exactPrompt,flags.conflictingKey,flags.nearPrompt)
     return #rows,flags
 end

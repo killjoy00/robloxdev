@@ -824,6 +824,17 @@ do
     print("EZ_WARMUP_LIFECYCLE_AND_ACTUAL_RECEIPT_TRANSFORM_PASS",runs,4)
 end
 do
-    local count=require("./qa/CatalogQuality")(categories)
+    local audit=require("./qa/CatalogQuality")
+    local _,sample=audit({{name="fixtures",questions={
+        {"symbols","easy","What does a hashtag begin with?",{"The # symbol","The ? symbol","The & symbol","The % symbol"},1,"#"},
+        {"dup","easy","What is the answer to this sample question?",{"A"," a ","B","C"},1,"A"},
+        {"exact","easy","What is the answer to this sample question!",{"D","E","F","G"},1,"D"},
+        {"near1","easy","Which city is the capital of the fictional nation Zeta?",{"X","Y","Z","Q"},1,"X"},
+        {"near2","easy","Which city is the capital of fictional nation Zeta today?",{"X","Y","Z","Q"},1,"X"},
+        {"visual1","easy","Which shape is shown?",{"A","B","C","D"},1,"A","visual-A"},
+        {"visual2","easy","Which shape is shown?",{"A","B","C","D"},2,"B","visual-B"},
+    }}},function() end)
+    assert(sample.duplicateOptions==1 and sample.exactPrompt==1 and sample.conflictingKey==1 and sample.nearPrompt==1)
+    local count=audit(categories)
     assert(count==5033)
 end
