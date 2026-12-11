@@ -6,6 +6,24 @@ function S.tutorial(seen,override)
     if override~=nil then return override==true end
     return seen~=true
 end
+-- Existing players keep their legacy completion. New completions require learning.
+function S.profileTutorialSeen(old)
+    return old.tutorialSeen==true or (old.tutorialLearningVersion==nil and (tonumber(old.games) or 0)>0)
+end
+function S.recordTutorial(old,learned)
+    local seen=S.profileTutorialSeen(old)
+    old.tutorialLearningVersion=1
+    old.tutorialSeen=seen or learned==true
+    return not seen and old.tutorialSeen
+end
+function S.noteLock(locks,index,selection)
+    if type(index)=="number" and index>=1 and index%1==0 and type(selection)=="number" and selection>=1 and selection<=4 and selection%1==0 then locks[index]=true end
+end
+function S.learned(locks)
+    local n=0
+    for _,valid in pairs(locks or {}) do if valid then n+=1 end end
+    return n>=2
+end
 function S.welcome(queued,auto,private)
     if private then return "QUIZZY'S GUIDE","Private practice. Read, move, and stay on your answer." end
     if queued then return "FIRST SHOW • YOU'RE QUEUED","Read, run to A–D, and stay until the clock hits zero." end
@@ -23,7 +41,7 @@ function S.intro(mode,index,spec)
     return "Correct answers build a streak for bonus points. You can change platforms before time runs out."
 end
 function S.choice(zone,letters,index)
-    if zone then return (index==1 and "STEP 3 • " or "")..letters[zone].." SELECTED • STAY UNTIL LOCK" end
+    if zone then return (index==1 and "STEP 3 • " or "")..letters[zone].." SELECTED • CHANGE OR STAY TO LOCK" end
     return index==1 and "STEP 2 • RUN TO A, B, C OR D" or "RUN TO AN ANSWER PLATFORM"
 end
 function S.reveal(selection,correct,earned,letters,mode,lives,tiebreak)
@@ -56,9 +74,30 @@ function S.personal(row,private)
     if not row or not row.active then return "Thanks for watching the show!" end
     return string.format("%d PTS  •  %d/%d correct  •  %s",row.points or 0,row.correct or 0,row.attempts or 0,private and "Practice" or ("Best streak "..tostring(row.bestStreak or row.streak or 0)))
 end
+-- The ranked list places actual winners first. Every overflow winner gets a card.
+function S.podiumPage(ranked,winners,page)
+    local pages=math.max(1,math.ceil(#winners/3))
+    page=math.clamp(page or 1,1,pages)
+    local out={}
+    for i=(page-1)*3+1,math.min(page*3,#ranked) do
+        if pages==1 or table.find(winners,ranked[i].id) then table.insert(out,ranked[i]) end
+    end
+    return out,pages,page
+end
+-- Only transaction-local deltas, never predicted awards.
+function S.progressSnapshot(old)
+    return {xp=old.xp or 0,trophies=table.clone(old.trophies or {}),unlocks=table.clone(type(old.club)=="table" and old.club.unlocks or {})}
+end
+function S.progressDelta(before,after)
+    local out={xp=math.max(0,after.xp-before.xp),trophies={},unlocks={}}
+    for key,value in pairs(after.trophies) do if value and not before.trophies[key] then table.insert(out.trophies,key) end end
+    for key,value in pairs(after.unlocks) do if value and not before.unlocks[key] then table.insert(out.unlocks,key) end end
+    table.sort(out.trophies);table.sort(out.unlocks)
+    return out
+end
 -- Result cards are above the arena on portrait, beside it on landscape.
 -- A fixed action row keeps Play Again / Close / Sound accessible.
-function S.resultLayout(w,h)
+function S.resultLayout(w,h,moreWinners)
     local side=w>=520 and w/h>=1.18
     local width=side and math.min(390,math.floor(w*.45)) or math.min(500,w-12)
     local height=math.min(side and h-12 or math.floor(h*.49),242)
@@ -77,8 +116,9 @@ function S.resultLayout(w,h)
     local cardW=math.floor((width-2*margin-8)/3)
     for i=1,3 do rect("card"..i,margin+(i-1)*(cardW+4),cardsY,cardW,cardsH) end
     rect("clock",8,cardsY+cardsH+2,width-16,footerH-2)
-    local bw=math.floor((width-2*margin-8)/3)
-    for i,key in ipairs({"again","close","sound"}) do rect(key,margin+(i-1)*(bw+4),height-buttonH-4,bw,buttonH) end
+    local actions=moreWinners and {"again","close","sound","more"} or {"again","close","sound"}
+    local bw=math.floor((width-2*margin-4*(#actions-1))/#actions)
+    for i,key in ipairs(actions) do rect(key,margin+(i-1)*(bw+4),height-buttonH-4,bw,buttonH) end
     local region=side and {left=8,top=8,right=w-width-12,bottom=h-8} or {left=8,top=height+12,right=w-8,bottom=h-8}
     return {side=side,width=width,height=height,rects=rects,region=region}
 end

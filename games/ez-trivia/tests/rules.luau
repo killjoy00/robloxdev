@@ -693,3 +693,47 @@ do
     print("EZ_FIRST_SHOW_GUIDE_PASS")
     print("EZ_WINNER_CEREMONY_LAYOUT_PASS")
 end
+
+do
+    local Show=require("../src/shared/ShowFlow")
+    local fresh={games=0}
+    assert(not Show.profileTutorialSeen(fresh))
+    assert(not Show.recordTutorial(fresh,false));fresh.games=1
+    assert(not Show.profileTutorialSeen(fresh),"a no-pick show must not graduate")
+    local locks={}
+    Show.noteLock(locks,1,nil);Show.noteLock(locks,2,0);Show.noteLock(locks,3,5)
+    assert(not Show.learned(locks))
+    Show.noteLock(locks,1,2);Show.noteLock(locks,1,3)
+    assert(not Show.learned(locks),"duplicate round must not count")
+    Show.noteLock(locks,2,1)
+    assert(Show.learned(locks) and Show.recordTutorial(fresh,true))
+    assert(Show.profileTutorialSeen(fresh) and not Show.recordTutorial(fresh,false))
+    local legacy={games=5};assert(Show.profileTutorialSeen(legacy));assert(not Show.recordTutorial(legacy,false))
+    local before=Show.progressSnapshot({xp=10,trophies={first=true},club={unlocks={old=true}}})
+    local delta=Show.progressDelta(before,Show.progressSnapshot({xp=55,trophies={first=true,perfect=true},club={unlocks={old=true,new=true}}}))
+    assert(delta.xp==45 and #delta.trophies==1 and delta.trophies[1]=="perfect" and #delta.unlocks==1 and delta.unlocks[1]=="new")
+    local rows,winners={},{}
+    for i=1,7 do rows[i]={id=i};winners[i]=i end
+    rows[8]={id=8}
+    local seen={}
+    for page=1,3 do
+        local cards,pages=Show.podiumPage(rows,winners,page)
+        assert(pages==3)
+        for _,row in ipairs(cards) do assert(not seen[row.id]);seen[row.id]=true end
+    end
+    for i=1,7 do assert(seen[i]) end
+    assert(not seen[8])
+    for _,v in ipairs({{280,240},{320,480},{640,300},{1024,700}}) do
+        local layout=Show.resultLayout(v[1],v[2],true)
+        local r=layout.rects.more
+        assert(r.h==44 and r.w>=44 and r.x+r.w<=layout.width)
+    end
+    local recent=R.recentQuestions(2)
+    R.rememberQuestion(recent,"a");R.rememberQuestion(recent,"b");R.rememberQuestion(recent,"a");R.rememberQuestion(recent,"c")
+    assert(recent.set.a and recent.set.c and not recent.set.b and #recent.order==2)
+    local pool=R.preferFresh({"a","b","c"},recent.set,function(x) return x end)
+    assert(#pool==1 and pool[1]=="b")
+    pool=R.preferFresh({"a","c"},recent.set,function(x) return x end)
+    assert(#pool==2,"narrow pools must have fallback")
+    print("EZ_TUTORIAL_RECEIPT_WINNER_RECENCY_PASS")
+end

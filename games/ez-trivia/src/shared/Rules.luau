@@ -29,12 +29,28 @@ function R.shuffle(list, rng)
     return copy
 end
 
-local function questionFrom(cat,tier,rng,used)
+-- Bounded server-local recency; Daily and practice pass no recent set.
+function R.recentQuestions(limit)
+    return {limit=limit,order={},set={}}
+end
+function R.rememberQuestion(recent,id)
+    if recent.set[id] then table.remove(recent.order,table.find(recent.order,id)) end
+    table.insert(recent.order,id);recent.set[id]=true
+    while #recent.order>recent.limit do recent.set[table.remove(recent.order,1)]=nil end
+end
+function R.preferFresh(pool,recent,idOf)
+    if not recent then return pool end
+    local fresh={}
+    for _,item in ipairs(pool) do if not recent[idOf(item)] then table.insert(fresh,item) end end
+    return #fresh>0 and fresh or pool
+end
+local function questionFrom(cat,tier,rng,used,recent)
     local pool={}
     for _,q in ipairs(cat.questions) do
         if q[2]==tier and not used[q[1]] then table.insert(pool,q) end
     end
     assert(#pool>0,"empty difficulty pool: "..cat.name)
+    pool=R.preferFresh(pool,recent,function(q) return q[1] end)
     local q=pool[rng:NextInteger(1,#pool)]
     local answers,correct={},nil
     for index,original in ipairs(R.shuffle({1,2,3,4},rng)) do
@@ -45,7 +61,7 @@ local function questionFrom(cat,tier,rng,used)
     return {id=q[1],tier=tier,category=cat.name,prompt=q[3],answers=answers,correct=correct,explanation=q[6],visualKey=q[7]}
 end
 
-function R.match(groups,rng,event)
+function R.match(groups,rng,event,recent)
     assert(#groups>=R.Rounds,"not enough categories")
     local shuffled=R.shuffle(groups,rng)
     local flags
@@ -77,7 +93,7 @@ function R.match(groups,rng,event)
             assert(cat,"not enough mixed categories")
         end
         cats[cat.name]=true
-        questions[index]=questionFrom(cat,tier,rng,used)
+        questions[index]=questionFrom(cat,tier,rng,used,recent)
     end
     return questions
 end
@@ -103,7 +119,7 @@ function R.revealDuration(q)
     return math.clamp(R.RevealSeconds+math.max(0,chars-90)/55,R.RevealSeconds,6)
 end
 
-function R.extraQuestion(groups,used,rng)
+function R.extraQuestion(groups,used,rng,recent)
     local pool={}
     for _,cat in ipairs(groups) do
         for _,q in ipairs(cat.questions) do
@@ -111,6 +127,7 @@ function R.extraQuestion(groups,used,rng)
         end
     end
     if #pool==0 then return nil end
+    pool=R.preferFresh(pool,recent,function(item) return item.q[1] end)
     local item=pool[rng:NextInteger(1,#pool)]
     local q=item.q
     local answers,correct={},nil

@@ -19,6 +19,7 @@ local function close(p,reason)
     send(p,{phase="closed",message=reason})
 end
 function L.busy(p) return sessions[p]~=nil end
+function L.blocksArena(p) local s=sessions[p];return s~=nil and not s.handoff end
 function L.cancel(p) if sessions[p] then close(p,"The arena match is starting.") end end
 local function admitted(p)
     return p.Parent==Players and canPlay(p)
@@ -51,7 +52,7 @@ function L.answer(p,token,index,answer,timeout)
     s.phase="reveal"
     local q=s.questions[index];local correct=answer==q.correct
     if correct then s.correct+=1 end
-    if not timeout then Analytics.answer(p,"practice") end
+    if not timeout then Analytics.answer(p,s.game=="warmup" and "warmup" or "practice") end
     send(p,{phase="reveal",question=R.public(q,true),index=index,total=#s.questions,game=s.game,selected=answer or 0,correct=s.correct})
     task.delay(2.4,function() if sessions[p]==s then question(p,s) end end)
 end
@@ -70,7 +71,7 @@ local function flagQuestions(rng)
     end
     return #out==3 and out or nil
 end
-local function start(p,gameId)
+local function start(p,gameId,handoff)
     if not admitted(p) or sessions[p] then return end
     local game=gameId or "warmup"
     if game~="warmup" and not Prizes.Arcades[game] then return end
@@ -84,7 +85,7 @@ local function start(p,gameId)
     end
     local total=game=="warmup" and 3 or Prizes.Arcades[game].total
     if not qs or #qs~=total then L.notice(p,"Arcade unavailable. Try again.");return end
-    local s={token=Http:GenerateGUID(false),questions=qs,index=0,correct=0,game=game}
+    local s={token=Http:GenerateGUID(false),questions=qs,index=0,correct=0,game=game,handoff=game=="warmup" and handoff==true}
     sessions[p]=s;question(p,s)
 end
 local function move(p,location)
@@ -162,7 +163,7 @@ function L.init(stage,groups,admit,reward,isKnown,queueAllowed,queueChanged,stat
         if not admitted(p) then return end
         if kind=="answer" then L.answer(p,a,b,c,false);return end
         if kind~="open" then return end
-        start(p,type(a)=="string" and a or "warmup")
+        start(p,type(a)=="string" and a or "warmup",b==true)
     end)
     Players.PlayerRemoving:Connect(function(p) sessions[p]=nil;rate[p]=nil end)
 end

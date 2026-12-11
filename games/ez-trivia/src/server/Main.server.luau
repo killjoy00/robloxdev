@@ -61,6 +61,8 @@ local snapshot=Instance.new("StringValue");snapshot.Name="EZTriviaState";snapsho
 local action=Instance.new("RemoteEvent");action.Name="EZTriviaAction";action.Parent=RS
 local scores,participants,competing,botIds,flagCorrect={},{},{},{},{}
 local lastAnswers,lastEarned,predictions,predictionStats,predictionResults={},{},{},{},{}
+local tutorialLocks={}
+local recent=R.recentQuestions(120)
 local matchId=""
 local roundIndex=0
 local matchNumber=0
@@ -215,41 +217,58 @@ local function applyProfile(p,old)
     p:SetAttribute("TriviaTitle",Career.title(Career.level(old.xp)))
     Badges.sync(p,old)
     cosmetics(p,old)
-    p:SetAttribute("TriviaTutorialSeen",p:GetAttribute("TriviaTutorialSeen")==true or old.tutorialSeen==true or (tonumber(old.games) or 0)>0)
+    p:SetAttribute("TriviaTutorialSeen",p:GetAttribute("TriviaTutorialSeen")==true or Show.profileTutorialSeen(old))
     local names={}
     for _,t in ipairs(Career.Trophies) do if old.trophies[t.id] then table.insert(names,t.id) end end
     p:SetAttribute("TriviaTrophies",table.concat(names,","))
 end
-local function record(p,s,won,id,wasSolo,flags,categories,matchEvent,matchMode)
+local function record(p,s,won,id,wasSolo,flags,categories,matchEvent,matchMode,learned)
     pending+=1
     p:SetAttribute("TriviaSave","Saving…")
+    p:SetAttribute("TriviaResultProgress",Http:JSONEncode({matchId=id,state="saving"}))
     task.spawn(function()
+        local receiptProgress
         local ok,result=pcall(function()
             return store:UpdateAsync(tostring(p.UserId),function(old)
+                receiptProgress=nil
                 old=Career.profile(old)
                 local receipts=type(old.receipts)=="table" and old.receipts or {}
                 for _,receipt in ipairs(receipts) do if receipt==id then return old end end
                 table.insert(receipts,id);while #receipts>24 do table.remove(receipts,1) end
+                local before=Show.progressSnapshot(old)
+                local graduated=Show.recordTutorial(old,learned)
+                local function receipt(updated)
+                    receiptProgress=Show.progressDelta(before,Show.progressSnapshot(updated))
+                    receiptProgress.matchId=id;receiptProgress.state="saved";receiptProgress.graduated=graduated
+                    receiptProgress.level=Career.level(updated.xp)
+                    receiptProgress.levelUp=receiptProgress.level>Career.level(before.xp)
+                    return updated
+                end
                 if Modes.special(matchMode) then
-                    old.receipts=receipts;old.tutorialSeen=true
-                    return Modes.record(Club.login(old,Club.day(os.time())),matchMode,s,won)
+                    old.receipts=receipts
+                    return receipt(Modes.record(Club.login(old,Club.day(os.time())),matchMode,s,won))
                 end
                 if matchMode=="classic" then old.bestShowdown2=math.max(tonumber(old.bestShowdown2) or 0,s.points) end
                 old.games=(tonumber(old.games) or 0)+1
                 old.correct=(tonumber(old.correct) or 0)+s.correct
                 old.wins=(tonumber(old.wins) or 0)+(won and not wasSolo and matchMode=="classic" and 1 or 0)
                 old.bestStreak=math.max(tonumber(old.bestStreak) or 0,s.bestStreak)
-                old.receipts=receipts;old.tutorialSeen=true
+                old.receipts=receipts
                 local day=Club.day(os.time())
                 local updated=Career.award(Club.login(old,day),s,won and matchMode=="classic",wasSolo,flags)
                 if matchMode=="team" and won then updated.xp+=35 end
                 Club.match(updated,day,{score=s,categories=categories,event=matchEvent.name,featured=matchEvent.categories,won=won,solo=wasSolo,mode=matchMode})
-                return Prizes.match(updated,{score=s,won=won,mode=matchMode})
+                return receipt(Prizes.match(updated,{score=s,won=won,mode=matchMode}))
             end)
         end)
         if p.Parent==Players then
-            if ok and type(result)=="table" then applyProfile(p,result);p:SetAttribute("TriviaSave","Saved")
-            else p:SetAttribute("TriviaSave","Save unavailable") end
+            if ok and type(result)=="table" then
+                applyProfile(p,result);p:SetAttribute("TriviaSave","Saved")
+                p:SetAttribute("TriviaResultProgress",Http:JSONEncode(receiptProgress or {matchId=id,state="alreadySaved"}))
+            else
+                p:SetAttribute("TriviaSave","Save unavailable")
+                p:SetAttribute("TriviaResultProgress",Http:JSONEncode({matchId=id,state="failed"}))
+            end
         end
         pending-=1
     end)
@@ -449,6 +468,7 @@ local function addVisual(q)
     if q.visualKey then q.visual=assert(FlagPixels[q.visualKey] or VisualPuzzles.visuals[q.visualKey],"missing visual artwork") end
 end
 local function runQuestion(q,index,ids)
+    if not Rooms.private() then R.rememberQuestion(recent,q.id) end
     addVisual(q)
     lastAnswers={};lastEarned={};competing={};predictions={};predictionResults={}
     for n,id in ipairs(ids) do
@@ -477,7 +497,12 @@ local function runQuestion(q,index,ids)
         if botIds[id] or (p and p.Parent==Players) then
             local choice=botIds[id] and botChoices[id] or (p and activeChoice(p))
             choices[id]=choice;lastAnswers[id]=choice
-            if p and choice then Analytics.answer(p,mode=="classic" and "arena" or mode) end
+            if p and not Rooms.private() and choice then
+                Analytics.answer(p,mode=="classic" and "arena" or mode)
+                if index<=Modes.rounds(mode) then
+                    tutorialLocks[p]=tutorialLocks[p] or {};Show.noteLock(tutorialLocks[p],index,choice)
+                end
+            end
             if index<=Modes.rounds(mode) then
                 lastEarned[id]=R.grade(scores[id],choice,q.correct,index)
                 if mode=="survival" then Modes.lose(lives,id,choice,q.correct);if p then p:SetAttribute("TriviaLives",lives[id]) end end
@@ -522,6 +547,7 @@ while not closing do
     if closing then break end
     Bots.clear()
     scores={};participants={};competing={};botIds={};flagCorrect={};lastAnswers={};lastEarned={};predictions={};predictionStats={};predictionResults={}
+    tutorialLocks={}
     matchId=Http:GenerateGUID(false)
     matchNumber+=1;event=Season.event(matchNumber);solo=false
     categoryResults={}
@@ -538,7 +564,7 @@ while not closing do
     event=room and Season.Events[room.settings.event] or Season.Events[selection];stage:theme(event.theme)
     local ids={}
     for _,p in ipairs(Players:GetPlayers()) do
-        if Rooms.member(p) and LobbyLayout.eligible(p:GetAttribute("TriviaAutoJoin"),p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),Rooms.departing(p),Rooms.holding(p),Daily.busy(p),Lobby.busy(p),Rooms.private()) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
+        if Rooms.member(p) and LobbyLayout.eligible(p:GetAttribute("TriviaAutoJoin"),p:GetAttribute("TriviaQueueOnce"),p:GetAttribute("TriviaSkipNext"),Rooms.departing(p),Rooms.holding(p),Daily.busy(p),Lobby.blocksArena(p),Rooms.private()) then participants[p.UserId]=p;scores[p.UserId]=R.newScore();table.insert(ids,p.UserId) end
     end
     if #ids==0 then
         -- No show ran, so a temporary skip expires at this attempted start;
@@ -573,9 +599,10 @@ while not closing do
         for _,id in ipairs(ids) do local p=participants[id];if p then p:SetAttribute("TriviaLives",lives[id]) end end
     end
     local questions
-    if mode=="rapid" then questions=Modes.rapidQuestions(catalog,rng,event) end
+    local avoidance=not Rooms.private() and recent.set or nil
+    if mode=="rapid" then questions=Modes.rapidQuestions(catalog,rng,event,avoidance) end
     -- The tested catalog supplies short questions; fail safely to Classic if the catalog changes.
-    if not questions then if mode=="rapid" then mode="classic" end;questions=R.match(catalog,rng,event) end
+    if not questions then if mode=="rapid" then mode="classic" end;questions=R.match(catalog,rng,event,avoidance) end
     local used={}
     local finalCohort={}
     for index,q in ipairs(questions) do
@@ -605,7 +632,7 @@ while not closing do
     for i=1,(mode=="classic" and R.MaxTiebreaks or 0) do
         winners=connectedIds(winners)
         if #winners<=1 or humanCount(ids)==0 or closing then break end
-        local q=R.extraQuestion(catalog,used,rng)
+        local q=R.extraQuestion(catalog,used,rng,avoidance)
         if not q then break end
         local choices=runQuestion(q,R.Rounds+i,winners)
         winners=R.resolveTie(connectedIds(winners),choices,q.correct)
@@ -617,11 +644,9 @@ while not closing do
         local won=participants[p.UserId]==p and table.find(winners,p.UserId)~=nil
         Contestants.update(p,won and "champion" or "idle",s)
         if not Rooms.private() and participants[p.UserId]==p and s and Modes.finish(mode,s,lives,p.UserId,playedRounds) then
-            -- First-show guidance ends immediately on a completed public
-            -- match; the existing record path persists tutorialSeen.
-            p:SetAttribute("TriviaTutorialSeen",true)
+            -- Graduation is confirmed only by the successful profile receipt.
             Analytics.complete(p,matchId,mode)
-            record(p,s,won,matchId,solo,flagCorrect[p.UserId] or 0,categoryResults[p.UserId] or {},event,mode)
+            record(p,s,won,matchId,solo,flagCorrect[p.UserId] or 0,categoryResults[p.UserId] or {},event,mode,Show.learned(tutorialLocks[p]))
         end
     end
     local ranked=Season.podium(standings(),winners,mode,playedRounds)
