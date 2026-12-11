@@ -22,11 +22,11 @@ function Simulation.new(ctx)
     local clock,rootFor,scoreFor,eligible,place,lobbyPos,fx,pose=ctx.clock,ctx.rootFor,ctx.scoreFor,ctx.eligible,ctx.place,ctx.lobbyPos,ctx.fx,ctx.pose
     local lobby,orbFolder,field,updateVault,carryVisual,supplyLimit,spawnOrb,deposit=ctx.lobby,ctx.orbFolder,ctx.field,ctx.updateVault,ctx.carryVisual,ctx.supplyLimit,ctx.spawnOrb,ctx.deposit
 -- Smooth mechanism motion independently of the 10 Hz score arbitration.
-local lastMechanic=0
+local lastMechanic=-math.huge
 function self.mechanics(t)
     local snapshot=ctx.snapshot()
     local phase,endsAt,map,participants,bots,players=snapshot.phase,snapshot.endsAt,snapshot.map,snapshot.participants,snapshot.bots,snapshot.players
-    if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30 then return end
+    if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30-.00001 then return end
     lastMechanic=t
     local roots={}
     for _,p in pairs(participants) do local root=rootFor(p); if root then table.insert(roots,root) end end

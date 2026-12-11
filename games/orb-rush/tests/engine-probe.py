@@ -13,6 +13,7 @@ modules=[
     ("Arcade","src/shared/Arcade.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Modes","src/shared/Modes.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
     ("RoundScoring","src/shared/RoundScoring.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules",'if script then require(script.Parent.RushRules) else require("./RushRules")':"RushRules",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Modes) else require("./Modes")':"Modes"}),
+    ("RoundRoster","src/shared/RoundRoster.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
     ("ClarityPlan","src/shared/ClarityPlan.luau",{}),
@@ -56,7 +57,10 @@ modules=[
     ("BotNavigation","src/server/BotNavigation.luau",{}),
     ("BotLaunch","src/server/BotLaunch.luau",{'require(game:GetService("ReplicatedStorage").Shared.RushRules)':"RushRules"}),
     ("BotRoutes","src/server/BotRoutes.luau",{"require(RS.Shared.RushRules)":"RushRules",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch"}),
+    ("RoundEvents","src/server/RoundEvents.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(RS.Shared.IdentityRules)":"IdentityRules","require(RS.Shared.RushRules)":"RushRules"}),
     ("Bots","src/server/Bots.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match",'require(script.Parent:WaitForChild("BotNavigation"))':"BotNavigation",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch",'require(script.Parent:WaitForChild("BotRoutes"))':"BotRoutes",'require(script.Parent:WaitForChild("BotPresentation"))':"BotPresentation"}),
+    ("LobbyPractice","src/server/LobbyPractice.luau",{"require(RS.Shared.Experience)":"Experience","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Modes)":"Modes","require(script.Parent.Arena)":"Arena"}),
+    ("MatchSimulation","src/server/MatchSimulation.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(script.Parent.StageMechanics)":"StageMechanics","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.ArenaIdentity)":"ArenaIdentity","require(script.Parent.Arena)":"Arena","require(script.Parent.Bots)":"Bots","require(script.Parent.BotLaunch)":"BotLaunch","require(script.Parent.LobbyPractice)":"LobbyPractice"}),
 ]
 chunks=[]
 for name,path,replacements in modules:
@@ -68,9 +72,11 @@ for name,path,replacements in modules:
     chunks.append(f"local __{name}=(function()\n"+s+"\nend)()")
 # Test file refers to injected aliases to avoid existing live place modules.
 if len(sys.argv)>2:
-    arena=sys.argv[2]
+    probe=sys.argv[2]
+    arena=probe.removeprefix("matches-")
     assert arena in ("stadium","sky","temple","reactor","frost","harbor")
-    chunks.append(f'local stressArena="{arena}"\n'+(root/"tests/placement-probe.luau").read_text())
+    filename="match-probe.luau" if probe.startswith("matches-") else "placement-probe.luau"
+    chunks.append(f'local stressArena="{arena}"\n'+(root/"tests"/filename).read_text())
 else:
     chunks.append((root/"tests/engine-probe.luau").read_text())
 out.write_text("\n".join(chunks))

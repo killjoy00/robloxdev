@@ -137,7 +137,8 @@ function M.route(bot,goal,remaining,map,now,folder)
     local p=bot.featurePlan
     if p and (p.map~=map or now>=p.expires or remaining<.6 or (p.phase=="approach" and p.kind~="shuttleWait" and (p.goal-goal).Magnitude>8)) then M.cancel(bot,now,"stale"); p=nil end
     if p and p.kind=="shuttleWait" then
-        if not bot.target or not bot.target.Parent or not bot.target:GetAttribute("Transport") or p.device.displayStatus=="BOARD" then bot.featurePlan=nil; bot.featureThink=0; p=nil
+        if not bot.target or not bot.target.Parent or not bot.target:GetAttribute("Transport") then M.cancel(bot,now,"target_lost"); p=nil
+        elseif p.device.displayStatus=="BOARD" then count(bot,"shuttleWait"); bot.featurePlan=nil; bot.featureThink=0; p=nil
         else return p.entry,bot.profile.speed,false end
     end
     if p and p.phase=="approach" then

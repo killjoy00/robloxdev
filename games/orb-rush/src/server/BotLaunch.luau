@@ -48,9 +48,7 @@ function L.begin(bot,ring,now,kind)
     local entry=ring.entry+Vector3.new(0,3,0)
     bot.flight={ring=ring,origin=bot.pos,at=now,duration=duration,offset=bot.pos-entry,kind=kind or "ring"}
     bot.launchReady=now+duration+1.5; bot.launchCount=(bot.launchCount or 0)+1
-    if kind=="ring" then
-        bot.routeStats=bot.routeStats or {}; local row=bot.routeStats.ring or {chosen=0,completed=0,abandoned=0,predictedSaved=0}; bot.routeStats.ring=row; row.chosen+=1
-    end
+    if kind=="ring" and not bot.routeStats then bot.routeStats={ring={chosen=1,completed=0,abandoned=0,predictedSaved=0}} end
     bot.boostUntil=0; bot.laneUntil=0; bot.stuck=0
 end
 function L.choose(bot,goal,remaining,state,now,folder)
@@ -79,17 +77,21 @@ function L.choose(bot,goal,remaining,state,now,folder)
     return best
 end
 function L.cancel(bot)
+    if bot.launchPlan and bot.routeStats and bot.routeStats.ring then bot.routeStats.ring.abandoned+=1 end
     bot.launchPlan=nil
 end
 function L.route(bot,goal,remaining,state,now,folder)
     local plan=bot.launchPlan
     if plan and (plan.state~=state or not state.open or now>=plan.expires or (plan.goal-goal).Magnitude>8 or remaining<1) then
-        plan=nil; bot.launchPlan=nil
+        L.cancel(bot); plan=nil
     end
     if not plan and now>=(bot.launchThink or 0) then
         bot.launchThink=now+.4
         plan=L.choose(bot,goal,remaining,state,now,folder)
         bot.launchPlan=plan
+        if plan then
+            bot.routeStats=bot.routeStats or {}; local row=bot.routeStats.ring or {chosen=0,completed=0,abandoned=0,predictedSaved=0}; bot.routeStats.ring=row; row.chosen+=1; row.predictedSaved+=plan.gain
+        end
     end
     if not plan then return nil,false end
     if plan.stage==1 and (bot.pos-plan.approach).Magnitude<=1.25 then plan.stage=2 end
@@ -143,6 +145,7 @@ function L.step(bot,now,folder)
     if ring.secondAt and t>=ring.secondAt and not f.secondUsed then
         local s=ring.secondAt
         if not R.consumeJump(ring.power,f.at+s,true,ring.entry.Y+3+flightHeight(ring,s),ring.vertical-workspace.Gravity*s) then
+            local stats=bot.routeStats and bot.routeStats[f.kind]; if stats then stats.abandoned+=1 end
             bot.flight=nil; bot.launchFall={at=now,vy=0}; bot.launchReady=now+2; return true
         end
         f.secondUsed=true

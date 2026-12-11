@@ -18,6 +18,7 @@ local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Scoring=require(RS.Shared:WaitForChild("RoundScoring"))
 local RoundEvents=require(script.Parent:WaitForChild("RoundEvents"))
+local RoundRoster=require(RS.Shared:WaitForChild("RoundRoster"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -256,11 +257,9 @@ local function onPlayer(p)
     if players[p] then return end
     local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
-    local resume=reconnects[p.UserId]
-    if resume and resume.round==round and phase=="PLAYING" and clock()<resume.expires and next(participants)~=nil then
-        reconnects[p.UserId]=nil
-        participants[p.UserId]=p; scores[p.UserId]=resume.score; seats[p.UserId]=resume.seat; teams[p.UserId]=resume.team
-        if resume.team then departed[resume.team]=math.max(0,departed[resume.team]-resume.score.bank) end
+    local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
+    if resume then
+        participants[p.UserId]=p
         st.roundSpawn=resume.spawn; st.nextDash=resume.nextDash; st.queued=false; st.autoJoin=resume.autoJoin==true; st.queueTouched=true; st.tutorial=3
     end
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
@@ -295,13 +294,9 @@ Players.PlayerRemoving:Connect(function(p)
     end
     RushFeatures.dropPower(map.rush,p.UserId)
     if phase~="RESULTS" and participants[p.UserId]==p then
-        local id=p.UserId; local team=teams[id]
-        if phase=="PLAYING" and st and scores[id] then
-            Rules.lose(scores[id])
-            reconnects[id]={round=round,score=table.clone(scores[id]),seat=seats[id],team=team,spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin,expires=clock()+20}
-        end
-        if mode=="teams" and team and scores[id] then departed[team]+=scores[id].bank end
-        scores[id]=nil; participants[id]=nil; seats[id]=nil; teams[id]=nil
+        local id=p.UserId
+        RoundRoster.leave(scores,seats,teams,departed,reconnects,id,round,phase,clock(),st and {spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin})
+        participants[id]=nil
     end
     votes[p.UserId]=nil; modeVotes[p.UserId]=nil
 end)
@@ -463,6 +458,8 @@ local function anyQueued()
 end
 local function intermission()
     RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
+    if map.rush then table.clear(map.rush.powers) end
+    map.chargeSpot=nil; map.relaySpot=nil
     coopBank,coopGoal=0,0; finalRush=false
     phase="INTERMISSION"; reconnects={}; votes={}; modeVotes={}; scores={}; participants={}; bots={}; results={}; seats={}; teams={}; departed={cyan=0,gold=0}; claimSerial=0; relayPos=nil; relayUntil=0
     botFolder:ClearAllChildren(); field.clear()
@@ -639,6 +636,9 @@ task.spawn(function()
         while not anyQueued() do
             if phase~="WAITING" then
                 phase="WAITING"; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
+                RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
+                if map.rush then table.clear(map.rush.powers) end
+                map.chargeSpot=nil; map.relaySpot=nil; chargePos=nil; chargeUntil=0; chargeUsed={}; eventPreview=nil; eventName=""; eventUntil=0; finalRush=false; coopBank=0; coopGoal=0
                 for p,st in pairs(players) do
                     local root=rootFor(p)
                     if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
