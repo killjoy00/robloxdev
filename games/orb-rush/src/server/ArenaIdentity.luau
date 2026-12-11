@@ -184,7 +184,7 @@ function D.build(map,id,mode)
         end
         end
         if entry then
-            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={}}
+            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={},bankward=map.plan~=nil and candidate.bankJourney~=nil}
             local bodyColor=color:Lerp(Color3.fromRGB(12,20,30),.56)
             local material=id=="temple" and Enum.Material.Sandstone or (id=="frost" and Enum.Material.Ice or Enum.Material.Metal)
             local right=Vector3.new(dir.Z,0,-dir.X); local mid=entry+Vector3.new(0,3.0,0)
@@ -284,13 +284,15 @@ function D.step(state,elapsed)
     local remaining=90-elapsed
     local final=remaining<=I.FinalSeconds
     local open,eta=I.ringsOpen(state.config,elapsed,final)
-    if state.open~=open or state.final~=final then
-        state.open=open; state.final=final
+    local bankRoute=state.mode~="vault" or remaining<=I.DepositSeconds
+    if state.open~=open or state.final~=final or state.bankRoute~=bankRoute then
+        state.open=open; state.final=final; state.bankRoute=bankRoute
         for _,ring in ipairs(state.rings) do
             for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end
             ring.marker.Transparency=open and .18 or .70
             ring.entryCue.Text=open and "▲" or "×"
-            ring.purpose.Text=open and "FLIGHT RING" or "RING CLOSED"
+            local label=ring.bankward and bankRoute and "BANK ROUTE" or "FLIGHT RING"
+            ring.purpose.Text=open and label or "RING CLOSED"
             if ring.landingMark then ring.landingMark.Transparency=open and .42 or 1 end
         end
         for _,p in ipairs(state.signals) do p.Transparency=final and .15 or 1 end

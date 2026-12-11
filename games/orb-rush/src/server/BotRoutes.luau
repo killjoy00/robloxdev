@@ -168,6 +168,10 @@ function M.route(bot,goal,remaining,map,now,folder,goalRadius)
         local ring=Launch.choose(bot,goal,remaining,map and map.identity,now,folder,goalRadius)
         if candidate and (not ring or candidate.gain>ring.gain) then
             p=candidate; bot.featurePlan=p; stat(bot,p.kind,"chosen"); stat(bot,p.kind,"predictedSaved",p.gain)
+            -- A validated boarding approach deliberately moves away from
+            -- the deck edge. Do not carry forward the stuck time earned
+            -- while chasing the moving reward on the floor below it.
+            if p.kind=="shuttle" then bot.stuck=0 end
         end
     end
     if not p then return nil end

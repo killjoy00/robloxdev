@@ -210,7 +210,7 @@ function P.catalog(map,id)
             end
         end end
     end
-    local function ringAt(entry,dir,raised)
+    local function ringAt(entry,dir,raised,bankOnly)
         if not safe(entry,2.2,6) or not supported(entry) then return end
         local start=entry-dir*3.2
         for j=0,4 do local p=entry-dir*(j*.8); if not safe(p,1.6,5.6) or not supported(p) then return end end
@@ -228,33 +228,57 @@ function P.catalog(map,id)
         if not staticFree(exit) then return end
         local spec={entry=entry,direction=dir,landing=landing,vertical=vy,foot=foot,exit=exit,raised=raised}
         if not raised and (id=="stadium" or id=="sky") then
+            -- Compare a complete supported return to the bank perimeter,
+            -- including approach, launch, flight and walk out. The starting
+            -- cell represents a runner already carrying orbs, not an
+            -- additional promised pickup or scoring change.
+            local up=Vector3.new(0,3,0)
             local function walkable(a,b)
-                local n=math.max(1,math.ceil((b-a).Magnitude))
-                for i=0,n do
-                    local q=a:Lerp(b,i/n)
-                    if not safe(q,1.6,5.6) or not supported(q) then return false end
-                end
+                local diff=b-a
+                if diff.Magnitude<.01 then return true end
+                if workspace:Raycast(a+up,diff,ray) then return false end
+                local n=math.max(1,math.ceil(diff.Magnitude))
+                for i=0,n do if not supported(a:Lerp(b,i/n)) then return false end end
                 return true
             end
-            local from=entry-dir*12
-            local pickup=P.foot("candidatePickup","orb",from,nil,1.4,0)
-            -- The bank perimeter is the actual deposit target. Choose a
-            -- useful inbound ring near a valid collection location.
-            if from.Magnitude>13 and landing.Magnitude>9 and not P.conflict(foot,pickup) and staticFree(pickup) then
-                local directEnd=from.Unit*9
+            local best=.15
+            if landing.Magnitude>9 then
                 local exitEnd=landing.Unit*9
-                local baseline=(from-directEnd).Magnitude/20
-                local travel=(from-entry).Magnitude/20+duration+(landing-exitEnd).Magnitude/20
-                if baseline-travel>=.15 and walkable(from,directEnd) and walkable(from,entry) and walkable(landing,exitEnd) then
-                    spec.bankJourney={from=from,directEnd=directEnd,exitEnd=exitEnd,baseline=baseline,travel=travel,saving=baseline-travel}
+                if walkable(landing,exitEnd) then
+                    local side=Vector3.new(dir.Z,0,-dir.X)
+                    for _,distance in ipairs({6,8,10,12,14}) do
+                        for _,lateral in ipairs({0,-2,2,-4,4}) do
+                            local from=entry-dir*distance+side*lateral
+                            if from.Magnitude>13 and math.abs(from.X)<=49 and math.abs(from.Z)<=49 then
+                                local directEnd=from.Unit*9
+                                local baseline=(from-directEnd).Magnitude/20
+                                local travel=((from-start).Magnitude+3.2)/20+duration+(landing-exitEnd).Magnitude/20
+                                local saving=baseline-travel
+                                if saving>best and walkable(from,directEnd) and walkable(from,start) and walkable(start,entry) then
+                                    best=saving
+                                    spec.bankJourney={from=from,directEnd=directEnd,exitEnd=exitEnd,baseline=baseline,travel=travel,saving=saving}
+                                end
+                            end
+                        end
+                    end
                 end
             end
         end
-        table.insert(raised and cat.raised or cat.rings,spec)
+        if not bankOnly or spec.bankJourney then table.insert(raised and cat.raised or cat.rings,spec) end
     end
     for x=-42,42,7 do for z=-42,42,7 do
         for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do ringAt(ground(x,z),dir,false) end
     end end
+    -- Sky's narrow ground corridors are underrepresented by the coarse
+    -- general-purpose grid. Supplement only useful bankward entries.
+    if id=="sky" then
+        for x=-44,44,4 do for z=-44,44,4 do
+            local entry=ground(x,z)
+            for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+                if entry:Dot(dir)<-24 and (x%7~=0 or z%7~=0) then ringAt(entry,dir,false,true) end
+            end
+        end end
+    end
     for _,spec in ipairs(cfg.rings) do if spec[5] then
         local origin=Vector3.new(spec[1],spec[5],spec[2])
         local dir=Vector3.new(spec[3],0,spec[4])
