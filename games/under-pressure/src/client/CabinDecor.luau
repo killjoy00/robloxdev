@@ -10,7 +10,7 @@ function M.set(self,root,round)
  if self.model then self.model:Destroy()end
  local m=Instance.new("Model");m.Name="ExpeditionCabinArt";m.Parent=root;self.model=m;self.swingItems={};self.trimItems={}
  local accent=C(table.unpack(theme.accent));local trim=C(table.unpack(theme.trim))
- for _,x in ipairs({-25,-18,18,25})do local lamp=p(m,"Animated cabin lantern",Vector3.new(x,20.3,-19.7),Vector3.new(.80,1.35,.80),accent);lamp.Material=Enum.Material.Neon;local base=lamp.CFrame;table.insert(self.swingItems,{part=lamp,base=base,phase=x});local bracket=p(m,"Lantern bracket",Vector3.new(x,21.1,-19.7),Vector3.new(1.02,.26,1.02),trim);table.insert(self.trimItems,bracket)end
+ for _,x in ipairs({-25,-18,18,25})do local lamp=p(m,"Animated cabin lantern",Vector3.new(x,20.3,-19.7),Vector3.new(.80,1.35,.80),accent:Lerp(C(116,79,53),.45));local base=lamp.CFrame;table.insert(self.swingItems,{part=lamp,base=base,phase=x});local bracket=p(m,"Lantern bracket",Vector3.new(x,21.1,-19.7),Vector3.new(1.02,.26,1.02),trim);table.insert(self.trimItems,bracket)end
  for _,side in ipairs({-1,1})do
   local x=side*11
   local function shape(name,dx,dy,sx,sy,sz,color,rot,kind)return p(m,name,Vector3.new(x+dx,21.3+dy,-20.95),Vector3.new(sx,sy,sz),color,kind,rot)end

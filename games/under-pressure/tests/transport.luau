@@ -152,6 +152,16 @@ for _,phase in ipairs({"break","finished"})do
 end
 local result,console=ML.presentation(true,"dive",true,true,true);assert(not result and console)
 result,console=ML.presentation(true,"dive",false,true,false);assert(not result and not console)
+result,console=ML.presentation(true,"dive",false,true,false,true);assert(not result and console)
+result,console=ML.presentation(true,"break",false,true,true,true);assert(not result and console)
+local watchPlayers={{id="own",status="escaped",total=12},{id="tie",status="aboard",total=12},{id="lead",status="aboard",total=20},{id="late",status="spectator",total=100}};for i=1,96 do table.insert(watchPlayers,{id="bot"..i,status="aboard",total=0})end
+local watchState={phase="dive",points=6,players=watchPlayers,fragility=.7,ownChoice={choice="stay"}}
+local live=ML.rescueView(watchState,"own");assert(live.watching and live.rank==2 and live.leader==20 and live.points==6 and #live.preview==4 and live.preview[1].id=="lead" and live.fragility==nil and live.ownChoice==nil)
+live=ML.rescueView(watchState,"own","tie");assert(live.focus=="tie" and #live.preview==1 and live.preview[1].id=="tie")
+assert(ML.rescueView(watchState,"own","late").focus==nil);assert(ML.rescueView(watchState,"own","own").focus==nil)
+local soloView=ML.rescueView({phase="dive",points=8,players={watchPlayers[1],watchPlayers[2]}},"own");assert(#soloView.preview==1 and soloView.preview[1].id=="tie")
+watchState.phase="break";assert(not ML.rescueView(watchState,"own","tie").watching)
+print("Rescue public score, tied ranks, last aboard and bounded Mega preview passed")
 for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local h=ML.outcomeHeight(plan)
  assert(h>=130 and plan.strip+4+h+52+8<=plan.h,"outcome clipped or too small")
@@ -184,7 +194,7 @@ for _,size in ipairs({{570,240},{667,284},{780,320},{390,650},{320,480}})do
  local plan=ML.plan(size[1],size[2]);local passage=ML.passage(plan);local rescue=ML.rescue(true)
  assert(plan.strip==44 and passage.view>=120 and passage.height<=plan.h-12)
  assert(passage.header+passage.footer+passage.view==passage.height)
- assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.base>=rescue.header+rescue.view+2*rescue.tap+16 and rescue.base<=322 and rescue.game>=170)
+ assert(rescue.tap==44 and rescue.header==44 and rescue.view>=110 and rescue.live>=88 and rescue.base>=rescue.header+rescue.live+rescue.view+2*rescue.tap+16 and rescue.base<=400 and rescue.game>=170)
  assert(plan.harbor<plan.h*.46)
 end
 print("Mobile transition scene and touch target budgets passed")
@@ -297,3 +307,25 @@ local winners,score=Awards.winners(R.snapshot(finalState,nil),true);assert(score
 finalState.host="b";assert(R.start(finalState,"b",200) and finalState.players.a==nil)
 local harborState=R.new(4);R.add(harborState,"a","A",false);assert(R.disconnect(harborState,"a") and not harborState.players.a)
 print("Finished roster retains departed completed winner until rematch")
+
+local DM=require("../src/shared/DiveMotion")
+local before=DM.pose(100,0,true,false);local middle=DM.pose(150,.15,true,false);local after=DM.pose(200,1,true,false)
+assert(before.travel<middle.travel and middle.travel<after.travel and middle.drop<before.drop and middle.tilt>before.tilt)
+assert(DM.pose(200,0,true,false).travel==after.travel)
+assert(DM.bandY(0,10,2,100)>DM.bandY(0,0,2,100))
+assert(DM.bandY(0,10,2,100)>DM.bandY(0,10,0,100))
+assert(DM.pose(175,.15,true,true).travel==0 and DM.pose(175,.15,true,true).tilt==0)
+assert(DM.pose(750,0,true,false).dark>DM.pose(200,0,true,false).dark)
+print("Depth-linked upward parallax, checkpoint continuity, nose-down pulse and reduced motion passed")
+
+-- Public checkpoint composition does not alter decision windows or read choices.
+assert(DM.beat("dive",.1,10,0,false)=="approach")
+assert(DM.beat("dive",.25,10,0,false)=="decision")
+assert(DM.beat("dive",.1,.1,3,false)=="release")
+assert(DM.beat("break",1,.2,3,true)=="release")
+assert(DM.beat("break",1,.45,3,true)=="collapse")
+assert(DM.beat("break",1,3,3,false)=="complete")
+local megaIds={};for i=1,100 do megaIds[i]=string.format("%03d",i)end
+local visible=DM.visiblePods(megaIds,"100");assert(#visible==12 and visible[1]=="100" and #megaIds==100)
+assert(#DM.visiblePods({"a","b"},"b")==2 and DM.visiblePods({"a","b"},"b")[1]=="b")
+print("Checkpoint beats and bounded public pod display OK")

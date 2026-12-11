@@ -1,0 +1,40 @@
+name: Verify Deep Trouble descent audio moderation (read only)
+on:
+  push:
+    branches: [ux/deep-trouble-descent]
+    paths:
+      - ".github/workflows/deep-trouble-descent-audio-verify.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'killjoy00/robloxdev' && github.ref == 'refs/heads/ux/deep-trouble-descent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read exact registered universe and two previously uploaded audio assets
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_AUDIO_API_KEY || secrets.ROBLOX_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ROBLOX_API_KEY"
+          jq -e '[.games[] | select(.id=="under-pressure")] | length==1 and (.[0].universe_id|tostring)=="10780662763" and (.[0].place_id|tostring)=="111700655370661"' games.json >/dev/null
+          grep -Fq '"95969832793553"' games/under-pressure/src/client/AudioAssets.luau
+          grep -Fq '"139051964193701"' games/under-pressure/src/client/AudioAssets.luau
+          base=https://apis.roblox.com
+          curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/cloud/v2/universes/10780662763" | jq -e '.path=="universes/10780662763" and .rootPlace=="universes/10780662763/places/111700655370661"' >/dev/null
+          mkdir -p descent-audio-verification
+          for entry in motor:95969832793553 sonar:139051964193701; do
+            name=${entry%%:*}; id=${entry##*:}
+            curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/assets/v1/assets/$id" | jq -e --arg id "$id" --arg name "$name" --arg revision "$GITHUB_SHA" 'select((.assetId|tostring)==$id and .assetType=="Audio") | {name:$name, assetId:(.assetId|tostring), assetType, moderationState:(.moderationResult.moderationState // "unknown"), revision:$revision, runtimePlaybackVerified:false}' > "descent-audio-verification/$name.json"
+            jq -c . "descent-audio-verification/$name.json"
+          done
+          jq -s -e 'length==2 and all(.[]; .moderationState=="Approved")' descent-audio-verification/*.json >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-trouble-descent-audio-moderation
+          path: descent-audio-verification/*.json
+          if-no-files-found: warn

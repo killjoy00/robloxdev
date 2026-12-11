@@ -27,7 +27,7 @@ local Events=require(ReplicatedStorage.Shared:WaitForChild("Events"))
 local Telemetry=require(script.Parent:WaitForChild("Telemetry"))
 local Patron=require(script.Parent:WaitForChild("Patron"))
 local PatronCatalog=require(ReplicatedStorage.Shared:WaitForChild("PatronCatalog"))
-local patronActive={};local lessonStarted={};local lessonDone={};local firstChoice={};local lastOffer={};local matchStartedAt=0
+local patronActive={};local lessonStarted={};local lessonDone={};local firstChoice={};local firstResultSeen={};local secondDiveSeen={};local lastOffer={};local matchStartedAt=0
 local Matchmaker=require(script.Parent:WaitForChild("Matchmaker"))
 local travel;local returning={}
 local HttpService=game:GetService("HttpService")
@@ -185,6 +185,9 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  if action=="inviteLink" and harbor then return travel:invite(p)
  elseif action=="clientReady" and not harborMode then
   local q=s.players[id];if q and not q.bot and q.connected~=false and a==s.match then Crew.client(crew,id);return true end;return false
+ elseif action=="firstResultViewed" and not harborMode then
+  local q=s.players[id];if a~=s.match or s.round~=1 or not q or q.bot or q.connected==false or (q.status~="escaped" and q.status~="lost") or (s.phase~="dive" and s.phase~="break") then return false end
+  if firstResultSeen[id]~=s.match then firstResultSeen[id]=s.match;Telemetry.event(p,"FirstDiveResultViewed",1,expedition and expedition.mode)end;return true
  elseif action=="lessonStarted" and harbor then if not lessonStarted[id] then lessonStarted[id]=t;Telemetry.event(p,"GuidedLessonStarted",1)end;return true
  elseif action=="lessonCompleted" and harbor then if lessonStarted[id] and t-lessonStarted[id]>=6 and not lessonDone[id]then lessonDone[id]=true;Telemetry.event(p,"GuidedLessonSelfReportedComplete",1)end;return true
  elseif action=="lessonSkipped" and harbor then if not lessonStarted[id] and not lessonDone[id]then lessonDone[id]=true;Telemetry.event(p,"GuidedLessonSkipped",1)end;return true
@@ -225,7 +228,7 @@ command.OnServerInvoke=function(p,action,a,b,c,d,e)
  elseif action=="start" and not harborMode and s.phase=="finished" then
   if returning[p.UserId] or travel.busy[p.UserId] then return false end
   if Crew.vote(crew,id,a,s.match,s.players) then local q=s.players[id];if crew.votes[id] then Telemetry.event(p,"RematchOptIn",1,expedition and expedition.mode)end;return true end;return false
- elseif action=="choose" then local accepted=Rules.choose(s,id,a,b,c,d,e,t);if accepted and not firstChoice[id]then firstChoice[id]=true;Telemetry.step(p,4);Telemetry.event(p,"FirstChoiceAccepted",1,expedition and expedition.mode)end;return Rules.choiceReceipt(s,id,a,b,c,accepted)
+ elseif action=="choose" then local accepted=Rules.choose(s,id,a,b,c,d,e,t);if accepted and not firstChoice[id]then firstChoice[id]=true;Telemetry.step(p,4);Telemetry.event(p,"FirstChoiceAccepted",1,expedition and expedition.mode)end;if accepted and s.round==2 and secondDiveSeen[id]~=s.match then secondDiveSeen[id]=s.match;Telemetry.event(p,"SecondDiveChoiceAccepted",1,expedition and expedition.mode)end;return Rules.choiceReceipt(s,id,a,b,c,accepted)
  elseif action=="react" then if Rules.react(s,id,a,t) then reactionDirty=true;return true end
  elseif action=="identity" then if returning[p.UserId] or travel.busy[p.UserId] then return false end;local owned=Profiles.unlocked(profiles[id]);if not owned[e or "confetti"] or not Cosmetics.allowed(owned,"animal",a) or not Cosmetics.allowed(owned,"suit",b) or not Cosmetics.allowed(owned,"accessory",c) or not Cosmetics.allowed(owned,"pod",d) then return false end;if Rules.identity(s,id,a,b,c,d,e or "confetti") then
   identityChanged[id]=true;local data=profiles[id];local look={animal=a,suit=b,accessory=s.players[id].accessory,pod=s.players[id].pod,victory=s.players[id].victory,ship=data and data.identity and data.identity.ship or "classic"};local stamp=DateTime.now().UnixTimestampMillis
@@ -256,7 +259,7 @@ local function launchMatch(t,admitted)
  end
  if not s.host or not Rules.start(s,s.host,t,admitted)then return false end
  Crew.reset(crew);arrivalView=nil;rematchView=nil;crewStamp="";arrivalDeadline=nil;s.waitingNotice=nil
- matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};Departure.release(s)
+ matchStartedAt=DateTime.now().UnixTimestampMillis;firstChoice={};firstResultSeen={};secondDiveSeen={};Departure.release(s)
  for _,who in ipairs(Players:GetPlayers())do local q=s.players[tostring(who.UserId)];if q and q.status~="spectator"then Telemetry.event(who,s.match>1 and "ExpeditionRematch" or "ExpeditionStarted",1,expedition and expedition.mode)end end;publish();return true
 end
 local currentDay=Progress.keys(DateTime.now().UnixTimestampMillis);local clockCheck=0
