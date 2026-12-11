@@ -69,7 +69,8 @@ function self.score(t,dt)
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
                 elseif participants[p.UserId]~=p then
                     hum.WalkSpeed=Experience.speed(t,st.dashUntil,st.boostUntil)
-                    LobbyPractice.step(p,st,root,lobby,clock,place,lobbyPos,fx)
+                    local step=LobbyPractice.step(p,st,root,hum,lobby,clock,place,lobbyPos,fx)
+                    if step and ctx.onPractice then ctx.onPractice(p,step) end
                 end
             end
         end

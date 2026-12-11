@@ -211,7 +211,7 @@ local function stateFor(p,rows,counts)
         vaultMoving=mode=="vault" and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=mode=="vault" and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
         passTarget=target,passName=targetName,passAmount=target and math.min(s.carry,Rules.capacity(scores[target])-scores[target].carry) or 0,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceBoost=Arena.PracticeBoost,landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
     })
 end
 local function broadcast()
@@ -248,7 +248,7 @@ local function onCharacter(p,c)
     local destination=((phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p) and st.roundSpawn or lobbyPos(p)
     place(p,destination); carryVisual(p,scoreFor(p)); syncCosmetics(p,st)
     st.trial={next=1,best=st.trial.best or 0,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
-    if participants[p.UserId]~=p and st.tutorial==1 then c:SetAttribute("OrbRushCarry",1) end
+    if participants[p.UserId]~=p then c:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     hum.Died:Connect(function()
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
     end)
@@ -277,7 +277,10 @@ local function onPlayer(p)
         end
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true
-        if st.committed.tutorialDone then st.tutorial=3 end
+        if st.committed.tutorialDone then
+            st.tutorial=3
+            if participants[p.UserId]~=p then carryVisual(p,nil) end
+        end
         saveWorker(st)
         if players[p]==st then syncCosmetics(p,st); broadcast() end
     end)
@@ -385,10 +388,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if not direction then return end
         if not training and RushFeatures.power(map.rush,p.UserId,t)=="dash" then st.nextDash=t+Rush.PowerDashCooldown end
         pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction,t)
-        if training then
-            st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=false; st.profileRefreshAt=0
-            table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
-        end
+
     end
 end)
 local field=require(script.Parent:WaitForChild("OrbField")).create(orbFolder,rng,function()
@@ -443,6 +443,13 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
             relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round}
     end,
     setClaimSerial=function(value) claimSerial=value end,
+    onPractice=function(p,step)
+        local st=players[p]
+        if st and step==3 then
+            st.profileRefreshAt=0
+            table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
+        end
+    end,
     relayBot=function(id,t)
         local from=relayPosition(id,t); local target=relayTarget(id,t)
         local to=target and relayPosition(target,t)
@@ -466,7 +473,7 @@ local function intermission()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
     for p,st in pairs(players) do
         if st.queued then place(p,lobbyPos(p)); st.activity=nil; st.activityContact=nil end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
-        if p.Character and st.tutorial==1 then p.Character:SetAttribute("OrbRushCarry",1) end
+        if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     end
     endsAt=clock()+Rules.Intermission
     while clock()<endsAt do
@@ -641,7 +648,7 @@ task.spawn(function()
                 map.chargeSpot=nil; map.relaySpot=nil; chargePos=nil; chargeUntil=0; chargeUsed={}; eventPreview=nil; eventName=""; eventUntil=0; finalRush=false; coopBank=0; coopGoal=0
                 for p,st in pairs(players) do
                     local root=rootFor(p)
-                    if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
+                    if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil); if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end end
                     st.reward=nil; syncCosmetics(p,st)
                 end
             end

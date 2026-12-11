@@ -14,6 +14,7 @@ Arena.Bank = Vector3.new(0,0,0)
 Arena.Lobby = Vector3.new(0,0,165)
 Arena.PracticeOrb=Vector3.new(table.unpack(Plan.practiceOrb))
 Arena.PracticeBank=Vector3.new(table.unpack(Plan.practiceBank))
+Arena.PracticeBoost=Vector3.new(table.unpack(Plan.practiceBoost))
 Arena.Podium=Vector3.new(table.unpack(Plan.podium))
 Arena.Maps = {
     stadium={name="Neon Stadium",sub="Grand Prix straights and speed loops",accent=Color3.fromRGB(53,224,255),ground=Color3.fromRGB(23,36,61)},
@@ -372,6 +373,11 @@ function Arena.lobby(parent)
     floorLabel(collectBay,"COLLECT",Color3.fromRGB(204,245,250))
     floorLabel(bankBay,"BANK",Color3.fromRGB(255,232,173))
     local practice=Instance.new("Folder"); practice.Name="Training"; practice.Parent=folder
+    -- A single low noncolliding speed surface connects the collector and bank.
+    local boost=flat(practice,"Practice boost pad",Arena.PracticeBoost.X,.08,Arena.PracticeBoost.Z,6.4,.10,5.8,Color3.fromRGB(43,91,105),Enum.Material.Metal,false)
+    floorLabel(boost,"»»",Color3.fromRGB(204,245,250))
+    local boostText=boost["Training floor label"]["Station name"]
+    boostText.AnchorPoint=Vector2.new(.5,.5); boostText.Position=UDim2.fromScale(.5,.5); boostText.Size=UDim2.fromScale(.9,.85)
     -- Minimal practice collector and bank. Same foundation and scoring radius.
     local orb=flat(practice,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,1.9,1.9,1.9,Arena.Colors.cyan,Enum.Material.Neon,false)
     orb.Shape=Enum.PartType.Ball; orb:SetAttribute("Kind","cyan")

@@ -50,9 +50,16 @@ function E.canDeposit(mode,carry,remaining,capacity)
 end
 function E.tutorial(step,signal)
     if step==0 and signal=="pickup" then return 1 end
-    if step==1 and signal=="bank" then return 2 end
-    if step==2 and signal=="dash" then return 3 end
+    if step==1 and signal=="boost" then return 2 end
+    if step==2 and signal=="bank" then return 3 end
     return step
+end
+-- Practice is isolated from competitive scoring and queue intent.
+function E.practiceCarry(step)
+    return (step==1 or step==2) and 1 or 0
+end
+function E.practiceBoostContact(distance,height)
+    return distance<3.6 and math.abs(height-3)<1.6
 end
 function E.speed(now,dashEnd,boostEnd)
     return now<dashEnd and R.DashSpeed or (now<boostEnd and 34 or R.BaseSpeed)
