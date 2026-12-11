@@ -59,6 +59,9 @@ function L.build(parent,id,mode,rng,noImportedArt)
         for why,count in pairs(rejected) do warn("ORB_LAYOUT_REJECTED",id,mode,why,count) end
         return map,false,"could not place complete layout"
     end
+    return L.materialize(map,id,mode,plan,rng)
+end
+function L.materialize(map,id,mode,plan,rng)
     plan.arenaId=id; map.plan=plan; map.layoutFailed=nil; map.layoutRng=rng; map.layoutAttempt=plan.attempt
     local ok,err=pcall(function()
         Arena.applyLayout(map,plan)

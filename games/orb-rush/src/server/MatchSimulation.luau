@@ -16,13 +16,14 @@ local Launch=require(script.Parent.BotLaunch)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Simulation.start(ctx)
+function Simulation.new(ctx)
+    local self={}
+    local schedule=ctx.schedule or task.delay
     local clock,rootFor,scoreFor,eligible,place,lobbyPos,fx,pose=ctx.clock,ctx.rootFor,ctx.scoreFor,ctx.eligible,ctx.place,ctx.lobbyPos,ctx.fx,ctx.pose
     local lobby,orbFolder,field,updateVault,carryVisual,supplyLimit,spawnOrb,deposit=ctx.lobby,ctx.orbFolder,ctx.field,ctx.updateVault,ctx.carryVisual,ctx.supplyLimit,ctx.spawnOrb,ctx.deposit
 -- Smooth mechanism motion independently of the 10 Hz score arbitration.
 local lastMechanic=0
-Run.Heartbeat:Connect(function()
-    local t=clock()
+function self.mechanics(t)
     local snapshot=ctx.snapshot()
     local phase,endsAt,map,participants,bots,players=snapshot.phase,snapshot.endsAt,snapshot.map,snapshot.participants,snapshot.bots,snapshot.players
     if not Match.isActive(phase,t,endsAt) or t-lastMechanic<1/30 then return end
@@ -38,12 +39,8 @@ Run.Heartbeat:Connect(function()
         if root and st then StageMechanics.carry(map.mechanism,root,st) end
     end
     for _,bot in pairs(bots) do if not bot.flight and not bot.launchFall then StageMechanics.carryBot(map.mechanism,bot) end end
-end)
-task.spawn(function()
-    local last=clock()
-    while true do
-        task.wait(.1)
-        local t=clock(); local dt=math.clamp(t-last,.05,.2); last=t
+end
+function self.score(t,dt)
         local snapshot=ctx.snapshot()
         local active=Match.isActive(snapshot.phase,t,snapshot.endsAt)
         if active then RushFeatures.updateRoutes(snapshot.map.rush,Rules.RoundSeconds-(snapshot.endsAt-t),Match.remaining(t,snapshot.endsAt)<=15) end
@@ -139,7 +136,7 @@ task.spawn(function()
                 if closest.p then carryVisual(closest.p,closest.s); fx:FireClient(closest.p,"pickup",kind,pos,value)
                 else closest.bot.model:SetAttribute("OrbRushCarry",closest.s.carry) end
                 local thisRound=round
-                task.delay(.8,function()
+                schedule(.8,function()
                     local latest=ctx.snapshot()
                     if Match.isActive(latest.phase,clock(),latest.endsAt) and latest.round==thisRound and #orbFolder:GetChildren()<supplyLimit() then spawnOrb() end
                 end)
@@ -161,7 +158,20 @@ task.spawn(function()
                 end
             end
         end
-    end
-end)
+end
+    return self
+end
+function Simulation.start(ctx)
+    local loop=Simulation.new(ctx)
+    Run.Heartbeat:Connect(function() loop.mechanics(ctx.clock()) end)
+    task.spawn(function()
+        local last=ctx.clock()
+        while true do
+            task.wait(.1)
+            local t=ctx.clock(); local dt=math.clamp(t-last,.05,.2); last=t
+            loop.score(t,dt)
+        end
+    end)
+    return loop
 end
 return Simulation

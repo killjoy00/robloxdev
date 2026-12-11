@@ -17,6 +17,7 @@ local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Scoring=require(RS.Shared:WaitForChild("RoundScoring"))
+local RoundEvents=require(script.Parent:WaitForChild("RoundEvents"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -54,7 +55,6 @@ local players={}
 local reconnects={}
 local results={}
 local winnerText=""
-local eventPlan={}
 local eventName=""
 local eventPos=nil
 local eventUntil=0
@@ -399,7 +399,7 @@ end)
 local field=require(script.Parent:WaitForChild("OrbField")).create(orbFolder,rng,function()
     local t=clock()
     return map,phase,Match.remaining(t,endsAt),Match.isActive(phase,t,endsAt)
-end)
+end,clock)
 local function supplyLimit() return field.supply(scores) end
 local spawnOrb=field.spawn
 local function wave(spec,pos,count,turn)
@@ -498,8 +498,7 @@ local function begin()
     if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
-    eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646)); eventPreview=nil
-    if Rush.powerMode(mode) then eventPlan[65]={name="ORB STORM",pattern="storm"}; eventPlan[30]={name="ORB STORM",pattern="storm"} end
+    local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     coopBank,coopGoal=0,mode=="coop" and Rush.coopGoal(count) or 0
     local function startPos(i)
@@ -537,50 +536,36 @@ local function begin()
     if placed<initialSupply then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply) end
     for _,node in ipairs(map.orbNodes) do spawnOrb("purple",node.pos,true) end
     fx:FireAllClients("start",mapId)
-    local triggered={}; finalRush=false
+    finalRush=false
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock()))
         if map.chargeSpot and clock()>=chargeUntil then map.chargeSpot=nil end
         if map.relaySpot and clock()>=relayUntil then map.relaySpot=nil end
-        if seconds<=Identity.FinalSeconds and not finalRush then
-            finalRush=true
-            local spec=map.identity.config
-            local pos=map.hotspots[(round-1)%#map.hotspots+1]
-            -- A single authored formation at 15s; never spawn during the last 10s.
-            if seconds>Identity.DepositSeconds then
-                local placed,center=field.wave({pattern=spec.style},pos,8,round%4)
-                if placed<8 then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,8) end
-                pos=center or pos
-            end
-            eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
-            for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
-        end
-        local upcoming=Match.previewEvent(triggered,seconds)
-        if upcoming and (not eventPreview or eventPreview.at~=upcoming.at) then
-            local spec=eventPlan[upcoming.at] or Arcade.Events[upcoming.at]
-            eventPreview={at=upcoming.at,name=spec.name,pattern=spec.pattern,count=upcoming.count,pos=map.hotspots[rng:NextInteger(1,#map.hotspots)],turn=rng:NextInteger(0,3),untilAt=endsAt-upcoming.at}
-            fx:FireAllClients("eventPreview",spec.name,eventPreview.pos)
-        end
-        local e=Match.nextEvent(triggered,seconds)
-        if e and not finalRush then
-            local preview=eventPreview and eventPreview.at==e.at and eventPreview or nil
-            local pos=preview and preview.pos or map.hotspots[rng:NextInteger(1,#map.hotspots)]
-            wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
-            eventPreview=nil
-            if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
-                chargePos=map.plan.charge
-                chargeUntil=chargePos and clock()+10 or 0; chargeUsed={}
+        RoundEvents.step(events,seconds,round,map,rng,function(kind,spec,pos,count,turn)
+            if kind=="final" then
+                finalRush=true
+                if count>0 then
+                    local placed,center=field.wave({pattern=spec.style},pos,count,turn)
+                    if placed<count then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,count) end
+                    pos=center or pos
+                end
+                eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
+                for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
+            elseif kind=="preview" then
+                spec.untilAt=endsAt-spec.at
+                fx:FireAllClients("eventPreview",spec.name,spec.pos)
+            elseif kind=="wave" then wave(spec,pos,count,turn)
+            elseif kind=="charge" then
+                chargePos=spec; chargeUntil=chargePos and clock()+pos or 0; chargeUsed={}
                 map.chargeSpot=chargePos
                 if chargePos then fx:FireAllClients("chargeOpen",chargePos,chargeUntil) end
-            end
-            if e.at==43 and mode~="vault" then
+            elseif kind=="relay" then
                 local _,theme=Career.season(os.time())
-                relayPos=map.plan.relay
-                relayUntil=relayPos and clock()+12 or 0; map.relaySpot=relayPos
+                relayPos=spec; relayUntil=relayPos and clock()+pos or 0; map.relaySpot=relayPos
                 if relayPos then fx:FireAllClients("relay",relayPos,relayUntil,theme.event) end
             end
-        end
-        if eventPreview and triggered[eventPreview.at] then eventPreview=nil end
+        end)
+        eventPreview=events.preview
         broadcast(); task.wait(.25)
     end
     eventPreview=nil

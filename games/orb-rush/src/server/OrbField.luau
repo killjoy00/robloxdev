@@ -9,11 +9,13 @@ local Pool=require(script.Parent.OrbPool)
 local Placement=require(script.Parent.FeaturePlacement)
 local Field={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Field.create(orbFolder,rng,context)
+function Field.create(orbFolder,rng,context,clock)
+    clock=clock or function() return workspace:GetServerTimeNow() end
     local self={}
     local pool=Pool.create(orbFolder,90)
     local storm={}
     local transport=nil
+    function self.destroy() self.clear(); pool.destroy() end
     function self.clear() table.clear(storm); transport=nil; pool.clear() end
     function self.stepTransport()
         local map,_,_,active=context()
@@ -138,7 +140,7 @@ function Field.create(orbFolder,rng,context)
             end
             if orb then
                 placed+=1; sum+=orb.Position
-                if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=workspace:GetServerTimeNow(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
+                if spec.pattern=="storm" then table.insert(storm,{orb=orb,generation=orb:GetAttribute("Generation"),start=orb.Position,at=clock(),axis=Vector3.new(turn%2==0 and 1 or 0,0,turn%2==1 and 1 or 0)}) end
             end
         end
         return placed,placed>0 and Vector3.new(sum.X/placed,0,sum.Z/placed) or nil
