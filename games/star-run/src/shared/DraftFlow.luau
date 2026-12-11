@@ -50,4 +50,32 @@ function F.wait(s)
     if not F.Policies[s.draftFlow] or s.xp<s.need then return 0 end
     return math.max(0,F.interval(s.level,s.draftFlow)-(s.t-(s.lastDraftAt or -1000)),s.beam or 0)
 end
+-- Release admission is intentionally legacy. Pacing variants remain available
+-- to the deterministic research harness and to existing saved policy versions;
+-- they must not be silently enrolled in competitive or normal simulator runs.
+function F.releasePolicy()
+    return nil
+end
+-- Count the currently displayed choice plus already earned, immediately
+-- available legacy upgrades. Route gifts do not raise the legacy XP cost.
+function F.queued(s)
+    if s.phase~="draft" then return 0 end
+    if s.firstFlight or s.draftFlow or s.mode=="archive" then return 1 end
+    local remaining=math.max(0,math.floor(s.xp or 0))
+    local need=math.max(1,math.floor(s.need or 1))
+    local n=1+math.max(0,math.floor(s.routePicks or 0))
+    while need<12 and remaining>=need do
+        remaining-=need;n+=1;need+=1
+    end
+    if need>=12 and remaining>=need then
+        remaining-=need;n+=1+math.floor(remaining/12)
+    end
+    return n
+end
+-- A draft receipt binds a UI action to the displayed hand, not merely its
+-- level/card ID. Rerolls and removes can generate a different hand at one level.
+function F.request(s,request)
+    if not s or s.phase~="draft" or type(request)~="table" or request.serial~=(s.draftSerial or 0) then return false end
+    return request.id==nil or type(request.id)=="string"
+end
 return F

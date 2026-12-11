@@ -887,8 +887,7 @@ draw=function(s)
                 cue.TextColor3=r.archiveExposed and C.green or C.amber
             elseif r.firstFlight and r.guideBeat=="harvester" then cue.Text="Evacuation alert · overload cannot be blocked";cue.TextColor3=C.amber
             elseif r.beam>0 then
-                local early=not r.coop and not r.dailyDay and (s.profile.stats.finishedRuns or 0)<3
-                if (r.firstFlight or early) and table.find(r.slots,"aegis") then
+                if r.firstFlight and table.find(r.slots,"aegis") then
                     cue.Text=(r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
                 else
                     local id,kind=Look.beamCounter(r)
@@ -941,7 +940,10 @@ draw=function(s)
         if r.phase=="combat" and (r.boss or r.rival) then
             for _,enemy in ipairs(r.enemies) do
                 if Campaign.isBoss(enemy.kind) or enemy.rival then
-                    if enemy.rival and not r.boss then warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name); cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
+                    if enemy.rival and not r.boss then
+                        warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name)
+                        if r.beam<=0 then cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
+                    end
                     bossTrack.Visible=true
                     bossFill.BackgroundColor3=enemy.protected and C.amber or C.red
                     bossFill.Size=UDim2.fromScale(math.clamp(enemy.hp/enemy.maxHp,0,1),1)
@@ -1178,8 +1180,9 @@ draw=function(s)
             choices[1]:FindFirstChildOfClass("UIStroke").Color=C.purple
             setPrimary(nil,nil)
         elseif r.phase=="draft" then
-            title.Text="LEVEL "..r.level.." / UPGRADE"
-            desc.Text=removeMode and "Remove one card from this run." or string.format("Choose one upgrade. Combat is paused. %d/4 active slots.",#r.slots)
+            local queued=r.queuedDrafts or 1
+            title.Text=queued>1 and ("UPGRADES · "..queued.." READY") or ("LEVEL "..r.level.." / UPGRADE")
+            desc.Text=removeMode and "Remove one card from this run." or (queued>1 and "Choose upgrades in succession. Combat stays paused." or string.format("Choose one upgrade. %d/4 active slots.",#r.slots))
             if r.firstFlight then
                 title.Text=r.guideBeat=="weapon" and "FIRST WEAPON DRAFT" or "STRENGTHEN YOUR BUILD"
                 desc.Text=r.guideBeat=="weapon" and "Pick a weapon. Each changes how you attack the next enemy formation." or "Choose a stronger existing weapon or add a new attack. All weapons fire automatically."
@@ -1221,7 +1224,7 @@ draw=function(s)
                     if hint then label..="\n"..(r.curatedOffer==id and "BUILD PICK: " or "")..hint end
                     if r.firstFlight and r.curatedOffer==id then label="RECOMMENDED  •  "..label end
                 end
-                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",id) end or nil,cardInfo)
+                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",{id=id,serial=r.draftSerial or 0}) end or nil,cardInfo)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                 elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
                 else
@@ -1231,9 +1234,9 @@ draw=function(s)
                 end
             end
             setPrimary(nil,nil)
-            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll") end or nil)
+            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll",{serial=r.draftSerial or 0}) end or nil)
             setTool(2,(removeMode and "CANCEL" or "REMOVE "..r.banishes),r.banishes>0 and function() removeMode=not removeMode; draw(latest) end or nil)
-            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip") end or nil)
+            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip",{serial=r.draftSerial or 0}) end or nil)
         elseif r.phase=="evolution" then
             local weapon=r.evolutionWeapon
             title.Text="WEAPON EVOLUTION"; title.TextColor3=C.purple
@@ -1496,7 +1499,7 @@ draw=function(s)
         if r then
             place(descBox,m.context)
             for i,b in ipairs(tools) do place(b,m.tools[i]) end
-            key="draft:"..r.level..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
+            key="draft:"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
         else
             title.Text=Meta.Groups[groupIndex].." upgrades · "..s.profile.cores.." Cores"
             descBox.Visible=false
@@ -1623,6 +1626,13 @@ UIS.InputBegan:Connect(function(input,processed)
     local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four}
     local index=table.find(keys,input.KeyCode) or table.find({Enum.KeyCode.ButtonX,Enum.KeyCode.ButtonY,Enum.KeyCode.ButtonL1,Enum.KeyCode.ButtonR1},input.KeyCode)
     if input.KeyCode==Enum.KeyCode.ButtonR3 and latest.run.coop then require(script.Parent.ConvoyHUD).focus(convoyHUD);return end
+    -- Keyboard drafts use exactly the same visible choices/receipts as
+    -- touch, and never run while a wing member is awaiting the captain.
+    local digit=table.find(keys,input.KeyCode)
+    if digit and latest.run.phase=="draft" and not (latest.run.coop and not latest.run.coopCaptain) then
+        if not latest.blocked and not latest.unsavedStart and choices[digit].Visible and choices[digit].Active and callbacks[digit] then callbacks[digit]() end
+        return
+    end
     local id=index and latest.run.slots[index]
     if input.KeyCode==Enum.KeyCode.P and not latest.run.firstFlight and not latest.run.coop then
         if latest.run.phase=="combat" then action("pause",true) elseif latest.run.phase=="paused" then action("pause",false) end

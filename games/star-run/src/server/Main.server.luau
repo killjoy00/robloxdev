@@ -120,7 +120,7 @@ local function launchGroup(player,s)
     local hangar=Meta.defaults();hangar.hull=4;hangar.shield=4;hangar.damage=4;hangar.fire_rate=3;hangar.ability_power=3;hangar.rerolls=2
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
-    assert(Run.enableDraftFlow(run,"balanced"))
+    assert(Run.configureReleaseFlow(run))
     run.paint=roster[1].paint
     local g={id=HttpService:GenerateGUID(false),run=run,members=members,disconnected={},startAt=os.clock()+3.8}
     run.phase="coopDeparture";run.departureRemaining=3.8
@@ -387,6 +387,13 @@ channel.OnServerEvent:Connect(function(player,action,value)
         if not Convoy.captain(s.run.convoy,player.UserId) then return end
         if not table.find({"cast","choose","resolveSwap","resolveFusion","evolve","prototype","skipPrototype","merchantPreview","merchant","mutate","skipMutation","reroll","banish","skip","destination","advance","retreat"},action) then return end
     end
+    -- Current clients bind a draft action to the hand they actually saw.
+    -- Keep legacy string requests compatible; their normal legality checks
+    -- still apply. No client is allowed to select outside the server's offers.
+    if (action=="choose" or action=="reroll" or action=="banish" or action=="skip") and type(value)=="table" then
+        if not Run.DraftFlow.request(s.run,value) then send(player,s);return end
+        value=value.id
+    end
     local prior=s.run and s.run.phase
     if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice and not s.simulator then checkpoint(player,s,"suspend");return
     elseif action=="retryPurchase" and not s.run and s.pendingPurchase then
@@ -429,7 +436,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         unqueue(player)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
-        assert(Run.enableDraftFlow(s.run,"balanced"))
+        assert(Run.configureReleaseFlow(s.run))
         s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
     elseif (action=="launch" or action=="launchShip") then
         local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
@@ -438,7 +445,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         local run
         if not s.profile.firstFlightSeen then run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
-        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run);assert(Run.enableDraftFlow(run,"balanced")) end
+        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run);assert(Run.configureReleaseFlow(run)) end
         start(player,s,run)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}

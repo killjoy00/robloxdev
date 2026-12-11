@@ -112,6 +112,32 @@ assert(Run.cast(beamRun,"nova"));assert(Run.snapshot(beamRun).beamOutcome=="canc
 local prior=Run.new(43,{},"vanguard","rookie",nil,"standard",true)
 local decoded=Checkpoint.restore(Checkpoint.pack("legacy-presentation",1,prior,0))
 assert(Run.snapshot(decoded).beamOutcome==nil)
+-- Ranked and ordinary simulator admission stay on the exact pre-PR rules.
+assert(Flow.releasePolicy()==nil)
+local release=Run.new(77,{},"vanguard","rookie",nil,"standard",true)
+assert(Run.configureReleaseFlow(release) and release.draftFlow==nil and release.earnedLevel==nil and release.need==3)
+assert(not Run.configureReleaseFlow(restored),"never change an admitted policy in flight")
+local queue={phase="draft",xp=40,need=5,routePicks=2,draftSerial=7}
+assert(Flow.queued(queue)==8) -- current + two route gifts + five earned upgrades
+assert(Flow.request(queue,{serial=7,id="arc"}) and not Flow.request(queue,{serial=6,id="arc"}))
+assert(not Flow.request(queue,{serial=7,id={}}))
+queue.draftSerial=8;assert(not Flow.request(queue,{serial=7}))
+queue.phase="combat";assert(not Flow.request(queue,{serial=8}) and Flow.queued(queue)==0)
+assert(Flow.queued({phase="draft",xp=37,need=12,routePicks=0})==4)
+assert(Flow.queued({phase="draft",xp=50,need=8,draftFlow="balanced"})==1)
+assert(Flow.queued({phase="draft",firstFlight=true,xp=100,need=3})==1)
+-- Exercise real draft generation and reroll receipt changes.
+local receipt=Run.new(89,{rerolls=2},"vanguard","rookie",nil,"standard",true)
+receipt.xp=30
+Run.step(receipt,.1)
+assert(receipt.phase=="draft" and receipt.draftSerial==1)
+local oldReceipt=receipt.draftSerial;local oldXP=receipt.xp
+assert(Run.reroll(receipt) and receipt.draftSerial==oldReceipt+1 and receipt.xp==oldXP)
+assert(not Flow.request(receipt,{serial=oldReceipt,id=receipt.offers[1]}))
+local snap=Run.snapshot(receipt);assert(snap.draftSerial==receipt.draftSerial and snap.queuedDrafts==Flow.queued(receipt))
+local receiptRestored=Checkpoint.restore(Checkpoint.pack("draft-receipt",1,receipt,0))
+assert(receiptRestored.draftSerial==receipt.draftSerial and Flow.request(receiptRestored,{serial=receipt.draftSerial,id=receiptRestored.offers[1]}))
+print("Draft queue: unchanged release progression, exact pending choices, stale hand rejection, reroll and checkpoint compatibility passed")
 print("Combat coach: equipped counters, interrupt timing, block versus hit, card payoffs and legacy restore passed")
 print("Combat flow: saved cadence, banked experience, daily/training compatibility, 5 badge predicates and visual effect priorities passed")
 return true

@@ -59,6 +59,7 @@ function C.decode(data)
         local Flow=if script then require(script.Parent.DraftFlow) else require("./DraftFlow")
         assert(not s.dailyDay and not s.firstFlight and Flow.Policies[s.draftFlow] and s.draftFlowVersion==Flow.Version and finite(s.lastDraftAt) and integer(s.earnedLevel,1,10000000) and integer(s.earnedXP,0,11) and integer(s.earnedNeed,3,12) and s.earnedXP<s.earnedNeed,"invalid draft flow checkpoint")
     end
+    assert(s.draftSerial==nil or integer(s.draftSerial,0,10000000),"invalid draft receipt")
     s.seenEnemies=s.seenEnemies or {}
     assert(type(s.shipId)=="string" and type(s.pilotId)=="string" and finite(s.hull) and finite(s.maxHull) and s.maxHull>0 and finite(s.shield) and finite(s.maxShield) and s.maxShield>0,"invalid flight loadout")
     for _,k in ipairs({"meta","director","engine","results","weaponRanks","abilityRanks","cooldowns","slots","enemies","bullets","friendly","mines","offers","routeHistory","routeOffers","prototypes","statuses","effects"}) do assert(type(s[k])=="table","missing checkpoint field "..k) end
