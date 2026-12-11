@@ -53,11 +53,14 @@ function self.score(t,dt)
             if root and hum then
                 if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
-                    if s and eligible(p,root,t) then
+                    local valid=s and eligible(p,root,t)
+                    if ctx.onRouteTick then ctx.onRouteTick(p,hum,t,valid) end
+                    if valid then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         Devices.step(map,root,hum,st,t,function(kind,...)
                             if kind=="jump" or kind=="launchRing" then pose(p,"jump") end
+                            if ctx.onDevice then ctx.onDevice(p,kind,select(1,...),t) end
                             fx:FireClient(p,kind,...)
                         end)
                         if chargePos and Arcade.canCharge(chargeUsed[p.UserId],t,chargeUntil,planar(root.Position-chargePos).Magnitude,root.Position.Y-chargePos.Y,st.nextDash) then
@@ -72,6 +75,8 @@ function self.score(t,dt)
                     local step=LobbyPractice.step(p,st,root,hum,lobby,clock,place,lobbyPos,fx)
                     if step and ctx.onPractice then ctx.onPractice(p,step) end
                 end
+            elseif active and participants[p.UserId]==p and ctx.onRouteTick then
+                ctx.onRouteTick(p,nil,t,false)
             end
         end
         if active then

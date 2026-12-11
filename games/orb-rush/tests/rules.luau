@@ -788,3 +788,28 @@ do
     assert(not receipts[5] and not scores[5])
     print("ORB_JOURNEY_AND_ROSTER_PASS")
 end
+
+-- Analytics are bounded, deduplicated, mode-segmented and non-blocking.
+local Telemetry=require("../src/shared/TelemetryPolicy")
+local emitted,diagnostics={},{}
+local tracker=Telemetry.new(function(_,...) table.insert(emitted,{...}) end,function(...) table.insert(diagnostics,{...}) end)
+local runner={}; local fakePlayer={}
+assert(tracker.first(fakePlayer,runner,"first_bank","haul",2,"sky"))
+assert(not tracker.first(fakePlayer,runner,"first_bank","haul",2,"sky") and #emitted==1)
+assert(emitted[1][1]=="orb_first_bank" and emitted[1][3]=="haul" and emitted[1][4]=="2" and emitted[1][5]=="sky")
+for i=1,4 do
+    assert(tracker.enter(fakePlayer,runner,"shortcut",1,i*2,"solo",1,"stadium"))
+    assert(not tracker.enter(fakePlayer,runner,"shortcut",1,i*2,"solo",1,"stadium"))
+    assert(tracker.exit(fakePlayer,runner,i*2+1,"finished"))
+    assert(not tracker.exit(fakePlayer,runner,i*2+1,"finished"))
+end
+assert(not tracker.enter(fakePlayer,runner,"grind",1,12,"solo",1,"stadium") and #emitted==9)
+assert(tracker.enter(fakePlayer,runner,"jump",2,15,"coop",8,"sky"))
+assert(tracker.exit(fakePlayer,runner,16,"landed"))
+assert(emitted[10][4]=="7+" and emitted[11][5]=="sky:jump:landed")
+assert(tracker.diagnostic("supply_shortfall",0,"solo",1,"stadium","refill",2))
+assert(not tracker.diagnostic("supply_shortfall",9,"solo",1,"stadium","refill",2))
+assert(tracker.diagnostic("supply_shortfall",10,"solo",1,"stadium","refill",2) and #diagnostics==2)
+local broken=Telemetry.new(function() error("sink unavailable") end,function() error("sink unavailable") end)
+assert(broken.first(fakePlayer,{},"first_round","solo",1,"stadium"))
+print("ORB_BOUNDED_TELEMETRY_PASS")
