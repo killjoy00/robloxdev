@@ -497,8 +497,14 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
         local route=kind=="rail" and (detail and "shortcut" or "grind") or kind
         telemetry.enter(p,st,route,round,t,mode,humanCount(false),mapId)
     end,
-    onShuttle=function(p,onDeck,t)
-        local st=players[p]; if not st or st.telemetryOnShuttle==onDeck then return end
+    onShuttle=function(p,onDeck,t,valid)
+        local st=players[p]; if not st then return end
+        if not valid then
+            st.telemetryOnShuttle=false
+            if st.telemetryRoute and st.telemetryRoute.kind=="shuttle" then telemetry.exit(p,st,t,"cancelled") end
+            return
+        end
+        if st.telemetryOnShuttle==onDeck then return end
         st.telemetryOnShuttle=onDeck
         if onDeck then telemetry.enter(p,st,"shuttle",round,t,mode,humanCount(false),mapId)
         elseif st.telemetryRoute and st.telemetryRoute.kind=="shuttle" then telemetry.exit(p,st,t,"finished") end
