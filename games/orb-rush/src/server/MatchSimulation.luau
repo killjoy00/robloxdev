@@ -36,7 +36,10 @@ function self.mechanics(t)
     field.stepTransport()
     for _,p in pairs(participants) do
         local root=rootFor(p); local st=players[p]
-        if root and st then StageMechanics.carry(map.mechanism,root,st) end
+        if st then
+            local boarded=root and StageMechanics.carry(map.mechanism,root,st)==true
+            if ctx.onShuttle then ctx.onShuttle(p,boarded==true,t) end
+        end
     end
     for _,bot in pairs(bots) do if not bot.flight and not bot.launchFall then StageMechanics.carryBot(map.mechanism,bot) end end
 end

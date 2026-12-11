@@ -106,6 +106,7 @@ local function place(p,pos)
     local st=players[p]
     if not st then return end
     telemetry.exit(p,st,clock(),"cancelled")
+    st.telemetryOnShuttle=false
     st.spawn=pos; Movement.reset(st,pos,clock())
     local root,hum=rootFor(p)
     if root and hum then
@@ -496,10 +497,17 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
         local route=kind=="rail" and (detail and "shortcut" or "grind") or kind
         telemetry.enter(p,st,route,round,t,mode,humanCount(false),mapId)
     end,
+    onShuttle=function(p,onDeck,t)
+        local st=players[p]; if not st or st.telemetryOnShuttle==onDeck then return end
+        st.telemetryOnShuttle=onDeck
+        if onDeck then telemetry.enter(p,st,"shuttle",round,t,mode,humanCount(false),mapId)
+        elseif st.telemetryRoute and st.telemetryRoute.kind=="shuttle" then telemetry.exit(p,st,t,"finished") end
+    end,
     onRouteTick=function(p,hum,t,valid)
         local st=players[p]; local route=st and st.telemetryRoute
         if not route then return end
-        if not valid or route.round~=round then telemetry.exit(p,st,t,"cancelled")
+        if not valid or route.round~=round then st.telemetryOnShuttle=false; telemetry.exit(p,st,t,"cancelled")
+        elseif route.kind=="shuttle" then return -- observed deck contact owns exit
         elseif route.kind=="grind" or route.kind=="shortcut" then
             if not st.railRide then telemetry.exit(p,st,t,"cancelled") end
         elseif route.kind=="speed" then

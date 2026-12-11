@@ -2,7 +2,7 @@
 -- Sink is injectable; analytics failures never affect gameplay or scoring.
 local T={}
 local first={practice_pickup=true,practice_bank=true,first_pickup=true,first_bank=true,first_round=true}
-local routes={grind=true,shortcut=true,speed=true,jump=true,launchRing=true}
+local routes={grind=true,shortcut=true,speed=true,jump=true,launchRing=true,shuttle=true}
 local reasons={finished=true,cancelled=true,landed=true,window=true,timeout=true,replaced=true}
 function T.bucket(humans)
     return humans>=7 and "7+" or tostring(math.clamp(math.floor(humans),0,6))

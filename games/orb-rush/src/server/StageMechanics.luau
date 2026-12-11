@@ -105,12 +105,13 @@ function S.carry(route,root,st)
     local d=root.Position-route.previous
     if not Rules.onDeck(d.X,d.Y-.5,d.Z,4,3.5) then return end
     local delta=route.delta
-    if delta.Magnitude<.001 or delta.Magnitude>3 then return end
+    if delta.Magnitude<.001 or delta.Magnitude>3 then return true end
     -- Only the actual platform's frame delta is credited. A network-owned
     -- player's unrelated movement still passes the normal movement validator.
     root.CFrame+=delta
     if st.accepted then st.accepted+=delta end
     if st.windowPos then st.windowPos+=delta end
+    return true
 end
 function S.carryBot(route,bot)
     if not route or not route.deck or not route.previous then return end
