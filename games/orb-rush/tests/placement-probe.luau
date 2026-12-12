@@ -11,6 +11,60 @@ local traversalChecks=0; local modeChecks=0; local featureUses={}; local rejecti
 local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
 local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,journeyCases,interactionChecks=0,0,0,0,0,0,0
+local bankwardLayouts,bankwardLabels,bankwardSamples,bankwardWins,bankwardSaved=0,0,0,0,0
+local function bankwardCheck(built,mode,seed)
+    local first
+    for i,spec in ipairs(built.plan.rings) do
+        local ring=built.identity.rings[i]
+        assert(ring.bankward==(spec.bankJourney~=nil))
+        if spec.bankJourney and not first then first=i end
+    end
+    if not first then return end
+    bankwardLayouts+=1
+    local spec=built.plan.rings[first]; local info=spec.bankJourney; local ring=built.identity.rings[first]
+    assert(info.baseline-info.travel>=.15)
+    __ArenaIdentity.step(built.identity,0)
+    assert(ring.purpose.Text==(mode=="vault" and "FLIGHT RING" or "BANK ROUTE"))
+    __ArenaIdentity.step(built.identity,76)
+    if mode=="vault" then assert(ring.purpose.Text=="FLIGHT RING") end
+    __ArenaIdentity.step(built.identity,80)
+    assert(ring.purpose.Text=="BANK ROUTE"); bankwardLabels+=1
+    local ray=__BotLaunch.params(built.folder); local up=Vector3.new(0,3,0)
+    assert(__BotLaunch.clearWalk(info.from+up,info.directEnd+up,ray))
+    assert(__BotLaunch.clearWalk(info.from+up,ring.entry-ring.direction*3.2+up,ray))
+    assert(__BotLaunch.clearWalk(ring.landing+up,info.exitEnd+up,ray))
+    if seed<=18 then
+        local runners=Instance.new("Folder"); runners.Parent=folder
+        local empty=Instance.new("Folder"); empty.Parent=folder
+        for _,carry in ipairs({6,12}) do
+            local function run(direct)
+                local bot=__Bots.create(runners,1,info.from+up)
+                bot.profile=table.clone(bot.profile); bot.profile.speed=20; bot.nextDash=math.huge; bot.headless=true
+                bot.banking=true; bot.directOnly=direct
+                local score=__Rules.new(); score.carry=carry
+                local one={open=true,rings={ring}}
+                local elapsed
+                for i=0,180 do
+                    local t=i*.05
+                    __Bots.step(bot,score,empty,Vector3.zero,9-t,100+t,.05,built.folder,mode,nil,nil,nil,one,nil,__Rules.BankRadius)
+                    local radius=Vector3.new(bot.pos.X,0,bot.pos.Z).Magnitude
+                    if __Arcade.bankTarget(mode,score.carry,9-t,radius,bot.pos.Y,nil,false,__Rules.capacity(score)) then elapsed=t+.05; break end
+                    assert(not bot.launchFall and not bot.launchAborts,"bankward flight aborted")
+                end
+                local landed=(bot.launchLanded or 0)>0
+                assert(score.carry==carry and score.bank==0,"traversal changed score")
+                bot.model:Destroy()
+                return elapsed,landed
+            end
+            local walk=run(true); local flight,landed=run(false)
+            assert(walk and flight and landed,"bankward journey did not reach capture")
+            assert(walk-flight>.049,"bankward ring did not beat walking")
+            bankwardSamples+=1; bankwardWins+=1; bankwardSaved+=walk-flight
+        end
+        runners:Destroy(); empty:Destroy()
+    end
+    __ArenaIdentity.step(built.identity,0)
+end
 local layoutFolder=Instance.new("Folder"); layoutFolder.Name="Full field stress"; layoutFolder.Parent=folder
 local layoutOrbs=Instance.new("Folder"); layoutOrbs.Parent=folder
 local current,clock,remaining,phase=nil,0,90,"PLAYING"
@@ -59,6 +113,25 @@ for seed=1,240 do
     local valid,reason
     current,valid,reason=__RoundLayout.materialize(built,stressArena,mode,plan,Random.new(seed))
     assert(valid,stressArena.." seed "..seed.." "..tostring(reason))
+    -- Entry cues must remain paired with the actual authoritative devices.
+    for _,rail in ipairs(built.rush.rails) do
+        assert(#rail.endCues==2 and rail.endCues[1].direction~=rail.endCues[2].direction)
+        for _,plate in ipairs(rail.ends) do assert(not plate.CanCollide and not plate.CanTouch and not plate.CanQuery) end
+    end
+    __RushFeatures.updateRoutes(built.rush,8,false)
+    for _,rail in ipairs(built.rush.rails) do if rail.timed then
+        assert(not rail.active and rail.endCues[1].label.Text=="×" and rail.endCues[2].label.Text=="×")
+    end end
+    __RushFeatures.updateRoutes(built.rush,0,false)
+    for _,rail in ipairs(built.rush.rails) do assert(rail.active and rail.endCues[1].label.Text==rail.endCues[1].direction) end
+    for _,ring in ipairs(built.identity.rings) do
+        assert(ring.entryCue and ring.purpose and not ring.marker.CanCollide and not ring.marker.CanTouch and not ring.marker.CanQuery)
+        if stressArena=="stadium" or stressArena=="sky" then
+            assert(ring.landingMark and not ring.landingMark.CanCollide and not ring.landingMark.CanTouch and not ring.landingMark.CanQuery)
+            assert((ring.landingMark.Position-ring.landing).Magnitude<.2)
+        end
+    end
+    if stressArena=="stadium" or stressArena=="sky" then bankwardCheck(built,mode,seed) end
     clock,remaining,phase=0,90,"PLAYING"
     __ArenaIdentity.step(built.identity,0)
     assert(__RushFeatures.spawnCapacity(built.rush,built,field,clock,remaining))
@@ -94,13 +167,16 @@ end
 field.destroy(); layoutOrbs:Destroy(); layoutFolder:Destroy()
 local distinct=0; for _ in pairs(signatures) do distinct+=1 end
 assert(distinct>=230,stressArena.." insufficient variety "..distinct)
+if stressArena=="stadium" or stressArena=="sky" then
+    assert(bankwardLayouts>=192 and bankwardLabels==bankwardLayouts and bankwardSamples>=24 and bankwardWins==bankwardSamples,"bankward route coverage regressed")
+end
 -- Exercise real route selection and bounded execution, including collision
 -- checks. A lightweight runner model omits presentation, not path logic.
 local up=Vector3.new(0,3,0)
-local function routeCase(kind,context,startPos,goal,power)
+local function routeCase(kind,context,startPos,goal,power,initialStuck)
     local model=Instance.new("Model"); model.Parent=folder
     local root=Instance.new("Part"); root.Anchored=true; root.CanCollide=false; root.CanQuery=false; root.Position=startPos; root.Parent=model; model.PrimaryPart=root
-    local bot={id=101,pos=startPos,profile={speed=20},model=model,stuck=0}
+    local bot={id=101,pos=startPos,profile={speed=20},model=model,stuck=initialStuck or 0}
     if power then context.rush.powers[bot.id]=power end
     local chosen=__BotRoutes.choose(bot,goal,60,context,100,context.folder)
     if not chosen or chosen.kind~=kind then model:Destroy(); return false end
@@ -109,6 +185,9 @@ local function routeCase(kind,context,startPos,goal,power)
         local now=100+step*.025
         if not __BotLaunch.step(bot,now,context.folder) then
             local dest,speed=__BotRoutes.route(bot,goal,60,context,now,context.folder)
+            if step==0 and initialStuck then
+                assert(dest and not bot.flight and bot.stuck==0,"new boarding approach inherited old stuck time")
+            end
             if dest then
                 local delta=dest-bot.pos
                 if delta.Magnitude>.01 then
@@ -172,6 +251,15 @@ local function verifyBotRoutes(built)
             if routeCase("shuttle",context(mech),startPos,goal) then success=true; break end
         end
         assert(success,stressArena.." missing deliberate shuttle boarding")
+        -- Start outside the deck but inside the usual six-stud staging
+        -- point, with stuck time from a prior failed moving-target chase.
+        local retry=false
+        for i=0,7 do
+            local angle=i*math.pi/4
+            local startPos=Vector3.new(goal.X,3,goal.Z)+Vector3.new(math.cos(angle)*4.3,0,math.sin(angle)*4.3)
+            if routeCase("shuttle",context(mech),startPos,goal,nil,1.3) then retry=true; break end
+        end
+        assert(retry,stressArena.." no recovered shuttle approach")
         hit("mechanismArena")
     end
 end
@@ -355,4 +443,4 @@ if stressArena=="sky" then
     fixture:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,interactionChecks=interactionChecks,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},bankwardLayouts=bankwardLayouts,bankwardLabels=bankwardLabels,bankwardSamples=bankwardSamples,bankwardWins=bankwardWins,bankwardSaved=bankwardSaved,materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,interactionChecks=interactionChecks,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}

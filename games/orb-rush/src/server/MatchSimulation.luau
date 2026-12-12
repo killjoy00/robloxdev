@@ -36,7 +36,10 @@ function self.mechanics(t)
     field.stepTransport()
     for _,p in pairs(participants) do
         local root=rootFor(p); local st=players[p]
-        if root and st then StageMechanics.carry(map.mechanism,root,st) end
+        if st then
+            local boarded=root and StageMechanics.carry(map.mechanism,root,st)==true
+            if ctx.onShuttle then ctx.onShuttle(p,boarded==true,t,root~=nil) end
+        end
     end
     for _,bot in pairs(bots) do if not bot.flight and not bot.launchFall then StageMechanics.carryBot(map.mechanism,bot) end end
 end
@@ -53,11 +56,14 @@ function self.score(t,dt)
             if root and hum then
                 if active and participants[p.UserId]==p then
                     local s=scoreFor(p)
-                    if s and eligible(p,root,t) then
+                    local valid=s and eligible(p,root,t)
+                    if ctx.onRouteTick then ctx.onRouteTick(p,hum,t,valid) end
+                    if valid then
                         local speed=Experience.speed(t,st.dashUntil,st.boostUntil)
                         if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
                         Devices.step(map,root,hum,st,t,function(kind,...)
                             if kind=="jump" or kind=="launchRing" then pose(p,"jump") end
+                            if ctx.onDevice then ctx.onDevice(p,kind,select(1,...),t) end
                             fx:FireClient(p,kind,...)
                         end)
                         if chargePos and Arcade.canCharge(chargeUsed[p.UserId],t,chargeUntil,planar(root.Position-chargePos).Magnitude,root.Position.Y-chargePos.Y,st.nextDash) then
@@ -69,8 +75,11 @@ function self.score(t,dt)
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
                 elseif participants[p.UserId]~=p then
                     hum.WalkSpeed=Experience.speed(t,st.dashUntil,st.boostUntil)
-                    LobbyPractice.step(p,st,root,lobby,clock,place,lobbyPos,fx)
+                    local step=LobbyPractice.step(p,st,root,hum,lobby,clock,place,lobbyPos,fx)
+                    if step and ctx.onPractice then ctx.onPractice(p,step) end
                 end
+            elseif active and participants[p.UserId]==p and ctx.onRouteTick then
+                ctx.onRouteTick(p,nil,t,false)
             end
         end
         if active then
@@ -85,7 +94,8 @@ function self.score(t,dt)
                 if not bot.flight and not bot.launchFall and not bot.featurePlan then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map)
+                local bankRadius=mode~="vault" and relayPos~=nil and bankTarget==relayPos and t<relayUntil and 6 or Rules.BankRadius
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius)
                 -- Rare failed flights must recover like a human fall, with
                 -- no retained carry or ability advantage.
                 if math.abs(bot.pos.X)>59 or math.abs(bot.pos.Z)>59 or bot.pos.Y< -8 or bot.pos.Y>35 then

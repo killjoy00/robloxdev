@@ -93,13 +93,13 @@ view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings
 assert(view.career:FindFirstChild("Career content"):FindFirstChildWhichIsA("GuiObject"),"missing deposit locker")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
-local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0)}
+local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}
 guide.update(state,root,100)
-assert(view.guideText.Text=="PRESS DASH" and not view.arrow.Visible,"tutorial dash overridden")
+assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true) and view.arrow.Visible,"first bank guidance missing")
 state.tutorial=0; guide.update(state,root,101)
 assert(string.find(view.guideText.Text,"PRACTICE ORB",1,true) and view.arrow.Visible)
 state.tutorial=1; guide.update(state,root,102)
-assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true))
+assert(string.find(view.guideText.Text,"BOOST PAD",1,true) and view.arrow.Visible)
 state.tutorial=3; guide.update(state,root,103)
 assert(string.find(view.guideText.Text,"TRIAL START",1,true))
 state.playing=true; state.inMatch=true; state.mode="haul"; state.carry=11; state.capacity=12; state.seconds=50
@@ -247,6 +247,21 @@ local effects=__WorldVisuals.create({player=player,world=folder,orbs=orbs,bots=b
     cameraFX=view.cameraFX,bank=view.bank,white=view.white,cyan=view.cyan,gold=view.gold,purple=view.purple,colors=view.colors})
 assert(handler,"effect listener not installed")
 effects.update(nil,110,root,true)
+-- Regression: the lobby checkpoint needs the Vector3, not the trial state table.
+local lobbyState=table.clone(state)
+lobbyState.playing=false; lobbyState.inMatch=false; lobbyState.queued=false; lobbyState.tutorial=3
+lobbyState.activityTarget=nil; lobbyState.trial={next=1}; lobbyState.trialTarget=Vector3.new(8,100,0)
+effects.update(lobbyState,110.01,root,true)
+local markerFolder=workspace:FindFirstChild("Local Orb Rush Effects")
+local checkpoint=markerFolder and markerFolder:FindFirstChild("Next checkpoint")
+assert(checkpoint and (checkpoint.Position-(lobbyState.trialTarget-Vector3.new(0,2.62,0))).Magnitude<.01,"lobby checkpoint position")
+lobbyState.trialTarget={next=1}
+effects.update(lobbyState,110.02,root,true)
+assert(not markerFolder:FindFirstChild("Next checkpoint"),"invalid checkpoint position was not cleared")
+lobbyState.trialTarget=Vector3.new(8,100,0); lobbyState.queued=true
+effects.update(lobbyState,110.03,root,true)
+assert(not markerFolder:FindFirstChild("Next checkpoint"),"checkpoint shown while queued")
+effects.update(nil,110.04,root,true)
 handler("pickup","purple",root.Position+Vector3.new(3,0,0),5)
 assert(lastPriority==2 and string.find(lastText,"+5",1,true))
 handler("bank",12,root.Position,Vector3.zero)

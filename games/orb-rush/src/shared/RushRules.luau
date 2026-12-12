@@ -33,6 +33,10 @@ function R.consumeJump(power,now,airborne,height,vy)
 end
 -- Waiting is part of the journey, not a free acceleration. A ride that
 -- starts before closing may finish, and the final rush is always open.
+-- The bank scores at its capture radius, not at its exact center.
+function R.toCapture(distance,radius)
+    return math.max(0,distance-math.max(0,radius or 0))
+end
 function R.shortcutWait(elapsed,approachSeconds)
     local arrival=math.max(0,elapsed+math.max(0,approachSeconds))
     if arrival>=75 then return 0 end

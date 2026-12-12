@@ -283,10 +283,20 @@ local E=require("../src/shared/Experience")
 local prefs=E.settings({sound=false,music=true,largeText=true,unrecognized=true})
 assert(prefs.sound==false and prefs.music==true and prefs.motion==true and prefs.largeText and prefs.unrecognized==nil)
 assert(E.tutorial(0,"bank")==0 and E.tutorial(0,"pickup")==1)
-assert(E.tutorial(1,"bank")==2 and E.tutorial(2,"dash")==3 and E.tutorial(3,"pickup")==3)
+assert(E.tutorial(1,"bank")==1 and E.tutorial(1,"dash")==1 and E.tutorial(1,"boost")==2)
+assert(E.tutorial(2,"dash")==2 and E.tutorial(2,"bank")==3 and E.tutorial(3,"pickup")==3)
+assert(E.practiceCarry(0)==0 and E.practiceCarry(1)==1 and E.practiceCarry(2)==1 and E.practiceCarry(3)==0)
+assert(E.practiceBoostContact(3.5,3) and not E.practiceBoostContact(3.6,3) and not E.practiceBoostContact(0,5))
 assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
 assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
 assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+local hints={mode="solo",carry=1,capacity=12,seconds=60,coopBank=8,coopGoal=30,teamGoal={hauls=1,count=1},vaultMoving=true,vaultETA=4}
+for _,id in ipairs({"solo","teams","vault","haul","coop","power"}) do
+    hints.mode=id; assert(#E.roundHint(hints,0)>0,id)
+end
+hints.mode="haul"; hints.seconds=10; assert(string.find(E.roundHint(hints,0),"partial scores",1,true))
+hints.mode="solo"; hints.seconds=60; hints.carry=12; hints.relayPos=true; hints.relayUntil=2
+assert(string.find(E.roundHint(hints,0),"either vault",1,true))
 for seed=1,100 do
     local plan=E.eventPlan(seed); local names={}
     for _,at in ipairs({65,43,30,20}) do
@@ -499,9 +509,9 @@ for _,pattern in ipairs({"lanes","ring","spiral","trail","cross","double"}) do
 end
 local Demo=require("../src/shared/TutorialDemo")
 assert(not Demo.sample(0,0,true).carry and Demo.sample(0,2,true).carry)
-assert(Demo.sample(1,0,true).carry and not Demo.sample(1,2,true).carry)
-assert(Demo.sample(1,2.2,true).transfer==1)
-assert(Demo.sample(2,.7,true).progress==0 and Demo.sample(2,1.3,true).progress==1)
+assert(Demo.sample(2,0,true).carry and not Demo.sample(2,2,true).carry)
+assert(Demo.sample(2,2.2,true).transfer==1)
+assert(Demo.sample(1,.7,true).progress==0 and Demo.sample(1,1.3,true).progress==1 and Demo.sample(1,1.3,true).carry)
 for step=0,2 do
     local still=Demo.sample(step,0,false)
     for _,t in ipairs({0,1,3,10,100}) do
@@ -778,3 +788,31 @@ do
     assert(not receipts[5] and not scores[5])
     print("ORB_JOURNEY_AND_ROSTER_PASS")
 end
+
+-- Analytics are bounded, deduplicated, mode-segmented and non-blocking.
+local Telemetry=require("../src/shared/TelemetryPolicy")
+local emitted,diagnostics={},{}
+local tracker=Telemetry.new(function(_,...) table.insert(emitted,{...}) end,function(...) table.insert(diagnostics,{...}) end)
+local runner={}; local fakePlayer={}
+assert(tracker.first(fakePlayer,runner,"first_bank","haul",2,"sky"))
+assert(not tracker.first(fakePlayer,runner,"first_bank","haul",2,"sky") and #emitted==1)
+assert(emitted[1][1]=="orb_first_bank" and emitted[1][3]=="haul" and emitted[1][4]=="2" and emitted[1][5]=="sky")
+for i=1,4 do
+    assert(tracker.enter(fakePlayer,runner,"shortcut",1,i*2,"solo",1,"stadium"))
+    assert(not tracker.enter(fakePlayer,runner,"shortcut",1,i*2,"solo",1,"stadium"))
+    assert(tracker.exit(fakePlayer,runner,i*2+1,"finished"))
+    assert(not tracker.exit(fakePlayer,runner,i*2+1,"finished"))
+end
+assert(not tracker.enter(fakePlayer,runner,"grind",1,12,"solo",1,"stadium") and #emitted==9)
+assert(tracker.enter(fakePlayer,runner,"jump",2,15,"coop",8,"sky"))
+assert(tracker.exit(fakePlayer,runner,16,"landed"))
+assert(emitted[10][4]=="7+" and emitted[11][5]=="sky:jump:landed")
+assert(tracker.diagnostic("supply_shortfall",0,"solo",1,"stadium","refill",2))
+assert(not tracker.diagnostic("supply_shortfall",9,"solo",1,"stadium","refill",2))
+assert(tracker.diagnostic("supply_shortfall",10,"solo",1,"stadium","refill",2) and #diagnostics==2)
+local broken=Telemetry.new(function() error("sink unavailable") end,function() error("sink unavailable") end)
+assert(broken.first(fakePlayer,{},"first_round","solo",1,"stadium"))
+print("ORB_BOUNDED_TELEMETRY_PASS")
+
+local RouteCapture=require("../src/shared/RushRules")
+assert(RouteCapture.toCapture(4,9)==0 and RouteCapture.toCapture(19,9)==10 and RouteCapture.toCapture(19,6)==13 and RouteCapture.toCapture(19)==19)
