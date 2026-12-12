@@ -20,6 +20,7 @@ local Show=require(RS.Shared:WaitForChild("ShowFlow"))
 local Season=require(RS.Shared:WaitForChild("Season"))
 local VoteChatGuard=require(script.Parent:WaitForChild("VoteChatGuard"))
 local GuiService=game:GetService("GuiService")
+local StarterGui=game:GetService("StarterGui")
 local Input=game:GetService("UserInputService")
 local Marketplace=game:GetService("MarketplaceService")
 -- Neither fixture QA nor ordinary Studio gameplay opens commerce prompts.
@@ -510,11 +511,24 @@ local function measureMobile(key,width,size)
     local result=TextService:GetTextSize(label.Text,size,label.Font,Vector2.new(math.max(20,width),10000))
     return math.ceil(result.Y)+3
 end
+local listSuppressed=false
+local originalPlayerList=true
+local function playerListForTouch(touch)
+    if touch==listSuppressed then return end
+    local ok=pcall(function()
+        if touch then originalPlayerList=StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) end
+        if touch then StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+        else StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,originalPlayerList) end
+    end)
+    if ok then listSuppressed=touch end
+end
 local function geometry()
     local phase=data.phase
     local studio=freeLobby()
     local width,height=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
     if width<=0 or height<=0 then return end
+    local touch=Input.TouchEnabled or width<560
+    playerListForTouch(touch)
     local visual=data.question and data.question.visual
     local mobile=not studio and (phase=="question" or phase=="intro" or phase=="reveal") and (Input.TouchEnabled or width<560)
     local g=mobile and MobileLayout.compute(width,height,phase,viewMode,visual~=nil,measureMobile) or Layout.compute(width,height,phase,viewMode,visual~=nil)
@@ -615,9 +629,20 @@ local function geometry()
     modeBtn.BackgroundColor3=C(92,73,40)
     local buttons={}
     for _,b in ipairs({modeBtn,camBtn,soundBtn,queueBtn,autoBtn,practiceBtn,careerBtn,clubBtn,dailyBtn,roomBtn,helpBtn}) do if b.Visible then table.insert(buttons,b) end end
-    local touch=Input.TouchEnabled or width<560
     local dock=LobbyLayout.quickGeometry(width,height,#buttons,touch,mobile and not lobby)
-    if mobile and not lobby then score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32) end
+    quick.AnchorPoint=Vector2.new(.5,1);quick.Position=UDim2.new(.5,0,1,-42)
+    score.AnchorPoint=Vector2.new(.5,1);score.Position=UDim2.new(.5,0,1,-6)
+    if mobile and not lobby then
+        score.Size=UDim2.fromOffset(math.min(200,math.floor(width*.58)),32)
+        if g.side then
+            dock=LobbyLayout.arenaDock(width,height,g.width,#buttons)
+            quick.AnchorPoint=Vector2.zero;quick.Position=UDim2.fromOffset(dock.x,dock.y)
+            score.AnchorPoint=Vector2.zero;score.Position=UDim2.fromOffset(dock.x,dock.scoreY)
+            score.Size=UDim2.fromOffset(math.min(200,dock.width),32)
+            g.region.top=math.min(g.region.bottom-28,dock.scoreY+38)
+            Camera.setRegion(g.region)
+        end
+    end
     quick.Size=UDim2.fromOffset(dock.width,dock.height)
     for i,b in ipairs(buttons) do
         local col=(i-1)%dock.cols;local row=math.floor((i-1)/dock.cols)

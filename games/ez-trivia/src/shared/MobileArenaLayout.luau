@@ -54,7 +54,7 @@ function M.compute(w,h,phase,mode,visual,measure)
         canvas+=infoH+gap
         for i=1,4 do rect("answer"..i,pad,0,0,0) end
     end
-    local cap=side and math.min(h-76,math.floor(h*.85)) or math.min(h-136,math.floor(h*(expanded and .58 or .43)))
+    local cap=side and math.min(h-100,math.floor(h*.85)) or math.min(h-136,math.floor(h*(expanded and .58 or .43)))
     cap=math.max(header+footer+35,cap)
     local overflow=not collapsed and header+footer+canvas>cap
     local noticeH=overflow and 17 or 0

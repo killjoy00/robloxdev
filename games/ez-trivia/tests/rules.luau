@@ -863,3 +863,21 @@ do
     assert(s:GetOrderedDataStore("rank","tomorrow"):GetAsync("1")==nil)
     print("EZ_STUDIO_VOLATILE_STORAGE_PASS")
 end
+
+do
+    local Mobile=require("../src/shared/MobileArenaLayout")
+    local Lobby=require("../src/shared/LobbyLayout")
+    for _,v in ipairs({{570,240},{640,288},{705,288},{844,350},{1024,700}}) do
+        local w,h=v[1],v[2]
+        local g=Mobile.compute(w,h,"question","compact",false,function() return 32 end)
+        assert(g.side)
+        assert(g.height+3<=h-95,"panel overlaps native jump area")
+        for count=3,7 do
+            local dock=Lobby.arenaDock(w,h,g.width,count)
+            assert(dock.x+dock.width<=w-g.width-6,"dock overlaps question panel")
+            assert(dock.rowHeight-4>=44 and math.floor(dock.width/dock.cols)-4>=44)
+            assert(dock.scoreY>=dock.y+dock.height+6)
+        end
+    end
+    print("EZ_MOBILE_SIDE_DOCK_PASS")
+end
