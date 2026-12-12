@@ -585,7 +585,7 @@ local function geometry()
     end
     question.Visible=not g.collapsed
     info.Visible=not questionPhase and not g.collapsed
-    category.Visible=(not mobile and g.wide) or not g.collapsed
+    category.Visible=not g.collapsed and g.rects.category.h>0 or (not mobile and g.wide)
     toggle.Visible=live or mobile
     expand.Visible=(live or mobile) and not g.collapsed
     toggle.Text=g.collapsed and "SHOW" or "HIDE"

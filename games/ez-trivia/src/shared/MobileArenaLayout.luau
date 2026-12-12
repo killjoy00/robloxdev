@@ -10,7 +10,8 @@ function M.compute(w,h,phase,mode,visual,measure)
     local expanded=mode=="expanded"
     local header=32
     local footer=22
-    local gap=5
+    local dense=side and h<360 and not expanded and phase=="question"
+    local gap=dense and 3 or 5
     local pad=7
     local rects={}
     local function rect(key,x,y,rw,rh) rects[key]={x=x,y=y,w=math.max(0,rw),h=math.max(0,rh)} end
@@ -30,10 +31,12 @@ function M.compute(w,h,phase,mode,visual,measure)
     local artW=visual and math.min(84,math.floor(bodyW*.25)) or 0
     local artH=artW>0 and math.floor(artW*2/3) or 0
     local artInset=artW>0 and artW+gap or 0
-    rect("category",pad,2,bodyW,18)
-    canvas=23
+    -- Preserve all four choices on short landscape screens before category metadata.
+    -- READ + restores the full category and larger, scrollable text.
+    rect("category",pad,2,bodyW,dense and 0 or 18)
+    canvas=dense and 1 or 23
     local qWidth=bodyW-artInset
-    local qH=math.max(30,measure(questionPhase and "question" or "summaryQuestion",qWidth-4,questionSize)+8,artH)
+    local qH=math.max(30,measure(questionPhase and "question" or "summaryQuestion",qWidth-4,questionSize)+(dense and 4 or 8),artH)
     rect("flag",pad,canvas,artW,artH)
     rect("question",pad+artInset,canvas,qWidth,qH)
     rect("summaryQuestion",pad+artInset,canvas,qWidth,qH)
@@ -42,8 +45,8 @@ function M.compute(w,h,phase,mode,visual,measure)
         local cols=bodyW>=240 and 2 or 1
         local cardW=math.floor((bodyW-gap*(cols-1))/cols)
         for i=1,4,cols do
-            local rh=38
-            for j=i,math.min(4,i+cols-1) do rh=math.max(rh,measure("answer"..j,cardW-38,answerSize)+12) end
+            local rh=dense and 32 or 38
+            for j=i,math.min(4,i+cols-1) do rh=math.max(rh,measure("answer"..j,cardW-38,answerSize)+(dense and 10 or 12)) end
             for j=i,math.min(4,i+cols-1) do rect("answer"..j,pad+(j-i)*(cardW+gap),canvas,cardW,rh) end
             canvas+=rh+gap
         end

@@ -881,3 +881,16 @@ do
     end
     print("EZ_MOBILE_SIDE_DOCK_PASS")
 end
+
+do
+    local Mobile=require("../src/shared/MobileArenaLayout")
+    local function typical(key) return key=="question" and 37 or 19 end
+    local g=Mobile.compute(705,280,"question","compact",false,typical)
+    assert(g.rects.category.h==0 and not g.overflow)
+    assert(g.rects.answer4.y+g.rects.answer4.h<=g.rects.scroll.h)
+    local expanded=Mobile.compute(705,280,"question","expanded",false,typical)
+    assert(expanded.rects.category.h>0 and expanded.overflow)
+    local long=Mobile.compute(705,280,"question","compact",false,function() return 112 end)
+    assert(long.overflow and long.rects.scroll.h<long.canvas)
+    print("EZ_MOBILE_FOUR_OPTIONS_PASS")
+end
