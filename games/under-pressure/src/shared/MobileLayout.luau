@@ -62,9 +62,9 @@ end
 -- Outcome cards and explicitly opened drawers never compete for the same space.
 -- On phones the result card temporarily owns the console's area, with Continue
 -- returning to the normal rematch/harbor controls immediately.
-function M.presentation(compact,phase,choosing,drawerOpen,outcomePending)
+function M.presentation(compact,phase,choosing,drawerOpen,outcomePending,keepConsole)
  local outcome=outcomePending and not drawerOpen and not choosing and (phase=="break" or phase=="finished")
- local console=not (compact and (outcome or (drawerOpen and not choosing)))
+ local console=not (compact and (outcome or (drawerOpen and not choosing and not keepConsole)))
  return outcome==true,console
 end
 -- One larger transition viewport, with fixed touch-sized controls.
@@ -75,7 +75,19 @@ end
 function M.rescue(compact)
  local tap=compact and 44 or 26
  local header=compact and 44 or 30;local view=compact and 115 or 145
- return {tap=tap,header=header,view=view,base=header+view+2*tap+16,game=compact and 178 or 145}
+ local live=compact and 88 or 100
+ return {tap=tap,header=header,view=view,live=live,base=header+live+view+2*tap+22,game=compact and 178 or 145}
+end
+-- Live Rescue derives only from public players and score fields; never private choices.
+function M.rescueView(s,id,requested)
+ local own=nil;local aboard={};local leader=0
+ for _,p in ipairs(s.players)do if p.id==id then own=p end;if p.status~="spectator" then leader=math.max(leader,p.total or 0)end;if p.status=="aboard" then table.insert(aboard,p)end end
+ table.sort(aboard,function(a,b)return a.total==b.total and a.id<b.id or a.total>b.total end)
+ local watching=s.phase=="dive" and own~=nil and own.status~="aboard"
+ local focus=nil;if watching and requested then for _,p in ipairs(aboard)do if p.id==requested then focus=p.id;break end end end
+ local rank=nil;if own and own.status~="spectator"then rank=1;for _,p in ipairs(s.players)do if p.status~="spectator" and p.total>own.total then rank+=1 end end end
+ local preview={};if watching then for _,p in ipairs(aboard)do if focus and p.id==focus or not focus and #preview<4 then table.insert(preview,p)end end end
+ return {watching=watching,focus=focus,aboard=aboard,preview=preview,rank=rank,total=own and own.total or 0,leader=leader,points=s.points or 0,escaped=own~=nil and own.status=="escaped"}
 end
 -- Scrollable crew office rows preserve touch size while yielding the screen.
 function M.crewOffice(compact,hold,rosterCount)

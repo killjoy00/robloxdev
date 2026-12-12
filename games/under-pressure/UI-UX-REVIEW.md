@@ -20,3 +20,6 @@ Harbor shrunk to 98px two-row HUD; recording moved to Settings rather than play.
 
 ### Reliability integration
 This change incorporates the existing UI PR and the revision-32 departure fix without overriding the MemoryStore regression tests. Authoritative choice acknowledgements, bounded arrival fallback, six-dive completion policy, transfer correlation and explicit save-failure recovery are described in LIVE-QA.md.
+
+## Descent redesign
+Default live exterior replaces the tiny optional observation camera. Cabin remains one tap away. Exterior and cabin share public-depth vertical parallax, stronger deep-water color grading, and checkpoint movement. New deterministic terrain and water particles are allocated once per destination. Harbor uses a large Dive action with a secondary berth picker and four direct utilities. No server or risk changes. See LIVE-QA.md.

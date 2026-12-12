@@ -76,10 +76,10 @@ function F.frame(self,depth,active)
  for i,q in ipairs(self.collapseBubbles)do if not self.reduced and collapse.burst>0 and collapse.a<1 then local a=i*2.399;local r=collapse.burst^.55*(.38+i%5*.14);q.Position=Vector3.new(math.cos(a)*26*r,10+math.sin(a)*13*r+collapse.burst*5,-36);q.Size=Vector3.one*(.5+i%6*.25)*(1+collapse.burst*.7);q.Transparency=.22+collapse.burst*.78 else q.Transparency=1 end end
  local pulse=self.reduced and .65 or .65+.35*math.sin(t*(4+stress*2))
  local alarm=math.max(stress>.4 and (stress-.35)*pulse or 0,failure*.8)
- for _,b in ipairs(self.beacons) do b.Transparency=1-math.clamp(alarm*1.5,0,.94);local l=b:FindFirstChildOfClass("PointLight");if l then l.Brightness=alarm*3 end end
- self.grade.TintColor=C(255,255,255):Lerp(C(255,194,171),math.max(stress*.18,failure*.28))
- self.grade.Contrast=.26+stress*.045;self.grade.Saturation=.29-stress*.04
- self.grade.Brightness=-.035-stress*.055-failure*.065
+ for _,b in ipairs(self.beacons) do b.Transparency=1-math.clamp(alarm*1.25,0,.82);local l=b:FindFirstChildOfClass("PointLight");if l then l.Brightness=alarm*.78 end end
+ self.grade.TintColor=C(255,255,255):Lerp(C(255,216,197),math.max(stress*.14,failure*.22))
+ self.grade.Contrast=.06+stress*.04;self.grade.Saturation=-.12-stress*.04
+ self.grade.Brightness=-stress*.04-failure*.055
  if not self.reduced then
   for _,bubble in ipairs(self.bubbles) do local pos=bubble.Position;local y=6+((bubble:GetAttribute("BaseY")+t*2.3+bubble:GetAttribute("Seed")*.2)%10);bubble.Position=Vector3.new(pos.X,y,pos.Z) end
  end

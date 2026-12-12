@@ -1,4 +1,4 @@
--- Uploaded through Roblox Open Cloud; all ten assets have Use permission for universe 10780662763.
+-- Uploaded through Roblox Open Cloud with Use permission for universe 10780662763.
 -- Receipt: https://github.com/killjoy00/robloxdev/actions/runs/47126772148
 return {
     ["guitar-low"] = "96059799574874",
@@ -11,4 +11,7 @@ return {
     ["bubble"] = "114747821338806",
     ["creak"] = "88324611144387",
     ["thump"] = "80384317433871",
+    -- Zero-price upload and permission receipt: https://github.com/killjoy00/robloxdev/actions/runs/48184956517
+    ["motor"] = "95969832793553",
+    ["sonar"] = "139051964193701",
 }
