@@ -106,7 +106,7 @@ function F.update(self,s)
   local seat=data.seat;local bench=model(self.root,"Crew bench "..row)
   local y=seat.y-.12;local z=seat.z;local scale=seat.scale;local center=(data.min+data.max)/2
   local width=math.min(56,data.max-data.min+4.5*scale);local depth=math.min(3.6,2.7*scale)
-  local theme=Themes.at(s.round);local cushion=C(table.unpack(theme.seat));local rail=C(table.unpack(theme.trim));local baseColor=cushion:Lerp(C(18,45,75),.60)
+  local theme=Themes.at(s.round);local cushion=C(table.unpack(theme.seat)):Lerp(C(33,55,65),.24);local rail=C(table.unpack(theme.trim)):Lerp(C(73,99,103),.62);local baseColor=cushion:Lerp(C(18,45,75),.60)
   part(bench,"Seat plinth",Vector3.new(width,.55*scale,depth),CFrame.new(center,y-.28*scale,z),baseColor,Enum.Material.SmoothPlastic)
   part(bench,"Upholstered seat",Vector3.new(width,.50*scale,depth),CFrame.new(center,y,z),cushion,Enum.Material.Fabric)
   segment(bench,"Round cream piping",Vector3.new(center-width/2,y+.19*scale,z+depth/2),Vector3.new(center+width/2,y+.19*scale,z+depth/2),.34*scale,rail)
@@ -125,7 +125,6 @@ function F.update(self,s)
  self.root:SetAttribute("RenderedCrewCount",#seats);self.root:SetAttribute("PublicCrewCount",self.total)
  local few=s.phase=="dive" and self.total>=1 and self.total<=4
  self.finalFew=few;self.paint=s.ship or "classic"
- for _,seat in ipairs(seats) do local rig=self.crew[seat.player.id];local light=rig.model.PrimaryPart:FindFirstChild("FinalSurvivorSpotlight");if few then if not light then light=Instance.new("PointLight");light.Name="FinalSurvivorSpotlight";light.Color=C(255,222,152);light.Parent=rig.model.PrimaryPart end;light.Brightness=self.total==1 and 2.1 or 1.25;light.Range=self.total==1 and 21 or 14 elseif light then light:Destroy()end end
 end
 function F.frame(self,reduced,depth)
  local t=os.clock()

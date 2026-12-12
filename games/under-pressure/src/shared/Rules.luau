@@ -19,8 +19,17 @@ end
 R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!",wave="Wave",dance="Dance",salute="Salute",facepalm="Facepalm",heart="Heart",cry="Cry",flex="Flex",yawn="Yawn"}
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
 local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.closeCalls=0;p.soloLaunches=0;p.basePoints=0;p.closeCallBonus=0;p.soloLaunchBonus=0;p.rank=nil;p.previousRank=nil;p.dives={} end
-local function ranks(s)
- local a={};for _,p in pairs(s.players) do if p.status~="spectator" then table.insert(a,p) end end
+function R.completed(p)
+ if type(p)~="table" or type(p.dives)~="table" or #p.dives~=6 then return false end
+ local seen={}
+ for _,d in ipairs(p.dives)do
+  if type(d)~="table" or type(d.round)~="number" or d.round%1~=0 or d.round<1 or d.round>6 or seen[d.round] or (d.outcome~="escaped" and d.outcome~="lost")then return false end
+  seen[d.round]=true
+ end
+ return true
+end
+local function ranks(s,completeOnly)
+ local a={};for _,p in pairs(s.players) do if p.status~="spectator" and (not completeOnly or R.completed(p))then table.insert(a,p)else p.rank=nil end end
  table.sort(a,function(x,y)return x.total==y.total and x.id<y.id or x.total>y.total end)
  local rank=0;local total=nil;for i,p in ipairs(a) do if p.total~=total then rank=i;total=p.total end;p.rank=rank end
 end
@@ -97,16 +106,27 @@ local function begin(s,now)
  end
  open(s,now)
 end
-function R.start(s,id,now)
+function R.start(s,id,now,admitted)
  if s.host~=id or (s.phase~="lobby" and s.phase~="finished") then return false end
  local count=0
- for key,p in pairs(s.players) do if p.connected==false and not p.bot then s.players[key]=nil else count+=1 end end
- if count<3 then return false end
+ for key,p in pairs(s.players)do if (p.bot or p.connected~=false) and (p.bot or not admitted or admitted[key])then count+=1 end end
+ if count<3 or admitted and not admitted[id]then return false end
+ for key,p in pairs(s.players)do if p.connected==false and not p.bot then s.players[key]=nil end end
  s.match+=1
  s.round=0;s.autoStartAt=nil;s.messages={};s.lastReaction={}
- for _,p in pairs(s.players) do reset(p) end
+ for key,p in pairs(s.players) do reset(p);if admitted and not p.bot and not admitted[key]then p.status="spectator" end end
  begin(s,now)
  return true
+end
+-- Disconnect does not erase accepted decisions.
+function R.disconnect(s,id)
+ local p=s.players[id];if not p then return false end
+ p.connected=false;if s.phase=="lobby" then s.players[id]=nil end;s.revision+=1;return true
+end
+function R.choiceReceipt(s,id,match,round,turn,accepted)
+ local same=s.match==match and s.round==round and s.turn==turn and s.phase=="dive"
+ local c=same and s.choices[id] or nil
+ return {accepted=accepted==true,match=s.match,round=s.round,turn=s.turn,phase=s.phase,seq=c and c.seq or 0,choice=c and c.choice or nil}
 end
 function R.choose(s,id,match,round,turn,choice,seq,now)
  local p=s.players[id]
@@ -149,6 +169,7 @@ function R.advance(s,now)
  s.choices={};ranks(s)
  if imploded or #aboard==0 then
   s.phase=s.round==6 and "finished" or "break"
+  if s.phase=="finished"then ranks(s,true)end
   s.started=now
   s.deadline=s.phase=="break" and now+20 or 0
   s.revision+=1
