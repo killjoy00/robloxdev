@@ -99,5 +99,19 @@ assert(#L.Stations==15)
 assert(L.liftTarget("liftUp",39,3.5,54)==L.Lift.upper)
 assert(L.liftTarget("liftDown",39,15,54)==L.Lift.lower)
 assert(not L.liftTarget("liftDown",39,3.5,54) and not L.liftTarget("liftUp",0,4,0) and not L.liftTarget("invalid",39,3.5,54))
+for _,w in ipairs({280,320,360,390,480,568,720,900,1280,1594,1920}) do
+    local h=L.hudHeader(w)
+    for _,r in pairs(h) do
+        assert(r.x>=14-.001 and r.x+r.w<=w-14+.001 and r.w>0 and r.y+r.h<94)
+    end
+    assert(h.cores.x+h.cores.w<h.directory.x)
+    assert(h.directory.x+h.directory.w<h.upgrades.x)
+    assert(h.status.y+h.status.h<h.directory.y)
+    assert(math.abs(h.directory.x+h.directory.w/2-w/2)<.001)
+    if w>=720 then
+        assert(h.directory.x+h.directory.w<w-170,"Directory enters desktop player-list region")
+    end
+end
+print("Starport: centered utility row clears the route compass and remains in bounds at 11 widths")
 print("Starport: one launch bay, five public zones, seven chassis, fifteen routed features, first-flight/normal/resume intent, ownership guards, course and lift passed")
 return true

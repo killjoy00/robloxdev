@@ -12,8 +12,9 @@ local Catalog=require(shared:WaitForChild("Abilities"))
 local Build=require(shared:WaitForChild("Build"))
 local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
+local Achievements=require(shared:WaitForChild("Achievements"))
 local Panels={}
-Panels.Kinds={daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
+Panels.Kinds={achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY CHALLENGE",campaign="CAMPAIGN SCORE",endless="ENDLESS DEPTH",hop="GRAVITY HOP",coop="COOPERATIVE EXPEDITION"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -80,7 +81,21 @@ function Panels.render(client,kind)
     local function pref(k,v) send("preference",{key=k,value=v}) end
     local can=not s.busy and not s.loading and not s.blocked and not s.pendingPurchase
     local body,title,options
-    if kind=="daily" then
+    if kind=="achievements" then
+        title="ROBLOX ACHIEVEMENTS"
+        local eligible=Achievements.eligible(p);local lines={}
+        local completed=0
+        for _,key in ipairs(Achievements.Order) do
+            local badge=Achievements.Specs[key]
+            if eligible[key] then completed+=1 end
+            table.insert(lines,(eligible[key] and "REQUIREMENT MET — " or "LOCKED — ")..badge.name.."\n"..badge.description)
+        end
+        body=completed.."/"..#Achievements.Order.." requirements met. Roblox grants badges after progress is saved. Check your Roblox profile for confirmed awards."..(s.practice and "\nPractice does not award badges." or "").."\n\n"..table.concat(lines,"\n\n")
+        options={opt("BACK TO FLIGHT RECORDS",function() open("records") end)}
+    elseif kind=="recordsMore" then
+        title="RECORDS & INTELLIGENCE";body="Inspect your flight history, rankings, badge requirements and enemy intelligence."
+        options={opt("LEADERBOARDS",function() open("boards") end),opt("INTELLIGENCE CENTER",function() open("intelligence") end),opt("BACK TO FLIGHT RECORDS",function() open("records") end)}
+    elseif kind=="daily" then
         local d=s.daily
         if not d then return client:content("DAILY CHALLENGE","Waiting for the server's UTC challenge.",{}) end
         title="DAILY / "..d.day.." UTC"

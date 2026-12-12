@@ -89,7 +89,8 @@ function A.events(state,r,now)
     end
     if (r.beam or 0)>0 and (old.beam or 0)<=0 then cue("warning","alert",.96,1.08) end
     if r.beamEvent~=old.beamEvent then
-        cue(r.lastBeam=="fired" and "nova" or "shield","alert",r.lastBeam=="fired" and .92 or .65,r.lastBeam=="fired" and .65 or 1.28)
+        local counter=r.lastBeam~="fired" or r.beamOutcome=="blocked"
+        cue(counter and "shield" or "nova","alert",counter and .74 or .92,counter and 1.28 or .65)
     end
     if (r.shieldBreakId or 0)>(old.shieldBreakId or 0) then
         cue("impact","alert",.88,.96)
