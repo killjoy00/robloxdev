@@ -45,11 +45,12 @@ function M.compute(w,h,phase,mode,visual,measure)
         local cols=bodyW>=240 and 2 or 1
         local cardW=math.floor((bodyW-gap*(cols-1))/cols)
         for i=1,4,cols do
-            local rh=dense and 32 or 38
-            for j=i,math.min(4,i+cols-1) do rh=math.max(rh,measure("answer"..j,cardW-38,answerSize)+(dense and 10 or 12)) end
+            local rh=38
+            for j=i,math.min(4,i+cols-1) do rh=math.max(rh,measure("answer"..j,cardW-38,answerSize)+12) end
             for j=i,math.min(4,i+cols-1) do rect("answer"..j,pad+(j-i)*(cardW+gap),canvas,cardW,rh) end
             canvas+=rh+gap
         end
+        if dense then canvas-=gap end -- no trailing spacer needed below the last answer row
         rect("info",pad,canvas,bodyW,0)
     else
         local infoH=math.max(32,measure("info",bodyW-4,answerSize)+8)
