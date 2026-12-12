@@ -1,6 +1,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
-local DS=game:GetService("DataStoreService")
+local Services=require(script.Parent.SessionServices)
+local DS=Services.stores
 local Http=game:GetService("HttpService")
 local R=require(RS.Shared.Rules)
 local P=require(RS.Shared.Competition)
@@ -87,7 +88,7 @@ local function finish(p,s)
         local record=saved and profile and profile.days[tostring(s.day)]
         local confirmed=record and record.nonce==s.nonce and record.status=="complete"
         local ranked=confirmed and updateBoards(p.UserId,profile,s.day)
-        tell(p,{phase="finished",score=s.score.points,correct=s.score.correct,saved=confirmed==true,ranked=ranked==true,day=s.day,message=not confirmed and "Score could not be saved." or not ranked and "Score saved. Ranking will retry on next visit." or "Official score recorded."})
+        tell(p,{phase="finished",score=s.score.points,correct=s.score.correct,saved=confirmed==true,ranked=ranked==true,day=s.day,message=not confirmed and "Score could not be saved." or not ranked and "Score saved. Ranking will retry on next visit." or (Services.studio and "Studio session score only; not saved online." or "Official score recorded.")})
         sessions[p]=nil;busy[p]=nil
         if p.Parent==Players then p:SetAttribute("TriviaDailyBusy",false) end
         writes-=1

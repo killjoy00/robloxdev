@@ -693,3 +693,204 @@ do
     print("EZ_FIRST_SHOW_GUIDE_PASS")
     print("EZ_WINNER_CEREMONY_LAYOUT_PASS")
 end
+
+do
+    local Show=require("../src/shared/ShowFlow")
+    local fresh={games=0}
+    assert(not Show.profileTutorialSeen(fresh))
+    assert(not Show.recordTutorial(fresh,false));fresh.games=1
+    assert(not Show.profileTutorialSeen(fresh),"a no-pick show must not graduate")
+    local locks={}
+    Show.noteLock(locks,1,nil);Show.noteLock(locks,2,0);Show.noteLock(locks,3,5)
+    assert(not Show.learned(locks))
+    Show.noteLock(locks,1,2);Show.noteLock(locks,1,3)
+    assert(not Show.learned(locks),"duplicate round must not count")
+    Show.noteLock(locks,2,1)
+    assert(Show.learned(locks) and Show.recordTutorial(fresh,true))
+    assert(Show.profileTutorialSeen(fresh) and not Show.recordTutorial(fresh,false))
+    local legacy={games=5};assert(Show.profileTutorialSeen(legacy));assert(not Show.recordTutorial(legacy,false))
+    local before=Show.progressSnapshot({xp=10,trophies={first=true},club={unlocks={old=true}}})
+    local delta=Show.progressDelta(before,Show.progressSnapshot({xp=55,trophies={first=true,perfect=true},club={unlocks={old=true,new=true}}}))
+    assert(delta.xp==45 and #delta.trophies==1 and delta.trophies[1]=="perfect" and #delta.unlocks==1 and delta.unlocks[1]=="new")
+    local rows,winners={},{}
+    for i=1,7 do rows[i]={id=i};winners[i]=i end
+    rows[8]={id=8}
+    local seen={}
+    for page=1,3 do
+        local cards,pages=Show.podiumPage(rows,winners,page)
+        assert(pages==3)
+        for _,row in ipairs(cards) do assert(not seen[row.id]);seen[row.id]=true end
+    end
+    for i=1,7 do assert(seen[i]) end
+    assert(not seen[8])
+    for _,v in ipairs({{280,240},{320,480},{640,300},{1024,700}}) do
+        local layout=Show.resultLayout(v[1],v[2],true)
+        local r=layout.rects.more
+        assert(r.h==44 and r.w>=44 and r.x+r.w<=layout.width)
+    end
+    local recent=R.recentQuestions(2)
+    R.rememberQuestion(recent,"a");R.rememberQuestion(recent,"b");R.rememberQuestion(recent,"a");R.rememberQuestion(recent,"c")
+    assert(recent.set.a and recent.set.c and not recent.set.b and #recent.order==2)
+    local pool=R.preferFresh({"a","b","c"},recent.set,function(x) return x end)
+    assert(#pool==1 and pool[1]=="b")
+    pool=R.preferFresh({"a","c"},recent.set,function(x) return x end)
+    assert(#pool==2,"narrow pools must have fallback")
+    print("EZ_TUTORIAL_RECEIPT_WINNER_RECENCY_PASS")
+end
+
+do
+    local Show=require("../src/shared/ShowFlow")
+    assert(Show.ceremonyStep(0,false)=="anticipation")
+    assert(Show.ceremonyStep(Show.Ceremony.reveal,false)=="finalists")
+    assert(Show.ceremonyStep(Show.Ceremony.champion,false)=="celebration")
+    assert(Show.ceremonyStep(Show.Ceremony.settle,false)=="settled")
+    assert(Show.ceremonyStep(0,true)=="settled")
+    assert(Show.Ceremony.champion<Show.Ceremony.release and Show.Ceremony.release<Show.Ceremony.settle)
+    local labels={}
+    for i=1,4 do
+        local label=R.answerLabel(i)
+        assert(label:sub(1,1)==R.Letters[i] and not labels[label]);labels[label]=true
+    end
+    assert(Show.guideProgress(0):find("MOVE",1,true))
+    assert(Show.guideProgress(1):find("ONE MORE",1,true))
+    assert(Show.guideProgress(2):find("FINISH SHOW",1,true))
+    print("EZ_BROADCAST_TIMELINE_AND_PAD_CUES_PASS")
+end
+
+do
+    local Warmup=require("../src/shared/WarmupSession")
+    local Lobby=require("../src/shared/LobbyLayout")
+    local Receipt=require("../src/shared/MatchReceipt")
+    local Show=require("../src/shared/ShowFlow")
+    local Career=require("../src/shared/Career")
+    local Club=require("../src/shared/Club")
+    local Prizes=require("../src/shared/Prizes")
+    local Modes=require("../src/shared/Modes")
+    local Season=require("../src/shared/Season")
+    local deps={Career=Career,Show=Show,Modes=Modes,Club=Club,Prizes=Prizes}
+    local questions={{correct=1},{correct=2},{correct=3}}
+    local runs=0
+    for _,auto in ipairs({false,true}) do for _,once in ipairs({false,true}) do
+        for _,skip in ipairs({false,true}) do for _,handoff in ipairs({false,true}) do
+            local s=Warmup.new("old",questions,"warmup",handoff)
+            assert(Warmup.advance(s,s,true,0)=="question")
+            assert(not Warmup.answer(s,s,true,"wrong",1,1,false,1))
+            assert(not Warmup.answer(s,s,true,"old",1,1,false,18))
+            assert(Warmup.answer(s,s,true,"old",1,1,false,17))
+            assert(not Warmup.answer(s,s,true,"old",1,1,false,17))
+            local admitted=Lobby.eligible(auto,once,skip,false,false,false,Warmup.blocksArena(s),false)
+            assert(admitted==(handoff and Lobby.queued(auto,once,skip)))
+            local nextOnce,nextSkip=Lobby.advance(once,skip,admitted)
+            assert(nextOnce==(once and not admitted) and not nextSkip)
+            if admitted then
+                local successor=Warmup.new("new",questions,"warmup",false)
+                assert(not Warmup.advance(s,successor,true,20))
+                assert(not Warmup.answer(s,successor,true,"old",1,1,false,20))
+                assert(successor.index==0 and successor.correct==0)
+            else
+                assert(Warmup.advance(s,s,true,20)=="question")
+                assert(not Warmup.answer(s,s,true,"old",2,nil,true,37))
+                assert(Warmup.answer(s,s,true,"old",2,nil,true,38))
+                assert(Warmup.advance(s,s,true,41)=="question")
+                assert(Warmup.answer(s,s,true,"old",3,3,false,42))
+                assert(Warmup.advance(s,s,true,45)=="complete" and s.correct==2)
+                assert(not Warmup.advance(s,s,true,46))
+            end
+            runs+=1
+        end end
+    end end
+    assert(Warmup.blocksArena(Warmup.new("arcade",questions,"lightning",true)))
+    for _,mode in ipairs({"classic","team","survival","rapid"}) do
+        local old=Career.profile({})
+        local score=R.newScore()
+        for i=1,Modes.rounds(mode) do R.grade(score,nil,1,i) end
+        local function entry(id,learned,s)
+            return {id=id,learned=learned,score=s,won=false,solo=false,flags=0,categories={},event=Season.Events[1],mode=mode}
+        end
+        local updated,delta=Receipt.apply(old,entry("unanswered",false,score),deps,20801)
+        assert(not Show.profileTutorialSeen(updated) and delta.state=="saved" and not delta.graduated)
+        local xp=updated.xp
+        local replay,duplicate=Receipt.apply(updated,entry("unanswered",true,score),deps,20801)
+        assert(replay.xp==xp and duplicate==nil and not Show.profileTutorialSeen(replay))
+        local locks={};Show.noteLock(locks,1,1);Show.noteLock(locks,2,2)
+        score=R.newScore();for i=1,Modes.rounds(mode) do R.grade(score,1,1,i) end
+        local finished,award=Receipt.apply(replay,entry("qualified",Show.learned(locks),score),deps,20801)
+        assert(Show.profileTutorialSeen(finished) and award.graduated and award.xp==finished.xp-xp and award.xp>0)
+        local again,receipt=Receipt.apply(finished,entry("qualified",true,score),deps,20801)
+        assert(again.xp==finished.xp and receipt==nil)
+        local later,laterDelta=Receipt.apply(again,entry("later",false,score),deps,20801)
+        assert(Show.profileTutorialSeen(later) and not laterDelta.graduated)
+    end
+    print("EZ_WARMUP_LIFECYCLE_AND_ACTUAL_RECEIPT_TRANSFORM_PASS",runs,4)
+end
+do
+    local audit=require("./qa/CatalogQuality")
+    local _,sample=audit({{name="fixtures",questions={
+        {"symbols","easy","What does a hashtag begin with?",{"The # symbol","The ? symbol","The & symbol","The % symbol"},1,"#"},
+        {"dup","easy","What is the answer to this sample question?",{"A"," a ","B","C"},1,"A"},
+        {"exact","easy","What is the answer to this sample question!",{"D","E","F","G"},1,"D"},
+        {"near1","easy","Which city is the capital of the fictional nation Zeta?",{"X","Y","Z","Q"},1,"X"},
+        {"near2","easy","Which city is the capital of fictional nation Zeta today?",{"X","Y","Z","Q"},1,"X"},
+        {"visual1","easy","Which shape is shown?",{"A","B","C","D"},1,"A","visual-A"},
+        {"visual2","easy","Which shape is shown?",{"A","B","C","D"},2,"B","visual-B"},
+    }}},function() end)
+    assert(sample.duplicateOptions==1 and sample.exactPrompt==1 and sample.conflictingKey==1 and sample.nearPrompt==1)
+    local count=audit(categories)
+    assert(count==5033)
+end
+
+do
+    local LocalStore=require("../src/shared/LocalStore")
+    local s=LocalStore.new()
+    local a=s:GetDataStore("profiles")
+    assert(a:GetAsync("p")==nil)
+    local written=a:UpdateAsync("p",function(old) assert(old==nil);return {xp=42,items={one=true}} end)
+    written.items.one=false
+    local read=a:GetAsync("p");assert(read.items.one)
+    read.xp=999
+    assert(a:UpdateAsync("p",function(old) old.xp=88;return nil end)==nil)
+    assert(a:GetAsync("p").xp==42)
+    assert(s:GetDataStore("profiles"):GetAsync("p").xp==42)
+    assert(s:GetDataStore("profiles","different"):GetAsync("p")==nil)
+    assert(LocalStore.new():GetDataStore("profiles"):GetAsync("p")==nil)
+    local ranked=s:GetOrderedDataStore("rank","today")
+    ranked:UpdateAsync("1",function() return 42 end)
+    ranked:UpdateAsync("2",function() return 81 end)
+    ranked:UpdateAsync("3",function() return 10 end)
+    local page=ranked:GetSortedAsync(false,2):GetCurrentPage()
+    assert(#page==2 and page[1].key=="2" and page[2].value==42)
+    assert(ranked:GetSortedAsync(true,1):GetCurrentPage()[1].key=="3")
+    assert(s:GetOrderedDataStore("rank","tomorrow"):GetAsync("1")==nil)
+    print("EZ_STUDIO_VOLATILE_STORAGE_PASS")
+end
+
+do
+    local Mobile=require("../src/shared/MobileArenaLayout")
+    local Lobby=require("../src/shared/LobbyLayout")
+    for _,v in ipairs({{570,240},{640,288},{705,288},{844,350},{1024,700}}) do
+        local w,h=v[1],v[2]
+        local g=Mobile.compute(w,h,"question","compact",false,function() return 32 end)
+        assert(g.side)
+        assert(g.height+3<=h-95,"panel overlaps native jump area")
+        for count=3,7 do
+            local dock=Lobby.arenaDock(w,h,g.width,count)
+            assert(dock.x+dock.width<=w-g.width-6,"dock overlaps question panel")
+            assert(dock.rowHeight-4>=44 and math.floor(dock.width/dock.cols)-4>=44)
+            assert(dock.scoreY>=dock.y+dock.height+6)
+        end
+    end
+    print("EZ_MOBILE_SIDE_DOCK_PASS")
+end
+
+do
+    local Mobile=require("../src/shared/MobileArenaLayout")
+    local function typical(key) return key=="question" and 37 or 19 end
+    local g=Mobile.compute(705,280,"question","compact",false,typical)
+    assert(g.rects.category.h==0 and not g.overflow)
+    assert(g.rects.answer4.y+g.rects.answer4.h<=g.rects.scroll.h)
+    local expanded=Mobile.compute(705,280,"question","expanded",false,typical)
+    assert(expanded.rects.category.h>0 and expanded.overflow)
+    local long=Mobile.compute(705,280,"question","compact",false,function() return 112 end)
+    assert(long.overflow and long.rects.scroll.h<long.canvas)
+    print("EZ_MOBILE_FOUR_OPTIONS_PASS")
+end

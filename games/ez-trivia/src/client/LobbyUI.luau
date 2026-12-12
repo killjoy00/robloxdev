@@ -58,9 +58,9 @@ function M.mount(gui,openPrizes,onOpen,onStation)
     function api.hide() hide(true) end
     function api.queue(value) remote:FireServer("queue",value) end
     function api.autoJoin(value) remote:FireServer("autoJoin",value) end
-    function api.open()
+    function api.open(handoff)
         if panel.Visible then api.hide();return end
-        remote:FireServer("open")
+        remote:FireServer("open","warmup",handoff==true)
     end
     function api.arena(active) if active and panel.Visible then api.hide() end end
     close.Activated:Connect(api.hide)

@@ -83,7 +83,7 @@ function Stage.new()
         end
         -- Flat floor graphics replace large floating signs in the running lanes.
         local g=face(pad,Enum.NormalId.Top,600,600)
-        self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.035),UDim2.fromScale(.9,.54),R.Letters[i],hue,Enum.Font.GothamBlack)
+        self.letters[i]=text(g,"Letter",UDim2.fromScale(.05,.035),UDim2.fromScale(.9,.54),R.answerLabel(i),hue,Enum.Font.GothamBlack)
         self.letters[i].TextTransparency=.06
         local letterStroke=Instance.new("UIStroke");letterStroke.Color=dark;letterStroke.Thickness=4;letterStroke.Transparency=.15;letterStroke.Parent=self.letters[i]
         local accent=panel(g,"Deck accent",UDim2.fromScale(.10,.575),UDim2.fromScale(.80,.018),hue)
@@ -234,7 +234,7 @@ function Stage:phase(phase,q,index,mode)
         if phase=="reveal" and q then tint=i==q.correct and green or C(85,63,84) end
         pad.Color=tint:Lerp(navy,phase=="reveal" and i==q.correct and .18 or .58)
         self.letters[i].TextColor3=tint
-        self.captions[i].Text=(phase=="question" or phase=="reveal") and q and (R.Letters[i].."  /  "..q.answers[i]) or R.Letters[i]
+        self.captions[i].Text=(phase=="question" or phase=="reveal") and q and (R.answerLabel(i).."  /  "..q.answers[i]) or R.answerLabel(i)
         self.captions[i].TextColor3=phase=="reveal" and i==q.correct and green or ice
         for _,caption in ipairs(self.edgeCaptions[i]) do
             caption.Text=self.captions[i].Text;caption.TextColor3=self.captions[i].TextColor3
@@ -259,7 +259,7 @@ function Stage:phase(phase,q,index,mode)
     elseif phase=="question" then
         self.prompt.Text=q.prompt;self.subtitle.Text=spec.tiebreak and "TIED LEADERS ONLY" or ("WORTH "..spec.multiplier.."× POINTS  •  CHOOSE A PLATFORM")
     elseif phase=="reveal" then
-        self.prompt.Text=R.Letters[q.correct].."  /  "..q.answers[q.correct];self.subtitle.Text=q.explanation
+        self.prompt.Text=R.answerLabel(q.correct).."  /  "..q.answers[q.correct];self.subtitle.Text=q.explanation
     elseif phase=="results" then self.prompt.Text="SHOWDOWN COMPLETE";self.subtitle.Text="NEXT MATCH SOON"
     else self.prompt.Text="THE QUIZ IS ABOUT TO BEGIN";self.subtitle.Text="10 QUESTIONS • FOUR ANSWERS • ONE SHOWDOWN" end
 end
@@ -275,7 +275,7 @@ function Stage:standings(rows,winners,mode,played)
         for _,id in ipairs(winners) do
             for _,r in ipairs(rows) do if r.id==id then table.insert(places,r.name) end end
         end
-        self.prompt.Text=#places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
+        self.prompt.Text=#places>3 and ("SHARED VICTORY  /  "..#places.." WINNERS") or #places>0 and ("CHAMPION  /  "..table.concat(places," & ")) or "SHOWDOWN COMPLETE"
         local ranked=Season.podium(rows,winners,mode,played)
         for i=1,3 do
             local row=ranked[i]
@@ -325,7 +325,7 @@ function Stage:ceremony(won,teamWinner,podiumStyle,ranked,winners,mode)
             local anchor=part(folder,"Finalist light "..i,Vector3.new(.2,.2,.2),Vector3.new(slot.x,5.6,31.7),ice,nil,false)
             anchor.Transparency=1
             local light=Instance.new("PointLight");light.Range=12;light.Color=champion and celebrationColor or ice;light.Brightness=0;light.Parent=anchor
-            task.delay((3-i)*.32,function()
+            task.delay(Show.Ceremony.reveal+(3-i)*.20,function()
                 if not valid() then return end
                 local t=Tween:Create(light,TweenInfo.new(.32,Enum.EasingStyle.Sine),{Brightness=champion and 3.5 or 1.35});t:Play();table.insert(self.celebrationTweens,t)
             end)
@@ -340,12 +340,12 @@ function Stage:ceremony(won,teamWinner,podiumStyle,ranked,winners,mode)
         e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(1,0)})
         e.Parent=p
         local l=Instance.new("PointLight");l.Color=celebrationColor;l.Range=15;l.Brightness=0;l.Parent=p
-        task.delay(.72,function()
+        task.delay(Show.Ceremony.champion,function()
             if not valid() then return end
             e:Emit(48)
             local t=Tween:Create(l,TweenInfo.new(.24),{Brightness=2.4});t:Play();table.insert(self.celebrationTweens,t)
         end)
-        task.delay(2.2,function() if valid() then e:Emit(20) end end)
+        task.delay(2.4,function() if valid() then e:Emit(16) end end)
     end
     if podiumStyle=="crownPodium" then
         for i=1,12 do

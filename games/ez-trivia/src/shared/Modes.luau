@@ -25,7 +25,7 @@ function M.spec(mode,index,default)
     if mode=="survival" then return {name="SURVIVAL",multiplier=default.multiplier,speed=default.speed} end
     return default
 end
-function M.rapidQuestions(groups,rng,event)
+function M.rapidQuestions(groups,rng,event,recent)
     local tiers={"easy","easy","medium","medium","hard"}
     local out,used={},{}
     for index,tier in ipairs(tiers) do
@@ -45,6 +45,11 @@ function M.rapidQuestions(groups,rng,event)
         end
         local pool=#focus>0 and index<=3 and focus or #other>0 and other or focus
         if #pool==0 then return nil end
+        if recent then
+            local fresh={}
+            for _,item in ipairs(pool) do if not recent[item.q[1]] then table.insert(fresh,item) end end
+            if #fresh>0 then pool=fresh end
+        end
         local item=pool[rng:NextInteger(1,#pool)];local q=item.q
         used[item.cat]=true
         local order={1,2,3,4}
