@@ -16,7 +16,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
             local teamFull=state.mode=="teams" and state.teamGoal and not state.teamGoal.complete and state.seconds>10
             local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) and (not teamFull or state.carry==state.capacity)
             if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) then target=state.vaultPos; name=state.vaultMoving and "MOVING VAULT" or "ACTIVE VAULT"
-            elseif state.mode=="haul" and state.carry==state.capacity then
+            elseif state.mode=="haul" and bankNow then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
             elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
@@ -46,8 +46,8 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
                 else name="FIND FITTING ORBS" end
             end
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
-        elseif state.tutorial==1 then target=state.practiceBank; name="PRACTICE BANK"
-        elseif state.tutorial==2 then name="PRESS DASH"
+        elseif state.tutorial==1 then target=state.practiceBoost; name="BOOST PAD"
+        elseif state.tutorial==2 then target=state.practiceBank; name="PRACTICE BANK"
         elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
         elseif not state.queued and state.trialTarget and state.trial then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         else name="READY TO PLAY" end

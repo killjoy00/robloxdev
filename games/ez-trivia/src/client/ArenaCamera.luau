@@ -1,6 +1,7 @@
 -- Stable elevated arena view; on touch displays fit the complete answer area
 -- into the part of the screen left clear by the question HUD.
 local Players=game:GetService("Players")
+local GuiService=game:GetService("GuiService")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Fit=require(RS.Shared.ArenaFraming)
@@ -89,7 +90,8 @@ Run:BindToRenderStep("EZTriviaArenaCamera",Enum.RenderPriority.Camera.Value+1,fu
                 podiumFrom,podiumTo=fitPodium(camera)
                 if podiumTo then cachedKey=key;podiumStart=os.clock() end
             end
-            local t=math.clamp((os.clock()-podiumStart)/1.6,0,1);t=t*t*(3-2*t)
+            local ok,reduced=pcall(function() return GuiService.ReducedMotionEnabled end)
+            local t=ok and reduced and 1 or math.clamp((os.clock()-podiumStart)/1.6,0,1);t=t*t*(3-2*t)
             camera.CFrame=podiumTo and podiumFrom:Lerp(podiumTo,t) or CFrame.lookAt(Vector3.new(0,15,5),podiumOrigin)
         elseif region then
             camera.FieldOfView=64

@@ -20,6 +20,7 @@ local Drafts=Run.Drafts
 local Results=Run.Results
 local Art=require(script.Parent:WaitForChild("Art"))
 local FX=require(script.Parent:WaitForChild("Effects"))
+local Look=require(RS.Shared:WaitForChild("CombatLook"))
 local UX=require(script.Parent:WaitForChild("UX"))
 local Progression=require(RS:WaitForChild("Shared"):WaitForChild("Progression"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
@@ -398,8 +399,8 @@ local function resultNote(label,note,color)
     local body=text(row,UDim2.new(),UDim2.new(1,0,0,0),note,16,C.white);body.ZIndex=8;body.AutomaticSize=Enum.AutomaticSize.Y;body.LayoutOrder=2;Typography.fixed(body,16)
 end
 local function fmt(n) return tostring(math.floor((n or 0)+.5)) end
-local function showResults(r,page,profile,settled)
-    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page..":"..tostring(settled)..":"..profile.cores
+local function showResults(r,page,profile,settled,practice)
+    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
     if key==resultKey then return end
     resultKey=key;resultScroll.CanvasPosition=Vector2.zero
     for _,child in ipairs(resultContent:GetChildren()) do if child~=resultLayout then child:Destroy() end end
@@ -411,7 +412,10 @@ local function showResults(r,page,profile,settled)
             else
                 resultNote("Training ended early","You can replay First Flight from the flight simulator. Normal runs let you improve your build and try again.",C.amber)
             end
-            if settled and r.cores>0 then resultNote("Recovery grant saved","+"..r.cores.." Cores. Spend them on permanent upgrades before the next launch.",C.cyan) end
+            if settled and r.cores>0 then
+                resultNote(practice and "Recovery grant · practice" or "Recovery grant saved",
+                    "+"..r.cores.." Cores. "..(practice and "Use them during this practice session. Not saved." or "Spend them on permanent upgrades before the next launch."),C.cyan)
+            end
         end
         if settled then
             local goal=Progression.next(profile,Campaign,Meta)
@@ -567,6 +571,9 @@ local hitFade=0
 local castFade=0
 local beamEvent=0
 local beamFade=0
+local counterCueUntil=0
+local counterCue=""
+local counterSuccess=false
 local bossIntro=0
 local visualTime=0
 local lastWeaponEvent=0
@@ -576,9 +583,13 @@ local engineCueUntil=0
 local engineCue=""
 local pressureCueUntil=0
 local pressureCue=""
-local weaponFx={}
-local weaponColors={pulse=C.cyan,seeker=C.amber,arc=Color3.fromRGB(145,196,255),lance=C.purple,execution=C.amber,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
+local weaponFx={free={}}
+local weaponColors={pulse=C.cyan,seeker=Color3.fromRGB(120,220,255),arc=Color3.fromRGB(155,194,255),lance=Color3.fromRGB(185,154,255),execution=C.white,storm=C.green,prism_engine=C.purple,fortress=C.cyan}
 local function weaponFlash(event)
+    -- A charging hostile beam gets the visual channel; friendly effects
+    -- remain visible, but cannot saturate the arena during the warning.
+    local charging=latest and latest.run and latest.run.beam>0
+    if charging and #weaponFx>=6 then return end
     if presentation.low and #weaponFx>=12 then return end
     if #weaponFx>=40 then return end
     local a,b=Vector3.new(event.x,.72,event.z),Vector3.new(event.tx,.72,event.tz)
@@ -589,14 +600,14 @@ local function weaponFlash(event)
     local duration=event.kind=="prism_engine" and .40 or (event.kind=="lance" and .25 or ((event.kind=="arc" or event.kind=="storm") and .22 or .13))
     local function segment(from,to,w,col,alpha)
         if #weaponFx>=40 or (to-from).Magnitude<.03 then return end
-        local p=beamPart(col,w)
-        p.Size=Vector3.new(w,w,(to-from).Magnitude)
+        local p=table.remove(weaponFx.free) or beamPart(col,w)
+        p.Color=col;p.Size=Vector3.new(w,w,(to-from).Magnitude)
         p.CFrame=CFrame.lookAt((from+to)/2,to)
         p.Transparency=alpha
         table.insert(weaponFx,{part=p,left=duration,life=duration,alpha=alpha})
     end
-    if reduced then
-        segment(a,b,width,color,.5)
+    if reduced or presentation.low or charging then
+        segment(a,b,width,color,charging and .68 or .30)
     elseif event.kind=="arc" or event.kind=="storm" then
         local dir=(b-a).Unit
         local normal=Vector3.new(dir.Z,0,-dir.X)
@@ -610,7 +621,7 @@ local function weaponFlash(event)
         end
     else
         segment(a,b,width*2.8,color,.63)
-        segment(a,b,width,event.kind=="lance" and Color3.fromRGB(244,220,255) or color,.02)
+        segment(a,b,width,event.kind=="lance" and Color3.fromRGB(244,220,255) or color:Lerp(C.white,.30),.02)
         if event.kind=="lance" or event.kind=="prism_engine" then
             local normal=Vector3.new((b-a).Unit.Z,0,-(b-a).Unit.X)*.29
             segment(a+normal,b+normal,width*.36,C.white,.30)
@@ -627,7 +638,10 @@ local function reconcile(objects,items,create,removed)
             obj={instance=create(v),x=v.x,z=v.z-(v.incoming and 5 or 0),targetX=v.x,targetZ=v.z,kind=v.kind,hp=v.hp}
             objects[v.id]=obj
         end
-        if obj.hp and v.hp and v.hp<obj.hp then burst(obj.x,obj.z,C.amber,false) end
+        if obj.hp and v.hp and v.hp<obj.hp and visualTime-(obj.lastImpact or -1)>.13 then
+            obj.lastImpact=visualTime
+            if objects==enemies and not presentation.low then burst(obj.x,obj.z,Color3.fromRGB(238,232,185),false) end
+        end
         obj.hp=v.hp; obj.incoming=v.incoming; obj.protected=v.protected; obj.rivalMine=v.rivalMine; obj.fuse=v.fuse
         obj.targetX=v.x; obj.targetZ=v.z
     end
@@ -754,6 +768,15 @@ draw=function(s)
         or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
     if r and r.coop then detail.Text=string.upper(r.coopRole).." / "..string.upper(Campaign.Ships[r.personalShipId or r.shipId].name).." / LV "..r.level
     elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
+    if r and root.AbsoluteSize.Y<440 and root.AbsoluteSize.X>=560 then
+        if r.firstFlight then header.Text="FIRST FLIGHT"
+        elseif r.dailyDay then header.Text="DAILY / "..r.world
+        elseif r.coop then header.Text="CONVOY / "..r.world
+        elseif r.mode=="archive" then header.Text="SILENT ARCHIVE"
+        elseif r.mode=="endless" then header.Text="ENDLESS / "..r.endlessDepth
+        else header.Text=stage.name end
+        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..r.kills.." K"
+    end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil and r.phase=="combat";worldText.Visible=xp.Visible
@@ -767,7 +790,7 @@ draw=function(s)
     if r then
         if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then burst(0,12,C.purple,true) end
         if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then burst(0,12,C.amber,true) end
-        if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; bossIntro=0; lastWeaponEvent=0 end
+        if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; pressureCueUntil=0; pressureCue=""; shotId=-1; castId=0; novaFade=0; hitId=0; hitFade=0; castFade=0; beamEvent=0; beamFade=0; counterCueUntil=0; counterCue=""; bossIntro=0; lastWeaponEvent=0 end
         if r.directorSerial>0 and (not oldRun or oldRun.directorSerial~=r.directorSerial) then
             pressureCue=r.directorLast; pressureCueUntil=visualTime+1.6
         end
@@ -779,7 +802,10 @@ draw=function(s)
                 burst(0,12,C.green,true)
             end
         end
-        if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then bossIntro=2.5 end
+        if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then
+            bossIntro=2.5
+            if not presentation.low then for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,Color3.fromRGB(255,192,82),"arrival");break end end end
+        end
         if r.boss and oldRun and r.bossPhase~=oldRun.bossPhase and r.world==oldRun.world then
             if not presentation.low then for _,e in ipairs(r.enemies) do if Campaign.isBoss(e.kind) then FX.emit(shockwaves,e.x,e.z,C.amber,"phase"); break end end end
         end
@@ -787,7 +813,7 @@ draw=function(s)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
         shieldLabel.Text=string.format("SHIELD  %d / %d",math.ceil(r.shield),r.maxShield)
-        xp.Text=r.mode=="archive" and "No XP" or string.format("XP %d/%d",r.xp,r.need)
+        xp.Text=r.mode=="archive" and "No XP" or (r.draftFlow and r.xp>=r.need and "Upgrade queued" or string.format("XP %d/%d",r.xp,r.need))
         worldText.Text=r.mode=="archive" and "Archive" or r.boss and "Boss" or r.mode=="endless" and ("Endless "..r.endlessDepth) or ("World "..r.world.."/4")
         if r.firstFlight then xp.Text="Training";worldText.Text=math.min(7,r.guideStage or 0).."/7" end
         local weapons,synergyNames,linkNames={},{},{}
@@ -850,6 +876,10 @@ draw=function(s)
         if r.beamEvent~=beamEvent then
             beamEvent=r.beamEvent
             if r.lastBeam=="fired" then beamFade=.30 else burst(0,-14,C.cyan,true) end
+            if oldRun and not r.coop and not r.firstFlight and r.mode~="archive" then
+                local outcome,success=Look.counterOutcome(r)
+                counterCue=outcome or "";counterSuccess=success;counterCueUntil=visualTime+2.4
+            end
         end
         beam.Transparency=r.beam>0 and .80 or (beamFade>0 and .28 or 1)
         if r.phase=="combat" then
@@ -860,17 +890,28 @@ draw=function(s)
                 cue.TextColor3=r.archiveExposed and C.green or C.amber
             elseif r.firstFlight and r.guideBeat=="harvester" then cue.Text="Evacuation alert · overload cannot be blocked";cue.TextColor3=C.amber
             elseif r.beam>0 then
-                local early=not r.coop and not r.dailyDay and (s.profile.stats.finishedRuns or 0)<3
-                if (r.firstFlight or early) and table.find(r.slots,"aegis") then
+                if r.firstFlight and table.find(r.slots,"aegis") then
                     cue.Text=(r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
-                else cue.Text="BEAM IMMINENT  •  AEGIS / EMP / DESTRUCTION" end
+                else
+                    local id,kind=Look.beamCounter(r)
+                    local spec=id and Catalog.ById[id]
+                    if spec then
+                        cue.Text=spec.name..(kind=="interrupt" and " / interrupt now" or kind=="block" and " / block now" or " / wait until 1.5s")
+                    else cue.Text=kind end
+                end
+            elseif not r.firstFlight and visualTime<counterCueUntil and counterCue~="" then
+                cue.Text=counterCue;cue.TextColor3=counterSuccess and C.green or C.amber
             elseif r.firstFlight and r.guideDefenseAt and r.t-r.guideDefenseAt<3.2 then
                 cue.Text=r.guideDefense=="blocked" and "Beam blocked! Save Aegis for heavy attacks." or "Beam hit. Time Aegis before the next shot."
                 cue.TextColor3=r.guideDefense=="blocked" and C.green or C.amber
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and (string.upper(route.name).." / "..route.tag) or (stage.subtitle.." / "..stage.description)
             elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then
-                cue.Text=(s.profile.stats.finishedRuns or 0)<3 and "Auto-fire · tap ready abilities below" or "Auto-fire · draft abilities and weapons"
+                local escort=false
+                for _,enemy in ipairs(r.enemies) do if enemy.formationName=="Gunship escort" and enemy.kind=="gunship" then escort=true;break end end
+                if escort and not r.dailyDay and not r.coop then
+                    cue.Text=table.find(r.slots,"flak") and "Gunship missiles / use Flak" or table.find(r.slots,"aegis") and "Gunship missiles / time Aegis" or "Gunship missiles / focus heavy threats"
+                else cue.Text=(s.profile.stats.finishedRuns or 0)<3 and "Auto-fire · tap ready abilities" or "Auto-fire · draft weapons and abilities" end
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Heavy contact approaching."
             elseif r.boss and r.bossCue and r.bossCue~="" then
                 cue.Text=(r.world>=3 and ("PHASE "..r.bossPhase.." / ") or "")..r.bossCue
@@ -896,13 +937,16 @@ draw=function(s)
             hitId=r.hitId
             hitFade=.30
             if r.lastHit=="hull" and not presentation.low then FX.emit(shockwaves,0,12,C.red,"impact")
-            elseif r.lastHit=="blocked" and not presentation.low then FX.emit(shockwaves,0,12,C.green,"impact") end
+            elseif r.lastHit=="blocked" and not presentation.low then FX.emit(shockwaves,0,12,C.green,"blocked") end
             hitFlash.Color=r.lastHit=="hull" and C.red or (r.lastHit=="blocked" and C.green or C.cyan)
         end
         if r.phase=="combat" and (r.boss or r.rival) then
             for _,enemy in ipairs(r.enemies) do
                 if Campaign.isBoss(enemy.kind) or enemy.rival then
-                    if enemy.rival and not r.boss then warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name); cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
+                    if enemy.rival and not r.boss then
+                        warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name)
+                        if r.beam<=0 then cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
+                    end
                     bossTrack.Visible=true
                     bossFill.BackgroundColor3=enemy.protected and C.amber or C.red
                     bossFill.Size=UDim2.fromScale(math.clamp(enemy.hp/enemy.maxHp,0,1),1)
@@ -979,19 +1023,17 @@ draw=function(s)
             if bar then bar.Size=UDim2.fromScale(math.clamp(v.hp/v.maxHp,0,1),1) end
         end
         reconcile(bullets,r.bullets,function(v)
-            local heavy=Campaign.isHeavy(v.kind)
-            local statusColor={ion=C.cyan,corrosion=C.green,disrupt=C.purple,heat=Color3.fromRGB(255,112,43),gravity=C.purple}
-            local tint=presentation.highContrast and (heavy and Color3.fromRGB(255,230,40) or Color3.fromRGB(255,85,210)) or (v.kind=="void" and C.purple or (statusColor[v.status] or (heavy and C.amber or C.red)))
-            if v.rivalMine then
-                local mine=part(world,Vector3.new(1.05,.64,1.05),C.amber,CFrame.new(v.x,.4,v.z),Enum.Material.Neon); mine.Shape=Enum.PartType.Ball; return mine
-            end
-            return part(world,(heavy and Vector3.new(.44,.32,1.15) or Vector3.new(.20,.20,.78))*(presentation.highContrast and 1.25 or 1),tint,CFrame.new(v.x,.4,v.z),Enum.Material.Neon)
+            local spec=Look.projectile(v.rivalMine and "mine" or v.kind,"enemy",v.status,presentation.highContrast)
+            local p=part(world,Vector3.new(table.unpack(spec.size)),Color3.fromRGB(table.unpack(spec.color)),CFrame.new(v.x,.52,v.z),Enum.Material.Neon)
+            if spec.shape=="round" then p.Shape=Enum.PartType.Ball end
+            return p
         end)
         reconcile(friendlyShots,r.friendly,function(v)
-            local missile=v.kind=="rocket" or v.kind=="seeker" or v.kind=="seeker_shard" or v.kind=="captured_missile"
-            local tint=(v.kind=="captured" or v.kind=="captured_missile" or v.kind=="salvage_sortie") and C.green or ((v.kind=="turret" or v.kind=="ace") and C.purple or (missile and C.amber or C.cyan))
-            return part(world,missile and Vector3.new(.30,.30,1.35) or Vector3.new(.18,.18,.72),tint,CFrame.new(v.x,.6,v.z),Enum.Material.Neon)
-        end,function(o) burst(o.x,o.z,C.amber,false) end)
+            local spec=Look.projectile(v.kind,"friendly",nil,presentation.highContrast)
+            local p=part(world,Vector3.new(table.unpack(spec.size)),Color3.fromRGB(table.unpack(spec.color)),CFrame.new(v.x,.66,v.z),Enum.Material.Neon)
+            if spec.shape=="round" then p.Shape=Enum.PartType.Ball end
+            return p
+        end) -- No explosion on timeout or disappearing projectile; destruction events own impacts.
         reconcile(mines,r.mines,function(v)
             local p=part(world,Vector3.new(.78,.32,.78),C.purple,CFrame.new(v.x,.5,v.z),Enum.Material.Neon)
             p.Shape=Enum.PartType.Ball
@@ -1001,7 +1043,8 @@ draw=function(s)
             if event.id>lastDestroyEvent then
                 local tint=event.heavy and C.amber or C.red
                 wreckBurst(event.x,event.z,event.heavy); burst(event.x,event.z,tint,event.heavy)
-                FX.emit(shockwaves,event.x,event.z,tint,event.heavy and "boss" or "light"); lastDestroyEvent=event.id
+                if not reduced and (event.heavy or not presentation.low) then FX.emit(shockwaves,event.x,event.z,tint,event.heavy and "boss" or "light") end
+                lastDestroyEvent=event.id
             end
         end
         for _,event in ipairs(r.weaponEvents) do
@@ -1042,7 +1085,7 @@ draw=function(s)
             desc.Text=string.format("%s / Level %d  •  %s\n%s",stage.name,r.level,Campaign.Ships[r.shipId].name,s.busy and "Saving flight..." or (s.message and s.message:find("failed",1,true) and s.message or "Combat stopped. Inspect, change speed or suspend."))
             local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"pause")
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list)
-            resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false)
+            resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false,s.practice or s.simulator)
             for i=1,4 do setChoice(i,nil,nil) end
             for i,v in ipairs({{"build","Build"},{"dealt","Dealt"},{"taken","Taken"}}) do
                 local key,label=v[1],v[2];place(choices[i],m.tabs[i])
@@ -1058,9 +1101,11 @@ draw=function(s)
             primary.BackgroundColor3=s.busy and C.panel or C.cyan;primary.TextColor3=s.busy and C.white or C.bg
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "Incoming beam" or "First Flight"; title.TextColor3=C.cyan
-            descBox.Size=UDim2.fromScale(.90,.23)
-            choices[1].Position=UDim2.fromScale(.05,.43);choices[1].Size=UDim2.fromScale(.90,.14)
-            choices[2].Position=UDim2.fromScale(.05,.60);choices[2].Size=UDim2.fromScale(.90,.14)
+            local guideLayout=FlightLayout.guide(root.AbsoluteSize.X,root.AbsoluteSize.Y,r.guideBeat=="aegis")
+            place(overlay,guideLayout.panel);place(title,guideLayout.title);place(descBox,guideLayout.context)
+            place(choices[1],guideLayout.choices[1])
+            if guideLayout.choices[2] then place(choices[2],guideLayout.choices[2]) end
+            place(primary,guideLayout.skip)
             if r.guideBeat=="aegis" then
                 desc.Text="A sniper is charging a beam. Aegis protects your ship briefly. Activate it now to block this shot; then try it yourself on the next warning."
                 setChoice(1,"Activate Aegis",function() action("guide","aegis") end)
@@ -1140,8 +1185,9 @@ draw=function(s)
             choices[1]:FindFirstChildOfClass("UIStroke").Color=C.purple
             setPrimary(nil,nil)
         elseif r.phase=="draft" then
-            title.Text="LEVEL "..r.level.." / UPGRADE"
-            desc.Text=removeMode and "Remove one card from this run." or string.format("Choose one upgrade. Combat is paused. %d/4 active slots.",#r.slots)
+            local queued=r.queuedDrafts or 1
+            title.Text=queued>1 and ("UPGRADES · "..queued.." READY") or ("LEVEL "..r.level.." / UPGRADE")
+            desc.Text=removeMode and "Remove one card from this run." or (queued>1 and "Choose upgrades in succession. Combat stays paused." or string.format("Choose one upgrade. %d/4 active slots.",#r.slots))
             if r.firstFlight then
                 title.Text=r.guideBeat=="weapon" and "FIRST WEAPON DRAFT" or "STRENGTHEN YOUR BUILD"
                 desc.Text=r.guideBeat=="weapon" and "Pick a weapon. Each changes how you attack the next enemy formation." or "Choose a stronger existing weapon or add a new attack. All weapons fire automatically."
@@ -1175,11 +1221,15 @@ draw=function(s)
                         local roleHint=({arc="Crowd control · chain between clustered ships",seeker="Focused damage · missiles track armored targets",lance="Piercing · line up several enemies",pulse="Reliable rapid fire"})[id]
                         if roleHint then cardInfo.hint=roleHint end
                     end
+                    if not r.firstFlight then
+                        local payoff=Look.cardPayoff(id,r,Catalog)
+                        if payoff then cardInfo.hint=payoff..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
+                    end
                     if r.curatedOffer==id then cardInfo.hint=(r.firstFlight and "Recommended" or "Build pick")..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
                     if hint then label..="\n"..(r.curatedOffer==id and "BUILD PICK: " or "")..hint end
                     if r.firstFlight and r.curatedOffer==id then label="RECOMMENDED  •  "..label end
                 end
-                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",id) end or nil,cardInfo)
+                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",{id=id,serial=r.draftSerial or 0}) end or nil,cardInfo)
                 if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                 elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=weaponColors[id] or C.amber
                 else
@@ -1189,9 +1239,9 @@ draw=function(s)
                 end
             end
             setPrimary(nil,nil)
-            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll") end or nil)
+            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll",{serial=r.draftSerial or 0}) end or nil)
             setTool(2,(removeMode and "CANCEL" or "REMOVE "..r.banishes),r.banishes>0 and function() removeMode=not removeMode; draw(latest) end or nil)
-            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip") end or nil)
+            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip",{serial=r.draftSerial or 0}) end or nil)
         elseif r.phase=="evolution" then
             local weapon=r.evolutionWeapon
             title.Text="WEAPON EVOLUTION"; title.TextColor3=C.purple
@@ -1262,7 +1312,7 @@ draw=function(s)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
             desc.Text=r.reason.."  •  "..(r.firstFlight and "Training flight" or (r.mode=="endless" and (r.endlessCleared.." bonus sectors") or (r.stageClears.."/4 worlds"))).."  •  "..r.kills.." kills  •  +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
-            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled)
+            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled,s.practice or s.simulator)
             local tabs={{"overview","Summary"},{"dealt","Dealt"},{"taken","Taken"},{"build","Build"}}
             for i,v in ipairs(tabs) do
                 local key,label=v[1],v[2]
@@ -1279,7 +1329,7 @@ draw=function(s)
         end
     else
         FX.clear(shockwaves)
-        for _,fx in ipairs(weaponFx) do fx.part:Destroy() end; weaponFx={}
+        for i=#weaponFx,1,-1 do local fx=table.remove(weaponFx,i);fx.part.Transparency=1;table.insert(weaponFx.free,fx.part) end
         clearObjects(enemies); clearObjects(bullets); clearObjects(friendlyShots); clearObjects(mines); clearObjects(capturedShips); shield.Transparency=1; beam.Transparency=1; tracer.Transparency=1; tracerGlow.Transparency=1; castBeam.Transparency=1; castFade=0; novaFlash.Transparency=1; novaFade=0; hitFlash.Transparency=1; hitFade=0
         if s.blocked or s.suspended then
             title.Text=s.blocked and "SAVE SESSION CLOSED" or "SUSPENDED FLIGHT";title.TextColor3=s.blocked and C.amber or C.cyan
@@ -1454,7 +1504,7 @@ draw=function(s)
         if r then
             place(descBox,m.context)
             for i,b in ipairs(tools) do place(b,m.tools[i]) end
-            key="draft:"..r.level..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
+            key="draft:"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
         else
             title.Text=Meta.Groups[groupIndex].." upgrades · "..s.profile.cores.." Cores"
             descBox.Visible=false
@@ -1581,6 +1631,13 @@ UIS.InputBegan:Connect(function(input,processed)
     local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four}
     local index=table.find(keys,input.KeyCode) or table.find({Enum.KeyCode.ButtonX,Enum.KeyCode.ButtonY,Enum.KeyCode.ButtonL1,Enum.KeyCode.ButtonR1},input.KeyCode)
     if input.KeyCode==Enum.KeyCode.ButtonR3 and latest.run.coop then require(script.Parent.ConvoyHUD).focus(convoyHUD);return end
+    -- Keyboard drafts use exactly the same visible choices/receipts as
+    -- touch, and never run while a wing member is awaiting the captain.
+    local digit=table.find(keys,input.KeyCode)
+    if digit and latest.run.phase=="draft" and not (latest.run.coop and not latest.run.coopCaptain) then
+        if not latest.blocked and not latest.unsavedStart and choices[digit].Visible and choices[digit].Active and callbacks[digit] then callbacks[digit]() end
+        return
+    end
     local id=index and latest.run.slots[index]
     if input.KeyCode==Enum.KeyCode.P and not latest.run.firstFlight and not latest.run.coop then
         if latest.run.phase=="combat" then action("pause",true) elseif latest.run.phase=="paused" then action("pause",false) end
@@ -1597,11 +1654,11 @@ RunService.RenderStepped:Connect(function(dt)
     dt=math.min(dt,.05)
     visualTime+=dt
     Audio.tick(audio,dt)
+    local r=latest and latest.run
+    UX.tick(ux,dt,not root.Visible or overlay.Visible or r~=nil)
     if starport and not root.Visible then return end
     FX.tick(shockwaves,dt)
-    UX.tick(ux,dt)
     UX.tickWarp(ux,dt)
-    local r=latest and latest.run
     local combat=r and r.phase=="combat"
     if combat and not presentation.low then
         for _,v in ipairs(stars) do
@@ -1662,18 +1719,22 @@ RunService.RenderStepped:Connect(function(dt)
     animateEngines(own,0)
     local alpha=1-math.exp(-dt*14)
     for id,o in pairs(enemies) do
-        o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha
+        local dx,dz=(o.targetX-o.x)*alpha,(o.targetZ-o.z)*alpha
+        o.x+=dx;o.z+=dz
         local isBoss=Campaign.isBoss(o.kind)
-        local yaw=math.sin(visualTime*2.1+id)*(isBoss and .035 or .14)
-        local bank=math.clamp((o.targetX-o.x)*.035,-.20,.20)
-        o.instance:PivotTo(CFrame.new(o.x,math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,yaw,bank))
+        local heading,bank=Look.motion(dx,dz,dt)
+        if isBoss then heading*=.22;bank*=.30 end
+        if reduced then heading=0;bank=0 end
+        o.heading=(o.heading or 0)+(heading-(o.heading or 0))*alpha
+        o.bank=(o.bank or 0)+(bank-(o.bank or 0))*alpha
+        o.instance:PivotTo(CFrame.new(o.x,reduced and 0 or math.sin(visualTime*2+id)*.08,o.z)*CFrame.Angles(0,o.heading,o.bank))
         animateEngines(o.instance,id)
         if isBoss and r then Art.pose(o.instance,r.bossPhase,r.beam,visualTime) end
         local glow=o.instance:FindFirstChild("ArrivalGlow")
         if o.incoming and not glow then
             glow=part(o.instance,Vector3.new(.10,3.1,3.1),C.cyan,CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Shape=Enum.PartType.Cylinder;glow.Transparency=.74
         elseif glow and not o.incoming then glow:Destroy() end
-        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=.71+.10*math.sin(visualTime*8) end
+        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,reduced and 0 or visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=reduced and .74 or .71+.10*math.sin(visualTime*8) end
         local field=o.instance:FindFirstChild("ProtectiveField")
         if o.protected and not field then
             field=part(o.instance,Vector3.new(.12,5.3,5.3),C.cyan,CFrame.new(o.x,.65,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon);field.Name="ProtectiveField";field.Shape=Enum.PartType.Cylinder;field.Transparency=.83
@@ -1716,7 +1777,7 @@ RunService.RenderStepped:Connect(function(dt)
     for i=#weaponFx,1,-1 do
         local fx=weaponFx[i]
         fx.left-=dt
-        if fx.left<=0 then fx.part:Destroy(); table.remove(weaponFx,i)
+        if fx.left<=0 then fx.part.Transparency=1;table.insert(weaponFx.free,fx.part);table.remove(weaponFx,i)
         else fx.part.Transparency=1-(1-fx.alpha)*fx.left/fx.life end
     end
     for i=#sparks,1,-1 do
@@ -1728,6 +1789,11 @@ RunService.RenderStepped:Connect(function(dt)
             p.part.CFrame=CFrame.new(p.x,.5,p.z)*CFrame.Angles(0,p.angle+visualTime,0)
             p.part.Transparency=1-p.left/p.life
         end
+    end
+    if combat and r.beam>0 then
+        -- Existing pooled friendly trails are suppressed immediately, not
+        -- merely on the next shot, so the emitter lanes remain readable.
+        for _,fx in ipairs(weaponFx) do fx.part.Transparency=math.max(fx.part.Transparency,.68) end
     end
     if combat and bossIntro>0 then
         bossIntro=math.max(0,bossIntro-dt)

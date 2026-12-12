@@ -4,6 +4,18 @@ local RS=game:GetService("ReplicatedStorage")
 local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local Run=game:GetService("RunService")
+local Analytics=game:GetService("AnalyticsService")
+local TelemetryPolicy=require(RS:WaitForChild("Shared"):WaitForChild("TelemetryPolicy"))
+local telemetry=TelemetryPolicy.new(function(p,event,value,mode,humanBucket,detail)
+    if Run:IsStudio() then return end
+    Analytics:LogCustomEvent(p,event,value,{
+        [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]=mode,
+        [Enum.AnalyticsCustomFieldKeys.CustomField02.Name]=humanBucket,
+        [Enum.AnalyticsCustomFieldKeys.CustomField03.Name]=detail,
+    })
+end,function(event,mode,humanBucket,arena,detail,value)
+    warn("ORB_TELEMETRY",event,mode,humanBucket,arena,detail,value)
+end)
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
 local Match=require(RS.Shared:WaitForChild("Match"))
@@ -17,6 +29,8 @@ local Identity=require(RS.Shared:WaitForChild("IdentityRules"))
 local ArenaIdentity=require(script.Parent:WaitForChild("ArenaIdentity"))
 local Arena=require(script.Parent:WaitForChild("Arena"))
 local Scoring=require(RS.Shared:WaitForChild("RoundScoring"))
+local RoundEvents=require(script.Parent:WaitForChild("RoundEvents"))
+local RoundRoster=require(RS.Shared:WaitForChild("RoundRoster"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
@@ -54,7 +68,6 @@ local players={}
 local reconnects={}
 local results={}
 local winnerText=""
-local eventPlan={}
 local eventName=""
 local eventPos=nil
 local eventUntil=0
@@ -62,6 +75,18 @@ local eventPreview=nil
 local finalRush=false
 local now=workspace.GetServerTimeNow
 local function clock() return now(workspace) end
+local function humanCount(queued)
+    local count=0
+    if queued then
+        for _,st in pairs(players) do if st.queued then count+=1 end end
+    else
+        for _ in pairs(participants) do count+=1 end
+    end
+    return count
+end
+local function diag(event,detail,value,queued)
+    telemetry.diagnostic(event,clock(),mode,humanCount(queued),mapId,detail,value)
+end
 local function pose(p,name)
     local char=p.Character
     if char then char:SetAttribute("OrbRushPose",name); char:SetAttribute("OrbRushPoseAt",clock()) end
@@ -80,6 +105,8 @@ local Movement=require(script.Parent:WaitForChild("Movement"))
 local function place(p,pos)
     local st=players[p]
     if not st then return end
+    telemetry.exit(p,st,clock(),"cancelled")
+    st.telemetryOnShuttle=false
     st.spawn=pos; Movement.reset(st,pos,clock())
     local root,hum=rootFor(p)
     if root and hum then
@@ -117,6 +144,7 @@ end
 local function lose(p,why)
     local s=scoreFor(p)
     if not s then return end
+    if players[p] then telemetry.exit(p,players[p],clock(),"cancelled") end
     RushFeatures.dropPower(map.rush,p.UserId)
     local dropped=Rules.lose(s); carryVisual(p,s)
     if dropped>0 then fx:FireClient(p,"lost",dropped,why) end
@@ -210,7 +238,7 @@ local function stateFor(p,rows,counts)
         vaultMoving=mode=="vault" and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=mode=="vault" and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
         passTarget=target,passName=targetName,passAmount=target and math.min(s.carry,Rules.capacity(scores[target])-scores[target].carry) or 0,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceDash=Arena.Lobby+Vector3.new(0,3,-9),landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceBoost=Arena.PracticeBoost,landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
     })
 end
 local function broadcast()
@@ -247,7 +275,7 @@ local function onCharacter(p,c)
     local destination=((phase=="PLAYING" or phase=="COUNTDOWN") and participants[p.UserId]==p) and st.roundSpawn or lobbyPos(p)
     place(p,destination); carryVisual(p,scoreFor(p)); syncCosmetics(p,st)
     st.trial={next=1,best=st.trial.best or 0,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
-    if participants[p.UserId]~=p and st.tutorial==1 then c:SetAttribute("OrbRushCarry",1) end
+    if participants[p.UserId]~=p then c:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     hum.Died:Connect(function()
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
     end)
@@ -256,11 +284,9 @@ local function onPlayer(p)
     if players[p] then return end
     local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
-    local resume=reconnects[p.UserId]
-    if resume and resume.round==round and phase=="PLAYING" and clock()<resume.expires and next(participants)~=nil then
-        reconnects[p.UserId]=nil
-        participants[p.UserId]=p; scores[p.UserId]=resume.score; seats[p.UserId]=resume.seat; teams[p.UserId]=resume.team
-        if resume.team then departed[resume.team]=math.max(0,departed[resume.team]-resume.score.bank) end
+    local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
+    if resume then
+        participants[p.UserId]=p
         st.roundSpawn=resume.spawn; st.nextDash=resume.nextDash; st.queued=false; st.autoJoin=resume.autoJoin==true; st.queueTouched=true; st.tutorial=3
     end
     p.CharacterAdded:Connect(function(c) onCharacter(p,c) end)
@@ -278,7 +304,10 @@ local function onPlayer(p)
         end
         if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
         st.loaded=true
-        if st.committed.tutorialDone then st.tutorial=3 end
+        if st.committed.tutorialDone then
+            st.tutorial=3
+            if participants[p.UserId]~=p then carryVisual(p,nil) end
+        end
         saveWorker(st)
         if players[p]==st then syncCosmetics(p,st); broadcast() end
     end)
@@ -290,18 +319,15 @@ for _,p in ipairs(Players:GetPlayers()) do onPlayer(p) end
 Players.PlayerRemoving:Connect(function(p)
     local st=players[p]
     if st then
+        telemetry.exit(p,st,clock(),"cancelled")
         if #st.pending>0 then retired[st]=true; saveWorker(st) end
         players[p]=nil
     end
     RushFeatures.dropPower(map.rush,p.UserId)
     if phase~="RESULTS" and participants[p.UserId]==p then
-        local id=p.UserId; local team=teams[id]
-        if phase=="PLAYING" and st and scores[id] then
-            Rules.lose(scores[id])
-            reconnects[id]={round=round,score=table.clone(scores[id]),seat=seats[id],team=team,spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin,expires=clock()+20}
-        end
-        if mode=="teams" and team and scores[id] then departed[team]+=scores[id].bank end
-        scores[id]=nil; participants[id]=nil; seats[id]=nil; teams[id]=nil
+        local id=p.UserId
+        RoundRoster.leave(scores,seats,teams,departed,reconnects,id,round,phase,clock(),st and {spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin})
+        participants[id]=nil
     end
     votes[p.UserId]=nil; modeVotes[p.UserId]=nil
 end)
@@ -380,7 +406,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if not root or not hum or not st.accepted or t<st.rejectUntil or planar(root.Position-st.accepted).Magnitude>10 then return end
         local power=map.rush and map.rush.powers[p.UserId]
         if Rush.consumeJump(power,t,hum.FloorMaterial==Enum.Material.Air,root.Position.Y,root.AssemblyLinearVelocity.Y) then
-            local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z)
+            local v=root.AssemblyLinearVelocity; root.AssemblyLinearVelocity=Vector3.new(v.X,48,v.Z); st.airUntil=t+.30
             hum:ChangeState(Enum.HumanoidStateType.Jumping); pose(p,"jump"); fx:FireClient(p,"powerJump",root.Position,t)
         end
     elseif action=="dash" and ((Match.isActive(phase,t,endsAt) and participants[p.UserId]==p) or (participants[p.UserId]~=p and st.tutorial==2 and not st.queued)) then
@@ -390,21 +416,24 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if not direction then return end
         if not training and RushFeatures.power(map.rush,p.UserId,t)=="dash" then st.nextDash=t+Rush.PowerDashCooldown end
         pose(p,"dash"); fx:FireClient(p,"dash",root.Position,direction,t)
-        if training then
-            st.tutorial=Experience.tutorial(st.tutorial,"dash"); st.queueTouched=true; st.queued=false; st.profileRefreshAt=0
-            table.insert(st.pending,{kind="tutorial"}); saveWorker(st); fx:FireClient(p,"practice",3); broadcast()
-        end
+
     end
 end)
 local field=require(script.Parent:WaitForChild("OrbField")).create(orbFolder,rng,function()
     local t=clock()
     return map,phase,Match.remaining(t,endsAt),Match.isActive(phase,t,endsAt)
-end)
+end,clock)
 local function supplyLimit() return field.supply(scores) end
-local spawnOrb=field.spawn
+local function spawnOrb(...)
+    local spawned=field.spawn(...)
+    if not spawned and Match.isActive(phase,clock(),endsAt) and Rules.canSpawn(Match.remaining(clock(),endsAt)) then
+        diag("supply_shortfall","refill",1,false)
+    end
+    return spawned
+end
 local function wave(spec,pos,count,turn)
     local placed,actualCenter=field.wave(spec,pos,count,turn)
-    if placed<count then warn("ORB_EVENT_SUPPLY_SHORT",mapId,mode,spec.name,placed,count) end
+    if placed<count then warn("ORB_EVENT_SUPPLY_SHORT",mapId,mode,spec.name,placed,count); diag("supply_shortfall","event",count-placed,false) end
     if placed>0 then
         eventName=spec.name; eventPos=actualCenter or pos; eventUntil=clock()+8
         fx:FireAllClients("event",spec.name,eventPos)
@@ -425,6 +454,7 @@ local function deposit(id,s,pos,p,bot,bankTarget)
     local teamGoal=team and map.rush and map.rush.teams[team]
     local amount,shared,coopCompleted,teamCompleted=Scoring.deposit(mode,s,id,teamGoal,coopBank,coopGoal)
     if amount==0 then return end
+    if p and players[p] then telemetry.first(p,players[p],"first_bank",mode,humanCount(false),mapId) end
     coopBank=shared
     if coopCompleted then
         for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
@@ -448,6 +478,50 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
             relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round}
     end,
     setClaimSerial=function(value) claimSerial=value end,
+    onPractice=function(p,step)
+        local st=players[p]
+        if not st then return end
+        if step==1 then telemetry.first(p,st,"practice_pickup","practice",#Players:GetPlayers(),"lobby") end
+        if step==3 then
+            telemetry.first(p,st,"practice_bank","practice",#Players:GetPlayers(),"lobby")
+            st.profileRefreshAt=0
+            table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
+        end
+    end,
+    onCollect=function(contender)
+        if contender.p and players[contender.p] then telemetry.first(contender.p,players[contender.p],"first_pickup",mode,humanCount(false),mapId) end
+    end,
+    onDevice=function(p,kind,detail,t)
+        local st=players[p]; if not st then return end
+        if kind=="railEnd" then telemetry.exit(p,st,t,detail=="finish" and "finished" or "cancelled"); return end
+        local route=kind=="rail" and (detail and "shortcut" or "grind") or kind
+        telemetry.enter(p,st,route,round,t,mode,humanCount(false),mapId)
+    end,
+    onShuttle=function(p,onDeck,t,valid)
+        local st=players[p]; if not st then return end
+        if not valid then
+            st.telemetryOnShuttle=false
+            if st.telemetryRoute and st.telemetryRoute.kind=="shuttle" then telemetry.exit(p,st,t,"cancelled") end
+            return
+        end
+        if st.telemetryOnShuttle==onDeck then return end
+        st.telemetryOnShuttle=onDeck
+        if onDeck then telemetry.enter(p,st,"shuttle",round,t,mode,humanCount(false),mapId)
+        elseif st.telemetryRoute and st.telemetryRoute.kind=="shuttle" then telemetry.exit(p,st,t,"finished") end
+    end,
+    onRouteTick=function(p,hum,t,valid)
+        local st=players[p]; local route=st and st.telemetryRoute
+        if not route then return end
+        if not valid or route.round~=round then st.telemetryOnShuttle=false; telemetry.exit(p,st,t,"cancelled")
+        elseif route.kind=="shuttle" then return -- observed deck contact owns exit
+        elseif route.kind=="grind" or route.kind=="shortcut" then
+            if not st.railRide then telemetry.exit(p,st,t,"cancelled") end
+        elseif route.kind=="speed" then
+            if t>=st.boostUntil then telemetry.exit(p,st,t,"window") end
+        elseif t-route.at>=.35 and hum.FloorMaterial~=Enum.Material.Air then
+            telemetry.exit(p,st,t,"landed")
+        elseif t-route.at>4 then telemetry.exit(p,st,t,"timeout") end
+    end,
     relayBot=function(id,t)
         local from=relayPosition(id,t); local target=relayTarget(id,t)
         local to=target and relayPosition(target,t)
@@ -463,13 +537,15 @@ local function anyQueued()
 end
 local function intermission()
     RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
+    if map.rush then table.clear(map.rush.powers) end
+    map.chargeSpot=nil; map.relaySpot=nil
     coopBank,coopGoal=0,0; finalRush=false
     phase="INTERMISSION"; reconnects={}; votes={}; modeVotes={}; scores={}; participants={}; bots={}; results={}; seats={}; teams={}; departed={cyan=0,gold=0}; claimSerial=0; relayPos=nil; relayUntil=0
     botFolder:ClearAllChildren(); field.clear()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
     for p,st in pairs(players) do
         if st.queued then place(p,lobbyPos(p)); st.activity=nil; st.activityContact=nil end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
-        if p.Character and st.tutorial==1 then p.Character:SetAttribute("OrbRushCarry",1) end
+        if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     end
     endsAt=clock()+Rules.Intermission
     while clock()<endsAt do
@@ -488,6 +564,7 @@ local function begin()
     map,valid,reason=RoundLayout.build(maps,mapId,mode,rng)
     if not valid then
         warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode,reason)
+        diag("layout_invalid","placement",1,true)
         for p,st in pairs(players) do if st.queued then fx:FireClient(p,"layoutUnavailable") end end
         return false
     end
@@ -498,8 +575,7 @@ local function begin()
     if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1
-    eventPlan=Experience.eventPlan(rng:NextInteger(1,2147483646)); eventPreview=nil
-    if Rush.powerMode(mode) then eventPlan[65]={name="ORB STORM",pattern="storm"}; eventPlan[30]={name="ORB STORM",pattern="storm"} end
+    local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     coopBank,coopGoal=0,mode=="coop" and Rush.coopGoal(count) or 0
     local function startPos(i)
@@ -532,55 +608,39 @@ local function begin()
         local st=players[p]; if st then place(p,st.roundSpawn) end
     end
     RushFeatures.spawnCapacity(map.rush,map,field,clock(),Rules.RoundSeconds)
-    local initialSupply=supplyLimit(); local placed=0
-    for _=1,initialSupply do if spawnOrb() then placed+=1 end end
-    if placed<initialSupply then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply) end
-    for _,node in ipairs(map.orbNodes) do spawnOrb("purple",node.pos,true) end
+    local initialSupply=supplyLimit(); local placed,required=field.seed(initialSupply)
+    if placed<initialSupply or required<#map.orbNodes+2 then warn("ORB_INITIAL_SUPPLY_SHORT",mapId,mode,placed,initialSupply,required,#map.orbNodes+2); diag("supply_shortfall","initial",math.max(initialSupply-placed,#map.orbNodes+2-required),false) end
     fx:FireAllClients("start",mapId)
-    local triggered={}; finalRush=false
+    finalRush=false
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock()))
         if map.chargeSpot and clock()>=chargeUntil then map.chargeSpot=nil end
         if map.relaySpot and clock()>=relayUntil then map.relaySpot=nil end
-        if seconds<=Identity.FinalSeconds and not finalRush then
-            finalRush=true
-            local spec=map.identity.config
-            local pos=map.hotspots[(round-1)%#map.hotspots+1]
-            -- A single authored formation at 15s; never spawn during the last 10s.
-            if seconds>Identity.DepositSeconds then
-                local placed,center=field.wave({pattern=spec.style},pos,8,round%4)
-                if placed<8 then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,8) end
-                pos=center or pos
-            end
-            eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
-            for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
-        end
-        local upcoming=Match.previewEvent(triggered,seconds)
-        if upcoming and (not eventPreview or eventPreview.at~=upcoming.at) then
-            local spec=eventPlan[upcoming.at] or Arcade.Events[upcoming.at]
-            eventPreview={at=upcoming.at,name=spec.name,pattern=spec.pattern,count=upcoming.count,pos=map.hotspots[rng:NextInteger(1,#map.hotspots)],turn=rng:NextInteger(0,3),untilAt=endsAt-upcoming.at}
-            fx:FireAllClients("eventPreview",spec.name,eventPreview.pos)
-        end
-        local e=Match.nextEvent(triggered,seconds)
-        if e and not finalRush then
-            local preview=eventPreview and eventPreview.at==e.at and eventPreview or nil
-            local pos=preview and preview.pos or map.hotspots[rng:NextInteger(1,#map.hotspots)]
-            wave(eventPlan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
-            eventPreview=nil
-            if (mode=="vault" or mode=="haul") and (e.at==65 or e.at==20) then
-                chargePos=map.plan.charge
-                chargeUntil=chargePos and clock()+10 or 0; chargeUsed={}
+        RoundEvents.step(events,seconds,round,map,rng,function(kind,spec,pos,count,turn)
+            if kind=="final" then
+                finalRush=true
+                if count>0 then
+                    local placed,center=field.wave({pattern=spec.style},pos,count,turn)
+                    if placed<count then warn("ORB_FINAL_SUPPLY_SHORT",mapId,mode,placed,count); diag("supply_shortfall","final",count-placed,false) end
+                    pos=center or pos
+                end
+                eventName=spec.final; eventPos=pos; eventUntil=math.min(endsAt-10,clock()+5)
+                for _,p in pairs(participants) do fx:FireClient(p,"finalRush",spec.final,Color3.fromRGB(table.unpack(spec.color))) end
+            elseif kind=="preview" then
+                spec.untilAt=endsAt-spec.at
+                fx:FireAllClients("eventPreview",spec.name,spec.pos)
+            elseif kind=="wave" then wave(spec,pos,count,turn)
+            elseif kind=="charge" then
+                chargePos=spec; chargeUntil=chargePos and clock()+pos or 0; chargeUsed={}
                 map.chargeSpot=chargePos
                 if chargePos then fx:FireAllClients("chargeOpen",chargePos,chargeUntil) end
-            end
-            if e.at==43 and mode~="vault" then
+            elseif kind=="relay" then
                 local _,theme=Career.season(os.time())
-                relayPos=map.plan.relay
-                relayUntil=relayPos and clock()+12 or 0; map.relaySpot=relayPos
+                relayPos=spec; relayUntil=relayPos and clock()+pos or 0; map.relaySpot=relayPos
                 if relayPos then fx:FireAllClients("relay",relayPos,relayUntil,theme.event) end
             end
-        end
-        if eventPreview and triggered[eventPreview.at] then eventPreview=nil end
+        end)
+        eventPreview=events.preview
         broadcast(); task.wait(.25)
     end
     eventPreview=nil
@@ -609,6 +669,7 @@ local function finish()
     for id,p in pairs(participants) do
         local st=players[p]; local s=scores[id]
         if st and s then
+            telemetry.first(p,st,"first_round",mode,humanCount(false),mapId)
             local before=profileView(st)
             local day,week=Career.periods(os.time())
             local season=Career.season(os.time())
@@ -656,9 +717,12 @@ task.spawn(function()
         while not anyQueued() do
             if phase~="WAITING" then
                 phase="WAITING"; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
+                RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
+                if map.rush then table.clear(map.rush.powers) end
+                map.chargeSpot=nil; map.relaySpot=nil; chargePos=nil; chargeUntil=0; chargeUsed={}; eventPreview=nil; eventName=""; eventUntil=0; finalRush=false; coopBank=0; coopGoal=0
                 for p,st in pairs(players) do
                     local root=rootFor(p)
-                    if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil) end
+                    if st.queued or (root and math.abs((root.Position-Arena.Lobby).Z)>76) then place(p,lobbyPos(p)); carryVisual(p,nil); if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end end
                     st.reward=nil; syncCosmetics(p,st)
                 end
             end

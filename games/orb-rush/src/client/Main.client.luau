@@ -15,6 +15,7 @@ local Screen=require(RS.Shared:WaitForChild("ScreenComposition"))
 local Ballot=require(RS.Shared:WaitForChild("TrialBallot"))
 local chatFocus=require(script.Parent:WaitForChild("ChatFocus")).create()
 local GuiService=game:GetService("GuiService")
+local StarterGui=game:GetService("StarterGui")
 local stateEvent=RS:WaitForChild("OrbRushState")
 local actionEvent=RS:WaitForChild("OrbRushAction")
 local fxEvent=RS:WaitForChild("OrbRushFX")
@@ -61,6 +62,23 @@ local function layout()
     compact=plan.compact
     HudLayout.apply(view,plan,prefs)
 end
+-- The native roster can cover the compact match HUD. Keep native chat and
+-- restore the player's previous roster preference outside the compact match.
+local priorPlayerList=nil
+local function setCompactPlayerList(hidden)
+    if hidden then
+        if priorPlayerList~=nil then return end
+        local ok,prior=pcall(function()
+            local enabled=StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+            return enabled
+        end)
+        if ok then priorPlayerList=prior end
+    elseif priorPlayerList~=nil then
+        local ok=pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,priorPlayerList) end)
+        if ok then priorPlayerList=nil end
+    end
+end
 local function visibility()
     if not state or not plan then return end
     local lobby=not state.inMatch and not (state.phase=="RESULTS" and state.wasParticipant)
@@ -87,6 +105,7 @@ local function visibility()
     -- restore the player's prior chat state immediately when closed.
     chatFocus.set(voting or profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
+    setCompactPlayerList(compact and (state.inMatch or result.Visible))
     local scoreModal=state.playing and showScores and plan.short
     top.Visible=(state.inMatch or result.Visible) and not scoreModal
     dash.Visible=state.playing or (lobby and not state.queued and state.tutorial==2 and not profileOpen and not voting and not cameraFX.watching)
@@ -125,7 +144,7 @@ quickPlay.changed=function()
     showCareer=false
     visibility()
 end
-gui.Destroying:Connect(function() chatFocus.set(false) end)
+gui.Destroying:Connect(function() chatFocus.set(false); setCompactPlayerList(false) end)
 local viewportConnection=nil
 local function hookCamera()
     if viewportConnection then viewportConnection:Disconnect(); viewportConnection=nil end
@@ -270,26 +289,7 @@ stateEvent.OnClientEvent:Connect(function(s)
         Tween:Create(fill,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromScale(progress,1)}):Play()
     end
     if s.playing then
-        if s.mode=="vault" then
-            hint.Text=s.seconds<=10 and "FINAL VAULT • center bank open" or (s.vaultMoving and ("VAULT MOVING • arrives "..(s.vaultETA or 0).."s") or ("VAULT STOPS • departs "..(s.vaultETA or 0).."s"))
-        elseif s.mode=="haul" then
-            hint.Text=s.seconds<=10 and "FINAL BANK • only full loads win" or (s.carry==s.capacity and "FULL LOAD • bank now!" or "Fill to "..s.capacity.." • only full hauls count")
-        elseif s.seconds<=10 then hint.Text="FINAL BANK • unbanked points do not count"
-        elseif s.carry==s.capacity then hint.Text="FULL LOAD • bank now!"
-        elseif s.finalRush and s.identity then hint.Text=s.identity.final.." • bank before time expires"
-        elseif s.power and workspace:GetServerTimeNow()<(s.powerUntil or 0) then
-            local names={magnet="MAGNET • collect nearby",jump="DOUBLE JUMP • jump again in air",dash="QUICK DASH • shorter cooldown"}
-            hint.Text=(names[s.power] or "POWER").." • "..math.ceil(s.powerUntil-workspace:GetServerTimeNow()).."s"
-        elseif s.relayPos and workspace:GetServerTimeNow()<s.relayUntil then hint.Text="RELAY OPEN • bank at either vault"
-        elseif s.carry>=10 then hint.Text=s.mode=="teams" and s.teamGoal and not s.teamGoal.complete and "Fill to "..s.capacity.." for the team goal" or "Almost full • return to the gold bank"
-        elseif s.eventName~="" then hint.Text=s.eventName.." • follow the event beacon"
-        elseif s.eventPreview then hint.Text=s.eventPreview.name.." • INCOMING "..math.max(0,math.ceil(s.eventPreview.untilAt-workspace:GetServerTimeNow())).."s"
-        elseif s.mode=="coop" then hint.Text=(s.coopBank>=s.coopGoal and "VAULT FILLED • keep banking!" or ("FILL THE SHARED VAULT • "..s.coopBank.."/"..s.coopGoal))
-        elseif s.mode=="teams" and s.teamGoal and not s.teamGoal.complete then hint.Text="TEAM • "..math.min(3,s.teamGoal.hauls).."/3 loads • "..math.min(2,s.teamGoal.count).."/2 runners"
-        elseif s.mode=="power" and #(s.powerTargets or {})>0 then hint.Text="COLLECT A POWER • magnet, jump or dash"
-        elseif s.mechanism and s.mechanism.status then hint.Text=s.mechanism.name.." • "..s.mechanism.status.." "..(s.mechanism.seconds or 0).."s"
-        elseif s.identity then hint.Text=s.identity.name..(s.identity.open and " • launch rings ready" or (" • rings open in "..(s.identity.eta or 0).."s"))
-        else hint.Text=s.mapName.." • cyan +1  gold +3  purple +5" end
+        hint.Text=Experience.roundHint(s,workspace:GetServerTimeNow())
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
         local reward=s.careerReward
@@ -301,9 +301,9 @@ stateEvent.OnClientEvent:Connect(function(s)
     elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif cameraFX.watching then hint.Text="WATCHING "..(watchingName or "match")
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
-    elseif s.tutorial==1 then hint.Text="2/3 • Carry the orb to the gold circle"
-    elseif s.tutorial==2 then hint.Text="3/3 • Press DASH / Q / X to finish"
-    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • choose an arena") end
+    elseif s.tutorial==1 then hint.Text="2/3 • Run across the speed pad"
+    elseif s.tutorial==2 then hint.Text="3/3 • Bank the orb; dash optional"
+    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • voting optional") end
     for i,row in ipairs(leaderRows) do
         view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end

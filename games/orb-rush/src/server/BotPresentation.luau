@@ -72,10 +72,14 @@ local function joint(model,name,size,pos)
     local p=piece(model,name,Vector3.new(size,size,size),dark,pos,Enum.PartType.Ball)
     p.Material=Enum.Material.Metal; return p
 end
-function Visual.create(parent,index,pos)
+function Visual.create(parent,index,pos,headless)
     local style=styles[index]; local color=style.color
     local model=Instance.new("Model"); model.Name=names[index].." [BOT]"
     local root=piece(model,"HumanoidRootPart",Vector3.new(2,2,1),color,Vector3.zero); root.Transparency=1; model.PrimaryPart=root
+    if headless then
+        model.Parent=parent; model:PivotTo(CFrame.new(pos))
+        return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,pos=pos,profile=Match.BotProfiles[index],headless=true,target=nil,retarget=0,nextDash=0,stuck=0,avoid={},banking=false}
+    end
     local body=shell(model,"Body","companion-torso",style.body,color,Vector3.new(0,.12,0),Enum.PartType.Ball,false)
     local head=shell(model,"Head","companion-head",style.head,color,Vector3.new(0,1.73,0),Enum.PartType.Ball,false)
     -- A real opaque dark visor in front of the imported shell, with clearly

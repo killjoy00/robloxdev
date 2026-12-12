@@ -2,10 +2,11 @@
 local Players=game:GetService("Players")
 local Service=game:GetService("BadgeService")
 local Config=require(game:GetService("ReplicatedStorage").Shared.ShopConfig)
+local Services=require(script.Parent.SessionServices)
 local B={}
 local completed,working={},{ }
 function B.sync(p,old)
-    if p.Parent~=Players then return end
+    if Services.studio or p.Parent~=Players then return end
     local ready=Config.badgeEligible(old)
     completed[p]=completed[p] or {};working[p]=working[p] or {}
     for key,id in pairs(Config.Badges) do

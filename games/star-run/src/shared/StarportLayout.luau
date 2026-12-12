@@ -114,6 +114,19 @@ function L.launchIntent(s)
     if not s.profile.firstFlightSeen then return "firstFlight","START FIRST FLIGHT" end
     return "launch","START RUN"
 end
+-- Center the lobby's compact utility strip away from Roblox's upper-right
+-- player list. The compass starts at y=94, below this row.
+function L.hudHeader(width)
+    local w=math.max(0,math.min(388,width-28))
+    local x=(width-w)/2
+    local status=math.min(210,w)
+    return {
+        status={x=(width-status)/2,y=12,w=status,h=30},
+        cores={x=x,y=44,w=w*.31,h=42},
+        directory={x=x+w*.33,y=44,w=w*.34,h=42},
+        upgrades={x=x+w*.69,y=44,w=w*.31,h=42},
+    }
+end
 function L.mapPoint(x,z)
     return (x+L.Floor[1]/2)/L.Floor[1],(z+L.Floor[2]/2)/L.Floor[2]
 end

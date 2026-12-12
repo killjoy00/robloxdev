@@ -36,12 +36,35 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
         else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=110 and billboards<=6 and displays==3 and prompts==4 and floorLabels==2,"lobby clutter or lost destinations")
+assert(parts<=110 and billboards<=6 and displays==3 and prompts==4 and floorLabels==3,"lobby clutter or lost destinations")
 assert(lobby.folder:FindFirstChild("OrbRushQueuePrompt",true) and lobby.folder:FindFirstChild("Queue sign",true))
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
 assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Orb jewel"))
+local boostPad=lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice boost pad")
+assert(boostPad and not boostPad.CanCollide and not boostPad.CanTouch and not boostPad.CanQuery)
+assert((boostPad.Position-__Arena.PracticeBoost).Magnitude<.2)
+local practiceRoot=Instance.new("Part"); practiceRoot.Anchored=true; practiceRoot.Parent=folder
+local practiceCharacter=Instance.new("Model"); practiceCharacter.Parent=folder
+local practicePlayer={Character=practiceCharacter}
+local practiceHum={WalkSpeed=20}
+local practiceState={tutorial=0,queued=false,trial={next=1,best=0},boostUntil=0,boostStart=0}
+local practiceFX={FireClient=function() end}
+local function practiceAt(pos)
+    practiceRoot.Position=pos
+    return __LobbyPractice.step(practicePlayer,practiceState,practiceRoot,practiceHum,lobby,function() return 10 end,function() error("unexpected reposition") end,function() return pos end,practiceFX)
+end
+assert(not practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0)))
+assert(practiceAt(__Arena.PracticeOrb)==1 and practiceCharacter:GetAttribute("OrbRushCarry")==1)
+assert(not practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0)))
+assert(not practiceAt(__Arena.PracticeBoost+Vector3.new(0,6,0)))
+assert(practiceAt(__Arena.PracticeBoost+Vector3.new(0,3,0))==2 and practiceHum.WalkSpeed==34 and practiceState.boostUntil==11.25)
+assert(practiceCharacter:GetAttribute("OrbRushCarry")==1)
+assert(practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0))==3 and practiceCharacter:GetAttribute("OrbRushCarry")==0 and not practiceState.queued)
+practiceState.tutorial=0; practiceState.queued=true
+assert(not practiceAt(__Arena.PracticeOrb) and practiceState.tutorial==0)
+practiceRoot:Destroy(); practiceCharacter:Destroy()
 -- Verify the open central approach from actual rotated part geometry.
 local lobbyBlocks={}
 for _,p in ipairs(lobby.folder:GetDescendants()) do
@@ -386,6 +409,7 @@ for _,id in ipairs(__Rules.Maps) do
         assert(__BotLaunch.choose(bot,target,60,single,100,map.folder),id.." no useful ring route "..tostring(ring.entry))
         assert(not __BotLaunch.choose(bot,target,60,{open=false,rings={ring}},100,map.folder),"closed ring chosen")
         assert(not __BotLaunch.choose(bot,start-ring.direction*20,60,single,100,map.folder),"backwards route chosen")
+        assert(not __BotLaunch.choose(bot,start,60,single,100,map.folder,9),"ring detour for bank already in capture")
         local previous=start; local airborne=false
         for i=0,50 do
             local t=100+i*.05

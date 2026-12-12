@@ -75,8 +75,8 @@ function Art.ship(parent,kind,shipId,worldIndex)
     local spec=Campaign.Ships[shipId or "vanguard"] or Campaign.Ships.vanguard
     local stage=enemyWorld[kind] or worldIndex or 1
     local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color((stage==5 and Continuation.Archive or Campaign.Worlds[stage]).color))
-    local armor=friendly and Color3.fromRGB(103,130,169) or Color3.fromRGB(73,62,89):Lerp(accent,.14)
-    local trim=friendly and white or Color3.fromRGB(177,154,175)
+    local armor=friendly and Color3.fromRGB(113,138,174) or Color3.fromRGB(69,65,85):Lerp(accent,.20)
+    local trim=friendly and white or Color3.fromRGB(198,175,181)
     local form=player and shapes[spec.id] or enemyForms[kind] or {width=heavy[kind] and 1.34 or .95,length=fast[kind] and 1.25 or 1,wing=fast[kind] and 1.42 or .95,pods=heavy[kind] and 4 or 2,style=heavy[kind] and "heavy" or "swept"}
     local scale=player and 1.19 or (kind=="escort" and .47 or (boss and 2.25 or (kind=="module" and .95 or (heavy[kind] and 1.2 or .82))))
     local facing=friendly and 1 or -1
@@ -371,9 +371,9 @@ function Art.pose(model,phase,charge,time)
                 local side=p:GetAttribute("Side") or 1
                 local focus=charge>0 and .18 or .07
                 p.CFrame=core.CFrame*mount*CFrame.new(0,0,charge>0 and -.13 or 0)*CFrame.Angles(0,side*(focus+math.sin(time*1.3)*.035),0)
-                if p.Name=="BossCharge" then p.Transparency=charge>0 and (.10+.13*math.sin(time*15)) or .60 end
+                if p.Name=="BossCharge" then p.Transparency=charge>0 and (.03+.10*math.sin(time*10)) or .66 end
             end
-        elseif p.Name=="ReactorCore" then p.Transparency=math.clamp(.21-.045*(phase or 1)+.10*math.sin(time*(3+(phase or 1)*2)),.02,.38) end
+        elseif p.Name=="ReactorCore" then p.Transparency=charge>0 and .04 or math.clamp(.18-.035*(phase or 1)+.07*math.sin(time*(2+(phase or 1)*2)),.02,.32) end
     end
 end
 Art.Palettes={

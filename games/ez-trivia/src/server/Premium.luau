@@ -3,6 +3,7 @@ local Marketplace=game:GetService("MarketplaceService")
 local RS=game:GetService("ReplicatedStorage")
 local Config=require(RS.Shared.PassConfig)
 local Shop=require(RS.Shared.ShopConfig)
+local Services=require(script.Parent.SessionServices)
 local P={}
 local owned,last,busy={},{},{}
 local entries={{key="style",id=Config.id}}
@@ -12,6 +13,7 @@ function P.owns(p) return Config.id>0 and owned[p]~=nil and owned[p].style==true
 function P.entitlements(p) return owned[p] or {} end
 local function refreshOne(p,item)
     if p.Parent~=Players or item.id<=0 then return false end
+    if Services.studio then p:SetAttribute(attr(item.key),false);return false end
     local ok,value=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,item.id) end)
     if p.Parent~=Players then return false end
     if ok then
@@ -27,6 +29,7 @@ function P.refresh(p)
     busy[p]=nil
 end
 function P.init()
+    if Services.studio then return end
     Marketplace.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
         if not purchased or p.Parent~=Players then return end
         local item

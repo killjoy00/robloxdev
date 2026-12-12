@@ -235,7 +235,7 @@ function C.tick(s,dt)
     local corrosion=0
     for _,m in ipairs(s.convoy) do
         if m.active and not m.downed and not m.captain then
-            local earned=math.min(8,math.floor(s.level/3))
+            local earned=math.min(8,math.floor((s.earnedLevel or s.level)/3))
             if earned>m.earned then m.points+=earned-m.earned;m.earned=earned end
             local decay=dt*((m.statuses.disrupt or 0)>0 and .45 or 1)
             m.cooldown=math.max(0,m.cooldown-decay)

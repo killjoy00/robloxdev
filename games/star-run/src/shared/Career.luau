@@ -59,7 +59,7 @@ end
 function C.clean(p,v)
     p.history={};p.dailyRecords={};p.dailyDays=0;p.discovery={};p.styles={}
     p.settings={music=2,effects=3,reduced=false,quality="auto",highContrast=false,difficulty="normal",ship="vanguard",pilot="rookie",artifact="standard"}
-    p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false
+    p.bestCampaign=0;p.bestCoop=0;p.bestHop=0;p.legacyScavenger=false;p.coopVictory=false
     p.difficultyBest={normal=0,hard=0,insane=0}
     p.stats.dailyDays=0
     Identity.clean(p,type(v)=="table" and v.identity or nil)
@@ -71,6 +71,8 @@ function C.clean(p,v)
             if #p.history>=C.HistoryLimit then break end
         end
     end
+    p.coopVictory=v.coopVictory==true
+    for _,entry in ipairs(p.history) do if entry.mode=="coop" and entry.win and entry.world==4 then p.coopVictory=true end end
     if type(v.dailyRecords)=="table" then
         local days={}
         for day,row in pairs(v.dailyRecords) do if Modes.validDay(day) and type(row)=="table" then table.insert(days,day) end end
@@ -127,7 +129,10 @@ function C.record(p,value,id,cores)
     if row.day=="" and row.mode~="coop" then
         if row.mode=="campaign" then p.bestCampaign=math.max(p.bestCampaign,row.score) end
         p.difficultyBest[row.difficulty]=math.max(p.difficultyBest[row.difficulty],row.world)
-    elseif row.mode=="coop" then p.bestCoop=math.max(p.bestCoop,row.score) end
+    elseif row.mode=="coop" then
+        p.bestCoop=math.max(p.bestCoop,row.score)
+        if row.win and row.world==4 then p.coopVictory=true end
+    end
     for id in pairs(row.abilities) do p.discovery["ability:"..id]=true end
     for id in pairs(row.weapons) do p.discovery["weapon:"..id]=true end
     for id,seen in pairs(type(value.seen)=="table" and value.seen or {}) do if seen==true and type(id)=="string" and #id<=32 then p.discovery["enemy:"..id]=true end end

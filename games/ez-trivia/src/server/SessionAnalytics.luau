@@ -3,9 +3,11 @@ local RS=game:GetService("ReplicatedStorage")
 local Analytics=game:GetService("AnalyticsService")
 local Http=game:GetService("HttpService")
 local S=require(RS.Shared.SessionRules)
+local Services=require(script.Parent.SessionServices)
 local A={}
 local sessions={}
 local function send(p,s,e)
+    if Services.studio then return end
     local ok=pcall(function()
         local fields={
             [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]=s.cohort or "unknown",
@@ -50,6 +52,10 @@ function A.answer(p,source)
     if elapsed then
         metric(p,s,"EZTrivia_FirstAnswerSeconds",elapsed,source)
         step(p,s,2,"Submitted first answer",source)
+    end
+    if source=="warmup" then
+        local first=S.once(s,"firstWarmupAnswer",os.clock())
+        if first then metric(p,s,"EZTrivia_FirstWarmupAnswerSeconds",first,source) end
     end
     if source=="arena" or source=="team" or source=="survival" or source=="rapid" then
         local first=S.once(s,"firstArenaAnswer",os.clock())

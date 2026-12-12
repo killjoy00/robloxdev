@@ -53,6 +53,16 @@ function L.quickGeometry(w,h,count,touch,live)
     local rows=math.max(1,math.ceil(count/cols))
     return {cols=cols,rows=rows,width=math.min(available,cols*(touch and 86 or 72)),height=rows*target,rowHeight=target}
 end
+-- In side-by-side play, keep the dock in the separate arena column,
+-- above movement controls. Return geometry in screen-GUI coordinates.
+function L.arenaDock(w,h,panelWidth,count)
+    local available=math.max(52,w-panelWidth-22)
+    local cols=math.max(1,math.min(count,math.floor(available/52)))
+    local width=math.min(available,cols*86)
+    local rows=math.max(1,math.ceil(count/cols))
+    local height=rows*48
+    return {cols=cols,rows=rows,width=width,height=height,rowHeight=48,x=8,y=3,scoreY=height+9}
+end
 function L.contains(x,z)
     local b=L.Bounds;if x>=b.minX and x<=b.maxX and z>=b.minZ and z<=b.maxZ then return true end
     for _,room in pairs(L.Secrets) do if math.abs(x-room.center.x)<=11 and math.abs(z-room.center.z)<=11 then return true end end

@@ -43,6 +43,8 @@ function L.valid(map,mode)
     end
     if raised~=(plan.arenaId=="sky" and 1 or 0) then return false,"elevated ring manifest mismatch" end
     if mode=="vault" and #map.identity.legs~=#map.identity.config.nodes+1 then return false,"missing moving vault legs" end
+    local requiredNodes=({stadium=2,sky=6,temple=4,reactor=2,frost=3,harbor=3})[plan.arenaId]
+    if not plan.journey or not plan.orbNodes or #map.orbNodes~=requiredNodes or #plan.orbNodes~=requiredNodes then return false,"missing journey or elevated nodes" end
     if not plan.capacity or (mode~="vault" and not plan.relay) or ((mode=="vault" or mode=="haul") and not plan.charge) or ((mode=="coop" or mode=="power") and #plan.powerSites~=3) then return false,"missing reserved reward/event" end
     return Placement.check(plan.ledger)
 end
@@ -59,6 +61,9 @@ function L.build(parent,id,mode,rng,noImportedArt)
         for why,count in pairs(rejected) do warn("ORB_LAYOUT_REJECTED",id,mode,why,count) end
         return map,false,"could not place complete layout"
     end
+    return L.materialize(map,id,mode,plan,rng)
+end
+function L.materialize(map,id,mode,plan,rng)
     plan.arenaId=id; map.plan=plan; map.layoutFailed=nil; map.layoutRng=rng; map.layoutAttempt=plan.attempt
     local ok,err=pcall(function()
         Arena.applyLayout(map,plan)

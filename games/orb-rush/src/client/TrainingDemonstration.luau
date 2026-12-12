@@ -24,16 +24,16 @@ function Demo.create(parent)
     local self={}
     function self.hide() model.Parent=nil end
     function self.update(step,state,root,t,motion)
-        if not state.practiceOrb or not state.practiceBank or not state.practiceDash or not root then self.hide(); return end
-        local target=step==0 and state.practiceOrb or (step==1 and state.practiceBank or state.practiceDash)
+        if not state.practiceOrb or not state.practiceBank or not state.practiceBoost or not root then self.hide(); return end
+        local target=step==0 and state.practiceOrb or (step==1 and state.practiceBoost or state.practiceBank)
         if (root.Position-target).Magnitude>50 then self.hide(); return end
         -- Offset the example to one side of the real pickup/bank path.
         local finish=Vector3.new(target.X,1.9,target.Z+5)
-        local start=finish-Vector3.new(step==2 and 8 or 4.5,0,0)
+        local start=finish-Vector3.new(step==1 and 8 or 4.5,0,0)
         local sample=D.sample(step,t,motion)
         local pos=start:Lerp(finish,sample.progress)
         local cf=CFrame.lookAt(pos,pos+Vector3.new(1,0,0))*CFrame.Angles(-sample.lean,0,0)
-        local color=step==0 and cyan or (step==1 and gold or violet)
+        local color=step==0 and cyan or (step==2 and gold or violet)
         local stride=math.sin(sample.stride)*.55
         torso.CFrame=cf; head.CFrame=cf*CFrame.new(0,.98,0)
         for i=1,2 do
@@ -43,16 +43,16 @@ function Demo.create(parent)
             arms[i].Color=color; legs[i].Color=color
         end
         torso.Color=color; head.Color=color
-        text.Text=step==0 and "EXAMPLE: COLLECT" or (step==1 and "EXAMPLE: BANK" or "EXAMPLE: DASH")
+        text.Text=step==0 and "EXAMPLE: COLLECT" or (step==1 and "EXAMPLE: SPEED PAD" or "EXAMPLE: BANK")
         text.TextColor3=color
         if step==0 then
             orb.Transparency=.18; orb.Position=sample.carry and pos+Vector3.new(0,1.5,0) or finish+Vector3.new(0,.6,0)
-        elseif step==1 then
+        elseif step==2 then
             orb.Transparency=sample.transfer>=1 and 1 or .18
             orb.Position=sample.carry and pos+Vector3.new(0,1.4,0) or (finish+Vector3.new(0,1.4,0)):Lerp(target+Vector3.new(0,.7,0),sample.transfer)
-        else orb.Transparency=1 end
+        else orb.Transparency=.18; orb.Position=pos+Vector3.new(0,1.4,0) end
         for i,p in ipairs(trail) do
-            p.Transparency=step==2 and motion and sample.progress>0 and sample.progress<1 and (.32+i*.16) or 1
+            p.Transparency=step==1 and motion and sample.progress>0 and sample.progress<1 and (.32+i*.16) or 1
             p.CFrame=cf*CFrame.new(0,-1.2,i*1.15)
         end
         model.Parent=parent

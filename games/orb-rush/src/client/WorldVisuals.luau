@@ -126,6 +126,12 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
             signatureFX.bank(a+Vector3.new(0,3.5,0),b,stamp,budget.particles*.35,motion)
             depositSignature(a+Vector3.new(0,3.5,0),b,c or "pulse",motion,true)
         end
+    elseif kind=="practiceBoost" then
+        local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+        if state and not state.inMatch and not state.queued and (state.tutorial==1 or state.tutorial==2) and root and typeof(b)=="Vector3" and type(c)=="number" and stamp>=c-.05 and stamp-c<.5 and (root.Position-a).Magnitude<14 then
+            root.AssemblyLinearVelocity=b
+        end
+        play("dash",1); ring(a,cyan,8)
     elseif kind=="dash" or kind=="speed" or kind=="jump" then
         if kind=="dash" or kind=="jump" then railAssist=nil; railInterrupted=stamp end
         if (kind=="jump" or kind=="speed") and state and state.playing and typeof(b)=="Vector3" and type(c)=="number" and stamp>=c-.05 and stamp-c<.50 then
@@ -197,7 +203,10 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         if state and state.playing then flash(a.." INCOMING",purple,2); play("event",.85) end
     elseif kind=="event" then
         if state and state.playing then flash(a,purple,2); cue("event",{0,3,7,12}); ring(b,purple,24) end
-    elseif kind=="practice" then flash(a==1 and "Great! Now bank it." or (a==2 and "Banked! Now try DASH." or "TRAINING COMPLETE • join the queue"),cyan); play("bank",1.2)
+    elseif kind=="practice" then
+        if a==1 then flash("+1 carried • speed pad next",cyan); cue("bank",{0,4,7})
+        elseif a==2 then flash("BOOST! • now bank your orb",cyan)
+        elseif a==3 then flash("+1 BANKED • join when ready",gold); play("bank",1.2); if typeof(b)=="Vector3" then ring(b,gold,9) end end
     elseif kind=="relay" then
         if state and state.playing then flash(c or "RELAY OPEN",gold); cue("event",{0,7,12}); ring(a,gold,16) end
     elseif kind=="vaultMove" then
@@ -440,7 +449,7 @@ end
         chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))
         chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="DASH RECHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
-    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trialTarget and state.trial
+    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trial and typeof(state.trialTarget)=="Vector3" and state.trialTarget
     if trialTarget then
         if not trialMarker then
             trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)

@@ -44,13 +44,13 @@ function H.create(parent)
                 p.CFrame=CFrame.new(preview.pos+Vector3.new(x,.17,z))*CFrame.Angles(0,0,math.pi/2); p.Transparency=alpha
             end
         elseif lesson~=nil and lesson~=false and root then
-            local target=lesson==0 and state.practiceOrb or (lesson==1 and state.practiceBank or root.Position+root.CFrame.LookVector*7)
+            local target=lesson==0 and state.practiceOrb or (lesson==1 and state.practiceBoost or state.practiceBank)
             if not target then marker.Parent=nil; resize(0,cyan); return end
             marker.Parent=parent; marker.Position=target
-            local color=lesson==1 and gold or (lesson==2 and violet or cyan)
-            text.Text=lesson==0 and "Collect" or (lesson==1 and "Bank" or "Dash")
+            local color=lesson==2 and gold or (lesson==1 and violet or cyan)
+            text.Text=lesson==0 and "Collect" or (lesson==1 and "Speed pad" or "Bank")
             text.TextColor3=color
-            resize(lesson==2 and 3 or 4,color)
+            resize(lesson==1 and 3 or 4,color)
             local start=root.Position; local flat=Vector3.new(target.X-start.X,0,target.Z-start.Z)
             for i,p in ipairs(parts) do
                 local fraction=i/(#parts+1)

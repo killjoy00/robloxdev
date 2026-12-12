@@ -87,7 +87,7 @@ function Q.attach(playerGui,root,station,callbacks)
         local o=Instance.new(class);for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
     end
     local gui=make("ScreenGui",playerGui,{Name="StarRunStudioQA",ResetOnSpawn=false,DisplayOrder=99})
-    local toggle=make("TextButton",gui,{Position=UDim2.new(1,-92,0,6),Size=UDim2.fromOffset(86,32),Text="QA • F8",TextSize=16,Font=Enum.Font.SourceSansBold,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(34,69,90),BorderSizePixel=0})
+    local toggle=make("TextButton",gui,{Position=UDim2.new(0,8,1,-40),Size=UDim2.fromOffset(86,32),Text="QA • F8",TextSize=16,Font=Enum.Font.SourceSansBold,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(34,69,90),BorderSizePixel=0})
     local panel=make("Frame",gui,{Position=UDim2.new(1,-280,0,44),Size=UDim2.new(0,274,1,-52),BackgroundColor3=Color3.fromRGB(13,24,40),BorderSizePixel=0,Visible=false})
     make("TextLabel",panel,{Position=UDim2.fromOffset(10,3),Size=UDim2.new(1,-20,0,26),Text="STUDIO • VISUAL QA",Font=Enum.Font.SourceSansBold,TextSize=20,TextColor3=Color3.new(1,1,1),BackgroundTransparency=1})
     local status=make("TextLabel",panel,{Position=UDim2.fromOffset(10,30),Size=UDim2.new(1,-20,0,52),Text="Open from the idle lobby. Fixtures never save.",TextWrapped=true,TextSize=15,Font=Enum.Font.SourceSans,TextColor3=Color3.fromRGB(205,229,245),BackgroundTransparency=1})
@@ -112,6 +112,10 @@ function Q.attach(playerGui,root,station,callbacks)
     btn("Actual device size",function() return callbacks.size() end)
     btn("Exit preview / restore lobby",callbacks.exit)
     btn("Hide QA for screenshot (F8 restores)",function() gui.Enabled=false;return "Hidden" end)
+    -- QA never covers actual flight controls unless the inspector is
+    -- explicitly open. F8 is still available in every fixture.
+    local function showToggle() toggle.Visible=not root.Visible end
+    root:GetPropertyChangedSignal("Visible"):Connect(showToggle);showToggle()
     local function flip() if not gui.Enabled then gui.Enabled=true;panel.Visible=true else panel.Visible=not panel.Visible end end
     toggle.Activated:Connect(flip)
     UIS.InputBegan:Connect(function(input,processed) if not processed and input.KeyCode==Enum.KeyCode.F8 then flip() end end)
