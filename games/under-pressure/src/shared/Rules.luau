@@ -25,20 +25,20 @@ R.reactions.urge_stay="One more dive!"
 R.reactions.urge_go="Save your score!"
 local voices={
  otter={"I'm diving!","I'm otter here!","Paddle deeper!","Save your whiskers!"},
- axolotl={"I'm all gills!","I'm pod-bound!","Keep swimming!","Time to surface!"},
- cat={"I've got lives!","I'm taking a pod!","Risk another life!","Save your paws!"},
+ axolotl={"I'm diving deeper!","I'm pod-bound!","Swim deeper!","Surface now!"},
+ cat={"I'll risk a life!","I'm pod-bound!","Risk another life!","Save your paws!"},
  frog={"I'm staying put!","I'm hopping out!","Leap deeper!","Hop to safety!"},
- penguin={"I'm chilling here!","I'm sliding out!","Waddle deeper!","Slide to safety!"},
- rabbit={"I'm holding on!","I'm hopping out!","One more hop!","Bolt for the pod!"},
- pufferfish={"I'm puffing through!","I'm floating out!","Hold your breath!","Float to safety!"},
+ penguin={"I'm diving on!","I'm sliding out!","Waddle deeper!","Slide to safety!"},
+ rabbit={"I'm staying down!","I'm bolting out!","One more hop!","Bolt for the pod!"},
+ pufferfish={"I'm puffing through!","I'm floating out!","Dive, don't blink!","Float to safety!"},
  crab={"I'm gripping tight!","I'm scuttling out!","Claw for more!","Scuttle to safety!"},
  seal={"I'm in, flippers!","I'm off in a pod!","Dive with me!","Flippers up, out!"},
  shark={"I'm cruising deeper!","I'm fin-ished!","Keep hunting points!","Swim to safety!"},
- turtle={"I'm shell-solid!","I'm turtling out!","Slow and deeper!","Shellter in a pod!"},
+ turtle={"I'm safe in here!","I'm turtling out!","Slow dive onward!","Shellter in a pod!"},
  octopus={"I'm hanging on!","I'm outta here!","Eight arms, more points!","Ink and escape!"},
  golden_otter={"I'm chasing gold!","I'm banking gold!","Go for treasure!","Bank that treasure!"},
- moon_axolotl={"I'm moonbound!","I'm surfacing!","Chase the moon!","Back to the surface!"},
- coral_otter={"I'm reef-ready!","I'm off to the reef!","Deeper to the reef!","Race to safety!"},
+ moon_axolotl={"I'm diving for moons!","I'm surfacing!","Chase the moon!","Back to the surface!"},
+ coral_otter={"I'm reef diving!","I'm reef retreating!","Deeper to the reef!","Race to safety!"},
 }
 function R.quickIndex(code)return table.find(R.quickCodes,code)end
 function R.smallCrew(players)

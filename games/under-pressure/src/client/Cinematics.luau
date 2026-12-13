@@ -142,8 +142,8 @@ end
 -- No extra per-player rig or GUI allocation for Mega Dive.
 local function speech(rig,line,width)
  local tag=rig.tag;if not tag or not tag.Parent then return end
- local name=tag:FindFirstChildOfClass("TextLabel")
- if not name then return end
+ local name=tag:FindFirstChild("DiverName") or tag:FindFirstChildOfClass("TextLabel")
+ if not name then return end;name.Name="DiverName"
  local bubble=tag:FindFirstChild("QuickSpeech")
  if line and line~="" then
   if not bubble then
