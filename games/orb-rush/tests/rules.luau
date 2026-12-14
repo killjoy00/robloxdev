@@ -816,3 +816,17 @@ print("ORB_BOUNDED_TELEMETRY_PASS")
 
 local RouteCapture=require("../src/shared/RushRules")
 assert(RouteCapture.toCapture(4,9)==0 and RouteCapture.toCapture(19,9)==10 and RouteCapture.toCapture(19,6)==13 and RouteCapture.toCapture(19)==19)
+
+-- Every registered mode exposes the same complete contract.
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    assert(#Registry.order==6,"six registered modes")
+    for _,id in ipairs(Registry.order) do
+        local mode=Registry.get(id)
+        for _,method in ipairs({"canDeposit","scoreDeposit","rank","onTick","primaryBank","bankTarget","objective","winners","individualWinners","roundHint","hud","hudBank","finalStage","personalResult","resultText","finishSuccess","liveSuffix","roundGoal","sameSide","bankAdvice","botBankAdvice","botFallback","guidanceVaultName"}) do
+            assert(type(mode[method])=="function",id.." missing "..method)
+        end
+        assert(type(mode.bankCaption)=="string" and type(mode.podiumSuffix)=="string")
+        assert(mode.onTick(80,10).finalBank,"final bank tick "..id)
+    end
+end

@@ -1,5 +1,6 @@
 -- Mode-aware direction guidance. Cached nearest-orb query, responsive arrow.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Rules=require(RS.Shared.Rules)
 local Experience=require(RS.Shared.Experience)
 local G={}
@@ -13,15 +14,15 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         if t>=nextGuideAt then
         nextGuideAt=t+.20
         if state.playing then
-            local teamFull=state.mode=="teams" and state.teamGoal and not state.teamGoal.complete and state.seconds>10
+            local teamFull=(ModeRegistry.get(state.mode).teamPlay) and state.teamGoal and not state.teamGoal.complete and state.seconds>10
             local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) and (not teamFull or state.carry==state.capacity)
-            if state.mode=="vault" and Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) then target=state.vaultPos; name=state.vaultMoving and "MOVING VAULT" or "ACTIVE VAULT"
-            elseif state.mode=="haul" and bankNow then
+            if (ModeRegistry.get(state.mode).movingVault) and Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) then target=state.vaultPos; name=ModeRegistry.get(state.mode).guidanceVaultName(state.vaultMoving)
+            elseif (ModeRegistry.get(state.mode).fullHaulOnly) and bankNow then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end
             elseif state.chargePos and t<state.chargeUntil and not state.chargeUsed and state.dashReadyAt>t and state.carry<7 and (root.Position-state.chargePos).Magnitude<18 then target=state.chargePos; name="RECHARGE"
-            elseif state.mode~="haul" and (not teamFull or state.carry==state.capacity) and Experience.canDeposit(state.mode,state.carry,state.seconds,state.capacity) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
-            elseif bankNow then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+            elseif (not ModeRegistry.get(state.mode).fullHaulOnly) and (not teamFull or state.carry==state.capacity) and Experience.canDeposit(state.mode,state.carry,state.seconds,state.capacity) and state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK"
+            elseif bankNow then target=ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero)
             elseif state.carry<10 and state.eventPos and t<state.eventUntil and state.seconds>10 then target=state.eventPos; name=state.eventName=="ORB STORM" and "ORB STORM" or "ORB EVENT"
             else
                 local nearest,nearestDistance=nil,math.huge
@@ -42,7 +43,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
                 end
                 if powerTarget then target=powerTarget.pos; name=({magnet="MAGNET",jump="DOUBLE JUMP",dash="QUICK DASH",capacity="+1 CARRY"})[powerTarget.kind] or "POWER"
                 elseif nearest and state.seconds>10 then target=nearest.Position; name="ORB +"..Rules.Orbs[nearest:GetAttribute("Kind")]
-                elseif Experience.canDeposit(state.mode,state.carry,state.seconds,state.capacity) then target=state.mode=="vault" and state.vaultPos or Vector3.zero
+                elseif Experience.canDeposit(state.mode,state.carry,state.seconds,state.capacity) then target=ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero)
                 else name="FIND FITTING ORBS" end
             end
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"

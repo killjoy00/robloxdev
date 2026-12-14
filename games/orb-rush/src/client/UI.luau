@@ -1,3 +1,4 @@
+local ModeRegistry=require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)
 -- ORB RUSH // Midnight alloy visual system.
 -- Shared typography, edge lighting, semantic color, and structured score rows.
 local UI={}
@@ -73,7 +74,7 @@ function UI.setScoreRow(row,data,userId,mode,podium)
     local medal=data.rank==1 and UI.color.gold or (data.rank==2 and UI.color.silver or (data.rank==3 and UI.color.bronze or UI.color.muted))
     rank.Text="#"..data.rank; rank.TextColor3=medal
     name.Text=data.name; name.TextColor3=color
-    score.Text=tostring(data.objective)..(podium and mode=="haul" and " H" or "")
+    score.Text=tostring(data.objective)..(podium and ModeRegistry.get(mode).podiumSuffix or "")
     score.TextColor3=color
     row.BackgroundColor3=own and UI.color.selected or UI.color.panel
     row.BackgroundTransparency=own and .12 or (data.rank==1 and .18 or .42)

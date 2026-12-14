@@ -1,3 +1,4 @@
+local ModeRegistry=require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)
 -- Lightweight radar with orientation, active/preview event marks and bank symbols.
 -- No replicated geometry, remotes or extra scoring information.
 local UI=require(script.Parent.UI)
@@ -45,8 +46,8 @@ function Map.create(gui)
         position("You",root.Position)
         local direction=root.CFrame.LookVector
         headingArrow.Rotation=math.deg(math.atan2(direction.X,-direction.Z))
-        position("Vault",state.mode=="vault" and state.vaultPos or Vector3.zero)
-        position("Next vault stop",state.mode=="vault" and state.vaultMoving and state.vaultNext or nil)
+        position("Vault",ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero))
+        position("Next vault stop",(ModeRegistry.get(state.mode).movingVault) and state.vaultMoving and state.vaultNext or nil)
         position("Relay",state.relayPos and now<state.relayUntil and state.relayPos or nil)
         position("Event",state.eventPos and now<state.eventUntil and state.eventPos or nil)
         position("Incoming",state.eventPreview and now<state.eventPreview.untilAt and state.eventPreview.pos or nil)

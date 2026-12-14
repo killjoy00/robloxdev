@@ -8,11 +8,19 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeVault","src/shared/ModeVault.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeHaul","src/shared/ModeHaul.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeCoop","src/shared/ModeCoop.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModePower","src/shared/ModePower.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeRegistry","src/shared/ModeRegistry.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.ModeSolo) else require("./ModeSolo")':"ModeSolo",'if script then require(script.Parent.ModeTeams) else require("./ModeTeams")':"ModeTeams",'if script then require(script.Parent.ModeVault) else require("./ModeVault")':"ModeVault",'if script then require(script.Parent.ModeHaul) else require("./ModeHaul")':"ModeHaul",'if script then require(script.Parent.ModeCoop) else require("./ModeCoop")':"ModeCoop",'if script then require(script.Parent.ModePower) else require("./ModePower")':"ModePower"}),
     ("RushRules","src/shared/RushRules.luau",{}),
     ("IdentityRules","src/shared/IdentityRules.luau",{}),
     ("Arcade","src/shared/Arcade.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Modes","src/shared/Modes.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade"}),
-    ("RoundScoring","src/shared/RoundScoring.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules",'if script then require(script.Parent.RushRules) else require("./RushRules")':"RushRules",'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Modes) else require("./Modes")':"Modes"}),
+    ("RoundScoring","src/shared/RoundScoring.luau",{}),
     ("RoundRoster","src/shared/RoundRoster.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("EventFormation","src/shared/EventFormation.luau",{'if script then require(script.Parent.Arcade) else require("./Arcade")':"Arcade",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
@@ -66,6 +74,14 @@ modules=[
 chunks=[]
 for name,path,replacements in modules:
     s=(root/path).read_text()
+    for old in (
+        'if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")',
+        'require(RS.Shared.ModeRegistry)',
+        'require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)',
+    ):
+        if old in s:
+            assert s.count(old)==1,(path,old)
+            s=s.replace(old,"__ModeRegistry")
     for old,new in replacements.items():
         assert s.count(old)==1,(path,old)
         # Use a unique alias to avoid a same-name declaration shadowing the input.

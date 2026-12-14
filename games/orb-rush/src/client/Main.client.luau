@@ -1,6 +1,7 @@
 -- Mobile-first presentation. All points, ability cooldowns and votes are server-owned.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local RunService=game:GetService("RunService")
 local CAS=game:GetService("ContextActionService")
 local UIS=game:GetService("UserInputService")
@@ -258,26 +259,19 @@ stateEvent.OnClientEvent:Connect(function(s)
     stage.Text=s.playing and s.stage or (s.inMatch and "GET READY" or (s.phase=="INTERMISSION" and "NEXT MATCH" or ((s.phase=="PLAYING" or s.phase=="COUNTDOWN") and "LOBBY" or s.phase)))
     stage.TextColor3=s.playing and (s.seconds<=10 and gold or (s.seconds<=30 and purple or cyan)) or cyan
     timer.Text=string.format("%02d:%02d",math.floor(s.seconds/60),s.seconds%60)
-    rank.Text=s.playing and (s.mode=="teams" and ("C "..s.teamScores.cyan.." | G "..s.teamScores.gold) or ("#"..s.rank.." / "..s.total)) or ""
-    if s.inMatch and s.mode=="teams" then
-        stage.Text=(s.team=="cyan" and "CYAN" or "GOLD").." • "..(s.playing and (s.seconds<=10 and "BANK" or "TEAM") or "READY")
-        stage.TextColor3=s.team=="cyan" and cyan or gold
-    end
-    if s.inMatch and (s.mode=="vault" or s.mode=="haul") then
-        stage.Text=s.mode=="vault" and "VAULT HUNT" or "FULL HAUL"
-        rank.Text=s.mode=="haul" and ("#"..s.rank.." • "..s.fullHauls.." hauls") or ("#"..s.rank.." / "..s.total)
-    end
-    if s.inMatch and s.mode=="coop" then
-        stage.Text="SHARED VAULT"; rank.Text=tostring(s.coopBank or 0).."/"..tostring(s.coopGoal or 0); stage.TextColor3=view.modeColors.coop
-    elseif s.inMatch and s.mode=="power" then stage.Text="POWER RUSH"; stage.TextColor3=view.modeColors.power end
+    local modePolicy=ModeRegistry.get(s.mode)
+    local hud=modePolicy.hud(s)
+    rank.Text=hud.rank
+    if hud.stage then stage.Text=hud.stage end
+    if hud.color then stage.TextColor3=({cyan=cyan,gold=gold,coop=view.modeColors.coop,power=view.modeColors.power})[hud.color] end
     if s.playing and s.finalRush then
-        stage.Text=s.mode=="teams" and ((s.team=="cyan" and "CYAN" or "GOLD").." RUSH") or (s.seconds<=10 and "FINAL BANK" or "FINAL RUSH")
+        stage.Text=modePolicy.finalStage(s)
         stage.TextColor3=s.identity and Color3.fromRGB(table.unpack(s.identity.color)) or gold
     end
     local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
-    view.bankCaption.Text=s.inMatch and (s.mode=="haul" and "FULL HAULS" or "BANKED") or "PERSONAL BEST"
-    bank.Text=tostring(s.inMatch and (s.mode=="haul" and s.fullHauls or s.bank) or s.profile.best)
+    view.bankCaption.Text=s.inMatch and modePolicy.bankCaption or "PERSONAL BEST"
+    bank.Text=tostring(s.inMatch and modePolicy.hudBank(s) or s.profile.best)
     view.carryCaption.Text=s.inMatch and (s.capacity>Rules.Capacity and "CARRY +1" or "CARRY") or (s.phase=="RESULTS" and s.wasParticipant and "ROUND SCORE" or "CAREER LEVEL")
     carry.Text=s.inMatch and (s.carry.." / "..s.capacity) or tostring(s.phase=="RESULTS" and s.wasParticipant and s.objective or (s.profile.progress and s.profile.progress.level or 1))
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
@@ -322,7 +316,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     local reward=s.careerReward
     local personal=nil
     for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
-    local personalScore=personal and (s.mode=="coop" and ("YOU CONTRIBUTED "..personal.points.." pts") or ("YOU #"..personal.rank.."  •  "..personal.objective..(s.mode=="haul" and " hauls" or " pts"))) or ""
+    local personalScore=personal and modePolicy.personalResult(personal) or ""
     resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
     local summary=Screen.result(personal,reward)
     local values=summary and {summary.banked,summary.orbs,summary.largest}
