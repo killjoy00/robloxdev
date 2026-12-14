@@ -887,3 +887,18 @@ do
     assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0)
     print("ORB_HOT_BANK_CONTRACT_PASS")
 end
+
+-- Model-based elimination of current shortcut families: even perfect
+-- alignment and no waiting fail the 1.5 s carried-return target.
+do
+    local Route=require("../src/shared/RoutePlan")
+    local Identity=require("../src/shared/IdentityRules")
+    local Mechanics=require("../src/shared/MechanicRules")
+    local Rush=require("../src/shared/RushRules")
+    for _,id in ipairs(R.Maps) do
+        local a=Route.reviewShortcuts(Identity.Config[id],Mechanics.Config[id],R.BaseSpeed,Rush.RailSpeed,R.BankRadius,196.2,Mechanics.ShuttleHalfTravel)
+        assert(a.minimum==1.5 and not a.qualified and a.railSaving>1.2 and a.railSaving<1.5 and a.ringSaving>0 and a.ringSaving<1.5)
+        if id=="sky" or id=="harbor" then assert(a.shuttleSaving and a.shuttleSaving<0) end
+    end
+    print("ORB_BANK_SHORTCUT_MODEL_PASS")
+end

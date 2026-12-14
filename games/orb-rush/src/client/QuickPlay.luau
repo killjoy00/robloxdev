@@ -7,7 +7,7 @@ local B=require(RS.Shared.TrialBallot)
 local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
-local specialties={stadium="Speed",sky="Flight",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
+local specialties={stadium="Speed",sky="Raised decks",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 function C.create(gui,action)
     local c=UI.color

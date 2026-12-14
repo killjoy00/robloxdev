@@ -157,7 +157,7 @@ function D.build(map,id,mode)
         end
         return landing
     end
-    local candidates=map.plan and map.plan.rings or cfg.rings
+    local candidates=map.plan and map.plan.rings or (map.legacyShortcuts and cfg.rings or {})
     for _,candidate in ipairs(candidates) do
         if #state.rings>=cfg.count then break end
         local entry,dir,landing
