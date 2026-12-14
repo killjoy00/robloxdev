@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Nav=require(script.Parent:WaitForChild("BotNavigation"))
@@ -22,11 +23,8 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
-    if mode=="haul" and remaining>10 then shouldBank=score.carry==Rules.capacity(score) end
-    if mode=="teams" and teamGoal and not teamGoal.complete and remaining>15 then
-        -- Cooperate toward full-haul goals, but bank safely if no fitting orb remains.
-        shouldBank=score.carry==Rules.capacity(score)
-    end
+    local modePolicy=ModeRegistry.get(mode)
+    shouldBank=modePolicy.botBankAdvice(shouldBank,score,remaining,teamGoal)
     if shouldBank and not bot.banking then
         -- Abandon an uncommitted collection detour, not a committed traversal.
         if bot.featurePlan and bot.featurePlan.phase=="approach" then Routes.cancel(bot,now,"bank_intent") end
@@ -57,7 +55,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
         end
         bot.target=best; bot.targetGeneration=best and best:GetAttribute("Generation") or nil
         for orb,entry in pairs(bot.avoid) do if orb.Parent~=orbs or now>=entry.untilTime or entry.generation~=orb:GetAttribute("Generation") then bot.avoid[orb]=nil end end
-        if not best and score.carry>0 and (mode~="haul" or remaining<=10) then shouldBank=true; bot.banking=true end
+        if not best and score.carry>0 and modePolicy.botFallback(remaining) then shouldBank=true; bot.banking=true end
     end
     local goal=shouldBank and bank or (bot.target and bot.target.Parent and bot.target.Position or bank)
     local elevated=not shouldBank and bot.target and bot.target.Parent and bot.target:GetAttribute("Elevated")

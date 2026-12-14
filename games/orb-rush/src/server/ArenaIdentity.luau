@@ -1,6 +1,7 @@
 -- Arena-specific movement and atmosphere. Every gameplay position is
 -- screened against real arena geometry before rendering or activation.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local I=require(RS.Shared.IdentityRules)
 local C=require(script.Parent.ArenaClarity)
 local Kinetics=require(script.Parent.ArenaKinetics)
@@ -68,7 +69,7 @@ function D.build(map,id,mode)
         end end
         return best
     end
-    if mode=="vault" then
+    if (ModeRegistry.get(mode).movingVault) then
         if map.plan then state.legs=map.plan.legs else
         local center=Vector3.zero
         local stops={center}
@@ -284,7 +285,7 @@ function D.step(state,elapsed)
     local remaining=90-elapsed
     local final=remaining<=I.FinalSeconds
     local open,eta=I.ringsOpen(state.config,elapsed,final)
-    local bankRoute=state.mode~="vault" or remaining<=I.DepositSeconds
+    local bankRoute=(not ModeRegistry.get(state.mode).movingVault) or remaining<=I.DepositSeconds
     if state.open~=open or state.final~=final or state.bankRoute~=bankRoute then
         state.open=open; state.final=final; state.bankRoute=bankRoute
         for _,ring in ipairs(state.rings) do

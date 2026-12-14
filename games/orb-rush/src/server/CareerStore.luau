@@ -1,5 +1,6 @@
 -- Server-only persistence, bounded retry and committed ranking reconciliation.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Profile=require(RS.Shared.Profile)
 local Store={}
 function Store.create(store,boards)
@@ -18,7 +19,7 @@ function self.save(st)
     if not store then
         for _,entry in ipairs(st.pending) do
             st.committed=Profile.applyOperation(st.committed,entry)
-            if entry.mode=="solo" then self.reconcileBoards(st,entry.week) end
+            if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
         end
         table.clear(st.pending); return
     end
@@ -34,7 +35,7 @@ function self.save(st)
             end)
             if ok and type(p)=="table" then
                 st.committed=Profile.normalize(p); table.remove(st.pending,1); failures=0; st.saveError=false; st.loadError=false
-                if entry.mode=="solo" then self.reconcileBoards(st,entry.week) end
+                if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
             else
                 failures+=1; st.saveError=true
                 warn("Orb Rush career save failed for",st.id,"attempt",failures)

@@ -2,6 +2,7 @@
 -- from real static/swept geometry, then solve complete layouts without making
 -- Instances. Materialization is separate; failed plans never start a match.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local C=require(script.Parent.ArenaClarity)
 local Identity=require(RS.Shared.IdentityRules)
 local P={}
@@ -335,7 +336,7 @@ function P.plan(cat,mode,rng,maxAttempts)
         local ledger=table.clone(cat.fixed)
         local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode}
         local failure=nil
-        if mode=="vault" then
+        if (ModeRegistry.get(mode).movingVault) then
             local legs=cat.vaults[rng:NextInteger(1,#cat.vaults)]
             for i,leg in ipairs(legs) do
                 if not add(ledger,P.foot("vault"..i,"vault",leg[1],leg[2],9,1)) then failure="vault"; break end
@@ -475,9 +476,9 @@ function P.plan(cat,mode,rng,maxAttempts)
                     if add(ledger,P.foot(key,kind,p,nil,radius,2)) then return p end
                 end
             end
-            if mode~="vault" then plan.relay=site("relay","event",6,cat.relaySites); if not plan.relay then failure="relay" end end
-            if mode=="vault" or mode=="haul" then plan.charge=site("charge","event",4.5,cat.chargeSites); if not plan.charge then failure="charge" end end
-            if mode=="power" or mode=="coop" then
+            if ModeRegistry.get(mode).relayVault then plan.relay=site("relay","event",6,cat.relaySites); if not plan.relay then failure="relay" end end
+            if ModeRegistry.get(mode).chargeStations then plan.charge=site("charge","event",4.5,cat.chargeSites); if not plan.charge then failure="charge" end end
+            if ModeRegistry.get(mode).powerPickups then
                 for i=1,3 do local p=site("power"..i,"pickup",3); if not p then failure="power"; break end; table.insert(plan.powerSites,p) end
             end
         end

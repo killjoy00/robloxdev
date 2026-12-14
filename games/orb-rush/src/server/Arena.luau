@@ -1,4 +1,5 @@
 local Look=require(script.Parent:WaitForChild("ArenaLook"))
+local ModeRegistry=require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)
 local Signature=require(script.Parent:WaitForChild("SignatureArt"))
 local Clarity=require(script.Parent:WaitForChild("ArenaClarity"))
 local Plan=require(game:GetService("ReplicatedStorage").Shared.ClarityPlan)
@@ -282,7 +283,7 @@ function Arena.modeArt(map,mode)
     local folder=Instance.new("Folder"); folder.Name="Mode visual identity"; folder.Parent=map.folder
     for side=-1,1,2 do
         for i=1,6 do
-            local color=mode=="teams" and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
+            local color=(ModeRegistry.get(mode).teamPlay) and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
             local z=-30+(i-1)*12
             flat(folder,"Mode fascia",side*57.1,2.6,z,.18,.20,8,color,Enum.Material.Neon,false).Transparency=.30
         end

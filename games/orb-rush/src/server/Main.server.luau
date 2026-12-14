@@ -1,6 +1,7 @@
 -- Orb Rush: server-authoritative match, pickup and career orchestration.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local Run=game:GetService("RunService")
@@ -235,7 +236,7 @@ local function stateFor(p,rows,counts)
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
         finalRush=playing and finalRush,identity=identity and {name=identity.config.name,final=identity.config.final,open=identity.open,eta=identity.eta,rings=#identity.rings,color=identity.config.color} or nil,
-        vaultMoving=mode=="vault" and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=mode=="vault" and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
+        vaultMoving=(ModeRegistry.get(mode).movingVault) and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=(ModeRegistry.get(mode).movingVault) and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
         passTarget=target,passName=targetName,passAmount=target and math.min(s.carry,Rules.capacity(scores[target])-scores[target].carry) or 0,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
         winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceBoost=Arena.PracticeBoost,landmarks=map.landmarks,mechanism=map.mechanism and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
@@ -257,7 +258,7 @@ local function broadcast()
     if phase=="PLAYING" or phase=="COUNTDOWN" then
         local leader=rows[1]
         local teamScore=Modes.totals(scores,teams,departed)
-        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..(mode=="teams" and ("\nCyan "..teamScore.cyan.." : "..teamScore.gold.." Gold") or (mode=="coop" and ("\nShared vault "..coopBank.." / "..coopGoal) or (leader and ("\n#1 "..leader.name.." • "..leader.points) or "")))
+        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..ModeRegistry.get(mode).liveSuffix(leader,teamScore,coopBank,coopGoal)
     elseif phase=="RESULTS" then
         lobby.live.Text=winnerText
     elseif phase=="INTERMISSION" then
@@ -444,13 +445,13 @@ local function updateVault(remaining,announce)
     local old=map.identity.leg
     local wasMoving=map.identity.moving
     local pos=ArenaIdentity.step(map.identity,math.clamp(Rules.RoundSeconds-remaining,0,Rules.RoundSeconds))
-    if mode=="vault" and pos then
+    if (ModeRegistry.get(mode).movingVault) and pos then
         vaultPos=pos; vaultLeg=map.identity.leg or 1
         if announce and (old~=vaultLeg or (map.identity.moving and not wasMoving)) then fx:FireAllClients("vaultMove",vaultPos,map.identity.seconds) end
     end
 end
 local function deposit(id,s,pos,p,bot,bankTarget)
-    local team=mode=="teams" and teams[id]
+    local team=(ModeRegistry.get(mode).teamPlay) and teams[id]
     local teamGoal=team and map.rush and map.rush.teams[team]
     local amount,shared,coopCompleted,teamCompleted=Scoring.deposit(mode,s,id,teamGoal,coopBank,coopGoal)
     if amount==0 then return end
@@ -577,7 +578,7 @@ local function begin()
     round+=1
     local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
-    coopBank,coopGoal=0,mode=="coop" and Rush.coopGoal(count) or 0
+    coopBank,coopGoal=0,ModeRegistry.get(mode).roundGoal(count)
     local function startPos(i)
         -- Use the actual positions verified by ArenaClarity.
         local index=count<=#map.spawns and math.floor((i-1)*#map.spawns/count)+1 or (i-1)%#map.spawns+1
@@ -589,7 +590,7 @@ local function begin()
         if st then
             Queue.nextRound(st)
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
-            if mode=="teams" then teams[p.UserId]=Modes.team(i) end
+            if (ModeRegistry.get(mode).teamPlay) then teams[p.UserId]=Modes.team(i) end
             st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
             place(p,st.roundSpawn); carryVisual(p,scores[p.UserId]); syncCosmetics(p,st)
         end
@@ -597,7 +598,7 @@ local function begin()
     for i=1,math.max(0,Rules.TargetPlayers-#roster) do
         local b=Bots.create(botFolder,i,startPos(#roster+i))
         bots[b.id]=b; scores[b.id]=Rules.new(); seats[b.id]=#roster+i
-        if mode=="teams" then teams[b.id]=Modes.team(#roster+i); b.model:SetAttribute("OrbRushTeam",teams[b.id]) end
+        if (ModeRegistry.get(mode).teamPlay) then teams[b.id]=Modes.team(#roster+i); b.model:SetAttribute("OrbRushTeam",teams[b.id]) end
     end
     while clock()<endsAt and next(participants)~=nil do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
@@ -655,14 +656,7 @@ local function finish()
         local p=participants[id]; local b=bots[id]
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
-    if mode=="coop" then
-        winnerText=(Rush.coopWon(coopBank,coopGoal) and "VAULT FILLED!" or "VAULT NOT FILLED").." • "..coopBank.." / "..coopGoal
-    elseif mode=="teams" and best>0 then
-        winnerText=(winningTeams.cyan and winningTeams.gold and "Team tie" or (winningTeams.cyan and "Cyan wins" or "Gold wins")).." • "..teamTotals.cyan.." : "..teamTotals.gold
-    else
-        local unit=mode=="haul" and " full hauls" or " points"
-        winnerText=best>0 and (#names>1 and "Shared victory • "..best..unit or (names[1].." wins • "..best..unit)) or (mode=="haul" and "No full hauls completed" or "No points banked")
-    end
+    winnerText=ModeRegistry.get(mode).resultText(best,names,teamTotals,winningTeams,coopBank,coopGoal)
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
     field.clear(); RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
     if map.rush then table.clear(map.rush.powers) end
@@ -686,7 +680,7 @@ local function finish()
     end
     for i=1,math.min(3,#results) do
         local podiumRows=results
-        if mode=="teams" and best>0 then
+        if (ModeRegistry.get(mode).teamPlay) and best>0 then
             podiumRows={}; for _,r in ipairs(results) do if table.find(winners,r.id) then table.insert(podiumRows,r) end end
         end
         local row=podiumRows[i]
@@ -701,7 +695,7 @@ local function finish()
     end
     -- Personal victory audio must not depend on snapshot/RemoteEvent ordering.
     for id,p in pairs(participants) do
-        if players[p] then fx:FireClient(p,"finish",winnerText,mode=="coop" and #winners>0 or (mode~="coop" and best>0),Career.equipped(profileView(players[p]),"celebration"),table.find(winners,id)~=nil) end
+        if players[p] then fx:FireClient(p,"finish",winnerText,ModeRegistry.get(mode).finishSuccess(winners,best),Career.equipped(profileView(players[p]),"celebration"),table.find(winners,id)~=nil) end
     end
     local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do

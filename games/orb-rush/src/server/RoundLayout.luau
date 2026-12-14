@@ -1,4 +1,5 @@
 -- One geometry-backed plan, then materialize and admit only complete rounds.
+local ModeRegistry=require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)
 local Arena=require(script.Parent.Arena)
 local Rush=require(script.Parent.RushFeatures)
 local Identity=require(script.Parent.ArenaIdentity)
@@ -42,10 +43,10 @@ function L.valid(map,mode)
         if ring.entry.Y>1 then raised+=1 end
     end
     if raised~=(plan.arenaId=="sky" and 1 or 0) then return false,"elevated ring manifest mismatch" end
-    if mode=="vault" and #map.identity.legs~=#map.identity.config.nodes+1 then return false,"missing moving vault legs" end
+    if (ModeRegistry.get(mode).movingVault) and #map.identity.legs~=#map.identity.config.nodes+1 then return false,"missing moving vault legs" end
     local requiredNodes=({stadium=2,sky=6,temple=4,reactor=2,frost=3,harbor=3})[plan.arenaId]
     if not plan.journey or not plan.orbNodes or #map.orbNodes~=requiredNodes or #plan.orbNodes~=requiredNodes then return false,"missing journey or elevated nodes" end
-    if not plan.capacity or (mode~="vault" and not plan.relay) or ((mode=="vault" or mode=="haul") and not plan.charge) or ((mode=="coop" or mode=="power") and #plan.powerSites~=3) then return false,"missing reserved reward/event" end
+    if not plan.capacity or (ModeRegistry.get(mode).relayVault and not plan.relay) or ((ModeRegistry.get(mode).chargeStations) and not plan.charge) or ((ModeRegistry.get(mode).powerPickups) and #plan.powerSites~=3) then return false,"missing reserved reward/event" end
     return Placement.check(plan.ledger)
 end
 function L.build(parent,id,mode,rng,noImportedArt)

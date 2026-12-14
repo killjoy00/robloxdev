@@ -1,4 +1,5 @@
 -- Versioned career data; legacy numeric personal bests are merged without rewriting the old key.
+local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local Career=if script then require(script.Parent.Career) else require("./Career")
 local Experience=if script then require(script.Parent.Experience) else require("./Experience")
 local Profile = {}
@@ -100,7 +101,7 @@ function Profile.applyOperation(raw,entry)
         result.challengeXP+=Career.recordChallenges(result,"daily",entry.day,entry.score)
         result.challengeXP+=Career.recordChallenges(result,"weekly",entry.week,entry.score)
     end
-    if entry.mode=="solo" then
+    if (ModeRegistry.get(entry.mode).soloRanked) then
         result.soloBest=math.max(result.soloBest,integer(entry.score.bank))
         if type(entry.week)=="number" and entry.week>=0 and entry.week==math.floor(entry.week) then
             local newest=entry.week

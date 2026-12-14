@@ -1,6 +1,7 @@
 -- Authoritative match tick and mechanism transport. The coordinator owns phase,
 -- roster, profiles and release lifecycle; this service sees a per-tick snapshot.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Run=game:GetService("RunService")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
@@ -89,12 +90,12 @@ function self.score(t,dt)
             ctx.setStormCenter(field.stepStorm(t))
             for id,bot in pairs(bots) do
                 local s=scores[id]
-                local bankTarget=mode=="vault" and vaultPos or Arena.Bank
-                if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
+                local bankTarget=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
+                if ModeRegistry.get(mode).relayVault and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
                 if not bot.flight and not bot.launchFall and not bot.featurePlan then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                local bankRadius=mode~="vault" and relayPos~=nil and bankTarget==relayPos and t<relayUntil and 6 or Rules.BankRadius
+                local bankRadius=ModeRegistry.get(mode).relayVault and relayPos~=nil and bankTarget==relayPos and t<relayUntil and 6 or Rules.BankRadius
                 Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius)
                 -- Rare failed flights must recover like a human fall, with
                 -- no retained carry or ability advantage.
@@ -130,14 +131,14 @@ function self.score(t,dt)
             end)
             ctx.setClaimSerial(claimSerial)
             -- Bots only initiate a relay when the receiver is meaningfully closer to the bank.
-            if mode=="teams" or mode=="coop" then
+            if ModeRegistry.get(mode).runnerRelay then
                 table.sort(contenders,function(a,b) return a.slot<b.slot end)
                 for _,c in ipairs(contenders) do if c.bot and c.s.carry>0 then ctx.relayBot(c.id,t) end end
             end
             for _,c in ipairs(contenders) do
                 if c.s.carry>0 then
-                    local primary=mode=="vault" and vaultPos or Arena.Bank
-                    local relayOpen=mode~="vault" and relayPos~=nil and t<relayUntil
+                    local primary=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
+                    local relayOpen=ModeRegistry.get(mode).relayVault and relayPos~=nil and t<relayUntil
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
                     local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen,Rules.capacity(c.s))
