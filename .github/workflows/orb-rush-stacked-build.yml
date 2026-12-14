@@ -1,0 +1,49 @@
+name: Orb Rush stacked build only
+on:
+  push:
+    branches: [orb-rush/event-hot-banks]
+    paths:
+      - 'games/orb-rush/**'
+      - '.github/workflows/orb-rush-stacked-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate registry and routing tests
+        run: python3 tools/test_plan_games.py
+      - name: Install pinned Luau
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          echo /tmp/luau >> "$GITHUB_PATH"
+      - name: Verify source and compose smoke probes
+        run: |
+          python3 games/orb-rush/tests/check-globals.py
+          python3 games/orb-rush/mesh/check-environment.py
+          python3 games/orb-rush/mesh/check-trial.py
+          python3 games/orb-rush/mesh/check-clarity.py
+          python3 games/orb-rush/tests/engine-probe.py /tmp/orb-engine-probe.luau
+          python3 games/orb-rush/tests/client-probe.py /tmp/orb-client-probe.luau
+          luau-compile /tmp/orb-engine-probe.luau >/dev/null
+          luau-compile /tmp/orb-client-probe.luau >/dev/null
+      - name: Compile scripts and run Orb Rush rules
+        working-directory: games/orb-rush
+        run: |
+          set -euo pipefail
+          find src tests -name '*.luau' -print0 | xargs -0 -r -n 1 luau-compile >/dev/null
+          luau tests/rules.luau
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - name: Build local place artifact
+        run: |
+          mkdir -p build
+          rojo build games/orb-rush/default.project.json --output build/orb-rush.rbxl
+          test -s build/orb-rush.rbxl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orb-rush-stacked-place
+          path: build/orb-rush.rbxl
+          retention-days: 14
