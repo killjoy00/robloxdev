@@ -184,7 +184,7 @@ native.update(orbs,root.Position,120.5,quality,false,4)
 local polish=folder:FindFirstChild("Local polished collectibles")
 local marker=polish:FindFirstChild("Won't fit ring")
 assert(marker and marker.Adornee==actual and not marker.AlwaysOnTop)
-for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier>=.58-1e-6) -- engine stores transparency as float32 end
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier>=.58-1e-6) end -- engine stores transparency as float32
 native.update(orbs,root.Position,120.6,quality,false,5)
 assert(not polish:FindFirstChild("Won't fit ring"))
 for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
