@@ -2,6 +2,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local ModeRegistry=require(RS.Shared.ModeRegistry)
+local HotBank=require(RS.Shared.HotBank)
 local RunService=game:GetService("RunService")
 local CAS=game:GetService("ContextActionService")
 local UIS=game:GetService("UserInputService")
@@ -358,6 +359,9 @@ RunService.RenderStepped:Connect(function(dt)
         dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
         dashSub.Text=UIS.TouchEnabled and (cd>0 and "RECHARGE" or "READY") or "Q / X"
         dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
+        local hotText,hotActive="",false
+        if state.playing then hotText,hotActive=HotBank.hudText(state.endsAt-t) end
+        HudLayout.hot(view,hotText,hotActive)
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
         timer.TextColor3=state.playing and remain<=10 and gold or white

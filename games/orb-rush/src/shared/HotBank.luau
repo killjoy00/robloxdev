@@ -18,4 +18,10 @@ end
 function H.payout(carry,hot)
     return hot and math.floor(carry*1.5) or carry
 end
+function H.hudText(remaining)
+    local active,seconds=H.status(remaining)
+    if active then return "HOT x1.5 • "..math.ceil(seconds).."s",true end
+    if seconds then return "HOT IN "..math.ceil(seconds).."s",false end
+    return "",false
+end
 return H

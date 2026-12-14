@@ -40,7 +40,12 @@ function H.apply(view,plan,prefs)
     meter.Position=UDim2.new(0,12,0,header.meterY)
     meter.Size=UDim2.new(1,-24,0,header.meterH)
     hint.Position=UDim2.new(0,10,0,header.hintY)
-    hint.Size=UDim2.new(1,-20,0,header.hintH)
+    hint.Size=UDim2.new(1,view.hotBank.Visible and -125 or -20,0,header.hintH)
+    hint.TextTruncate=Enum.TextTruncate.AtEnd
+    hint.TextXAlignment=view.hotBank.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+    view.hotBank.Position=UDim2.new(1,-115,0,header.hintY)
+    view.hotBank.Size=UDim2.fromOffset(105,header.hintH)
+    view.hotBank.TextSize=short and 10 or 11
     hint.TextSize=(plan.top.w<360 and 11 or 13)+extra
     guideText.TextSize=plan.compact and 12 or 14
     for i,row in ipairs(leaderRows) do
@@ -66,5 +71,16 @@ function H.apply(view,plan,prefs)
     for _,tile in ipairs(view.resultMetrics) do tile.Visible=plan.expandedResult end
     resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
 
+end
+-- Reuse the hint row rather than adding a second HUD panel.
+function H.hot(view,text,active)
+    local show=text~=""
+    if view.hotBank.Visible~=show then
+        view.hotBank.Visible=show
+        view.hint.Size=UDim2.new(1,show and -125 or -20,0,view.hint.Size.Y.Offset)
+        view.hint.TextXAlignment=show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+    end
+    view.hotBank.Text=text
+    view.hotBank.TextColor3=active and Color3.fromRGB(255,151,64) or view.gold
 end
 return H

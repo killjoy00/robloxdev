@@ -1,5 +1,6 @@
 -- Polished close-range collectible display. Rotate the actual jewel meshes
 -- locally, never the authoritative root. No orbiting filler cubes.
+local Rules=require(game:GetService("ReplicatedStorage").Shared.Rules)
 local A={}
 local keys={cyan="spark-orb",gold="sun-orb",purple="nova-orb"}
 local function release(entry)
@@ -45,10 +46,37 @@ end
 function A.create(parent)
     local folder=Instance.new("Folder"); folder.Name="Local polished collectibles"; folder.Parent=parent
     local entries={}
+    local blocked={}
+    local function unmark(root)
+        local mark=blocked[root]
+        if not mark then return end
+        for p,old in pairs(mark.original) do if p.Parent then p.LocalTransparencyModifier=old end end
+        mark.ring:Destroy(); blocked[root]=nil
+    end
+    local function markBlocked(root)
+        local generation=root:GetAttribute("Generation")
+        local mark=blocked[root]
+        if mark and mark.generation~=generation then unmark(root); mark=nil end
+        if not mark then
+            local ring=Instance.new("BillboardGui"); ring.Name="Won't fit ring"; ring.Adornee=root
+            ring.Size=UDim2.fromScale(3.2,3.2); ring.AlwaysOnTop=false; ring.MaxDistance=90; ring.Parent=folder
+            local frame=Instance.new("Frame"); frame.Name="Capacity ring"; frame.Size=UDim2.fromScale(1,1)
+            frame.BackgroundTransparency=1; frame.Parent=ring
+            local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(.5,0); corner.Parent=frame
+            local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(148,157,176); stroke.Thickness=2; stroke.Transparency=.15; stroke.Parent=frame
+            mark={ring=ring,generation=generation,original={}}; blocked[root]=mark
+        end
+        local function dim(p)
+            if mark.original[p]==nil then mark.original[p]=p.LocalTransparencyModifier end
+            p.LocalTransparencyModifier=math.max(mark.original[p],.58)
+        end
+        dim(root)
+        for _,p in ipairs(root:GetDescendants()) do if p:IsA("BasePart") then dim(p) end end
+    end
     local candidates={}
     local nextScan=0
     local self={}
-    function self.update(orbs,focus,t,quality,motion)
+    function self.update(orbs,focus,t,quality,motion,remainingCapacity)
         if t>=nextScan then
             nextScan=t+.25; table.clear(candidates)
             if focus then
@@ -62,6 +90,7 @@ function A.create(parent)
             end
         end
         local alive={}
+        local blockedAlive={}
         local animated=0
         local cap=quality.avatarDistance<=48 and 5 or (quality.avatarDistance<=72 and 10 or 14)
         local range=math.min(quality.orbDistance,quality.avatarDistance<=48 and 24 or 40)
@@ -72,23 +101,28 @@ function A.create(parent)
             local kind=root:GetAttribute("Kind")
             if not keys[kind] then continue end
             local distance=focus and (root.Position-focus).Magnitude or math.huge
+            local cannotFit=remainingCapacity~=nil and (Rules.Orbs[kind] or 0)>remainingCapacity
+            if cannotFit then
+                if entries[root] then release(entries[root]); entries[root]=nil end
+                markBlocked(root); blockedAlive[root]=true
+            else unmark(root) end
             local light=root:FindFirstChildOfClass("PointLight")
             if light then
-                light.Enabled=kind~="cyan" and distance<range and lit<3
+                light.Enabled=not cannotFit and kind~="cyan" and distance<range and lit<2
                 if light.Enabled then lit+=1 end
                 light.Brightness=.28+(motion and .07*(.5+.5*math.sin(t*2.2+root.Position.X*.23)) or .03)
             end
             local emitter=root:FindFirstChildWhichIsA("ParticleEmitter",true)
             if emitter then
-                emitter.Enabled=kind=="purple" and motion and distance<14 and quality.particles>.3 and sparkled<2
+                emitter.Enabled=not cannotFit and kind=="purple" and motion and distance<14 and quality.particles>.3 and sparkled<1
                 if emitter.Enabled then sparkled+=1 end
             end
             local tag=root:FindFirstChild("Orb value")
             if tag and tag:IsA("BillboardGui") then
-                tag.Enabled=distance<15 and labelled<3
+                tag.Enabled=not cannotFit and distance<15 and labelled<2
                 if tag.Enabled then labelled+=1 end
             end
-            if motion and distance<range and animated<cap then
+            if not cannotFit and motion and distance<range and animated<cap then
                 local e=entries[root]
                 if e then
                     local valid=not e.dirty and e.generation==root:GetAttribute("Generation") and e.source.Parent==root
@@ -109,9 +143,11 @@ function A.create(parent)
             end
         end
         for root,e in pairs(entries) do if not alive[root] then release(e); entries[root]=nil end end
+        for root in pairs(blocked) do if not blockedAlive[root] then unmark(root) end end
     end
     function self.destroy()
         for _,e in pairs(entries) do release(e) end
+        for root in pairs(blocked) do unmark(root) end
         table.clear(entries); folder:Destroy()
     end
     return self

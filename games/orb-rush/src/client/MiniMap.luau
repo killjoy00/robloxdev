@@ -1,4 +1,5 @@
 local ModeRegistry=require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)
+local HotBank=require(game:GetService("ReplicatedStorage").Shared.HotBank)
 -- Lightweight radar with orientation, active/preview event marks and bank symbols.
 -- No replicated geometry, remotes or extra scoring information.
 local UI=require(script.Parent.UI)
@@ -28,6 +29,7 @@ function Map.create(gui)
     local headingArrow=UI.label(you,"Direction","▲",UDim2.fromOffset(-4,-5),UDim2.fromOffset(16,17),12,c.white,true); headingArrow.ZIndex=7
     dot("Vault",c.gold,9,"square").Rotation=45
     dot("Next vault stop",c.gold,7,"outline").Rotation=45
+    dot("Hot bank",Color3.fromRGB(255,151,64),15,"outline").Rotation=45
     dot("Relay",c.gold,7,"outline").Rotation=45
     dot("Event",c.purple,9,"circle")
     dot("Incoming",c.purple,12,"outline")
@@ -46,7 +48,10 @@ function Map.create(gui)
         position("You",root.Position)
         local direction=root.CFrame.LookVector
         headingArrow.Rotation=math.deg(math.atan2(direction.X,-direction.Z))
-        position("Vault",ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero))
+        local primary=ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero)
+        local hot=HotBank.status(state.endsAt and state.endsAt-now or state.seconds or 0)
+        position("Vault",primary)
+        position("Hot bank",hot and primary or nil)
         position("Next vault stop",(ModeRegistry.get(state.mode).movingVault) and state.vaultMoving and state.vaultNext or nil)
         position("Relay",state.relayPos and now<state.relayUntil and state.relayPos or nil)
         position("Event",state.eventPos and now<state.eventUntil and state.eventPos or nil)
@@ -55,8 +60,8 @@ function Map.create(gui)
         position("Mechanism",state.mechanism and state.mechanism.pos or nil)
         if state.mechanism then points.Mechanism.BackgroundTransparency=state.mechanism.active and .18 or 1 end
         for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.pos or nil) end
-        heading.Text=state.finalRush and "FINAL RUSH" or (state.vaultMoving and "VAULT MOVING" or (state.eventPreview and "EVENT SOON" or "RADAR  •  N"))
-        heading.TextColor3=state.eventPreview and c.purple or c.muted
+        heading.Text=hot and "HOT BANK" or (state.finalRush and "FINAL RUSH" or (state.vaultMoving and "VAULT MOVING" or (state.eventPreview and "EVENT SOON" or "RADAR  •  N")))
+        heading.TextColor3=hot and Color3.fromRGB(255,151,64) or (state.eventPreview and c.purple or c.muted)
     end
     return {frame=frame,update=update}
 end

@@ -61,8 +61,8 @@ function C.create(gui,action)
         local entry=tile(id,names[id],"0 votes",accents[id],i,6); mapButtons[id]=entry
         entry.button.Activated:Connect(function() self.choose("arena",id) end)
     end
-    for i,id in ipairs(Arcade.ModeOrder) do
-        local entry=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],i,#Arcade.ModeOrder); modeButtons[id]=entry
+    for i,id in ipairs({"solo","teams","event"}) do
+        local entry=tile(id,B.modeNames[id] or "Event Mode",B.modeGoals[id] or "Rotating mode",UI.mode[id] or UI.mode.vault,i,3); modeButtons[id]=entry
         entry.button.Activated:Connect(function() self.choose("mode",id) end)
     end
     local footer=UI.label(panel,"Vote status","Pick one of each",UDim2.fromOffset(5,141),UDim2.new(1,-10,0,16),11,c.muted,false)
@@ -76,14 +76,18 @@ function C.create(gui,action)
         nextStep.Text=self.page=="arena" and "Next: mode" or "Done"
         local entries=self.page=="arena" and mapButtons or modeButtons
         local first,last=nil,nil
-        for _,e in pairs(entries) do if e.index==1 then first=e.button end; if e.index==6 then last=e.button end end
+        for _,e in pairs(entries) do if e.index==1 then first=e.button end; if e.index==(self.page=="arena" and 6 or 3) then last=e.button end end
         tabs.arena.NextSelectionDown=first; tabs.mode.NextSelectionDown=first; close.NextSelectionDown=first; nextStep.NextSelectionUp=last
         tabs.arena.NextSelectionRight=tabs.mode; tabs.mode.NextSelectionLeft=tabs.arena; tabs.mode.NextSelectionRight=close; close.NextSelectionLeft=tabs.mode
     end
     function self.choose(category,id)
         if not self.eligible or not self.opened or self.page~=category then return false end
         if category=="arena" and mapButtons[id] then action:FireServer("vote",id); return true end
-        if category=="mode" and modeButtons[id] then action:FireServer("mode",id); return true end
+        if category=="mode" then
+            local eventMode=Arcade.ballotOrder(self.lastState and self.lastState.eventMode)[3]
+            local choice=id=="event" and eventMode or id
+            if table.find(Arcade.ballotOrder(eventMode),choice) then action:FireServer("mode",choice); return true end
+        end
         return false
     end
     function self.setPage(key)
@@ -152,10 +156,15 @@ function C.create(gui,action)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
+        local eventMode=Arcade.ballotOrder(state.eventMode)[3]
         for id,e in pairs(modeButtons) do
-            local picked=state.modeVote==id
+            local actual=id=="event" and eventMode or id
+            local picked=state.modeVote==actual
+            e.heading=B.modeNames[actual]
+            e.caption=id=="event" and "Event mode" or B.modeGoals[actual]
+            e.accent=UI.mode[actual]; e.strip.BackgroundColor3=e.accent
             e.title.Text=e.heading
-            e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[id] or 0)
+            e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[actual] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end

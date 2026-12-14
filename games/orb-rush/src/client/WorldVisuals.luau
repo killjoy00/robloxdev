@@ -4,6 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
 local Tags=game:GetService("CollectionService")
 local Rules=require(RS.Shared.Rules)
+local HotBank=require(RS.Shared.HotBank)
 local Rush=require(RS.Shared.RushRules)
 local Clarity=require(RS.Shared.ClarityPlan)
 local podiumCenter=Vector3.new(table.unpack(Clarity.podium))
@@ -31,6 +32,9 @@ local visuals={}
 local decorations={}
 local eventMarker=nil
 local relayMarker=nil
+local hotGlow=nil
+local wasHot=false
+local hotRound=nil
 local trialMarker=nil
 local activityMarker=nil
 local chargeMarker=nil
@@ -101,9 +105,11 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         if a=="purple" then signatureFX.rare(b,stamp,budget.particles,motion) end
     elseif kind=="bank" then
         pickupChain=0
-        flash("+"..a.." BANKED!"..(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and " • FULL HAUL" or ""),gold,3)
+        local raw=type(g)=="number" and g or a
+        local full=raw==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity))
+        flash(f==true and ("HOT BANK x1.5  •  +"..a) or ("+"..a.." BANKED!"..(full and " • FULL HAUL" or "")),f==true and Color3.fromRGB(255,151,64) or gold,3)
         local pitches={pulse=1,shockwave=.83,prism=1.19,firework=1.35,crown=.95}
-        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(a==(type(e)=="number" and e or (state and state.capacity or Rules.Capacity)) and 1.12 or 1)) else cue("bank",{0,7,12}) end
+        if d and d~="pulse" then play("bank",(pitches[d] or 1)*(full and 1.12 or 1)) else cue("bank",{0,7,12}) end
         local target=(typeof(c)=="Vector3" and c or Vector3.zero)+Vector3.new(0,3.5,0)
         local amount=math.min(10,math.max(2,math.floor(a*budget.particles)))
         for i=1,amount do
@@ -392,7 +398,30 @@ end
             e.part.Transparency=u*.7
         end
     end
-    orbArt.update(orbs,focus,t,budget,motion)
+    local remaining=state and state.playing and state.endsAt and state.endsAt-t or 0
+    local hot=HotBank.status(remaining)
+    if not state or not state.playing or hotRound~=state.round then
+        wasHot=false; hotRound=state and state.round
+    end
+    if hot~=wasHot and state and state.playing then
+        cue("event",hot and {0,7,12} or {7,0})
+        wasHot=hot
+    end
+    if hot then
+        if not hotGlow then
+            hotGlow=effectPart("Hot bank glow","gold",1,Vector3.zero)
+            hotGlow.Shape=Enum.PartType.Cylinder; hotGlow.Color=Color3.fromRGB(255,147,54)
+            local light=Instance.new("PointLight"); light.Name="Hot bank light"; light.Color=hotGlow.Color; light.Range=13; light.Parent=hotGlow
+        end
+        local pos=state.vaultPos or Vector3.zero
+        local pulse=(motion and not low) and (.5+.5*math.sin(t*5)) or .5
+        hotGlow.Size=Vector3.new(.10,18+.6*pulse,18+.6*pulse)
+        hotGlow.CFrame=CFrame.new(pos+Vector3.new(0,.52,0))*CFrame.Angles(0,0,math.pi/2)
+        hotGlow.Transparency=.72-.12*pulse
+        local light=hotGlow:FindFirstChildOfClass("PointLight")
+        light.Enabled=not low; light.Brightness=.5+.6*pulse
+    elseif hotGlow then hotGlow:Destroy(); hotGlow=nil end
+    orbArt.update(orbs,focus,t,budget,motion,state and state.playing and math.max(0,Rules.capacity(state)-state.carry) or nil)
     holograms.update(state,root,t,motion)
     if t>=nextModelsAt then
         nextModelsAt=t+.35; table.clear(activeModels)
