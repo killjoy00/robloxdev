@@ -3,8 +3,8 @@ local Rules=if script then require(script.Parent.Rules) else require("./Rules")
 local M=Base.new({name="Co-op Rush",goal="Fill the shared vault together before time expires",sharedGoal=true,runnerRelay=true,powerPickups=true})
 function M.roundGoal(seats) return 30*math.max(1,seats) end
 function M.coopWon(total,goal) return goal>0 and total>=goal end
-function M.scoreDeposit(score,id,teamGoal,shared,goal)
-    local amount=Rules.deposit(score)
+function M.scoreDeposit(score,id,teamGoal,shared,goal,hot)
+    local amount=Rules.deposit(score,hot)
     local coopCompleted=false
     if amount>0 then
         local before=M.coopWon(shared,goal); shared+=amount

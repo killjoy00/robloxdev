@@ -26,8 +26,8 @@ function Base.new(spec)
         if relayOpen and relayDistance and relayDistance<=6 and M.canDeposit(state,nil,"relay",remaining) then return "relay" end
         return nil
     end
-    function M.scoreDeposit(score,id,teamGoal,shared,goal)
-        return Rules.deposit(score),shared,false,false
+    function M.scoreDeposit(score,id,teamGoal,shared,goal,hot)
+        return Rules.deposit(score,hot),shared,false,false
     end
     function M.objective(score) return score.bank end
     function M.rank(scores)

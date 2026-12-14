@@ -37,10 +37,11 @@ function M.teamDeposit(team,id,amount,capacity)
     if team.hauls>=M.TeamHauls and team.count>=M.TeamContributors then team.complete=true; return true end
     return false
 end
-function M.scoreDeposit(score,id,teamGoal,shared,goal)
-    local amount=Rules.deposit(score)
+function M.scoreDeposit(score,id,teamGoal,shared,goal,hot)
+    local raw=score.carry
+    local amount=Rules.deposit(score,hot)
     local teamCompleted=false
-    if amount>0 and teamGoal then teamCompleted=M.teamDeposit(teamGoal,id,amount,Rules.capacity(score)) end
+    if amount>0 and teamGoal then teamCompleted=M.teamDeposit(teamGoal,id,raw,Rules.capacity(score)) end
     return amount,shared,false,teamCompleted
 end
 function M.botBankAdvice(shouldBank,score,remaining,teamGoal)

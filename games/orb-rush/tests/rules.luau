@@ -830,3 +830,60 @@ do
         assert(mode.onTick(80,10).finalBank,"final bank tick "..id)
     end
 end
+
+-- Event ballot is UTC-stable, excludes off-ballot votes, and defaults to Solo
+-- on every tie, including a tie between Team and Event.
+do
+    local A=require("../src/shared/Arcade")
+    for i,id in ipairs({"vault","haul","coop","power"}) do
+        local start=(i-1)*7200
+        assert(A.eventMode(start)==id and A.eventMode(start+7199)==id)
+        local order=A.ballotOrder(id); assert(#order==3 and order[1]=="solo" and order[2]=="teams" and order[3]==id)
+        assert(A.chooseBallot({[1]=id},id)==id)
+        assert(A.chooseBallot({[1]=id,[2]="teams"},id)=="solo")
+        for _,other in ipairs(A.EventModes) do if other~=id then assert(A.chooseBallot({[1]=other},id)=="solo") end end
+    end
+    assert(A.eventMode(28800)=="vault")
+end
+-- Exact clock boundaries and raw-load conservation under the new payout rule.
+do
+    local H=require("../src/shared/HotBank")
+    local S=require("../src/shared/RoundScoring")
+    local Rush=require("../src/shared/RushRules")
+    for _,remaining in ipairs(H.starts) do
+        local start=90-remaining
+        assert(not H.active("PLAYING",start-.001,90,"primary"))
+        assert(H.active("PLAYING",start,90,"primary"))
+        assert(H.active("PLAYING",start+3.999,90,"primary"))
+        assert(not H.active("PLAYING",start+4,90,"primary"))
+        assert(not H.active("PLAYING",start,90,"relay"))
+        assert(not H.active("RESULTS",start,90,"primary"))
+    end
+    assert(H.payout(1,true)==1 and H.payout(3,true)==4 and H.payout(5,true)==7 and H.payout(13,true)==19)
+    local function score(c,cap)
+        local s=R.new(); s.carry=c; s.capacity=cap or 12; return s
+    end
+    local s=score(5)
+    local amount,_,_,_,hot,raw=S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"primary")
+    assert(amount==7 and hot and raw==5 and s.bank==7 and s.largest==5 and s.carry==0)
+    s=score(5); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"relay")==5 and s.bank==5)
+    s=score(5); assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"relay")==0 and s.carry==5)
+    assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"primary")==7 and s.bank==7)
+    s=score(12); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==18 and s.fullHauls==1 and s.bank==18 and s.largest==12)
+    s=score(11); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==0 and s.carry==11)
+    local team=Rush.newTeam()
+    local a,b=score(12),score(12)
+    assert(S.depositAt("teams",a,1,team,0,0,"PLAYING",15,90,"primary")==18 and team.hauls==1)
+    assert(S.depositAt("teams",b,2,team,0,0,"PLAYING",30,90,"primary")==18 and team.hauls==2)
+    local _,best=S.winners("teams",{[1]=a,[2]=b},{[1]="cyan",[2]="cyan"},{},0,0)
+    assert(best==36)
+    s=score(12); local paid,shared,done=S.depositAt("coop",s,1,nil,17,30,"PLAYING",15,90,"primary")
+    assert(paid==18 and shared==35 and done and s.bank==18)
+    s=score(7); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0 and s.carry==7)
+    assert(S.depositAt("solo",s,1,nil,0,0,"RESULTS",15,90,"primary")==0 and s.carry==7)
+    -- Simulate a phase/deadline race: even with an earlier hot sample, the
+    -- final arbitration timestamp is at the deadline, and must reject it.
+    assert(H.active("PLAYING",75,90,"primary"))
+    assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0)
+    print("ORB_HOT_BANK_CONTRACT_PASS")
+end

@@ -142,7 +142,7 @@ function self.score(t,dt)
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
                     local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen,Rules.capacity(c.s))
-                    if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos) end
+                    if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos,target) end
                 end
             end
         end

@@ -25,6 +25,26 @@ function A.choose(votes)
     for _,mode in ipairs(A.ModeOrder) do if counts[mode]==counts[winner] then tied+=1 end end
     return tied>1 and "solo" or winner,counts
 end
+-- UTC two-hour buckets, frozen by the server at each intermission so a
+-- boundary cannot change a ballot after players have cast their votes.
+A.EventModes={"vault","haul","coop","power"}
+function A.eventMode(epoch)
+    return A.EventModes[math.floor(epoch/7200)%#A.EventModes+1]
+end
+function A.ballotOrder(eventMode)
+    if not table.find(A.EventModes,eventMode) then eventMode=A.EventModes[1] end
+    return {"solo","teams",eventMode}
+end
+function A.chooseBallot(votes,eventMode)
+    local order=A.ballotOrder(eventMode)
+    local counts={solo=0,teams=0,[order[3]]=0}
+    for _,vote in pairs(votes) do if counts[vote]~=nil then counts[vote]+=1 end end
+    local winner="solo"
+    for _,id in ipairs(order) do if counts[id]>counts[winner] then winner=id end end
+    local tied=0
+    for _,id in ipairs(order) do if counts[id]==counts[winner] then tied+=1 end end
+    return tied>1 and "solo" or winner,counts
+end
 function A.objective(mode,s) return ModeRegistry.get(mode).objective(s) end
 function A.rank(mode,scores) return ModeRegistry.get(mode).rank(scores) end
 function A.winners(mode,scores) return ModeRegistry.get(mode).individualWinners(scores) end
