@@ -1,4 +1,5 @@
 -- Shared timing, arena personalities, and conservative team transfer rules.
+local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local I={}
 I.FinalSeconds=15
 I.DepositSeconds=10
@@ -30,10 +31,8 @@ function I.vaultPhase(elapsed,legs)
     local u=math.clamp(within/travel,0,1)
     return segment,u,u<1,math.ceil(u<1 and travel-within or interval-within)
 end
-function I.relayMode(mode) return mode=="teams" or mode=="coop" end
-function I.sameSide(mode,from,to)
-    return I.relayMode(mode) and (mode=="coop" or (from~=nil and from==to))
-end
+function I.relayMode(mode) return ModeRegistry.get(mode).runnerRelay end
+function I.sameSide(mode,from,to) return ModeRegistry.get(mode).sameSide(from,to) end
 function I.transfer(mode,fromTeam,toTeam,from,to,now,readyFrom,readyTo,distance,range,clear)
     if from==to or not I.sameSide(mode,fromTeam,toTeam) or now<readyFrom or now<readyTo or distance>range or not clear then return 0 end
     local amount=math.min(from.carry,(to.capacity==13 and 13 or 12)-to.carry)

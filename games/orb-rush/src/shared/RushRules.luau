@@ -1,4 +1,5 @@
 -- Explicit mode and power rules; classic scoring values remain unchanged.
+local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local R={}
 R.Powers={"magnet","jump","dash"}
 R.PowerNames={magnet="MAGNET",jump="DOUBLE JUMP",dash="QUICK DASH"}
@@ -8,17 +9,12 @@ R.TeamHauls=3
 R.TeamContributors=2
 R.RailSpeed=34
 R.PowerDashCooldown=1.2
-function R.coopGoal(seats) return 30*math.max(1,seats) end
-function R.coopWon(total,goal) return goal>0 and total>=goal end
-function R.powerMode(mode) return mode=="power" or mode=="coop" end
-function R.newTeam() return {hauls=0,contributors={},count=0,complete=false} end
-function R.teamDeposit(team,id,amount,capacity)
-    if team.complete or amount~=(capacity or 12) then return false end
-    team.hauls+=1
-    if not team.contributors[id] then team.contributors[id]=true; team.count+=1 end
-    if team.hauls>=R.TeamHauls and team.count>=R.TeamContributors then team.complete=true; return true end
-    return false
-end
+local teams,coop=ModeRegistry.get("teams"),ModeRegistry.get("coop")
+R.coopGoal=coop.roundGoal
+R.coopWon=coop.coopWon
+function R.powerMode(mode) return ModeRegistry.get(mode).powerPickups end
+R.newTeam=teams.newTeam
+R.teamDeposit=teams.teamDeposit
 function R.grant(kind,now)
     if not R.PowerSeconds[kind] then return nil end
     return {kind=kind,untilAt=now+R.PowerSeconds[kind],used=false}

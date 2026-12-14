@@ -1,15 +1,13 @@
 -- Pure arcade additions. No service access; used by server, UI and tests.
+local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local Rules=if script then require(script.Parent.Rules) else require("./Rules")
 local A={}
-A.ModeOrder={"solo","teams","vault","haul","coop","power"}
-A.ModeInfo={
-    solo={name="Solo Rush",goal="Bank the most points"},
-    teams={name="Team Rush",goal="Bank together; 3 full loads by 2 teammates unlock a team magnet"},
-    coop={name="Co-op Rush",goal="Fill the shared vault together before time expires"},
-    power={name="Power Rush",goal="Bank the most points using temporary power-ups"},
-    vault={name="Vault Hunt",goal="Intercept the moving vault; bank before it returns to center"},
-    haul={name="Full Haul",goal="Bank full carry loads"},
-}
+A.ModeOrder=ModeRegistry.order
+A.ModeInfo={}
+for _,id in ipairs(A.ModeOrder) do
+    local mode=ModeRegistry.get(id)
+    A.ModeInfo[id]={name=mode.name,goal=mode.goal}
+end
 A.Events={
     [65]={name="ORB LANES",pattern="lanes"},
     [43]={name="RELAY SHOWER",pattern="ring"},
@@ -27,24 +25,9 @@ function A.choose(votes)
     for _,mode in ipairs(A.ModeOrder) do if counts[mode]==counts[winner] then tied+=1 end end
     return tied>1 and "solo" or winner,counts
 end
-function A.objective(mode,s)
-    return mode=="haul" and (s.fullHauls or 0) or s.bank
-end
-function A.rank(mode,scores)
-    local rows={}
-    for id,s in pairs(scores) do
-        table.insert(rows,{id=id,bank=s.bank,collected=s.collected,largest=s.largest,objective=A.objective(mode,s),fullHauls=s.fullHauls or 0})
-    end
-    table.sort(rows,function(a,b) return a.objective==b.objective and a.id<b.id or a.objective>b.objective end)
-    return rows
-end
-function A.winners(mode,scores)
-    local rows=A.rank(mode,scores)
-    local best=rows[1] and rows[1].objective or 0
-    local ids={}
-    if best>0 then for _,row in ipairs(rows) do if row.objective==best then table.insert(ids,row.id) else break end end end
-    return ids,best
-end
+function A.objective(mode,s) return ModeRegistry.get(mode).objective(s) end
+function A.rank(mode,scores) return ModeRegistry.get(mode).rank(scores) end
+function A.winners(mode,scores) return ModeRegistry.get(mode).individualWinners(scores) end
 -- Center for the first 20 and final 10 seconds; three 20-second outer-vault legs.
 -- At 90..71 center, 70..51 outer A, 50..31 outer B, 30..11 outer C, 10..0 center.
 function A.vaultLeg(remaining)
@@ -76,11 +59,7 @@ function A.formation(pattern,i,n,turn)
     return x*math.cos(a)-z*math.sin(a),x*math.sin(a)+z*math.cos(a)
 end
 function A.bankTarget(mode,carry,remaining,primaryDistance,height,relayDistance,relayOpen,capacity)
-    if carry<=0 or height>=8 or height<=-1 then return nil end
-    if mode=="haul" and carry~=(capacity or Rules.Capacity) and remaining>10 then return nil end
-    if primaryDistance<=Rules.BankRadius then return "primary" end
-    if mode~="vault" and relayOpen and relayDistance and relayDistance<=6 then return "relay" end
-    return nil
+    return ModeRegistry.get(mode).bankTarget(carry,remaining,primaryDistance,height,relayDistance,relayOpen,capacity)
 end
 function A.canCharge(used,now,ends,dist,height,readyAt)
     return not used and now<ends and dist<=4.5 and math.abs(height)<=4 and readyAt>now
