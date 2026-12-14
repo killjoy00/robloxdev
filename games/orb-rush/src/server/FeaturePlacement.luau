@@ -208,7 +208,6 @@ function P.catalog(map,id)
     assert(#cat.pads>=padCount and #cat.vaults>0,"ORB_PLACEMENT_CATALOG "..id.." pads="..#cat.pads.." vaults="..#cat.vaults)
     return cat
 end
-local function named(foot,key) local f=table.clone(foot); f.key=key; return f end
 function P.plan(cat,mode,rng,maxAttempts)
     local reject={}
     for attempt=1,maxAttempts or 40 do

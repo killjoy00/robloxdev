@@ -155,7 +155,7 @@ function C.eventSite(map,rng,exclude,orbs,radius)
     local function flat(p) return Vector3.new(p.X,0,p.Z) end
     for _,pos in ipairs(candidates) do
         local safe=pos.Magnitude>=22 and not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=radius+1,height=6},solids)
-        if map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<19+radius and math.abs(pos.Z-map.mechanism.origin.Z)<13+radius then safe=false end
+        if map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<19+radius and math.abs(pos.Z-map.mechanism.origin.Z)<13+radius then safe=false end
         for _,p in ipairs(exclude or {}) do if (flat(p)-pos).Magnitude<radius+12 then safe=false end end
         for _,p in ipairs(map.pads) do if p.pos.Y<3 and (flat(p.pos)-pos).Magnitude<radius+8 then safe=false end end
         for _,r in ipairs(map.rush and map.rush.rails or {}) do
@@ -181,7 +181,7 @@ function C.placePads(map)
         local function clear(pos)
             if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or C.obstruction(C.padZone(pos),solids) then return false end
             if pos.Magnitude<22 then return false end
-            if map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<19 and math.abs(pos.Z-map.mechanism.origin.Z)<13 then return false end
+            if map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<19 and math.abs(pos.Z-map.mechanism.origin.Z)<13 then return false end
             for _,other in ipairs(rng and placed or map.pads) do
                 if other~=pad and math.abs(other.pos.Y-pos.Y)<1 and (other.pos-pos).Magnitude<(rng and 16 or 9) then return false end
             end

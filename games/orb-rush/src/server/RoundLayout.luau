@@ -7,15 +7,15 @@ local Placement=require(script.Parent.FeaturePlacement)
 local L={}
 local catalogs={}
 -- Independent authored manifest: ground speed, ground jump, raised jump,
--- retired shortcut history, and fixed mechanism. Never infer required counts from a plan.
-local expected={stadium={3,2,0,3,"pulse"},sky={2,0,3,3,"shuttle"},temple={2,2,0,2,"gate"},reactor={3,2,0,3,"conveyor"},frost={2,2,0,2,"glide"},harbor={2,2,0,2,"shuttle"}}
+-- and fixed mechanism. Never infer required counts from a plan.
+local expected={stadium={3,2,0,"pulse"},sky={2,0,3,"shuttle"},temple={2,2,0,"gate"},reactor={3,2,0,"conveyor"},frost={2,2,0,"glide"},harbor={2,2,0,"shuttle"}}
 function L.valid(map,mode)
     local plan=map and map.plan
     if not plan or map.layoutFailed or not map.rush or not map.identity then return false,"missing layout" end
     if not plan.shortcutAudit or plan.shortcutAudit.qualified or #plan.rails~=0 or #plan.rings~=0 or #map.rush.rails~=0 or #map.identity.rings~=0 then return false,"unqualified shortcut" end
     if #plan.pads~=map.groundPadCount or #map.spawns~=12 then return false,"missing required device" end
     local manifest=expected[plan.arenaId]
-    if not manifest or #map.pads~=manifest[1]+manifest[2]+manifest[3] or map.groundPadCount~=manifest[1]+manifest[2] or not map.mechanism or map.mechanism.config.kind~=manifest[5] or not map.mechanism.folder.Parent then return false,"arena manifest mismatch" end
+    if not manifest or #map.pads~=manifest[1]+manifest[2]+manifest[3] or map.groundPadCount~=manifest[1]+manifest[2] or not map.mechanism or map.mechanism.config.kind~=manifest[4] or not map.mechanism.folder.Parent then return false,"arena manifest mismatch" end
     local mech=map.mechanism
     local device=mech.config.kind=="shuttle" and mech.deck or (mech.config.kind=="gate" and mech.gate or mech.lane)
     if mech.config.kind=="shuttle" then

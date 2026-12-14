@@ -39,7 +39,7 @@ for _,size in ipairs(sizes) do
         __HudLayout.hot(view,"",false)
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
-        assert(view.quickPlay.dock.Size.Y.Offset==44)
+        assert(view.quickPlay.dock.Size.Y.Offset==44 and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
@@ -178,7 +178,22 @@ assert((localJewel:FindFirstChild("Polished jewel core").Position-actual.Positio
 native.update(orbs,root.Position,120.4,quality,false)
 assert(#folder:FindFirstChild("Local polished collectibles"):GetChildren()==0)
 for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
-native.destroy(); actual:Destroy()
+-- The blocked-capacity marker is local and must follow the actual capacity
+-- boundary, including pooled generations, and restore native transparency.
+native.update(orbs,root.Position,120.5,quality,false,4)
+local polish=folder:FindFirstChild("Local polished collectibles")
+local marker=polish:FindFirstChild("Won't fit ring")
+assert(marker and marker.Adornee==actual and not marker.AlwaysOnTop)
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier>=.58) end
+native.update(orbs,root.Position,120.6,quality,false,5)
+assert(not polish:FindFirstChild("Won't fit ring"))
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
+actual:SetAttribute("Generation",4)
+native.update(orbs,root.Position,120.9,quality,false,0)
+assert(polish:FindFirstChild("Won't fit ring"))
+native.destroy()
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
+actual:Destroy()
 -- Test the exact runtime local fade controller using real rotated geometry.
 local tags=game:GetService("CollectionService")
 local function scenePart(name,position,collide,tag)
