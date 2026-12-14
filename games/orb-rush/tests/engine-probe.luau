@@ -104,7 +104,7 @@ visualBlock:Destroy()
 local mapReport={}
 local Tags=game:GetService("CollectionService")
 for _,id in ipairs(__Rules.Maps) do
-    local map=__Arena.build(folder,id)
+    local map=__Arena.build(folder,id,nil,nil,true) -- explicit legacy hardware regression fixture
     local topology=map.topology; local spec=__ArenaLayoutPlan.Maps[id]
     assert(topology.name==spec.name and #topology.decks==#spec.decks,id.." wrong authored topology")
     local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true

@@ -29,8 +29,8 @@ function Field.create(orbFolder,rng,context,clock)
     -- rewards count against the ordinary supply; no inflated initial cap.
     function self.seed(count)
         local map=context(); local placed=0
-        if map.plan and map.plan.journey then
-            for _,p in ipairs({map.plan.journey.from,map.plan.journey.to}) do
+        if map.plan and map.plan.seedGround then
+            for _,p in ipairs(map.plan.seedGround) do
                 local kind=p.Magnitude>=44 and "purple" or (p.Magnitude>=30 and "gold" or "cyan")
                 if self.spawn(kind,p+Vector3.new(0,2.1,0),false) then placed+=1 end
             end
@@ -61,7 +61,7 @@ function Field.create(orbFolder,rng,context,clock)
         for _,ring in ipairs(map.identity and map.identity.rings or {}) do
             if math.abs(pos.Y-ring.entry.Y-2)<2 and planar(pos-ring.entry).Magnitude<4 then return false end
         end
-        if not elevated and map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
+        if not elevated and map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
         if not elevated then
             for _,rail in ipairs(map.rush and map.rush.rails or {}) do
                 local delta=pos-rail.center

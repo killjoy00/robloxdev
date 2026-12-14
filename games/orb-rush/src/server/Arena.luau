@@ -23,7 +23,7 @@ Arena.Maps = {
     temple={name="Lost Temple",sub="Four treasure courts and timed gate",accent=Color3.fromRGB(100,237,164),ground=Color3.fromRGB(43,63,54)},
     reactor={name="Reactor Core",sub="Offset power catwalks and surges",accent=Color3.fromRGB(255,117,71),ground=Color3.fromRGB(62,42,45)},
     frost={name="Frost Station",sub="Asymmetric ice shelves and glide routes",accent=Color3.fromRGB(139,225,255),ground=Color3.fromRGB(50,81,104)},
-    harbor={name="Sunset Harbor",sub="Loading fingers and moving cargo shuttle",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
+    harbor={name="Sunset Harbor",sub="Loading fingers and open return lanes",accent=Color3.fromRGB(255,187,102),ground=Color3.fromRGB(66,50,77)},
 }
 Arena.Colors = {cyan=Color3.fromRGB(53,232,255),gold=Color3.fromRGB(255,205,70),purple=Color3.fromRGB(192,106,255)}
 local white=Color3.fromRGB(237,246,255)
@@ -131,7 +131,7 @@ local function ramp(parent,from,to,width,color)
     local length=(to-from).Magnitude
     return part(parent,"Ramp",Vector3.new(width,1,length),CFrame.lookAt(mid,to),color,Enum.Material.Metal,true)
 end
-function Arena.build(parent,id,layoutRng,noImportedArt)
+function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     if not noImportedArt then Imported.preload() end
     local theme=Arena.Maps[id]
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
@@ -201,8 +201,8 @@ function Arena.build(parent,id,layoutRng,noImportedArt)
     Clarity.guard(scenic)
     local landmarks=Routes.build(map,id,theme,part,ramp,pad,pads,orbNodes)
     for _,landmark in ipairs(topology.landmarks) do table.insert(landmarks,landmark) end
-    local mechanism=StageMechanics.build(map,id,theme,part,Arena.sign)
-    table.insert(landmarks,{name=mechanism.config.label,pos=mechanism.origin})
+    local mechanism=StageMechanics.build(map,id,theme,part,Arena.sign,legacyShortcuts)
+    if not mechanism.retired then table.insert(landmarks,{name=mechanism.config.label,pos=mechanism.origin}) end
     local centerBank=Instance.new("Folder"); centerBank.Name="Central vault"; centerBank.Parent=map
     local beam=Arena.bank(centerBank,Arena.Bank,false)
     -- Map identity comes from two exterior hero silhouettes, separated in
@@ -222,7 +222,7 @@ function Arena.build(parent,id,layoutRng,noImportedArt)
     end
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
-    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,legacyShortcuts=legacyShortcuts==true,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
     Clarity.placeVaults(result)
     Clarity.placeSpawns(result)
     result.layoutRng=layoutRng
