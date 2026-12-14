@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "universe_id": "10780662936",
+  "place_id": "130425295935465",
+  "release_id": "orb-rush-discovery-20261214",
+  "source_kind": "AI-generated promotional illustrations; not gameplay screenshots",
+  "assets": [
+    {
+      "file": "icon.png",
+      "bytes": 281765,
+      "sha256": "e0cbcb1fb118b640328ebcb79501786a7451348ce0dd8cafd054b5dcf0693d91",
+      "git_blob": "52d61e35606d8f83a424cdfaf00d290032e2ad3a",
+      "role": "icon",
+      "alt": "Orb Rush orbital jewel emblem",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "file": "neon-stadium.jpg",
+      "bytes": 661759,
+      "sha256": "4deec380550dc9188ada2b1b73407527c08ae1c177b89ab068f32c12ae8678ae",
+      "git_blob": "312da60b6fa0d332ba155c5e8320c52465a074c5",
+      "role": "gallery",
+      "alt": "Illustration inspired by Neon Stadium: racers and glowing orbs along a pulse lane.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "sky-circuit.jpg",
+      "bytes": 703293,
+      "sha256": "aee6eb60b7c68fb35c4fc351e921a7244ee1d5f9ae27f995d2785a6076820a34",
+      "git_blob": "0f27cd59ace279a5381672591a552e0dcd305fb8",
+      "role": "gallery",
+      "alt": "Illustration inspired by Sky Circuit: runners approaching a shuttle and launch rings.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "lost-temple.jpg",
+      "bytes": 722875,
+      "sha256": "1eee166dc8be22b9b4fa6be58fba7a608d755d2a67b52381d2c113e43a6a5d89",
+      "git_blob": "325f2b38e46ecffd38ee6d00bf4f3ce19e9e945b",
+      "role": "gallery",
+      "alt": "Illustration inspired by Lost Temple: competitors collecting orbs near a ruin gate.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "reactor-core.jpg",
+      "bytes": 826879,
+      "sha256": "ee68d3064cd1ca3d65112d42e5b5af33d7e15244dd34f43cd83804b04a1ff1f0",
+      "git_blob": "01a40854657f6eecc6942a3fca85855f830a0744",
+      "role": "gallery",
+      "alt": "Illustration inspired by Reactor Core: racers following a luminous industrial route.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "frost-station.jpg",
+      "bytes": 747477,
+      "sha256": "7748808b997a7fe8891bdd3e4a89b75e93f888e2778259e4ed55ca3554ea70b9",
+      "git_blob": "b48b81e2b836237cc560bf332fa26072c7452922",
+      "role": "gallery",
+      "alt": "Illustration inspired by Frost Station: robots racing along an icy glide lane.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "sunset-harbor.jpg",
+      "bytes": 761995,
+      "sha256": "13826afdcd8ec92f9ac4eaf941a642efa8d9a81e8195bece8ae609345cbfe9bc",
+      "git_blob": "87051d5e9803cca60cc7813b3ef2edfc45fee6e7",
+      "role": "gallery",
+      "alt": "Illustration inspired by Sunset Harbor: runners on a dockside route.",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "primary-a.jpg",
+      "bytes": 775237,
+      "sha256": "bfe765b155142dc4489011e632d9b55c61d188560e0d2e203648a7805315f6a9",
+      "git_blob": "509d00f704c2c62b177a40b58042801fc56a9cc5",
+      "role": "home",
+      "alt": "Collect. Dash. Bank. — illustrated core-loop concept",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "primary-b.jpg",
+      "bytes": 702987,
+      "sha256": "3c4c7c4c0d64440f1040d39b28dbea5ad3c032156f3587fe9caa828daaba220e",
+      "git_blob": "5a3a7a1a011b7d93292c7d705a12482863d951eb",
+      "role": "home",
+      "alt": "Take the Shortcut — illustrated movement concept",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "primary-c.jpg",
+      "bytes": 713799,
+      "sha256": "d2e536fc9bd6fe9a4780bd659c5629ceafe0f219c8037cd5af53fc969a93c812",
+      "git_blob": "7b3dc4b7a18d3b7b5691340d8433a937378c0191",
+      "role": "home",
+      "alt": "Race for the Rush — illustrated competition concept",
+      "width": 1920,
+      "height": 1080
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+name: Orb Rush owner-authorized discovery media release
+on:
+  push:
+    branches: [orb-rush/discovery-media-20261214]
+    paths: ["games/orb-rush/assets/discovery/release-request.json"]
+  pull_request:
+    paths:
+      - "games/orb-rush/assets/discovery/**"
+      - ".github/workflows/orb-rush-discovery-release.yml"
+permissions:
+  contents: read
+concurrency:
+  group: orb-rush-discovery-media-20261214
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install --quiet 'Pillow==11.3.0'
+          python3 -m py_compile games/orb-rush/assets/discovery/provision.py
+          python3 games/orb-rush/assets/discovery/provision.py validate
+  provision:
+    if: github.repository == 'killjoy00/robloxdev' && github.event_name == 'push' && github.ref == 'refs/heads/orb-rush/discovery-media-20261214' && github.run_attempt == 1
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [listing, home]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --quiet 'Pillow==11.3.0' 'requests==2.32.5'
+      - name: Provision Orb Rush discovery media only
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          MEDIA_MODE: ${{ matrix.mode }}
+        run: python3 games/orb-rush/assets/discovery/provision.py "$MEDIA_MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orb-rush-discovery-${{ matrix.mode }}-receipts
+          path: orb-discovery-receipts/*.json
+          if-no-files-found: warn
