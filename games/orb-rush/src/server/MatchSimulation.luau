@@ -13,6 +13,7 @@ local RushFeatures=require(script.Parent.RushFeatures)
 local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
+local BotRoutes=require(script.Parent.BotRoutes)
 local Devices=require(script.Parent.RunnerDevices)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
@@ -90,13 +91,13 @@ function self.score(t,dt)
             ctx.setStormCenter(field.stepStorm(t))
             for id,bot in pairs(bots) do
                 local s=scores[id]
-                local bankTarget=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
-                if ModeRegistry.get(mode).relayVault and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
+                local primary=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
+                local relay=ModeRegistry.get(mode).relayVault and relayPos and t<relayUntil and relayPos or nil
+                local bankTarget,bankRadius=BotRoutes.bankTarget(bot,s,primary,relay,endsAt-t,relayUntil-t)
                 if not bot.flight and not bot.launchFall and not bot.featurePlan then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                local bankRadius=ModeRegistry.get(mode).relayVault and relayPos~=nil and bankTarget==relayPos and t<relayUntil and 6 or Rules.BankRadius
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius,{primary=bankTarget==primary,remaining=endsAt-t})
                 -- Rare failed flights must recover like a human fall, with
                 -- no retained carry or ability advantage.
                 if math.abs(bot.pos.X)>59 or math.abs(bot.pos.Z)>59 or bot.pos.Y< -8 or bot.pos.Y>35 then

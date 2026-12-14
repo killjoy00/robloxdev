@@ -156,11 +156,15 @@ local function match(modeName,seed,baseline)
             if n>0 then totals.transfers+=1 end
         end
     end
-    local function deposit(id,s,pos,p,bot,bankTarget)
+    local bonusPoints,hotDeposits=0,0
+    local function deposit(id,s,pos,p,bot,bankTarget,targetKind)
         local team=teams[id]
         local teamGoal=team and map.rush.teams[team]
-        local amount,shared,_,completed=__RoundScoring.deposit(mode,s,id,teamGoal,bankedShared,coopGoal)
+        local amount,shared,_,completed,hot,raw=__RoundScoring.depositAt(mode,s,id,teamGoal,bankedShared,coopGoal,phase,now,endsAt,targetKind)
         assert(amount>0 and s.carry==0)
+        assert(amount==__HotBank.payout(raw,hot))
+        assert(hot==(__HotBank.active(phase,now,endsAt,targetKind)==true))
+        bonusPoints+=amount-raw; if hot then hotDeposits+=1 end
         bankedShared=shared
         if completed then for member,side in pairs(teams) do if side==team then __RushFeatures.grant(map.rush,member,"magnet",now) end end end
         bot.model:SetAttribute("OrbRushCarry",0)
@@ -248,7 +252,11 @@ local function match(modeName,seed,baseline)
     local bank,accounted,hauls,upgrades=0,0,0,0
     for _,s in pairs(scores) do bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity==13 then upgrades+=1 end end
     for _,receipt in pairs(receipts) do local s=receipt.score; bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity==13 then upgrades+=1 end end
-    assert(accounted==collectedValue and claimSerial==claims,stressArena.." "..mode.." conservation failure "..accounted.."/"..collectedValue)
+    -- Account for the intentional multiplier separately from raw collected
+    -- points; retain the exact conservation check for raw orb value.
+    assert(accounted==collectedValue+bonusPoints and claimSerial==claims,stressArena.." "..mode.." conservation failure "..accounted.."/"..collectedValue.." + "..bonusPoints)
+    totals.hotBonus=(totals.hotBonus or 0)+bonusPoints
+    totals.hotDeposits=(totals.hotDeposits or 0)+hotDeposits
     assert(bank>0 and claims>0,stressArena.." "..mode.." no competition")
     local winners,best,teamTotals=__RoundScoring.winners(mode,scores,teams,departed,bankedShared,coopGoal)
     if mode=="coop" then assert(bankedShared==bank and (#winners>0)==(bank>=coopGoal)) end

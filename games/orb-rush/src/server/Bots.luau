@@ -13,7 +13,7 @@ function Bots.animateIdle(bot,now)
     Visual.animate(bot,bot.model:GetPivot(),false,0,now)
 end
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
-function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map,captureRadius)
+function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,teamGoal,pickups,identity,map,captureRadius,bankContext)
     if not bot.model.Parent then return end
     local animate=bot.headless and function() end or Visual.animate
     if Launch.step(bot,now,mapFolder) or Launch.fall(bot,now,dt,mapFolder) then
@@ -23,6 +23,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     local toBank=planar(bank-bot.pos).Magnitude
     local profile=bot.profile
     local shouldBank=(bot.banking and score.carry>0) or Match.shouldBank(score,profile,toBank,remaining)
+    if bankContext and bankContext.primary and Routes.hotBankIntent(score,profile,toBank,bankContext.remaining,captureRadius or Rules.BankRadius) then shouldBank=true end
     local modePolicy=ModeRegistry.get(mode)
     shouldBank=modePolicy.botBankAdvice(shouldBank,score,remaining,teamGoal)
     if shouldBank and not bot.banking then

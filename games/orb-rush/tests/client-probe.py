@@ -10,6 +10,7 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("HotBank","src/shared/HotBank.luau",{}),
     ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
     ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
@@ -41,7 +42,7 @@ modules=[
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
     ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("OrbJewels","src/server/OrbJewels.luau",{}),
-    ("OrbArt","src/client/OrbArt.luau",{}),
+    ("OrbArt","src/client/OrbArt.luau",{'require(game:GetService("ReplicatedStorage").Shared.Rules)':"Rules"}),
     ("CameraClarity","src/client/CameraClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("PresentationRules","src/shared/PresentationRules.luau",{}),
     ("VisualInterpolation","src/client/VisualInterpolation.luau",{'require(game:GetService("ReplicatedStorage").Shared.PresentationRules)':"PresentationRules"}),
@@ -57,6 +58,14 @@ local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
 local __CharacterMotion={start=function() return {setEnabled=function() end,setDistance=function() end} end}''']
 for name,path,replacements in modules:
     code=(root/path).read_text()
+    for old in (
+        'if script then require(script.Parent.HotBank) else require("./HotBank")',
+        'require(RS.Shared.HotBank)',
+        'require(game:GetService("ReplicatedStorage").Shared.HotBank)',
+    ):
+        if old in code:
+            assert code.count(old)==1,(path,old)
+            code=code.replace(old,"__HotBank")
     for old in (
         'if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")',
         'require(RS.Shared.ModeRegistry)',

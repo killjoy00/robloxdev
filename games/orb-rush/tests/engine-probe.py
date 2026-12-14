@@ -8,6 +8,7 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("HotBank","src/shared/HotBank.luau",{}),
     ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
     ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
@@ -69,11 +70,19 @@ modules=[
     ("Bots","src/server/Bots.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match",'require(script.Parent:WaitForChild("BotNavigation"))':"BotNavigation",'require(script.Parent:WaitForChild("BotLaunch"))':"BotLaunch",'require(script.Parent:WaitForChild("BotRoutes"))':"BotRoutes",'require(script.Parent:WaitForChild("BotPresentation"))':"BotPresentation"}),
     ("LobbyPractice","src/server/LobbyPractice.luau",{"require(RS.Shared.Experience)":"Experience","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Modes)":"Modes","require(script.Parent.Arena)":"Arena"}),
     ("RunnerDevices","src/server/RunnerDevices.luau",{"require(script.Parent.StageMechanics)":"StageMechanics","require(script.Parent.ArenaIdentity)":"ArenaIdentity","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.BotLaunch)":"BotLaunch"}),
-    ("MatchSimulation","src/server/MatchSimulation.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(script.Parent.StageMechanics)":"StageMechanics","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.ArenaIdentity)":"ArenaIdentity","require(script.Parent.Arena)":"Arena","require(script.Parent.Bots)":"Bots","require(script.Parent.RunnerDevices)":"RunnerDevices","require(script.Parent.LobbyPractice)":"LobbyPractice"}),
+    ("MatchSimulation","src/server/MatchSimulation.luau",{"require(script.Parent.BotRoutes)":"BotRoutes","require(RS.Shared.Rules)":"Rules","require(RS.Shared.Match)":"Match","require(RS.Shared.Arcade)":"Arcade","require(RS.Shared.Experience)":"Experience","require(script.Parent.StageMechanics)":"StageMechanics","require(RS.Shared.RushRules)":"RushRules","require(script.Parent.RushFeatures)":"RushFeatures","require(script.Parent.ArenaIdentity)":"ArenaIdentity","require(script.Parent.Arena)":"Arena","require(script.Parent.Bots)":"Bots","require(script.Parent.RunnerDevices)":"RunnerDevices","require(script.Parent.LobbyPractice)":"LobbyPractice"}),
 ]
 chunks=[]
 for name,path,replacements in modules:
     s=(root/path).read_text()
+    for old in (
+        'if script then require(script.Parent.HotBank) else require("./HotBank")',
+        'require(RS.Shared.HotBank)',
+        'require(game:GetService("ReplicatedStorage").Shared.HotBank)',
+    ):
+        if old in s:
+            assert s.count(old)==1,(path,old)
+            s=s.replace(old,"__HotBank")
     for old in (
         'if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")',
         'require(RS.Shared.ModeRegistry)',
