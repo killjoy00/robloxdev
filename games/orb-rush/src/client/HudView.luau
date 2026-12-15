@@ -55,7 +55,7 @@ dash.AnchorPoint=Vector2.new(1,1); dash.TextSize=18; dash.Font=UI.font.display
 local dashSub=label(dash,"Cooldown","Q / X",UDim2.new(0,0,1,-18),UDim2.new(1,0,0,15),11,muted,false)
 local dashCharge=Instance.new("Frame"); dashCharge.Name="Dash charge"; dashCharge.Position=UDim2.new(0,6,1,-5); dashCharge.Size=UDim2.new(1,-12,0,3); dashCharge.BackgroundColor3=cyan; dashCharge.BorderSizePixel=0; dashCharge.Parent=dash; rounded(dashCharge,2)
 local mute=button(gui,"Audio toggle","Sound on",UDim2.new(0,10,0,118),UDim2.fromOffset(82,32))
-mute.TextSize=12
+mute.TextSize=12; mute.Visible=false; mute.Active=false; mute.Selectable=false
 local quickPlay=QuickPlay.create(gui,actionEvent)
 local vote=quickPlay.panel
 local careerToggle,queueToggle=quickPlay.profile,quickPlay.queue

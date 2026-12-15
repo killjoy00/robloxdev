@@ -135,7 +135,7 @@ function C.create(gui,action)
         local b=UI.button(parent,name,text,UDim2.new(),UDim2.new(),color); b.TextSize=14; b.TextWrapped=false; return b
     end
     local queue=control(dock,"Queue toggle","PLAY",c.selected); queue.Font=UI.font.display
-    local status=UI.label(dock,"Round status","Ready to play",UDim2.new(),UDim2.new(),15,c.cyan,true)
+    local status=UI.label(dock,"Round status","",UDim2.new(),UDim2.new(),15,c.cyan,true); status.Visible=false
     local goal=UI.label(dock,"Daily goal","",UDim2.new(),UDim2.new(),12,c.muted,false)
     local invite=control(dock,"Invite friends","Invite")
     local locker=control(dock,"Open locker","Locker")
@@ -167,7 +167,7 @@ function C.create(gui,action)
     local subtitle=UI.label(panel,"Stage detail","Choose the next arena",UDim2.new(),UDim2.new(),13,c.muted,false,Enum.TextXAlignment.Left); subtitle.ZIndex=11
     local timer=UI.label(panel,"Vote timer","8s",UDim2.new(),UDim2.new(),24,c.cyan,true); timer.ZIndex=11; timer.Font=UI.font.display
     local close=control(panel,"Close voting","Close"); close.ZIndex=11
-    local footer=UI.label(panel,"Vote status","",UDim2.new(),UDim2.new(),13,c.muted,false); footer.ZIndex=11
+    local footer=UI.label(panel,"Vote status","",UDim2.new(),UDim2.new(),13,c.muted,false); footer.ZIndex=11; footer.Visible=false
     local progress=UI.new("Frame",panel,{Name="Stage progress track",BackgroundColor3=c.panel,BorderSizePixel=0,ZIndex=11})
     local fill=UI.new("Frame",progress,{Name="Stage progress",Size=UDim2.fromScale(1,1),BackgroundColor3=c.cyan,BorderSizePixel=0,ZIndex=12})
     local mapButtons,modeButtons={},{}
@@ -177,7 +177,7 @@ function C.create(gui,action)
         local preview=art(b,id,accent,isMap)
         local label=UI.label(b,"Choice",heading,UDim2.new(),UDim2.new(),18,c.white,true,Enum.TextXAlignment.Left); label.ZIndex=19; label.TextWrapped=true; label.Font=UI.font.display
         local sub=UI.label(b,"Info",caption,UDim2.new(),UDim2.new(),13,c.muted,false,Enum.TextXAlignment.Left); sub.ZIndex=19
-        local count=UI.label(b,"Votes","0 votes",UDim2.new(),UDim2.new(),13,c.white,true,Enum.TextXAlignment.Right); count.ZIndex=19
+        local count=UI.label(b,"Votes","",UDim2.new(),UDim2.new(),13,c.white,true,Enum.TextXAlignment.Right); count.ZIndex=19; count.Visible=false
         local selected=UI.label(b,"Vote selection","",UDim2.new(),UDim2.new(),12,c.white,true,Enum.TextXAlignment.Center); selected.ZIndex=20
         selected.BackgroundTransparency=.10; selected.BackgroundColor3=c.dark; UI.round(selected,5); selected.Visible=false
         return {button=b,title=label,sub=sub,count=count,selected=selected,preview=preview,stroke=stroke,accent=accent,heading=heading,caption=caption,id=id}
@@ -194,6 +194,7 @@ function C.create(gui,action)
         task.spawn(function()
             local images={}
             for _,e in pairs(mapButtons) do table.insert(images,e.preview["Original arena thumbnail"]) end
+            local modeImage=modeButtons.solo.preview:FindFirstChild("Mode promotional artwork"); if modeImage then table.insert(images,modeImage) end
             pcall(function() game:GetService("ContentProvider"):PreloadAsync(images) end)
         end)
     end
@@ -232,7 +233,7 @@ function C.create(gui,action)
                 e.title.Position=UDim2.fromOffset(aw+5,6); e.title.Size=UDim2.fromOffset(cw-aw-12,math.min(40,h-38)); e.title.TextSize=cw<310 and 14 or 17
                 e.sub.Position=UDim2.fromOffset(aw+5,math.min(46,h-36)); e.sub.Size=UDim2.fromOffset(cw-aw-12,17); e.sub.TextSize=11; e.sub.Visible=h>=77
                 e.count.Position=UDim2.fromOffset(aw+5,h-22); e.count.Size=UDim2.fromOffset(cw-aw-12,18); e.count.TextSize=12
-                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(68,aw-10),18)
+                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(90,aw-10),22)
             else
                 local textH=small and 52 or 67
                 local ah=math.max(20,h-textH-6)
@@ -241,9 +242,9 @@ function C.create(gui,action)
                 e.sub.Position=UDim2.fromOffset(7,ah+36); e.sub.Size=UDim2.new(1,-14,0,16); e.sub.TextSize=cw<220 and 11 or 13
                 e.sub.Visible=not small and h>=105
                 e.count.Position=UDim2.new(0,7,1,-19); e.count.Size=UDim2.new(1,-14,0,16); e.count.TextSize=small and 10 or 13
-                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(76,cw-14),18)
+                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(90,cw-14),22)
             end
-            e.selected.TextSize=small and 10 or 12
+            e.selected.TextSize=small and 11 or 14
             e.button.NextSelectionLeft=(i-1)%cols~=0 and list[i-1] and list[i-1].button or nil
             e.button.NextSelectionRight=i%cols~=0 and list[i+1] and list[i+1].button or nil
             e.button.NextSelectionUp=list[i-cols] and list[i-cols].button or close
@@ -266,18 +267,20 @@ function C.create(gui,action)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,p.dock); put(panel,p.panel); put(context,p.context)
         open.Size=UDim2.fromScale(1,1); watch.Size=UDim2.fromScale(1,1)
-        queue.Position=UDim2.fromOffset(4,4); queue.Size=UDim2.new(.30,-7,0,44)
-        status.Position=UDim2.new(.30,2,0,4); status.Size=UDim2.new(.43,-4,0,44)
-        status.TextWrapped=true; status.TextSize=p.dock.w<340 and 12 or 15
-        invite.Position=UDim2.new(.73,2,0,4); invite.Size=UDim2.new(.27,-6,0,44)
-        local shortcuts={locker,goals,career}
+        queue.Position=UDim2.fromOffset(4,4); queue.Size=UDim2.new(1,-8,0,48)
+        queue.TextSize=p.dock.w<340 and 21 or 25
+        status.Position=UDim2.new(.62,2,0,4); status.Size=UDim2.new(.38,-6,0,48)
+        status.TextWrapped=true; status.TextSize=p.dock.w<340 and 11 or 14
+        local shortcuts={invite,locker,goals,career}
         for i,b in ipairs(shortcuts) do
-            b.Position=UDim2.new((i-1)/3,4,0,52); b.Size=UDim2.new(1/3,-8,0,44)
-            b.NextSelectionLeft=shortcuts[i-1]; b.NextSelectionRight=shortcuts[i+1]; b.NextSelectionUp=i==3 and invite or queue
+            b.Position=UDim2.new((i-1)/4,4,0,55); b.Size=UDim2.new(1/4,-8,0,44)
+            b.TextSize=p.dock.w<340 and 12 or 14
+            b.BackgroundColor3=c.panel; b.TextColor3=c.muted
+            b.NextSelectionLeft=shortcuts[i-1]; b.NextSelectionRight=shortcuts[i+1]; b.NextSelectionUp=queue
         end
-        queue.NextSelectionRight=invite; invite.NextSelectionLeft=queue; queue.NextSelectionDown=locker; invite.NextSelectionDown=career
-        queue.NextSelectionUp=open; invite.NextSelectionUp=watch
-        goal.Position=UDim2.fromOffset(6,98); goal.Size=UDim2.new(1,-12,0,15); goal.TextSize=p.dock.w<340 and 10 or 12
+        queue.NextSelectionLeft=nil; queue.NextSelectionRight=nil; queue.NextSelectionDown=locker
+        queue.NextSelectionUp=open
+        goal.Position=UDim2.fromOffset(6,100); goal.Size=UDim2.new(1,-12,0,14); goal.TextSize=p.dock.w<340 and 10 or 12
         title.Position=UDim2.fromOffset(10,3); title.Size=UDim2.new(1,-120,0,28); title.TextSize=p.panel.w<340 and 14 or 21
         subtitle.Position=UDim2.fromOffset(10,31); subtitle.Size=UDim2.new(1,-20,0,24); subtitle.TextSize=p.panel.w<340 and 11 or 14
         timer.Position=UDim2.new(1,-116,0,2); timer.Size=UDim2.fromOffset(52,40); timer.TextSize=22
@@ -307,14 +310,16 @@ function C.create(gui,action)
         local stageDeadline=self.page=="arena" and s.mapVoteEndsAt or s.endsAt
         local duration=self.page=="arena" and Rules.MapVoteSeconds or Rules.ModeVoteSeconds
         local stageRemain=stageDeadline and math.max(0,math.ceil(stageDeadline-t)) or 0
-        local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
-        if s.phase=="WAITING" then status.Text="Ready to play"
-        elseif s.phase=="INTERMISSION" then status.Text="Next round\n"..timeText(remain)
-        elseif s.phase=="RESULTS" then status.Text=s.queued and ("Next ~"..timeText(remain+Rules.Intermission)) or "Round complete"
-        elseif s.phase=="PLAYING" then status.Text=s.queued and ("Next ~"..timeText(remain+Rules.ResultsSeconds+Rules.Intermission)) or ("Live "..timeText(remain))
-        else status.Text="Starting "..timeText(remain) end
+        status.Text=B.dockStatus(s,remain,stageRemain,Rules.ResultsSeconds,Rules.Intermission)
+        status.Visible=status.Text~=""
+        queue.Size=UDim2.new(status.Visible and .62 or 1,-8,0,48)
         title.Text=self.page=="arena" and "1 / 2  MAP VOTE" or "2 / 2  MODE VOTE"
-        subtitle.Text=self.page=="arena" and "Choose the next arena" or ("Arena: "..(names[s.lockedMap] or "Selecting…"))
+        -- Give the locked arena a brief confirmation without taking a single
+        -- millisecond away from the already-running mode ballot.
+        local winnerMoment=self.page=="mode" and s.lockedMap and s.mapVoteEndsAt and t>=s.mapVoteEndsAt and t<s.mapVoteEndsAt+1.5
+        subtitle.Text=self.page=="arena" and "Choose the next arena" or ((winnerMoment and "✓ " or "Arena: ")..(names[s.lockedMap] or "Selecting…"))
+        subtitle.TextColor3=winnerMoment and c.gold or c.muted
+        subtitle.Font=winnerMoment and UI.font.display or UI.font.body
         open.Text=(self.page=="arena" and "Map vote" or "Mode vote").."  •  "..stageRemain.."s"
         timer.Text=stageRemain.."s"; timer.TextColor3=stageRemain<=3 and c.gold or c.cyan
         fill.Size=UDim2.fromScale(math.clamp(stageDeadline and (stageDeadline-t)/duration or 0,0,1),1); fill.BackgroundColor3=timer.TextColor3
@@ -334,12 +339,15 @@ function C.create(gui,action)
             local n=(counts or {})[e.id] or 0
             e.button.BackgroundColor3=selected and c.selected or c.button; e.stroke.Transparency=selected and 0 or .65
             e.stroke.Color=selected and c.cyan or e.accent; e.title.TextColor3=selected and c.cyan or c.white
-            e.count.Text=tostring(n).." vote"..(n==1 and "" or "s")
+            e.count.Text=n>0 and (tostring(n).." vote"..(n==1 and "" or "s")) or ""
+            e.count.Visible=n>0
             local isEvent=self.page=="mode" and e.id~="solo" and e.id~="teams"
-            e.selected.Text=self.pending==e.id and "SENDING" or (selected and "VOTED" or (isEvent and "EVENT" or ""))
+            e.selected.Text=self.pending==e.id and "…" or (selected and (e.selected.Size.X.Offset<66 and "✓" or "✓ PICKED") or (isEvent and "EVENT" or ""))
+            e.selected.BackgroundColor3=selected and c.cyan or c.dark
+            e.selected.TextColor3=selected and c.dark or c.white
             e.selected.Visible=e.selected.Text~=""
         end
-        footer.Text=self.pending and "Sending vote…" or (picked and "Vote saved • Change until time runs out" or "Vote optional • Advances automatically")
+        footer.Text=""; footer.Visible=false
     end
     function self.update(s)
         local stage=s.phase=="INTERMISSION" and s.voteStage or nil

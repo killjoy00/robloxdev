@@ -16,7 +16,7 @@ function S.nextUnlock(profile)
     for _,slot in ipairs(S.Slots) do
         for _,item in ipairs(C.catalog(slot) or {}) do
             if item.level and not C.canEquip(profile,slot,item.id) and (not nextItem or item.level<nextItem.level) then
-                nextItem={name=item.name,level=item.level,slot=slot}
+                nextItem={id=item.id,name=item.name,level=item.level,slot=slot}
             end
         end
     end

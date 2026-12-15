@@ -39,3 +39,9 @@ Local runtime geometry readback: 84 parts, six billboards, one information Surfa
 
 ## Approved artwork uploaded — Dec 15, 2026
 The owner's original PNG (b81928bc-6f3f-4d52-89f7-06ea91c08d22.png) was uploaded from the owner's approved Downloads folder via Roblox Open Cloud. Asset 137780492120230 is an Image owned by the experience owner, moderation Approved; Studio AssetService readback verified a 1024x1024 texture. Bound the ID and actual dimensions in QuickPlay, using the approved six-cell order. The current open Studio instance has an older QuickPlay module; its source was not overwritten. No publish or sale activation. Final in-game crop and mobile visual check pending opening the updated candidate.
+
+## Final presentation polish — Dec 15, 2026
+- Play dominates the first dock row (full width when idle), four secondary shortcuts sit below, status only for actual voting/countdown/queued next-round information. Physical lobby and timers unchanged.
+- Hide zero counts and all explanatory vote footer text, show a high-contrast check on selected cards, highlight locked map for 1.5 seconds during the already-running mode vote, preload the approved mode atlas alongside existing map art. Retain three offers and server-owned 8s/7s timing.
+- Enlarge bank and carry readouts above timer emphasis without increasing HUD footprint; enlarge hot countdown, gold BANK NOW at full capacity in both HUD and direction guide. Preserve mode-specific scoring labels, radar, Scores, directional target, and all server mechanics. Sound remains in existing saved Profile settings, standalone control hidden.
+- Locker starts with previewable equipped item and next earnable reward (also on short screens); card itself opens existing preview, no separate Preview button. All 53 cosmetics and 11 off-sale pass bindings retained. No gameplay or monetization changes, no publish. Preserve revision 78 launch-polish changes.

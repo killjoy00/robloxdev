@@ -113,7 +113,7 @@ local function visibility()
     local scoreModal=state.playing and showScores and plan.short
     top.Visible=(state.inMatch or result.Visible) and not scoreModal
     dash.Visible=state.playing or (lobby and not state.queued and state.tutorial==2 and not profileOpen and not voting and not cameraFX.watching)
-    mute.Visible=state.inMatch and not result.Visible and not scoreModal
+    mute.Visible=false; mute.Active=false; mute.Selectable=false -- sound lives in Profile settings
     if profileOpen or result.Visible or voting then toast.Visible=false end
     if not state.playing then showScores=false end
     toggle.Visible=state.playing and compact
@@ -126,7 +126,7 @@ local function visibility()
     quickPlay.open.Visible=canVote; quickPlay.open.Active=canVote; quickPlay.open.Selectable=canVote
     spectate.Visible=canWatch; spectate.Active=canWatch; spectate.Selectable=canWatch; spectate.AutoButtonColor=canWatch
     queueToggle.NextSelectionUp=canVote and quickPlay.open or (canWatch and spectate or nil)
-    quickPlay.invite.NextSelectionUp=queueToggle.NextSelectionUp
+    quickPlay.invite.NextSelectionUp=queueToggle
     quickPlay.open.NextSelectionDown=queueToggle; spectate.NextSelectionDown=queueToggle
     spectate.TextColor3=canWatch and white or muted
     spectate.Text=cameraFX.watching and "Next view" or "Watch"
@@ -254,7 +254,7 @@ CAS:BindAction("OrbRushDash",function(_,inputState)
 end,false,Enum.KeyCode.Q,Enum.KeyCode.ButtonX)
 local audioController=require(script.Parent:WaitForChild("ArcadeAudio")).create(gui)
 local play,cue=audioController.play,audioController.cue
-mute.Activated:Connect(function() actionEvent:FireServer("settings",{key="sound",value=not prefs.sound}) end)
+-- Sound is changed only through the existing Career settings controls.
 local oldSecond=nil
 local oldRound=nil
 local oldPhase=nil
@@ -297,14 +297,16 @@ stateEvent.OnClientEvent:Connect(function(s)
     carry.Text=header.carry
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
-    carry.TextColor3=s.inMatch and s.carry==s.capacity and gold or white
+    carry.TextColor3=s.inMatch and (s.carry==s.capacity and gold or cyan) or white
+    local full=s.playing and s.capacity>0 and s.carry==s.capacity
+    hint.TextColor3=full and gold or muted; hint.Font=full and view.ui.font.display or view.ui.font.body
     for i,tick in ipairs(carryTicks) do tick.Visible=s.inMatch and i<s.capacity; tick.Position=UDim2.new(i/s.capacity,-1,0,0) end
     if fill:GetAttribute("LastFraction")~=progress then
         fill:SetAttribute("LastFraction",progress)
         Tween:Create(fill,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromScale(progress,1)}):Play()
     end
     if s.playing then
-        hint.Text=Experience.roundHint(s,workspace:GetServerTimeNow())
+        hint.Text=full and "BANK NOW" or Experience.roundHint(s,workspace:GetServerTimeNow())
     elseif s.inMatch then hint.Text=Arcade.ModeInfo[s.mode].goal
     elseif s.phase=="RESULTS" and s.wasParticipant then
         local reward=s.careerReward

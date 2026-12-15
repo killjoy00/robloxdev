@@ -11,13 +11,13 @@ function B.plan(w,h,touch)
     local cols=(panelW<480 and h>=390) and 1 or 3
     local rows=3/cols
     local headerH=62
-    local cardH=math.min(cols==1 and 142 or 290,math.max(44,math.floor((h-104-(rows-1)*6)/rows)))
+    local cardH=math.min(cols==1 and 142 or 310,math.max(44,math.floor((h-84-(rows-1)*6)/rows)))
     local footerY=headerH+6+rows*cardH+(rows-1)*6+4
-    local panelH=footerY+28
+    local panelH=footerY+8
     local panel=rect((w-panelW)/2,math.max(0,(h-panelH)/2),panelW,panelH)
     local guide=rect((w-math.min(240,w-16))/2,math.max(4,context.y-44),math.min(240,w-16),40)
     local dash=rect((w-104)/2,math.max(4,guide.y-53),104,49)
-    return {dock=dock,dockCols=3,dockRows=2,context=context,panel=panel,replacesDock=true,guide=guide,dash=dash,
+    return {dock=dock,dockCols=4,dockRows=2,context=context,panel=panel,replacesDock=true,guide=guide,dash=dash,
         cardHeight=cardH,headerHeight=headerH,rowY=headerH+6,footerY=footerY,cols=cols,rows=rows}
 end
 B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}
@@ -25,6 +25,21 @@ B.modeGoals={solo="Most points wins",teams="Bank for your team",vault="Chase the
 function B.stateText(state)
     if state.phase=="INTERMISSION" and state.queued and state.voteStage then return (state.voteStage=="arena" and "Map vote" or "Mode vote") end
     if state.queued then return "Queued" end
-    return "Ready to play"
+    return ""
+end
+-- Only report a meaningful live phase; idle Play needs no explanation.
+function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission)
+    local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
+    if state.phase=="WAITING" then return "" end
+    if state.phase=="INTERMISSION" then
+        if state.queued and state.voteStage then
+            return (state.voteStage=="arena" and "Map vote" or "Mode vote").." • "..stageRemaining.."s"
+        end
+        return "Match in "..remaining.."s"
+    elseif state.phase=="COUNTDOWN" then return "Match starts in "..remaining.."s"
+    elseif state.phase=="RESULTS" and state.queued then return "Voting in "..remaining.."s"
+    elseif state.phase=="PLAYING" and state.queued then return "Next ~"..timeText(remaining+resultsSeconds+intermission)
+    end
+    return ""
 end
 return B

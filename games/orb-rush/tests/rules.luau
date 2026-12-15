@@ -650,7 +650,7 @@ for _,slot in ipairs(Screen.Slots) do
     local unlocked,total=Screen.collection(p0,slot)
     assert(unlocked>=1 and unlocked<=total)
 end
-assert(Screen.nextUnlock(p0).level==2)
+assert(Screen.nextUnlock(p0).level==2 and C.item(Screen.nextUnlock(p0).slot,Screen.nextUnlock(p0).id))
 local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
 local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
@@ -695,10 +695,10 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==3 and b.dock.w*.27-6>=44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==4 and b.dock.w/4-8>=44 and b.panel.h>=168 and b.cardHeight>=44)
     assert(L.fits(b.context,w,h) and not L.overlap(b.context,b.dock) and b.replacesDock)
     assert(b.headerHeight==62 and b.rows*b.cols==3 and b.rowY+b.rows*b.cardHeight+(b.rows-1)*6+4==b.footerY)
-    assert(b.footerY+28<=b.panel.h)
+    assert(b.footerY+8==b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
@@ -724,7 +724,13 @@ local initial=R.ballotMaps(nil,function(n) return n end)
 assert(#initial==3 and initial[1]=="stadium")
 print("ORB_TIMED_BALLOT_PASS")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
-assert(Ballot.stateText({phase="WAITING",queued=false})=="Ready to play")
+assert(Ballot.stateText({phase="WAITING",queued=false})=="")
+assert(Ballot.dockStatus({phase="WAITING",queued=false},0,0,6,15)=="")
+assert(Ballot.dockStatus({phase="INTERMISSION",queued=true,voteStage="arena"},13,6,6,15)=="Map vote • 6s")
+assert(Ballot.dockStatus({phase="COUNTDOWN",queued=true},3,0,6,15)=="Match starts in 3s")
+assert(Ballot.dockStatus({phase="RESULTS",queued=true},6,0,6,15)=="Voting in 6s")
+assert(Ballot.dockStatus({phase="PLAYING",queued=false},30,0,6,15)=="")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,6,15)=="Next ~0:51")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do

@@ -187,12 +187,40 @@ function Panel.create(parent,remote,presentation)
         for _,slot in ipairs(Career.Slots) do for _,item in ipairs(Career.catalog(slot)) do total+=1; if Career.canEquip(p,slot,item.id) then owned+=1 end end end
         local short=parent.AbsoluteSize.Y>0 and parent.AbsoluteSize.Y<310
         local wide=parent.AbsoluteSize.X>=580
-        if not short then
-        local hero=row(64); hero.BackgroundColor3=UI.color.dark; UI.edge(hero,cyan,.4)
-        local h=text(hero,"YOUR LOADOUT  /  "..owned.." OF "..total.." OWNED",14,cyan,true); h.Position=UDim2.fromOffset(9,2); h.Size=UDim2.new(1,-18,0,25)
-        local outfit=Career.item("outfit",p.outfit); local trail=Career.item("trail",p.trail)
-        local sub=text(hero,(outfit and outfit.name or "Original avatar").."  •  "..(trail and trail.name or "Classic").."  •  Cosmetic only",12,white,false); sub.Position=UDim2.fromOffset(9,28); sub.Size=UDim2.new(1,-18,0,28)
+        -- Always show a real equipped sample and the next attainable reward,
+        -- even on phones. Both surfaces open the same safe preview as the grid.
+        local horizontal=parent.AbsoluteSize.X>=460
+        local heroH=horizontal and (short and 76 or 100) or 124
+        local hero=row(heroH); hero.Name="Locker highlights"; hero.BackgroundTransparency=1
+        local oldEdge=hero:FindFirstChildWhichIsA("UIStroke"); if oldEdge then oldEdge.Enabled=false end
+        local equippedSlot="outfit"
+        for _,category in ipairs(categories) do
+            if category[1]==self.category and category[2][1] then equippedSlot=category[2][1]; break end
         end
+        local equipped=Career.item(equippedSlot,p[equippedSlot]) or Career.catalog(equippedSlot)[1]
+        local upcoming=Screen.nextUnlock(p)
+        local function highlight(index,heading,slot,item,detail,accent)
+            local b=button(hero,""); b.Name=heading; b.Text=""; b.Position=UDim2.new((index-1)/2,3,0,0); b.Size=UDim2.new(.5,-6,1,0); b.BackgroundColor3=UI.color.dark
+            UI.edge(b,accent,.30,2)
+            local x=6; local y=6
+            if item then
+                local image=thumbnail(b,slot,item,Career.rarity(item))
+                if horizontal then
+                    local imageWidth=short and 64 or 88
+                    image.Position=UDim2.fromOffset(5,5); image.Size=UDim2.fromOffset(imageWidth,heroH-10); x=imageWidth+12
+                else
+                    image.Position=UDim2.fromOffset(5,5); image.Size=UDim2.new(1,-10,0,60); y=69
+                end
+                b.Activated:Connect(function() inspect(slot,item) end)
+            else b.Active=false; b.Selectable=false; b.AutoButtonColor=false end
+            local headingText=text(b,heading,short and 10 or 11,accent,true); headingText.Position=UDim2.fromOffset(x,y); headingText.Size=UDim2.new(1,-x-5,0,15)
+            local label=text(b,item and item.name or "All level rewards earned",horizontal and (short and 14 or 16) or 12,white,true)
+            label.Position=UDim2.fromOffset(x,y+16); label.Size=UDim2.new(1,-x-5,0,22)
+            local info=text(b,detail,short and 10 or 11,muted,false); info.Position=UDim2.fromOffset(x,y+38); info.Size=UDim2.new(1,-x-5,0,15)
+        end
+        highlight(1,"EQUIPPED",equippedSlot,equipped,owned.." / "..total.." owned",cyan)
+        local reward=upcoming and Career.item(upcoming.slot,upcoming.id)
+        highlight(2,"NEXT UNLOCK",upcoming and upcoming.slot or "outfit",reward,upcoming and ("Level "..upcoming.level.." • Preview") or "Play to earn seasonal rewards",gold)
         local compact=short and wide
         local cols=compact and 8 or wide and 6 or 3
         local tabRow=row(8+math.ceil(#categories/cols)*48)
@@ -237,7 +265,7 @@ function Panel.create(parent,remote,presentation)
         end
         if #list==0 then line("No matching items",muted,false) end
         local gridCols=wide and 3 or 2
-        local cardHeight=short and 146 or wide and 204 or 180
+        local cardHeight=short and 118 or wide and 166 or 142
         for start=1,#list,gridCols do
             local frame=row(cardHeight); frame.BackgroundTransparency=1; local frameEdge=frame:FindFirstChildWhichIsA("UIStroke"); if frameEdge then frameEdge.Enabled=false end
             for col=1,gridCols do
@@ -247,7 +275,7 @@ function Panel.create(parent,remote,presentation)
                     local ownedItem=if offer then Career.offerOwned(p,offer) else Career.canEquip(p,slot,item.id)
                     local equipped=not offer and p[slot]==item.id
                     local rarity=Career.rarity(item); local color=rarityColors[rarity] or cyan
-                    local tile=new("Frame",frame,{Name="Item "..(offer and offer.id or slot.."_"..item.id),Position=UDim2.new((col-1)/gridCols,3,0,0),Size=UDim2.new(1/gridCols,-6,1,0),BackgroundColor3=UI.color.panel,BorderSizePixel=0})
+                    local tile=new("TextButton",frame,{Name="Item "..(offer and offer.id or slot.."_"..item.id),Position=UDim2.new((col-1)/gridCols,3,0,0),Size=UDim2.new(1/gridCols,-6,1,0),BackgroundColor3=UI.color.panel,BorderSizePixel=0,Text="",AutoButtonColor=true,Selectable=true,Active=true})
                     corner(tile,9); UI.edge(tile,equipped and UI.color.success or color,equipped and .06 or .45,2)
                     local icon=thumbnail(tile,slot,item,rarity); icon.Position=UDim2.fromOffset(5,5); icon.Size=UDim2.new(1,-10,0,short and 51 or wide and 105 or 83)
                     local badge=text(tile,offer and offer.bundle and "BUNDLE" or string.upper(rarity),10,color,true); badge.Position=UDim2.fromOffset(9,8); badge.Size=UDim2.new(1,-18,0,18); badge.ZIndex=3
@@ -259,8 +287,7 @@ function Panel.create(parent,remote,presentation)
                         if count>0 then detail=count.."/"..#offer.items.." owned • "..priceText(offer) end
                     end
                     local desc=text(tile,detail,11,equipped and UI.color.success or (item.premium and gold or muted),false); desc.Position=UDim2.fromOffset(8,y+21); desc.Size=UDim2.new(1,-16,0,17)
-                    local b=button(tile,offer and offer.bundle and "View bundle" or "Preview"); b.Name="Inspect"; b.Position=UDim2.new(0,5,1,-47); b.Size=UDim2.new(1,-10,0,44)
-                    b.Activated:Connect(function()
+                    tile.Activated:Connect(function()
                         if offer and offer.bundle then
                             local names={}; for _,pair in ipairs(offer.items) do table.insert(names,Career.item(pair[1],pair[2]).name) end
                             local fake=table.clone(item); fake.name=offer.name
