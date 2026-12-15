@@ -223,6 +223,10 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
     local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,legacyShortcuts=legacyShortcuts==true,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    if not legacyShortcuts then
+        result.bankCut=Routes.bankCut(result,id,theme,part,Clarity)
+        if result.bankCut then table.insert(landmarks,1,{name="Bank cut",pos=result.bankCut.entry}) end
+    end
     Clarity.placeVaults(result)
     Clarity.placeSpawns(result)
     result.layoutRng=layoutRng

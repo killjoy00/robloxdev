@@ -185,7 +185,7 @@ function D.build(map,id,mode)
         end
         end
         if entry then
-            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={},bankward=map.plan~=nil and candidate.bankJourney~=nil}
+            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={},bankward=map.plan~=nil and candidate.bankJourney~=nil,bankCut=map.plan and candidate.audit and candidate or nil}
             local bodyColor=color:Lerp(Color3.fromRGB(12,20,30),.56)
             local material=id=="temple" and Enum.Material.Sandstone or (id=="frost" and Enum.Material.Ice or Enum.Material.Metal)
             local right=Vector3.new(dir.Z,0,-dir.X); local mid=entry+Vector3.new(0,3.0,0)
@@ -209,7 +209,7 @@ function D.build(map,id,mode)
             local gui=Instance.new("SurfaceGui"); gui.Name="Flight direction"; gui.Face=Enum.NormalId.Top; gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.Parent=arrow
             local cue=Instance.new("TextLabel"); cue.BackgroundTransparency=1; cue.Size=UDim2.fromScale(1,1); cue.TextScaled=true; cue.Font=Enum.Font.GothamBold; cue.TextColor3=Color3.fromRGB(19,29,40); cue.Text="▲"; cue.Parent=gui
             ring.entryCue=cue
-            if id=="stadium" or id=="sky" then
+            if ring.bankCut or id=="stadium" or id=="sky" then
                 ring.landingMark=make(folder,"Flight landing",Vector3.new(2.6,.07,.45),CFrame.lookAt(landing+Vector3.new(0,.10,0),landing+dir+Vector3.new(0,.10,0)),color,.42)
             end
             local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
@@ -285,6 +285,8 @@ function D.step(state,elapsed)
     local remaining=90-elapsed
     local final=remaining<=I.FinalSeconds
     local open,eta=I.ringsOpen(state.config,elapsed,final)
+    -- The qualified cut must not accrue an unmodeled wait at the entry.
+    if state.rings[1] and state.rings[1].bankCut then open=true; eta=0 end
     local bankRoute=(not ModeRegistry.get(state.mode).movingVault) or remaining<=I.DepositSeconds
     if state.open~=open or state.final~=final or state.bankRoute~=bankRoute then
         state.open=open; state.final=final; state.bankRoute=bankRoute
@@ -292,7 +294,7 @@ function D.step(state,elapsed)
             for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end
             ring.marker.Transparency=open and .18 or .70
             ring.entryCue.Text=open and "▲" or "×"
-            local label=ring.bankward and bankRoute and "BANK ROUTE" or "FLIGHT RING"
+            local label=ring.bankCut and (bankRoute and "BANK CUT" or "RETURN CUT") or (ring.bankward and bankRoute and "BANK ROUTE" or "FLIGHT RING")
             ring.purpose.Text=open and label or "RING CLOSED"
             if ring.landingMark then ring.landingMark.Transparency=open and .42 or 1 end
         end

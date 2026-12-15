@@ -12,7 +12,17 @@ local expected={stadium={3,2,0,"pulse"},sky={2,0,3,"shuttle"},temple={2,2,0,"gat
 function L.valid(map,mode)
     local plan=map and map.plan
     if not plan or map.layoutFailed or not map.rush or not map.identity then return false,"missing layout" end
-    if not plan.shortcutAudit or plan.shortcutAudit.qualified or #plan.rails~=0 or #plan.rings~=0 or #map.rush.rails~=0 or #map.identity.rings~=0 then return false,"unqualified shortcut" end
+    if not plan.shortcutAudit or plan.shortcutAudit.qualified or #plan.rails~=0 or #map.rush.rails~=0 then return false,"unqualified legacy shortcut" end
+    local cut=plan.bankCut
+    local expectedRings=cut and 1 or 0
+    if #plan.rings~=expectedRings or #map.identity.rings~=expectedRings then return false,"unqualified ring count" end
+    if cut then
+        local actual=map.bankCut
+        local ring=map.identity.rings[1]
+        local folder=map.folder:FindFirstChild("Bank return terrace")
+        local wall=folder and folder:FindFirstChild("Return terrace divider")
+        if not actual or actual.entry~=cut.entry or not cut.audit.qualified or not wall or not wall.CanCollide or not ring.bankCut or ring.entry~=cut.entry or ring.landing~=cut.landing then return false,"incomplete bank cut" end
+    elseif map.bankCut or map.folder:FindFirstChild("Bank return terrace") then return false,"unqualified terrace" end
     if #plan.pads~=map.groundPadCount or #map.spawns~=12 then return false,"missing required device" end
     local manifest=expected[plan.arenaId]
     if not manifest or #map.pads~=manifest[1]+manifest[2]+manifest[3] or map.groundPadCount~=manifest[1]+manifest[2] or not map.mechanism or map.mechanism.config.kind~=manifest[4] or not map.mechanism.folder.Parent then return false,"arena manifest mismatch" end

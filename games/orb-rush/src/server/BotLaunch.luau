@@ -2,6 +2,7 @@
 -- approach + flight + exit route. A bot never teleports to a ring or through
 -- solid geometry; flight is a bounded arc along the player ring's trajectory.
 local R=require(game:GetService("ReplicatedStorage").Shared.RushRules)
+local RoutePlan=require(game:GetService("ReplicatedStorage").Shared.RoutePlan)
 local L={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function params(folder)
@@ -79,7 +80,18 @@ function L.choose(bot,goal,remaining,state,now,folder,goalRadius)
         if first<=18 and math.abs(bot.pos.Y-start.Y)<1.5 and direct-after>=10
             and math.abs(goal.Y-landing.Y)<3.3 and first/speed+3.2/speed+flight+after/speed<remaining
             and bankExitClear and clearWalk(bot.pos,approach,ray) and clearWalk(approach,start,ray) then
-            local saved=baseline-(first/speed+3.2/speed+flight+after/speed)
+            local walkBaseline=baseline
+            if ring.bankCut and goalRadius==9 and planar(goal).Magnitude<.01 then
+                local cut=ring.bankCut
+                local x=planar(bot.pos):Dot(cut.right)
+                local z=planar(bot.pos):Dot(cut.outward)
+                if z>=RoutePlan.ReturnCut.depth+RoutePlan.ReturnCut.thickness/2 and math.abs(x)<RoutePlan.ReturnCut.half then
+                    local detour=RoutePlan.cutWalk(RoutePlan.ReturnCut,x,z,goalRadius,0)/speed
+                    if bot.nextDash and now>=bot.nextDash and direct>18 then detour-=.28*(39/speed-1) end
+                    walkBaseline=math.max(walkBaseline,detour)
+                end
+            end
+            local saved=walkBaseline-(first/speed+3.2/speed+flight+after/speed)
             if saved>gain then best={ring=ring,approach=approach,goal=goal,expires=now+2.8,stage=1,state=state,gain=saved}; gain=saved end
         end
     end

@@ -30,6 +30,8 @@ function P.foot(key,kind,a,b,r,gap)
 end
 function P.conflict(a,b)
     if a.key==b.key or math.abs(a.y-b.y)>=3 then return false end
+    -- The one ordinary far seed is intentionally the launch run-up reward.
+    if (a.key=="bankCutEntry" and b.key=="groundSeed1") or (b.key=="bankCutEntry" and a.key=="groundSeed1") then return false end
     -- A moving bank may traverse inactive start positions and the center bank,
     -- never the other playable devices. All other footprints share one rule.
     if (a.kind=="vault" and (b.kind=="bank" or b.kind=="spawn" or b.kind=="vault")) or (b.kind=="vault" and (a.kind=="bank" or a.kind=="spawn")) then return false end
@@ -86,6 +88,13 @@ function P.catalog(map,id)
     local axis=mech.deck and Vector3.xAxis or Vector3.zAxis
     local half=mech.deck and 13 or (mech.lane and 10 or 3)
     if not mech.retired then table.insert(fixed,P.foot("mechanism","mechanism",mech.origin-axis*half,mech.origin+axis*half,5,3)) end
+    local cut=map.bankCut
+    if cut then
+        assert(cut.audit.qualified,"unqualified bank cut")
+        assert(add(fixed,P.foot("bankCutEntry","launch",cut.entry,cut.seed,2.2,1)))
+        assert(add(fixed,P.foot("bankCutLanding","landing",cut.landing-cut.direction*2.4,cut.landing+cut.direction*2.4,2.2,1)))
+        assert(add(fixed,P.foot("groundSeed1","journey",cut.seed,nil,1.4,2)))
+    end
     local padCount=0; local padKinds={}
     for i,pad in ipairs(map.pads) do
         if pad.pos.Y>.1 then
@@ -107,6 +116,8 @@ function P.catalog(map,id)
         table.insert(fixed,P.foot("spawn"..i,"spawn",best,nil,1.5,2)); table.insert(spawns,best+Vector3.new(0,3,0))
     end
     local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},relaySites={},chargeSites={},vaults={},elevatedSites={},fingerprint=P.fingerprint(map)}
+    cat.bankCut=cut
+    if cut then table.insert(cat.rings,cut) end
     cat.shortcutAudit=RoutePlan.reviewShortcuts(cfg,mech.config,Rules.BaseSpeed,RushRules.RailSpeed,Rules.BankRadius,workspace.Gravity,MechanicRules.ShuttleHalfTravel)
     -- No existing route passes the generous reorientation screen. A future
     -- qualifying model requires an actual representative-trip geometry probe
@@ -166,8 +177,8 @@ function P.catalog(map,id)
         assert(#options>0,"unreachable elevated reward "..id.." #"..i.." "..tostring(node.pos))
         table.insert(cat.elevatedSites,options)
     end
-    -- Unqualified rails and rings are not generated or reserved. The
-    -- independent elevated reward solver and safe pad placement remain.
+    -- Legacy rails, rings and shuttles stay retired. Only a real, screened
+    -- bank-return cut can populate the ring catalogue.
     -- The complete moving bank envelope is reserved before pads and routes.
     -- Catalogue several viable center-return loops using actual geometry.
     local function vaultSegment(a,b)
@@ -212,7 +223,11 @@ function P.plan(cat,mode,rng,maxAttempts)
     local reject={}
     for attempt=1,maxAttempts or 40 do
         local ledger=table.clone(cat.fixed)
-        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode,shortcutAudit=cat.shortcutAudit,seedGround={}}
+        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode,shortcutAudit=cat.shortcutAudit,bankCut=cat.bankCut,seedGround={}}
+        if cat.bankCut then
+            table.insert(plan.rings,cat.bankCut)
+            table.insert(plan.seedGround,cat.bankCut.seed)
+        end
         local failure=nil
         if (ModeRegistry.get(mode).movingVault) then
             local legs=cat.vaults[rng:NextInteger(1,#cat.vaults)]
@@ -295,10 +310,12 @@ function P.plan(cat,mode,rng,maxAttempts)
                     if p.Magnitude>=30 then table.insert(far,p) else table.insert(near,p) end
                 end
                 for i,candidates in ipairs({far,near}) do
-                    local p=site("groundSeed"..i,"journey",1.4,candidates)
-                    if not p then p=site("groundSeed"..i,"journey",1.4) end
-                    if not p then failure="ground seed"; break end
-                    table.insert(plan.seedGround,p)
+                    if not plan.seedGround[i] then
+                        local p=site("groundSeed"..i,"journey",1.4,candidates)
+                        if not p then p=site("groundSeed"..i,"journey",1.4) end
+                        if not p then failure="ground seed"; break end
+                        table.insert(plan.seedGround,p)
+                    end
                 end
             end
         end
@@ -318,7 +335,8 @@ function P.orbFree(plan,pos,elevated)
         -- Start positions and the moving bank path are shared walkable
         -- surfaces. Do not reserve a whole swept path against ordinary orbs;
         -- the current active banking zone is checked by OrbField.
-        if f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and f.kind~="orbNode" and f.kind~="journey" and P.conflict(foot,f) then return false end
+        local cutSeed=f.key=="bankCutEntry" and plan.bankCut and (flat(pos)-plan.bankCut.seed).Magnitude<.1
+        if not cutSeed and f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and f.kind~="orbNode" and f.kind~="journey" and P.conflict(foot,f) then return false end
     end
     return true
 end
