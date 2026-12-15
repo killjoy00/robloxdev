@@ -96,8 +96,8 @@ local function visibility()
     queueToggle.Visible=true
     closeCareer.Visible=profileOpen
     if profileOpen then
-        local width=math.min(plan.w-16,460)
-        local height=math.min(520,math.max(120,plan.h-62))
+        local width=math.min(plan.w-16,careerPanel.tab=="Locker" and 920 or 460)
+        local height=math.min(careerPanel.tab=="Locker" and 650 or 520,math.max(120,plan.h-62))
         local y=math.max(4,math.floor((plan.h-height-52)/2))
         career.AnchorPoint=Vector2.zero
         career.Position=UDim2.fromOffset(math.floor((plan.w-width)/2),y)
@@ -150,6 +150,7 @@ local function visibility()
         toast.Size=UDim2.fromOffset(ballotPlan.dock.w,28)
     else put(toast,plan.toast) end
 end
+careerPanel.onTab=function() visibility() end
 quickPlay.changed=function()
     showCareer=false
     visibility()

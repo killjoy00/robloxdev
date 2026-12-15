@@ -15,6 +15,11 @@ local specialties={stadium="Fast straights",sky="Elevated routes",temple="Timed 
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 local function gamepad() return client and UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" end
 -- Original inventory thumbnails, one per existing arena; no new uploads.
+-- The promotional atlas is staged separately; bind a verified Roblox image ID here.
+-- Source is a six-cell atlas in order solo, teams, vault, haul, coop, power.
+-- Use Roblox actual stored texture width and height, not original upload dimensions.
+local modeAtlas={id="",width=1024,height=1024}
+local modeAtlasOrder={solo=1,teams=2,vault=3,haul=4,coop=5,power=6}
 local thumbnails={stadium="116149615513703",sky="136899130495937",temple="75491130511535",reactor="107475993403235",frost="88796638685902",harbor="139770746984926"}
 -- Mode illustrations are native, resolution-independent, original vector scenes.
 -- Each scene depicts the objective rather than a generic numeral or star.
@@ -109,6 +114,15 @@ local function art(parent,id,accent,isMap)
         end
         line(.12,.57,.31,.57,gold,.027,.28,15); line(.65,.52,.89,.46,accent,.023,.18,15)
         line(.57,.10,.43,.28,gold,.04,0,16); line(.43,.28,.54,.28,gold,.04,0,16); line(.54,.28,.40,.43,gold,.04,0,16)
+    end
+    if not isMap and modeAtlas.id~="" then
+        local index=modeAtlasOrder[id]-1
+        local x=math.floor(index%2*modeAtlas.width/2)
+        local y=math.floor(math.floor(index/2)*modeAtlas.height/3)
+        local right=math.floor((index%2+1)*modeAtlas.width/2)
+        local bottom=math.floor((math.floor(index/2)+1)*modeAtlas.height/3)
+        local picture=UI.new("ImageLabel",v,{Name="Mode promotional artwork",BackgroundTransparency=1,Size=UDim2.fromScale(1,1),Image="rbxassetid://"..modeAtlas.id,ImageRectOffset=Vector2.new(x+2,y+2),ImageRectSize=Vector2.new(right-x-4,bottom-y-4),ScaleType=Enum.ScaleType.Fit,ZIndex=18})
+        UI.round(picture,7)
     end
     return v
 end

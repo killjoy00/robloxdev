@@ -138,9 +138,12 @@ for _,tab in ipairs({"Career","Locker","Goals","Ranks"}) do
     view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={},status="Local"}})
     assert(#view.career:FindFirstChild("Career content"):GetChildren()>1,"empty "..tab)
 end
-view.careerPanel.tab="Locker"; view.careerPanel.slot="deposit"; view.careerPanel.signature=nil
+view.careerPanel.tab="Locker"; view.careerPanel.category="Effects"; view.careerPanel.signature=nil
 view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={}}})
-assert(view.career:FindFirstChild("Career content"):FindFirstChildWhichIsA("GuiObject"),"missing deposit locker")
+assert(view.career:FindFirstChild("Career content"):FindFirstChild("Item deposit_pulse",true),"missing deposit locker")
+view.careerPanel.category="Shop"; view.careerPanel.shopSection="Bundles"; view.careerPanel.signature=nil
+view.careerPanel:render(true)
+assert(view.career:FindFirstChild("Career content"):FindFirstChild("Item starter_bundle",true),"missing bundle")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
 local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}

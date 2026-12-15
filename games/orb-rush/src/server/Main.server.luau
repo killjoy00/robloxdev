@@ -19,6 +19,7 @@ end,function(event,mode,humanBucket,arena,detail,value)
 end)
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
+local Marketplace=game:GetService("MarketplaceService")
 local Match=require(RS.Shared:WaitForChild("Match"))
 local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
@@ -112,7 +113,23 @@ local function rootFor(p)
     return nil,nil
 end
 local careerStore=require(script.Parent:WaitForChild("CareerStore")).create(store,boards)
-local profileView,saveWorker,reconcileBoards=careerStore.view,careerStore.save,careerStore.reconcileBoards
+local saveWorker,reconcileBoards=careerStore.save,careerStore.reconcileBoards
+local function profileView(st)
+    return Career.withAccess(careerStore.view(st),st.premium)
+end
+local function verifiedAccess(p)
+    local access={}
+    -- GetPassOwnershipAsync separates permanent purchase from free trials.
+    -- Fail closed if Roblox cannot verify an offer. No client-provided grant.
+    if Run:IsStudio() then return access end
+    for _,offer in ipairs(Career.Offers) do
+        if type(offer.passId)=="number" and offer.passId>0 then
+            local ok,result=pcall(function() return Marketplace:GetPassOwnershipAsync(p.UserId,offer.passId) end)
+            if ok and type(result)=="table" and result.Owned==true then access[offer.id]=true end
+        end
+    end
+    return access
+end
 local Movement=require(script.Parent:WaitForChild("Movement"))
 local function place(p,pos)
     local st=players[p]
@@ -143,6 +160,7 @@ local function syncCosmetics(p,st)
     local char=p.Character
     if not char then return end
     local data=profileView(st)
+    char:SetAttribute("OrbRushOutfit",Career.equipped(data,"outfit"))
     char:SetAttribute("OrbRushTrail",Career.equipped(data,"trail"))
     char:SetAttribute("OrbRushTitle",Career.equipped(data,"title"))
     char:SetAttribute("OrbRushLevel",Career.progress(data).level)
@@ -292,9 +310,17 @@ local function onCharacter(p,c)
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
     end)
 end
+local function refreshPremium(p,st)
+    if st.premiumBusy or not st.loaded or players[p]~=st then return end
+    st.premiumBusy=true
+    local access=verifiedAccess(p)
+    st.premiumBusy=false
+    if players[p]~=st then return end
+    st.premium=access; st.profileRefreshAt=0; syncCosmetics(p,st); broadcast()
+end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
     if resume then
@@ -329,13 +355,27 @@ local function onPlayer(p)
             if participants[p.UserId]~=p then carryVisual(p,nil) end
         end
         saveWorker(st)
-        if players[p]==st then syncCosmetics(p,st); broadcast() end
+        if players[p]==st then syncCosmetics(p,st); broadcast(); refreshPremium(p,st) end
     end)
     broadcast()
 end
 local retired={}
 Players.PlayerAdded:Connect(onPlayer)
 for _,p in ipairs(Players:GetPlayers()) do onPlayer(p) end
+-- Native purchase-finished signal is not an ownership grant. Recheck Roblox.
+Marketplace.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
+    if not purchased or not players[p] then return end
+    for _,offer in ipairs(Career.Offers) do if offer.passId>0 and offer.passId==id then
+        task.spawn(refreshPremium,p,players[p]); break
+    end end
+end)
+task.spawn(function()
+    while true do
+        task.wait(60)
+        local enabled=false; for _,offer in ipairs(Career.Offers) do if offer.passId>0 then enabled=true; break end end
+        if enabled then for p,st in pairs(players) do task.spawn(refreshPremium,p,st) end end
+    end
+end)
 Players.PlayerRemoving:Connect(function(p)
     lockArena(clock())
     local st=players[p]
@@ -413,9 +453,16 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         modeVotes[p.UserId]=arg; broadcast()
     elseif action=="equip" and not (phase=="PLAYING" and participants[p.UserId]==p) and phase~="COUNTDOWN" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.slot)~="string" or type(arg.item)~="string" or #arg.slot>12 or #arg.item>24 then return end
+        local item=Career.item(arg.slot,arg.item)
+        if not item then return end
+        if item.premium then
+            -- Ownership may have changed since the cached locker snapshot.
+            refreshPremium(p,st)
+            if players[p]~=st or st.premiumBusy or not st.loaded or st.loadError or phase=="COUNTDOWN" or (phase=="PLAYING" and participants[p.UserId]==p) then return end
+        end
         local data=profileView(st)
         if Career.canEquip(data,arg.slot,arg.item) and Career.equipped(data,arg.slot)~=arg.item then
-            table.insert(st.pending,{kind="equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
+            table.insert(st.pending,{kind=item.premium and "premium_choice" or "equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
             st.profileRefreshAt=0; syncCosmetics(p,st); saveWorker(st); broadcast()
         end
     elseif action=="vote" and phase=="INTERMISSION" and st.queued and Rules.voteStage(t,mapVoteEndsAt,endsAt)=="arena" and type(arg)=="string" and table.find(mapChoices,arg) then
@@ -729,9 +776,15 @@ local function finish()
             end
         end
     end
-    -- Personal victory audio must not depend on snapshot/RemoteEvent ordering.
+    -- The highest-ranked winning human's celebration is visible to every
+    -- participant; audio and winner status remain personal.
+    local winningCelebration="burst"
+    for _,row in ipairs(results) do
+        local p=participants[row.id]
+        if p and players[p] and table.find(winners,row.id) then winningCelebration=Career.equipped(profileView(players[p]),"celebration"); break end
+    end
     for id,p in pairs(participants) do
-        if players[p] then fx:FireClient(p,"finish",winnerText,ModeRegistry.get(mode).finishSuccess(winners,best),Career.equipped(profileView(players[p]),"celebration"),table.find(winners,id)~=nil) end
+        if players[p] then fx:FireClient(p,"finish",winnerText,ModeRegistry.get(mode).finishSuccess(winners,best),winningCelebration,table.find(winners,id)~=nil) end
     end
     local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do

@@ -615,6 +615,34 @@ for personality=1,6 do
 end
 local Screen=require("../src/shared/ScreenComposition")
 local p0=P.normalize(nil)
+-- Monetization: catalog references, purchase/bundle ownership, migration and
+-- selection persistence, with zero scoring or permanent grant from raw data.
+do
+    local keys,items={},{}
+    for _,offer in ipairs(C.Offers) do
+        assert(not keys[offer.id] and offer.price>0 and #offer.items>=1); keys[offer.id]=true
+        for _,pair in ipairs(offer.items) do
+            assert(C.item(pair[1],pair[2]).premium); items[pair[1]..":"..pair[2]]=true
+            assert(not C.canEquip(p0,pair[1],pair[2]))
+            local entitled=C.withAccess(p0,{[offer.id]=true})
+            assert(C.canEquip(entitled,pair[1],pair[2]))
+        end
+    end
+    local n=0; for _ in pairs(items) do n+=1 end; assert(n==8 and #C.Offers==11)
+    local saved=P.applyOperation({rounds=9,points=250,premium={void_bundle=true}},{kind="premium_choice",slot="outfit",item="void_knight"})
+    assert(saved.premium==nil and saved.outfit=="original" and saved.premiumSelection.outfit=="void_knight")
+    assert(not C.canEquip(saved,"outfit","void_knight"))
+    local applied=C.withAccess(saved,{void_bundle=true})
+    assert(applied.outfit=="void_knight" and C.canEquip(applied,"trail","void_ribbon") and C.canEquip(applied,"celebration","galaxy"))
+    local public=P.public(applied); assert(public.outfit=="void_knight" and public.premium.void_bundle)
+    assert(C.withAccess(saved,{}).outfit=="original")
+    local free=P.applyOperation(saved,{kind="equip",id="free-selection",slot="outfit",item="original"})
+    assert(free.premiumSelection.outfit==nil and free.rounds==9 and free.points==250)
+    assert(C.xp(saved)==C.xp(applied))
+    local invalid=P.applyOperation(saved,{kind="premium_choice",slot="outfit",item="invalid"})
+    assert(invalid.premiumSelection.outfit=="void_knight")
+    assert(#C.featured(0)==5 and #C.featured(604800)==5 and C.featured(0)[2].id~=C.featured(604800)[2].id)
+end
 for _,slot in ipairs(Screen.Slots) do
     local unlocked,total=Screen.collection(p0,slot)
     assert(unlocked>=1 and unlocked<=total)
