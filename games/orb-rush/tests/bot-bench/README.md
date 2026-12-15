@@ -17,27 +17,40 @@ rendering, Roblox character physics or humans. Not part of the shipped place.
 
 1. In Edit mode create `ServerStorage.OrbRushBotBench` with these three files as
    ModuleScripts (`Harness`, `Dispatch`, `Report`).
-2. Before changing any bot code, freeze the baseline: clone every ModuleScript in
-   `ServerScriptService.GameServer` into `ServerStorage.OrbRushBotBench.Baseline`
-   (`Harness.captureBaseline()` does this).
-3. Start Play. In the Server data model:
+2. Freeze the real baseline, main `8342561`, under
+   `ServerStorage.OrbRushBotBench.Baseline`. If the Studio scripts already
+   contain the redesign, clone only ModuleScripts from verified
+   `GameServer`, exclude `BotBrain`, and replace `Bots`, `BotNavigation`,
+   `BotPresentation`, `ArenaIdentity` and `MatchSimulation` with their exact
+   source from `8342561`. Verify the remaining source hashes against main.
+   Do not capture a clone of the redesigned modules as a placeholder: the
+   frozen proxy Bots will wait for BotBrain, which is absent from its sandbox.
+   `Harness.captureBaseline()` is only appropriate when called in Edit mode
+   on the actual baseline before changing any bot code.
+3. Verify all mapped candidate script hashes, local/no-save isolation and
+   Studio target. Start Play, attach a client-side VirtualUser Idled handler
+   to avoid the 20-minute Studio idle kick, then run in the Server data model.
+   Run both arms with the same seeds; split into bounded chunks and check
+   progress/errors after each. Do not stop Play until both reports are saved:
 
 ```lua
 local B=require(game.ServerStorage.OrbRushBotBench.Harness)
 local R=require(game.ServerStorage.OrbRushBotBench.Report)
-local list={}
-for _,arena in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do
-    for _,spec in ipairs(B.plan("candidate",arena,4)) do table.insert(list,spec) end
+for _,impl in ipairs({"baseline","candidate"}) do
+    for _,arena in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do
+        print(B.batch(B.plan(impl,arena,4),true))
+    end
+    print(game:GetService("HttpService"):JSONEncode(R.summary(B.results[impl])))
 end
-B.batch(list,true)
-print(game:GetService("HttpService"):JSONEncode(R.summary(B.results.candidate)))
 ```
 
-Use `"baseline"` for the frozen copy. `Bench.plan(impl, arena, seeds)` covers all
+`Bench.plan(impl, arena, seeds)` covers all
 six modes with all-robot seats, Solo plus a rotating mode against novice /
 typical / expert strategy proxies, and Co-op with a typical and an idle seated
-player. Everything is discarded when play stops; remove the
-`OrbRushBotBench` folder when finished.
+player. Verify 234 results per implementation, zero errors and pairwise equality of
+arena, mode, seed and proxy before comparing. Runtime results are discarded
+when Play stops; remove the Edit-mode `OrbRushBotBench` folder afterward and
+recheck candidate script hashes. Do not save or publish the Studio place.
 
 ## Metrics (per robot per 90 s round unless noted)
 
