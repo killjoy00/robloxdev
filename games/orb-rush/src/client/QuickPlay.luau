@@ -14,45 +14,101 @@ local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",react
 local specialties={stadium="Fast straights",sky="Elevated routes",temple="Timed gates",reactor="Power surges",frost="Ice & glide",harbor="Relay routes"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 local function gamepad() return client and UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" end
--- Native 2D arena miniatures; deliberately stylized, no asset loads or
--- 3D viewport dependencies. Each graphic uses the actual arena's color family.
+-- Original inventory thumbnails, one per existing arena; no new uploads.
+local thumbnails={stadium="116149615513703",sky="136899130495937",temple="75491130511535",reactor="107475993403235",frost="88796638685902",harbor="139770746984926"}
+-- Mode illustrations are native, resolution-independent, original vector scenes.
+-- Each scene depicts the objective rather than a generic numeral or star.
 local function art(parent,id,accent,isMap)
-    local v=UI.new("Frame",parent,{Name="Choice illustration",BackgroundColor3=Color3.fromRGB(17,30,48),BorderSizePixel=0,ZIndex=12,ClipsDescendants=true})
-    UI.round(v,6)
-    local function shape(x,y,w,h,col,r,rot,alpha)
-        local f=UI.new("Frame",v,{Position=UDim2.fromScale(x,y),Size=UDim2.fromScale(w,h),BackgroundColor3=col,BackgroundTransparency=alpha or 0,BorderSizePixel=0,Rotation=rot or 0,ZIndex=13})
-        UI.round(f,r or 2); return f
-    end
-    local deep=accent:Lerp(Color3.fromRGB(24,37,54),.60)
+    local v=UI.new("Frame",parent,{Name="Choice illustration",BackgroundColor3=Color3.fromRGB(13,26,43),BorderSizePixel=0,ZIndex=12,ClipsDescendants=true})
+    UI.round(v,7)
+    local canvas=UI.new("Frame",v,{Name="Illustration canvas",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ZIndex=12})
+    UI.new("UIAspectRatioConstraint",canvas,{AspectRatio=16/9,AspectType=Enum.AspectType.FitWithinMaxSize})
+    local navy=Color3.fromRGB(13,26,43)
+    local dark=accent:Lerp(navy,.72)
     local pale=accent:Lerp(Color3.new(1,1,1),.35)
-    local gold=Color3.fromRGB(255,205,92)
+    local gold=Color3.fromRGB(255,204,87)
+    local white=Color3.fromRGB(237,249,255)
+    local cyan=UI.color.cyan
+    local function shape(x,y,w,h,col,r,rot,alpha,z)
+        local f=UI.new("Frame",canvas,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(x,y),Size=UDim2.fromScale(w,h),BackgroundColor3=col,BackgroundTransparency=alpha or 0,BorderSizePixel=0,Rotation=rot or 0,ZIndex=z or 13})
+        if r then UI.new("UICorner",f,{CornerRadius=UDim.new(r,0)}) end; return f
+    end
+    local function glow(x,y,r,col)
+        shape(x,y,r*1.5,r*1.5*16/9,col,.5,nil,.83,13)
+        shape(x,y,r,r*16/9,col,.5,nil,0,14)
+        shape(x-r*.12,y-r*.24,r*.28,r*.28*16/9,white,.5,nil,.15,15)
+    end
+    local function line(x1,y1,x2,y2,col,thick,alpha,z)
+        local dx,dy=(x2-x1),(y2-y1)*9/16
+        local length=math.sqrt(dx*dx+dy*dy)
+        return shape((x1+x2)/2,(y1+y2)/2,length,thick,col,.5,math.deg(math.atan2(dy,dx)),alpha,z)
+    end
+    local function ring(x,y,r,col,z)
+        shape(x,y,r,r*.35,col,.5,nil,.16,z or 13)
+        shape(x,y,r*.72,r*.19,navy,.5,nil,0,(z or 13)+1)
+    end
+    local function vault(x,y,col,scale)
+        local t=scale or 1
+        ring(x,y+.13*t,.29*t,col,13)
+        shape(x,y-.015*t,.19*t,.31*t,col,.12,nil,0,14)
+        shape(x,y-.03*t,.135*t,.21*t,dark,.12,nil,0,15)
+        shape(x,y-.03*t,.10*t,.05*t,white,.25,nil,.10,16)
+        glow(x,y-.205*t,.055*t,col)
+    end
+    local function runner(x,y,col,scale,dir)
+        local t=scale or 1; dir=dir or 1
+        local function S(dx,dy,w,h,c,r,rot,z) return shape(x+dx*t*dir,y+dy*t,w*t,h*t,c,r,(rot or 0)*dir,nil,z) end
+        S(-.075,.18,.18,.055,col,.5,0,13).BackgroundTransparency=.5
+        S(.012,-.205,.08,.13,pale,.35,0,16).BackgroundColor3=col:Lerp(white,.38)
+        S(.01,-.198,.076,.036,navy,.22,0,17)
+        S(0,-.055,.10,.16,col,.13,-13,16)
+        S(-.078,-.053,.045,.14,col,.25,-58,15)
+        S(.08,-.05,.047,.14,col,.25,55,15)
+        S(-.040,.09,.045,.18,col,.25,-42,15)
+        S(.053,.11,.05,.20,col,.25,42,15)
+        S(-.103,.19,.08,.04,white,.20,0,16); S(.105,.19,.08,.04,white,.20,0,16)
+    end
+    -- Dark gradient, understated motion streaks, a common illuminated floor.
+    local bg=shape(.5,.5,1,1,dark,nil,nil,0,12)
+    UI.new("UIGradient",bg,{Rotation=28,Color=ColorSequence.new(navy,accent:Lerp(navy,.42))})
+    for k=1,5 do line(.03,.17+k*.12,.97,.05+k*.12,accent,.008,.87,13) end
+    shape(.5,.87,.94,.18,navy,.2,nil,.16,13)
+    line(.06,.80,.94,.80,accent,.012,.5,14)
     if isMap then
-        shape(.09,.12,.82,.76,deep,9)
-        if id=="stadium" then
-            shape(.17,.18,.66,.64,accent,12,0,.12); shape(.24,.31,.52,.38,deep,8)
-            shape(.32,.46,.36,.09,pale,2)
-        elseif id=="sky" then
-            for k=1,3 do shape(.13+(k-1)*.25,.16+(k%2)*.14,.22,.42,accent,7,0,.1) end
-            shape(.27,.55,.46,.09,pale,3,0,.15)
-        elseif id=="temple" then
-            for _,x in ipairs({.18,.69}) do for _,y in ipairs({.21,.58}) do shape(x,y,.13,.21,accent,3) end end
-            shape(.34,.23,.32,.11,pale,2); shape(.44,.30,.12,.49,accent,3)
-        elseif id=="reactor" then
-            shape(.13,.19,.74,.13,accent,4); shape(.13,.68,.74,.13,accent,4)
-            shape(.18,.34,.22,.32,pale,16); shape(.62,.34,.20,.32,accent,4,0,.2)
-            shape(.31,.43,.37,.10,pale,2)
-        elseif id=="frost" then
-            for k=1,4 do shape(.17+(k-1)*.16,.18+(k%2)*.10,.12,.40,pale,3,25*(k%2==0 and -1 or 1),.08) end
-            shape(.15,.66,.70,.13,accent,5)
-        else
-            for k=1,3 do shape(.18+(k-1)*.25,.18,.15,.64,accent,3,0,.12) end
-            shape(.16,.42,.68,.13,pale,3)
-        end
-        shape(.465,.40,.07,.20,gold,7); shape(.31,.25,.045,.13,pale,7); shape(.64,.65,.045,.13,pale,7)
+        -- Real approved inventory art; the procedural base remains as a loading fallback.
+        ring(.5,.65,.70,accent); glow(.5,.36,.15,accent)
+        local img=UI.new("ImageLabel",v,{Name="Original arena thumbnail",Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Image="rbxassetid://"..thumbnails[id],ScaleType=Enum.ScaleType.Fit,ZIndex=18})
+        UI.round(img,7)
+    elseif id=="solo" then
+        vault(.79,.49,gold,.85); runner(.39,.47,cyan,1.08,1)
+        glow(.20,.29,.055,cyan); glow(.59,.40,.065,gold)
+        line(.08,.57,.26,.57,cyan,.026,.3,15); line(.11,.65,.30,.65,cyan,.014,.45,15)
+    elseif id=="teams" then
+        vault(.22,.52,cyan,.72); vault(.78,.52,gold,.72)
+        runner(.36,.44,cyan,.72,1); runner(.64,.44,gold,.72,-1)
+        line(.5,.16,.5,.78,white,.016,.62,14); glow(.49,.32,.055,gold)
+        glow(.41,.68,.04,cyan); glow(.59,.68,.04,gold)
+    elseif id=="vault" then
+        line(.18,.71,.82,.29,gold,.023,.27,14)
+        for _,p in ipairs({{.22,.65},{.38,.55},{.55,.45},{.70,.35}}) do glow(p[1],p[2],.028,gold) end
+        vault(.74,.42,gold,1.0); runner(.29,.51,cyan,.85,1)
+        line(.12,.48,.24,.48,cyan,.02,.4,15)
+    elseif id=="haul" then
+        vault(.77,.49,accent,.9)
+        runner(.28,.49,accent,.9,1)
+        for row=1,3 do for col=1,4 do glow(.43+col*.055,.21+row*.095,.029,(row==3 and gold or pale)) end end
+        shape(.54,.66,.28,.063,navy,.22,nil,0,14); shape(.54,.66,.26,.043,accent,.5,nil,0,15)
+    elseif id=="coop" then
+        vault(.5,.47,accent,1.05); runner(.20,.52,cyan,.72,1); runner(.80,.52,gold,.72,-1)
+        for _,x in ipairs({.33,.67}) do glow(x,.29,.045,accent) end
+        shape(.5,.78,.38,.06,navy,.5,nil,0,15); shape(.455,.78,.28,.04,accent,.5,nil,0,16)
     else
-        local mark=UI.label(v,"Mode symbol",id=="solo" and "1" or id=="teams" and "2" or "★",UDim2.new(),UDim2.fromScale(1,1),38,pale,true)
-        mark.Font=UI.font.display; mark.ZIndex=14
-        shape(.30,.10,.40,.80,deep,18)
+        runner(.49,.50,accent,1,1)
+        for _,p in ipairs({{.20,.29},{.76,.27},{.76,.68}}) do
+            shape(p[1],p[2],.13,.20,accent,.25,25,.3,14); glow(p[1],p[2],.046,gold)
+        end
+        line(.12,.57,.31,.57,gold,.027,.28,15); line(.65,.52,.89,.46,accent,.023,.18,15)
+        line(.57,.10,.43,.28,gold,.04,0,16); line(.43,.28,.54,.28,gold,.04,0,16); line(.54,.28,.40,.43,gold,.04,0,16)
     end
     return v
 end
@@ -91,72 +147,105 @@ function C.create(gui,action)
             inviteBusy=false
         end)
     end)
-    local shade=UI.new("TextButton",gui,{Name="Vote backdrop",Position=UDim2.new(),Size=UDim2.fromScale(1,1),Text="",BackgroundColor3=Color3.fromRGB(5,10,18),BackgroundTransparency=.28,AutoButtonColor=false,BorderSizePixel=0,Selectable=false,ZIndex=9,Visible=false,Modal=true})
+    local shade=UI.new("TextButton",gui,{Name="Vote backdrop",Position=UDim2.new(),Size=UDim2.fromScale(1,1),Text="",BackgroundColor3=Color3.fromRGB(5,10,18),BackgroundTransparency=.24,AutoButtonColor=false,BorderSizePixel=0,Selectable=false,ZIndex=9,Visible=false,Modal=true})
     local panel=UI.card(gui,"Round vote",UDim2.new(),UDim2.new()); panel.Visible=false; panel.ZIndex=10
-    local title=UI.label(panel,"Heading","1 / 2  CHOOSE ARENA",UDim2.new(),UDim2.new(),18,c.white,true,Enum.TextXAlignment.Left); title.ZIndex=11
-    local timer=UI.label(panel,"Vote timer","15s",UDim2.new(),UDim2.new(),17,c.cyan,true); timer.ZIndex=11
-    local close=control(panel,"Close voting","Skip"); close.ZIndex=11
-    local tabs={}
-    -- Explicit bottom navigation: back and next/done. No hidden tab controls.
-    tabs.arena=control(panel,"arena","‹ Arenas"); tabs.arena.ZIndex=11
-    tabs.mode=control(panel,"mode","Modes ›",c.selected); tabs.mode.ZIndex=11
-    local footer=UI.label(panel,"Vote status","",UDim2.new(),UDim2.new(),12,c.muted,false); footer.ZIndex=11
+    local title=UI.label(panel,"Heading","MAP VOTE",UDim2.new(),UDim2.new(),20,c.white,true,Enum.TextXAlignment.Left); title.ZIndex=11; title.Font=UI.font.display
+    local subtitle=UI.label(panel,"Stage detail","Choose the next arena",UDim2.new(),UDim2.new(),13,c.muted,false,Enum.TextXAlignment.Left); subtitle.ZIndex=11
+    local timer=UI.label(panel,"Vote timer","8s",UDim2.new(),UDim2.new(),24,c.cyan,true); timer.ZIndex=11; timer.Font=UI.font.display
+    local close=control(panel,"Close voting","Close"); close.ZIndex=11
+    local footer=UI.label(panel,"Vote status","",UDim2.new(),UDim2.new(),13,c.muted,false); footer.ZIndex=11
+    local progress=UI.new("Frame",panel,{Name="Stage progress track",BackgroundColor3=c.panel,BorderSizePixel=0,ZIndex=11})
+    local fill=UI.new("Frame",progress,{Name="Stage progress",Size=UDim2.fromScale(1,1),BackgroundColor3=c.cyan,BorderSizePixel=0,ZIndex=12})
     local mapButtons,modeButtons={},{}
-    local function tile(id,heading,caption,accent,index,isMap)
-        local b=control(panel,id,""); b.ZIndex=11; b.Text=""
-        local stroke=UI.edge(b,accent,.58,2)
+    local function tile(id,heading,caption,accent,isMap)
+        local b=control(panel,id,""); b.ZIndex=11; b.Text=""; b.Visible=false; b.Selectable=false; b.Active=false
+        local stroke=UI.edge(b,accent,.65,2)
         local preview=art(b,id,accent,isMap)
-        local label=UI.label(b,"Choice",heading,UDim2.new(),UDim2.new(),16,c.white,true,Enum.TextXAlignment.Left); label.ZIndex=13; label.TextWrapped=true
-        local sub=UI.label(b,"Info",caption,UDim2.new(),UDim2.new(),12,c.muted,false,Enum.TextXAlignment.Left); sub.ZIndex=13
-        local count=UI.label(b,"Votes","0",UDim2.new(),UDim2.new(),12,c.white,true); count.ZIndex=13
-        local selected=UI.label(b,"Vote selection","",UDim2.new(),UDim2.new(),10,c.cyan,true,Enum.TextXAlignment.Right); selected.ZIndex=14
-        return {button=b,title=label,sub=sub,count=count,selected=selected,preview=preview,stroke=stroke,index=index,accent=accent,heading=heading,caption=caption}
+        local label=UI.label(b,"Choice",heading,UDim2.new(),UDim2.new(),18,c.white,true,Enum.TextXAlignment.Left); label.ZIndex=19; label.TextWrapped=true; label.Font=UI.font.display
+        local sub=UI.label(b,"Info",caption,UDim2.new(),UDim2.new(),13,c.muted,false,Enum.TextXAlignment.Left); sub.ZIndex=19
+        local count=UI.label(b,"Votes","0 votes",UDim2.new(),UDim2.new(),13,c.white,true,Enum.TextXAlignment.Right); count.ZIndex=19
+        local selected=UI.label(b,"Vote selection","",UDim2.new(),UDim2.new(),12,c.white,true,Enum.TextXAlignment.Center); selected.ZIndex=20
+        selected.BackgroundTransparency=.10; selected.BackgroundColor3=c.dark; UI.round(selected,5); selected.Visible=false
+        return {button=b,title=label,sub=sub,count=count,selected=selected,preview=preview,stroke=stroke,accent=accent,heading=heading,caption=caption,id=id}
     end
-    for i,id in ipairs(Rules.Maps) do
-        local e=tile(id,names[id],specialties[id],accents[id],i,true); mapButtons[id]=e
+    for _,id in ipairs(Rules.Maps) do
+        local e=tile(id,names[id],specialties[id],accents[id],true); mapButtons[id]=e
         e.button.Activated:Connect(function() self.choose("arena",id) end)
     end
-    for i,id in ipairs({"solo","teams","event"}) do
-        local e=tile(id,B.modeNames[id] or "Event Mode",B.modeGoals[id] or "Rotating event",UI.mode[id] or UI.mode.vault,i,false); modeButtons[id]=e
+    for _,id in ipairs(Arcade.ModeOrder) do
+        local e=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],false); modeButtons[id]=e
         e.button.Activated:Connect(function() self.choose("mode",id) end)
     end
-    local function activeEntries() return self.page=="arena" and mapButtons or modeButtons end
-    local function ordered(entries)
-        local list={}; for _,e in pairs(entries) do list[e.index]=e end; return list
+    if client then
+        task.spawn(function()
+            local images={}
+            for _,e in pairs(mapButtons) do table.insert(images,e.preview["Original arena thumbnail"]) end
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync(images) end)
+        end)
+    end
+    local function activeEntries()
+        local s=self.lastState or {}
+        local entries=self.page=="arena" and mapButtons or modeButtons
+        local ids=self.page=="arena" and (s.mapChoices or {}) or Arcade.ballotOrder(s.eventMode)
+        local list={}; for _,id in ipairs(ids) do if entries[id] then table.insert(list,entries[id]) end end
+        return list
     end
     local function focus()
-        local state=self.lastState or {}
-        local list=activeEntries()
-        local id=if self.page=="arena" then state.vote else state.modeVote
-        if self.page=="mode" and id and id~="solo" and id~="teams" then id="event" end
-        local e=id and list[id] or ordered(list)[1]
-        if client and e and (gamepad() or (GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel))) then GuiService.SelectedObject=e.button end
+        if not client then return end
+        local s=self.lastState or {}; local list=activeEntries()
+        local id=if self.page=="arena" then s.vote else s.modeVote
+        local e=list[1]
+        for _,entry in ipairs(list) do if entry.id==id then e=entry end end
+        if e and (gamepad() or (GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel))) then GuiService.SelectedObject=e.button end
     end
-    local function page()
-        local arena=self.page=="arena"
-        for _,e in pairs(mapButtons) do e.button.Visible=arena; e.button.Selectable=arena; e.button.Active=arena end
-        for _,e in pairs(modeButtons) do e.button.Visible=not arena; e.button.Selectable=not arena; e.button.Active=not arena end
-        title.Text=arena and "1 / 2  CHOOSE ARENA" or "2 / 2  CHOOSE MODE"
-        tabs.arena.Visible=not arena; tabs.arena.Selectable=not arena; tabs.arena.Active=not arena
-        tabs.mode.Text=arena and "Next: mode ›" or "Done"
-        close.Text="Close"
-        local list=ordered(activeEntries())
-        close.NextSelectionDown=list[1].button; tabs.mode.NextSelectionUp=list[#list].button; tabs.arena.NextSelectionUp=list[1].button
-        tabs.mode.NextSelectionLeft=not arena and tabs.arena or nil; tabs.arena.NextSelectionRight=tabs.mode
+    local function cards()
+        local p=self.plan; local list=activeEntries()
+        for _,entries in ipairs({mapButtons,modeButtons}) do
+            for _,e in pairs(entries) do e.button.Visible=false; e.button.Active=false; e.button.Selectable=false end
+        end
+        if not p then return end
+        local cols,h=p.cols,p.cardHeight
+        local cw=p.panel.w/cols-10
+        for i,e in ipairs(list) do
+            e.button.Visible=true; e.button.Active=true; e.button.Selectable=true
+            e.button.Position=UDim2.new((i-1)%cols/cols,5,0,p.rowY+math.floor((i-1)/cols)*(h+6))
+            e.button.Size=UDim2.new(1/cols,-10,0,h)
+            local stacked=cols==1
+            local small=cw<140
+            if stacked then
+                local aw=math.floor(cw*.47)
+                e.preview.Position=UDim2.fromOffset(4,4); e.preview.Size=UDim2.fromOffset(aw-6,h-8)
+                e.title.Position=UDim2.fromOffset(aw+5,6); e.title.Size=UDim2.fromOffset(cw-aw-12,math.min(40,h-38)); e.title.TextSize=cw<310 and 14 or 17
+                e.sub.Position=UDim2.fromOffset(aw+5,math.min(46,h-36)); e.sub.Size=UDim2.fromOffset(cw-aw-12,17); e.sub.TextSize=11; e.sub.Visible=h>=77
+                e.count.Position=UDim2.fromOffset(aw+5,h-22); e.count.Size=UDim2.fromOffset(cw-aw-12,18); e.count.TextSize=12
+                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(68,aw-10),18)
+            else
+                local textH=small and 52 or 67
+                local ah=math.max(20,h-textH-6)
+                e.preview.Position=UDim2.fromOffset(4,4); e.preview.Size=UDim2.new(1,-8,0,ah)
+                e.title.Position=UDim2.fromOffset(7,ah+7); e.title.Size=UDim2.new(1,-14,0,small and 25 or 28); e.title.TextSize=small and 11 or (cw<220 and 15 or 18)
+                e.sub.Position=UDim2.fromOffset(7,ah+36); e.sub.Size=UDim2.new(1,-14,0,16); e.sub.TextSize=cw<220 and 11 or 13
+                e.sub.Visible=not small and h>=105
+                e.count.Position=UDim2.new(0,7,1,-19); e.count.Size=UDim2.new(1,-14,0,16); e.count.TextSize=small and 10 or 13
+                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(76,cw-14),18)
+            end
+            e.selected.TextSize=small and 10 or 12
+            e.button.NextSelectionLeft=(i-1)%cols~=0 and list[i-1] and list[i-1].button or nil
+            e.button.NextSelectionRight=i%cols~=0 and list[i+1] and list[i+1].button or nil
+            e.button.NextSelectionUp=list[i-cols] and list[i-cols].button or close
+            e.button.NextSelectionDown=list[i+cols] and list[i+cols].button or close
+        end
+        close.NextSelectionDown=list[1] and list[1].button or nil
     end
     function self.choose(category,id)
-        if not self.eligible or not self.opened or self.page~=category then return false end
-        if category=="arena" and mapButtons[id] then self.pendingArena=id; action:FireServer("vote",id); self.refresh(); return true end
-        if category=="mode" and modeButtons[id] then
-            local eventMode=Arcade.ballotOrder(self.lastState and self.lastState.eventMode)[3]
-            local choice=id=="event" and eventMode or id
-            if table.find(Arcade.ballotOrder(eventMode),choice) then self.pendingMode=choice; action:FireServer("mode",choice); self.refresh(); return true end
-        end
-        return false
-    end
-    function self.setPage(key)
-        if key~="arena" and key~="mode" then return end
-        self.page=key; page(); self.refresh(); if self.opened then focus() end
+        local s=self.lastState
+        if not self.eligible or not self.opened or not s or self.page~=category then return false end
+        local deadline=category=="arena" and s.mapVoteEndsAt or s.endsAt
+        if deadline and workspace:GetServerTimeNow()>=deadline then return false end
+        local allowed=category=="arena" and s.mapChoices or Arcade.ballotOrder(s.eventMode)
+        if not allowed or not table.find(allowed,id) then return false end
+        self.pending=id; self.pendingAt=os.clock(); action:FireServer(category=="arena" and "vote" or "mode",id); self.refresh()
+        return true
     end
     function self.layout(p)
         self.plan=p; self.replacesDock=true
@@ -175,115 +264,99 @@ function C.create(gui,action)
         queue.NextSelectionRight=invite; invite.NextSelectionLeft=queue; queue.NextSelectionDown=locker; invite.NextSelectionDown=career
         queue.NextSelectionUp=open; invite.NextSelectionUp=watch
         goal.Position=UDim2.fromOffset(6,98); goal.Size=UDim2.new(1,-12,0,15); goal.TextSize=p.dock.w<340 and 10 or 12
-        title.Position=UDim2.fromOffset(10,0); title.Size=UDim2.new(1,-126,0,44); title.TextSize=p.panel.w<340 and 12 or 17
-        timer.Position=UDim2.new(1,-114,0,0); timer.Size=UDim2.fromOffset(52,44); timer.TextSize=15
-        close.Position=UDim2.new(1,-60,0,0); close.Size=UDim2.fromOffset(56,44)
-        for _,entries in ipairs({mapButtons,modeButtons}) do
-            local list=ordered(entries); local cols=p.cols
-            local mode=entries==modeButtons
-            local contentH=p.rows*p.cardHeight+(p.rows-1)*6
-            local h=mode and math.min(200,math.floor((contentH-(math.ceil(3/cols)-1)*6)/math.ceil(3/cols))) or p.cardHeight
-            local offset=mode and math.floor((contentH-(math.ceil(3/cols)*h+(math.ceil(3/cols)-1)*6))/2) or 0
-            for i,e in ipairs(list) do
-                e.button.Position=UDim2.new((i-1)%cols/cols,5,0,p.rowY+offset+math.floor((i-1)/cols)*(h+6)); e.button.Size=UDim2.new(1/cols,-10,0,h)
-                local preview=e.preview and h>=76
-                if e.preview then e.preview.Visible=preview==true; e.preview.Position=UDim2.fromOffset(4,4); e.preview.Size=UDim2.new(1,-8,0,h-50) end
-                local y=preview and h-46 or 3
-                local small=p.panel.w/cols<135
-                e.title.Position=UDim2.fromOffset(7,y); e.title.Size=UDim2.new(1,-14,0,small and 27 or 22); e.title.TextSize=small and 11 or 15
-                e.sub.Position=UDim2.fromOffset(7,y+(small and 25 or 22)); e.sub.Size=UDim2.new(1,-65,0,16); e.sub.TextSize=small and 9 or 11
-                e.sub.Visible=not small and h>=48
-                e.count.Position=UDim2.new(1,-52,0,h-20); e.count.Size=UDim2.fromOffset(48,16); e.count.TextSize=11
-                e.selected.Position=UDim2.fromOffset(4,4); e.selected.Size=UDim2.new(1,-8,0,15); e.selected.Visible=preview==true
-                if not preview then e.title.Size=UDim2.new(1,-14,0,math.min(27,h-23)) end
-                local rowStart=(i-1)%cols==0; local rowEnd=i%cols==0
-                e.button.NextSelectionLeft=not rowStart and list[i-1] and list[i-1].button or nil
-                e.button.NextSelectionRight=not rowEnd and list[i+1] and list[i+1].button or nil
-                e.button.NextSelectionUp=list[i-cols] and list[i-cols].button or close
-                e.button.NextSelectionDown=list[i+cols] and list[i+cols].button or tabs.mode
-            end
-        end
-        tabs.arena.Position=UDim2.fromOffset(5,p.footerY); tabs.arena.Size=UDim2.fromOffset(math.min(110,math.floor(p.panel.w*.30)),44)
-        tabs.mode.Position=UDim2.new(1,-math.min(160,math.floor(p.panel.w*.45))-5,0,p.footerY); tabs.mode.Size=UDim2.fromOffset(math.min(160,math.floor(p.panel.w*.45)),44)
-        footer.Position=UDim2.new(.32,0,0,p.footerY); footer.Size=UDim2.new(.22,0,0,44); footer.TextSize=10; footer.TextWrapped=true
-        tabs.arena.NextSelectionRight=tabs.mode; tabs.mode.NextSelectionLeft=self.page=="mode" and tabs.arena or nil
-        page(); self.refresh()
+        title.Position=UDim2.fromOffset(10,3); title.Size=UDim2.new(1,-120,0,28); title.TextSize=p.panel.w<340 and 14 or 21
+        subtitle.Position=UDim2.fromOffset(10,31); subtitle.Size=UDim2.new(1,-20,0,24); subtitle.TextSize=p.panel.w<340 and 11 or 14
+        timer.Position=UDim2.new(1,-116,0,2); timer.Size=UDim2.fromOffset(52,40); timer.TextSize=22
+        close.Position=UDim2.new(1,-60,0,2); close.Size=UDim2.fromOffset(56,44)
+        subtitle.Size=UDim2.new(1,-120,0,23)
+        progress.Position=UDim2.fromOffset(8,58); progress.Size=UDim2.new(1,-16,0,4)
+        footer.Position=UDim2.fromOffset(8,p.footerY); footer.Size=UDim2.new(1,-16,0,24); footer.TextSize=p.panel.w<340 and 11 or 13
+        cards(); self.refresh()
     end
     function self.sync(voting)
+        local was=panel.Visible
         panel.Visible=voting; shade.Visible=voting
         if client and not voting and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then GuiService.SelectedObject=nil end
+        if voting and (not was or self.focusPending) then self.focusPending=false; focus() end
     end
     function self.setOpen(value)
-        local was=self.opened
         self.opened=value==true and self.eligible
-        if self.opened and not was then self.page="arena"; page() end
+        self.focusPending=self.opened
         self.sync(self.opened); self.refresh()
         if self.changed then self.changed(self.opened) end
-        if self.opened then focus() elseif gamepad() and self.eligible then GuiService.SelectedObject=open end
+        if not self.opened and gamepad() and self.eligible then GuiService.SelectedObject=open end
     end
     function self.refresh()
         local s=self.lastState; if not s then return end
-        local remain=math.max(0,math.ceil(s.endsAt and s.endsAt-workspace:GetServerTimeNow() or s.seconds or 0))
+        local t=workspace:GetServerTimeNow()
+        local remain=math.max(0,math.ceil(s.endsAt and s.endsAt-t or s.seconds or 0))
+        local stageDeadline=self.page=="arena" and s.mapVoteEndsAt or s.endsAt
+        local duration=self.page=="arena" and Rules.MapVoteSeconds or Rules.ModeVoteSeconds
+        local stageRemain=stageDeadline and math.max(0,math.ceil(stageDeadline-t)) or 0
         local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
         if s.phase=="WAITING" then status.Text="Ready to play"
         elseif s.phase=="INTERMISSION" then status.Text="Next round\n"..timeText(remain)
         elseif s.phase=="RESULTS" then status.Text=s.queued and ("Next ~"..timeText(remain+Rules.Intermission)) or "Round complete"
         elseif s.phase=="PLAYING" then status.Text=s.queued and ("Next ~"..timeText(remain+Rules.ResultsSeconds+Rules.Intermission)) or ("Live "..timeText(remain))
         else status.Text="Starting "..timeText(remain) end
-        open.Text="Vote  •  "..remain.."s"; timer.Text=remain.."s"; timer.TextColor3=remain<=5 and c.gold or c.cyan
+        title.Text=self.page=="arena" and "1 / 2  MAP VOTE" or "2 / 2  MODE VOTE"
+        subtitle.Text=self.page=="arena" and "Choose the next arena" or ("Arena: "..(names[s.lockedMap] or "Selecting…"))
+        open.Text=(self.page=="arena" and "Map vote" or "Mode vote").."  •  "..stageRemain.."s"
+        timer.Text=stageRemain.."s"; timer.TextColor3=stageRemain<=3 and c.gold or c.cyan
+        fill.Size=UDim2.fromScale(math.clamp(stageDeadline and (stageDeadline-t)/duration or 0,0,1),1); fill.BackgroundColor3=timer.TextColor3
         queue.Text=s.queued and "LEAVE" or "PLAY"; queue.BackgroundColor3=s.queued and c.button or c.selected
         auto.Text=s.autoJoin and "Repeat on" or "Repeat off"
         local mission=nil
         for _,m in ipairs(s.profile and s.profile.daily or {}) do if not m.done then mission=m; break end end
         local labels={daily_matches="Matches",daily_bank="Banked points",daily_orbs="Orbs collected"}
         goal.Text=mission and ("Daily: "..(labels[mission.id] or mission.name).." "..mission.value.."/"..mission.goal.."  +"..mission.xp.." XP") or "Daily goals"
-        if s.activity and s.activity.start then goal.Text="Orb Sprint  "..(s.activity.next-1).."/"..#s.activity.order.."  •  "..math.max(0,math.ceil(s.activity.deadline-workspace:GetServerTimeNow())).."s"
-        elseif s.trial and s.trial.start then goal.Text="Parkour  "..(s.trial.next-1).."/"..(s.trialCount or 11).."  •  "..string.format("%.1fs",workspace:GetServerTimeNow()-s.trial.start) end
-        local function paint(e,picked,n,pending)
-            e.button.BackgroundColor3=picked and c.selected or c.button; e.stroke.Transparency=picked and 0 or .65
-            e.stroke.Color=picked and c.cyan or e.accent; e.title.TextColor3=picked and c.cyan or c.white
-            e.count.Text=tostring(n).." vote"..(n==1 and "" or "s")
-            e.selected.Text=pending and "SENDING" or (picked and "VOTED" or "")
-        end
-        for id,e in pairs(mapButtons) do paint(e,s.vote==id,(s.counts or {})[id] or 0,self.pendingArena==id and s.vote~=id) end
-        local eventMode=Arcade.ballotOrder(s.eventMode)[3]
-        for id,e in pairs(modeButtons) do
-            local actual=id=="event" and eventMode or id; e.heading=B.modeNames[actual]; e.title.Text=e.heading
-            e.caption=id=="event" and ("Event: "..B.modeGoals[actual]) or B.modeGoals[actual]; e.sub.Text=e.caption; e.accent=UI.mode[actual]
-            paint(e,s.modeVote==actual,(s.modeCounts or {})[actual] or 0,self.pendingMode==actual and s.modeVote~=actual)
-        end
+        if s.activity and s.activity.start then goal.Text="Orb Sprint  "..(s.activity.next-1).."/"..#s.activity.order.."  •  "..math.max(0,math.ceil(s.activity.deadline-t)).."s"
+        elseif s.trial and s.trial.start then goal.Text="Parkour  "..(s.trial.next-1).."/"..(s.trialCount or 11).."  •  "..string.format("%.1fs",t-s.trial.start) end
         local picked=if self.page=="arena" then s.vote else s.modeVote
-        local pending=if self.page=="arena" then self.pendingArena else self.pendingMode
-        footer.Text=pending and pending~=picked and "Sending…" or (picked and "Vote saved" or (self.page=="mode" and s.vote and "Arena saved" or "Optional"))
+        if self.pending==picked or (self.pendingAt and os.clock()-self.pendingAt>1.2) then self.pending=nil; self.pendingAt=nil end
+        local counts=self.page=="arena" and s.counts or s.modeCounts
+        for _,e in ipairs(activeEntries()) do
+            local selected=picked==e.id
+            local n=(counts or {})[e.id] or 0
+            e.button.BackgroundColor3=selected and c.selected or c.button; e.stroke.Transparency=selected and 0 or .65
+            e.stroke.Color=selected and c.cyan or e.accent; e.title.TextColor3=selected and c.cyan or c.white
+            e.count.Text=tostring(n).." vote"..(n==1 and "" or "s")
+            local isEvent=self.page=="mode" and e.id~="solo" and e.id~="teams"
+            e.selected.Text=self.pending==e.id and "SENDING" or (selected and "VOTED" or (isEvent and "EVENT" or ""))
+            e.selected.Visible=e.selected.Text~=""
+        end
+        footer.Text=self.pending and "Sending vote…" or (picked and "Vote saved • Change until time runs out" or "Vote optional • Advances automatically")
     end
     function self.update(s)
-        self.lastState=s
-        self.eligible=s.phase=="INTERMISSION" and s.queued
-        if not self.eligible then self.opened=false; self.pendingArena=nil; self.pendingMode=nil; self.sync(false) end
-        if self.pendingArena and self.pendingArena==s.vote then
-            self.pendingArena=nil
-            if self.opened and self.page=="arena" then self.setPage("mode") end
+        local stage=s.phase=="INTERMISSION" and s.voteStage or nil
+        local eligible=stage~=nil and s.queued==true
+        local changed=eligible and (self.stage~=stage or self.intermissionEnd~=s.endsAt or not self.eligible)
+        self.lastState=s; self.eligible=eligible; self.stage=stage; self.intermissionEnd=s.endsAt
+        if not eligible then
+            self.opened=false; self.pending=nil; self.pendingAt=nil; self.sync(false)
+        elseif changed then
+            self.page=stage; self.pending=nil; self.pendingAt=nil
+            -- Keep a running minigame uninterrupted; the contextual action
+            -- still opens the current ballot. A new stage normally auto-opens.
+            self.opened=not (s.activity and s.activity.start) and not (s.trial and s.trial.start)
+            self.focusPending=self.opened; cards()
         end
-        if self.pendingMode==s.modeVote then self.pendingMode=nil end
         self.refresh()
     end
     function self.toggleAuto()
         if not self.lastState then return false end
         action:FireServer("autoJoin",not self.lastState.autoJoin); return true
     end
-    tabs.arena.Activated:Connect(function() self.setPage("arena") end)
-    tabs.mode.Activated:Connect(function() if self.page=="arena" then self.setPage("mode") else self.setOpen(false) end end)
     open.Activated:Connect(function() self.setOpen(true) end)
     close.Activated:Connect(function() self.setOpen(false) end)
-    -- Arrow keys/Enter explicitly navigate the ballot without traversing
-    -- native Roblox controls or the hidden dock. Gamepad uses NextSelection.
     local CAS=game:GetService("ContextActionService")
     local function keyboard(_,input,key)
         if not self.opened or not panel.Visible then return Enum.ContextActionResult.Pass end
         if input~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
         local current=GuiService.SelectedObject
         if not current or not current:IsDescendantOf(panel) or not current.Visible or not current.Selectable then
-            current=ordered(activeEntries())[1].button; GuiService.SelectedObject=current
+            local first=activeEntries()[1]; if not first then return Enum.ContextActionResult.Sink end
+            current=first.button; GuiService.SelectedObject=current
             if key.KeyCode~=Enum.KeyCode.Return and key.KeyCode~=Enum.KeyCode.KeypadEnter then return Enum.ContextActionResult.Sink end
         end
         local direction={ [Enum.KeyCode.Left]="NextSelectionLeft",[Enum.KeyCode.Right]="NextSelectionRight",[Enum.KeyCode.Up]="NextSelectionUp",[Enum.KeyCode.Down]="NextSelectionDown" }
@@ -293,9 +366,7 @@ function C.create(gui,action)
             if target and target.Visible and target.Selectable and target:IsDescendantOf(panel) then GuiService.SelectedObject=target end
         elseif key.KeyCode==Enum.KeyCode.Return or key.KeyCode==Enum.KeyCode.KeypadEnter then
             if current==close then self.setOpen(false)
-            elseif current==tabs.arena then self.setPage("arena")
-            elseif current==tabs.mode then if self.page=="arena" then self.setPage("mode") else self.setOpen(false) end
-            else for id,e in pairs(activeEntries()) do if e.button==current then self.choose(self.page,id); break end end end
+            else for _,e in ipairs(activeEntries()) do if e.button==current then self.choose(self.page,e.id); break end end end
         end
         return Enum.ContextActionResult.Sink
     end
@@ -303,9 +374,8 @@ function C.create(gui,action)
         CAS:BindActionAtPriority("OrbRushBallotKeyboard",keyboard,false,Enum.ContextActionPriority.High.Value+1,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.Up,Enum.KeyCode.Down,Enum.KeyCode.Return,Enum.KeyCode.KeypadEnter)
         gui.Destroying:Connect(function() CAS:UnbindAction("OrbRushBallotKeyboard") end)
     end
-    page()
     self.dock=dock; self.panel=panel; self.shade=shade; self.context=context; self.queue=queue; self.profile=career; self.open=open; self.close=close
-    self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
+    self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.status=status
     self.goal=goal; self.invite=invite; self.locker=locker; self.goals=goals; self.ranks=ranks; self.watch=watch
     return self
 end

@@ -666,14 +666,32 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
     assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==3 and b.dock.w*.27-6>=44 and b.panel.h>=168 and b.cardHeight>=44)
     assert(L.fits(b.context,w,h) and not L.overlap(b.context,b.dock) and b.replacesDock)
-    assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
-    assert(b.footerY+44<=b.panel.h)
+    assert(b.headerHeight==62 and b.rows*b.cols==3 and b.rowY+b.rows*b.cardHeight+(b.rows-1)*6+4==b.footerY)
+    assert(b.footerY+28<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=760 and b.dock.w<=460)
+    assert(b.panel.w<=940 and b.dock.w<=460)
 end
-assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="arena"})=="Map vote")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="mode"})=="Mode vote")
+assert(R.MapVoteSeconds==8 and R.ModeVoteSeconds==7 and R.MapVoteSeconds+R.ModeVoteSeconds==R.Intermission)
+assert(R.voteStage(7.999,8,15)=="arena" and R.voteStage(8,8,15)=="mode" and R.voteStage(14.999,8,15)=="mode" and R.voteStage(15,8,15)==nil)
+for _,previous in ipairs(R.Maps) do
+    for seed=1,60 do
+        local state=seed
+        local offers=R.ballotMaps(previous,function(n) state=(state*48271)%2147483647; return state%n+1 end)
+        assert(#offers==3 and not table.find(offers,previous))
+        assert(offers[1]~=offers[2] and offers[1]~=offers[3] and offers[2]~=offers[3])
+        local winner,counts=R.mapBallotVote({a=offers[2],b=offers[2],c=previous},offers)
+        assert(winner==offers[2] and counts[offers[2]]==2 and counts[previous]==nil)
+        assert(R.mapBallotVote({},offers)==offers[1])
+        assert(R.mapBallotVote({a=offers[1],b=offers[2]},offers)==offers[1])
+    end
+end
+local initial=R.ballotMaps(nil,function(n) return n end)
+assert(#initial==3 and initial[1]=="stadium")
+print("ORB_TIMED_BALLOT_PASS")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
 assert(Ballot.stateText({phase="WAITING",queued=false})=="Ready to play")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
