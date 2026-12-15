@@ -42,5 +42,15 @@ controller attached should stay on the lighter budget.
 
 The isolated clarity smoke suite (engine, client, six arena placement probes
 and six full-match probes, no publication) is allowed on
-`orb-rush/launch-polish`; request revision 42. It is the first full cloud run
-since the bot redesign merged.
+`orb-rush/launch-polish`. It is the first full cloud run since the bot
+redesign merged.
+
+The first run (revision 42) failed one check: on Frost, a bot sent to an orb
+past a short launch ring walked instead of flying. Cause: during the bots'
+imperfect-aim pass they steer toward a point up to 4.5 studs off the orb, and
+ring and pad decisions were judged against that point; on Frost's short ring
+(0.49 s flight, orb 23.6 studs away) the offset tipped the choice. Ring and pad
+decisions now use the orb's real position; steering keeps the wobble. Revision
+44 passed all 14 probes (engine, client, six arena placements, six full
+matches): run 49645222762. The seeded bot benchmark was not rerun for this
+change; it affects only route choice while aiming at an orb.
