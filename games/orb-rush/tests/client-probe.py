@@ -43,6 +43,7 @@ modules=[
     ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("OrbJewels","src/server/OrbJewels.luau",{}),
     ("OrbArt","src/client/OrbArt.luau",{'require(game:GetService("ReplicatedStorage").Shared.Rules)':"Rules"}),
+    ("GroundShadows","src/client/GroundShadows.luau",{}),
     ("CameraClarity","src/client/CameraClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("PresentationRules","src/shared/PresentationRules.luau",{}),
     ("VisualInterpolation","src/client/VisualInterpolation.luau",{'require(game:GetService("ReplicatedStorage").Shared.PresentationRules)':"PresentationRules"}),
@@ -51,7 +52,7 @@ modules=[
     ("TrainingDemonstration","src/client/TrainingDemonstration.luau",{'require(game:GetService("ReplicatedStorage").Shared.TutorialDemo)':"TutorialDemo"}),
     ("WorldHolograms","src/client/WorldHolograms.luau",{"require(RS.Shared.EventFormation)":"EventFormation","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.TrainingDemonstration)":"TrainingDemonstration"}),
     ("Guidance","src/client/Guidance.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.Experience)":"Experience"}),
-    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.ClarityPlan)":"ClarityPlan","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.WorldHolograms)":"WorldHolograms","require(script.Parent.SignatureFX)":"SignatureFX"}),
+    ("WorldVisuals","src/client/WorldVisuals.luau",{"require(RS.Shared.Rules)":"Rules","require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.ClarityPlan)":"ClarityPlan","require(RS.Shared.Career)":"Career","require(script.Parent.EffectPool)":"EffectPool","require(script.Parent.OrbArt)":"OrbArt","require(script.Parent.GroundShadows)":"GroundShadows","require(script.Parent.WorldHolograms)":"WorldHolograms","require(script.Parent.SignatureFX)":"SignatureFX"}),
 ]
 chunks=['''local __Presentation={create=function() return {enabled=true} end}
 local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
