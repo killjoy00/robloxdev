@@ -153,7 +153,7 @@ view.careerPanel:render(true)
 assert(view.career:FindFirstChild("Career content"):FindFirstChild("Item starter_bundle",true),"missing bundle")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
-local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}
+local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1,start=100},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}
 guide.update(state,root,100)
 assert(string.find(view.guideText.Text,"PRACTICE BANK",1,true) and view.arrow.Visible,"first bank guidance missing")
 state.tutorial=0; guide.update(state,root,101)
