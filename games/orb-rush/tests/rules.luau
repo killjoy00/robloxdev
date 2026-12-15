@@ -664,17 +664,18 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==142 and b.dockRows==2 and b.dockCols==5 and b.dock.w/5-6>=44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==3 and b.dock.w*.27-6>=44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(L.fits(b.context,w,h) and not L.overlap(b.context,b.dock) and b.replacesDock)
     assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
-    assert(b.footerY+16<=b.panel.h)
+    assert(b.footerY+44<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
     assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=510 and b.dock.w<=530)
+    assert(b.panel.w<=760 and b.dock.w<=460)
 end
 assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
-assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
+assert(Ballot.stateText({phase="WAITING",queued=false})=="Ready to play")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do

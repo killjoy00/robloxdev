@@ -352,10 +352,6 @@ function Arena.lobby(parent)
         p("Low arcade wall",side*46,1.5,50,1,3,44,shell,Enum.Material.Metal,true)
         p("Recessed edge",side*45.45,3.05,0,.16,.10,56,trim,Enum.Material.SmoothPlastic,false)
         p("Recessed edge",side*45.45,3.05,50,.16,.10,44,trim,Enum.Material.SmoothPlastic,false)
-        -- Two understated wall wings frame the arena arrival; no repeated panels.
-        local wing=p("Arrival wing",side*39,4.2,-27.3,12,8.4,.8,shell,Enum.Material.Metal,false)
-        Tags:AddTag(wing,"OrbRushCameraRelief")
-        p("Arrival accent",side*39,7.9,-26.8,10,.16,.14,Arena.Colors.cyan,Enum.Material.Neon,false)
     end
     p("North boundary",0,1.5,-28,92,3,1,shell,Enum.Material.Metal,true)
     p("Back boundary",0,1.5,72,92,3,1,shell,Enum.Material.Metal,true)
@@ -415,8 +411,43 @@ function Arena.lobby(parent)
     p("Queue kiosk accent",16.5,2.6,-9.9,9.5,.24,.25,Arena.Colors.cyan,Enum.Material.Neon,false)
     local playSign=sign("Queue sign",16.5,5.0,-12,"PLAY ORB RUSH","Join the next round",Arena.Colors.cyan,220)
     playSign.Parent.MaxDistance=70
-    local hub=sign("Lobby main sign",0,11,-15,"ORB RUSH","",ink,280)
-    hub.Parent.MaxDistance=70
+    -- The landmark is behind the north boundary, outside the playable
+    -- parkour and lobby circulation. Open framework rather than blank walls.
+    local monument=Instance.new("Folder"); monument.Name="Orb Rush landmark"; monument.Parent=folder
+    local metal=Color3.fromRGB(45,64,88)
+    local base=p("Landmark plinth",0,1.3,-32,14,2.6,8,metal,Enum.Material.Metal,false,monument)
+    p("Landmark base trim",0,2.65,-32,13,.12,7,Arena.Colors.cyan,Enum.Material.Neon,false,monument)
+    for side=-1,1,2 do
+        local support=p("Landmark support",side*5.7,6.2,-32,1.15,8.1,1.8,metal,Enum.Material.Metal,false,monument)
+        support.CFrame*=CFrame.Angles(0,0,-side*.16)
+        p("Landmark support inset",side*5.7,6.3,-31.02,.24,6.3,.16,Arena.Colors.cyan,Enum.Material.Neon,false,monument).Transparency=.28
+    end
+    local center=Vector3.new(0,12,z-32)
+    local core=part(monument,"Landmark orb",Vector3.new(5.7,5.7,5.7),CFrame.new(center),Arena.Colors.cyan,Enum.Material.Neon,false)
+    core.Shape=Enum.PartType.Ball
+    local inner=part(monument,"Landmark inner jewel",Vector3.new(3.4,3.4,3.4),CFrame.new(center),Color3.fromRGB(232,255,255),Enum.Material.Neon,false)
+    inner.Shape=Enum.PartType.Ball; core.Transparency=.2
+    local glow=Instance.new("PointLight"); glow.Color=Arena.Colors.cyan; glow.Brightness=2.3; glow.Range=29; glow.Shadows=false; glow.Parent=core
+    Tags:AddTag(core,"OrbRushAmbientLight")
+    for i=0,15 do
+        local angle=i*math.pi/8
+        local pos=center+Vector3.new(math.cos(angle)*5.35,math.sin(angle)*5.35,0)
+        local segment=part(monument,"Orb ring",Vector3.new(2.18,.52,.7),CFrame.new(pos)*CFrame.Angles(0,0,angle+math.pi/2),metal,Enum.Material.Metal,false)
+        local accent=part(monument,"Orb ring light",Vector3.new(1.66,.13,.14),segment.CFrame*CFrame.new(0,0,.42),i%4==0 and Arena.Colors.gold or Arena.Colors.cyan,Enum.Material.Neon,false)
+        accent.Transparency=.18
+    end
+    local hub=sign("Lobby main sign",0,18.7,-32,"ORB RUSH","",ink,280); hub.Parent.MaxDistance=76
+    -- Destination alcoves: side columns, backlit canopy and shelving, with
+    -- no rear wall, floor text, additional signs or blocked approach.
+    for _,spec in ipairs({{-16.5,Arena.Colors.purple},{16.5,Arena.Colors.cyan}}) do
+        local x,col=spec[1],spec[2]
+        for side=-1,1,2 do
+            p("Alcove post",x+side*5.6,3.7,-14.7,.65,7.4,1.2,metal,Enum.Material.Metal,false)
+            p("Alcove light",x+side*5.6,3.7,-13.98,.18,6.1,.10,col,Enum.Material.Neon,false).Transparency=.25
+        end
+        p("Alcove canopy",x,7.4,-12.8,12.1,.65,5.3,metal,Enum.Material.Metal,false)
+        p("Alcove fascia",x,7.13,-10.05,11.6,.16,.12,col,Enum.Material.Neon,false)
+    end
     -- Warm local lighting makes the destinations readable without changing arena lighting.
     for _,spec in ipairs({{-16.5,Arena.Colors.purple},{16.5,Arena.Colors.cyan},{0,ink}}) do
         local lightAnchor=p("Lobby light anchor",spec[1],7,-8,.2,.2,.2,spec[2],Enum.Material.SmoothPlastic,false)

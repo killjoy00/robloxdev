@@ -74,7 +74,7 @@ function Panel.create(parent,remote,presentation)
         if not self.snapshot then return end
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
-        local bits={self.tab,self.slot,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,p.deposit or "pulse",progress.xp,tostring(presentation.enabled)}
+        local bits={self.tab,self.slot,tostring(s.autoJoin==true),p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,p.deposit or "pulse",progress.xp,tostring(presentation.enabled)}
         local arcade=p.arcadeBests or {}
         table.insert(bits,arcade.parkour or 0); table.insert(bits,arcade.sprint or 0)
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
@@ -116,6 +116,16 @@ function Panel.create(parent,remote,presentation)
                 local nextHeading=text(nextCard,"NEXT UNLOCK",10,muted,true); nextHeading.Position=UDim2.fromOffset(10,4); nextHeading.Size=UDim2.new(1,-20,0,14)
                 local unlock=text(nextCard,nextItem.name.."  •  Level "..nextItem.level,15,gold,true); unlock.Position=UDim2.fromOffset(10,21); unlock.Size=UDim2.new(1,-20,0,27)
             else line("All level-based cosmetics unlocked",gold,true) end
+            local repeatRow=row(56)
+            local repeatTitle=text(repeatRow,"Repeat matchmaking",14,white,true)
+            repeatTitle.Position=UDim2.fromOffset(10,3); repeatTitle.Size=UDim2.new(1,-110,0,24)
+            local repeatSub=text(repeatRow,"Session only",11,muted,false)
+            repeatSub.Position=UDim2.fromOffset(10,27); repeatSub.Size=UDim2.new(1,-110,0,20)
+            local repeating=s.autoJoin==true
+            local repeatButton=button(repeatRow,repeating and "ON" or "OFF")
+            repeatButton.Position=UDim2.new(1,-94,0,6); repeatButton.Size=UDim2.fromOffset(84,44)
+            repeatButton.BackgroundColor3=repeating and UI.color.selected or UI.color.button
+            repeatButton.Activated:Connect(function() remote:FireServer("autoJoin",not repeating) end)
             line("PERSONAL RECORDS",cyan,true)
             metrics({{"PERSONAL BEST",p.best,gold},{"RANKED SOLO",p.soloBest}})
             metrics({{"MATCHES",p.rounds},{"WINS",p.wins,UI.color.success}})

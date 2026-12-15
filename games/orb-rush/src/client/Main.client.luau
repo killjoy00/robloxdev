@@ -90,8 +90,8 @@ local function visibility()
     if not lobby or showCareer then quickPlay.opened=false end
     local voting=lobby and quickPlay.opened and quickPlay.eligible and not showCareer
     local profileOpen=lobby and showCareer
-    vote.Visible=voting
-    quickPlay.dock.Visible=lobby and not profileOpen and not (voting and ballotPlan.replacesDock)
+    quickPlay.sync(voting)
+    quickPlay.dock.Visible=lobby and not profileOpen and not voting
     career.Visible=profileOpen
     queueToggle.Visible=true
     closeCareer.Visible=profileOpen
@@ -108,7 +108,7 @@ local function visibility()
     -- restore the player's prior chat state immediately when closed.
     chatFocus.set(voting or profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
-    setCompactPlayerList(compact and (state.inMatch or result.Visible))
+    setCompactPlayerList(voting or (compact and (state.inMatch or result.Visible)))
     local scoreModal=state.playing and showScores and plan.short
     top.Visible=(state.inMatch or result.Visible) and not scoreModal
     dash.Visible=state.playing or (lobby and not state.queued and state.tutorial==2 and not profileOpen and not voting and not cameraFX.watching)
@@ -120,7 +120,13 @@ local function visibility()
     if scoreModal then toggle.Position=UDim2.fromOffset(plan.scoreButton.x,4) end
     lead.Visible=state.playing and (not compact or showScores)
     local canWatch=lobby and state.phase=="PLAYING" and not profileOpen and not voting
-    spectate.Visible=true; spectate.Active=canWatch; spectate.Selectable=canWatch; spectate.AutoButtonColor=canWatch
+    local canVote=lobby and quickPlay.eligible and not profileOpen and not voting
+    quickPlay.context.Visible=canVote or canWatch
+    quickPlay.open.Visible=canVote; quickPlay.open.Active=canVote; quickPlay.open.Selectable=canVote
+    spectate.Visible=canWatch; spectate.Active=canWatch; spectate.Selectable=canWatch; spectate.AutoButtonColor=canWatch
+    queueToggle.NextSelectionUp=canVote and quickPlay.open or (canWatch and spectate or nil)
+    quickPlay.invite.NextSelectionUp=queueToggle.NextSelectionUp
+    quickPlay.open.NextSelectionDown=queueToggle; spectate.NextSelectionDown=queueToggle
     spectate.TextColor3=canWatch and white or muted
     spectate.Text=cameraFX.watching and "Next view" or "Watch"
     if not canWatch and cameraFX.watching then cameraFX:restore(); watchingName=nil end
@@ -204,7 +210,7 @@ CAS:BindAction("OrbRushMenu",function(_,input)
     elseif showCareer then
         showCareer=false; visibility(); GuiService.SelectedObject=careerToggle
     elseif quickPlay.dock.Visible or vote.Visible then
-        if quickPlay.eligible then quickPlay.setOpen(not quickPlay.opened); if quickPlay.opened then selectVisible(vote) else GuiService.SelectedObject=quickPlay.eligible and quickPlay.open or queueToggle end
+        if quickPlay.eligible then quickPlay.setOpen(not quickPlay.opened); if not quickPlay.opened then GuiService.SelectedObject=quickPlay.open end
         else showCareer=not showCareer; visibility(); if showCareer then selectVisible(career) else GuiService.SelectedObject=queueToggle end end
     end
     return Enum.ContextActionResult.Sink
@@ -402,6 +408,6 @@ RunService.RenderStepped:Connect(function(dt)
     if prefs.minimap and not showScores and (not plan or plan.h>=300) then minimap.update(state,root,t) else minimap.frame.Visible=false end
     guidance.update(state,root,t)
 end)
-career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false; queueToggle.Visible=false; quickPlay.dock.Visible=false
+career.Visible=false; result.Visible=false; vote.Visible=false; lead.Visible=false; dash.Visible=false; toggle.Visible=false; guide.Visible=false; queueToggle.Visible=false; quickPlay.dock.Visible=false; quickPlay.context.Visible=false; quickPlay.shade.Visible=false
 if RunService:IsStudio() then require(script.Parent:WaitForChild("StudioAudit")).start(gui,stateEvent,fxEvent) end
 actionEvent:FireServer("ready")

@@ -36,14 +36,19 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
         else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=100 and billboards<=6 and displays==1 and prompts==3 and floorLabels==17,"lobby clutter or lost destinations")
+assert(parts<=145 and billboards<=6 and displays==1 and prompts==3 and floorLabels==17,"lobby clutter or lost destinations")
+local landmark=lobby.folder:FindFirstChild("Orb Rush landmark")
+assert(landmark and landmark:FindFirstChild("Landmark orb") and landmark:FindFirstChild("Landmark plinth"),"missing focal landmark")
+for _,part in ipairs(landmark:GetDescendants()) do
+    if part:IsA("BasePart") then assert(not part.CanCollide and part.Position.Z<__Arena.Lobby.Z-28,"landmark overlaps playable plaza") end
+end
 assert(lobby.folder:FindFirstChild("OrbRushQueuePrompt",true) and lobby.folder:FindFirstChild("Queue sign",true))
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and lobby.activities.reflex==nil)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui"))
 local panel=lobby.board.Parent.Parent
 assert(panel.Name=="Leaderboard screen" and panel.Position.Y-panel.Size.Y/2<=3,"leaderboard must be wall-mounted")
-for _,name in ipairs({"Locker floor","Play floor","Match screen","Season screen","Champion screen","Champions sign"}) do
+for _,name in ipairs({"Locker floor","Play floor","Match screen","Season screen","Champion screen","Champions sign","Arrival wing","Arrival accent"}) do
     assert(not lobby.folder:FindFirstChild(name,true),name.." reintroduced")
 end
 assert(not lobby.folder:FindFirstChild("Training") and not lobby.folder:FindFirstChild("reflex label",true))
