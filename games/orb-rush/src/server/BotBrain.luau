@@ -14,14 +14,14 @@ local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local HumanSpeed=Rules.BaseSpeed
 local PickupValue={magnet=4,dash=2.5,jump=2.2,capacity=3}
 function Brain.board(map)
-    if not map then return {intents={},reach={}} end
+    if not map then return {intents={},reach={},firstSeen={}} end
     if not map.botBoard then
         local ray
         if map.folder then
             ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
             ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
         end
-        map.botBoard={intents={},reach={},ray=ray}
+        map.botBoard={intents={},reach={},ray=ray,firstSeen={}}
     end
     return map.botBoard
 end
@@ -102,6 +102,7 @@ local function pressure(bot,ctx,persona,orb,pos,myEta,eventOrb)
                 local teammate=(ctx.policy.sharedGoal) or (myTeam~=nil and w.teams[r.id]==myTeam)
                 local rivalEta=(d+math.abs(delta.Y)*2)/(r.speed or HumanSpeed)
                 factor=math.min(factor,Personas.contestFactor(persona,myEta,rivalEta,committed,teammate))
+                if r.human then factor=math.min(factor,Personas.playerRoom(myEta,rivalEta,d)) end
             end
         end
     end
@@ -133,10 +134,14 @@ local function perceive(bot,ctx,persona)
                 local item={orb=orb,kind=kind,generation=generation,pos=pos,elevated=elevated,event=eventOrb,value=Rules.Orbs[kind]}
                 table.insert(all,item)
                 -- Announced, active showers are on the HUD and minimap for everyone.
-                local seen=eventOrb and fresh
+                -- A newly spawned orb takes a moment to register.
+                local first=board.firstSeen[orb]
+                if not first or first.generation~=generation then first={generation=generation,at=ctx.now}; board.firstSeen[orb]=first end
+                local settled=ctx.now-first.at>=(persona.notice or 0)
+                local seen=settled and eventOrb and fresh
                 local offset=planar(pos-bot.pos)
                 local distance=offset.Magnitude
-                if not seen and Personas.notices(persona,distance,kind,false,false) then
+                if not seen and settled and Personas.notices(persona,distance,kind,false,false) then
                     local dot=(heading and distance>.1) and heading:Dot(offset.Unit) or 1
                     if Personas.visible(distance,dot) and not (ray and workspace:Raycast(eye,pos-eye,ray)) then seen=true end
                 end
@@ -165,6 +170,14 @@ local function hotNoise(bot,remaining)
 end
 -- Stable, per-robot misjudgment of an orb's worth (players misread
 -- distances and values too). Deterministic: no re-roll, so no dithering.
+-- Stable per-robot aim error for an orb: a point up to `size` studs away.
+local function aimOffset(bot,generation,size)
+    if not size or size<=0 then return nil end
+    local h=(math.abs(bot.id)*92821+(generation or 0)*68917)%3600
+    local angle=math.rad(h/10)
+    local r=size*(.35+.65*((h*7)%100)/100)
+    return Vector3.new(math.cos(angle)*r,0,math.sin(angle)*r)
+end
 local function misjudge(bot,generation,amount)
     local h=(math.abs(bot.id)*7919+(generation or 0)*104729)%1000
     return 1+amount*(h/500-1)
@@ -370,7 +383,8 @@ function Brain.update(bot,ctx)
                     if held and bestRate<=held*(1+persona.commit) then best=nil; nextPlan=plan; plan.rate=held end
                 end
                 if best then
-                    nextPlan={kind="collect",orb=best.orb,generation=best.generation,orbKind=best.kind,pos=best.pos,elevated=best.elevated,event=best.event,rate=bestRate,at=ctx.now}
+                    nextPlan={kind="collect",orb=best.orb,generation=best.generation,orbKind=best.kind,pos=best.pos,elevated=best.elevated,event=best.event,rate=bestRate,at=ctx.now,
+                        aim=not best.elevated and aimOffset(bot,best.generation,persona.aim) or nil}
                 end
             elseif not nextPlan and plan and plan.kind=="stage" then
                 nextPlan=plan
@@ -397,7 +411,13 @@ function Brain.update(bot,ctx)
     if plan and plan.kind=="collect" then
         bot.target=plan.orb; bot.targetGeneration=plan.generation
         out.goal=plan.orb.Position; out.elevated=plan.elevated; out.orb=plan.orb
-        out.key="orb"..tostring(plan.generation)
+        -- Imperfect aim: steer to roughly where the orb is; if that pass
+        -- misses, curve back to it.
+        if plan.aim and not plan.aimed then
+            local aimPoint=plan.orb.Position+plan.aim
+            if planar(aimPoint-bot.pos).Magnitude<1.5 then plan.aimed=true else out.goal=aimPoint end
+        end
+        out.key="orb"..tostring(plan.generation)..(plan.aimed and "b" or "a")
     elseif plan and plan.kind=="bank" then
         local d=plan.detour
         if d and alive(d.orb,ctx.orbs,d.generation) and carry+Rules.Orbs[d.kind]<=capacity then

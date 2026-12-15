@@ -79,15 +79,19 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     local diff=planar(dest-bot.pos)
     if diff.Magnitude<.35 then animate(bot,bot.model:GetPivot(),false,dt,now); return end
     local speed=bot.profile.speed
-    -- Robots dash along the same routes as players on their own rhythm.
-    if not ringGoal and not featureGoal and now>=bot.nextDash and diff.Magnitude>18 then
+    -- Like players, robots save the dash for rushing a load back to the bank.
+    if plan.banking and not ringGoal and not featureGoal and now>=bot.nextDash and diff.Magnitude>18 then
         bot.nextDash=now+(power=="dash" and 1.2 or bot.profile.dash); bot.boostUntil=now+.28
     end
     if featureSpeed then speed=featureSpeed elseif (bot.boostUntil or 0)>now then speed=39 elseif (bot.laneUntil or 0)>now then speed=34 end
     if plan.glance then speed*=.8 end
     local distance=math.min(speed*dt,diff.Magnitude)
     local current=bot.pos
-    local nextPos=Nav.step(bot,dest,distance,mapFolder,now,dt,plan.keepOut,(captureRadius or 9)+1.5)
+    local others
+    for _,r in ipairs(world and world.runners or {}) do
+        if r.id~=bot.id and planar(r.pos-bot.pos).Magnitude<6 then others=others or {}; table.insert(others,r.pos) end
+    end
+    local nextPos=Nav.step(bot,dest,distance,mapFolder,now,dt,plan.keepOut,(captureRadius or 9)+1.5,others)
     local progress=nextPos and (diff.Magnitude-planar(dest-nextPos).Magnitude) or 0
     if progress<distance*.12 then bot.stuck+=dt else bot.stuck=math.max(0,bot.stuck-dt*2) end
     if featureGoal and bot.stuck>.65 then Routes.cancel(bot,now,"stuck") end

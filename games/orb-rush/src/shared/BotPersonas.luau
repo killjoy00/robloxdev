@@ -17,7 +17,10 @@ local P={}
 --  sight       awareness radius for ordinary orbs (studs); purple orbs and
 --              announced event orbs are noticed from further away
 --  misjudge    0..1 size of this robot's stable misreading of orb worth
---  value       value exponent: >1 favours gold/purple, <1 favours dense cyan
+--  aim         studs of steering error toward an orb (a miss curves back)
+--  notice      seconds before a newly spawned orb registers
+--  value       value exponent: <1 grabs what is near (as players mostly do);
+--              higher values travel further for gold and purple
 --  bankAt      ordinary carry at which this robot heads to the bank
 --  hotMin      smallest carry worth timing for a hot-bank window
 --  hotPlan     0..1 willingness to time collection around hot windows
@@ -33,17 +36,17 @@ local P={}
 --  fill        0..1 preference for exactly full loads
 P.List={
     {key="sweeper",label="Sweeper",summary="Clears dense nearby clusters, avoids crowds and banks steady 10-point loads.",
-        speed=15.5,think=.70,glance=.38,dash=4.6,sight=24,misjudge=.38,value=.82,bankAt=10,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=.30,contest=1.0,depth=3,commit=.30,margin=3.0,powers=.45,fill=.35},
+        speed=15.5,think=.70,glance=.38,dash=4.6,sight=24,misjudge=.55,aim=4.0,notice=.5,value=.50,bankAt=8,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=.30,contest=1.0,depth=2,commit=.30,margin=3.0,powers=.45,fill=.35},
     {key="hunter",label="Hunter",summary="Travels for gold and purple orbs and contests the valuable ones.",
-        speed=17.0,think=.65,glance=.44,dash=4.2,sight=34,misjudge=.38,value=1.32,bankAt=10,hotMin=8,hotPlan=.30,hotSense=2,hotError=.35,events=.55,contest=.45,depth=2,commit=.22,margin=2.6,powers=.55,fill=.30},
+        speed=17.0,think=.65,glance=.44,dash=4.2,sight=34,misjudge=.55,aim=4.5,notice=.5,value=.90,bankAt=8,hotMin=8,hotPlan=.30,hotSense=2,hotError=.35,events=.55,contest=.45,depth=1,commit=.22,margin=2.6,powers=.55,fill=.30},
     {key="hotshot",label="Hotshot",summary="Times returns for the 1.5x hot bank and works the ring around it.",
-        speed=16.25,think=.68,glance=.42,dash=4.4,sight=28,misjudge=.38,value=1.0,bankAt=11,hotMin=5,hotPlan=1.0,hotSense=6,hotError=.15,events=.30,contest=.75,depth=2,commit=.28,margin=3.0,powers=.40,fill=.30},
+        speed=16.25,think=.68,glance=.42,dash=4.4,sight=28,misjudge=.55,aim=4.5,notice=.5,value=.60,bankAt=9,hotMin=5,hotPlan=1.0,hotSense=6,hotError=.15,events=.30,contest=.75,depth=1,commit=.28,margin=3.0,powers=.40,fill=.30},
     {key="banker",label="Banker",summary="Banks small, safe loads early and never risks the final return.",
-        speed=16.25,think=.75,glance=.48,dash=4.8,sight=26,misjudge=.38,value=.95,bankAt=7,hotMin=6,hotPlan=.45,hotSense=3,hotError=.30,events=.20,contest=.80,depth=2,commit=.32,margin=4.5,powers=.35,fill=.15},
+        speed=16.25,think=.75,glance=.48,dash=4.8,sight=26,misjudge=.55,aim=4.0,notice=.5,value=.55,bankAt=6,hotMin=6,hotPlan=.45,hotSense=3,hotError=.30,events=.20,contest=.80,depth=1,commit=.32,margin=4.5,powers=.35,fill=.15},
     {key="chaser",label="Chaser",summary="Reads event announcements, arrives early and fights for showers.",
-        speed=16.0,think=.65,glance=.40,dash=4.2,sight=30,misjudge=.38,value=1.08,bankAt=10,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=1.0,contest=.30,depth=2,commit=.22,margin=2.8,powers=.70,fill=.25},
+        speed=16.0,think=.65,glance=.40,dash=4.2,sight=30,misjudge=.55,aim=5.0,notice=.5,value=.65,bankAt=8,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=1.0,contest=.30,depth=1,commit=.22,margin=2.8,powers=.70,fill=.25},
     {key="hauler",label="Hauler",summary="Plans exact full loads and banks complete 12-point hauls.",
-        speed=16.5,think=.70,glance=.44,dash=4.6,sight=28,misjudge=.38,value=1.0,bankAt=12,hotMin=12,hotPlan=.40,hotSense=2.5,hotError=.30,events=.40,contest=.65,depth=3,commit=.30,margin=3.2,powers=.40,fill=1.0},
+        speed=16.5,think=.70,glance=.44,dash=4.6,sight=28,misjudge=.55,aim=4.5,notice=.5,value=.60,bankAt=12,hotMin=12,hotPlan=.40,hotSense=2.5,hotError=.30,events=.40,contest=.65,depth=2,commit=.30,margin=3.2,powers=.40,fill=1.0},
 }
 P.ByKey={}
 for index,persona in ipairs(P.List) do persona.index=index; P.ByKey[persona.key]=persona end
@@ -91,6 +94,15 @@ function P.contestFactor(persona,myEta,rivalEta,rivalCommitted,teammate)
     -- An uncommitted runner much closer will probably take it.
     if rivalEta<myEta*.55 and rivalEta<1.6 then return 1-.45*c end
     return 1
+end
+-- Give players room: an orb close to a player is treated as theirs. If the
+-- player would reach it first or about as soon, robots almost always leave
+-- it; otherwise they are less keen. Applies to players only.
+P.RoomRadius=25
+function P.playerRoom(myEta,playerEta,playerDistance)
+    if playerDistance>P.RoomRadius then return 1 end
+    if playerEta<=myEta+.5 then return .15 end
+    return .5
 end
 -- Soft penalty for crowded areas outside banks and event showers.
 function P.crowdFactor(persona,others)

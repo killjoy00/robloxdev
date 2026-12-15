@@ -956,6 +956,7 @@ do
         assert(p.speed>=15 and p.speed<R.BaseSpeed,"robots never outrun players")
         assert(p.think>=.5 and p.think<=1 and p.glance>=.2 and p.glance<=.5 and p.sight>=24 and p.depth>=1 and p.depth<=3)
         assert(p.contest>0 and p.contest<=1 and p.commit>0 and p.margin>=2)
+        assert(p.aim>=0 and p.aim<=8 and p.notice>=0 and p.notice<=1)
         local profile=P.profile(i); assert(profile.speed==p.speed and profile.persona==p and profile.threshold==p.bankAt)
         speedSum+=p.speed
     end
@@ -978,6 +979,9 @@ do
         assert(P.contestFactor(p,2,1,true,true)<lose or p.contest<.2,"teammates leave each other's targets")
         assert(P.crowdFactor(p,0)==1 and P.crowdFactor(p,3)<1 and P.crowdFactor(p,3)>0)
     end
+    -- Players get room: orbs near a player are left to them.
+    assert(P.playerRoom(2,1,6)<.2 and P.playerRoom(2,2.4,6)<.2,"player first or about as soon")
+    assert(P.playerRoom(1,3,10)==.5 and P.playerRoom(1,1,P.RoomRadius+1)==1)
     assert(P.contestFactor(hunter,2,1,true,false)>P.contestFactor(sweeper,2,1,true,false),"hunters still contest")
     -- Routes: more value per second is better; full loads get a bonus.
     local hauler=P.ByKey.hauler
@@ -991,7 +995,7 @@ do
     assert(P.bankReason(banker,3,12,3,5,1,false)=="time")
     assert(P.bankReason(banker,12,12,3,60,1,false)=="full")
     assert(P.bankReason(banker,banker.bankAt,12,3,60,1,false)=="threshold")
-    assert(P.bankReason(sweeper,9,12,3,60,1,false)==nil and P.bankReason(sweeper,9,12,3,60,nil,false)=="nothing_fits")
+    assert(P.bankReason(sweeper,sweeper.bankAt-1,12,3,60,1,false)==nil and P.bankReason(sweeper,sweeper.bankAt-1,12,3,60,nil,false)=="nothing_fits")
     assert(P.bankReason(P.ByKey.hotshot,5,12,3,60,1,true)=="hot" and P.bankReason(sweeper,5,12,3,60,1,true)==nil)
     assert(P.bankReason(sweeper,6,12,1,60,1,false)=="passing")
     assert(P.bankReason(hauler,9,12,1,60,1,true)==nil,"haulers finish the load")

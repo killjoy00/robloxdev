@@ -84,7 +84,8 @@ end
 -- One movement step toward `dest`. Probes a fan of headings; a detour keeps
 -- its side for a moment so a robot rounds an obstacle instead of flipping
 -- left/right against it. Returns the new position or nil when boxed in.
-Nav.TurnRate=7.5 -- radians per second while running
+Nav.TurnRate=4 -- radians per second while running (players carry momentum)
+Nav.Personal=2.4 -- runners are solid: keep this much room from another runner
 -- Turn the running heading toward `desired` no faster than a runner can, and
 -- slow down through sharp turns. Returns the new heading and a speed scale.
 function Nav.turn(bot,desired,dt)
@@ -98,7 +99,7 @@ function Nav.turn(bot,desired,dt)
     local sign=heading:Cross(desired).Y>=0 and 1 or -1
     return CFrame.Angles(0,sign*limit,0):VectorToWorldSpace(heading),scale
 end
-local function probe(bot,dir,distance,ray,now,side,keepOut,keepRadius)
+local function probe(bot,dir,distance,ray,now,side,keepOut,keepRadius,others)
     local current=bot.pos
     for _,turn in ipairs({0,.65*side,-.65*side,1.3*side,-1.3*side,2.1*side,-2.1*side,math.pi}) do
         local rotated=CFrame.Angles(0,turn,0):VectorToWorldSpace(dir)
@@ -106,6 +107,13 @@ local function probe(bot,dir,distance,ray,now,side,keepOut,keepRadius)
         local hit=workspace:Raycast(candidate+Vector3.new(0,10,0),Vector3.new(0,-24,0),ray)
         local rise=hit and hit.Position.Y-(current.Y-3)
         local inside=keepOut and planar(candidate-keepOut).Magnitude<keepRadius and planar(candidate-keepOut).Magnitude<planar(current-keepOut).Magnitude+.01
+        -- Do not step into another runner (no ghosting through crowds).
+        if not inside and others then
+            for _,o in ipairs(others) do
+                local gap=planar(candidate-o).Magnitude
+                if gap<Nav.Personal and gap<planar(current-o).Magnitude then inside=true; break end
+            end
+        end
         if hit and not inside and rise<2.5 and rise>-3.5 and math.abs(candidate.X)<Nav.Bounds and math.abs(candidate.Z)<Nav.Bounds then
             local wall=workspace:Raycast(current,rotated*(distance+.7),ray)
             if not wall or wall.Normal.Y>.35 then
@@ -118,7 +126,7 @@ local function probe(bot,dir,distance,ray,now,side,keepOut,keepRadius)
 end
 -- `keepOut` (optional) is a circle centre the runner must not enter, e.g.
 -- an automatic-capture bank while deliberately holding a co-op load.
-function Nav.step(bot,dest,distance,folder,now,dt,keepOut,keepRadius)
+function Nav.step(bot,dest,distance,folder,now,dt,keepOut,keepRadius,others)
     local diff=planar(dest-bot.pos)
     if diff.Magnitude<.01 then return bot.pos end
     local ray=Nav.params(bot,folder)
@@ -126,9 +134,11 @@ function Nav.step(bot,dest,distance,folder,now,dt,keepOut,keepRadius)
     local dir,scale=Nav.turn(bot,diff.Unit,dt or .1)
     -- Never orbit a nearby target because of the turn limit.
     if diff.Magnitude<distance*1.5 then dir,scale=diff.Unit,1 end
-    local nextPos=probe(bot,dir,distance*scale,ray,now,side,keepOut,keepRadius)
+    local nextPos=probe(bot,dir,distance*scale,ray,now,side,keepOut,keepRadius,others)
     -- Boxed in along the current heading: fall back to the direct fan.
-    if not nextPos and dir~=diff.Unit then nextPos=probe(bot,diff.Unit,distance*.6,ray,now,side,keepOut,keepRadius) end
+    if not nextPos and dir~=diff.Unit then nextPos=probe(bot,diff.Unit,distance*.6,ray,now,side,keepOut,keepRadius,others) end
+    -- Hemmed in by other runners: squeeze past rather than freeze.
+    if not nextPos and others then nextPos=probe(bot,diff.Unit,distance*.6,ray,now,side,keepOut,keepRadius) end
     if nextPos then
         local moved=planar(nextPos-bot.pos)
         if moved.Magnitude>.01 then bot.heading=moved.Unit end

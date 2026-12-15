@@ -64,7 +64,7 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
   directly behind (beyond 6 studs), so robots flow forward instead of
   U-turning for a slightly better orb.
 - **Multi-orb routes.** For the best few first targets, a route is extended by
-  nearby orbs that still fit (`depth` 2–3) and scored as value per second,
+  nearby orbs that still fit (`depth` 1–2: most robots plan only the next orb, like players) and scored as value per second,
   charging only this load's share of the return trip. Exact full loads earn a
   bonus scaled by the playstyle's `fill` (always in full-load modes).
 - **Awareness of other runners.** Robots publish their chosen target on a
@@ -84,10 +84,18 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
   with a respectable load. A near-free orb almost on the way may be picked up
   first. Mode rules (`botBankAdvice`) still decide whether a deposit is allowed.
 - **Human-like imperfection without idling.** A stable per-robot misreading of
-  each orb's worth (±38 %, deterministic, so it never dithers); a short
-  re-orientation glance (0.38–0.48 s) after each completed objective, during
-  which the robot keeps running; a turn-rate limit (7.5 rad/s) that slows sharp
-  turns. No random inactivity, no fabricated score, no rubber-banding.
+  each orb's worth (±55 %, deterministic, so it never dithers); imperfect aim
+  (each robot steers to a point up to 4–5 studs from an orb and curves back if
+  that pass misses); a 0.5 s delay before a newly spawned orb registers; a
+  short re-orientation glance (0.38–0.48 s) after each completed objective,
+  during which the robot keeps running; a turn-rate limit (4 rad/s) that carves
+  wider arcs; dashing saved for rushing a load to the bank; and robots are
+  solid (they steer around each other and players instead of passing
+  through). No random inactivity, no fabricated score, no rubber-banding.
+- **Give players room.** An orb within 25 studs of a player is treated as
+  theirs: if the player would reach it first or about as soon, robots almost
+  always leave it, otherwise they are less keen. Robots still race players
+  for orbs elsewhere.
 - **Failure memory.** Stalled or failed navigation abandons the objective and
   avoids that orb for 5 s × failures; unreachable elevated spots are shared
   arena knowledge for 7–30 s.
@@ -101,7 +109,7 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
   orbs and the travelling vault no longer reset routes every tick.
 - Corner cutting skips a waypoint when the next one is directly walkable.
 - Steering keeps its detour side for 1.1 s, and the running heading turns at
-  most 7.5 rad/s, slowing through sharp turns. If the heading is boxed in, the
+  most 4 rad/s, slowing through sharp turns. If the heading is boxed in, the
   direct fan is tried.
 - Optional keep-out circles (used for co-op holding, below).
 
@@ -109,12 +117,12 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
 
 | Robot | Playstyle | Strategy |
 | --- | --- | --- |
-| Nova | Sweeper | Small sight, dense nearby clusters, most crowd-averse, 3-orb routes, banks at 10 |
-| Bolt | Hunter | Widest sight, strong preference for gold/purple, still contests valuable orbs |
-| Comet | Hotshot | Times loads for the 1.5× windows from 5 points, collects only routes that finish in time, stages outside the circle |
-| Pixel | Banker | Banks at 7, largest safety margin, low event appetite |
+| Nova | Sweeper | Small sight, grabs what is near, most crowd-averse, 2-orb routes, banks at 8 |
+| Bolt | Hunter | Widest sight, strongest preference for gold/purple, still contests valuable orbs |
+| Comet | Hotshot | Watches the HOT countdown furthest ahead (6 s) and judges arrival best, times loads from 5 points, stages outside the circle |
+| Pixel | Banker | Banks at 6, largest safety margin, low event appetite |
 | Echo | Chaser | Strongest pull toward showers once they land (no head start), least contest-averse, likes powers |
-| Dash | Hauler | Plans exact 12-point loads (3-orb routes), banks full hauls |
+| Dash | Hauler | Plans exact 12-point loads (2-orb routes), banks full hauls |
 
 Speeds are 15.5–17.0 studs/s, average 16.25 (players run 20; old robots 16–21, average 18.5). The owner chose to ease the first calibration (average 16.75) by 0.5 stud/s; see "Owner easing" under Benchmarks. Differences
 are in what each robot notices, values and commits to, not mainly in speed.
@@ -296,6 +304,25 @@ capture limitation recorded in earlier PRs; the owner has a manual workaround).
 Robot motion and animation were therefore verified from runtime state, not from
 images. Not covered live: Vault Hunt, Full Haul, Co-op and Power Rush (covered
 by the benchmark), mobile/controller, multiplayer servers.
+
+## Making the top robot beatable (run 7)
+
+Owner goal: a player who banks 140–150 should be able to win, without slower
+or visibly sluggish robots and without pauses. Findings
+(`results/full-run-7-beatable.md`):
+
+- Robots are movement-bound in a dense field (about 60 orbs, refilled within
+  a second), so planning depth, value greed and bank thresholds barely move
+  the top robot. Measured in Studio: speed −3 stud/s gives −12 % (rejected:
+  sluggish); turning 4 rad/s −6 %; aim error, noticing delay and solid robots
+  add little on their own.
+- What changes outcomes for players is room: a stand-in calibrated to bank
+  about 145 won 9/48 Solo matches without player room and 21/48 with a 25-stud
+  room (average finish 3.2 → 2.2, its score ~150 → ~160), while the top robot
+  stayed about 164–166.
+- All-robot regression (156 matches): best robot 165.4, mean 143.3, stall
+  0.6 s, bad clustering 0.3 s, reversals 1.2; co-op idle 0/6, absent 0/6,
+  robots only 24/24; win share by playstyle .11–.22.
 
 ## Player-like perception (run 6)
 
