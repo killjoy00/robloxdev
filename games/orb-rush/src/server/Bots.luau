@@ -25,6 +25,8 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     local ctx={score=score,orbs=orbs,bank=bank,remaining=remaining,now=now,mode=mode,policy=ModeRegistry.get(mode),power=power,
         teamGoal=teamGoal,pickups=pickups,map=map,captureRadius=captureRadius,bankContext=bankContext,world=world}
     local plan=Brain.update(bot,ctx)
+    -- Observable objective for QA/spectating; written only when it changes.
+    if bot.objective~=plan.kind then bot.objective=plan.kind; bot.model:SetAttribute("OrbRushObjective",plan.kind) end
     if plan.banking and not bot.wasBanking then
         -- Abandon an uncommitted collection detour, not a committed traversal.
         if bot.featurePlan and bot.featurePlan.phase=="approach" then Routes.cancel(bot,now,"bank_intent") end
