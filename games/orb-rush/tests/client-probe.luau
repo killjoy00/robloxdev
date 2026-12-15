@@ -39,7 +39,8 @@ for _,size in ipairs(sizes) do
         end
         __HudLayout.hot(view,"",false)
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
-        assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
+        -- The vote footer is hidden since the lobby polish; check it only when shown.
+        assert(not view.voteSub.Visible or bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
         assert(view.quickPlay.dock.Size.Y.Offset==ballot.dock.h and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
         assert(not view.quickPlay.auto.Visible and not view.quickPlay.ranks.Visible and not view.mute.Visible)
         assert(view.quickPlay.open.Parent==view.quickPlay.context and view.quickPlay.watch.Parent==view.quickPlay.context)
