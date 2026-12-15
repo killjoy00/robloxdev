@@ -67,21 +67,22 @@ table.insert(Career.Trails,{id="void_ribbon",name="Void Ribbon",premium=true,rgb
 table.insert(Career.Deposits,{id="plasma",name="Plasma Surge",premium=true,rgb={72,220,255},rarity="Epic"})
 table.insert(Career.Auras,{id="solar_crown",name="Solar Crown",premium=true,rgb={255,196,65},style="halo",rarity="Epic"})
 table.insert(Career.Celebrations,{id="galaxy",name="Galaxy Finale",premium=true,rgb={188,93,255},rarity="Legendary"})
--- Explicit permanent one-time pass offers. Prices here are proposed launch
--- prices, NOT player-facing purchase prices. Bind actual game pass IDs before
--- enabling sales; client displays Roblox's current personalized price only.
+-- Permanent one-time passes provisioned in Orb Rush universe 10780662936.
+-- Configured prices below are reference metadata, not player-facing prices.
+-- Sales remain off until the updated experience is released and accepted.
+-- The client reads current sale status and personalized price from Roblox.
 Career.Offers={
-    {id="neon_racer",name="Neon Racer",price=79,passId=0,items={{"outfit","neon_racer"}}},
-    {id="solar_guard",name="Solar Guard",price=99,passId=0,items={{"outfit","solar_guard"}}},
-    {id="void_knight",name="Void Knight",price=129,passId=0,items={{"outfit","void_knight"}}},
-    {id="neon_comet",name="Neon Comet",price=49,passId=0,items={{"trail","neon_comet"}}},
-    {id="void_ribbon",name="Void Ribbon",price=79,passId=0,items={{"trail","void_ribbon"}}},
-    {id="plasma",name="Plasma Surge",price=69,passId=0,items={{"deposit","plasma"}}},
-    {id="solar_crown",name="Solar Crown",price=69,passId=0,items={{"aura","solar_crown"}}},
-    {id="galaxy",name="Galaxy Finale",price=99,passId=0,items={{"celebration","galaxy"}}},
-    {id="starter_bundle",name="Neon Starter",price=129,passId=0,bundle=true,items={{"outfit","neon_racer"},{"trail","neon_comet"},{"deposit","plasma"}}},
-    {id="solar_bundle",name="Solar Collection",price=139,passId=0,bundle=true,items={{"outfit","solar_guard"},{"aura","solar_crown"}}},
-    {id="void_bundle",name="Void Legend",price=219,passId=0,bundle=true,items={{"outfit","void_knight"},{"trail","void_ribbon"},{"celebration","galaxy"}}},
+    {id="neon_racer",name="Neon Racer",price=79,passId=2123912684,items={{"outfit","neon_racer"}}},
+    {id="solar_guard",name="Solar Guard",price=99,passId=2123808844,items={{"outfit","solar_guard"}}},
+    {id="void_knight",name="Void Knight",price=129,passId=2126344355,items={{"outfit","void_knight"}}},
+    {id="neon_comet",name="Neon Comet",price=49,passId=2125139229,items={{"trail","neon_comet"}}},
+    {id="void_ribbon",name="Void Ribbon",price=79,passId=2125133230,items={{"trail","void_ribbon"}}},
+    {id="plasma",name="Plasma Surge",price=69,passId=2124086295,items={{"deposit","plasma"}}},
+    {id="solar_crown",name="Solar Crown",price=69,passId=2124995260,items={{"aura","solar_crown"}}},
+    {id="galaxy",name="Galaxy Finale",price=99,passId=2124074471,items={{"celebration","galaxy"}}},
+    {id="starter_bundle",name="Neon Starter",price=129,passId=2126322363,bundle=true,items={{"outfit","neon_racer"},{"trail","neon_comet"},{"deposit","plasma"}}},
+    {id="solar_bundle",name="Solar Collection",price=139,passId=2124028579,bundle=true,items={{"outfit","solar_guard"},{"aura","solar_crown"}}},
+    {id="void_bundle",name="Void Legend",price=219,passId=2126314359,bundle=true,items={{"outfit","void_knight"},{"trail","void_ribbon"},{"celebration","galaxy"}}},
 }
 Career.Slots={"outfit","trail","aura","deposit","celebration","title"}
 function Career.offer(id)

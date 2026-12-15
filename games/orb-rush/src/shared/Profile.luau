@@ -104,8 +104,13 @@ function Profile.applyOperation(raw,entry)
     elseif entry.kind=="premium_choice" then
         -- This operation is only enqueued after the server independently
         -- verifies ownership. It persists a preference, never an entitlement.
+        if type(entry.id)~="string" or table.find(p.receipts,entry.id) then return p end
         local item=Career.item(entry.slot,entry.item)
-        if item and item.premium then p.premiumSelection[entry.slot]=entry.item end
+        if item and item.premium then
+            p.premiumSelection[entry.slot]=entry.item
+            table.insert(p.receipts,entry.id)
+            while #p.receipts>128 do table.remove(p.receipts,1) end
+        end
         return p
     elseif entry.kind=="equip" then
         if table.find(p.receipts,entry.id) then return p end

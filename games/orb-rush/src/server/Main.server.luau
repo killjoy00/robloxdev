@@ -119,15 +119,21 @@ local function profileView(st)
 end
 local function verifiedAccess(p)
     local access={}
-    -- GetPassOwnershipAsync separates permanent purchase from free trials.
-    -- Fail closed if Roblox cannot verify an offer. No client-provided grant.
+    -- Permanent Roblox game-pass ownership. No client-provided grant.
+    -- Studio never grants a paid item or performs a real purchase.
     if Run:IsStudio() then return access end
+    local remaining=#Career.Offers
     for _,offer in ipairs(Career.Offers) do
-        if type(offer.passId)=="number" and offer.passId>0 then
-            local ok,result=pcall(function() return Marketplace:GetPassOwnershipAsync(p.UserId,offer.passId) end)
-            if ok and type(result)=="table" and result.Owned==true then access[offer.id]=true end
-        end
+        task.spawn(function()
+            if type(offer.passId)=="number" and offer.passId>0 then
+                local ok,owned=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,offer.passId) end)
+                if ok and owned==true then access[offer.id]=true end
+            end
+            remaining-=1
+        end)
     end
+    -- Concurrent requests use MarketplaceService's transparent batching.
+    while remaining>0 do task.wait() end
     return access
 end
 local Movement=require(script.Parent:WaitForChild("Movement"))

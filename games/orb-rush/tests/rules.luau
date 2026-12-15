@@ -150,7 +150,8 @@ assert(late.daily["100"].rounds==3 and late.challengeXP==250)
 local future=P.applyOperation(late,{kind="round",id="mission-5",score=matchScore,won=false,day=104,week=15})
 assert(future.daily["100"]==nil and future.daily["104"].rounds==1 and future.weekly["15"].rounds==1)
 assert(P.public(future,105,15).daily[1].value==0)
-assert(#C.unlockedBetween(zero,earned)==2)
+local levelTwo=C.unlockedBetween(zero,earned)
+assert(#levelTwo==3 and table.find(levelTwo,"Circuit Runner outfit") and table.find(levelTwo,"Ember trail") and table.find(levelTwo,"Orb Runner title"))
 assert(C.milestones(second)[1].done and C.milestones(second)[3].done)
 print("ORB_CAREER_COSMETICS_MISSIONS_PASS")
 
@@ -618,9 +619,10 @@ local p0=P.normalize(nil)
 -- Monetization: catalog references, purchase/bundle ownership, migration and
 -- selection persistence, with zero scoring or permanent grant from raw data.
 do
-    local keys,items={},{}
+    local keys,items,passIds={},{},{}
     for _,offer in ipairs(C.Offers) do
         assert(not keys[offer.id] and offer.price>0 and #offer.items>=1); keys[offer.id]=true
+        assert(type(offer.passId)=="number" and offer.passId>0 and not passIds[offer.passId]); passIds[offer.passId]=true
         for _,pair in ipairs(offer.items) do
             assert(C.item(pair[1],pair[2]).premium); items[pair[1]..":"..pair[2]]=true
             assert(not C.canEquip(p0,pair[1],pair[2]))
@@ -629,7 +631,7 @@ do
         end
     end
     local n=0; for _ in pairs(items) do n+=1 end; assert(n==8 and #C.Offers==11)
-    local saved=P.applyOperation({rounds=9,points=250,premium={void_bundle=true}},{kind="premium_choice",slot="outfit",item="void_knight"})
+    local saved=P.applyOperation({rounds=9,points=250,premium={void_bundle=true}},{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"})
     assert(saved.premium==nil and saved.outfit=="original" and saved.premiumSelection.outfit=="void_knight")
     assert(not C.canEquip(saved,"outfit","void_knight"))
     local applied=C.withAccess(saved,{void_bundle=true})
@@ -638,8 +640,9 @@ do
     assert(C.withAccess(saved,{}).outfit=="original")
     local free=P.applyOperation(saved,{kind="equip",id="free-selection",slot="outfit",item="original"})
     assert(free.premiumSelection.outfit==nil and free.rounds==9 and free.points==250)
+    assert(P.applyOperation(free,{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"}).premiumSelection.outfit==nil,"replayed premium selection must not override later free equip")
     assert(C.xp(saved)==C.xp(applied))
-    local invalid=P.applyOperation(saved,{kind="premium_choice",slot="outfit",item="invalid"})
+    local invalid=P.applyOperation(saved,{kind="premium_choice",id="premium-invalid",slot="outfit",item="invalid"})
     assert(invalid.premiumSelection.outfit=="void_knight")
     assert(#C.featured(0)==5 and #C.featured(604800)==5 and C.featured(0)[2].id~=C.featured(604800)[2].id)
 end

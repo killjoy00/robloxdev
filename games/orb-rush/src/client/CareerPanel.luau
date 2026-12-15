@@ -85,20 +85,28 @@ function Panel.create(parent,remote,presentation)
     local function priceText(offer)
         local actual=offer and self.prices[offer.id]
         if actual and actual.available then return tostring(actual.price).." R$" end
+        if actual and actual.offSale then return "Coming soon" end
         return offer and offer.passId>0 and "Unavailable" or "Coming soon"
     end
     local function refreshPrices()
         if not client or self.priceLoading or os.clock()<(self.nextPriceRefresh or 0) then return end
         self.priceLoading=true; self.nextPriceRefresh=os.clock()+60
         task.spawn(function()
+            local remaining=#Career.Offers
             local changed=false
             for _,offer in ipairs(Career.Offers) do
-                if offer.passId>0 then
-                    local ok,info=pcall(function() return Marketplace:GetProductInfoAsync(offer.passId,Enum.InfoType.GamePass) end)
-                    local available=ok and type(info)=="table" and info.IsForSale==true and type(info.PriceInRobux)=="number" and info.PriceInRobux>0
-                    self.prices[offer.id]={available=available,price=available and info.PriceInRobux or nil}; changed=true
-                end
+                task.spawn(function()
+                    if offer.passId>0 then
+                        local ok,info=pcall(function() return Marketplace:GetProductInfoAsync(offer.passId,Enum.InfoType.GamePass) end)
+                        local valid=ok and type(info)=="table"
+                        local offSale=valid and info.IsForSale==false
+                        local available=valid and info.IsForSale==true and type(info.PriceInRobux)=="number" and info.PriceInRobux>0
+                        self.prices[offer.id]={available=available,offSale=offSale,price=available and info.PriceInRobux or nil}; changed=true
+                    end
+                    remaining-=1
+                end)
             end
+            while remaining>0 do task.wait() end
             self.priceLoading=false
             if changed and parent.Parent and self.tab=="Locker" then self.signature=nil; self:render(false) end
         end)
