@@ -87,7 +87,6 @@ end
 -- A lobby challenge is individual, session-only and has no competitive rewards.
 A.Activities={
     sprint={name="Orb Sprint",count=6,limit=30,slots=6},
-    reflex={name="Reflex Grid",count=8,limit=25,slots=6},
 }
 function A.activityStart(kind,now,seed,previous)
     local spec=A.Activities[kind]

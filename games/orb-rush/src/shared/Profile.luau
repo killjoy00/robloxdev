@@ -7,10 +7,16 @@ local function integer(v)
     return type(v) == "number" and v == v and v >= 0 and v < math.huge and math.floor(v) or 0
 end
 function Profile.normalize(raw)
-    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",earned={},seasonPoints={},receipts={}}
+    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},arcadeBests={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",earned={},seasonPoints={},receipts={}}
     if type(raw) ~= "table" then return p end
     p.tutorialDone=raw.tutorialDone==true or integer(raw.rounds)>0
     p.settings=Experience.settings(raw.settings)
+    if type(raw.arcadeBests)=="table" then
+        for _,kind in ipairs({"sprint","parkour"}) do
+            local ms=integer(raw.arcadeBests[kind])
+            if ms>0 and ms<=(kind=="sprint" and 30000 or 120000) then p.arcadeBests[kind]=ms end
+        end
+    end
     for _,key in ipairs({"best","soloBest","rounds","wins","orbs","deposits","points","largest","challengeXP"}) do p[key]=integer(raw[key]) end
     for _,kind in ipairs({"daily","weekly"}) do
         if type(raw[kind])=="table" then
@@ -81,6 +87,14 @@ function Profile.applyOperation(raw,entry)
         return p
     elseif entry.kind=="tutorial" then
         p.tutorialDone=true; return p
+    elseif entry.kind=="arcade_best" then
+        local kind=entry.activity
+        local ms=integer(entry.ms)
+        if (kind=="sprint" or kind=="parkour") and ms>0 and ms<=(kind=="sprint" and 30000 or 120000) then
+            local old=p.arcadeBests[kind]
+            if not old or ms<old then p.arcadeBests[kind]=ms end
+        end
+        return p
     elseif entry.kind=="equip" then
         if table.find(p.receipts,entry.id) then return p end
         if not Career.canEquip(p,entry.slot,entry.item) then return p end
@@ -110,6 +124,6 @@ function Profile.applyOperation(raw,entry)
     return result
 end
 function Profile.public(p,day,week,season)
-    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,deposit=p.deposit,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
+    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,arcadeBests=table.clone(p.arcadeBests),rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,deposit=p.deposit,earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
 end
 return Profile

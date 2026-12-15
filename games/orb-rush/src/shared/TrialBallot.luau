@@ -4,9 +4,12 @@ local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floo
 function B.plan(w,h,touch)
     -- Dock is in the lower central safe region, away from upper chat/topbar
     -- and the extreme lower left/right mobile movement/jump control zones.
-    local width=math.min(w-16,touch and 420 or 480)
-    local dockY=h-(touch and (h<390 and 66 or 112) or 56)
-    local dock=rect((w-width)/2,dockY,width,44)
+    local width=math.min(w-16,touch and (h<390 and math.max(300,math.min(500,w-220)) or 500) or 530)
+    local dockCols=5
+    local dockRows=2
+    local dockHeight=46+dockRows*48
+    local dockY=math.max(4,h-(touch and (h<390 and 16 or 64) or 12)-dockHeight)
+    local dock=rect((w-width)/2,dockY,width,dockHeight)
     local panelW=math.min(w-16,510)
     local cols=panelW>=450 and 3 or 2
     local rows=math.ceil(6/cols)
@@ -19,7 +22,7 @@ function B.plan(w,h,touch)
     local panel=rect((w-panelW)/2,y,panelW,panelH)
     local guide=rect((w-math.min(240,w-16))/2,math.max(4,dock.y-48),math.min(240,w-16),40)
     local dash=rect((w-104)/2,math.max(4,dock.y-103),104,49)
-    return {dock=dock,panel=panel,replacesDock=replacesDock,guide=guide,dash=dash,
+    return {dock=dock,dockCols=dockCols,dockRows=dockRows,panel=panel,replacesDock=replacesDock,guide=guide,dash=dash,
         cardHeight=cardH,headerHeight=44,rowY=48,footerY=48+rows*(cardH+6),cols=cols}
 end
 B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}

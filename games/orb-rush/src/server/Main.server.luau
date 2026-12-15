@@ -71,6 +71,8 @@ local players={}
 local reconnects={}
 local results={}
 local winnerText=""
+local lastChampion="Play a round to crown a champion"
+local lastChampionId=nil
 local eventName=""
 local eventPos=nil
 local eventUntil=0
@@ -234,6 +236,7 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.capacity(s),rank=rank,total=#rows,leaders=leaders,
         coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
+        activeHumans=humanCount(false),activeRobots=(function() local n=0; for _ in pairs(bots) do n+=1 end; return n end)(),queuedHumans=humanCount(true),
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,autoJoin=st.autoJoin==true,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
@@ -250,13 +253,18 @@ local function broadcast()
     local _,counts=Rules.mapVote(votes,mapId)
     local bests={}
     for p,st in pairs(players) do
-        table.insert(bests,{name=p.DisplayName,points=st.publicProfile and st.publicProfile.best or st.committed.best})
+        table.insert(bests,{name=p.DisplayName,points=st.publicProfile and st.publicProfile.soloBest or st.committed.soloBest})
         stateFor(p,rows,counts)
     end
     table.sort(bests,function(a,b) return a.points==b.points and a.name<b.name or a.points>b.points end)
     local lines={}
     for i=1,math.min(3,#bests) do table.insert(lines,i..". "..bests[i].name.."  "..bests[i].points) end
-    lobby.board.Text=#lines>0 and table.concat(lines,"  |  ") or "Waiting for players"
+    lobby.board.Text=#lines>0 and table.concat(lines,"\n") or "Waiting for players"
+    lobby.champion.Text=lastChampion
+    lobby.championAvatar.Visible=lastChampionId~=nil
+    lobby.championAvatar.Image=lastChampionId and ("rbxthumb://type=AvatarHeadShot&id="..lastChampionId.."&w=150&h=150") or ""
+    lobby.champion.Position=UDim2.fromScale(lastChampionId and .23 or .05,.42)
+    lobby.champion.Size=UDim2.fromScale(lastChampionId and .72 or .9,.50)
     if phase=="PLAYING" or phase=="COUNTDOWN" then
         local leader=rows[1]
         local teamScore=Modes.totals(scores,teams,departed)
@@ -264,9 +272,9 @@ local function broadcast()
     elseif phase=="RESULTS" then
         lobby.live.Text=winnerText
     elseif phase=="INTERMISSION" then
-        lobby.live.Text="Next match in "..seconds.."s • vote for an arena"
+        lobby.live.Text="Next round in "..seconds.."s | "..humanCount(true).." queued"
     else
-        lobby.live.Text="Practice mode • join when ready"
+        lobby.live.Text="Ready to play | use PLAY to join"
     end
 end
 local function onCharacter(p,c)
@@ -285,7 +293,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
     if resume then
@@ -298,6 +306,16 @@ local function onPlayer(p)
         local read=careerStore.read
         local ok,value=read(StorageEpoch.careerKey(p.UserId))
         st.committed=Profile.normalize(ok and value or nil)
+        local saved=profileView(st).arcadeBests
+        if saved then
+            local parkour=(saved.parkour or 0)/1000
+            local sprint=(saved.sprint or 0)/1000
+            if parkour>0 then st.trial.best=st.trial.best>0 and math.min(st.trial.best,parkour) or parkour end
+            if sprint>0 then
+                local current=st.activityBests.sprint or 0
+                st.activityBests.sprint=current>0 and math.min(current,sprint) or sprint
+            end
+        end
         if ok then
             local _,week=Career.periods(os.time())
             reconcileBoards(st,week)
@@ -367,7 +385,6 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
         st.queueTouched=true; Queue.join(st,arg)
         if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else
-            st.activity=nil; st.activityContact=nil
             if st.tutorial<3 then
                 st.tutorial=3; carryVisual(p,nil); st.profileRefreshAt=0
                 table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
@@ -382,7 +399,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if profileView(st).settings[arg.key]~=arg.value then
             table.insert(st.pending,{kind="settings",key=arg.key,value=arg.value}); st.profileRefreshAt=0; saveWorker(st); broadcast()
         end
-    elseif action=="activity" and st.tutorial>=3 and not st.queued and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] then
+    elseif action=="activity" and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] and lobby.activities[arg] then
         if t-(st.activityStartedAt or -100)<1 then return end
         local root=rootFor(p); local station=lobby.activities[arg]
         if not root or (root.Position-station.start).Magnitude>12 then return end
@@ -480,6 +497,16 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
             eventPreview=eventPreview,eventPos=eventPos,eventUntil=eventUntil,coopBank=coopBank,coopGoal=coopGoal}
     end,
     setClaimSerial=function(value) claimSerial=value end,
+    onArcadeBest=function(p,kind,elapsed)
+        local st=players[p]
+        if not st or (kind~="sprint" and kind~="parkour") or type(elapsed)~="number" then return end
+        local ms=math.max(1,math.floor(elapsed*1000+.5))
+        local old=profileView(st).arcadeBests[kind] or 0
+        if old==0 or ms<old then
+            table.insert(st.pending,{kind="arcade_best",activity=kind,ms=ms})
+            st.profileRefreshAt=0; saveWorker(st)
+        end
+    end,
     onPractice=function(p,step)
         local st=players[p]
         if not st then return end
@@ -547,7 +574,7 @@ local function intermission()
     botFolder:ClearAllChildren(); field.clear()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
     for p,st in pairs(players) do
-        if st.queued then place(p,lobbyPos(p)); st.activity=nil; st.activityContact=nil end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
+        st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
         if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     end
     endsAt=clock()+Rules.Intermission
@@ -659,6 +686,9 @@ local function finish()
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
     winnerText=ModeRegistry.get(mode).resultText(best,names,teamTotals,winningTeams,coopBank,coopGoal)
+    lastChampion=winnerText
+    lastChampionId=nil
+    if #winners==1 and best>0 and participants[winners[1]] and winners[1]>0 then lastChampionId=winners[1] end
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
     field.clear(); RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
     if map.rush then table.clear(map.rush.powers) end

@@ -4,6 +4,9 @@ local TextService=game:GetService("TextService")
 local Rules=require(RS.Shared.Rules)
 local Arcade=require(RS.Shared.Arcade)
 local B=require(RS.Shared.TrialBallot)
+local Screen=require(RS.Shared.ScreenComposition)
+local Players=game:GetService("Players")
+local SocialService=game:GetService("SocialService")
 local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
@@ -26,13 +29,42 @@ function C.create(gui,action)
     end
     local dock=UI.card(gui,"Quick play dock",UDim2.new(),UDim2.new())
     dock.BackgroundTransparency=.04
-    local queue=UI.button(dock,"Queue toggle","Play",UDim2.new(0,3,0,0),UDim2.new(.29,-5,1,0),c.selected)
-    local open=UI.button(dock,"Vote chooser","Vote",UDim2.new(.29,2,0,0),UDim2.new(.25,-4,1,0))
-    local status=UI.label(dock,"Queue status","Practice",UDim2.new(.29,2,0,0),UDim2.new(.25,-4,1,0),12,c.muted,false)
-    local auto=UI.button(dock,"Auto join","Auto: off",UDim2.new(.54,2,0,0),UDim2.new(.25,-4,1,0))
-    local career=UI.button(dock,"Profile","Profile",UDim2.new(.79,2,0,0),UDim2.new(.21,-5,1,0))
-    auto.TextSize=12; auto.TextWrapped=false
-    queue.TextSize=13; queue.TextWrapped=true; open.TextSize=13; career.TextSize=13
+    local function control(name,text,color)
+        local button=UI.button(dock,name,text,UDim2.new(),UDim2.new(),color)
+        button.TextSize=14; button.TextWrapped=false; button.Font=UI.font.heading
+        return button
+    end
+    local status=UI.label(dock,"Round status","ORB RUSH | Ready",UDim2.fromOffset(8,3),UDim2.new(1,-16,0,20),14,c.cyan,true)
+    local goal=UI.label(dock,"Daily goal","Collect orbs / bank for points",UDim2.fromOffset(8,23),UDim2.new(1,-16,0,20),12,c.muted,false)
+    local queue=control("Queue toggle","PLAY",c.selected)
+    queue.Font=UI.font.display
+    local open=control("Vote chooser","Vote")
+    local invite=control("Invite friends","Invite")
+    local watch=control("Spectate","Watch")
+    local auto=control("Auto join","Repeat off")
+    local locker=control("Open locker","Locker")
+    local goals=control("Open goals","Goals")
+    local ranks=control("Open ranks","Ranks")
+    local career=control("Profile","Profile")
+    local controls={queue,open,invite,auto,locker,ranks,goals,watch,career}
+    -- Primary row: PLAY spans two cells. Secondary row: direct destinations.
+    local columns={0,2,3,4,0,1,2,3,4}
+    local rows={0,0,0,0,1,1,1,1,1}
+    local inviteBusy=false
+    invite.Activated:Connect(function()
+        if inviteBusy then return end
+        inviteBusy=true
+        task.spawn(function()
+            local ok,allowed=pcall(function() return SocialService:CanSendGameInviteAsync(Players.LocalPlayer) end)
+            if ok and allowed then
+                local sent=pcall(function() SocialService:PromptGameInvite(Players.LocalPlayer) end)
+                if not sent then invite.Text="Unavailable" end
+            else invite.Text="Unavailable" end
+            task.wait(2)
+            if invite.Parent then invite.Text="Invite" end
+            inviteBusy=false
+        end)
+    end)
     local panel=UI.card(gui,"Round vote",UDim2.new(),UDim2.new())
     panel.Visible=false; panel.ZIndex=10
     local tabs={}
@@ -97,6 +129,15 @@ function C.create(gui,action)
     function self.layout(plan)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,plan.dock); put(panel,plan.panel)
+        local cols=plan.dockCols
+        for i,b in ipairs(controls) do
+            b.Position=UDim2.new(columns[i]/cols,3,0,46+rows[i]*48)
+            b.Size=UDim2.new((i==1 and 2 or 1)/cols,-6,0,44)
+            b.NextSelectionLeft=columns[i]>0 and controls[i-1] or nil
+            b.NextSelectionRight=columns[i]<cols-1 and controls[i+1] or nil
+            b.NextSelectionUp=rows[i]==1 and controls[({1,1,2,3,4})[columns[i]+1]] or nil
+            b.NextSelectionDown=rows[i]==0 and controls[5+columns[i]] or nil
+        end
         self.replacesDock=plan.replacesDock; self.narrow=plan.panel.w<355; self.plan=plan
         for _,tab in pairs(tabs) do tab.Size=UDim2.new(.36,-5,0,plan.headerHeight) end
         close.Size=UDim2.new(.28,-7,0,plan.headerHeight)
@@ -138,14 +179,36 @@ function C.create(gui,action)
         self.lastState=state
         self.eligible=state.phase=="INTERMISSION" and state.queued
         if not self.eligible and self.opened then self.setOpen(false) end
-        open.Text=B.stateText(state)
-        status.Text=B.stateText(state)
-        open.Visible=self.eligible; status.Visible=not self.eligible
+        open.Text=self.eligible and "VOTE" or "Vote"
+        local remain=math.max(0,math.ceil((state.endsAt or 0)-workspace:GetServerTimeNow()))
+        local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
+        local phaseText
+        if state.phase=="WAITING" then phaseText="Ready to play"
+        elseif state.phase=="INTERMISSION" then phaseText="Next round "..timeText(remain)
+        elseif state.phase=="RESULTS" then phaseText=state.queued and ("Next round ~"..timeText(remain+Rules.Intermission)) or "Results"
+        elseif state.phase=="PLAYING" then phaseText=state.queued and ("Next round ~"..timeText(remain+Rules.ResultsSeconds+Rules.Intermission)) or ("Live round "..timeText(remain))
+        else phaseText="Starting "..timeText(remain) end
+        local countText=(state.phase=="PLAYING" or state.phase=="COUNTDOWN") and ((state.activeHumans or 0).." humans / "..(state.activeRobots or 0).." robots") or ((state.queuedHumans or 0).." queued")
+        status.Text=phaseText.."  |  "..countText
+        local p=state.profile
+        local daily=p and p.daily or {}
+        local mission=nil
+        for _,m in ipairs(daily) do if not m.done then mission=m; break end end
+        local unlock=p and Screen.nextUnlock(p)
+        local objectiveNames={daily_matches="Matches",daily_bank="Banked points",daily_orbs="Orbs collected"}
+        local dailyText=mission and ("Daily: "..(objectiveNames[mission.id] or mission.name).." "..mission.value.."/"..mission.goal.." +"..mission.xp.." XP") or "Daily goals complete"
+        goal.Text=dailyText..(unlock and ("  |  Next: "..unlock.name.." L"..unlock.level) or "")
+        if not p then goal.Text="Collect orbs / bank during hot windows for 1.5x" end
+        if state.activity and state.activity.start then
+            goal.Text="ORB SPRINT  "..(state.activity.next-1).."/"..#state.activity.order.."  |  "..math.max(0,math.ceil(state.activity.deadline-workspace:GetServerTimeNow())).."s"
+        elseif state.trial and state.trial.start then
+            goal.Text="PARKOUR  "..(state.trial.next-1).."/"..(state.trialCount or 11).."  |  "..string.format("%.1fs",workspace:GetServerTimeNow()-state.trial.start)
+        end
         open.AutoButtonColor=self.eligible; open.Active=self.eligible; open.Selectable=self.eligible
         open.BackgroundColor3=self.eligible and c.selected or c.button
         open.TextColor3=self.eligible and c.white or c.muted
-        queue.Text=state.queued and "Leave" or (state.tutorial<3 and "Skip & join" or "Join queue")
-        auto.Text=state.autoJoin and "Auto: on" or "Auto: off"; auto.BackgroundColor3=state.autoJoin and c.selected or c.button
+        queue.Text=state.queued and "LEAVE" or "PLAY"
+        auto.Text=state.autoJoin and "Repeat on" or "Repeat off"; auto.BackgroundColor3=state.autoJoin and c.selected or c.button
         queue.BackgroundColor3=state.queued and c.button or c.selected
         for id,e in pairs(mapButtons) do
             local picked=state.vote==id
@@ -175,7 +238,9 @@ function C.create(gui,action)
                 fit(e.title,w-20,e.title.Size.Y.Offset,14); fit(e.sub,w-43,e.sub.Size.Y.Offset,12); fit(e.count,27,e.count.Size.Y.Offset,12)
             end end
             fit(footer,p.panel.w-16,23,13)
-            fit(queue,p.dock.w*.29-5,44,13); fit(open,p.dock.w*.25-4,44,13); fit(status,p.dock.w*.25-4,44,12); fit(auto,p.dock.w*.25-4,44,12); fit(career,p.dock.w*.21-5,44,13)
+            for _,b in ipairs(controls) do fit(b,p.dock.w/p.dockCols*(b==queue and 2 or 1)-6,44,b==queue and 17 or 13) end
+            status.TextSize=p.dock.w<370 and 12 or 16
+            goal.TextSize=p.dock.w<370 and 10 or 12
         end
     end
     for key,b in pairs(tabs) do b.Activated:Connect(function() self.setPage(key) end) end
@@ -189,6 +254,7 @@ function C.create(gui,action)
     page()
     self.dock=dock; self.panel=panel; self.queue=queue; self.profile=career; self.open=open; self.close=close
     self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
+    self.goal=goal; self.invite=invite; self.locker=locker; self.goals=goals; self.ranks=ranks; self.watch=watch
     return self
 end
 return C

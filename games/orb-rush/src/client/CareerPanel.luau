@@ -75,6 +75,8 @@ function Panel.create(parent,remote,presentation)
         local s=self.snapshot; local p=s.profile; local progress=p.progress
         if not progress then return end
         local bits={self.tab,self.slot,p.best,p.soloBest,p.rounds,p.wins,p.orbs,p.deposits,p.points,p.largest,p.trail,p.title,p.celebration,p.aura,p.deposit or "pulse",progress.xp,tostring(presentation.enabled)}
+        local arcade=p.arcadeBests or {}
+        table.insert(bits,arcade.parkour or 0); table.insert(bits,arcade.sprint or 0)
         if p.season then table.insert(bits,p.season.id); table.insert(bits,p.season.value); table.insert(bits,tostring(p.season.done)) end
         for _,theme in ipairs(Career.Seasons) do table.insert(bits,tostring(p.earned[theme.id]==true)) end
         for _,key in ipairs({"sound","music","motion","minimap","largeText","lowGraphics"}) do table.insert(bits,tostring(p.settings[key])) end
@@ -117,6 +119,9 @@ function Panel.create(parent,remote,presentation)
             line("PERSONAL RECORDS",cyan,true)
             metrics({{"PERSONAL BEST",p.best,gold},{"RANKED SOLO",p.soloBest}})
             metrics({{"MATCHES",p.rounds},{"WINS",p.wins,UI.color.success}})
+            line("ARCADE PERSONAL BESTS",cyan,true)
+            local function time(ms) return ms and string.format("%.2fs",ms/1000) or "—" end
+            metrics({{"PARKOUR",time(arcade.parkour),cyan},{"ORB SPRINT",time(arcade.sprint),gold}})
             line("LIFETIME TOTALS",cyan,true)
             metrics({{"ORBS",p.orbs},{"DEPOSITS",p.deposits}})
             metrics({{"BANKED",p.points,gold},{"LARGEST HAUL",p.largest}})

@@ -60,7 +60,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         elseif state.tutorial==1 then target=state.practiceBoost; name="BOOST PAD"
         elseif state.tutorial==2 then target=state.practiceBank; name="PRACTICE BANK"
         elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
-        elseif not state.queued and state.trialTarget and state.trial then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
+        elseif state.trialTarget and state.trial and state.trial.start then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         else name="READY TO PLAY" end
         cachedTarget,cachedName=target,name
         end

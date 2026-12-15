@@ -18,7 +18,6 @@ function H.apply(view,plan,prefs)
     local short=plan.short
     local mm=short and 76 or 104
     minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
-    spectate.Position=UDim2.fromOffset(8,plan.top.h+62)
     for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{result,plan.result},{career,plan.career},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)

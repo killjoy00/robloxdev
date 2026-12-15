@@ -32,6 +32,8 @@ local top,topMax,stage,timer,timerRule,rank,bank,carry=view.top,view.topMax,view
 local fill,carryTicks,hint,toast,lead,leaderRows,toggle,dash=view.fill,view.carryTicks,view.hint,view.toast,view.lead,view.leaderRows,view.toggle,view.dash
 local dashSub,dashCharge,mute,vote=view.dashSub,view.dashCharge,view.mute,view.vote
 local quickPlay=view.quickPlay
+local closeCareer=view.ui.button(gui,"Close profile","Close",UDim2.new(),UDim2.fromOffset(120,44))
+closeCareer.Visible=false; closeCareer.ZIndex=20
 local careerToggle,queueToggle,career,presentation,cameraFX=view.careerToggle,view.queueToggle,view.career,view.presentation,view.cameraFX
 local characterMotion,minimap,spectate,careerPanel,result,resultMax,winner,podiumRows=view.characterMotion,view.minimap,view.spectate,view.careerPanel,view.result,view.resultMax,view.winner,view.podiumRows
 local awards,haulAward,resultPersonal,guide,arrow,guideText=view.awards,view.haulAward,view.resultPersonal,view.guide,view.arrow,view.guideText
@@ -89,19 +91,18 @@ local function visibility()
     local voting=lobby and quickPlay.opened and quickPlay.eligible and not showCareer
     local profileOpen=lobby and showCareer
     vote.Visible=voting
-    quickPlay.dock.Visible=lobby and not (voting and ballotPlan.replacesDock)
+    quickPlay.dock.Visible=lobby and not profileOpen and not (voting and ballotPlan.replacesDock)
     career.Visible=profileOpen
-    quickPlay.queue.Visible=not profileOpen; quickPlay.auto.Visible=not profileOpen
-    quickPlay.open.Visible=not profileOpen and quickPlay.eligible
-    quickPlay.status.Visible=not profileOpen and not quickPlay.eligible
-    careerToggle.Visible=true
-    careerToggle.Text=profileOpen and "Close" or "Profile"
+    queueToggle.Visible=true
+    closeCareer.Visible=profileOpen
     if profileOpen then
-        local width=math.min(plan.w-16,440)
-        local height=math.min(480,ballotPlan.dock.y-12)
+        local width=math.min(plan.w-16,460)
+        local height=math.min(520,math.max(120,plan.h-62))
+        local y=math.max(4,math.floor((plan.h-height-52)/2))
         career.AnchorPoint=Vector2.zero
-        career.Position=UDim2.fromOffset(math.floor((plan.w-width)/2),math.max(4,ballotPlan.dock.y-height-6))
+        career.Position=UDim2.fromOffset(math.floor((plan.w-width)/2),y)
         career.Size=UDim2.fromOffset(width,height)
+        closeCareer.Position=UDim2.fromOffset(math.floor((plan.w-120)/2),y+height+4)
     end
     -- Keep the native chat, but make explicit modal clicks exclusive and
     -- restore the player's prior chat state immediately when closed.
@@ -118,13 +119,14 @@ local function visibility()
     put(toggle,plan.scoreButton)
     if scoreModal then toggle.Position=UDim2.fromOffset(plan.scoreButton.x,4) end
     lead.Visible=state.playing and (not compact or showScores)
-    spectate.Visible=lobby and state.phase=="PLAYING" and not profileOpen and not voting and (state.tutorial>=3 or state.queued)
-    spectate.Position=UDim2.fromOffset(ballotPlan.dock.x,math.max(4,ballotPlan.dock.y-50))
+    local canWatch=lobby and state.phase=="PLAYING" and not profileOpen and not voting
+    spectate.Visible=true; spectate.Active=canWatch; spectate.Selectable=canWatch; spectate.AutoButtonColor=canWatch
+    spectate.TextColor3=canWatch and white or muted
     spectate.Text=cameraFX.watching and "Next view" or "Watch"
-    if not spectate.Visible and cameraFX.watching then cameraFX:restore(); watchingName=nil end
+    if not canWatch and cameraFX.watching then cameraFX:restore(); watchingName=nil end
     if not prefs.minimap or showScores or plan.h<300 then minimap.frame.Visible=false end
     local training=lobby and not state.queued and state.tutorial<3
-    local activity=lobby and state.activityTarget~=nil
+    local activity=lobby and (state.activityTarget~=nil or (state.trial and state.trial.start~=nil))
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
     view.pass.Visible=guide.Visible and state.playing and state.passTarget~=nil and (state.passAmount or 0)>0
     if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE")..(UIS.TouchEnabled and "" or "  [E]") end
@@ -159,16 +161,22 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibi
 hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.opened=false; visibility() end)
+closeCareer.Activated:Connect(function() showCareer=false; visibility() end)
+local function openProfileTab(tab)
+    if not state or state.inMatch then return end
+    showCareer=true; quickPlay.opened=false; careerPanel.tab=tab
+    careerPanel.signature=nil; careerPanel:render(true); visibility()
+end
+quickPlay.locker.Activated:Connect(function() openProfileTab("Locker") end)
+quickPlay.goals.Activated:Connect(function() openProfileTab("Goals") end)
+quickPlay.ranks.Activated:Connect(function() openProfileTab("Ranks") end)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,who)
     if who~=player or not prompt:IsDescendantOf(world) or not state or state.inMatch then return end
     if prompt.Name=="OrbRushQueuePrompt" then
         cameraFX:restore(); actionEvent:FireServer("queue",not state.queued); return
     end
     if prompt.Name=="OrbRushActivity" then
-        if state.tutorial<3 then flash("Finish training or choose Skip & play",cyan,2)
-        elseif state.queued then flash("Leave the queue first to play arcade games",cyan,2) else
-            showCareer=false; visibility(); actionEvent:FireServer("activity",prompt:GetAttribute("Activity"))
-        end
+        showCareer=false; visibility(); actionEvent:FireServer("activity",prompt:GetAttribute("Activity"))
         return
     end
     if prompt.Name=="OrbRushLockerPrompt" and not result.Visible and state.phase~="COUNTDOWN" then
@@ -193,6 +201,8 @@ end
 CAS:BindAction("OrbRushMenu",function(_,input)
     if input~=Enum.UserInputState.Begin or not state then return Enum.ContextActionResult.Pass end
     if state.playing and compact then showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; visibility(); if showScores then GuiService.SelectedObject=toggle else GuiService.SelectedObject=nil end
+    elseif showCareer then
+        showCareer=false; visibility(); GuiService.SelectedObject=careerToggle
     elseif quickPlay.dock.Visible or vote.Visible then
         if quickPlay.eligible then quickPlay.setOpen(not quickPlay.opened); if quickPlay.opened then selectVisible(vote) else GuiService.SelectedObject=quickPlay.eligible and quickPlay.open or queueToggle end
         else showCareer=not showCareer; visibility(); if showCareer then selectVisible(career) else GuiService.SelectedObject=queueToggle end end
@@ -293,13 +303,13 @@ stateEvent.OnClientEvent:Connect(function(s)
         else hint.Text="Next match starts soon" end
     elseif s.activity and s.activity.start then hint.Text=string.format("%s • %d/%d • %ds left",Arcade.Activities[s.activity.kind].name,s.activity.next-1,#s.activity.order,math.max(0,math.ceil(s.activity.deadline-workspace:GetServerTimeNow())))
     elseif s.activity and s.activity.finished>0 then hint.Text=string.format("%s best %.2fs",Arcade.Activities[s.activity.kind].name,s.activity.best)
-    elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.next>1 and s.trial.start then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
-    elseif s.tutorial>=3 and not s.queued and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
+    elseif s.tutorial>=3 and s.trial and s.trial.next>1 and s.trial.start then hint.Text=string.format("TIME TRIAL %.1fs • checkpoint %d/%d",workspace:GetServerTimeNow()-s.trial.start,s.trial.next,s.trialCount)
+    elseif s.tutorial>=3 and s.trial and s.trial.best>0 then hint.Text=string.format("TIME TRIAL BEST %.2fs • run again",s.trial.best)
     elseif cameraFX.watching then hint.Text="WATCHING "..(watchingName or "match")
     elseif s.tutorial==0 then hint.Text="1/3 • Walk to the cyan orb"
     elseif s.tutorial==1 then hint.Text="2/3 • Run across the speed pad"
     elseif s.tutorial==2 then hint.Text="3/3 • Bank the orb; dash optional"
-    else hint.Text=not s.queued and "Practice mode • join the queue when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • voting optional") end
+    else hint.Text=not s.queued and "Join when ready" or (s.phase=="PLAYING" and "You'll join the next match" or "Ready to play • voting optional") end
     for i,row in ipairs(leaderRows) do
         view.ui.setScoreRow(row,s.leaders[i],player.UserId,s.mode,false)
     end
