@@ -271,10 +271,11 @@ stateEvent.OnClientEvent:Connect(function(s)
     end
     local modeAccent=s.inMatch and view.modeColors[s.mode] or cyan
     if modeAccent then top:FindFirstChildOfClass("UIStroke").Color=modeAccent end
-    view.bankCaption.Text=s.inMatch and modePolicy.bankCaption or "PERSONAL BEST"
-    bank.Text=tostring(s.inMatch and modePolicy.hudBank(s) or s.profile.best)
-    view.carryCaption.Text=s.inMatch and (s.capacity>Rules.Capacity and "CARRY +1" or "CARRY") or (s.phase=="RESULTS" and s.wasParticipant and "ROUND SCORE" or "CAREER LEVEL")
-    carry.Text=s.inMatch and (s.carry.." / "..s.capacity) or tostring(s.phase=="RESULTS" and s.wasParticipant and s.objective or (s.profile.progress and s.profile.progress.level or 1))
+    local header=Screen.matchHeader(s,modePolicy,Rules.Capacity)
+    view.bankCaption.Text=header.bankCaption
+    bank.Text=header.bank
+    view.carryCaption.Text=header.carryCaption
+    carry.Text=header.carry
     local progress=s.inMatch and s.carry/s.capacity or (s.tutorial<3 and s.tutorial/3 or (s.profile.progress and s.profile.progress.into/s.profile.progress.needed or 0))
     fill.BackgroundColor3=s.inMatch and s.carry==s.capacity and gold or (s.inMatch and s.carry>=10 and Color3.fromRGB(255,173,86) or cyan)
     carry.TextColor3=s.inMatch and s.carry==s.capacity and gold or white

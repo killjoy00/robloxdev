@@ -604,6 +604,27 @@ local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
 assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
 assert(Screen.result(nil,nil)==nil)
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    local snapshot={phase="PLAYING",inMatch=true,wasParticipant=true,bank=16,objective=16,carry=5,capacity=13,fullHauls=2,profile={best=108,progress={level=3}}}
+    local playing=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(playing.bankCaption=="BANKED" and playing.bank=="16" and playing.carryCaption=="CARRY +1" and playing.carry=="5 / 13")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false
+    local result=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(result.bankCaption=="PERSONAL BEST" and result.bank=="108")
+    assert(result.carryCaption=="ROUND SCORE" and result.carry=="16")
+    local metrics=Screen.result({points=16,collected=14,largest=8},{xp=20})
+    assert(metrics.banked==16 and metrics.orbs==14 and metrics.largest==8)
+    snapshot.wasParticipant=false
+    local spectator=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(spectator.carryCaption=="CAREER LEVEL" and spectator.carry=="3")
+    snapshot.phase="PLAYING"; snapshot.inMatch=true; snapshot.capacity=12
+    local haul=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haul.bankCaption=="FULL HAULS" and haul.bank=="2" and haul.carryCaption=="CARRY")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false; snapshot.wasParticipant=true; snapshot.objective=2
+    local haulResult=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haulResult.bank=="108" and haulResult.carry=="2")
+end
 for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{844,350},{1280,720},{1920,1080}}) do
     local layout=L.plan(v[1],v[2],true)
     if layout.expandedResult then

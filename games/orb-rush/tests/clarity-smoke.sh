@@ -31,11 +31,4 @@ done
 path=$(jq -er .path orb-$probe-result/task.json)
 [[ "$path" == universes/"$u"/places/"$p"/versions/*/luau-execution-sessions/*/tasks/* ]]
 echo "ORB_ENGINE_PATH $path"
-for _ in $(seq 1 45); do
-  curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/cloud/v2/$path?view=FULL" -o orb-$probe-result/result.json
-  state=$(jq -r .state orb-$probe-result/result.json)
-  case "$state" in COMPLETE) break;; FAILED|CANCELLED) jq -c '{state,error,output}' orb-$probe-result/result.json;exit 1;; esac
-  sleep 3
-done
-jq -c '{state,error,output}' orb-$probe-result/result.json
-jq -e --arg marker "$marker" '.state=="COMPLETE" and (.output|tostring|contains($marker))' "orb-$probe-result/result.json" >/dev/null
+bash games/orb-rush/tests/poll-isolated-task.sh "$path" "orb-$probe-result" "$marker"

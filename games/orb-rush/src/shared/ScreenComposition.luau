@@ -29,6 +29,17 @@ function S.lobby(queued,tutorial,phase)
     if tutorial<3 then return "TRAINING BAY • collect, bank, dash","Skip & join" end
     return "PRACTICE • join whenever you are ready","Join next"
 end
+-- Keep all-time personal best and current round objective explicitly separate.
+-- Pure presentation policy: no score, profile or network mutation.
+function S.matchHeader(s,modePolicy,baseCapacity)
+    local inResults=s.phase=="RESULTS" and s.wasParticipant
+    return {
+        bankCaption=s.inMatch and modePolicy.bankCaption or "PERSONAL BEST",
+        bank=tostring(s.inMatch and modePolicy.hudBank(s) or s.profile.best),
+        carryCaption=s.inMatch and (s.capacity>baseCapacity and "CARRY +1" or "CARRY") or (inResults and "ROUND SCORE" or "CAREER LEVEL"),
+        carry=s.inMatch and (s.carry.." / "..s.capacity) or tostring(inResults and s.objective or (s.profile.progress and s.profile.progress.level or 1)),
+    }
+end
 function S.result(personal,reward)
     if not personal then return nil end
     return {banked=personal.points or 0,orbs=personal.collected or 0,largest=personal.largest or 0,xp=reward and reward.xp or nil}

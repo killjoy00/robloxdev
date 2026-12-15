@@ -22,6 +22,8 @@ jobs:
           echo /tmp/luau >> "$GITHUB_PATH"
       - name: Verify source and compose smoke probes
         run: |
+          python3 games/orb-rush/tests/test-isolated-poll.py
+          bash -n games/orb-rush/tests/clarity-smoke.sh games/orb-rush/tests/poll-isolated-task.sh
           python3 games/orb-rush/tests/check-globals.py
           python3 games/orb-rush/mesh/check-environment.py
           python3 games/orb-rush/mesh/check-trial.py
