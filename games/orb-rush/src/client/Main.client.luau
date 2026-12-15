@@ -56,13 +56,14 @@ local function flash(text,color,priority)
     toastUntil=t+1.7
 end
 local HudLayout=require(script.Parent:WaitForChild("HudLayout"))
+local InputMode=require(script.Parent:WaitForChild("InputMode"))
 local put=HudLayout.put
 local function layout()
     local cam=workspace.CurrentCamera
     if not cam then return end
     local size=gui.AbsoluteSize
     if size.X<=0 or size.Y<=0 then size=cam.ViewportSize end
-    plan=Layout.plan(size.X,size.Y,UIS.TouchEnabled)
+    plan=Layout.plan(size.X,size.Y,InputMode.touch())
     compact=plan.compact
     HudLayout.apply(view,plan,prefs)
 end
@@ -86,7 +87,7 @@ end
 local function visibility()
     if not state or not plan then return end
     local lobby=not state.inMatch and not (state.phase=="RESULTS" and state.wasParticipant)
-    local ballotPlan=Ballot.plan(plan.w,plan.h,UIS.TouchEnabled)
+    local ballotPlan=Ballot.plan(plan.w,plan.h,InputMode.touch())
     if not lobby or showCareer then quickPlay.opened=false end
     local voting=lobby and quickPlay.opened and quickPlay.eligible and not showCareer
     local profileOpen=lobby and showCareer
@@ -135,7 +136,7 @@ local function visibility()
     local activity=lobby and (state.activityTarget~=nil or (state.trial and state.trial.start~=nil))
     guide.Visible=(state.playing and not scoreModal) or ((training or activity) and not cameraFX.watching and not profileOpen and not voting)
     view.pass.Visible=guide.Visible and state.playing and state.passTarget~=nil and (state.passAmount or 0)>0
-    if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE")..(UIS.TouchEnabled and "" or "  [E]") end
+    if view.pass.Visible then view.pass.Text="PASS +"..state.passAmount.." → "..(state.passName or "TEAMMATE")..({touch="",gamepad="  [R1]",keyboard="  [E]"})[InputMode.kind()] end
     if state.playing then put(guide,plan.guide); put(dash,plan.dash)
     else
         put(guide,ballotPlan.guide)
@@ -165,6 +166,7 @@ local function hookCamera()
 end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibility() end)
+InputMode.changed(function() layout(); visibility() end)
 hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.opened=false; visibility() end)
@@ -360,6 +362,8 @@ local worldVisuals=require(script.Parent:WaitForChild("WorldVisuals")).create({
     flash=flash,play=play,cue=cue,cameraFX=cameraFX,bank=bank,white=white,cyan=cyan,gold=gold,purple=purple,colors=colors,
 })
 local last=0
+-- Effects budget keys on the device class (touch hardware ~ phone/tablet),
+-- not the current input, so plugging a controller into a phone stays light.
 local quality=P.effectBudget(UIS.TouchEnabled,false,true)
 local qualitySignature=""
 local sceneDetail=require(script.Parent:WaitForChild("SceneDetail")).create(world)
@@ -375,7 +379,7 @@ RunService.RenderStepped:Connect(function(dt)
         local cd=math.max(0,state.dashReadyAt-t)
         dash.Text=cd>0 and string.format("%.1fs",cd) or "DASH"
         dash.BackgroundColor3=cd>0 and Color3.fromRGB(45,57,78) or Color3.fromRGB(22,114,151)
-        dashSub.Text=UIS.TouchEnabled and (cd>0 and "RECHARGE" or "READY") or "Q / X"
+        dashSub.Text=({touch=cd>0 and "RECHARGE" or "READY",gamepad="X",keyboard="Q"})[InputMode.kind()]
         dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
         local hotText,hotActive="",false
         if state.playing then hotText,hotActive=HotBank.hudText(state.endsAt-t) end

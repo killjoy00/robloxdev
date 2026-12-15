@@ -16,6 +16,9 @@ local telemetry=TelemetryPolicy.new(function(p,event,value,mode,humanBucket,deta
     })
 end,function(event,mode,humanBucket,arena,detail,value)
     warn("ORB_TELEMETRY",event,mode,humanBucket,arena,detail,value)
+end,function(p,step,name)
+    if Run:IsStudio() then return end
+    Analytics:LogOnboardingFunnelStepEvent(p,step,name)
 end)
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
@@ -328,6 +331,7 @@ local function onPlayer(p)
     if players[p] then return end
     local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
+    telemetry.onboard(p,st,1)
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
     if resume then
         participants[p.UserId]=p
@@ -433,6 +437,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local _,counts=Rules.mapBallotVote(votes,mapChoices); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
         st.queueTouched=true; Queue.join(st,arg)
+        if arg then telemetry.onboard(p,st,2) end
         if not arg then if not lockedMap then votes[p.UserId]=nil end; modeVotes[p.UserId]=nil else
             if st.tutorial<3 then
                 st.tutorial=3; carryVisual(p,nil); st.profileRefreshAt=0
@@ -528,7 +533,7 @@ local function deposit(id,s,pos,p,bot,bankTarget,targetKind)
     local teamGoal=team and map.rush and map.rush.teams[team]
     local amount,shared,coopCompleted,teamCompleted,hot,raw=Scoring.depositAt(mode,s,id,teamGoal,coopBank,coopGoal,phase,clock(),endsAt,targetKind)
     if amount==0 then return end
-    if p and players[p] then telemetry.first(p,players[p],"first_bank",mode,humanCount(false),mapId) end
+    if p and players[p] then telemetry.first(p,players[p],"first_bank",mode,humanCount(false),mapId); telemetry.onboard(p,players[p],4) end
     coopBank=shared
     if coopCompleted then
         for _,member in pairs(participants) do fx:FireClient(member,"coopGoal",bankTarget or pos) end
@@ -574,7 +579,7 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
         end
     end,
     onCollect=function(contender)
-        if contender.p and players[contender.p] then telemetry.first(contender.p,players[contender.p],"first_pickup",mode,humanCount(false),mapId) end
+        if contender.p and players[contender.p] then telemetry.first(contender.p,players[contender.p],"first_pickup",mode,humanCount(false),mapId); telemetry.onboard(contender.p,players[contender.p],3) end
     end,
     onDevice=function(p,kind,detail,t)
         local st=players[p]; if not st then return end
@@ -676,6 +681,7 @@ local function begin()
         if st then
             Queue.nextRound(st)
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
+            if st.finishedMatch or (st.loaded and profileView(st).rounds>0) then telemetry.onboard(p,st,6) end
             if (ModeRegistry.get(mode).teamPlay) then teams[p.UserId]=Modes.team(i) end
             st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
             place(p,st.roundSpawn); carryVisual(p,scores[p.UserId]); syncCosmetics(p,st)
@@ -753,6 +759,7 @@ local function finish()
         local st=players[p]; local s=scores[id]
         if st and s then
             telemetry.first(p,st,"first_round",mode,humanCount(false),mapId)
+            telemetry.onboard(p,st,5); st.finishedMatch=true
             local before=profileView(st)
             local day,week=Career.periods(os.time())
             local season=Career.season(os.time())
