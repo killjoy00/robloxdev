@@ -263,12 +263,19 @@ local wrong,done=A.activityHit(sprint,2,11); assert(wrong==sprint and not done)
 for i=1,6 do sprint,done=A.activityHit(sprint,i,10+i) end
 assert(done and sprint.finished==6 and sprint.best==6 and sprint.start==nil and sprint.next==0)
 assert(A.activityHit(sprint,6,20)==sprint)
-local reflex=A.activityStart("reflex",20,1234,3)
-assert(#reflex.order==8 and reflex.deadline==45)
-for i=2,#reflex.order do assert(reflex.order[i]~=reflex.order[i-1]) end
-assert(A.activityHit(reflex,reflex.order[1],45)==reflex)
-for i=1,8 do reflex,done=A.activityHit(reflex,reflex.order[i],20+i) end
-assert(done and reflex.finished==8 and reflex.best==3)
+assert(A.activityStart("reflex",20,1234,3)==nil,"retired Reflex Grid")
+do
+    local best=P.normalize({rounds=7,points=50})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=8400})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=10000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=7200})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=21000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="reflex",ms=1000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=120001})
+    assert(best.arcadeBests.sprint==7200 and best.arcadeBests.parkour==21000 and best.arcadeBests.reflex==nil)
+    assert(best.rounds==7 and best.points==50 and best.challengeXP==0)
+    assert(P.normalize(best).arcadeBests.sprint==7200)
+end
 assert(P.normalize({version=4,best=99,trail="classic"}).aura=="none")
 assert(not C.canEquip(zero,"aura","pulse"))
 local high=P.normalize({points=1800})
@@ -657,13 +664,13 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(b.dock.h==142 and b.dockRows==2 and b.dockCols==5 and b.dock.w/5-6>=44 and b.panel.h>=168 and b.cardHeight>=44)
     assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
     assert(b.footerY+16<=b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
-    assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
+    assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=510 and b.dock.w<=480)
+    assert(b.panel.w<=510 and b.dock.w<=530)
 end
 assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")

@@ -39,7 +39,10 @@ for _,size in ipairs(sizes) do
         __HudLayout.hot(view,"",false)
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
-        assert(view.quickPlay.dock.Size.Y.Offset==44 and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
+        assert(view.quickPlay.dock.Size.Y.Offset==ballot.dock.h and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
+        for _,b in ipairs({view.quickPlay.queue,view.quickPlay.open,view.quickPlay.invite,view.quickPlay.auto,view.quickPlay.locker,view.quickPlay.ranks,view.quickPlay.goals,view.quickPlay.watch,view.quickPlay.profile}) do
+            assert(b.Size.Y.Offset>=44 and ballot.dock.w*b.Size.X.Scale+b.Size.X.Offset>=44 and bottom(b)<=ballot.dock.h)
+        end
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
@@ -74,7 +77,7 @@ end
 local quick=view.quickPlay
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,counts={},modeCounts={}})
 assert(not quick.opened and not quick.panel.Visible,"ballot must not automatically take over the screen")
-assert(quick.auto.Text=="Auto: off" and quick.toggleAuto() and sends[#sends][1]=="autoJoin" and sends[#sends][2]==true)
+assert(quick.auto.Text=="Repeat off" and quick.toggleAuto() and sends[#sends][1]=="autoJoin" and sends[#sends][2]==true)
 quick.setOpen(true); assert(quick.panel.Visible)
 for _,id in ipairs(__Rules.Maps) do
     assert(quick.maps[id].button.Visible and quick.choose("arena",id))
@@ -295,7 +298,7 @@ effects.update(lobbyState,110.02,root,true)
 assert(not markerFolder:FindFirstChild("Next checkpoint"),"invalid checkpoint position was not cleared")
 lobbyState.trialTarget=Vector3.new(8,100,0); lobbyState.queued=true
 effects.update(lobbyState,110.03,root,true)
-assert(not markerFolder:FindFirstChild("Next checkpoint"),"checkpoint shown while queued")
+assert(markerFolder:FindFirstChild("Next checkpoint"),"checkpoint should remain visible while queued")
 effects.update(nil,110.04,root,true)
 handler("pickup","purple",root.Position+Vector3.new(3,0,0),5)
 assert(lastPriority==2 and string.find(lastText,"+5",1,true))

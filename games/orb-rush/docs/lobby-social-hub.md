@@ -1,0 +1,12 @@
+# Lobby social hub — Dec 15, 2026
+
+Owner-directed changes: remove the three physical training stations and Reflex Grid; make the lobby's two remaining minigames worthwhile; expose daily objectives and next unlock, matchmaking, invitations, direct cosmetic access, and last-round champion.
+
+Play/Leave stays one-round by default, with an optional Repeat preference. This avoids changing the underlying QueueRules contract. The physical Play and Locker destinations are now symmetrical and in the spawn camera's view; the dock stays in the lower central safe area. Native SocialService invite capability is checked before prompting. The last completed round result stays on its own board until replaced; a unique winning human gets a headshot, not an animated 3D statue. Robot or team victories retain the result text. Parkour and Sprint records use a bounded per-kind minimum in the existing career profile; no XP, ranking score or competitive economy effect.
+
+## Studio evidence
+- Connected Orb Rush place 130425295935465, universe 10780662936; LOCAL • NO SAVE.
+- Rendered desktop and iPhone 17 Pro landscape (750×381 viewport, 750×323 UI safe area) captured. Desktop direct Locker button opened collection and Close restored dock; Play produced live intermission countdown; ballot opened; round entered COUNTDOWN and PLAYING, hiding lobby controls. One full 90-second Solo / Neon Stadium round reached results with six runners and last-round board text Comet [BOT] wins • 167 points. Desktop phase UI audits reported zero flags. No live save or publish.
+- Geometry readback before the final low-profile sprint prompt correction: 89 parts, seven billboards, four fixed display surfaces, three prompts, nineteen floor labels; 30/30 spawn sightlines clear. The one detected central corridor obstruction was the sprint start station; lowered to .30 studs tall afterward.
+- Server-side controlled contact probe completed all six Sprint targets and eleven parkour checkpoints with queued=true, emitted both personal-best callbacks. This is a state/geometry check, not a human speedrun. Profile operation probe retained the faster of competing sprint records without changing competitive totals.
+- Mobile layout was rendered and actual target size read as 94×44. Simulator mouse click did not open the Locker; native touch, controller navigation, human-winner headshot loading, real player invitations and production persistence remain unverified. Device simulator returned to default and Studio returned to Edit. No merge, release or live DataStore writes.

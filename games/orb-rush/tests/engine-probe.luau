@@ -32,38 +32,33 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
     if obj:IsA("BasePart") then parts+=1
     elseif obj:IsA("BillboardGui") then billboards+=1
     elseif obj:IsA("SurfaceGui") then
-        if obj.Name=="Training floor label" then floorLabels+=1; assert(obj.Face==Enum.NormalId.Top and not obj.AlwaysOnTop)
+        if obj.Name=="Floor label" then floorLabels+=1; assert(obj.Face==Enum.NormalId.Top and not obj.AlwaysOnTop)
         else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=110 and billboards<=6 and displays==3 and prompts==4 and floorLabels==3,"lobby clutter or lost destinations")
+assert(parts<=110 and billboards<=8 and displays==4 and prompts==3 and floorLabels==19,"lobby clutter or lost destinations")
 assert(lobby.folder:FindFirstChild("OrbRushQueuePrompt",true) and lobby.folder:FindFirstChild("Queue sign",true))
-assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and #lobby.activities.reflex.points==6)
+assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and lobby.activities.reflex==nil)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
 assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
-assert(lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice collectible"):FindFirstChild("Orb jewel"))
-local boostPad=lobby.folder:FindFirstChild("Training"):FindFirstChild("Practice boost pad")
-assert(boostPad and not boostPad.CanCollide and not boostPad.CanTouch and not boostPad.CanQuery)
-assert((boostPad.Position-__Arena.PracticeBoost).Magnitude<.2)
+assert(not lobby.folder:FindFirstChild("Training") and not lobby.folder:FindFirstChild("reflex label",true))
+assert(lobby.champion.Parent:IsA("SurfaceGui") and lobby.championAvatar:IsA("ImageLabel"))
 local practiceRoot=Instance.new("Part"); practiceRoot.Anchored=true; practiceRoot.Parent=folder
 local practiceCharacter=Instance.new("Model"); practiceCharacter.Parent=folder
 local practicePlayer={Character=practiceCharacter}
-local practiceHum={WalkSpeed=20}
-local practiceState={tutorial=0,queued=false,trial={next=1,best=0},boostUntil=0,boostStart=0}
+local practiceState={tutorial=3,queued=true,trial={next=1,best=0,finished=0},activityBests={},activity=__Arcade.activityStart("sprint",10,1,0)}
 local practiceFX={FireClient=function() end}
+local now=10
+local finished={}
 local function practiceAt(pos)
-    practiceRoot.Position=pos
-    return __LobbyPractice.step(practicePlayer,practiceState,practiceRoot,practiceHum,lobby,function() return 10 end,function() error("unexpected reposition") end,function() return pos end,practiceFX)
+    practiceRoot.Position=pos; now+=1
+    return __LobbyPractice.step(practicePlayer,practiceState,practiceRoot,{},lobby,function() return now end,function() error("unexpected reposition") end,function() return pos end,practiceFX,function(_,kind,elapsed) finished[kind]=elapsed end)
 end
-assert(not practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0)))
-assert(practiceAt(__Arena.PracticeOrb)==1 and practiceCharacter:GetAttribute("OrbRushCarry")==1)
-assert(not practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0)))
-assert(not practiceAt(__Arena.PracticeBoost+Vector3.new(0,6,0)))
-assert(practiceAt(__Arena.PracticeBoost+Vector3.new(0,3,0))==2 and practiceHum.WalkSpeed==34 and practiceState.boostUntil==11.25)
-assert(practiceCharacter:GetAttribute("OrbRushCarry")==1)
-assert(practiceAt(__Arena.PracticeBank+Vector3.new(0,3,0))==3 and practiceCharacter:GetAttribute("OrbRushCarry")==0 and not practiceState.queued)
-practiceState.tutorial=0; practiceState.queued=true
-assert(not practiceAt(__Arena.PracticeOrb) and practiceState.tutorial==0)
+for _,pos in ipairs(lobby.activities.sprint.points) do practiceAt(pos) end
+assert(practiceState.activity.finished==6 and finished.sprint==6 and practiceState.queued)
+practiceState.activity=nil
+for _,pos in ipairs(lobby.checkpoints) do practiceAt(pos) end
+assert(practiceState.trial.finished==10 and finished.parkour==10 and practiceState.queued)
 practiceRoot:Destroy(); practiceCharacter:Destroy()
 -- Verify the open central approach from actual rotated part geometry.
 local lobbyBlocks={}
@@ -77,7 +72,7 @@ assert(math.abs(lobby.podium[1].X-__ClarityPlan.podium[1])<.01)
 -- Independently check a direct line to each fixed display and destination
 -- from low, normal and elevated spawn eye heights, not only the central strip.
 local sightTargets={}
-for _,name in ipairs({"Leaderboard screen","Season screen","Match screen","Locker sign","Trial start","Trial finish","sprint label","reflex label"}) do
+for _,name in ipairs({"Leaderboard screen","Season screen","Match screen","Champion screen","Locker sign","Queue sign","Trial start","Trial finish","sprint label","Lobby main sign"}) do
     local target=lobby.folder:FindFirstChild(name,true)
     assert(target and target:IsA("BasePart"),name)
     table.insert(sightTargets,target)
