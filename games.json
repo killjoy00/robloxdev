@@ -23,7 +23,7 @@
     {
       "id": "orb-rush",
       "name": "Orb Rush",
-      "save_namespace": "OrbRushProfiles_v1",
+      "save_namespace": "OrbRushHotBankProfiles_v1",
       "place_id": "130425295935465",
       "auto_publish": true,
       "tests": [

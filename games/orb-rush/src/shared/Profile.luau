@@ -1,4 +1,4 @@
--- Versioned career data; legacy numeric personal bests are merged without rewriting the old key.
+-- Versioned career data for the fresh hot-bank storage epoch; no legacy import.
 local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local Career=if script then require(script.Parent.Career) else require("./Career")
 local Experience=if script then require(script.Parent.Experience) else require("./Experience")
@@ -8,7 +8,6 @@ local function integer(v)
 end
 function Profile.normalize(raw)
     local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",earned={},seasonPoints={},receipts={}}
-    if type(raw) == "number" then p.best=integer(raw); return p end
     if type(raw) ~= "table" then return p end
     p.tutorialDone=raw.tutorialDone==true or integer(raw.rounds)>0
     p.settings=Experience.settings(raw.settings)
@@ -59,11 +58,6 @@ function Profile.normalize(raw)
         end
         while #p.receipts>128 do table.remove(p.receipts,1) end
     end
-    return p
-end
-function Profile.withLegacy(raw, legacy)
-    local p=Profile.normalize(raw)
-    p.best=math.max(p.best,Profile.normalize(legacy).best)
     return p
 end
 function Profile.apply(raw, receipt, score, won)

@@ -37,8 +37,9 @@ local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
 local boards=Boards.new()
+local StorageEpoch=require(RS.Shared:WaitForChild("StorageEpoch"))
 -- Local Studio playtests never touch the real profile store.
-local store=not Run:IsStudio() and DS:GetDataStore("OrbRushProfiles_v1") or nil
+local store=not Run:IsStudio() and DS:GetDataStore(StorageEpoch.profileNamespace) or nil
 local function remote(name)
     local r=Instance.new("RemoteEvent"); r.Name=name; r.Parent=RS; return r
 end
@@ -284,7 +285,7 @@ local function onCharacter(p,c)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),legacyBest=0,pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
     if resume then
@@ -295,16 +296,14 @@ local function onPlayer(p)
     if p.Character then task.spawn(onCharacter,p,p.Character) end
     task.spawn(function()
         local read=careerStore.read
-        local ok,value=read("career:p:"..p.UserId)
-        local legacyOK,legacy=read("p:"..p.UserId)
-        st.legacyBest=legacyOK and Profile.normalize(legacy).best or 0
-        st.committed=Profile.withLegacy(ok and value or nil,st.legacyBest)
+        local ok,value=read(StorageEpoch.careerKey(p.UserId))
+        st.committed=Profile.normalize(ok and value or nil)
         if ok then
             local _,week=Career.periods(os.time())
             reconcileBoards(st,week)
             for key in pairs(st.committed.soloWeeks) do if tonumber(key)~=week then reconcileBoards(st,tonumber(key)) end end
         end
-        if not ok or not legacyOK then st.loadError=true; warn("Orb Rush career or legacy best load failed for",p.UserId) end
+        if not ok then st.loadError=true; warn("Orb Rush career load failed for",p.UserId) end
         st.loaded=true
         if st.committed.tutorialDone then
             st.tutorial=3

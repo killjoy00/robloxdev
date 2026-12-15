@@ -2,6 +2,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Profile=require(RS.Shared.Profile)
+local StorageEpoch=require(RS.Shared.StorageEpoch)
 local Store={}
 function Store.create(store,boards)
     local self={}
@@ -29,8 +30,8 @@ function self.save(st)
         while #st.pending>0 do
             local entry=st.pending[1]
             local ok,p=pcall(function()
-                return store:UpdateAsync("career:p:"..st.id,function(old)
-                    return Profile.applyOperation(Profile.withLegacy(old,st.legacyBest),entry)
+                return store:UpdateAsync(StorageEpoch.careerKey(st.id),function(old)
+                    return Profile.applyOperation(old,entry)
                 end)
             end)
             if ok and type(p)=="table" then
