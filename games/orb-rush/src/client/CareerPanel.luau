@@ -177,24 +177,28 @@ function Panel.create(parent,remote,presentation)
         title.Text="Cosmetic Locker"
         local owned,total=0,0
         for _,slot in ipairs(Career.Slots) do for _,item in ipairs(Career.catalog(slot)) do total+=1; if Career.canEquip(p,slot,item.id) then owned+=1 end end end
+        local short=parent.AbsoluteSize.Y>0 and parent.AbsoluteSize.Y<310
+        local wide=parent.AbsoluteSize.X>=580
+        if not short then
         local hero=row(64); hero.BackgroundColor3=UI.color.dark; UI.edge(hero,cyan,.4)
         local h=text(hero,"YOUR LOADOUT  /  "..owned.." OF "..total.." OWNED",14,cyan,true); h.Position=UDim2.fromOffset(9,2); h.Size=UDim2.new(1,-18,0,25)
         local outfit=Career.item("outfit",p.outfit); local trail=Career.item("trail",p.trail)
         local sub=text(hero,(outfit and outfit.name or "Original avatar").."  •  "..(trail and trail.name or "Classic").."  •  Cosmetic only",12,white,false); sub.Position=UDim2.fromOffset(9,28); sub.Size=UDim2.new(1,-18,0,28)
-        local wide=parent.AbsoluteSize.X>=580
-        local cols=wide and 6 or 3
-        local tabRow=row(8+math.ceil(#categories/cols)*46)
+        end
+        local compact=short and wide
+        local cols=compact and 8 or wide and 6 or 3
+        local tabRow=row(8+math.ceil(#categories/cols)*48)
         for i,category in ipairs(categories) do
             local name=category[1]; local b=button(tabRow,name)
-            b.Position=UDim2.new((i-1)%cols/cols,3,0,4+math.floor((i-1)/cols)*46); b.Size=UDim2.new(1/cols,-6,0,42)
+            b.Position=UDim2.new((i-1)%cols/cols,3,0,4+math.floor((i-1)/cols)*48); b.Size=UDim2.new(1/cols,-6,0,44)
             b.BackgroundColor3=self.category==name and UI.color.selected or UI.color.button
             b.Activated:Connect(function() self.category=name; self.signature=nil; self:render(true) end)
         end
         local shopping=self.category=="Shop"
-        local filterRow=row(50)
-        local filter=button(filterRow,shopping and ("Shop: "..self.shopSection) or ("Show: "..self.filter)); filter.Position=UDim2.fromOffset(3,3); filter.Size=UDim2.new(.58,-6,0,44)
+        local filterRow=compact and tabRow or row(50)
+        local filter=button(filterRow,shopping and ("Shop: "..self.shopSection) or ("Show: "..self.filter)); filter.Position=compact and UDim2.new(.75,3,0,4) or UDim2.fromOffset(3,3); filter.Size=compact and UDim2.new(.125,-6,0,44) or UDim2.new(.58,-6,0,44)
         filter.Activated:Connect(function() if shopping then self.shopSection=nextValue(sections,self.shopSection) else self.filter=nextValue(filters,self.filter) end; self.signature=nil; self:render(true) end)
-        local sort=button(filterRow,"Sort: "..self.sort); sort.Position=UDim2.new(.58,3,0,3); sort.Size=UDim2.new(.42,-6,0,44)
+        local sort=button(filterRow,"Sort: "..self.sort); sort.Position=compact and UDim2.new(.875,3,0,4) or UDim2.new(.58,3,0,3); sort.Size=compact and UDim2.new(.125,-6,0,44) or UDim2.new(.42,-6,0,44)
         sort.Activated:Connect(function() self.sort=nextValue(sorts,self.sort); self.signature=nil; self:render(false) end)
         local list={}
         local function add(slot,item) table.insert(list,{slot=slot,item=item}) end
@@ -220,26 +224,32 @@ function Panel.create(parent,remote,presentation)
                 return (a.offer and a.offer.name or a.item.name)<(b.offer and b.offer.name or b.item.name)
             end)
         end
-        if shopping then line("DIRECT PURCHASES  •  NO RANDOM ITEMS",gold,true) else line(self.category:upper().."  •  "..#list.." ITEMS",cyan,true) end
+        if not short then
+            if shopping then line("DIRECT PURCHASES  •  NO RANDOM ITEMS",gold,true) else line(self.category:upper().."  •  "..#list.." ITEMS",cyan,true) end
+        end
         if #list==0 then line("No matching items",muted,false) end
         local gridCols=wide and 3 or 2
-        local cardHeight=wide and 204 or 180
+        local cardHeight=short and 146 or wide and 204 or 180
         for start=1,#list,gridCols do
             local frame=row(cardHeight); frame.BackgroundTransparency=1; local frameEdge=frame:FindFirstChildWhichIsA("UIStroke"); if frameEdge then frameEdge.Enabled=false end
             for col=1,gridCols do
                 local entry=list[start+col-1]
                 if entry then
                     local slot,item,offer=entry.slot,entry.item,entry.offer
-                    local ownedItem=offer and Career.offerOwned(p,offer) or Career.canEquip(p,slot,item.id)
+                    local ownedItem=if offer then Career.offerOwned(p,offer) else Career.canEquip(p,slot,item.id)
                     local equipped=not offer and p[slot]==item.id
                     local rarity=Career.rarity(item); local color=rarityColors[rarity] or cyan
                     local tile=new("Frame",frame,{Name="Item "..(offer and offer.id or slot.."_"..item.id),Position=UDim2.new((col-1)/gridCols,3,0,0),Size=UDim2.new(1/gridCols,-6,1,0),BackgroundColor3=UI.color.panel,BorderSizePixel=0})
                     corner(tile,9); UI.edge(tile,equipped and UI.color.success or color,equipped and .06 or .45,2)
-                    local icon=thumbnail(tile,slot,item,rarity); icon.Position=UDim2.fromOffset(5,5); icon.Size=UDim2.new(1,-10,0,wide and 105 or 83)
+                    local icon=thumbnail(tile,slot,item,rarity); icon.Position=UDim2.fromOffset(5,5); icon.Size=UDim2.new(1,-10,0,short and 51 or wide and 105 or 83)
                     local badge=text(tile,offer and offer.bundle and "BUNDLE" or string.upper(rarity),10,color,true); badge.Position=UDim2.fromOffset(9,8); badge.Size=UDim2.new(1,-18,0,18); badge.ZIndex=3
-                    local y=wide and 112 or 90
+                    local y=short and 58 or wide and 112 or 90
                     local name=text(tile,offer and offer.name or item.name,wide and 16 or 13,white,true); name.Position=UDim2.fromOffset(8,y); name.Size=UDim2.new(1,-16,0,20)
                     local detail=equipped and "EQUIPPED" or ownedItem and "Owned" or offer and priceText(offer) or item.premium and priceText(Career.offerFor(slot,item.id)) or reason(item)
+                    if offer and offer.bundle and not ownedItem then
+                        local count=0; for _,pair in ipairs(offer.items) do if Career.canEquip(p,pair[1],pair[2]) then count+=1 end end
+                        if count>0 then detail=count.."/"..#offer.items.." owned • "..priceText(offer) end
+                    end
                     local desc=text(tile,detail,11,equipped and UI.color.success or (item.premium and gold or muted),false); desc.Position=UDim2.fromOffset(8,y+21); desc.Size=UDim2.new(1,-16,0,17)
                     local b=button(tile,offer and offer.bundle and "View bundle" or "Preview"); b.Name="Inspect"; b.Position=UDim2.new(0,5,1,-47); b.Size=UDim2.new(1,-10,0,44)
                     b.Activated:Connect(function()
@@ -248,7 +258,10 @@ function Panel.create(parent,remote,presentation)
                             local fake=table.clone(item); fake.name=offer.name
                             local state=Career.offerOwned(self.snapshot.profile,offer)
                             local action=not state and self.prices[offer.id] and self.prices[offer.id].available and function() buy(offer) end or nil
-                            preview:show(slot,fake,state,false,table.concat(names," + "),state and "Owned" or priceText(offer),action)
+                            local count=0; for _,pair in ipairs(offer.items) do if Career.canEquip(self.snapshot.profile,pair[1],pair[2]) then count+=1 end end
+                            local details=table.concat(names," + ")
+                            if count>0 and not state then details=details.." • "..count.."/"..#offer.items.." already owned; full bundle price applies" end
+                            preview:show(slot,fake,state,false,details,state and "Owned" or priceText(offer),action)
                         else inspect(slot,item) end
                     end)
                 end
