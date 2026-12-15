@@ -3,6 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Tags=game:GetService("CollectionService")
 local Match=require(RS.Shared.Match)
+local Personas=require(RS.Shared.BotPersonas)
 local Motion=require(RS.Shared.RunnerChoreography)
 local Imported=require(script.Parent.ImportedModels)
 local Visual={}
@@ -78,7 +79,7 @@ function Visual.create(parent,index,pos,headless)
     local root=piece(model,"HumanoidRootPart",Vector3.new(2,2,1),color,Vector3.zero); root.Transparency=1; model.PrimaryPart=root
     if headless then
         model.Parent=parent; model:PivotTo(CFrame.new(pos))
-        return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,pos=pos,profile=Match.BotProfiles[index],headless=true,target=nil,retarget=0,nextDash=0,stuck=0,avoid={},banking=false}
+        return {id=-10000-index,name=names[index].." [BOT]",model=model,root=root,pos=pos,profile=Personas.profile(index),persona=Personas.List[index],headless=true,target=nil,retarget=0,nextDash=0,stuck=0,avoid={},banking=false}
     end
     local body=shell(model,"Body","companion-torso",style.body,color,Vector3.new(0,.12,0),Enum.PartType.Ball,false)
     local head=shell(model,"Head","companion-head",style.head,color,Vector3.new(0,1.73,0),Enum.PartType.Ball,false)
@@ -142,10 +143,11 @@ function Visual.create(parent,index,pos,headless)
     local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(110,23); gui.StudsOffset=Vector3.new(0,3.05,0); gui.MaxDistance=23; gui.AlwaysOnTop=false; gui.Parent=root
     local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=names[index].." · Bot"; t.TextColor3=color; t.TextStrokeTransparency=.50; t.Font=Enum.Font.GothamMedium; t.TextSize=12; t.Parent=gui
     model:SetAttribute("OrbRushPersonality",personalities[index]); model:SetAttribute("OrbRushBotStyle",style.name)
+    model:SetAttribute("OrbRushPlaystyle",Personas.List[index].label)
     for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p~=root then Tags:AddTag(p,"OrbRushInterpolate") end end
     model.Parent=parent; model:PivotTo(CFrame.new(pos))
     local bot={id=-10000-index,name=names[index].." [BOT]",model=model,root=root,body=body,head=head,visor=visor,eyes=eyes,mouth=mouth,chest=chest,nameLabel=t,sides=sides,color=color,style=style,accents=accents,pos=pos,personality=index,runBlend=0,
-        profile=Match.BotProfiles[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
+        profile=Personas.profile(index),persona=Personas.List[index],target=nil,retarget=0,stride=0,nextDash=0,stuck=0,avoid={},banking=false,visualAt=nil,visualPosition=pos,visualForward=nil,visualSpeed=0,visualTurn=0}
     -- Initialize accents/face at their real pose before the first movement tick.
     return bot
 end
