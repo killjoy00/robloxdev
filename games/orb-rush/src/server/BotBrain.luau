@@ -415,7 +415,8 @@ function Brain.update(bot,ctx)
         -- misses, curve back to it.
         if plan.aim and not plan.aimed then
             local aimPoint=plan.orb.Position+plan.aim
-            if planar(aimPoint-bot.pos).Magnitude<1.5 then plan.aimed=true else out.goal=aimPoint end
+            -- Route choices (rings, pads) still judge the real orb position.
+            if planar(aimPoint-bot.pos).Magnitude<1.5 then plan.aimed=true else out.goal=aimPoint; out.route=plan.orb.Position end
         end
         out.key="orb"..tostring(plan.generation)..(plan.aimed and "b" or "a")
     elseif plan and plan.kind=="bank" then

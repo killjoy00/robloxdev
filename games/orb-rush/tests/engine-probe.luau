@@ -446,7 +446,7 @@ for _,id in ipairs(__Rules.Maps) do
                 end
                 assert(bot.launchCount and bot.launchCount>0 and bot.launchLanded and score.carry==5,id.." failed purposeful orb flight"
                     ..string.format(" [dist=%.1f sight=%s persona=%s objective=%s launches=%s landed=%s carry=%d pos=%s spot=%s flightDur=%.2f]",
-                        (Vector3.new(spot.X,0,spot.Z)-Vector3.new(start.X,0,start.Z)).Magnitude,tostring(bot.profile.sight),tostring(bot.profile.persona or bot.profile.name),
+                        (Vector3.new(spot.X,0,spot.Z)-Vector3.new(start.X,0,start.Z)).Magnitude,tostring(bot.persona and bot.persona.sight),tostring(bot.persona and bot.persona.key),
                         tostring(bot.objective),tostring(bot.launchCount),tostring(bot.launchLanded),score.carry,tostring(bot.pos),tostring(spot),__BotLaunch.travelTime(ring)))
                 assert(score.bank==0 and score.collected==1,id.." orb accounting changed")
                 targetLaunches+=1

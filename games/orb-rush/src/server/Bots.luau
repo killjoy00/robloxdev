@@ -45,7 +45,7 @@ function Bots.step(bot,score,orbs,bank,remaining,now,dt,mapFolder,mode,power,tea
     -- A production bank is a floor-level scoring zone. Exact-point route
     -- callers (e.g. traversal acceptance) do not supply a capture radius.
     local bankRadius=plan.banking and (captureRadius or 0) or 0
-    local routeGoal=bankRadius>0 and goal+Vector3.new(0,3,0) or goal
+    local routeGoal=bankRadius>0 and goal+Vector3.new(0,3,0) or (plan.route or goal)
     local featureGoal,featureSpeed,featureFlight
     if not bot.directOnly then featureGoal,featureSpeed,featureFlight=Routes.route(bot,routeGoal,remaining,map,now,mapFolder,bankRadius) end
     if featureFlight then Nav.reset(bot); Visual.pose(bot,"jump",now); animate(bot,bot.model:GetPivot(),false,dt,now); return end
