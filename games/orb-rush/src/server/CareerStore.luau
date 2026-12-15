@@ -1,6 +1,8 @@
 -- Server-only persistence, bounded retry and committed ranking reconciliation.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Profile=require(RS.Shared.Profile)
+local StorageEpoch=require(RS.Shared.StorageEpoch)
 local Store={}
 function Store.create(store,boards)
     local self={}
@@ -18,7 +20,7 @@ function self.save(st)
     if not store then
         for _,entry in ipairs(st.pending) do
             st.committed=Profile.applyOperation(st.committed,entry)
-            if entry.mode=="solo" then self.reconcileBoards(st,entry.week) end
+            if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
         end
         table.clear(st.pending); return
     end
@@ -28,13 +30,13 @@ function self.save(st)
         while #st.pending>0 do
             local entry=st.pending[1]
             local ok,p=pcall(function()
-                return store:UpdateAsync("career:p:"..st.id,function(old)
-                    return Profile.applyOperation(Profile.withLegacy(old,st.legacyBest),entry)
+                return store:UpdateAsync(StorageEpoch.careerKey(st.id),function(old)
+                    return Profile.applyOperation(old,entry)
                 end)
             end)
             if ok and type(p)=="table" then
                 st.committed=Profile.normalize(p); table.remove(st.pending,1); failures=0; st.saveError=false; st.loadError=false
-                if entry.mode=="solo" then self.reconcileBoards(st,entry.week) end
+                if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
             else
                 failures+=1; st.saveError=true
                 warn("Orb Rush career save failed for",st.id,"attempt",failures)

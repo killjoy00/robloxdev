@@ -6,64 +6,36 @@ local map=__Arena.build(folder,stressArena,nil,true)
 local cat=__FeaturePlacement.catalog(map,stressArena)
 local modes=__Arcade.ModeOrder
 local signatures={}; local attempts=0; local maxAttempt=0; local retry={}; local modeCounts={}
-local minGap=math.huge; local minShortcut=math.huge
-local traversalChecks=0; local modeChecks=0; local featureUses={}; local rejectionChecks=0; local waveOrbs=0
+local minGap=math.huge
+local modeChecks=0; local featureUses={}; local rejectionChecks=0; local waveOrbs=0
 local function hit(kind) featureUses[kind]=(featureUses[kind] or 0)+1 end
 local start=os.clock()
-local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,journeyCases,interactionChecks=0,0,0,0,0,0,0
-local bankwardLayouts,bankwardLabels,bankwardSamples,bankwardWins,bankwardSaved=0,0,0,0,0
-local function bankwardCheck(built,mode,seed)
-    local first
-    for i,spec in ipairs(built.plan.rings) do
-        local ring=built.identity.rings[i]
-        assert(ring.bankward==(spec.bankJourney~=nil))
-        if spec.bankJourney and not first then first=i end
+local testedSupply,testedElevated,testedWaves,testedPickups,recycledOrbs,interactionChecks,retirementChecks=0,0,0,0,0,0,0
+local audit=cat.shortcutAudit
+assert(audit.minimum==1.5 and audit.railSaving<audit.minimum and audit.ringSaving<audit.minimum and (not audit.shuttleSaving or audit.shuttleSaving<audit.minimum))
+local qualified=({stadium=true,temple=true,reactor=true,harbor=true})[stressArena]==true
+local expectedRings=qualified and 1 or 0
+assert(#cat.rails==0 and #cat.rings==expectedRings and #cat.raised==0 and #cat.shortcuts==0)
+assert((cat.bankCut~=nil)==qualified,"bank-cut admission changed")
+local journeyEvidence={samples=0,minimum=0,maximum=0,mean=0}
+local function assertRetired(built)
+    assert(#built.rush.rails==0 and #built.identity.rings==expectedRings,"unqualified active shortcut")
+    assert((built.bankCut~=nil)==qualified)
+    if qualified then
+        local ring=built.identity.rings[1]
+        assert(ring.bankCut and ring.bankCut.audit.qualified and ring.entry==built.bankCut.entry and ring.landing==built.bankCut.landing)
+        local terrace=built.folder:FindFirstChild("Bank return terrace")
+        local divider=terrace and terrace:FindFirstChild("Return terrace divider")
+        assert(divider and divider.CanCollide and divider:GetAttribute("OrbRushBankCut"))
+        for _,part in ipairs(ring.parts) do assert(not part.CanCollide and not part.CanQuery and not part.CanTouch) end
     end
-    if not first then return end
-    bankwardLayouts+=1
-    local spec=built.plan.rings[first]; local info=spec.bankJourney; local ring=built.identity.rings[first]
-    assert(info.baseline-info.travel>=.15)
-    __ArenaIdentity.step(built.identity,0)
-    assert(ring.purpose.Text==(mode=="vault" and "FLIGHT RING" or "BANK ROUTE"))
-    __ArenaIdentity.step(built.identity,76)
-    if mode=="vault" then assert(ring.purpose.Text=="FLIGHT RING") end
-    __ArenaIdentity.step(built.identity,80)
-    assert(ring.purpose.Text=="BANK ROUTE"); bankwardLabels+=1
-    local ray=__BotLaunch.params(built.folder); local up=Vector3.new(0,3,0)
-    assert(__BotLaunch.clearWalk(info.from+up,info.directEnd+up,ray))
-    assert(__BotLaunch.clearWalk(info.from+up,ring.entry-ring.direction*3.2+up,ray))
-    assert(__BotLaunch.clearWalk(ring.landing+up,info.exitEnd+up,ray))
-    if seed<=18 then
-        local runners=Instance.new("Folder"); runners.Parent=folder
-        local empty=Instance.new("Folder"); empty.Parent=folder
-        for _,carry in ipairs({6,12}) do
-            local function run(direct)
-                local bot=__Bots.create(runners,1,info.from+up)
-                bot.profile=table.clone(bot.profile); bot.profile.speed=20; bot.nextDash=math.huge; bot.headless=true
-                bot.banking=true; bot.directOnly=direct
-                local score=__Rules.new(); score.carry=carry
-                local one={open=true,rings={ring}}
-                local elapsed
-                for i=0,180 do
-                    local t=i*.05
-                    __Bots.step(bot,score,empty,Vector3.zero,9-t,100+t,.05,built.folder,mode,nil,nil,nil,one,nil,__Rules.BankRadius)
-                    local radius=Vector3.new(bot.pos.X,0,bot.pos.Z).Magnitude
-                    if __Arcade.bankTarget(mode,score.carry,9-t,radius,bot.pos.Y,nil,false,__Rules.capacity(score)) then elapsed=t+.05; break end
-                    assert(not bot.launchFall and not bot.launchAborts,"bankward flight aborted")
-                end
-                local landed=(bot.launchLanded or 0)>0
-                assert(score.carry==carry and score.bank==0,"traversal changed score")
-                bot.model:Destroy()
-                return elapsed,landed
-            end
-            local walk=run(true); local flight,landed=run(false)
-            assert(walk and flight and landed,"bankward journey did not reach capture")
-            assert(walk-flight>.049,"bankward ring did not beat walking")
-            bankwardSamples+=1; bankwardWins+=1; bankwardSaved+=walk-flight
-        end
-        runners:Destroy(); empty:Destroy()
+    for _,d in ipairs(built.folder:GetDescendants()) do
+        assert((qualified or d.Name~="Launch ring") and d.Name~="Grind rail bed" and d.Name~="Timed shortcut bed" and d.Name~="Moving deck" and d.Name~="Shuttle terminal","retired shortcut still rendered")
     end
-    __ArenaIdentity.step(built.identity,0)
+    if built.mechanism.config.kind=="shuttle" then
+        assert(built.mechanism.retired and #built.mechanism.folder:GetChildren()==0 and not built.mechanism.deck)
+    end
+    retirementChecks+=1
 end
 local layoutFolder=Instance.new("Folder"); layoutFolder.Name="Full field stress"; layoutFolder.Parent=folder
 local layoutOrbs=Instance.new("Folder"); layoutOrbs.Parent=folder
@@ -78,8 +50,7 @@ for seed=1,240 do
         error(stressArena.." seed "..seed.." "..mode.." no complete plan: "..table.concat(detail,","))
     end
     assert(__FeaturePlacement.check(plan.ledger))
-    assert(#plan.pads==cat.padCount and #plan.rails==2 and #plan.rings==cat.cfg.count and plan.capacity)
-    if stressArena=="sky" then assert(plan.rings[1].raised,"raised Sky ring lost") end
+    assert(#plan.pads==cat.padCount and #plan.rails==0 and #plan.rings==expectedRings and plan.capacity and #plan.seedGround==2 and not plan.shortcutAudit.qualified)
     assert((mode=="vault")==(plan.relay==nil))
     assert((mode=="vault" or mode=="haul")== (plan.charge~=nil))
     assert(#plan.powerSites==((mode=="coop" or mode=="power") and 3 or 0))
@@ -89,22 +60,7 @@ for seed=1,240 do
         table.insert(sig,tostring(p))
         for j,q in ipairs(plan.pads) do if i~=j then minGap=math.min(minGap,(p-q).Magnitude); assert((p-q).Magnitude>=15.999) end end
     end
-    for _,r in ipairs(plan.rails) do
-        table.insert(sig,tostring(r.center)..tostring(r.axis))
-        if r.timed then
-            local saved=r.half*2*(1/20-1/34)
-            minShortcut=math.min(minShortcut,saved); assert(saved>=.49)
-            assert(plan.journey and r.journey==plan.journey)
-            for _,elapsed in ipairs({0,6,7.8,8,17.8,74.8,75}) do
-                local total,wait=__RushRules.shortcutJourney(elapsed,plan.journey.approach,r.half*2,plan.journey.exit,20)
-                assert(total>=.7 and wait>=0)
-                if elapsed==0 or elapsed>=75 then assert(plan.journey.baseline-total>=.24) end
-                if elapsed==8 then assert(total>plan.journey.baseline) end
-                journeyCases+=1
-            end
-        end
-    end
-    for _,r in ipairs(plan.rings) do table.insert(sig,tostring(r.entry)..tostring(r.direction)) end
+    for _,pos in ipairs(plan.seedGround) do table.insert(sig,tostring(pos)) end
     local key=table.concat(sig,";"); signatures[key]=true
     for why,n in pairs(rejected) do retry[why]=(retry[why] or 0)+n end
     attempts+=plan.attempt; maxAttempt=math.max(maxAttempt,plan.attempt)
@@ -113,25 +69,7 @@ for seed=1,240 do
     local valid,reason
     current,valid,reason=__RoundLayout.materialize(built,stressArena,mode,plan,Random.new(seed))
     assert(valid,stressArena.." seed "..seed.." "..tostring(reason))
-    -- Entry cues must remain paired with the actual authoritative devices.
-    for _,rail in ipairs(built.rush.rails) do
-        assert(#rail.endCues==2 and rail.endCues[1].direction~=rail.endCues[2].direction)
-        for _,plate in ipairs(rail.ends) do assert(not plate.CanCollide and not plate.CanTouch and not plate.CanQuery) end
-    end
-    __RushFeatures.updateRoutes(built.rush,8,false)
-    for _,rail in ipairs(built.rush.rails) do if rail.timed then
-        assert(not rail.active and rail.endCues[1].label.Text=="×" and rail.endCues[2].label.Text=="×")
-    end end
-    __RushFeatures.updateRoutes(built.rush,0,false)
-    for _,rail in ipairs(built.rush.rails) do assert(rail.active and rail.endCues[1].label.Text==rail.endCues[1].direction) end
-    for _,ring in ipairs(built.identity.rings) do
-        assert(ring.entryCue and ring.purpose and not ring.marker.CanCollide and not ring.marker.CanTouch and not ring.marker.CanQuery)
-        if stressArena=="stadium" or stressArena=="sky" then
-            assert(ring.landingMark and not ring.landingMark.CanCollide and not ring.landingMark.CanTouch and not ring.landingMark.CanQuery)
-            assert((ring.landingMark.Position-ring.landing).Magnitude<.2)
-        end
-    end
-    if stressArena=="stadium" or stressArena=="sky" then bankwardCheck(built,mode,seed) end
+    assertRetired(built)
     clock,remaining,phase=0,90,"PLAYING"
     __ArenaIdentity.step(built.identity,0)
     assert(__RushFeatures.spawnCapacity(built.rush,built,field,clock,remaining))
@@ -167,9 +105,7 @@ end
 field.destroy(); layoutOrbs:Destroy(); layoutFolder:Destroy()
 local distinct=0; for _ in pairs(signatures) do distinct+=1 end
 assert(distinct>=230,stressArena.." insufficient variety "..distinct)
-if stressArena=="stadium" or stressArena=="sky" then
-    assert(bankwardLayouts>=192 and bankwardLabels==bankwardLayouts and bankwardSamples>=24 and bankwardWins==bankwardSamples,"bankward route coverage regressed")
-end
+assert(retirementChecks==240)
 -- Exercise real route selection and bounded execution, including collision
 -- checks. A lightweight runner model omits presentation, not path logic.
 local up=Vector3.new(0,3,0)
@@ -204,6 +140,67 @@ local function routeCase(kind,context,startPos,goal,power,initialStuck)
         if bot.launchFall then break end
     end
     model:Destroy(); return false
+end
+-- Paired actual geometry/production bot flight integration, ordinary walking
+-- baseline (not dash/jump), same carried start and first legal capture.
+local function verifyBankCut(built)
+    if not qualified then return end
+    local cut=built.bankCut
+    local ring=built.identity.rings[1]
+    local spec=__RoutePlan.ReturnCut
+    local dt=.025
+    __ArenaIdentity.step(built.identity,0)
+    local ray=__BotLaunch.params(built.folder)
+    local goal=up
+    assert(__BotLaunch.clearFlight(ring,built.folder),"cut flight obstructed")
+    local min,max,sum=math.huge,-math.huge,0
+    local function planar(v) return Vector3.new(v.X,0,v.Z) end
+    for _,x in ipairs({-2,0,2}) do for _,z in ipairs({52,53,54}) do
+        local start=cut.right*x+cut.outward*z+up
+        local function walkTime(sign)
+            local a=cut.right*(sign*(spec.half+spec.clearance))+cut.outward*(spec.depth+spec.thickness/2+spec.clearance)+up
+            local b=cut.right*(sign*(spec.half+spec.clearance))+cut.outward*(spec.depth-spec.thickness/2-spec.clearance)+up
+            local c=planar(b).Unit*8.99+up
+            assert(__BotLaunch.clearWalk(start,a,ray) and __BotLaunch.clearWalk(a,b,ray) and __BotLaunch.clearWalk(b,c,ray),"walking bypass obstructed")
+            return ((start-a).Magnitude+(a-b).Magnitude+(b-c).Magnitude)/20
+        end
+        local walk=math.min(walkTime(-1),walkTime(1))
+        for _,carry in ipairs({6,12}) do
+            local model=Instance.new("Model"); model.Parent=folder
+            local root=Instance.new("Part"); root.Anchored=true; root.CanCollide=false; root.CanQuery=false; root.Position=start; root.Parent=model; model.PrimaryPart=root
+            local bot={id=101,model=model,pos=start,profile={speed=20},nextDash=math.huge,stuck=0}
+            local score=__Rules.new(); score.carry=carry
+            local ch=__BotLaunch.choose(bot,goal,60,built.identity,100,built.folder,9)
+            assert(ch and ch.ring==ring,"qualified cut not selected")
+            local arrival
+            for step=0,300 do
+                local now=100+step*dt
+                if __Arcade.bankTarget("solo",score.carry,60-step*dt,planar(bot.pos).Magnitude,bot.pos.Y,nil,false,12) then arrival=step*dt; break end
+                if not __BotLaunch.step(bot,now,built.folder) then
+                    local dest,launched=__BotLaunch.route(bot,goal,60-step*dt,built.identity,now,built.folder,9)
+                    if not launched then
+                        dest=dest or goal
+                        local d=dest-bot.pos
+                        if d.Magnitude>.001 then
+                            local nextPos=bot.pos+d.Unit*math.min(d.Magnitude,20*dt)
+                            assert(__BotLaunch.clearWalk(bot.pos,nextPos,ray),"walk crossed divider")
+                            bot.pos=nextPos; model:PivotTo(CFrame.new(nextPos))
+                        end
+                    end
+                end
+                assert(not bot.launchFall and not bot.launchAborts,"cut traversal failed")
+                assert(score.carry==carry and score.bank==0,"free score during route")
+            end
+            assert(arrival and bot.launchCount==1 and bot.launchLanded==1,"cut failed to reach legal bank capture")
+            local saved=walk-arrival
+            assert(saved>=1.5 and saved<=2.5,stressArena.." return saving outside target: "..saved)
+            min=math.min(min,saved); max=math.max(max,saved); sum+=saved
+            journeyEvidence.samples+=1
+            model:Destroy()
+        end
+    end end
+    journeyEvidence.minimum=min; journeyEvidence.maximum=max; journeyEvidence.mean=sum/journeyEvidence.samples
+    assert(journeyEvidence.samples==18)
 end
 local function verifyBotRoutes(built)
     local mapFolder=built.folder
@@ -276,7 +273,20 @@ for i,mode in ipairs(modes) do
         assert(not __RoundLayout.valid(built,mode),"accepted incomplete feature list")
         table.insert(list,saved); rejectionChecks+=1
     end
-    removeLast(built.pads); removeLast(built.spawns); removeLast(built.rush.rails); removeLast(built.identity.rings)
+    removeLast(built.pads); removeLast(built.spawns); removeLast(built.plan.seedGround)
+    assertRetired(built)
+    table.insert(built.rush.rails,{})
+    assert(not __RoundLayout.valid(built,mode),"accepted unqualified rail")
+    table.remove(built.rush.rails)
+    table.insert(built.identity.rings,{})
+    assert(not __RoundLayout.valid(built,mode),"accepted unqualified ring")
+    table.remove(built.identity.rings); rejectionChecks+=2
+    if qualified then
+        local ring=table.remove(built.identity.rings); assert(not __RoundLayout.valid(built,mode),"accepted missing bank cut"); table.insert(built.identity.rings,ring)
+        local divider=built.folder["Bank return terrace"]["Return terrace divider"]
+        divider.CanCollide=false; assert(not __RoundLayout.valid(built,mode),"accepted absent divider collision"); divider.CanCollide=true
+        rejectionChecks+=2
+    end
     if mode=="vault" then removeLast(built.identity.legs) end
     if mode=="coop" or mode=="power" then removeLast(built.plan.powerSites) end
     for _,key in ipairs({"capacity","relay","charge"}) do
@@ -286,7 +296,7 @@ for i,mode in ipairs(modes) do
     assert(not __RoundLayout.valid(built,mode),"accepted wrong pad type"); pad.kind=kind; rejectionChecks+=1
     local mech=built.mechanism; built.mechanism=nil; assert(not __RoundLayout.valid(built,mode),"accepted missing mechanism"); built.mechanism=mech; rejectionChecks+=1
     assert(__RoundLayout.valid(built,mode))
-    if i==1 then verifyBotRoutes(built) end
+    if i==1 then verifyBankCut(built); verifyBotRoutes(built) end
     local orbs=Instance.new("Folder"); orbs.Parent=folder
     local remaining,phase=90,"PLAYING"
     local field=__OrbField.create(orbs,Random.new(i),function() return built,phase,remaining,phase=="PLAYING" end)
@@ -353,51 +363,9 @@ for i,mode in ipairs(modes) do
             hit("shuttleReward")
         end
     end
-    -- Full rail traversal with real velocity integration, not merely entry.
+    -- Legacy rail/ring physical regressions remain in engine-probe's
+    -- explicit hardware fixture. Production cannot contain those devices.
     local root=Instance.new("Part"); root.Anchored=true; root.Parent=folder
-    for _,rail in ipairs(built.rush.rails) do
-        __RushFeatures.updateRoutes(built.rush,0)
-        for _,sign in ipairs({-1,1}) do
-            local runner={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
-            local hum={}; local now=100
-            root.Position=rail.center-rail.axis*rail.half*sign+rail.cross*1.7+Vector3.new(0,3,0)
-            root.AssemblyLinearVelocity=rail.axis*sign*20
-            local first=root.Position; local ended
-            for step=1,100 do
-                local ride,dir,reason=__RushFeatures.ride(built.rush,root,hum,runner,now)
-                if reason then ended=reason; break end
-                assert(ride==rail and dir:Dot(rail.axis)*sign>.99,"ride lost direction")
-                local velocity=root.AssemblyLinearVelocity
-                assert(Vector3.new(velocity.X,0,velocity.Z).Magnitude<=34.01)
-                root.Position+=velocity*.025
-                now+=.025
-                if rail.timed and step==3 then __RushFeatures.updateRoutes(built.rush,9) end
-            end
-            assert(ended=="finish" and not runner.railRide and (root.Position-first):Dot(rail.axis)*sign>=2*rail.half-1)
-            assert(math.abs((root.Position-rail.center):Dot(rail.cross))<.25)
-            traversalChecks+=1
-            __RushFeatures.updateRoutes(built.rush,0)
-        end
-        local runner={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}; root.Position=rail.center+Vector3.new(0,3,0); root.AssemblyLinearVelocity=rail.axis*20
-        assert(__RushFeatures.ride(built.rush,root,{},runner,200)==rail)
-        root.AssemblyLinearVelocity=rail.axis*20+Vector3.new(0,30,0)
-        local _,_,reason=__RushFeatures.ride(built.rush,root,{},runner,200.1)
-        assert(reason=="jump" and not runner.railRide)
-        traversalChecks+=1
-        if rail.timed then
-            __RushFeatures.updateRoutes(built.rush,9); runner.railAt=0; root.AssemblyLinearVelocity=rail.axis*20
-            assert(not __RushFeatures.ride(built.rush,root,{},runner,201),"closed shortcut admitted new rider")
-        end
-    end
-    local rail=built.rush.rails[1]
-    __RushFeatures.updateRoutes(built.rush,0)
-    local dashRunner={dashUntil=0,railAt=0,boostUntil=0,boostStart=0}
-    root.Position=rail.center+up; root.AssemblyLinearVelocity=rail.axis*20
-    assert(__RushFeatures.ride(built.rush,root,{},dashRunner,300)==rail)
-    dashRunner.dashUntil=301
-    local _,_,dashReason=__RushFeatures.ride(built.rush,root,{},dashRunner,300.1)
-    assert(dashReason=="dash" and not dashRunner.railRide)
-    traversalChecks+=1
     -- Exercise the live player-device arbitration with intentionally
     -- overlapping fixtures, even though generated rounds prohibit overlap.
     local function state() return {dashUntil=0,padAt=0,launchAt=0,railAt=0,mechanicAt=0,boostUntil=0,boostStart=0,airUntil=0} end
@@ -408,21 +376,10 @@ for i,mode in ipairs(modes) do
     assert(not __RunnerDevices.step(built,root,humanoid,s,400,emit) and s.padAt==0 and #emissions==0)
     s.dashUntil=0; root.AssemblyLinearVelocity=Vector3.new(20,25,0)
     assert(not __RunnerDevices.step(built,root,humanoid,s,400.1,emit) and s.padAt==0)
-    local fake=table.clone(built); fake.pads={{kind="jump",pos=rail.center}}
-    s=state(); root.Position=rail.center+up; root.AssemblyLinearVelocity=rail.axis*20
-    assert(__RunnerDevices.step(fake,root,humanoid,s,402,emit)=="rail" and s.padAt==0 and #emissions==1)
-    s.dashUntil=403
-    assert(__RunnerDevices.step(fake,root,humanoid,s,402.1,emit)=="railEnd" and not s.railRide and s.padAt==0)
-    __ArenaIdentity.step(built.identity,0)
-    local ring=built.identity.rings[1]
-    s=state(); fake.pads={{kind="jump",pos=ring.entry}}
-    root.Position=ring.entry+up; root.AssemblyLinearVelocity=ring.direction*20
-    assert(__RunnerDevices.step(fake,root,humanoid,s,404,emit)=="launchRing" and #emissions==3)
-    local before=root.AssemblyLinearVelocity
-    assert(not __RunnerDevices.step(fake,root,humanoid,s,404.1,emit) and root.AssemblyLinearVelocity==before)
+    assert(#built.rush.rails==0 and #built.identity.rings==expectedRings)
     local power=__RushRules.grant("jump",404)
     assert(__RushRules.consumeJump(power,404.3,true,8,0) and not __RushRules.consumeJump(power,404.4,true,8,0))
-    interactionChecks+=7
+    interactionChecks+=3
     root:Destroy()
     remaining=10
     assert(not field.spawn() and not __RushFeatures.spawnCapacity(built.rush,built,field,100,remaining))
@@ -443,4 +400,4 @@ if stressArena=="sky" then
     fixture:Destroy()
 end
 folder:Destroy()
-return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,minShortcutSaving=minShortcut,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},bankwardLayouts=bankwardLayouts,bankwardLabels=bankwardLabels,bankwardSamples=bankwardSamples,bankwardWins=bankwardWins,bankwardSaved=bankwardSaved,materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,journeyCases=journeyCases,interactionChecks=interactionChecks,modeChecks=modeChecks,traversals=traversalChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}
+return "ORB_PLACEMENT_STRESS_PASS",stressArena,{layouts=240,distinct=distinct,modes=modeCounts,attempts=attempts,maxAttempt=maxAttempt,rejections=retry,minPadGap=minGap,shortcutAudit=audit,bankCut=cat.bankCut and cat.bankCut.audit or nil,journeyEvidence=journeyEvidence,retirementChecks=retirementChecks,catalog={pads=#cat.pads,rails=#cat.rails,shortcuts=#cat.shortcuts,rings=#cat.rings,raised=#cat.raised,vaults=#cat.vaults,sites=#cat.sites},materialized=246,initialOrbs=testedSupply,elevatedOrbs=testedElevated,scheduledOrbs=testedWaves,reservedPickups=testedPickups,recycled=recycledOrbs,interactionChecks=interactionChecks,modeChecks=modeChecks,rejectionChecks=rejectionChecks,waveOrbs=waveOrbs,featureUses=featureUses,seconds=os.clock()-start}

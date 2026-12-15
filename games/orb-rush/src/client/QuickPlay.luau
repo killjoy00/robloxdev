@@ -7,7 +7,7 @@ local B=require(RS.Shared.TrialBallot)
 local UI=require(script.Parent.UI)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
-local specialties={stadium="Speed",sky="Flight",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
+local specialties={stadium="Speed",sky="Raised decks",temple="Timed gates",reactor="Surges",frost="Glide",harbor="Relay"}
 local accents={stadium=Color3.fromRGB(66,230,255),sky=Color3.fromRGB(125,169,255),temple=Color3.fromRGB(100,237,164),reactor=Color3.fromRGB(255,138,91),frost=Color3.fromRGB(139,225,255),harbor=Color3.fromRGB(255,187,102)}
 function C.create(gui,action)
     local c=UI.color
@@ -61,29 +61,32 @@ function C.create(gui,action)
         local entry=tile(id,names[id],"0 votes",accents[id],i,6); mapButtons[id]=entry
         entry.button.Activated:Connect(function() self.choose("arena",id) end)
     end
-    for i,id in ipairs(Arcade.ModeOrder) do
-        local entry=tile(id,B.modeNames[id],B.modeGoals[id],UI.mode[id],i,#Arcade.ModeOrder); modeButtons[id]=entry
+    for i,id in ipairs({"solo","teams","event"}) do
+        local entry=tile(id,B.modeNames[id] or "Event Mode",B.modeGoals[id] or "Rotating mode",UI.mode[id] or UI.mode.vault,i,3); modeButtons[id]=entry
         entry.button.Activated:Connect(function() self.choose("mode",id) end)
     end
     local footer=UI.label(panel,"Vote status","Pick one of each",UDim2.fromOffset(5,141),UDim2.new(1,-10,0,16),11,c.muted,false)
     footer.ZIndex=11
-    local nextStep=UI.button(panel,"Vote next step","Next: mode",UDim2.new(.65,0,0,0),UDim2.new(.35,-8,0,24)); nextStep.ZIndex=12
-    nextStep.Activated:Connect(function() if self.page=="arena" then self.setPage("mode") else self.setOpen(false) end end)
+    -- The 44-pixel Mode/Arena and Close tabs already cover navigation;
+    -- remove the redundant 24-pixel footer button.
     local function page()
         for _,entry in pairs(mapButtons) do entry.button.Visible=self.page=="arena" end
         for _,entry in pairs(modeButtons) do entry.button.Visible=self.page=="mode" end
         for key,b in pairs(tabs) do b.BackgroundColor3=self.page==key and c.selected or c.button end
-        nextStep.Text=self.page=="arena" and "Next: mode" or "Done"
         local entries=self.page=="arena" and mapButtons or modeButtons
-        local first,last=nil,nil
-        for _,e in pairs(entries) do if e.index==1 then first=e.button end; if e.index==6 then last=e.button end end
-        tabs.arena.NextSelectionDown=first; tabs.mode.NextSelectionDown=first; close.NextSelectionDown=first; nextStep.NextSelectionUp=last
+        local first=nil
+        for _,e in pairs(entries) do if e.index==1 then first=e.button end end
+        tabs.arena.NextSelectionDown=first; tabs.mode.NextSelectionDown=first; close.NextSelectionDown=first
         tabs.arena.NextSelectionRight=tabs.mode; tabs.mode.NextSelectionLeft=tabs.arena; tabs.mode.NextSelectionRight=close; close.NextSelectionLeft=tabs.mode
     end
     function self.choose(category,id)
         if not self.eligible or not self.opened or self.page~=category then return false end
         if category=="arena" and mapButtons[id] then action:FireServer("vote",id); return true end
-        if category=="mode" and modeButtons[id] then action:FireServer("mode",id); return true end
+        if category=="mode" then
+            local eventMode=Arcade.ballotOrder(self.lastState and self.lastState.eventMode)[3]
+            local choice=id=="event" and eventMode or id
+            if table.find(Arcade.ballotOrder(eventMode),choice) then action:FireServer("mode",choice); return true end
+        end
         return false
     end
     function self.setPage(key)
@@ -119,12 +122,11 @@ function C.create(gui,action)
                 entry.button.NextSelectionLeft=ordered[index-1] and index%plan.cols~=1 and ordered[index-1].button or tabs.arena
                 entry.button.NextSelectionRight=ordered[index+1] and index%plan.cols~=0 and ordered[index+1].button or tabs.mode
                 entry.button.NextSelectionUp=ordered[index-plan.cols] and ordered[index-plan.cols].button or tabs[entries==mapButtons and "arena" or "mode"]
-                entry.button.NextSelectionDown=ordered[index+plan.cols] and ordered[index+plan.cols].button or nextStep
+                entry.button.NextSelectionDown=ordered[index+plan.cols] and ordered[index+plan.cols].button or close
             end
         end
-        footer.Position=UDim2.fromOffset(8,plan.footerY); footer.Size=UDim2.new(.64,-12,0,23)
-        nextStep.Position=UDim2.new(.65,0,0,plan.footerY); nextStep.Size=UDim2.new(.35,-8,0,24)
-        fit(footer,plan.panel.w*.64-12,23,13); fit(nextStep,plan.panel.w*.35-8,24,13)
+        footer.Position=UDim2.fromOffset(8,plan.footerY); footer.Size=UDim2.new(1,-16,0,23)
+        fit(footer,plan.panel.w-16,23,13)
         if self.lastState then self.update(self.lastState) end
     end
     function self.setOpen(value)
@@ -152,10 +154,15 @@ function C.create(gui,action)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
+        local eventMode=Arcade.ballotOrder(state.eventMode)[3]
         for id,e in pairs(modeButtons) do
-            local picked=state.modeVote==id
+            local actual=id=="event" and eventMode or id
+            local picked=state.modeVote==actual
+            e.heading=B.modeNames[actual]
+            e.caption=id=="event" and "Event mode" or B.modeGoals[actual]
+            e.accent=UI.mode[actual]; e.strip.BackgroundColor3=e.accent
             e.title.Text=e.heading
-            e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[id] or 0)
+            e.sub.Text=e.caption; e.count.Text=tostring((state.modeCounts or {})[actual] or 0)
             e.button.BackgroundColor3=picked and c.selected or c.button
             e.title.TextColor3=picked and e.accent or c.white
         end
@@ -167,7 +174,7 @@ function C.create(gui,action)
             for _,entries in ipairs({mapButtons,modeButtons}) do for _,e in pairs(entries) do
                 fit(e.title,w-20,e.title.Size.Y.Offset,14); fit(e.sub,w-43,e.sub.Size.Y.Offset,12); fit(e.count,27,e.count.Size.Y.Offset,12)
             end end
-            fit(footer,p.panel.w*.64-12,23,13); fit(nextStep,p.panel.w*.35-8,24,13)
+            fit(footer,p.panel.w-16,23,13)
             fit(queue,p.dock.w*.29-5,44,13); fit(open,p.dock.w*.25-4,44,13); fit(status,p.dock.w*.25-4,44,12); fit(auto,p.dock.w*.25-4,44,12); fit(career,p.dock.w*.21-5,44,13)
         end
     end
@@ -181,7 +188,7 @@ function C.create(gui,action)
     close.Activated:Connect(function() self.setOpen(false) end)
     page()
     self.dock=dock; self.panel=panel; self.queue=queue; self.profile=career; self.open=open; self.close=close
-    self.auto=auto; self.nextStep=nextStep; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
+    self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.tabs=tabs; self.status=status
     return self
 end
 return C

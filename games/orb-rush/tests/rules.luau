@@ -31,20 +31,34 @@ assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==
 assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="reactor" and R.mapVote({},"harbor")=="stadium")
 assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
 local legacy=P.normalize(25)
-assert(legacy.best==25 and legacy.rounds==0 and legacy.version==6)
-local p=P.apply(25,"round-1",s,true)
-assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
+assert(legacy.best==0 and legacy.rounds==0 and legacy.version==6)
+local p=P.apply(nil,"round-1",s,true)
+assert(p.best==12 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
 local dup=P.apply(p,"round-1",s,true)
 assert(dup.rounds==1 and dup.points==12 and dup.wins==1)
 local second=P.apply(dup,"round-2",t,false)
-assert(second.rounds==2 and second.wins==1 and second.points==24 and second.best==25)
+assert(second.rounds==2 and second.wins==1 and second.points==24 and second.best==12)
 local better=R.new(); better.bank=31; better.largest=12
 assert(P.apply(second,"round-3",better,false).best==31)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).best==0)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).rounds==2)
 assert(P.public(second).receipts==nil)
-assert(P.withLegacy(second,44).best==44 and P.withLegacy(second,44).rounds==2)
-assert(P.withLegacy(second,8).best==25 and P.withLegacy(nil,22).best==22)
+do
+    local Epoch=require("../src/shared/StorageEpoch")
+    assert(Epoch.profileNamespace=="OrbRushHotBankProfiles_v1" and Epoch.soloNamespace=="OrbRushHotBankSoloBest_v1")
+    assert(Epoch.profileNamespace~="OrbRushProfiles_v1" and Epoch.soloNamespace~="OrbRushSoloBest_v1")
+    assert(Epoch.careerKey(123)=="career:p:123")
+    assert(Epoch.soloScope("global",20)=="all" and Epoch.soloScope("weekly",20)=="week_20")
+    local fresh=P.normalize(nil)
+    assert(fresh.best==0 and fresh.soloBest==0 and next(fresh.soloWeeks)==nil and fresh.points==0 and fresh.rounds==0)
+    assert(fresh.wins==0 and fresh.largest==0 and #fresh.receipts==0 and not fresh.tutorialDone)
+    local paid=R.new(); paid.carry=10; assert(R.deposit(paid,true)==15)
+    local receipt={kind="round",id="fresh-solo",score=paid,won=true,day=140,week=20,mode="solo"}
+    local current=P.applyOperation(fresh,receipt)
+    assert(current.best==15 and current.soloBest==15 and current.soloWeeks["20"]==15 and current.points==15)
+    assert(P.applyOperation(current,receipt).points==15)
+    print("ORB_FRESH_STORAGE_EPOCH_PASS")
+end
 print("Orb Rush: capacity, banking, forfeited carry, stages, odds, ranking, votes, dash cooldown and profile receipt migration passed")
 
 local M=require("../src/shared/Match")
@@ -604,6 +618,27 @@ local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
 assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
 assert(Screen.result(nil,nil)==nil)
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    local snapshot={phase="PLAYING",inMatch=true,wasParticipant=true,bank=16,objective=16,carry=5,capacity=13,fullHauls=2,profile={best=108,progress={level=3}}}
+    local playing=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(playing.bankCaption=="BANKED" and playing.bank=="16" and playing.carryCaption=="CARRY +1" and playing.carry=="5 / 13")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false
+    local result=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(result.bankCaption=="PERSONAL BEST" and result.bank=="108")
+    assert(result.carryCaption=="ROUND SCORE" and result.carry=="16")
+    local metrics=Screen.result({points=16,collected=14,largest=8},{xp=20})
+    assert(metrics.banked==16 and metrics.orbs==14 and metrics.largest==8)
+    snapshot.wasParticipant=false
+    local spectator=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(spectator.carryCaption=="CAREER LEVEL" and spectator.carry=="3")
+    snapshot.phase="PLAYING"; snapshot.inMatch=true; snapshot.capacity=12
+    local haul=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haul.bankCaption=="FULL HAULS" and haul.bank=="2" and haul.carryCaption=="CARRY")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false; snapshot.wasParticipant=true; snapshot.objective=2
+    local haulResult=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haulResult.bank=="108" and haulResult.carry=="2")
+end
 for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{844,350},{1280,720},{1920,1080}}) do
     local layout=L.plan(v[1],v[2],true)
     if layout.expandedResult then
@@ -816,3 +851,95 @@ print("ORB_BOUNDED_TELEMETRY_PASS")
 
 local RouteCapture=require("../src/shared/RushRules")
 assert(RouteCapture.toCapture(4,9)==0 and RouteCapture.toCapture(19,9)==10 and RouteCapture.toCapture(19,6)==13 and RouteCapture.toCapture(19)==19)
+
+-- Every registered mode exposes the same complete contract.
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    assert(#Registry.order==6,"six registered modes")
+    for _,id in ipairs(Registry.order) do
+        local mode=Registry.get(id)
+        for _,method in ipairs({"canDeposit","scoreDeposit","rank","onTick","primaryBank","bankTarget","objective","winners","individualWinners","roundHint","hud","hudBank","finalStage","personalResult","resultText","finishSuccess","liveSuffix","roundGoal","sameSide","bankAdvice","botBankAdvice","botFallback","guidanceVaultName"}) do
+            assert(type(mode[method])=="function",id.." missing "..method)
+        end
+        assert(type(mode.bankCaption)=="string" and type(mode.podiumSuffix)=="string")
+        assert(mode.onTick(80,10).finalBank,"final bank tick "..id)
+    end
+end
+
+-- Event ballot is UTC-stable, excludes off-ballot votes, and defaults to Solo
+-- on every tie, including a tie between Team and Event.
+do
+    local A=require("../src/shared/Arcade")
+    for i,id in ipairs({"vault","haul","coop","power"}) do
+        local start=(i-1)*7200
+        assert(A.eventMode(start)==id and A.eventMode(start+7199)==id)
+        local order=A.ballotOrder(id); assert(#order==3 and order[1]=="solo" and order[2]=="teams" and order[3]==id)
+        assert(A.chooseBallot({[1]=id},id)==id)
+        assert(A.chooseBallot({[1]=id,[2]="teams"},id)=="solo")
+        for _,other in ipairs(A.EventModes) do if other~=id then assert(A.chooseBallot({[1]=other},id)=="solo") end end
+    end
+    assert(A.eventMode(28800)=="vault")
+end
+-- Exact clock boundaries and raw-load conservation under the new payout rule.
+do
+    local H=require("../src/shared/HotBank")
+    local S=require("../src/shared/RoundScoring")
+    local Rush=require("../src/shared/RushRules")
+    for _,remaining in ipairs(H.starts) do
+        local start=90-remaining
+        assert(not H.active("PLAYING",start-.001,90,"primary"))
+        assert(H.active("PLAYING",start,90,"primary"))
+        assert(H.active("PLAYING",start+3.999,90,"primary"))
+        assert(not H.active("PLAYING",start+4,90,"primary"))
+        assert(not H.active("PLAYING",start,90,"relay"))
+        assert(not H.active("RESULTS",start,90,"primary"))
+    end
+    assert(H.payout(1,true)==1 and H.payout(3,true)==4 and H.payout(5,true)==7 and H.payout(13,true)==19)
+    local function score(c,cap)
+        local s=R.new(); s.carry=c; s.capacity=cap or 12; return s
+    end
+    local s=score(5)
+    local amount,_,_,_,hot,raw=S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"primary")
+    assert(amount==7 and hot and raw==5 and s.bank==7 and s.largest==5 and s.carry==0)
+    s=score(5); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"relay")==5 and s.bank==5)
+    s=score(5); assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"relay")==0 and s.carry==5)
+    assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"primary")==7 and s.bank==7)
+    s=score(12); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==18 and s.fullHauls==1 and s.bank==18 and s.largest==12)
+    s=score(11); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==0 and s.carry==11)
+    local team=Rush.newTeam()
+    local a,b=score(12),score(12)
+    assert(S.depositAt("teams",a,1,team,0,0,"PLAYING",15,90,"primary")==18 and team.hauls==1)
+    assert(S.depositAt("teams",b,2,team,0,0,"PLAYING",30,90,"primary")==18 and team.hauls==2)
+    local _,best=S.winners("teams",{[1]=a,[2]=b},{[1]="cyan",[2]="cyan"},{},0,0)
+    assert(best==36)
+    s=score(12); local paid,shared,done=S.depositAt("coop",s,1,nil,17,30,"PLAYING",15,90,"primary")
+    assert(paid==18 and shared==35 and done and s.bank==18)
+    s=score(7); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0 and s.carry==7)
+    assert(S.depositAt("solo",s,1,nil,0,0,"RESULTS",15,90,"primary")==0 and s.carry==7)
+    -- Simulate a phase/deadline race: even with an earlier hot sample, the
+    -- final arbitration timestamp is at the deadline, and must reject it.
+    assert(H.active("PLAYING",75,90,"primary"))
+    assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0)
+    print("ORB_HOT_BANK_CONTRACT_PASS")
+end
+
+-- Model-based elimination of current shortcut families: even perfect
+-- alignment and no waiting fail the 1.5 s carried-return target.
+do
+    local Route=require("../src/shared/RoutePlan")
+    local Identity=require("../src/shared/IdentityRules")
+    local Mechanics=require("../src/shared/MechanicRules")
+    local Rush=require("../src/shared/RushRules")
+    for _,id in ipairs(R.Maps) do
+        local a=Route.reviewShortcuts(Identity.Config[id],Mechanics.Config[id],R.BaseSpeed,Rush.RailSpeed,R.BankRadius,196.2,Mechanics.ShuttleHalfTravel)
+        assert(a.minimum==1.5 and not a.qualified and a.railSaving>1.2 and a.railSaving<1.5 and a.ringSaving>0 and a.ringSaving<1.5)
+        if id=="sky" or id=="harbor" then assert(a.shuttleSaving and a.shuttleSaving<0) end
+        local cut=Route.cutAudit(Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,Identity.Config[id].glide or 1.25)
+        assert(cut.qualified and cut.minimum>=1.5 and cut.maximum<=2.5 and cut.mean<=2.5,id)
+        assert(Route.cutWalk(Route.ReturnCut,0,52,R.BankRadius,0)>52-R.BankRadius)
+        local short=table.clone(Route.ReturnCut); short.half=5
+        local trip=Route.cutTrip(short,0,52,Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,1.25,0)
+        assert(trip.saving<1.5,"short divider cannot qualify")
+    end
+    print("ORB_BANK_SHORTCUT_MODEL_PASS")
+end

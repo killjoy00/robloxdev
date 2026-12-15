@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${ROBLOX_API_KEY:?shared key unavailable}"
 case "${GITHUB_REF:-}" in
-  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout|refs/heads/orb-rush/full-match-closeout|refs/heads/orb-rush/first-bank-route-clarity) ;;
+  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout|refs/heads/orb-rush/full-match-closeout|refs/heads/orb-rush/first-bank-route-clarity|refs/heads/orb-rush/mode-modules|refs/heads/orb-rush/event-hot-banks) ;;
   *) exit 2;;
 esac
 u=10780662936;p=130425295935465
@@ -31,11 +31,4 @@ done
 path=$(jq -er .path orb-$probe-result/task.json)
 [[ "$path" == universes/"$u"/places/"$p"/versions/*/luau-execution-sessions/*/tasks/* ]]
 echo "ORB_ENGINE_PATH $path"
-for _ in $(seq 1 45); do
-  curl -fsS --max-time 30 -H "x-api-key: $ROBLOX_API_KEY" "$base/cloud/v2/$path?view=FULL" -o orb-$probe-result/result.json
-  state=$(jq -r .state orb-$probe-result/result.json)
-  case "$state" in COMPLETE) break;; FAILED|CANCELLED) jq -c '{state,error,output}' orb-$probe-result/result.json;exit 1;; esac
-  sleep 3
-done
-jq -c '{state,error,output}' orb-$probe-result/result.json
-jq -e --arg marker "$marker" '.state=="COMPLETE" and (.output|tostring|contains($marker))' "orb-$probe-result/result.json" >/dev/null
+bash games/orb-rush/tests/poll-isolated-task.sh "$path" "orb-$probe-result" "$marker"

@@ -68,6 +68,7 @@ function F.build(map,mode)
         end
         map.rush=state; return state
     end
+    if not map.legacyShortcuts then map.rush=state; return state end
     local function order(values)
         if map.layoutRng then for i=#values,2,-1 do local j=map.layoutRng:NextInteger(1,i); values[i],values[j]=values[j],values[i] end end
         return values

@@ -10,6 +10,15 @@ root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
+    ("HotBank","src/shared/HotBank.luau",{}),
+    ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeVault","src/shared/ModeVault.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeHaul","src/shared/ModeHaul.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModeCoop","src/shared/ModeCoop.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
+    ("ModePower","src/shared/ModePower.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
+    ("ModeRegistry","src/shared/ModeRegistry.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.ModeSolo) else require("./ModeSolo")':"ModeSolo",'if script then require(script.Parent.ModeTeams) else require("./ModeTeams")':"ModeTeams",'if script then require(script.Parent.ModeVault) else require("./ModeVault")':"ModeVault",'if script then require(script.Parent.ModeHaul) else require("./ModeHaul")':"ModeHaul",'if script then require(script.Parent.ModeCoop) else require("./ModeCoop")':"ModeCoop",'if script then require(script.Parent.ModePower) else require("./ModePower")':"ModePower"}),
     ("RushRules","src/shared/RushRules.luau",{}),
     ("ArenaMotion","src/shared/ArenaMotion.luau",{}),
     ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
@@ -33,7 +42,7 @@ modules=[
     ("EffectPool","src/client/EffectPool.luau",{'require(game:GetService("ReplicatedStorage").Shared.PoolLedger)':"PoolLedger"}),
     ("SignatureFX","src/client/SignatureFX.luau",{"require(script.Parent.EffectPool)":"EffectPool"}),
     ("OrbJewels","src/server/OrbJewels.luau",{}),
-    ("OrbArt","src/client/OrbArt.luau",{}),
+    ("OrbArt","src/client/OrbArt.luau",{'require(game:GetService("ReplicatedStorage").Shared.Rules)':"Rules"}),
     ("CameraClarity","src/client/CameraClarity.luau",{"require(RS.Shared.ClarityPlan)":"ClarityPlan"}),
     ("PresentationRules","src/shared/PresentationRules.luau",{}),
     ("VisualInterpolation","src/client/VisualInterpolation.luau",{'require(game:GetService("ReplicatedStorage").Shared.PresentationRules)':"PresentationRules"}),
@@ -49,6 +58,22 @@ local __PlayerCamera={create=function() return {watching=false,dashUntil=0} end}
 local __CharacterMotion={start=function() return {setEnabled=function() end,setDistance=function() end} end}''']
 for name,path,replacements in modules:
     code=(root/path).read_text()
+    for old in (
+        'if script then require(script.Parent.HotBank) else require("./HotBank")',
+        'require(RS.Shared.HotBank)',
+        'require(game:GetService("ReplicatedStorage").Shared.HotBank)',
+    ):
+        if old in code:
+            assert code.count(old)==1,(path,old)
+            code=code.replace(old,"__HotBank")
+    for old in (
+        'if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")',
+        'require(RS.Shared.ModeRegistry)',
+        'require(game:GetService("ReplicatedStorage").Shared.ModeRegistry)',
+    ):
+        if old in code:
+            assert code.count(old)==1,(path,old)
+            code=code.replace(old,"__ModeRegistry")
     for old,new in replacements.items():
         assert code.count(old)==1,(path,old)
         code=code.replace(old,"__"+new)

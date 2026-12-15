@@ -3,12 +3,12 @@
 local Tags=game:GetService("CollectionService")
 local S={}
 local palettes={
-    stadium={base=Color3.fromRGB(26,38,57),mark=Color3.fromRGB(84,121,152),material=Enum.Material.SmoothPlastic},
-    sky={base=Color3.fromRGB(54,73,104),mark=Color3.fromRGB(148,180,217),material=Enum.Material.Metal},
-    temple={base=Color3.fromRGB(61,65,53),mark=Color3.fromRGB(151,132,92),material=Enum.Material.Sandstone},
-    reactor={base=Color3.fromRGB(53,48,54),mark=Color3.fromRGB(150,112,88),material=Enum.Material.Metal},
-    frost={base=Color3.fromRGB(58,82,99),mark=Color3.fromRGB(150,191,209),material=Enum.Material.Ice},
-    harbor={base=Color3.fromRGB(57,53,67),mark=Color3.fromRGB(158,127,100),material=Enum.Material.WoodPlanks},
+    stadium={base=Color3.fromRGB(25,34,48),mark=Color3.fromRGB(84,121,152),material=Enum.Material.SmoothPlastic},
+    sky={base=Color3.fromRGB(44,61,84),mark=Color3.fromRGB(148,180,217),material=Enum.Material.Metal},
+    temple={base=Color3.fromRGB(66,57,43),mark=Color3.fromRGB(151,132,92),material=Enum.Material.Sandstone},
+    reactor={base=Color3.fromRGB(43,42,48),mark=Color3.fromRGB(150,112,88),material=Enum.Material.Metal},
+    frost={base=Color3.fromRGB(48,66,79),mark=Color3.fromRGB(150,191,209),material=Enum.Material.Ice},
+    harbor={base=Color3.fromRGB(62,48,48),mark=Color3.fromRGB(158,127,100),material=Enum.Material.WoodPlanks},
 }
 function S.field(map,id,theme,part)
     local palette=palettes[id]

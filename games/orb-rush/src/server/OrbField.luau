@@ -1,6 +1,7 @@
 -- Owns physical orb spawn, validated clearance and event formation layout.
 -- All score changes remain in the authoritative server.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
@@ -28,8 +29,8 @@ function Field.create(orbFolder,rng,context,clock)
     -- rewards count against the ordinary supply; no inflated initial cap.
     function self.seed(count)
         local map=context(); local placed=0
-        if map.plan and map.plan.journey then
-            for _,p in ipairs({map.plan.journey.from,map.plan.journey.to}) do
+        if map.plan and map.plan.seedGround then
+            for _,p in ipairs(map.plan.seedGround) do
                 local kind=p.Magnitude>=44 and "purple" or (p.Magnitude>=30 and "gold" or "cyan")
                 if self.spawn(kind,p+Vector3.new(0,2.1,0),false) then placed+=1 end
             end
@@ -46,7 +47,7 @@ function Field.create(orbFolder,rng,context,clock)
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
         if not Placement.orbFree(map.plan,pos,elevated) then return false end
-        if map.plan and map.identity and map.identity.mode=="vault" and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
+        if map.plan and map.identity and (ModeRegistry.get(map.identity.mode).movingVault) and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
@@ -60,7 +61,7 @@ function Field.create(orbFolder,rng,context,clock)
         for _,ring in ipairs(map.identity and map.identity.rings or {}) do
             if math.abs(pos.Y-ring.entry.Y-2)<2 and planar(pos-ring.entry).Magnitude<4 then return false end
         end
-        if not elevated and map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
+        if not elevated and map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
         if not elevated then
             for _,rail in ipairs(map.rush and map.rush.rails or {}) do
                 local delta=pos-rail.center

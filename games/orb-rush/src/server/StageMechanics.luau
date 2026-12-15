@@ -5,11 +5,18 @@ local S={}
 local gold=Color3.fromRGB(255,205,70)
 local cyan=Color3.fromRGB(53,232,255)
 local muted=Color3.fromRGB(47,63,81)
-function S.build(parent,id,theme,part,sign)
+function S.build(parent,id,theme,part,sign,legacyShortcuts)
     local cfg=Rules.Config[id]
     local folder=Instance.new("Folder"); folder.Name="Dynamic route"; folder.Parent=parent
     local origin=Vector3.new(cfg.x,0,cfg.z)
     local route={config=cfg,folder=folder,origin=origin,active=false,lastElapsed=0,delta=Vector3.zero}
+    -- The previous shuttle loses time even before boarding/wait. It is
+    -- physically absent in production; only the explicit regression fixture
+    -- can exercise the original hardware implementation.
+    if cfg.kind=="shuttle" and not legacyShortcuts then
+        route.retired=true
+        return route
+    end
     local function make(name,size,offset,color,material,solid)
         return part(folder,name,size,CFrame.new(origin+offset),color,material,solid)
     end
@@ -60,7 +67,7 @@ function S.build(parent,id,theme,part,sign)
     return route
 end
 function S.step(route,elapsed,roots,finalRush)
-    if not route or not route.folder.Parent then return end
+    if not route or route.retired or not route.folder.Parent then return end
     local cfg=route.config
     local open,seconds=Rules.cycle(cfg,elapsed)
     route.active=open

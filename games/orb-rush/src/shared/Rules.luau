@@ -31,15 +31,16 @@ function Rules.collect(s, kind)
     s.collected += 1
     return true
 end
-function Rules.deposit(s)
+function Rules.deposit(s, hot)
     if s.carry <= 0 then return 0 end
     local points = s.carry
-    s.bank += points
+    local paid = hot and math.floor(points * 1.5) or points
+    s.bank += paid
     s.carry = 0
     s.deposits += 1
     if points==Rules.capacity(s) then s.fullHauls=(s.fullHauls or 0)+1 end
     s.largest = math.max(s.largest, points)
-    return points
+    return paid
 end
 function Rules.lose(s)
     local points = s.carry

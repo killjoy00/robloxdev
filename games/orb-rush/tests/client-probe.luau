@@ -23,9 +23,23 @@ for _,size in ipairs(sizes) do
         assert(view.meter.Size.Y.Offset==(p.short and 8 or 12))
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
+        for _,remaining in ipairs({90,75,71,15,11}) do
+            local hotText,active=__HotBank.hudText(remaining)
+            __HudLayout.hot(view,hotText,active)
+            assert(view.hotBank.Visible==(hotText~=""))
+            if view.hotBank.Visible then
+                assert(bottom(view.hotBank)<=p.top.h)
+                local hw=p.top.w*view.hint.Size.X.Scale+view.hint.Size.X.Offset
+                local hx=p.top.w*view.hotBank.Position.X.Scale+view.hotBank.Position.X.Offset
+                assert(10+hw<=hx,"hint overlaps hot countdown")
+                local bounds=game:GetService("TextService"):GetTextSize(hotText,view.hotBank.TextSize,view.hotBank.Font,Vector2.new(10000,10000))
+                assert(bounds.X<=view.hotBank.Size.X.Offset,"hot countdown does not fit")
+            end
+        end
+        __HudLayout.hot(view,"",false)
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
-        assert(view.quickPlay.dock.Size.Y.Offset==44)
+        assert(view.quickPlay.dock.Size.Y.Offset==44 and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
@@ -69,10 +83,16 @@ end
 assert(not quick.choose("mode","solo"))
 quick.setPage("mode")
 assert(quick.tabs.arena.NextSelectionDown==quick.modes.solo.button and quick.tabs.mode.NextSelectionDown==quick.modes.solo.button,"tab focus points to hidden ballot page")
-for _,id in ipairs(__Arcade.ModeOrder) do
-    assert(quick.modes[id].button.Visible and quick.choose("mode",id))
-    assert(bottom(quick.modes[id].button)<=quick.footer.Position.Y.Offset)
-    assert(sends[#sends][1]=="mode" and sends[#sends][2]==id)
+for _,event in ipairs(__Arcade.EventModes) do
+    quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,eventMode=event,modeCounts={[event]=2}})
+    assert(quick.modes.event.title.Text==__Arcade.ModeInfo[event].name and quick.modes.event.count.Text=="2")
+    local n=0; for _,entry in pairs(quick.modes) do n+=1; assert(entry.button.Visible and bottom(entry.button)<=quick.footer.Position.Y.Offset) end
+    assert(n==3)
+    for _,id in ipairs({"solo","teams","event"}) do
+        assert(quick.modes[id].button.Visible and quick.choose("mode",id))
+        assert(sends[#sends][1]=="mode" and sends[#sends][2]==(id=="event" and event or id))
+    end
+    for _,other in ipairs(__Arcade.EventModes) do if other~=event then assert(not quick.choose("mode",other)) end end
 end
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=4,counts={sky=1},modeCounts={solo=1},vote="sky",modeVote="solo"})
 assert(string.find(quick.tabs.arena.Text,"✓",1,true) and string.find(quick.tabs.mode.Text,"✓",1,true))
@@ -158,7 +178,22 @@ assert((localJewel:FindFirstChild("Polished jewel core").Position-actual.Positio
 native.update(orbs,root.Position,120.4,quality,false)
 assert(#folder:FindFirstChild("Local polished collectibles"):GetChildren()==0)
 for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
-native.destroy(); actual:Destroy()
+-- The blocked-capacity marker is local and must follow the actual capacity
+-- boundary, including pooled generations, and restore native transparency.
+native.update(orbs,root.Position,120.5,quality,false,4)
+local polish=folder:FindFirstChild("Local polished collectibles")
+local marker=polish:FindFirstChild("Won't fit ring")
+assert(marker and marker.Adornee==actual and not marker.AlwaysOnTop)
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier>=.58-1e-6) end -- engine stores transparency as float32
+native.update(orbs,root.Position,120.6,quality,false,5)
+assert(not polish:FindFirstChild("Won't fit ring"))
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
+actual:SetAttribute("Generation",4)
+native.update(orbs,root.Position,120.9,quality,false,0)
+assert(polish:FindFirstChild("Won't fit ring"))
+native.destroy()
+for _,p in ipairs(actual:FindFirstChild("Orb jewel"):GetChildren()) do assert(p.LocalTransparencyModifier==0) end
+actual:Destroy()
 -- Test the exact runtime local fade controller using real rotated geometry.
 local tags=game:GetService("CollectionService")
 local function scenePart(name,position,collide,tag)

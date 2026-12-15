@@ -1,6 +1,7 @@
 -- Arena-specific movement and atmosphere. Every gameplay position is
 -- screened against real arena geometry before rendering or activation.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local I=require(RS.Shared.IdentityRules)
 local C=require(script.Parent.ArenaClarity)
 local Kinetics=require(script.Parent.ArenaKinetics)
@@ -68,7 +69,7 @@ function D.build(map,id,mode)
         end end
         return best
     end
-    if mode=="vault" then
+    if (ModeRegistry.get(mode).movingVault) then
         if map.plan then state.legs=map.plan.legs else
         local center=Vector3.zero
         local stops={center}
@@ -156,7 +157,7 @@ function D.build(map,id,mode)
         end
         return landing
     end
-    local candidates=map.plan and map.plan.rings or cfg.rings
+    local candidates=map.plan and map.plan.rings or (map.legacyShortcuts and cfg.rings or {})
     for _,candidate in ipairs(candidates) do
         if #state.rings>=cfg.count then break end
         local entry,dir,landing
@@ -184,19 +185,20 @@ function D.build(map,id,mode)
         end
         end
         if entry then
-            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={},bankward=map.plan~=nil and candidate.bankJourney~=nil}
+            local ring={entry=entry,direction=dir,landing=landing,vertical=cfg.vertical,parts={},bankward=map.plan~=nil and candidate.bankJourney~=nil,bankCut=map.plan and candidate.audit and candidate or nil}
             local bodyColor=color:Lerp(Color3.fromRGB(12,20,30),.56)
             local material=id=="temple" and Enum.Material.Sandstone or (id=="frost" and Enum.Material.Ice or Enum.Material.Metal)
             local right=Vector3.new(dir.Z,0,-dir.X); local mid=entry+Vector3.new(0,3.0,0)
-            for j=1,12 do
-                local a=j*math.pi/6; local b=(j+1)*math.pi/6
+            local segmentCount=ring.bankCut and 8 or 12
+            for j=1,segmentCount do
+                local a=j*2*math.pi/segmentCount; local b=(j+1)*2*math.pi/segmentCount
                 local p=mid+right*(math.cos(a)*2.5)+Vector3.new(0,math.sin(a)*2.5,0)
                 local q=mid+right*(math.cos(b)*2.5)+Vector3.new(0,math.sin(b)*2.5,0)
-                local segment=make(folder,"Launch ring",Vector3.new(.20,.20,(q-p).Magnitude),CFrame.lookAt((p+q)*.5,q),color,.10)
+                local segment=make(folder,"Launch ring",Vector3.new(ring.bankCut and .28 or .20,ring.bankCut and .28 or .20,(q-p).Magnitude),CFrame.lookAt((p+q)*.5,q),color,.10)
                 table.insert(ring.parts,segment)
                 -- Different silhouettes: ancient stone gates, crystalline ice
                 -- braces, industrial housings, and lean sky/stadium flight hoops.
-                if (id=="temple" or id=="reactor" or id=="harbor" or id=="frost") and j%3==0 then
+                if not ring.bankCut and (id=="temple" or id=="reactor" or id=="harbor" or id=="frost") and j%3==0 then
                     local brace=make(folder,cfg.name.." hoop brace",Vector3.new(.32,.32,.42),CFrame.new(p),bodyColor,.20,material)
                     table.insert(ring.parts,brace)
                 end
@@ -208,11 +210,11 @@ function D.build(map,id,mode)
             local gui=Instance.new("SurfaceGui"); gui.Name="Flight direction"; gui.Face=Enum.NormalId.Top; gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.Parent=arrow
             local cue=Instance.new("TextLabel"); cue.BackgroundTransparency=1; cue.Size=UDim2.fromScale(1,1); cue.TextScaled=true; cue.Font=Enum.Font.GothamBold; cue.TextColor3=Color3.fromRGB(19,29,40); cue.Text="▲"; cue.Parent=gui
             ring.entryCue=cue
-            if id=="stadium" or id=="sky" then
+            if ring.bankCut or id=="stadium" or id=="sky" then
                 ring.landingMark=make(folder,"Flight landing",Vector3.new(2.6,.07,.45),CFrame.lookAt(landing+Vector3.new(0,.10,0),landing+dir+Vector3.new(0,.10,0)),color,.42)
             end
             local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
-            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag; ring.purpose=text
+            local text=Instance.new("TextLabel"); text.Text=ring.bankCut and "BANK CUT" or "FLIGHT RING"; text.TextColor3=ring.bankCut and Color3.fromRGB(255,205,70) or color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag; ring.purpose=text
             table.insert(state.rings,ring)
         end
     end
@@ -284,14 +286,16 @@ function D.step(state,elapsed)
     local remaining=90-elapsed
     local final=remaining<=I.FinalSeconds
     local open,eta=I.ringsOpen(state.config,elapsed,final)
-    local bankRoute=state.mode~="vault" or remaining<=I.DepositSeconds
+    -- The qualified cut must not accrue an unmodeled wait at the entry.
+    if state.rings[1] and state.rings[1].bankCut then open=true; eta=0 end
+    local bankRoute=(not ModeRegistry.get(state.mode).movingVault) or remaining<=I.DepositSeconds
     if state.open~=open or state.final~=final or state.bankRoute~=bankRoute then
         state.open=open; state.final=final; state.bankRoute=bankRoute
         for _,ring in ipairs(state.rings) do
             for _,p in ipairs(ring.parts) do p.Transparency=open and .1 or .83 end
             ring.marker.Transparency=open and .18 or .70
             ring.entryCue.Text=open and "▲" or "×"
-            local label=ring.bankward and bankRoute and "BANK ROUTE" or "FLIGHT RING"
+            local label=ring.bankCut and (bankRoute and "BANK CUT" or "RETURN CUT") or (ring.bankward and bankRoute and "BANK ROUTE" or "FLIGHT RING")
             ring.purpose.Text=open and label or "RING CLOSED"
             if ring.landingMark then ring.landingMark.Transparency=open and .42 or 1 end
         end

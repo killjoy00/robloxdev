@@ -2,8 +2,13 @@
 -- from real static/swept geometry, then solve complete layouts without making
 -- Instances. Materialization is separate; failed plans never start a match.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local C=require(script.Parent.ArenaClarity)
 local Identity=require(RS.Shared.IdentityRules)
+local RoutePlan=require(RS.Shared.RoutePlan)
+local Rules=require(RS.Shared.Rules)
+local RushRules=require(RS.Shared.RushRules)
+local MechanicRules=require(RS.Shared.MechanicRules)
 local P={}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 local function pointDistance(p,a,b)
@@ -25,6 +30,8 @@ function P.foot(key,kind,a,b,r,gap)
 end
 function P.conflict(a,b)
     if a.key==b.key or math.abs(a.y-b.y)>=3 then return false end
+    -- The one ordinary far seed is intentionally the launch run-up reward.
+    if (a.key=="bankCutEntry" and b.key=="groundSeed1") or (b.key=="bankCutEntry" and a.key=="groundSeed1") then return false end
     -- A moving bank may traverse inactive start positions and the center bank,
     -- never the other playable devices. All other footprints share one rule.
     if (a.kind=="vault" and (b.kind=="bank" or b.kind=="spawn" or b.kind=="vault")) or (b.kind=="vault" and (a.kind=="bank" or a.kind=="spawn")) then return false end
@@ -80,7 +87,14 @@ function P.catalog(map,id)
     local mech=map.mechanism
     local axis=mech.deck and Vector3.xAxis or Vector3.zAxis
     local half=mech.deck and 13 or (mech.lane and 10 or 3)
-    table.insert(fixed,P.foot("mechanism","mechanism",mech.origin-axis*half,mech.origin+axis*half,mech.deck and 5 or 5,3))
+    if not mech.retired then table.insert(fixed,P.foot("mechanism","mechanism",mech.origin-axis*half,mech.origin+axis*half,5,3)) end
+    local cut=map.bankCut
+    if cut then
+        assert(cut.audit.qualified,"unqualified bank cut")
+        assert(add(fixed,P.foot("bankCutEntry","launch",cut.entry,cut.seed,2.2,1)))
+        assert(add(fixed,P.foot("bankCutLanding","landing",cut.landing-cut.direction*2.4,cut.landing+cut.direction*2.4,2.2,1)))
+        assert(add(fixed,P.foot("groundSeed1","journey",cut.seed,nil,1.4,2)))
+    end
     local padCount=0; local padKinds={}
     for i,pad in ipairs(map.pads) do
         if pad.pos.Y>.1 then
@@ -102,6 +116,13 @@ function P.catalog(map,id)
         table.insert(fixed,P.foot("spawn"..i,"spawn",best,nil,1.5,2)); table.insert(spawns,best+Vector3.new(0,3,0))
     end
     local cat={id=id,cfg=cfg,fixed=fixed,spawns=spawns,padCount=padCount,padKinds=padKinds,pads={},rails={},shortcuts={},rings={},raised={},sites={},relaySites={},chargeSites={},vaults={},elevatedSites={},fingerprint=P.fingerprint(map)}
+    cat.bankCut=cut
+    if cut then table.insert(cat.rings,cut) end
+    cat.shortcutAudit=RoutePlan.reviewShortcuts(cfg,mech.config,Rules.BaseSpeed,RushRules.RailSpeed,Rules.BankRadius,workspace.Gravity,MechanicRules.ShuttleHalfTravel)
+    -- No existing route passes the generous reorientation screen. A future
+    -- qualifying model requires an actual representative-trip geometry probe
+    -- before materialization, not automatic activation of an untested device.
+    assert(not cat.shortcutAudit.qualified,"new bank shortcut requires validation")
     local function staticFree(foot) return P.free(fixed,foot) end
     for x=-48,48,4 do for z=-48,48,4 do
         local p=ground(x,z)
@@ -156,137 +177,8 @@ function P.catalog(map,id)
         assert(#options>0,"unreachable elevated reward "..id.." #"..i.." "..tostring(node.pos))
         table.insert(cat.elevatedSites,options)
     end
-    -- Require a real, continuously walkable strip and a useful radial route:
-    -- the shortcut covers >=24 studs and saves >=0.49s over normal walking.
-    for _,a in ipairs({Vector3.xAxis,Vector3.zAxis}) do
-        for x=-42,42,6 do for z=-42,42,6 do
-            local center=ground(x,z)
-            for _,halfLen in ipairs({14,12,10,8}) do
-                local first,last=center-a*halfLen,center+a*halfLen
-                local foot=P.foot("candidate","rail",first,last,2.4,3)
-                if staticFree(foot) then
-                    local valid=true
-                    for s=-halfLen,halfLen,2 do local p=center+a*s; if not safe(p,2.5,6) or not supported(p) then valid=false; break end end
-                    if valid then
-                        local spec={center=center,axis=a,half=halfLen,foot=foot}
-                        table.insert(cat.rails,spec)
-                        if halfLen>=12 and math.abs(first.Magnitude-last.Magnitude)>=10 then
-                            -- Benchmark a whole trip between two nearby
-                            -- usable pickup/bank-approach cells, not just
-                            -- the time spent on the rail. A 7-stud approach
-                            -- and egress avoid the reserved rail footprint.
-                            local right=Vector3.new(a.Z,0,-a.X)
-                            local function endpoints(endPos,sign)
-                                local out={}
-                                for _,offset in ipairs({{7,0},{7,2},{7,-2},{6,4},{6,-4},{4,6},{4,-6},{2,7},{2,-7},{0,7},{0,-7},{8,0},{8,3},{8,-3}}) do
-                                    local pos=endPos+a*(sign*offset[1])+right*offset[2]
-                                    local mark=P.foot("journeyEndpoint","journey",pos,nil,1.4,0)
-                                    local clear=pos.Magnitude>=13 and not P.conflict(foot,mark) and staticFree(mark)
-                                    local distance=(pos-endPos).Magnitude
-                                    if clear then
-                                        local steps=math.ceil(distance)
-                                        for n=0,steps do local q=endPos:Lerp(pos,n/steps); if not safe(q,1.6,5.6) or not supported(q) then clear=false; break end end
-                                    end
-                                    if clear then table.insert(out,{pos=pos,distance=distance}) end
-                                end
-                                return out
-                            end
-                            local best,saving=nil,.24
-                            for _,f in ipairs(endpoints(first,-1)) do
-                                for _,t in ipairs(endpoints(last,1)) do
-                                    if f.pos.Magnitude>=30 or t.pos.Magnitude>=30 then
-                                        local baseline=(t.pos-f.pos).Magnitude/20
-                                        local gain=baseline-f.distance/20-t.distance/20-halfLen*2/34
-                                        if gain>saving then
-                                            best={from=f.pos,to=t.pos,approach=f.distance,exit=t.distance,baseline=baseline,saving=gain}; saving=gain
-                                        end
-                                    end
-                                end
-                            end
-                            if best then spec.journey=best; table.insert(cat.shortcuts,spec) end
-                        end
-                    end
-                end
-            end
-        end end
-    end
-    local function ringAt(entry,dir,raised,bankOnly)
-        if not safe(entry,2.2,6) or not supported(entry) then return end
-        local start=entry-dir*3.2
-        for j=0,4 do local p=entry-dir*(j*.8); if not safe(p,1.6,5.6) or not supported(p) then return end end
-        local foot=P.foot("candidate","ring",start,entry,3.8,4)
-        if not raised and not staticFree(foot) then return end
-        if raised then
-            for _,p in ipairs(map.pads) do if math.abs(p.pos.Y-entry.Y)<1 and (p.pos-entry).Magnitude<7.95 then return end end
-        end
-        local g=workspace.Gravity; local vy=cfg.vertical
-        local duration=(vy+math.sqrt(vy*vy+2*g*entry.Y))/g
-        local landing=flat(entry)+dir*34*duration
-        if not safe(landing,2.2,5.5) or not supported(landing) then return end
-        for j=0,24 do local t=duration*j/24; if not safe(entry+dir*(34*t)+Vector3.new(0,vy*t-.5*g*t*t,0),1.7,5.6) then return end end
-        local exit=P.foot("exit","landing",landing,nil,2.1,1)
-        if not staticFree(exit) then return end
-        local spec={entry=entry,direction=dir,landing=landing,vertical=vy,foot=foot,exit=exit,raised=raised}
-        if not raised and (id=="stadium" or id=="sky") then
-            -- Compare a complete supported return to the bank perimeter,
-            -- including approach, launch, flight and walk out. The starting
-            -- cell represents a runner already carrying orbs, not an
-            -- additional promised pickup or scoring change.
-            local up=Vector3.new(0,3,0)
-            local function walkable(a,b)
-                local diff=b-a
-                if diff.Magnitude<.01 then return true end
-                if workspace:Raycast(a+up,diff,ray) then return false end
-                local n=math.max(1,math.ceil(diff.Magnitude))
-                for i=0,n do if not supported(a:Lerp(b,i/n)) then return false end end
-                return true
-            end
-            local best=.15
-            if landing.Magnitude>9 then
-                local exitEnd=landing.Unit*9
-                if walkable(landing,exitEnd) then
-                    local side=Vector3.new(dir.Z,0,-dir.X)
-                    for _,distance in ipairs({6,8,10,12,14}) do
-                        for _,lateral in ipairs({0,-2,2,-4,4}) do
-                            local from=entry-dir*distance+side*lateral
-                            if from.Magnitude>13 and math.abs(from.X)<=49 and math.abs(from.Z)<=49 then
-                                local directEnd=from.Unit*9
-                                local baseline=(from-directEnd).Magnitude/20
-                                local travel=((from-start).Magnitude+3.2)/20+duration+(landing-exitEnd).Magnitude/20
-                                local saving=baseline-travel
-                                if saving>best and walkable(from,directEnd) and walkable(from,start) and walkable(start,entry) then
-                                    best=saving
-                                    spec.bankJourney={from=from,directEnd=directEnd,exitEnd=exitEnd,baseline=baseline,travel=travel,saving=saving}
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        if not bankOnly or spec.bankJourney then table.insert(raised and cat.raised or cat.rings,spec) end
-    end
-    for x=-42,42,7 do for z=-42,42,7 do
-        for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do ringAt(ground(x,z),dir,false) end
-    end end
-    -- Sky's narrow ground corridors are underrepresented by the coarse
-    -- general-purpose grid. Supplement only useful bankward entries.
-    if id=="sky" then
-        for x=-44,44,4 do for z=-44,44,4 do
-            local entry=ground(x,z)
-            for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
-                if entry:Dot(dir)<-24 and (x%7~=0 or z%7~=0) then ringAt(entry,dir,false,true) end
-            end
-        end end
-    end
-    for _,spec in ipairs(cfg.rings) do if spec[5] then
-        local origin=Vector3.new(spec[1],spec[5],spec[2])
-        local dir=Vector3.new(spec[3],0,spec[4])
-        for radius=0,8,2 do for n=0,7 do
-            local p=origin+Vector3.new(math.cos(n*math.pi/4)*radius,0,math.sin(n*math.pi/4)*radius)
-            for _,d in ipairs({dir,-dir,Vector3.new(dir.Z,0,-dir.X),Vector3.new(-dir.Z,0,dir.X)}) do ringAt(p,d,true) end
-        end end
-    end end
+    -- Legacy rails, rings and shuttles stay retired. Only a real, screened
+    -- bank-return cut can populate the ring catalogue.
     -- The complete moving bank envelope is reserved before pads and routes.
     -- Catalogue several viable center-return loops using actual geometry.
     local function vaultSegment(a,b)
@@ -324,28 +216,29 @@ function P.catalog(map,id)
             if not seen[sig] then seen[sig]=true; table.insert(cat.vaults,legs) end
         end
     end
-    if id=="sky" then assert(#cat.raised>0,"raised Sky ring has no valid approach") end
-    assert(#cat.pads>=padCount and #cat.rails>0 and #cat.shortcuts>0 and #cat.rings>=cfg.count and #cat.vaults>0,"ORB_PLACEMENT_CATALOG "..id.." pads="..#cat.pads.." rails="..#cat.rails.." shortcuts="..#cat.shortcuts.." rings="..#cat.rings.." vaults="..#cat.vaults)
+    assert(#cat.pads>=padCount and #cat.vaults>0,"ORB_PLACEMENT_CATALOG "..id.." pads="..#cat.pads.." vaults="..#cat.vaults)
     return cat
 end
-local function named(foot,key) local f=table.clone(foot); f.key=key; return f end
 function P.plan(cat,mode,rng,maxAttempts)
     local reject={}
     for attempt=1,maxAttempts or 40 do
         local ledger=table.clone(cat.fixed)
-        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode}
+        local plan={ledger=ledger,pads={},rails={},rings={},powerSites={},legs={},orbNodes={},spawns=cat.spawns,attempt=attempt,mode=mode,shortcutAudit=cat.shortcutAudit,bankCut=cat.bankCut,seedGround={}}
+        if cat.bankCut then
+            table.insert(plan.rings,cat.bankCut)
+            table.insert(plan.seedGround,cat.bankCut.seed)
+        end
         local failure=nil
-        if mode=="vault" then
+        if (ModeRegistry.get(mode).movingVault) then
             local legs=cat.vaults[rng:NextInteger(1,#cat.vaults)]
             for i,leg in ipairs(legs) do
                 if not add(ledger,P.foot("vault"..i,"vault",leg[1],leg[2],9,1)) then failure="vault"; break end
             end
             plan.legs=legs
         end
-        -- Sky's raised ring and reward nodes are a constrained group. Try
-        -- compatible combinations locally before discarding the whole layout.
-        -- All original footprints, support checks and complete manifests stay.
-        if not failure and #cat.raised>0 then
+        -- Independently solve all elevated reward locations with the existing
+        -- bounded backtracking; retired routes cannot consume their footprint.
+        if not failure then
             local function reserveNodes()
                 local groups={}
                 for i,options in ipairs(cat.elevatedSites) do
@@ -381,78 +274,7 @@ function P.plan(cat,mode,rng,maxAttempts)
                 plan.orbNodes=chosen
                 return true
             end
-            for _,r in ipairs(shuffled(rng,cat.raised)) do
-                local f=named(r.foot,"ring1"); f.gap=1; f.r=2.5
-                local e=named(r.exit,"landing1")
-                if P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
-                    table.insert(ledger,f); table.insert(ledger,e)
-                    if reserveNodes() then table.insert(plan.rings,r); break end
-                    table.remove(ledger); table.remove(ledger)
-                end
-            end
-            if #plan.rings~=1 then failure="raised group" end
-        elseif not failure then
-            for i,options in ipairs(cat.elevatedSites) do
-                local chosen
-                for _,pos in ipairs(options) do
-                    if add(ledger,P.foot("orbNode"..i,"orbNode",pos-Vector3.new(0,2,0),nil,2.4,0)) then chosen=pos; break end
-                end
-                if not chosen then failure="elevated node"; break end
-                table.insert(plan.orbNodes,{pos=chosen,elevated=true})
-            end
-        end
-        if not failure then
-            for _,timed in ipairs({true,false}) do
-                local key=timed and "shortcut" or "grind"
-                for _,r in ipairs(shuffled(rng,timed and cat.shortcuts or cat.rails)) do
-                    local f=named(r.foot,key)
-                    local endpoints={}
-                    if timed and r.journey then
-                        endpoints={P.foot("journeyFrom","journey",r.journey.from,nil,1.4,0),P.foot("journeyTo","journey",r.journey.to,nil,1.4,0)}
-                    end
-                    local clear=P.free(ledger,f)
-                    for _,endpt in ipairs(endpoints) do if not P.free(ledger,endpt) or P.conflict(f,endpt) then clear=false end end
-                    if clear then
-                        table.insert(ledger,f)
-                        for _,endpt in ipairs(endpoints) do table.insert(ledger,endpt) end
-                        local item=table.clone(r); item.timed=timed; table.insert(plan.rails,item)
-                        if timed then plan.journey=r.journey end
-                        break
-                    end
-                end
-                if #plan.rails~=(timed and 1 or 2) then failure=key; break end
-            end
-        end
-        if not failure then
-            local ringOrder=shuffled(rng,cat.rings)
-            local before=#ledger; local raisedCount=#plan.rings
-            local function fillRings(preferBank)
-                if preferBank then
-                    for _,r in ipairs(ringOrder) do
-                        local i=#plan.rings+1
-                        local f,e=named(r.foot,"ring"..i),named(r.exit,"landing"..i)
-                        if r.bankJourney and P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
-                            table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r); break
-                        end
-                    end
-                end
-                for _,r in ipairs(ringOrder) do
-                    if #plan.rings>=cat.cfg.count then break end
-                    local i=#plan.rings+1
-                    local f,e=named(r.foot,"ring"..i),named(r.exit,"landing"..i)
-                    if P.free(ledger,f) and P.free(ledger,e) and not P.conflict(f,e) then
-                        table.insert(ledger,f); table.insert(ledger,e); table.insert(plan.rings,r)
-                    end
-                end
-                return #plan.rings==cat.cfg.count
-            end
-            if not fillRings(cat.id=="stadium" or cat.id=="sky") then
-                -- If the preference obstructs the complete ring manifest,
-                -- restore the original candidate order and solve normally.
-                while #ledger>before do table.remove(ledger) end
-                while #plan.rings>raisedCount do table.remove(plan.rings) end
-                if not fillRings(false) then failure="rings" end
-            end
+            if not reserveNodes() then failure="elevated group" end
         end
         if not failure then
             for _,p in ipairs(shuffled(rng,cat.pads)) do
@@ -475,10 +297,26 @@ function P.plan(cat,mode,rng,maxAttempts)
                     if add(ledger,P.foot(key,kind,p,nil,radius,2)) then return p end
                 end
             end
-            if mode~="vault" then plan.relay=site("relay","event",6,cat.relaySites); if not plan.relay then failure="relay" end end
-            if mode=="vault" or mode=="haul" then plan.charge=site("charge","event",4.5,cat.chargeSites); if not plan.charge then failure="charge" end end
-            if mode=="power" or mode=="coop" then
+            if ModeRegistry.get(mode).relayVault then plan.relay=site("relay","event",6,cat.relaySites); if not plan.relay then failure="relay" end end
+            if ModeRegistry.get(mode).chargeStations then plan.charge=site("charge","event",4.5,cat.chargeSites); if not plan.charge then failure="charge" end end
+            if ModeRegistry.get(mode).powerPickups then
                 for i=1,3 do local p=site("power"..i,"pickup",3); if not p then failure="power"; break end; table.insert(plan.powerSites,p) end
+            end
+            -- Preserve the two ordinary ground seed rewards without binding
+            -- their locations to obsolete rail approaches.
+            if not failure then
+                local far,near={},{}
+                for _,p in ipairs(cat.sites) do
+                    if p.Magnitude>=30 then table.insert(far,p) else table.insert(near,p) end
+                end
+                for i,candidates in ipairs({far,near}) do
+                    if not plan.seedGround[i] then
+                        local p=site("groundSeed"..i,"journey",1.4,candidates)
+                        if not p then p=site("groundSeed"..i,"journey",1.4) end
+                        if not p then failure="ground seed"; break end
+                        table.insert(plan.seedGround,p)
+                    end
+                end
             end
         end
         if not failure then
@@ -497,7 +335,8 @@ function P.orbFree(plan,pos,elevated)
         -- Start positions and the moving bank path are shared walkable
         -- surfaces. Do not reserve a whole swept path against ordinary orbs;
         -- the current active banking zone is checked by OrbField.
-        if f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and f.kind~="orbNode" and f.kind~="journey" and P.conflict(foot,f) then return false end
+        local cutSeed=f.key=="bankCutEntry" and plan.bankCut and (flat(pos)-plan.bankCut.seed).Magnitude<.1
+        if not cutSeed and f.kind~="spawn" and f.kind~="vault" and f.kind~="landing" and f.kind~="orbNode" and f.kind~="journey" and P.conflict(foot,f) then return false end
     end
     return true
 end
