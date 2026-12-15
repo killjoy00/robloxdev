@@ -847,6 +847,14 @@ assert(not tracker.diagnostic("supply_shortfall",9,"solo",1,"stadium","refill",2
 assert(tracker.diagnostic("supply_shortfall",10,"solo",1,"stadium","refill",2) and #diagnostics==2)
 local broken=Telemetry.new(function() error("sink unavailable") end,function() error("sink unavailable") end)
 assert(broken.first(fakePlayer,{},"first_round","solo",1,"stadium"))
+local steps={}
+local onboarding=Telemetry.new(function() end,function() end,function(_,step,name) table.insert(steps,{step,name}) end)
+local newcomer={}
+assert(onboarding.onboard(fakePlayer,newcomer,1) and not onboarding.onboard(fakePlayer,newcomer,1))
+assert(not onboarding.onboard(fakePlayer,newcomer,0) and not onboarding.onboard(fakePlayer,newcomer,7))
+assert(onboarding.onboard(fakePlayer,newcomer,6) and #steps==2 and steps[2][2]=="Started Second Match")
+assert(#Telemetry.Onboarding==6 and not tracker.onboard(fakePlayer,{},1))
+assert(Telemetry.new(function() end,function() end,function() error("down") end).onboard(fakePlayer,{},2))
 print("ORB_BOUNDED_TELEMETRY_PASS")
 
 local RouteCapture=require("../src/shared/RushRules")
