@@ -323,6 +323,13 @@ function D.step(state,elapsed)
     end
     return state.position
 end
+-- Side-effect-free vault position at a future elapsed time, using the same
+-- published leg schedule the HUD countdown and minimap show to players.
+function D.predict(state,elapsed)
+    if not state or #state.legs==0 then return nil end
+    local leg,alpha=I.vaultPhase(elapsed,#state.legs)
+    return atPath(state.legs[leg],alpha)
+end
 function D.launch(state,root,hum,st,t)
     if not state or not state.open or t<(st.launchAt or 0) or t<st.dashUntil then return nil end
     local velocity=root.AssemblyLinearVelocity

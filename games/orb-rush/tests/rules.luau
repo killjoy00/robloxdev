@@ -943,3 +943,73 @@ do
     end
     print("ORB_BANK_SHORTCUT_MODEL_PASS")
 end
+
+-- Robot playstyles: six distinct strategies, bounded speeds, soft contest
+-- penalties that never forbid competition, and mode-aware banking/pacing.
+do
+    local P=require("../src/shared/BotPersonas")
+    local H=require("../src/shared/HotBank")
+    assert(#P.List==6)
+    local keys,speedSum={},0
+    for i,p in ipairs(P.List) do
+        assert(p.index==i and not keys[p.key] and P.ByKey[p.key]==p); keys[p.key]=true
+        assert(p.speed>=16 and p.speed<R.BaseSpeed,"robots never outrun players")
+        assert(p.think>=.5 and p.think<=1 and p.glance>=.2 and p.glance<=.5 and p.sight>=24 and p.depth>=1 and p.depth<=3)
+        assert(p.contest>0 and p.contest<=1 and p.commit>0 and p.margin>=2)
+        local profile=P.profile(i); assert(profile.speed==p.speed and profile.persona==p and profile.threshold==p.bankAt)
+        speedSum+=p.speed
+    end
+    assert(speedSum/6>=16.5 and speedSum/6<=18.67,"speeds never exceed the previous average")
+    for _,key in ipairs({"sweeper","hunter","hotshot","banker","chaser","hauler"}) do assert(keys[key]) end
+    -- Strategic differences, not just numbers: each specialist leads its trait.
+    local function most(field) local best; for _,p in ipairs(P.List) do if not best or p[field]>best[field] then best=p end end; return best.key end
+    assert(most("value")=="hunter" and most("hotPlan")=="hotshot" and most("events")=="chaser" and most("fill")=="hauler" and most("contest")=="sweeper")
+    local function least(field) local best; for _,p in ipairs(P.List) do if not best or p[field]<best[field] then best=p end end; return best.key end
+    assert(least("bankAt")=="banker" and most("margin")=="banker")
+    -- Perception: purple and announced events stand out.
+    local sweeper,hunter=P.ByKey.sweeper,P.ByKey.hunter
+    assert(P.notices(sweeper,sweeper.sight-1,"cyan") and not P.notices(sweeper,sweeper.sight+1,"cyan"))
+    assert(P.notices(sweeper,sweeper.sight*1.3,"purple") and P.notices(sweeper,200,"cyan",true,true) and not P.notices(sweeper,200,"cyan",true,false))
+    -- Contest: committed rivals who arrive first are avoided, never forbidden.
+    for _,p in ipairs(P.List) do
+        local lose=P.contestFactor(p,2,1,true,false); local tie=P.contestFactor(p,2,2,true,false); local win=P.contestFactor(p,2,3,true,false)
+        assert(lose>0 and lose<=tie and tie<=win and win<=1)
+        assert(P.contestFactor(p,2,nil)==1 and P.contestFactor(p,2,5,false,false)==1)
+        assert(P.contestFactor(p,2,1,true,true)<lose or p.contest<.2,"teammates leave each other's targets")
+        assert(P.crowdFactor(p,0)==1 and P.crowdFactor(p,3)<1 and P.crowdFactor(p,3)>0)
+    end
+    assert(P.contestFactor(hunter,2,1,true,false)>P.contestFactor(sweeper,2,1,true,false),"hunters still contest")
+    -- Routes: more value per second is better; full loads get a bonus.
+    local hauler=P.ByKey.hauler
+    assert(P.routeRate(hauler,5,2,3,12,12,false)>P.routeRate(hauler,5,2,3,11,12,false))
+    assert(P.routeRate(sweeper,3,1,2,6,12,false)>P.routeRate(sweeper,3,2,2,6,12,false))
+    assert(P.routeRate(hunter,5,2,2,8,12,false)/P.routeRate(hunter,1,2,2,8,12,false)>P.routeRate(sweeper,5,2,2,8,12,false)/P.routeRate(sweeper,1,2,2,8,12,false))
+    assert(P.fits(11,12,"cyan") and not P.fits(11,12,"gold") and P.fits(10,13,"gold"))
+    -- Banking reasons.
+    local banker=P.ByKey.banker
+    assert(P.bankReason(banker,0,12,3,60,1,false)==nil)
+    assert(P.bankReason(banker,3,12,3,5,1,false)=="time")
+    assert(P.bankReason(banker,12,12,3,60,1,false)=="full")
+    assert(P.bankReason(banker,banker.bankAt,12,3,60,1,false)=="threshold")
+    assert(P.bankReason(sweeper,9,12,3,60,1,false)==nil and P.bankReason(sweeper,9,12,3,60,nil,false)=="nothing_fits")
+    assert(P.bankReason(P.ByKey.hotshot,5,12,3,60,1,true)=="hot" and P.bankReason(sweeper,5,12,3,60,1,true)==nil)
+    assert(P.bankReason(sweeper,6,12,1,60,1,false)=="passing")
+    assert(P.bankReason(hauler,9,12,1,60,1,true)==nil,"haulers finish the load")
+    -- Hot staging only for the hot-bank specialist, only near a window.
+    local hot=P.ByKey.hotshot
+    assert(P.stagingBudget(sweeper,62,9)==nil and P.stagingBudget(hot,62,2)==nil)
+    local budget=P.stagingBudget(hot,62,8); assert(budget and budget>2 and budget<2+H.duration)
+    assert(P.stagingBudget(hot,73,8)==0 and P.stagingBudget(hot,80,8)~=nil and P.stagingBudget(hot,90,8)==nil)
+    -- Co-op pacing: free up to a fair share; beyond it only with human effort.
+    assert(P.coopMayBank(100,12,180,6,0,0,45,100),"no humans: play normally")
+    assert(P.coopMayBank(12,12,180,6,1,0,45,100),"deposit fits inside the fair share")
+    assert(not P.coopMayBank(25,12,180,6,1,0,45,100),"a deposit may not overshoot the share")
+    assert(not P.coopMayBank(40,6,180,6,1,0,45,150),"idle human: no carrying past the share")
+    assert(P.coopMayBank(40,6,180,6,1,20,45,150),"contributing human: help")
+    assert(P.coopMayBank(40,6,180,6,1,0,45,180),"goal already met")
+    -- Five robots alone can never fill a six-seat vault.
+    local total=0
+    for _=1,5 do local bank=0; while P.coopMayBank(bank,4,180,6,1,0,45,0) do bank+=H.payout(4,true) end; total+=bank end
+    assert(total<180)
+    print("ORB_BOT_PERSONA_PASS")
+end

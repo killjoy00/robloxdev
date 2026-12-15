@@ -476,7 +476,8 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
     snapshot=function()
         return {phase=phase,endsAt=endsAt,map=map,participants=participants,bots=bots,players=players,
             scores=scores,seats=seats,claimSerial=claimSerial,slots=slots,mode=mode,vaultPos=vaultPos,teams=teams,
-            relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round}
+            relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round,
+            eventPreview=eventPreview,eventPos=eventPos,eventUntil=eventUntil,coopBank=coopBank,coopGoal=coopGoal}
     end,
     setClaimSerial=function(value) claimSerial=value end,
     onPractice=function(p,step)
