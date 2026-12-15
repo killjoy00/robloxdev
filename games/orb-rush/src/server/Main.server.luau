@@ -71,7 +71,7 @@ local players={}
 local reconnects={}
 local results={}
 local winnerText=""
-local lastChampion="Play a round to crown a champion"
+local lastChampion=nil
 local lastChampionId=nil
 local eventName=""
 local eventPos=nil
@@ -248,34 +248,27 @@ local function stateFor(p,rows,counts)
     })
 end
 local function broadcast()
-    local _,theme=Career.season(os.time()); lobby.seasonal.Text=theme.name.." • bank "..theme.goal.." this season"
     local rows=phase=="RESULTS" and results or ranking()
     local _,counts=Rules.mapVote(votes,mapId)
     local bests={}
     for p,st in pairs(players) do
-        table.insert(bests,{name=p.DisplayName,points=st.publicProfile and st.publicProfile.soloBest or st.committed.soloBest})
+        local points=st.publicProfile and st.publicProfile.soloBest or st.committed.soloBest
+        if points>0 then table.insert(bests,{name=p.DisplayName,points=points}) end
         stateFor(p,rows,counts)
     end
     table.sort(bests,function(a,b) return a.points==b.points and a.name<b.name or a.points>b.points end)
     local lines={}
     for i=1,math.min(3,#bests) do table.insert(lines,i..". "..bests[i].name.."  "..bests[i].points) end
-    lobby.board.Text=#lines>0 and table.concat(lines,"\n") or "Waiting for players"
-    lobby.champion.Text=lastChampion
-    lobby.championAvatar.Visible=lastChampionId~=nil
+    local hasWinner=lastChampion~=nil
+    lobby.board.Text=#lines>0 and table.concat(lines,"\n") or "No solo scores yet"
+    lobby.board.Size=UDim2.fromScale(.9,hasWinner and .46 or .72)
+    lobby.champion.Visible=hasWinner
+    lobby.championDivider.Visible=hasWinner
+    lobby.champion.Text=hasWinner and ("LAST ROUND  |  "..lastChampion) or ""
+    lobby.championAvatar.Visible=hasWinner and lastChampionId~=nil
     lobby.championAvatar.Image=lastChampionId and ("rbxthumb://type=AvatarHeadShot&id="..lastChampionId.."&w=150&h=150") or ""
-    lobby.champion.Position=UDim2.fromScale(lastChampionId and .23 or .05,.42)
-    lobby.champion.Size=UDim2.fromScale(lastChampionId and .72 or .9,.50)
-    if phase=="PLAYING" or phase=="COUNTDOWN" then
-        local leader=rows[1]
-        local teamScore=Modes.totals(scores,teams,departed)
-        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..ModeRegistry.get(mode).liveSuffix(leader,teamScore,coopBank,coopGoal)
-    elseif phase=="RESULTS" then
-        lobby.live.Text=winnerText
-    elseif phase=="INTERMISSION" then
-        lobby.live.Text="Next round in "..seconds.."s | "..humanCount(true).." queued"
-    else
-        lobby.live.Text="Ready to play | use PLAY to join"
-    end
+    lobby.champion.Position=UDim2.fromScale(lastChampionId and .19 or .05,.74)
+    lobby.champion.Size=UDim2.fromScale(lastChampionId and .76 or .9,.22)
 end
 local function onCharacter(p,c)
     local st=players[p]

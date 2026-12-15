@@ -36,13 +36,19 @@ for _,obj in ipairs(lobby.folder:GetDescendants()) do
         else displays+=1 end
     elseif obj:IsA("ProximityPrompt") then prompts+=1 end
 end
-assert(parts<=110 and billboards<=8 and displays==4 and prompts==3 and floorLabels==19,"lobby clutter or lost destinations")
+assert(parts<=100 and billboards<=6 and displays==1 and prompts==3 and floorLabels==17,"lobby clutter or lost destinations")
 assert(lobby.folder:FindFirstChild("OrbRushQueuePrompt",true) and lobby.folder:FindFirstChild("Queue sign",true))
 assert(#lobby.checkpoints==11 and #lobby.activities.sprint.points==6 and lobby.activities.reflex==nil)
 assert(lobby.folder:FindFirstChild("Lobby deck").CanCollide and lobby.spawn.CanCollide)
-assert(lobby.board.Parent:IsA("SurfaceGui") and lobby.live.Parent:IsA("SurfaceGui") and lobby.seasonal.Parent:IsA("SurfaceGui"))
+assert(lobby.board.Parent:IsA("SurfaceGui"))
+local panel=lobby.board.Parent.Parent
+assert(panel.Name=="Leaderboard screen" and panel.Position.Y-panel.Size.Y/2<=3,"leaderboard must be wall-mounted")
+for _,name in ipairs({"Locker floor","Play floor","Match screen","Season screen","Champion screen","Champions sign"}) do
+    assert(not lobby.folder:FindFirstChild(name,true),name.." reintroduced")
+end
 assert(not lobby.folder:FindFirstChild("Training") and not lobby.folder:FindFirstChild("reflex label",true))
-assert(lobby.champion.Parent:IsA("SurfaceGui") and lobby.championAvatar:IsA("ImageLabel"))
+assert(lobby.champion.Parent==lobby.board.Parent and lobby.championAvatar.Parent==lobby.board.Parent)
+assert(not lobby.champion.Visible and not lobby.championAvatar.Visible and not lobby.championDivider.Visible and lobby.champion.Text=="","empty champion placeholder")
 local practiceRoot=Instance.new("Part"); practiceRoot.Anchored=true; practiceRoot.Parent=folder
 local practiceCharacter=Instance.new("Model"); practiceCharacter.Parent=folder
 local practicePlayer={Character=practiceCharacter}
@@ -72,7 +78,7 @@ assert(math.abs(lobby.podium[1].X-__ClarityPlan.podium[1])<.01)
 -- Independently check a direct line to each fixed display and destination
 -- from low, normal and elevated spawn eye heights, not only the central strip.
 local sightTargets={}
-for _,name in ipairs({"Leaderboard screen","Season screen","Match screen","Champion screen","Locker sign","Queue sign","Trial start","Trial finish","sprint label","Lobby main sign"}) do
+for _,name in ipairs({"Leaderboard screen","Locker sign","Queue sign","Trial start","Trial finish","sprint label","Lobby main sign"}) do
     local target=lobby.folder:FindFirstChild(name,true)
     assert(target and target:IsA("BasePart"),name)
     table.insert(sightTargets,target)

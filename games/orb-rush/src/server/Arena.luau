@@ -383,37 +383,36 @@ function Arena.lobby(parent)
         p("Podium edge "..i,x,h-.07,zz-3.05,6.4,.14,.12,i==1 and Arena.Colors.gold or trim,Enum.Material.SmoothPlastic,false)
         podium[i]=Vector3.new(x,h+3,z+zz)
     end
-    -- Fixed, single wall display rather than floating dynamic billboards.
-    local function wallDisplay(name,x,y,zz,heading,sub,width,yaw)
-        local panel=p(name,x,y,zz,width,3.6,.30,shell,Enum.Material.SmoothPlastic,false)
-        panel.CFrame*=CFrame.Angles(0,yaw or 0,0)
-        local gui=Instance.new("SurfaceGui"); gui.Name="Display"; gui.Face=Enum.NormalId.Front; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=45; gui.LightInfluence=0; gui.Parent=panel
-        local title=Instance.new("TextLabel"); title.BackgroundTransparency=1; title.Position=UDim2.fromScale(.05,.08); title.Size=UDim2.fromScale(.9,.3); title.Text=heading; title.TextColor3=ink; title.Font=Enum.Font.GothamMedium; title.TextScaled=true; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=gui
-        local line=Instance.new("TextLabel"); line.BackgroundTransparency=1; line.Position=UDim2.fromScale(.05,.42); line.Size=UDim2.fromScale(.9,.50); line.Text=sub; line.TextColor3=Color3.fromRGB(166,183,200); line.Font=Enum.Font.Gotham; line.TextScaled=true; line.TextWrapped=true; line.TextXAlignment=Enum.TextXAlignment.Left; line.Parent=gui
-        return line
+    -- One grounded leaderboard built into the west perimeter wall.
+    -- Match timing lives in the HUD; season progress lives in Goals.
+    local panel=p("Leaderboard screen",-45.8,5.6,3,17,5.4,.8,shell,Enum.Material.Metal,false)
+    panel.CFrame*=CFrame.Angles(0,-math.pi/2,0)
+    p("Leaderboard frame",-45.8,8.32,3,.84,.18,17.2,trim,Enum.Material.Metal,false)
+    local gui=Instance.new("SurfaceGui"); gui.Name="Display"; gui.Face=Enum.NormalId.Front
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=45; gui.LightInfluence=0; gui.Parent=panel
+    local function boardText(name,value,x,y,w,h,size,color,font)
+        local label=Instance.new("TextLabel"); label.Name=name; label.BackgroundTransparency=1
+        label.Position=UDim2.fromScale(x,y); label.Size=UDim2.fromScale(w,h)
+        label.Text=value; label.TextColor3=color; label.Font=font; label.TextSize=size
+        label.TextXAlignment=Enum.TextXAlignment.Left; label.TextYAlignment=Enum.TextYAlignment.Center
+        label.TextWrapped=true; label.Parent=gui; return label
     end
-    -- Split the three information screens onto separate perimeter bays and
-    -- mount them facing the open plaza. The lower level is never stacked
-    -- directly behind a taller board or podium.
-    local board=wallDisplay("Leaderboard screen",-45,7.7,5,"SERVER SOLO BESTS","Waiting for players",20,-math.pi/2)
-    local champion=wallDisplay("Champion screen",-45,8.2,22,"LAST ROUND","Play to crown a champion",19,-math.pi/2)
+    boardText("Heading","SERVER SOLO BESTS",.05,.035,.9,.18,32,ink,Enum.Font.GothamBold)
+    local board=boardText("Scores","No solo scores yet",.05,.22,.9,.72,29,ink,Enum.Font.GothamMedium)
+    local divider=Instance.new("Frame"); divider.Name="Winner divider"; divider.Position=UDim2.fromScale(.05,.71); divider.Size=UDim2.new(.9,0,0,2)
+    divider.BackgroundColor3=trim; divider.BorderSizePixel=0; divider.Visible=false; divider.Parent=gui
+    local champion=boardText("Last winner","",.05,.74,.9,.22,24,Arena.Colors.gold,Enum.Font.GothamMedium)
+    champion.Visible=false
     local championAvatar=Instance.new("ImageLabel"); championAvatar.Name="Winner portrait"
-    championAvatar.BackgroundTransparency=1; championAvatar.Position=UDim2.fromScale(.05,.38); championAvatar.Size=UDim2.fromScale(.15,.56)
-    championAvatar.ScaleType=Enum.ScaleType.Fit; championAvatar.Visible=false; championAvatar.Parent=champion.Parent
-    sign("Champions sign",-34,6.5,20,"CHAMPIONS","Round podium",Arena.Colors.gold,225)
-    local seasonal=wallDisplay("Season screen",45,4.6,4,"Season","Season rewards",12,math.pi/2)
-    local live=wallDisplay("Match screen",45,8.8,-16,"MATCH STATUS","Ready to play",20,math.pi/2)
+    championAvatar.BackgroundTransparency=1; championAvatar.Position=UDim2.fromScale(.05,.735); championAvatar.Size=UDim2.fromScale(.12,.23)
+    championAvatar.ScaleType=Enum.ScaleType.Fit; championAvatar.Visible=false; championAvatar.Parent=gui
     local locker=p("Locker counter",-16.5,1.2,-12,10,2.4,4,shell,Enum.Material.Metal,true)
     p("Locker accent",-16.5,2.48,-9.95,9.5,.18,.15,Arena.Colors.purple,Enum.Material.Neon,false)
-    local lockerFloor=p("Locker floor",-16.5,.05,-6,11,.06,7,Color3.fromRGB(77,53,108),Enum.Material.SmoothPlastic,false)
-    floorLabel(lockerFloor,"LOCKER",ink)
     local lockerSign=sign("Locker sign",-16.5,5.1,-12,"COSMETIC LOCKER","Trails / titles / auras",Arena.Colors.purple,220)
     lockerSign.Parent.MaxDistance=70
     local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Locker"; prompt.HoldDuration=0; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=locker
     local station=p("Match queue kiosk",16.5,1.25,-12,10,2.5,4,shell,Enum.Material.Metal,true)
     p("Queue kiosk accent",16.5,2.6,-9.9,9.5,.24,.25,Arena.Colors.cyan,Enum.Material.Neon,false)
-    local entry=p("Play floor",16.5,.05,-6,11,.06,7,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false)
-    floorLabel(entry,"PLAY",ink)
     local playSign=sign("Queue sign",16.5,5.0,-12,"PLAY ORB RUSH","Join the next round",Arena.Colors.cyan,220)
     playSign.Parent.MaxDistance=70
     local hub=sign("Lobby main sign",0,11,-15,"ORB RUSH","",ink,280)
@@ -466,7 +465,7 @@ function Arena.lobby(parent)
     for i=1,2 do
         local seat=Instance.new("Seat"); seat.Name="Bench"; seat.Size=Vector3.new(5,1,2.5); seat.CFrame=CFrame.new((i==1 and -40 or 40),1.1,z+68); seat.Anchored=true; seat.Material=Enum.Material.SmoothPlastic; seat.Color=shell; seat.Parent=annex
     end
-    return {folder=folder,podium=podium,board=board,live=live,champion=champion,championAvatar=championAvatar,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
+    return {folder=folder,podium=podium,board=board,champion=champion,championAvatar=championAvatar,championDivider=divider,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
 function Arena.refreshOrbArt(orb)
     Jewels.build(orb,orb:GetAttribute("Kind"))
