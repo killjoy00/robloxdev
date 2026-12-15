@@ -132,6 +132,18 @@ end
 -- they bank only while human teammates are contributing at a reasonable
 -- pace, otherwise they hold and ferry loads to humans through relays. With no
 -- humans the robots play normally. Returns true when banking is appropriate.
+-- Seated human players and their banked points. Every seated human counts,
+-- whether or not they pass this tick's movement check: a player who is
+-- respawning or momentarily rejected must not switch co-op pacing off.
+function P.coopTally(seated,scores)
+    local humans,bank=0,0
+    for id in pairs(seated) do
+        humans+=1
+        local s=scores[id]
+        if s then bank+=s.bank end
+    end
+    return humans,bank
+end
 function P.coopMayBank(myBank,carry,goal,seats,humans,humanBank,elapsed,shared)
     if humans<=0 or goal<=0 then return true end
     if shared>=goal then return true end

@@ -5,6 +5,7 @@ local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Run=game:GetService("RunService")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
+local Personas=require(RS.Shared.BotPersonas)
 local Arcade=require(RS.Shared.Arcade)
 local Experience=require(RS.Shared.Experience)
 local StageMechanics=require(script.Parent.StageMechanics)
@@ -92,10 +93,14 @@ function self.score(t,dt)
             -- What every robot may know this tick: where runners are, robots'
             -- declared targets (on the board), announcements, co-op progress
             -- and the published vault schedule. No hidden information.
-            local runners,humans,humanBank={},0,0
+            local runners,seated={},{}
             for _,c in ipairs(contenders) do table.insert(runners,{id=c.id,pos=c.pos,human=true,speed=Rules.BaseSpeed}) end
             for id,bot in pairs(bots) do table.insert(runners,{id=id,pos=bot.pos,human=bot.proxy==true,speed=bot.profile.speed}) end
-            for _,r in ipairs(runners) do if r.human then humans+=1; humanBank+=scores[r.id] and scores[r.id].bank or 0 end end
+            -- Co-op pacing counts every seated human, not only those that pass
+            -- this tick's movement check (respawning, reset or lag-rejected).
+            for id in pairs(participants) do seated[id]=true end
+            for id,bot in pairs(bots) do if bot.proxy then seated[id]=true end end
+            local humans,humanBank=Personas.coopTally(seated,scores)
             local world={runners=runners,teams=snapshot.teams,elapsed=Rules.RoundSeconds-(endsAt-t),
                 preview=snapshot.eventPreview,eventPos=snapshot.eventPos,eventUntil=snapshot.eventUntil,
                 predictBank=ModeRegistry.get(mode).movingVault and function(elapsed) return ArenaIdentity.predict(map.identity,elapsed) end or nil,

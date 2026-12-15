@@ -46,8 +46,8 @@ end
 
 `Bench.plan(impl, arena, seeds)` covers all
 six modes with all-robot seats, Solo plus a rotating mode against novice /
-typical / expert strategy proxies, and Co-op with a typical and an idle seated
-player. Verify 234 results per implementation, zero errors and pairwise equality of
+typical / expert strategy proxies, and Co-op with a typical, an idle and an
+`absent` seated player (seated with a score but never a valid contender). Verify 234 results per implementation, zero errors and pairwise equality of
 arena, mode, seed and proxy before comparing. Runtime results are discarded
 when Play stops; remove the Edit-mode `OrbRushBotBench` folder afterward and
 recheck candidate script hashes. Do not save or publish the Studio place.

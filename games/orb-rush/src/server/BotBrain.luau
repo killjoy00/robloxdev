@@ -350,7 +350,8 @@ function Brain.update(bot,ctx)
                 local sum,n=Vector3.zero,0
                 for _,o in ipairs(cands) do if carry+o.value<=capacity then sum+=o.pos; n+=1 end end
                 if n==0 then for _,o in ipairs(cands) do sum+=o.pos; n+=1 end end
-                local goal=n>0 and sum/n or (bankPos+planar(bot.pos-bankPos).Unit*14)
+                local away=planar(bot.pos-bankPos)
+                local goal=n>0 and sum/n or (bankPos+(away.Magnitude>.1 and away.Unit or Vector3.xAxis)*14)
                 nextPlan={kind="roam",pos=Vector3.new(goal.X,bot.pos.Y,goal.Z),at=ctx.now}
             end
         end
@@ -392,7 +393,12 @@ function Brain.update(bot,ctx)
             local behind=planar(human.pos-bankPos)
             out.goal=human.pos+(behind.Magnitude>.1 and behind.Unit*4 or Vector3.zero)
             out.key="ferry"..tostring(human.id)
-        else out.goal=bankPos; out.banking=true; out.key="bank" end
+        else
+            -- No human in view (respawning or momentarily rejected): hold the
+            -- load just outside the automatically capturing bank, never bank it.
+            out.goal=stagePoint(bot,bankPos,ctx.captureRadius or Rules.BankRadius); out.key="hold"
+            out.wait=planar(out.goal-bot.pos).Magnitude<2.5
+        end
     elseif plan and plan.kind=="roam" then
         out.goal=plan.pos; out.key="roam"
         out.wait=planar(plan.pos-bot.pos).Magnitude<2

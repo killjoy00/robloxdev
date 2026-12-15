@@ -288,6 +288,19 @@ Robot motion and animation were therefore verified from runtime state, not from
 images. Not covered live: Vault Hunt, Full Haul, Co-op and Power Rush (covered
 by the benchmark), mobile/controller, multiplayer servers.
 
+## Review fix: co-op pacing counts every seated human
+
+Independent review of PR #122 found that co-op pacing counted humans only from
+players who passed that tick's movement check, so a respawning, reset or
+lag-rejected human briefly counted as "no humans" and robots banked freely; a
+ferrying robot with no human in view also banked. `MatchSimulation` now counts
+every seated participant (`BotPersonas.coopTally`), and a ferrying robot with
+no human in view holds its load just outside the bank. A new harness case
+(`absent`: a seated human who is never a valid contender) filled the vault on
+6/6 arenas before the fix and 0/6 after; idle-player co-op stays 0/6 and
+robots-only co-op 6/6 (`tests/bot-bench/results/coop-pacing-fix.md`). The
+fallback wander target no longer divides by zero at the bank centre.
+
 ## Recommended separate balance decisions (not changed here)
 
 - **Overall level.** Owner easing is implemented and benchmarked above. If further

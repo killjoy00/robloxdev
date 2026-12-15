@@ -53,8 +53,9 @@ local function box(impl)
     else
         cloneModules(SSS.GameServer,folder)
         local frozen=Instance.new("Folder"); frozen.Name="BaselineBots"; frozen.Parent=folder
-        for _,name in ipairs({"Bots","BotNavigation","BotLaunch","BotRoutes","BotPresentation","ImportedModels"}) do
-            root.Baseline[name]:Clone().Parent=frozen
+        for _,name in ipairs({"Bots","BotNavigation","BotLaunch","BotRoutes","BotPresentation","ImportedModels","BotBrain"}) do
+            local module=root.Baseline:FindFirstChild(name)
+            if module then module:Clone().Parent=frozen end
         end
         folder.Bots.Name="CandidateBots"
         local dispatch=root.Dispatch:Clone(); dispatch.Name="Bots"; dispatch.Parent=folder
@@ -90,9 +91,13 @@ function Bench.match(impl,arena,mode,seed,proxy)
     local function seatPos(seat) return map.spawns[math.floor((seat-1)*#map.spawns/6)+1] end
     -- Live seating: humans take the first seats, then bots 1..n fill the rest.
     local botIndex=0
-    for seat=1,6 do
+    -- "absent": a seated human who never passes the movement check (no
+    -- position, never a contender) — co-op pacing must still count them.
+    local participants={}
+    if proxy=="absent" then participants[-1]={UserId=-1}; scores[-1]=Rules.new(); seats[-1]=1 end
+    for seat=proxy=="absent" and 2 or 1,6 do
         local bot
-        if proxy and seat==1 then
+        if proxy and proxy~="absent" and seat==1 then
             local make=m.Bots.createProxy or function(f,i,p,h,profile)
                 local b=m.Bots.create(f,i,p,h); b.profile=profile; b.proxy=true; return b
             end
@@ -144,7 +149,7 @@ function Bench.match(impl,arena,mode,seed,proxy)
     local claimsTotal=0
     local loop=m.MatchSimulation.new({
         clock=function() return now end,snapshot=function()
-            return {phase=phase,endsAt=endsAt,map=map,participants={},bots=bots,players={},scores=scores,seats=seats,claimSerial=claimSerial,slots=slots,mode=mode,vaultPos=vaultPos,teams=teams,relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round,
+            return {phase=phase,endsAt=endsAt,map=map,participants=participants,bots=bots,players={},scores=scores,seats=seats,claimSerial=claimSerial,slots=slots,mode=mode,vaultPos=vaultPos,teams=teams,relayPos=relayPos,relayUntil=relayUntil,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed,round=round,
                 eventPreview=eventPreview,eventPos=eventPos,eventUntil=eventUntil,coopBank=bankedShared,coopGoal=coopGoal}
         end,
         schedule=function(delay,fn) table.insert(delayed,{at=now+delay,fn=fn}) end,
@@ -329,6 +334,7 @@ function Bench.plan(impl,arena,seeds)
     end
     for s=1,2 do table.insert(list,{impl,arena,"coop",54000+s,"typical"}) end
     table.insert(list,{impl,arena,"coop",54100,"idle"})
+    table.insert(list,{impl,arena,"coop",54200,"absent"})
     return list
 end
 return Bench

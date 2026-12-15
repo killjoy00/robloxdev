@@ -1007,6 +1007,11 @@ do
     assert(not P.coopMayBank(40,6,180,6,1,0,45,150),"idle human: no carrying past the share")
     assert(P.coopMayBank(40,6,180,6,1,20,45,150),"contributing human: help")
     assert(P.coopMayBank(40,6,180,6,1,0,45,180),"goal already met")
+    -- Every seated human counts, even one who is not a valid contender this
+    -- tick (respawning, reset, lag-rejected), so pacing never switches off.
+    local seatedHumans,seatedBank=P.coopTally({[7]=true},{[7]={bank=12},[-10001]={bank=40}})
+    assert(seatedHumans==1 and seatedBank==12 and P.coopTally({},{})==0)
+    assert(not P.coopMayBank(40,6,180,6,seatedHumans,0,45,150),"an absent-this-tick human keeps pacing on")
     -- Five robots alone can never fill a six-seat vault.
     local total=0
     for _=1,5 do local bank=0; while P.coopMayBank(bank,4,180,6,1,0,45,0) do bank+=H.payout(4,true) end; total+=bank end
