@@ -1,32 +1,45 @@
--- Small, optional ballot. No change to the server's voting or tie policy.
+-- Responsive three-choice ballot. Server stages own voting deadlines.
 local B={}
 local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floor(w),h=math.floor(h)} end
 function B.plan(w,h,touch)
-    -- Dock is in the lower central safe region, away from upper chat/topbar
-    -- and the extreme lower left/right mobile movement/jump control zones.
-    local width=math.min(w-16,touch and 420 or 480)
-    local dockY=h-(touch and (h<390 and 66 or 112) or 56)
-    local dock=rect((w-width)/2,dockY,width,44)
-    local panelW=math.min(w-16,510)
-    local cols=panelW>=450 and 3 or 2
-    local rows=math.ceil(6/cols)
-    local cardH=math.min(68,math.max(44,math.floor((h-82)/rows)-6))
-    local panelH=48+rows*(cardH+6)+26
-    local y=math.max(4,dock.y-panelH-6)
-    -- On very short phones, the expanded panel replaces the dock.
-    local replacesDock=y+panelH>dock.y-4
-    if replacesDock then y=math.max(4,math.floor((h-panelH)/2)) end
-    local panel=rect((w-panelW)/2,y,panelW,panelH)
-    local guide=rect((w-math.min(240,w-16))/2,math.max(4,dock.y-48),math.min(240,w-16),40)
-    local dash=rect((w-104)/2,math.max(4,dock.y-103),104,49)
-    return {dock=dock,panel=panel,replacesDock=replacesDock,guide=guide,dash=dash,
-        cardHeight=cardH,headerHeight=44,rowY=48,footerY=48+rows*(cardH+6),cols=cols}
+    local width=math.min(w-16,touch and math.max(260,math.min(440,w-210)) or 460)
+    local dockHeight=116
+    local dockY=math.max(4,h-12-dockHeight)
+    local dock=rect((w-width)/2,dockY,width,dockHeight)
+    local context=rect((w-math.min(width,244))/2,math.max(4,dock.y-50),math.min(width,244),44)
+    local panelW=math.min(w-12,940)
+    local cols=(panelW<480 and h>=390) and 1 or 3
+    local rows=3/cols
+    local headerH=62
+    local cardH=math.min(cols==1 and 142 or 310,math.max(44,math.floor((h-84-(rows-1)*6)/rows)))
+    local footerY=headerH+6+rows*cardH+(rows-1)*6+4
+    local panelH=footerY+8
+    local panel=rect((w-panelW)/2,math.max(0,(h-panelH)/2),panelW,panelH)
+    local guide=rect((w-math.min(240,w-16))/2,math.max(4,context.y-44),math.min(240,w-16),40)
+    local dash=rect((w-104)/2,math.max(4,guide.y-53),104,49)
+    return {dock=dock,dockCols=4,dockRows=2,context=context,panel=panel,replacesDock=true,guide=guide,dash=dash,
+        cardHeight=cardH,headerHeight=headerH,rowY=headerH+6,footerY=footerY,cols=cols,rows=rows}
 end
 B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}
-B.modeGoals={solo="Most points",teams="Team goal",vault="Moving vault",haul="Full loads",coop="Shared vault",power="Power-ups"}
+B.modeGoals={solo="Most points wins",teams="Bank for your team",vault="Chase the moving vault",haul="Bank full loads",coop="Fill the shared vault",power="Use power-ups"}
 function B.stateText(state)
-    if state.phase=="INTERMISSION" and state.queued then return "Vote • "..state.seconds.."s" end
+    if state.phase=="INTERMISSION" and state.queued and state.voteStage then return (state.voteStage=="arena" and "Map vote" or "Mode vote") end
     if state.queued then return "Queued" end
-    return "Practice"
+    return ""
+end
+-- Only report a meaningful live phase; idle Play needs no explanation.
+function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission)
+    local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
+    if state.phase=="WAITING" then return "" end
+    if state.phase=="INTERMISSION" then
+        if state.queued and state.voteStage then
+            return (state.voteStage=="arena" and "Map vote" or "Mode vote").." • "..stageRemaining.."s"
+        end
+        return "Match in "..remaining.."s"
+    elseif state.phase=="COUNTDOWN" then return "Match starts in "..remaining.."s"
+    elseif state.phase=="RESULTS" and state.queued then return "Voting in "..remaining.."s"
+    elseif state.phase=="PLAYING" and state.queued then return "Next ~"..timeText(remaining+resultsSeconds+intermission)
+    end
+    return ""
 end
 return B

@@ -12,7 +12,7 @@ P.lobbyCorridor={x0=-10,x1=10,z0=150,z1=234}
 P.practiceOrb={-24,2.3,160}
 P.practiceBank={24,0,160}
 P.practiceBoost={0,0,160}
-P.locker={37,1.0,185}
+P.locker={-16.5,1.2,153}
 P.vaults={{-15,0,-20},{15,0,-20},{0,0,24}}
 function P.outside(x,z,hx,hz)
     return math.abs(x)-hx>=P.sceneryEdge or math.abs(z)-hz>=P.sceneryEdge

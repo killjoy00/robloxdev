@@ -22,6 +22,7 @@ end,function(p,step,name)
 end)
 local Rules=require(RS:WaitForChild("Shared"):WaitForChild("Rules"))
 local Profile=require(RS.Shared:WaitForChild("Profile"))
+local Marketplace=game:GetService("MarketplaceService")
 local Match=require(RS.Shared:WaitForChild("Match"))
 local Career=require(RS.Shared:WaitForChild("Career"))
 local Modes=require(RS.Shared:WaitForChild("Modes"))
@@ -57,6 +58,8 @@ local botFolder=Instance.new("Folder"); botFolder.Name="Bots"; botFolder.Parent=
 local rng=Random.new()
 local session=Http:GenerateGUID(false)
 local mapId="stadium"
+local previousPlayedMap=nil
+local mapChoices,mapVoteEndsAt,lockedMap={},0,nil
 local map=Arena.build(maps,mapId)
 local phase="WAITING"
 local seconds=0
@@ -74,6 +77,8 @@ local players={}
 local reconnects={}
 local results={}
 local winnerText=""
+local lastChampion=nil
+local lastChampionId=nil
 local eventName=""
 local eventPos=nil
 local eventUntil=0
@@ -81,6 +86,11 @@ local eventPreview=nil
 local finalRush=false
 local now=workspace.GetServerTimeNow
 local function clock() return now(workspace) end
+local function lockArena(t)
+    if phase=="INTERMISSION" and t>=mapVoteEndsAt and not lockedMap then
+        lockedMap=Rules.mapBallotVote(votes,mapChoices)
+    end
+end
 local function humanCount(queued)
     local count=0
     if queued then
@@ -106,7 +116,29 @@ local function rootFor(p)
     return nil,nil
 end
 local careerStore=require(script.Parent:WaitForChild("CareerStore")).create(store,boards)
-local profileView,saveWorker,reconcileBoards=careerStore.view,careerStore.save,careerStore.reconcileBoards
+local saveWorker,reconcileBoards=careerStore.save,careerStore.reconcileBoards
+local function profileView(st)
+    return Career.withAccess(careerStore.view(st),st.premium)
+end
+local function verifiedAccess(p)
+    local access={}
+    -- Permanent Roblox game-pass ownership. No client-provided grant.
+    -- Studio never grants a paid item or performs a real purchase.
+    if Run:IsStudio() then return access end
+    local remaining=#Career.Offers
+    for _,offer in ipairs(Career.Offers) do
+        task.spawn(function()
+            if type(offer.passId)=="number" and offer.passId>0 then
+                local ok,owned=pcall(function() return Marketplace:UserOwnsGamePassAsync(p.UserId,offer.passId) end)
+                if ok and owned==true then access[offer.id]=true end
+            end
+            remaining-=1
+        end)
+    end
+    -- Concurrent requests use MarketplaceService's transparent batching.
+    while remaining>0 do task.wait() end
+    return access
+end
 local Movement=require(script.Parent:WaitForChild("Movement"))
 local function place(p,pos)
     local st=players[p]
@@ -137,6 +169,7 @@ local function syncCosmetics(p,st)
     local char=p.Character
     if not char then return end
     local data=profileView(st)
+    char:SetAttribute("OrbRushOutfit",Career.equipped(data,"outfit"))
     char:SetAttribute("OrbRushTrail",Career.equipped(data,"trail"))
     char:SetAttribute("OrbRushTitle",Career.equipped(data,"title"))
     char:SetAttribute("OrbRushLevel",Career.progress(data).level)
@@ -237,8 +270,9 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.capacity(s),rank=rank,total=#rows,leaders=leaders,
         coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
+        activeHumans=humanCount(false),activeRobots=(function() local n=0; for _ in pairs(bots) do n+=1 end; return n end)(),queuedHumans=humanCount(true),
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,autoJoin=st.autoJoin==true,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
-        mapId=mapId,mapName=Arena.Maps[mapId].name,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
+        mapId=mapId,mapName=Arena.Maps[mapId].name,voteStage=phase=="INTERMISSION" and Rules.voteStage(nowTime,mapVoteEndsAt,endsAt) or nil,mapChoices=phase=="INTERMISSION" and mapChoices or nil,mapVoteEndsAt=mapVoteEndsAt,lockedMap=lockedMap,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
         finalRush=playing and finalRush,identity=identity and {name=identity.config.name,final=identity.config.final,open=identity.open,eta=identity.eta,rings=#identity.rings,color=identity.config.color} or nil,
         vaultMoving=(ModeRegistry.get(mode).movingVault) and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=(ModeRegistry.get(mode).movingVault) and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
@@ -248,29 +282,28 @@ local function stateFor(p,rows,counts)
     })
 end
 local function broadcast()
-    local _,theme=Career.season(os.time()); lobby.seasonal.Text=theme.name.." • bank "..theme.goal.." this season"
+    lockArena(clock())
     local rows=phase=="RESULTS" and results or ranking()
-    local _,counts=Rules.mapVote(votes,mapId)
+    local _,counts=Rules.mapBallotVote(votes,mapChoices)
     local bests={}
     for p,st in pairs(players) do
-        table.insert(bests,{name=p.DisplayName,points=st.publicProfile and st.publicProfile.best or st.committed.best})
+        local points=st.publicProfile and st.publicProfile.soloBest or st.committed.soloBest
+        if points>0 then table.insert(bests,{name=p.DisplayName,points=points}) end
         stateFor(p,rows,counts)
     end
     table.sort(bests,function(a,b) return a.points==b.points and a.name<b.name or a.points>b.points end)
     local lines={}
     for i=1,math.min(3,#bests) do table.insert(lines,i..". "..bests[i].name.."  "..bests[i].points) end
-    lobby.board.Text=#lines>0 and table.concat(lines,"  |  ") or "Waiting for players"
-    if phase=="PLAYING" or phase=="COUNTDOWN" then
-        local leader=rows[1]
-        local teamScore=Modes.totals(scores,teams,departed)
-        lobby.live.Text=Arena.Maps[mapId].name.." • "..seconds.."s"..ModeRegistry.get(mode).liveSuffix(leader,teamScore,coopBank,coopGoal)
-    elseif phase=="RESULTS" then
-        lobby.live.Text=winnerText
-    elseif phase=="INTERMISSION" then
-        lobby.live.Text="Next match in "..seconds.."s • vote for an arena"
-    else
-        lobby.live.Text="Practice mode • join when ready"
-    end
+    local hasWinner=lastChampion~=nil
+    lobby.board.Text=#lines>0 and table.concat(lines,"\n") or "No solo scores yet"
+    lobby.board.Size=UDim2.fromScale(.9,hasWinner and .46 or .72)
+    lobby.champion.Visible=hasWinner
+    lobby.championDivider.Visible=hasWinner
+    lobby.champion.Text=hasWinner and ("LAST ROUND  |  "..lastChampion) or ""
+    lobby.championAvatar.Visible=hasWinner and lastChampionId~=nil
+    lobby.championAvatar.Image=lastChampionId and ("rbxthumb://type=AvatarHeadShot&id="..lastChampionId.."&w=150&h=150") or ""
+    lobby.champion.Position=UDim2.fromScale(lastChampionId and .19 or .05,.74)
+    lobby.champion.Size=UDim2.fromScale(lastChampionId and .76 or .9,.22)
 end
 local function onCharacter(p,c)
     local st=players[p]
@@ -286,9 +319,17 @@ local function onCharacter(p,c)
         if phase=="PLAYING" and participants[p.UserId]==p then lose(p,"Respawn") end
     end)
 end
+local function refreshPremium(p,st)
+    if st.premiumBusy or not st.loaded or players[p]~=st then return end
+    st.premiumBusy=true
+    local access=verifiedAccess(p)
+    st.premiumBusy=false
+    if players[p]~=st then return end
+    st.premium=access; st.profileRefreshAt=0; syncCosmetics(p,st); broadcast()
+end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=0,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     telemetry.onboard(p,st,1)
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
@@ -302,6 +343,16 @@ local function onPlayer(p)
         local read=careerStore.read
         local ok,value=read(StorageEpoch.careerKey(p.UserId))
         st.committed=Profile.normalize(ok and value or nil)
+        local saved=profileView(st).arcadeBests
+        if saved then
+            local parkour=(saved.parkour or 0)/1000
+            local sprint=(saved.sprint or 0)/1000
+            if parkour>0 then st.trial.best=st.trial.best>0 and math.min(st.trial.best,parkour) or parkour end
+            if sprint>0 then
+                local current=st.activityBests.sprint or 0
+                st.activityBests.sprint=current>0 and math.min(current,sprint) or sprint
+            end
+        end
         if ok then
             local _,week=Career.periods(os.time())
             reconcileBoards(st,week)
@@ -314,14 +365,29 @@ local function onPlayer(p)
             if participants[p.UserId]~=p then carryVisual(p,nil) end
         end
         saveWorker(st)
-        if players[p]==st then syncCosmetics(p,st); broadcast() end
+        if players[p]==st then syncCosmetics(p,st); broadcast(); refreshPremium(p,st) end
     end)
     broadcast()
 end
 local retired={}
 Players.PlayerAdded:Connect(onPlayer)
 for _,p in ipairs(Players:GetPlayers()) do onPlayer(p) end
+-- Native purchase-finished signal is not an ownership grant. Recheck Roblox.
+Marketplace.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
+    if not purchased or not players[p] then return end
+    for _,offer in ipairs(Career.Offers) do if offer.passId>0 and offer.passId==id then
+        task.spawn(refreshPremium,p,players[p]); break
+    end end
+end)
+task.spawn(function()
+    while true do
+        task.wait(60)
+        local enabled=false; for _,offer in ipairs(Career.Offers) do if offer.passId>0 then enabled=true; break end end
+        if enabled then for p,st in pairs(players) do task.spawn(refreshPremium,p,st) end end
+    end
+end)
 Players.PlayerRemoving:Connect(function(p)
+    lockArena(clock())
     local st=players[p]
     if st then
         telemetry.exit(p,st,clock(),"cancelled")
@@ -334,7 +400,7 @@ Players.PlayerRemoving:Connect(function(p)
         RoundRoster.leave(scores,seats,teams,departed,reconnects,id,round,phase,clock(),st and {spawn=st.roundSpawn,nextDash=st.nextDash,autoJoin=st.autoJoin})
         participants[id]=nil
     end
-    votes[p.UserId]=nil; modeVotes[p.UserId]=nil
+    if not lockedMap then votes[p.UserId]=nil end; modeVotes[p.UserId]=nil
 end)
 task.spawn(function()
     while true do
@@ -365,14 +431,14 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if t-(st.actionAt[action] or -100)<.15 then return end
     if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" then return end
     st.actionAt[action]=t
+    lockArena(t)
     if action=="ready" then
         st.profileRefreshAt=0
-        local _,counts=Rules.mapVote(votes,mapId); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
+        local _,counts=Rules.mapBallotVote(votes,mapChoices); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
         st.queueTouched=true; Queue.join(st,arg)
         if arg then telemetry.onboard(p,st,2) end
-        if not arg then votes[p.UserId]=nil; modeVotes[p.UserId]=nil else
-            st.activity=nil; st.activityContact=nil
+        if not arg then if not lockedMap then votes[p.UserId]=nil end; modeVotes[p.UserId]=nil else
             if st.tutorial<3 then
                 st.tutorial=3; carryVisual(p,nil); st.profileRefreshAt=0
                 table.insert(st.pending,{kind="tutorial"}); saveWorker(st)
@@ -387,23 +453,30 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         if profileView(st).settings[arg.key]~=arg.value then
             table.insert(st.pending,{kind="settings",key=arg.key,value=arg.value}); st.profileRefreshAt=0; saveWorker(st); broadcast()
         end
-    elseif action=="activity" and st.tutorial>=3 and not st.queued and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] then
+    elseif action=="activity" and participants[p.UserId]~=p and type(arg)=="string" and Arcade.Activities[arg] and lobby.activities[arg] then
         if t-(st.activityStartedAt or -100)<1 then return end
         local root=rootFor(p); local station=lobby.activities[arg]
         if not root or (root.Position-station.start).Magnitude>12 then return end
         st.activityStartedAt=t; st.activity=Arcade.activityStart(arg,t,rng:NextInteger(1,2147483646),st.activityBests[arg]); st.activityContact=nil
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil
         fx:FireClient(p,"activityStart",Arcade.Activities[arg].name); broadcast()
-    elseif action=="mode" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and table.find(Arcade.ballotOrder(eventMode),arg) then
+    elseif action=="mode" and phase=="INTERMISSION" and st.queued and lockedMap and Rules.voteStage(t,mapVoteEndsAt,endsAt)=="mode" and type(arg)=="string" and table.find(Arcade.ballotOrder(eventMode),arg) then
         modeVotes[p.UserId]=arg; broadcast()
     elseif action=="equip" and not (phase=="PLAYING" and participants[p.UserId]==p) and phase~="COUNTDOWN" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.slot)~="string" or type(arg.item)~="string" or #arg.slot>12 or #arg.item>24 then return end
+        local item=Career.item(arg.slot,arg.item)
+        if not item then return end
+        if item.premium then
+            -- Ownership may have changed since the cached locker snapshot.
+            refreshPremium(p,st)
+            if players[p]~=st or st.premiumBusy or not st.loaded or st.loadError or phase=="COUNTDOWN" or (phase=="PLAYING" and participants[p.UserId]==p) then return end
+        end
         local data=profileView(st)
         if Career.canEquip(data,arg.slot,arg.item) and Career.equipped(data,arg.slot)~=arg.item then
-            table.insert(st.pending,{kind="equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
+            table.insert(st.pending,{kind=item.premium and "premium_choice" or "equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
             st.profileRefreshAt=0; syncCosmetics(p,st); saveWorker(st); broadcast()
         end
-    elseif action=="vote" and phase=="INTERMISSION" and st.queued and type(arg)=="string" and Arena.Maps[arg] then
+    elseif action=="vote" and phase=="INTERMISSION" and st.queued and Rules.voteStage(t,mapVoteEndsAt,endsAt)=="arena" and type(arg)=="string" and table.find(mapChoices,arg) then
         votes[p.UserId]=arg; broadcast()
     elseif action=="pass" and participants[p.UserId]==p then
         doRelay(p.UserId,arg,t)
@@ -485,6 +558,16 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
             eventPreview=eventPreview,eventPos=eventPos,eventUntil=eventUntil,coopBank=coopBank,coopGoal=coopGoal}
     end,
     setClaimSerial=function(value) claimSerial=value end,
+    onArcadeBest=function(p,kind,elapsed)
+        local st=players[p]
+        if not st or (kind~="sprint" and kind~="parkour") or type(elapsed)~="number" then return end
+        local ms=math.max(1,math.floor(elapsed*1000+.5))
+        local old=profileView(st).arcadeBests[kind] or 0
+        if old==0 or ms<old then
+            table.insert(st.pending,{kind="arcade_best",activity=kind,ms=ms})
+            st.profileRefreshAt=0; saveWorker(st)
+        end
+    end,
     onPractice=function(p,step)
         local st=players[p]
         if not st then return end
@@ -552,20 +635,21 @@ local function intermission()
     botFolder:ClearAllChildren(); field.clear()
     eventName=""; eventUntil=0; winnerText=""; chargePos=nil; chargeUntil=0; chargeUsed={}; vaultLeg=-1; vaultPos=Arena.Bank
     for p,st in pairs(players) do
-        if st.queued then place(p,lobbyPos(p)); st.activity=nil; st.activityContact=nil end; st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
+        st.nextDash=0; st.reward=nil; carryVisual(p,nil); syncCosmetics(p,st)
         if p.Character then p.Character:SetAttribute("OrbRushCarry",Experience.practiceCarry(st.tutorial)) end
     end
-    endsAt=clock()+Rules.Intermission
+    local start=clock()
+    mapChoices=Rules.ballotMaps(previousPlayedMap,function(n) return rng:NextInteger(1,n) end)
+    lockedMap=nil; mapVoteEndsAt=start+Rules.MapVoteSeconds; endsAt=start+Rules.Intermission
     while clock()<endsAt do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
         if next(players)==nil or not anyQueued() then return false end
     end
+    lockArena(clock())
     return anyQueued()
 end
 local function begin()
-    local chosen
-    if round==0 and next(votes)==nil then chosen=mapId else chosen=Rules.mapVote(votes,mapId) end
-    mapId=chosen; mode=Arcade.chooseBallot(modeVotes,eventMode)
+    mapId=assert(lockedMap,"map ballot must be locked"); mode=Arcade.chooseBallot(modeVotes,eventMode)
     maps:ClearAllChildren()
     local valid
     local reason
@@ -582,7 +666,7 @@ local function begin()
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
     if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
-    round+=1
+    round+=1; previousPlayedMap=mapId
     local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     coopBank,coopGoal=0,ModeRegistry.get(mode).roundGoal(count)
@@ -665,6 +749,9 @@ local function finish()
         table.insert(names,p and p.DisplayName or (b and b.name or "Player"))
     end
     winnerText=ModeRegistry.get(mode).resultText(best,names,teamTotals,winningTeams,coopBank,coopGoal)
+    lastChampion=winnerText
+    lastChampionId=nil
+    if #winners==1 and best>0 and participants[winners[1]] and winners[1]>0 then lastChampionId=winners[1] end
     chargePos=nil; chargeUntil=0; relayPos=nil; relayUntil=0
     field.clear(); RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
     if map.rush then table.clear(map.rush.powers) end
@@ -702,9 +789,15 @@ local function finish()
             end
         end
     end
-    -- Personal victory audio must not depend on snapshot/RemoteEvent ordering.
+    -- The highest-ranked winning human's celebration is visible to every
+    -- participant; audio and winner status remain personal.
+    local winningCelebration="burst"
+    for _,row in ipairs(results) do
+        local p=participants[row.id]
+        if p and players[p] and table.find(winners,row.id) then winningCelebration=Career.equipped(profileView(players[p]),"celebration"); break end
+    end
     for id,p in pairs(participants) do
-        if players[p] then fx:FireClient(p,"finish",winnerText,ModeRegistry.get(mode).finishSuccess(winners,best),Career.equipped(profileView(players[p]),"celebration"),table.find(winners,id)~=nil) end
+        if players[p] then fx:FireClient(p,"finish",winnerText,ModeRegistry.get(mode).finishSuccess(winners,best),winningCelebration,table.find(winners,id)~=nil) end
     end
     local nextResultsBroadcast=0
     while clock()<endsAt and next(players)~=nil do
@@ -719,7 +812,7 @@ task.spawn(function()
     while true do
         while not anyQueued() do
             if phase~="WAITING" then
-                phase="WAITING"; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
+                phase="WAITING"; mapChoices={}; lockedMap=nil; mapVoteEndsAt=0; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
                 RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
                 if map.rush then table.clear(map.rush.powers) end
                 map.chargeSpot=nil; map.relaySpot=nil; chargePos=nil; chargeUntil=0; chargeUsed={}; eventPreview=nil; eventName=""; eventUntil=0; finalRush=false; coopBank=0; coopGoal=0

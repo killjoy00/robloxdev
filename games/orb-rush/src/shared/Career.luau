@@ -52,6 +52,84 @@ Career.Auras={
     {id="stars",name="Nebula Stars",level=10,rgb={199,128,255},style="stars"},
     {id="spectrum",name="Spectrum",level=14,rgb={165,228,255},style="spectrum"},
 }
+-- New wearable armor kits augment the player's avatar; no hitbox, speed or score changes.
+Career.Outfits={
+    {id="original",name="Original avatar",level=1,rgb={53,232,255},style="original"},
+    {id="circuit",name="Circuit Runner",level=2,rgb={53,232,255},style="armor"},
+    {id="glacier",name="Glacier Runner",level=4,rgb={173,227,255},style="armor"},
+    {id="ember_kit",name="Ember Runner",level=6,rgb={255,126,64},style="armor"},
+    {id="neon_racer",name="Neon Racer",premium=true,rgb={96,244,255},style="armor",rarity="Epic"},
+    {id="solar_guard",name="Solar Guard",premium=true,rgb={255,196,65},style="armor",rarity="Epic"},
+    {id="void_knight",name="Void Knight",premium=true,rgb={190,103,255},style="armor",rarity="Legendary"},
+}
+table.insert(Career.Trails,{id="neon_comet",name="Neon Comet",premium=true,rgb={96,244,255},style="comet",rarity="Epic"})
+table.insert(Career.Trails,{id="void_ribbon",name="Void Ribbon",premium=true,rgb={188,93,255},style="prism",rarity="Legendary"})
+table.insert(Career.Deposits,{id="plasma",name="Plasma Surge",premium=true,rgb={72,220,255},rarity="Epic"})
+table.insert(Career.Auras,{id="solar_crown",name="Solar Crown",premium=true,rgb={255,196,65},style="halo",rarity="Epic"})
+table.insert(Career.Celebrations,{id="galaxy",name="Galaxy Finale",premium=true,rgb={188,93,255},rarity="Legendary"})
+-- Permanent one-time passes provisioned in Orb Rush universe 10780662936.
+-- Configured prices below are reference metadata, not player-facing prices.
+-- Sales remain off until the updated experience is released and accepted.
+-- The client reads current sale status and personalized price from Roblox.
+Career.Offers={
+    {id="neon_racer",name="Neon Racer",price=79,passId=2123912684,items={{"outfit","neon_racer"}}},
+    {id="solar_guard",name="Solar Guard",price=99,passId=2123808844,items={{"outfit","solar_guard"}}},
+    {id="void_knight",name="Void Knight",price=129,passId=2126344355,items={{"outfit","void_knight"}}},
+    {id="neon_comet",name="Neon Comet",price=49,passId=2125139229,items={{"trail","neon_comet"}}},
+    {id="void_ribbon",name="Void Ribbon",price=79,passId=2125133230,items={{"trail","void_ribbon"}}},
+    {id="plasma",name="Plasma Surge",price=69,passId=2124086295,items={{"deposit","plasma"}}},
+    {id="solar_crown",name="Solar Crown",price=69,passId=2124995260,items={{"aura","solar_crown"}}},
+    {id="galaxy",name="Galaxy Finale",price=99,passId=2124074471,items={{"celebration","galaxy"}}},
+    {id="starter_bundle",name="Neon Starter",price=129,passId=2126322363,bundle=true,items={{"outfit","neon_racer"},{"trail","neon_comet"},{"deposit","plasma"}}},
+    {id="solar_bundle",name="Solar Collection",price=139,passId=2124028579,bundle=true,items={{"outfit","solar_guard"},{"aura","solar_crown"}}},
+    {id="void_bundle",name="Void Legend",price=219,passId=2126314359,bundle=true,items={{"outfit","void_knight"},{"trail","void_ribbon"},{"celebration","galaxy"}}},
+}
+Career.Slots={"outfit","trail","aura","deposit","celebration","title"}
+function Career.offer(id)
+    for _,offer in ipairs(Career.Offers) do if offer.id==id then return offer end end
+end
+function Career.ownsPremium(access,slot,id)
+    if type(access)~="table" then return false end
+    for _,offer in ipairs(Career.Offers) do
+        if access[offer.id]==true then
+            for _,entry in ipairs(offer.items) do if entry[1]==slot and entry[2]==id then return true end end
+        end
+    end
+    return false
+end
+function Career.offerFor(slot,id)
+    for _,offer in ipairs(Career.Offers) do
+        if not offer.bundle and offer.items[1][1]==slot and offer.items[1][2]==id then return offer end
+    end
+end
+function Career.offerOwned(p,offer)
+    for _,entry in ipairs(offer.items) do if not Career.ownsPremium(p.premium,entry[1],entry[2]) then return false end end
+    return true
+end
+function Career.featured(epoch)
+    -- Rotating discovery, not scarcity: all configured offers remain available.
+    local start=math.floor(epoch/604800)%8
+    local result={Career.Offers[9]}
+    for i=1,4 do table.insert(result,Career.Offers[(start+i-1)%8+1]) end
+    return result
+end
+function Career.rarity(item)
+    if item.rarity then return item.rarity end
+    if item.season or item.collection then return "Seasonal" end
+    if (item.level or 1)>=10 then return "Legendary" end
+    if (item.level or 1)>=6 then return "Epic" end
+    if (item.level or 1)>=3 then return "Rare" end
+    return "Common"
+end
+-- Entitlements are server runtime data, not persisted in the career profile.
+-- Remember a desired premium cosmetic, but only apply it while verified.
+function Career.withAccess(raw,access)
+    local p=table.clone(raw); p.premium=table.clone(access or {})
+    for slot,id in pairs(raw.premiumSelection or {}) do
+        if Career.ownsPremium(p.premium,slot,id) and Career.item(slot,id) then p[slot]=id end
+    end
+    return p
+end
 Career.Collections={
     {id="essentials",name="Arcade Essentials",reward="Arcade Complete",items={{"trail","ember"},{"trail","aurora"},{"title","collector"},{"celebration","rings"}}},
     {id="solar",name="Solar Collection",reward="Solar Master",items={{"trail","sunburst"},{"aura","halo"},{"celebration","supernova"},{"title","master"}}},
@@ -99,6 +177,7 @@ function Career.progress(p)
     return {xp=xp,level=level,start=start,nextXP=nextXP,into=xp-start,needed=nextXP-start}
 end
 function Career.catalog(slot)
+    if slot=="outfit" then return Career.Outfits end
     if slot=="trail" then return Career.Trails end
     if slot=="title" then return Career.Titles end
     if slot=="celebration" then return Career.Celebrations end
@@ -114,6 +193,7 @@ end
 function Career.canEquip(p,slot,id)
     local item=Career.item(slot,id)
     if not item then return false end
+    if item.premium then return Career.ownsPremium(p.premium,slot,id) end
     if item.season then return type(p.earned)=="table" and p.earned[item.season]==true end
     if item.collection then
         for _,set in ipairs(Career.Collections) do
@@ -212,7 +292,7 @@ end
 function Career.unlockedBetween(before,after)
     local a,b=Career.progress(before).level,Career.progress(after).level
     local result={}
-    for _,slot in ipairs({"trail","title","celebration","aura","deposit"}) do
+    for _,slot in ipairs(Career.Slots) do
         for _,item in ipairs(Career.catalog(slot)) do
             if ((item.season or item.collection) and Career.canEquip(after,slot,item.id) and not Career.canEquip(before,slot,item.id)) or (item.level and item.level>a and item.level<=b) then table.insert(result,item.name.." "..slot) end
         end

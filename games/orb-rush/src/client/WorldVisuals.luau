@@ -87,6 +87,9 @@ local function depositSignature(pos,amount,style,motion,worldOnly)
     elseif style=="firework" then
         burst(pos+Vector3.new(0,2,0),tint,worldOnly and 5 or 12,full and 7 or 4)
         burst(pos+Vector3.new(0,.8,0),gold,5,4)
+    elseif style=="plasma" then
+        ring(pos+Vector3.new(0,.3,0),cyan,size*.78); ring(pos+Vector3.new(0,.7,0),purple,size*.48)
+        burst(pos+Vector3.new(0,1.2,0),tint,worldOnly and 5 or 12,full and 8 or 5)
     elseif style=="crown" then
         ring(pos+Vector3.new(0,.8,0),gold,size*.7)
         burst(pos+Vector3.new(0,.8,0),tint,worldOnly and 5 or 10,4)
@@ -233,8 +236,7 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
         flash("ROUND COMPLETE",gold); cue("finish",localWon and {0,4,7,12} or {0,-3,-7})
         if not b then return end
         local center=(podiumCenter+Vector3.new(0,5,0))
-        -- Personal celebration only belongs to the winner; others see a neutral finish.
-        if not localWon then ring(podiumCenter,gold,18); return end
+        -- Shared cosmetic celebration; personal victory sound stays separate.
         signatureFX.victory(center,stamp,budget.particles,motion)
         ring(podiumCenter,gold,28)
         if not motion then return end
@@ -252,6 +254,8 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
             for i=1,5 do later(i*.15,function() local a=i*math.pi*2/5; burst(center+Vector3.new(math.cos(a)*8,5+i%3,math.sin(a)*8),Color3.fromHSV(i/5,.65,1),10,6) end) end
         elseif c=="crown" then
             for i=1,5 do later(i*.12,function() ring(center+Vector3.new(0,i*.7,0),i%2==0 and gold or cyan,18-i*2); burst(center+Vector3.new(0,i*.7,0),gold,6,4) end) end
+        elseif c=="galaxy" then
+            for i=1,5 do later(i*.13,function() local angle=i*math.pi*2/5; ring(center,i%2==0 and cyan or purple,10+i*4); burst(center+Vector3.new(math.cos(angle)*6,2+i*.8,math.sin(angle)*6),i%2==0 and cyan or purple,8,5+i) end) end
         elseif c=="supernova" then
             for i=1,4 do later(i*.15,function() ring(center,gold,10+i*8); burst(center+Vector3.new(0,i*2,0),i%2==0 and purple or gold,12,5+i*2) end) end
         end
@@ -268,6 +272,7 @@ local function clearDecoration(model)
     if d then
         for _,obj in ipairs(d.parts) do obj:Destroy() end
         for _,obj in ipairs(d.auraParts or {}) do persistent:release(obj) end
+        for _,obj in ipairs(d.armor or {}) do obj:Destroy() end
         decorations[model]=nil
     end
 end
@@ -289,7 +294,7 @@ local function decorate(model,root,amount,t,state)
         local tag=Instance.new("BillboardGui"); tag.Name="Local Career Title"; tag.Size=UDim2.fromOffset(158,22); tag.StudsOffset=Vector3.new(0,4.2,0); tag.MaxDistance=42; tag.AlwaysOnTop=false; tag.Parent=root
         local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Font=Enum.Font.GothamBold; label.TextSize=12; label.TextStrokeTransparency=.35; label.TextTruncate=Enum.TextTruncate.AtEnd; label.Parent=tag
         local outline=Instance.new("Highlight"); outline.Name="Team outline"; outline.Adornee=model; outline.DepthMode=Enum.HighlightDepthMode.Occluded; outline.FillTransparency=.96; outline.OutlineTransparency=.30; outline.Enabled=false; outline.Parent=model
-        d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline,auraParts={}}; decorations[model]=d
+        d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline,auraParts={},armor={}}; decorations[model]=d
     end
     if d.lastColor~=color then d.trail.Color=ColorSequence.new(color); d.lastColor=color end
     d.trail.Enabled=budget.auraCount>0 and amount>0 and root.AssemblyLinearVelocity.Magnitude>5
@@ -301,6 +306,33 @@ local function decorate(model,root,amount,t,state)
     d.tag.Enabled=not model:GetAttribute("OrbRushPersonality") and (teamVisible==true or (state~=nil and not state.playing and model:GetAttribute("OrbRushLevel")~=nil))
     d.outline.Enabled=teamVisible==true and model:GetAttribute("OrbRushLocalProxy")~=true
     if teamVisible then d.outline.OutlineColor=team=="cyan" and cyan or gold; d.outline.FillColor=d.outline.OutlineColor end
+    -- Local-only fitted cosmetic armor plates. No welds, hitbox changes,
+    -- collidable geometry, team outline replacement or server physics.
+    local outfit=Career.item("outfit",model:GetAttribute("OrbRushOutfit") or "original")
+    local torso=model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+    local head=model:FindFirstChild("Head")
+    local showKit=outfit and outfit.style=="armor" and torso and torso:IsA("BasePart") and head and head:IsA("BasePart") and not model:GetAttribute("OrbRushPersonality")
+    if showKit then
+        local tint=Color3.fromRGB(table.unpack(outfit.rgb))
+        if #d.armor==0 then
+            for i=1,5 do
+                local plate=Instance.new("Part"); plate.Name="Orb Rush cosmetic armor"; plate.Anchored=true; plate.CanCollide=false; plate.CanTouch=false; plate.CanQuery=false; plate.Massless=true; plate.CastShadow=false
+                plate.Material=(i==2 or i==5) and Enum.Material.Neon or Enum.Material.Metal
+                plate.Parent=workspace.CurrentCamera or workspace; table.insert(d.armor,plate)
+            end
+        end
+        local size=torso.Size
+        local body=Color3.fromRGB(28,38,53):Lerp(tint,.24)
+        local function fit(i,cf,sz,col,material)
+            local plate=d.armor[i]; plate.Size=sz; plate.CFrame=cf; plate.Color=col; plate.Material=material or Enum.Material.Metal
+        end
+        fit(1,torso.CFrame*CFrame.new(0,size.Y*.10,-size.Z*.52),Vector3.new(size.X*.68,size.Y*.57,.09),body)
+        fit(2,torso.CFrame*CFrame.new(0,size.Y*.10,-size.Z*.58),Vector3.new(size.X*.30,size.Y*.11,.055),tint,Enum.Material.Neon)
+        for j,side in ipairs({-1,1}) do fit(j+2,torso.CFrame*CFrame.new(side*size.X*.42,size.Y*.34,0),Vector3.new(size.X*.16,size.Y*.22,size.Z*.77),tint) end
+        fit(5,head.CFrame*CFrame.new(0,head.Size.Y*.12,-head.Size.Z*.53),Vector3.new(head.Size.X*.68,head.Size.Y*.17,.055),tint,Enum.Material.Neon)
+    else
+        for _,plate in ipairs(d.armor) do plate:Destroy() end; table.clear(d.armor)
+    end
     local auraId=model:GetAttribute("OrbRushAura") or "none"
     local aura=Career.item("aura",auraId)
     local camera=workspace.CurrentCamera
@@ -478,7 +510,7 @@ end
         chargeMarker.CFrame=CFrame.new(state.chargePos+Vector3.new(0,.14,0))
         chargeMarker:FindFirstChildOfClass("BillboardGui")["Charge time"].Text="DASH RECHARGE "..math.ceil(state.chargeUntil-t).."s"
     elseif chargeMarker then chargeMarker:Destroy(); chargeMarker=nil end
-    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.queued and not state.inMatch and state.trial and typeof(state.trialTarget)=="Vector3" and state.trialTarget
+    local trialTarget=state and state.tutorial>=3 and not state.activityTarget and not state.inMatch and state.trial and typeof(state.trialTarget)=="Vector3" and state.trialTarget
     if trialTarget then
         if not trialMarker then
             trialMarker=effectPart("Next checkpoint","cyan",1,trialTarget)
