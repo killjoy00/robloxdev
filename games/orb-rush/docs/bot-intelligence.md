@@ -107,7 +107,7 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
 | Echo | Chaser | Moves to announced shower locations before they land, least contest-averse, likes powers |
 | Dash | Hauler | Plans exact 12-point loads (3-orb routes), banks full hauls |
 
-Speeds are 16.0–17.5 studs/s, average 16.75 (players run 20; old robots 16–21, average 18.5). Differences
+Speeds are 15.5–17.0 studs/s, average 16.25 (players run 20; old robots 16–21, average 18.5). The owner chose to ease the first calibration (average 16.75) by 0.5 stud/s; see "Owner easing" under Benchmarks. Differences
 are in what each robot notices, values and commits to, not mainly in speed.
 Each model carries an `OrbRushPlaystyle` attribute.
 

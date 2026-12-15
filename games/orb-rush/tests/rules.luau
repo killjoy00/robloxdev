@@ -953,13 +953,13 @@ do
     local keys,speedSum={},0
     for i,p in ipairs(P.List) do
         assert(p.index==i and not keys[p.key] and P.ByKey[p.key]==p); keys[p.key]=true
-        assert(p.speed>=16 and p.speed<R.BaseSpeed,"robots never outrun players")
+        assert(p.speed>=15 and p.speed<R.BaseSpeed,"robots never outrun players")
         assert(p.think>=.5 and p.think<=1 and p.glance>=.2 and p.glance<=.5 and p.sight>=24 and p.depth>=1 and p.depth<=3)
         assert(p.contest>0 and p.contest<=1 and p.commit>0 and p.margin>=2)
         local profile=P.profile(i); assert(profile.speed==p.speed and profile.persona==p and profile.threshold==p.bankAt)
         speedSum+=p.speed
     end
-    assert(speedSum/6>=16.5 and speedSum/6<=18.67,"speeds never exceed the previous average")
+    assert(speedSum/6>=16 and speedSum/6<=18.67,"speeds never exceed the previous average")
     for _,key in ipairs({"sweeper","hunter","hotshot","banker","chaser","hauler"}) do assert(keys[key]) end
     -- Strategic differences, not just numbers: each specialist leads its trait.
     local function most(field) local best; for _,p in ipairs(P.List) do if not best or p[field]>best[field] then best=p end end; return best.key end
