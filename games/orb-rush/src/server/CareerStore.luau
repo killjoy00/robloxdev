@@ -20,7 +20,7 @@ function self.save(st)
     if not store then
         for _,entry in ipairs(st.pending) do
             st.committed=Profile.applyOperation(st.committed,entry)
-            if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
+            if entry.kind=="round" and ModeRegistry.get(entry.mode).soloRanked then self.reconcileBoards(st,entry.week) end
         end
         table.clear(st.pending); return
     end
@@ -36,7 +36,7 @@ function self.save(st)
             end)
             if ok and type(p)=="table" then
                 st.committed=Profile.normalize(p); table.remove(st.pending,1); failures=0; st.saveError=false; st.loadError=false
-                if (ModeRegistry.get(entry.mode).soloRanked) then self.reconcileBoards(st,entry.week) end
+                if entry.kind=="round" and ModeRegistry.get(entry.mode).soloRanked then self.reconcileBoards(st,entry.week) end
             else
                 failures+=1; st.saveError=true
                 warn("Orb Rush career save failed for",st.id,"attempt",failures)

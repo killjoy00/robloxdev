@@ -2,6 +2,8 @@
 local Rules = {}
 Rules.RoundSeconds = 90
 Rules.Intermission = 15
+Rules.MapVoteSeconds = 8
+Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
 Rules.Capacity = 12
 Rules.MaxCapacity = Rules.Capacity+1
@@ -96,5 +98,25 @@ function Rules.mapVote(votes, previous)
         if counts[id] > most then winner, most = id, counts[id] end
     end
     return winner, counts
+end
+-- The server supplies a random integer function. Shuffled offer order is
+-- also the neutral tie/no-vote order; no unoffered choice can win.
+function Rules.ballotMaps(previous,randomIndex)
+    local pool={}
+    for _,id in ipairs(Rules.Maps) do if id~=previous then table.insert(pool,id) end end
+    for i=#pool,2,-1 do local j=randomIndex(i); pool[i],pool[j]=pool[j],pool[i] end
+    return {pool[1],pool[2],pool[3]}
+end
+function Rules.mapBallotVote(votes,choices)
+    local counts={}
+    for _,id in ipairs(choices) do counts[id]=0 end
+    for _,id in pairs(votes) do if counts[id]~=nil then counts[id]+=1 end end
+    local winner=choices[1]
+    for _,id in ipairs(choices) do if counts[id]>counts[winner] then winner=id end end
+    return winner,counts
+end
+function Rules.voteStage(t,mapEndsAt,endsAt)
+    if t>=endsAt then return nil end
+    return t<mapEndsAt and "arena" or "mode"
 end
 return Rules

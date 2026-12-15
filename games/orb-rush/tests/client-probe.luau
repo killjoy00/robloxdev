@@ -20,7 +20,8 @@ for _,size in ipairs(sizes) do
     local p=__Layout.plan(size[1],size[2],size[3])
     for _,large in ipairs({false,true}) do
         __HudLayout.apply(view,p,{largeText=large})
-        assert(view.meter.Size.Y.Offset==(p.short and 8 or 12))
+        assert(view.meter.Size.Y.Offset==(p.short and 8 or 10))
+        assert(view.bank.TextSize>view.timer.TextSize and view.carry.TextSize>view.timer.TextSize,"bank/carry should dominate timer")
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
         for _,remaining in ipairs({90,75,71,15,11}) do
@@ -39,23 +40,42 @@ for _,size in ipairs(sizes) do
         __HudLayout.hot(view,"",false)
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         assert(bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
-        assert(view.quickPlay.dock.Size.Y.Offset==44 and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
+        assert(view.quickPlay.dock.Size.Y.Offset==ballot.dock.h and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
+        assert(not view.quickPlay.auto.Visible and not view.quickPlay.ranks.Visible and not view.mute.Visible)
+        assert(view.quickPlay.open.Parent==view.quickPlay.context and view.quickPlay.watch.Parent==view.quickPlay.context)
+        assert(ballot.context.h>=44 and ballot.context.w>=44)
+        for _,b in ipairs({view.quickPlay.queue,view.quickPlay.invite,view.quickPlay.locker,view.quickPlay.goals,view.quickPlay.profile}) do
+            assert(b.Size.Y.Offset>=44 and ballot.dock.w*b.Size.X.Scale+b.Size.X.Offset>=44 and bottom(b)<=ballot.dock.h)
+        end
         assert(view.pass.Parent==view.guide and not view.pass.Visible and view.pass.Size.Y.Scale==1)
         assert(p.guide.h>=44)
         assert(view.quickPlay.panel.Size.Y.Offset==ballot.panel.h)
-        view.quickPlay.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=15,counts={sky=12},modeCounts={solo=12},vote="sky",modeVote="solo"})
-        for _,entries in ipairs({view.quickPlay.maps,view.quickPlay.modes}) do
-            for _,entry in pairs(entries) do
-                assert(bottom(entry.button)<=ballot.footerY and entry.button.Size.Y.Offset>=44)
-                assert(bottom(entry.title)<=entry.sub.Position.Y.Offset and bottom(entry.sub)<=entry.button.Size.Y.Offset,"ballot title/subtitle overlap at "..size[1].."x"..size[2].." "..entry.heading)
-                assert(entry.count.Position.Y.Offset==entry.sub.Position.Y.Offset and not entry.title.TextWrapped and not entry.sub.TextWrapped,"ballot vote count overlap")
-                local ts=game:GetService("TextService"); local w=ballot.panel.w/ballot.cols-10
-                for _,spec in ipairs({{entry.title,w-20},{entry.sub,w-43},{entry.count,27}}) do
-                    local label,width=spec[1],spec[2]; local bounds=ts:GetTextSize(label.Text,label.TextSize,label.Font,Vector2.new(10000,10000))
-                    assert(label.TextTruncate==Enum.TextTruncate.None and bounds.X<=width and bounds.Y<=label.Size.Y.Offset and label.TextSize>=10,"text does not fit: "..label.Text.." @"..size[1].."x"..size[2])
+        local t=workspace:GetServerTimeNow()
+        for _,stage in ipairs({"arena","mode"}) do
+            view.quickPlay.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage=stage,mapChoices={"sky","temple","frost"},mapVoteEndsAt=t+8,endsAt=t+15,lockedMap="sky",eventMode="power",counts={sky=12},modeCounts={solo=12},vote="sky",modeVote="solo"})
+            local visible=0
+            for _,entries in ipairs({view.quickPlay.maps,view.quickPlay.modes}) do
+                for _,entry in pairs(entries) do
+                    if entry.button.Visible then
+                        visible+=1
+                        local bh=entry.button.Size.Y.Offset
+                        local bw=ballot.panel.w*entry.button.Size.X.Scale+entry.button.Size.X.Offset
+                        assert(bottom(entry.button)<=ballot.footerY and bh>=44 and bw>=44)
+                        for _,obj in ipairs({entry.title,entry.sub,entry.count,entry.preview}) do
+                            if obj.Visible then
+                                local x=obj.Position.X.Scale*bw+obj.Position.X.Offset
+                                local y=obj.Position.Y.Scale*bh+obj.Position.Y.Offset
+                                local w=obj.Size.X.Scale*bw+obj.Size.X.Offset
+                                local h=obj.Size.Y.Scale*bh+obj.Size.Y.Offset
+                                assert(x>=0 and y>=0 and x+w<=bw+.1 and y+h<=bh+.1,"card content outside")
+                            end
+                        end
+                        assert(entry.title.Text==entry.heading and entry.preview:IsA("Frame"))
+                        if stage=="arena" then assert(entry.preview["Original arena thumbnail"].Image:match("^rbxassetid://%d+$")) end
+                    end
                 end
-                assert(entry.title.Text==entry.heading,"choice shortened")
             end
+            assert(visible==3)
         end
         local footer=p.result.h+view.resultPersonal.Position.Y.Offset
         assert(bottom(view.awards)<=footer,"awards/personal overlap")
@@ -72,33 +92,46 @@ for _,size in ipairs(sizes) do
     end
 end
 local quick=view.quickPlay
-quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,counts={},modeCounts={}})
-assert(not quick.opened and not quick.panel.Visible,"ballot must not automatically take over the screen")
-assert(quick.auto.Text=="Auto: off" and quick.toggleAuto() and sends[#sends][1]=="autoJoin" and sends[#sends][2]==true)
-quick.setOpen(true); assert(quick.panel.Visible)
-for _,id in ipairs(__Rules.Maps) do
+local t=workspace:GetServerTimeNow()
+local offers={"sky","temple","frost"}
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+8,endsAt=t+15,counts={},modeCounts={}})
+quick.sync(quick.opened)
+assert(quick.opened and quick.panel.Visible and quick.shade.Visible,"queued players should see map vote automatically")
+assert(not quick.panel:FindFirstChild("arena") and not quick.panel:FindFirstChild("mode") and not quick.setPage,"no manual stage navigation")
+assert(quick.auto.Text=="Repeat off" and quick.toggleAuto() and sends[#sends][1]=="autoJoin" and sends[#sends][2]==true)
+for _,id in ipairs(offers) do
     assert(quick.maps[id].button.Visible and quick.choose("arena",id))
     assert(sends[#sends][1]=="vote" and sends[#sends][2]==id)
 end
-assert(not quick.choose("mode","solo"))
-quick.setPage("mode")
-assert(quick.tabs.arena.NextSelectionDown==quick.modes.solo.button and quick.tabs.mode.NextSelectionDown==quick.modes.solo.button,"tab focus points to hidden ballot page")
-for _,event in ipairs(__Arcade.EventModes) do
-    quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=10,eventMode=event,modeCounts={[event]=2}})
-    assert(quick.modes.event.title.Text==__Arcade.ModeInfo[event].name and quick.modes.event.count.Text=="2")
-    local n=0; for _,entry in pairs(quick.modes) do n+=1; assert(entry.button.Visible and bottom(entry.button)<=quick.footer.Position.Y.Offset) end
+assert(not quick.choose("arena","harbor") and not quick.choose("mode","solo"))
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+8,endsAt=t+15,vote="frost",counts={frost=1}})
+assert(quick.page=="arena" and string.find(quick.maps.frost.selected.Text,"✓",1,true),"ack must not advance")
+assert(quick.maps.frost.count.Visible and not quick.maps.sky.count.Visible and not quick.footer.Visible)
+quick.setOpen(false); assert(not quick.opened and not quick.panel.Visible)
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="mode",mapChoices=offers,mapVoteEndsAt=t,endsAt=t+7,lockedMap="frost",vote="frost",eventMode="vault",modeCounts={}})
+quick.sync(quick.opened)
+assert(quick.opened and quick.page=="mode" and not quick.maps.frost.button.Visible and quick.modes.solo.button.Visible)
+assert(string.find(quick.panel["Stage detail"].Text,"Frost Station",1,true) and quick.close.NextSelectionDown==quick.modes.solo.button)
+assert(not quick.choose("arena","frost"))
+for i,event in ipairs(__Arcade.EventModes) do
+    quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="mode",mapChoices=offers,mapVoteEndsAt=t+i,endsAt=t+7+i,lockedMap="frost",eventMode=event,modeCounts={[event]=2}})
+    quick.sync(quick.opened)
+    assert(quick.modes[event].title.Text==__Arcade.ModeInfo[event].name and quick.modes[event].count.Text=="2 votes")
+    local n=0; for _,entry in pairs(quick.modes) do if entry.button.Visible then n+=1; assert(bottom(entry.button)<=quick.footer.Position.Y.Offset) end end
     assert(n==3)
-    for _,id in ipairs({"solo","teams","event"}) do
+    for _,id in ipairs({"solo","teams",event}) do
         assert(quick.modes[id].button.Visible and quick.choose("mode",id))
-        assert(sends[#sends][1]=="mode" and sends[#sends][2]==(id=="event" and event or id))
+        assert(sends[#sends][1]=="mode" and sends[#sends][2]==id)
     end
     for _,other in ipairs(__Arcade.EventModes) do if other~=event then assert(not quick.choose("mode",other)) end end
 end
-quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=4,counts={sky=1},modeCounts={solo=1},vote="sky",modeVote="solo"})
-assert(string.find(quick.tabs.arena.Text,"✓",1,true) and string.find(quick.tabs.mode.Text,"✓",1,true))
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="mode",mapChoices=offers,mapVoteEndsAt=t+4,endsAt=t+11,lockedMap="frost",eventMode="power",modeVote="solo",modeCounts={solo=1}})
+assert(string.find(quick.modes.solo.selected.Text,"✓",1,true) and not quick.footer.Visible and not quick.modes.teams.count.Visible)
 quick.update({phase="COUNTDOWN",queued=true,tutorial=3,seconds=3})
-assert(not quick.opened and not quick.panel.Visible and not quick.choose("mode","solo"))
-quick.setPage("arena")
+assert(not quick.opened and not quick.panel.Visible and not quick.shade.Visible and not quick.choose("mode","solo"))
+quick.update({phase="WAITING",queued=false,tutorial=3,seconds=0}); assert(not quick.status.Visible and quick.queue.Size.X.Scale==1 and quick.queue.TextSize>quick.invite.TextSize,"idle play must dominate")
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+18,endsAt=t+25,activity={start=t,next=1,order={1,2,3},deadline=t+30}})
+assert(quick.eligible and not quick.opened,"don't interrupt active arcade attempt")
 local held=view.meter; view.meter=nil
 local ok,err=pcall(function() __HudLayout.apply(view,__Layout.plan(360,640,true),{}) end)
 assert(not ok and string.find(tostring(err),"HudView must export carry meter",1,true),"missing-export regression must fail explicitly")
@@ -108,9 +141,15 @@ for _,tab in ipairs({"Career","Locker","Goals","Ranks"}) do
     view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={},status="Local"}})
     assert(#view.career:FindFirstChild("Career content"):GetChildren()>1,"empty "..tab)
 end
-view.careerPanel.tab="Locker"; view.careerPanel.slot="deposit"; view.careerPanel.signature=nil
+view.careerPanel.tab="Locker"; view.careerPanel.category="Effects"; view.careerPanel.signature=nil
 view.careerPanel:update({profile=profile,saveStatus="LOCAL • NO SAVE",rankings={global={},weekly={}}})
-assert(view.career:FindFirstChild("Career content"):FindFirstChildWhichIsA("GuiObject"),"missing deposit locker")
+local pulseCard=view.career:FindFirstChild("Career content"):FindFirstChild("Item deposit_pulse",true)
+assert(pulseCard and pulseCard:IsA("TextButton") and not pulseCard:FindFirstChild("Inspect"),"cosmetic card must be directly tappable")
+local highlights=view.career:FindFirstChild("Locker highlights",true)
+assert(highlights and highlights:FindFirstChild("EQUIPPED"):IsA("TextButton") and highlights:FindFirstChild("NEXT UNLOCK"):IsA("TextButton"),"locker highlight previews missing")
+view.careerPanel.category="Shop"; view.careerPanel.shopSection="Bundles"; view.careerPanel.signature=nil
+view.careerPanel:render(true)
+assert(view.career:FindFirstChild("Career content"):FindFirstChild("Item starter_bundle",true),"missing bundle")
 local guide=__Guidance.create(orbs,view.guide,view.arrow,view.guideText,view.cyan,view.gold,view.purple)
 view.guide.Visible=true
 local state={profile=profile,playing=false,inMatch=false,queued=false,tutorial=2,trialTarget=Vector3.new(8,100,0),trial={next=1},practiceOrb=Vector3.new(5,100,0),practiceBank=Vector3.new(-5,100,0),practiceBoost=Vector3.new(0,100,5)}
@@ -295,7 +334,7 @@ effects.update(lobbyState,110.02,root,true)
 assert(not markerFolder:FindFirstChild("Next checkpoint"),"invalid checkpoint position was not cleared")
 lobbyState.trialTarget=Vector3.new(8,100,0); lobbyState.queued=true
 effects.update(lobbyState,110.03,root,true)
-assert(not markerFolder:FindFirstChild("Next checkpoint"),"checkpoint shown while queued")
+assert(markerFolder:FindFirstChild("Next checkpoint"),"checkpoint should remain visible while queued")
 effects.update(nil,110.04,root,true)
 handler("pickup","purple",root.Position+Vector3.new(3,0,0),5)
 assert(lastPriority==2 and string.find(lastText,"+5",1,true))

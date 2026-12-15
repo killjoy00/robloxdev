@@ -150,7 +150,8 @@ assert(late.daily["100"].rounds==3 and late.challengeXP==250)
 local future=P.applyOperation(late,{kind="round",id="mission-5",score=matchScore,won=false,day=104,week=15})
 assert(future.daily["100"]==nil and future.daily["104"].rounds==1 and future.weekly["15"].rounds==1)
 assert(P.public(future,105,15).daily[1].value==0)
-assert(#C.unlockedBetween(zero,earned)==2)
+local levelTwo=C.unlockedBetween(zero,earned)
+assert(#levelTwo==3 and table.find(levelTwo,"Circuit Runner outfit") and table.find(levelTwo,"Ember trail") and table.find(levelTwo,"Orb Runner title"))
 assert(C.milestones(second)[1].done and C.milestones(second)[3].done)
 print("ORB_CAREER_COSMETICS_MISSIONS_PASS")
 
@@ -263,12 +264,19 @@ local wrong,done=A.activityHit(sprint,2,11); assert(wrong==sprint and not done)
 for i=1,6 do sprint,done=A.activityHit(sprint,i,10+i) end
 assert(done and sprint.finished==6 and sprint.best==6 and sprint.start==nil and sprint.next==0)
 assert(A.activityHit(sprint,6,20)==sprint)
-local reflex=A.activityStart("reflex",20,1234,3)
-assert(#reflex.order==8 and reflex.deadline==45)
-for i=2,#reflex.order do assert(reflex.order[i]~=reflex.order[i-1]) end
-assert(A.activityHit(reflex,reflex.order[1],45)==reflex)
-for i=1,8 do reflex,done=A.activityHit(reflex,reflex.order[i],20+i) end
-assert(done and reflex.finished==8 and reflex.best==3)
+assert(A.activityStart("reflex",20,1234,3)==nil,"retired Reflex Grid")
+do
+    local best=P.normalize({rounds=7,points=50})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=8400})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=10000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=7200})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=21000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="reflex",ms=1000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=120001})
+    assert(best.arcadeBests.sprint==7200 and best.arcadeBests.parkour==21000 and best.arcadeBests.reflex==nil)
+    assert(best.rounds==7 and best.points==50 and best.challengeXP==0)
+    assert(P.normalize(best).arcadeBests.sprint==7200)
+end
 assert(P.normalize({version=4,best=99,trail="classic"}).aura=="none")
 assert(not C.canEquip(zero,"aura","pulse"))
 local high=P.normalize({points=1800})
@@ -608,11 +616,41 @@ for personality=1,6 do
 end
 local Screen=require("../src/shared/ScreenComposition")
 local p0=P.normalize(nil)
+-- Monetization: catalog references, purchase/bundle ownership, migration and
+-- selection persistence, with zero scoring or permanent grant from raw data.
+do
+    local keys,items,passIds={},{},{}
+    for _,offer in ipairs(C.Offers) do
+        assert(not keys[offer.id] and offer.price>0 and #offer.items>=1); keys[offer.id]=true
+        assert(type(offer.passId)=="number" and offer.passId>0 and not passIds[offer.passId]); passIds[offer.passId]=true
+        for _,pair in ipairs(offer.items) do
+            assert(C.item(pair[1],pair[2]).premium); items[pair[1]..":"..pair[2]]=true
+            assert(not C.canEquip(p0,pair[1],pair[2]))
+            local entitled=C.withAccess(p0,{[offer.id]=true})
+            assert(C.canEquip(entitled,pair[1],pair[2]))
+        end
+    end
+    local n=0; for _ in pairs(items) do n+=1 end; assert(n==8 and #C.Offers==11)
+    local saved=P.applyOperation({rounds=9,points=250,premium={void_bundle=true}},{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"})
+    assert(saved.premium==nil and saved.outfit=="original" and saved.premiumSelection.outfit=="void_knight")
+    assert(not C.canEquip(saved,"outfit","void_knight"))
+    local applied=C.withAccess(saved,{void_bundle=true})
+    assert(applied.outfit=="void_knight" and C.canEquip(applied,"trail","void_ribbon") and C.canEquip(applied,"celebration","galaxy"))
+    local public=P.public(applied); assert(public.outfit=="void_knight" and public.premium.void_bundle)
+    assert(C.withAccess(saved,{}).outfit=="original")
+    local free=P.applyOperation(saved,{kind="equip",id="free-selection",slot="outfit",item="original"})
+    assert(free.premiumSelection.outfit==nil and free.rounds==9 and free.points==250)
+    assert(P.applyOperation(free,{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"}).premiumSelection.outfit==nil,"replayed premium selection must not override later free equip")
+    assert(C.xp(saved)==C.xp(applied))
+    local invalid=P.applyOperation(saved,{kind="premium_choice",id="premium-invalid",slot="outfit",item="invalid"})
+    assert(invalid.premiumSelection.outfit=="void_knight")
+    assert(#C.featured(0)==5 and #C.featured(604800)==5 and C.featured(0)[2].id~=C.featured(604800)[2].id)
+end
 for _,slot in ipairs(Screen.Slots) do
     local unlocked,total=Screen.collection(p0,slot)
     assert(unlocked>=1 and unlocked<=total)
 end
-assert(Screen.nextUnlock(p0).level==2)
+assert(Screen.nextUnlock(p0).level==2 and C.item(Screen.nextUnlock(p0).slot,Screen.nextUnlock(p0).id))
 local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
 local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
@@ -657,17 +695,42 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
-    assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
-    assert(b.footerY+16<=b.panel.h)
+    assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==4 and b.dock.w/4-8>=44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(L.fits(b.context,w,h) and not L.overlap(b.context,b.dock) and b.replacesDock)
+    assert(b.headerHeight==62 and b.rows*b.cols==3 and b.rowY+b.rows*b.cardHeight+(b.rows-1)*6+4==b.footerY)
+    assert(b.footerY+8==b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
-    assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
+    assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=510 and b.dock.w<=480)
+    assert(b.panel.w<=940 and b.dock.w<=460)
 end
-assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="arena"})=="Map vote")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="mode"})=="Mode vote")
+assert(R.MapVoteSeconds==8 and R.ModeVoteSeconds==7 and R.MapVoteSeconds+R.ModeVoteSeconds==R.Intermission)
+assert(R.voteStage(7.999,8,15)=="arena" and R.voteStage(8,8,15)=="mode" and R.voteStage(14.999,8,15)=="mode" and R.voteStage(15,8,15)==nil)
+for _,previous in ipairs(R.Maps) do
+    for seed=1,60 do
+        local state=seed
+        local offers=R.ballotMaps(previous,function(n) state=(state*48271)%2147483647; return state%n+1 end)
+        assert(#offers==3 and not table.find(offers,previous))
+        assert(offers[1]~=offers[2] and offers[1]~=offers[3] and offers[2]~=offers[3])
+        local winner,counts=R.mapBallotVote({a=offers[2],b=offers[2],c=previous},offers)
+        assert(winner==offers[2] and counts[offers[2]]==2 and counts[previous]==nil)
+        assert(R.mapBallotVote({},offers)==offers[1])
+        assert(R.mapBallotVote({a=offers[1],b=offers[2]},offers)==offers[1])
+    end
+end
+local initial=R.ballotMaps(nil,function(n) return n end)
+assert(#initial==3 and initial[1]=="stadium")
+print("ORB_TIMED_BALLOT_PASS")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
-assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
+assert(Ballot.stateText({phase="WAITING",queued=false})=="")
+assert(Ballot.dockStatus({phase="WAITING",queued=false},0,0,6,15)=="")
+assert(Ballot.dockStatus({phase="INTERMISSION",queued=true,voteStage="arena"},13,6,6,15)=="Map vote • 6s")
+assert(Ballot.dockStatus({phase="COUNTDOWN",queued=true},3,0,6,15)=="Match starts in 3s")
+assert(Ballot.dockStatus({phase="RESULTS",queued=true},6,0,6,15)=="Voting in 6s")
+assert(Ballot.dockStatus({phase="PLAYING",queued=false},30,0,6,15)=="")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,6,15)=="Next ~0:51")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do

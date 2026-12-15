@@ -61,8 +61,8 @@ function Layout.plan(w,h,touch)
     }
 end
 function Layout.header(short)
-    return {captionY=short and 26 or 33,captionH=short and 9 or 10,numberY=short and 36 or 43,numberH=short and 16 or 20,
-        meterY=short and 53 or 64,meterH=short and 8 or 12,hintY=short and 62 or 78,hintH=19}
+    return {captionY=short and 22 or 30,captionH=short and 10 or 11,numberY=short and 32 or 41,numberH=short and 26 or 28,
+        meterY=short and 58 or 70,meterH=short and 8 or 10,hintY=short and 66 or 82,hintH=short and 16 or 20}
 end
 function Layout.overlap(a,b)
     return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h

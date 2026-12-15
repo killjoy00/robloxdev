@@ -352,10 +352,6 @@ function Arena.lobby(parent)
         p("Low arcade wall",side*46,1.5,50,1,3,44,shell,Enum.Material.Metal,true)
         p("Recessed edge",side*45.45,3.05,0,.16,.10,56,trim,Enum.Material.SmoothPlastic,false)
         p("Recessed edge",side*45.45,3.05,50,.16,.10,44,trim,Enum.Material.SmoothPlastic,false)
-        -- Two understated wall wings frame the arena arrival; no repeated panels.
-        local wing=p("Arrival wing",side*39,4.2,-27.3,12,8.4,.8,shell,Enum.Material.Metal,false)
-        Tags:AddTag(wing,"OrbRushCameraRelief")
-        p("Arrival accent",side*39,7.9,-26.8,10,.16,.14,Arena.Colors.cyan,Enum.Material.Neon,false)
     end
     p("North boundary",0,1.5,-28,92,3,1,shell,Enum.Material.Metal,true)
     p("Back boundary",0,1.5,72,92,3,1,shell,Enum.Material.Metal,true)
@@ -365,39 +361,15 @@ function Arena.lobby(parent)
     for _,side in ipairs({-1,1}) do
         p("Promenade edge",side*8,.045,20,.14,.035,96,trim,Enum.Material.SmoothPlastic,false).Transparency=.55
     end
-    local collectBay=p("Collect bay",-24,.035,-5,12,.06,10,Color3.fromRGB(43,91,105),Enum.Material.SmoothPlastic,false)
-    local bankBay=p("Bank bay",24,.035,-5,14,.06,12,Color3.fromRGB(107,85,45),Enum.Material.SmoothPlastic,false)
-    collectBay.Transparency=.32; bankBay.Transparency=.32
-    -- Floor lettering identifies training for returning players without adding
-    -- new geometry, floating signs, sightline blockers or collision.
+    -- Open plaza, with the retired training stations removed.
     local function floorLabel(bay,title,color)
-        local gui=Instance.new("SurfaceGui")
-        gui.Name="Training floor label"; gui.Face=Enum.NormalId.Top
+        local gui=Instance.new("SurfaceGui"); gui.Name="Floor label"; gui.Face=Enum.NormalId.Top
         gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=36
-        gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.Parent=bay
-        local text=Instance.new("TextLabel")
-        text.Name="Station name"; text.BackgroundTransparency=1; text.Size=UDim2.fromScale(.92,.20)
-        text.AnchorPoint=Vector2.new(.5,1); text.Position=UDim2.fromScale(.5,.96)
-        text.Text=title; text.TextColor3=color; text.Font=Enum.Font.GothamMedium
-        text.TextScaled=true; text.TextStrokeTransparency=.8; text.Parent=gui
+        gui.LightInfluence=0; gui.Parent=bay
+        local text=Instance.new("TextLabel"); text.BackgroundTransparency=1
+        text.Size=UDim2.fromScale(.92,.80); text.AnchorPoint=Vector2.new(.5,.5); text.Position=UDim2.fromScale(.5,.5)
+        text.Text=title; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextScaled=true; text.Parent=gui
     end
-    floorLabel(collectBay,"COLLECT",Color3.fromRGB(204,245,250))
-    floorLabel(bankBay,"BANK",Color3.fromRGB(255,232,173))
-    local practice=Instance.new("Folder"); practice.Name="Training"; practice.Parent=folder
-    -- A single low noncolliding speed surface connects the collector and bank.
-    local boost=flat(practice,"Practice boost pad",Arena.PracticeBoost.X,.08,Arena.PracticeBoost.Z,6.4,.10,5.8,Color3.fromRGB(43,91,105),Enum.Material.Metal,false)
-    floorLabel(boost,"»»",Color3.fromRGB(204,245,250))
-    local boostText=boost["Training floor label"]["Station name"]
-    boostText.AnchorPoint=Vector2.new(.5,.5); boostText.Position=UDim2.fromScale(.5,.5); boostText.Size=UDim2.fromScale(.9,.85)
-    -- Minimal practice collector and bank. Same foundation and scoring radius.
-    local orb=flat(practice,"Practice collectible",Arena.PracticeOrb.X,Arena.PracticeOrb.Y,Arena.PracticeOrb.Z,1.9,1.9,1.9,Arena.Colors.cyan,Enum.Material.Neon,false)
-    orb.Shape=Enum.PartType.Ball; orb:SetAttribute("Kind","cyan")
-    Arena.refreshOrbArt(orb)
-    disk(practice,"Practice bank foundation",Arena.PracticeBank+Vector3.new(0,.15,0),10,.3,shell,Enum.Material.Metal,true)
-    disk(practice,"Practice bank rim",Arena.PracticeBank+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.SmoothPlastic,false)
-    disk(practice,"Practice bank inset",Arena.PracticeBank+Vector3.new(0,.41,0),8.3,.08,floor,Enum.Material.SmoothPlastic,false)
-    -- The local tutorial highlights only the current objective; no permanent
-    -- overlapping floating labels over the training destinations.
     local podium={}
     for i=1,3 do
         local x=Plan.podium[1]+(i==1 and 0 or (i==2 and -8 or 8))
@@ -407,29 +379,82 @@ function Arena.lobby(parent)
         p("Podium edge "..i,x,h-.07,zz-3.05,6.4,.14,.12,i==1 and Arena.Colors.gold or trim,Enum.Material.SmoothPlastic,false)
         podium[i]=Vector3.new(x,h+3,z+zz)
     end
-    -- Fixed, single wall display rather than floating dynamic billboards.
-    local function wallDisplay(name,x,y,zz,heading,sub,width,yaw)
-        local panel=p(name,x,y,zz,width,3.6,.30,shell,Enum.Material.SmoothPlastic,false)
-        panel.CFrame*=CFrame.Angles(0,yaw or 0,0)
-        local gui=Instance.new("SurfaceGui"); gui.Name="Display"; gui.Face=Enum.NormalId.Front; gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=45; gui.LightInfluence=0; gui.Parent=panel
-        local title=Instance.new("TextLabel"); title.BackgroundTransparency=1; title.Position=UDim2.fromScale(.05,.08); title.Size=UDim2.fromScale(.9,.3); title.Text=heading; title.TextColor3=ink; title.Font=Enum.Font.GothamMedium; title.TextScaled=true; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=gui
-        local line=Instance.new("TextLabel"); line.BackgroundTransparency=1; line.Position=UDim2.fromScale(.05,.42); line.Size=UDim2.fromScale(.9,.50); line.Text=sub; line.TextColor3=Color3.fromRGB(166,183,200); line.Font=Enum.Font.Gotham; line.TextScaled=true; line.TextWrapped=true; line.TextXAlignment=Enum.TextXAlignment.Left; line.Parent=gui
-        return line
+    -- One grounded leaderboard built into the west perimeter wall.
+    -- Match timing lives in the HUD; season progress lives in Goals.
+    local panel=p("Leaderboard screen",-45.8,5.6,3,17,5.4,.8,shell,Enum.Material.Metal,false)
+    panel.CFrame*=CFrame.Angles(0,-math.pi/2,0)
+    p("Leaderboard frame",-45.8,8.32,3,.84,.18,17.2,trim,Enum.Material.Metal,false)
+    local gui=Instance.new("SurfaceGui"); gui.Name="Display"; gui.Face=Enum.NormalId.Front
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; gui.PixelsPerStud=45; gui.LightInfluence=0; gui.Parent=panel
+    local function boardText(name,value,x,y,w,h,size,color,font)
+        local label=Instance.new("TextLabel"); label.Name=name; label.BackgroundTransparency=1
+        label.Position=UDim2.fromScale(x,y); label.Size=UDim2.fromScale(w,h)
+        label.Text=value; label.TextColor3=color; label.Font=font; label.TextSize=size
+        label.TextXAlignment=Enum.TextXAlignment.Left; label.TextYAlignment=Enum.TextYAlignment.Center
+        label.TextWrapped=true; label.Parent=gui; return label
     end
-    -- Split the three information screens onto separate perimeter bays and
-    -- mount them facing the open plaza. The lower level is never stacked
-    -- directly behind a taller board or podium.
-    local board=wallDisplay("Leaderboard screen",-45,7.7,5,"Server bests","Waiting for players",17,-math.pi/2)
-    local seasonal=wallDisplay("Season screen",45,4.6,4,"Season","Season rewards",12,math.pi/2)
-    local live=wallDisplay("Match screen",45,8.8,-16,"Next round","Waiting for players",14,math.pi/2)
-    local locker=p("Locker counter",37,1.0,20,7,2,4,shell,Enum.Material.Metal,true)
-    p("Locker accent",37,2.05,17.95,6,.13,.15,Arena.Colors.cyan,Enum.Material.SmoothPlastic,false)
-    sign("Locker sign",37,4.3,20,"Locker","",ink,125)
+    boardText("Heading","SERVER SOLO BESTS",.05,.035,.9,.18,32,ink,Enum.Font.GothamBold)
+    local board=boardText("Scores","No solo scores yet",.05,.22,.9,.72,29,ink,Enum.Font.GothamMedium)
+    local divider=Instance.new("Frame"); divider.Name="Winner divider"; divider.Position=UDim2.fromScale(.05,.71); divider.Size=UDim2.new(.9,0,0,2)
+    divider.BackgroundColor3=trim; divider.BorderSizePixel=0; divider.Visible=false; divider.Parent=gui
+    local champion=boardText("Last winner","",.05,.74,.9,.22,24,Arena.Colors.gold,Enum.Font.GothamMedium)
+    champion.Visible=false
+    local championAvatar=Instance.new("ImageLabel"); championAvatar.Name="Winner portrait"
+    championAvatar.BackgroundTransparency=1; championAvatar.Position=UDim2.fromScale(.05,.735); championAvatar.Size=UDim2.fromScale(.12,.23)
+    championAvatar.ScaleType=Enum.ScaleType.Fit; championAvatar.Visible=false; championAvatar.Parent=gui
+    local locker=p("Locker counter",-16.5,1.2,-12,10,2.4,4,shell,Enum.Material.Metal,true)
+    p("Locker accent",-16.5,2.48,-9.95,9.5,.18,.15,Arena.Colors.purple,Enum.Material.Neon,false)
+    local lockerSign=sign("Locker sign",-16.5,5.1,-12,"COSMETIC LOCKER","Trails / titles / auras",Arena.Colors.purple,220)
+    lockerSign.Parent.MaxDistance=70
     local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushLockerPrompt"; prompt.ActionText="Open locker"; prompt.ObjectText="Locker"; prompt.HoldDuration=0; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=locker
-    local station=p("Match queue kiosk",18,1.0,12,6,2,3,shell,Enum.Material.Metal,true)
-    p("Queue kiosk accent",18,2.05,12,5.6,.12,.4,Arena.Colors.cyan,Enum.Material.Neon,false)
-    sign("Queue sign",18,4.1,12,"Match queue","Join one round",Arena.Colors.cyan,160)
-    local join=Instance.new("ProximityPrompt"); join.Name="OrbRushQueuePrompt"; join.ActionText="Join / leave"; join.ObjectText="Match queue"; join.MaxActivationDistance=10; join.RequiresLineOfSight=false; join.Parent=station
+    local station=p("Match queue kiosk",16.5,1.25,-12,10,2.5,4,shell,Enum.Material.Metal,true)
+    p("Queue kiosk accent",16.5,2.6,-9.9,9.5,.24,.25,Arena.Colors.cyan,Enum.Material.Neon,false)
+    local playSign=sign("Queue sign",16.5,5.0,-12,"PLAY ORB RUSH","Join the next round",Arena.Colors.cyan,220)
+    playSign.Parent.MaxDistance=70
+    -- The landmark is behind the north boundary, outside the playable
+    -- parkour and lobby circulation. Open framework rather than blank walls.
+    local monument=Instance.new("Folder"); monument.Name="Orb Rush landmark"; monument.Parent=folder
+    local metal=Color3.fromRGB(45,64,88)
+    local base=p("Landmark plinth",0,1.3,-32,14,2.6,8,metal,Enum.Material.Metal,false,monument)
+    p("Landmark base trim",0,2.65,-32,13,.12,7,Arena.Colors.cyan,Enum.Material.Neon,false,monument)
+    for side=-1,1,2 do
+        local support=p("Landmark support",side*5.7,6.2,-32,1.15,8.1,1.8,metal,Enum.Material.Metal,false,monument)
+        support.CFrame*=CFrame.Angles(0,0,-side*.16)
+        p("Landmark support inset",side*5.7,6.3,-31.02,.24,6.3,.16,Arena.Colors.cyan,Enum.Material.Neon,false,monument).Transparency=.28
+    end
+    local center=Vector3.new(0,12,z-32)
+    local core=part(monument,"Landmark orb",Vector3.new(5.7,5.7,5.7),CFrame.new(center),Arena.Colors.cyan,Enum.Material.Neon,false)
+    core.Shape=Enum.PartType.Ball
+    local inner=part(monument,"Landmark inner jewel",Vector3.new(3.4,3.4,3.4),CFrame.new(center),Color3.fromRGB(232,255,255),Enum.Material.Neon,false)
+    inner.Shape=Enum.PartType.Ball; core.Transparency=.2
+    local glow=Instance.new("PointLight"); glow.Color=Arena.Colors.cyan; glow.Brightness=2.3; glow.Range=29; glow.Shadows=false; glow.Parent=core
+    Tags:AddTag(core,"OrbRushAmbientLight")
+    for i=0,15 do
+        local angle=i*math.pi/8
+        local pos=center+Vector3.new(math.cos(angle)*5.35,math.sin(angle)*5.35,0)
+        local segment=part(monument,"Orb ring",Vector3.new(2.18,.52,.7),CFrame.new(pos)*CFrame.Angles(0,0,angle+math.pi/2),metal,Enum.Material.Metal,false)
+        local accent=part(monument,"Orb ring light",Vector3.new(1.66,.13,.14),segment.CFrame*CFrame.new(0,0,.42),i%4==0 and Arena.Colors.gold or Arena.Colors.cyan,Enum.Material.Neon,false)
+        accent.Transparency=.18
+    end
+    local hub=sign("Lobby main sign",0,18.7,-32,"ORB RUSH","",ink,280); hub.Parent.MaxDistance=76
+    -- Destination alcoves: side columns, backlit canopy and shelving, with
+    -- no rear wall, floor text, additional signs or blocked approach.
+    for _,spec in ipairs({{-16.5,Arena.Colors.purple},{16.5,Arena.Colors.cyan}}) do
+        local x,col=spec[1],spec[2]
+        for side=-1,1,2 do
+            p("Alcove post",x+side*5.6,3.7,-14.7,.65,7.4,1.2,metal,Enum.Material.Metal,false)
+            p("Alcove light",x+side*5.6,3.7,-13.98,.18,6.1,.10,col,Enum.Material.Neon,false).Transparency=.25
+        end
+        p("Alcove canopy",x,7.4,-12.8,12.1,.65,5.3,metal,Enum.Material.Metal,false)
+        p("Alcove fascia",x,7.13,-10.05,11.6,.16,.12,col,Enum.Material.Neon,false)
+    end
+    -- Warm local lighting makes the destinations readable without changing arena lighting.
+    for _,spec in ipairs({{-16.5,Arena.Colors.purple},{16.5,Arena.Colors.cyan},{0,ink}}) do
+        local lightAnchor=p("Lobby light anchor",spec[1],7,-8,.2,.2,.2,spec[2],Enum.Material.SmoothPlastic,false)
+        lightAnchor.Transparency=1
+        local light=Instance.new("PointLight"); light.Color=spec[2]; light.Brightness=1.6; light.Range=32; light.Shadows=false; light.Parent=lightAnchor
+    end
+    local join=Instance.new("ProximityPrompt"); join.Name="OrbRushQueuePrompt"; join.ActionText="Join / leave"; join.ObjectText="Play Orb Rush"; join.MaxActivationDistance=10; join.RequiresLineOfSight=false; join.Parent=station
     local spawn=Instance.new("SpawnLocation"); spawn.Name="Lobby Spawn"; spawn.Size=Vector3.new(8,.5,8)
     spawn.Position=Vector3.new(0,.25,z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=true; spawn.Parent=folder
     local course=Instance.new("Folder"); course.Name="Time trial"; course.Parent=folder
@@ -437,11 +462,12 @@ function Arena.lobby(parent)
     local points={{-40,0,-13},{-32,1.6,-19},{-24,3.1,-24},{-16,4.5,-24},{-8,5.8,-24},{0,7,-24},{8,5.8,-24},{16,4.5,-24},{24,3,-24},{32,1.5,-19},{40,0,-13}}
     for i,v in ipairs(points) do
         local x,y,zz=v[1],v[2],v[3]
-        p("Trial step "..i,x,y-.45,zz,6.5,.9,5,shell,Enum.Material.Metal,true,course)
+        local step=p("Trial step "..i,x,y-.45,zz,6.5,.9,5,shell,Enum.Material.Metal,true,course)
+        floorLabel(step,tostring(i),i==#points and Arena.Colors.gold or ink)
         p("Trial edge "..i,x,y+.035,zz-2.1,6.2,.07,.25,i==1 and Arena.Colors.cyan or (i==#points and Arena.Colors.gold or trim),Enum.Material.SmoothPlastic,false,course)
         checkpoints[i]=Vector3.new(x,y+2.8,z+zz)
     end
-    sign("Trial start",-40,3.2,-13,"Time trial","Start here",ink,150,course)
+    sign("Trial start",-40,3.2,-13,"PARKOUR TIME TRIAL","11 checkpoints | beat your time",Arena.Colors.cyan,220,course)
     sign("Trial finish",40,3.2,-13,"Finish","",ink,130,course)
     local annex=Instance.new("Folder"); annex.Name="Practice arcade"; annex.Parent=folder
     -- A quiet gateway and two clearly separated activity bays. No competing
@@ -449,17 +475,19 @@ function Arena.lobby(parent)
     -- No portal or overhead crossbar in the central view corridor. Separate
     -- floor zones and individual station labels identify each activity.
     local activities={}
-    for _,spec in ipairs({{id="sprint",x=-24,name="Orb sprint",color=Arena.Colors.cyan},{id="reflex",x=24,name="Reflex grid",color=Arena.Colors.purple}}) do
+    for _,spec in ipairs({{id="sprint",x=0,name="Orb Sprint",color=Arena.Colors.cyan}}) do
         local x=spec.x; local start=Vector3.new(x,3,z+34)
-        local station=p(spec.id.." start",x,.35,34,6,.7,2.8,shell,Enum.Material.Metal,false,annex)
+        local station=p(spec.id.." start",x,.15,34,6,.3,2.8,shell,Enum.Material.Metal,false,annex)
         local prompt=Instance.new("ProximityPrompt"); prompt.Name="OrbRushActivity"; prompt.ActionText="Start"; prompt.ObjectText=spec.name; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt:SetAttribute("Activity",spec.id); prompt.Parent=station
-        sign(spec.id.." label",x,3.1,34,spec.name,"",ink,130,annex)
-        local coords=spec.id=="sprint" and {{-11,44},{10,44},{10,56},{-10,56},{-10,66},{10,66}} or {{-10,45},{0,45},{10,45},{-10,58},{0,58},{10,58}}
+        sign(spec.id.." label",x,3.1,34,"ORB SPRINT","6 targets | race the clock",Arena.Colors.cyan,220,annex)
+        local coords={{-18,43},{18,43},{18,55},{-18,55},{-18,66},{18,66}}
         local activityPoints={}
         for i,v in ipairs(coords) do
             local px,pz=x+v[1],z+v[2]
             disk(annex,"Activity pad "..i,Vector3.new(px,.08,pz),3.3,.12,spec.color,Enum.Material.SmoothPlastic,false).Transparency=.45
             disk(annex,"Activity inset",Vector3.new(px,.16,pz),2.9,.05,shell,Enum.Material.SmoothPlastic,false)
+            local badge=flat(annex,"Sprint number "..i,px,.21,pz,3,.035,3,shell,Enum.Material.SmoothPlastic,false)
+            floorLabel(badge,tostring(i),ink)
             activityPoints[i]=Vector3.new(px,2.9,pz)
         end
         activities[spec.id]={start=start,points=activityPoints}
@@ -468,7 +496,7 @@ function Arena.lobby(parent)
     for i=1,2 do
         local seat=Instance.new("Seat"); seat.Name="Bench"; seat.Size=Vector3.new(5,1,2.5); seat.CFrame=CFrame.new((i==1 and -40 or 40),1.1,z+68); seat.Anchored=true; seat.Material=Enum.Material.SmoothPlastic; seat.Color=shell; seat.Parent=annex
     end
-    return {folder=folder,podium=podium,board=board,live=live,seasonal=seasonal,spawn=spawn,checkpoints=checkpoints,activities=activities}
+    return {folder=folder,podium=podium,board=board,champion=champion,championAvatar=championAvatar,championDivider=divider,spawn=spawn,checkpoints=checkpoints,activities=activities}
 end
 function Arena.refreshOrbArt(orb)
     Jewels.build(orb,orb:GetAttribute("Kind"))

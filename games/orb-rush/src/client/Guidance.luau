@@ -7,12 +7,14 @@ local G={}
 function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
     local nextGuideAt=0
     local cachedTarget,cachedName=nil,""
+    local wasFull=false
     local self={}
     function self.update(state,root,t)
     if state and root and guide.Visible then
         local target=nil; local name="BANK"
-        if t>=nextGuideAt then
-        nextGuideAt=t+.20
+        local full=state.playing==true and (state.capacity or 0)>0 and state.carry==state.capacity
+        if t>=nextGuideAt or full~=wasFull then
+        nextGuideAt=t+.20; wasFull=full
         if state.playing then
             local teamFull=(ModeRegistry.get(state.mode).teamPlay) and state.teamGoal and not state.teamGoal.complete and state.seconds>10
             local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) and (not teamFull or state.carry==state.capacity)
@@ -60,7 +62,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         elseif state.tutorial==1 then target=state.practiceBoost; name="BOOST PAD"
         elseif state.tutorial==2 then target=state.practiceBank; name="PRACTICE BANK"
         elseif state.activityTarget then target=state.activityTarget; name="NEXT TARGET"
-        elseif not state.queued and state.trialTarget and state.trial then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
+        elseif state.trialTarget and state.trial and state.trial.start then target=state.trialTarget; name=state.trial.next==1 and "TRIAL START" or ("STEP "..state.trial.next)
         else name="READY TO PLAY" end
         cachedTarget,cachedName=target,name
         end
@@ -74,10 +76,10 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
             local delta=target-root.Position
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
-            guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="BANK CUT" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT" or name=="MOVING VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
+            guideText.Text=full and "BANK NOW" or (name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs")
+            local color=(full or name=="BANK" or name=="BANK CUT" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT" or name=="MOVING VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
-        else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
+        else arrow.Rotation=0; guideText.Text=full and "BANK NOW" or name; guideText.TextColor3=full and gold or cyan end
     end
 
     end

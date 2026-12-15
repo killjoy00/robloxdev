@@ -18,36 +18,40 @@ function H.apply(view,plan,prefs)
     local short=plan.short
     local mm=short and 76 or 104
     minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
-    spectate.Position=UDim2.fromOffset(8,plan.top.h+62)
     for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{result,plan.result},{career,plan.career},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
     local extra=prefs.largeText and 2 or 0
-    stage.TextSize=(short and 12 or 14)+extra; rank.TextSize=(short and 12 or 14)+extra; timer.TextSize=(short and 21 or 24)+extra
-    timerRule.Position=UDim2.new(.5,0,0,short and 27 or 32)
+    stage.TextSize=(short and 11 or 13)+extra; rank.TextSize=(short and 11 or 13)+extra; timer.TextSize=(short and 18 or 22)+extra
+    stage.Position=UDim2.fromOffset(10,2); stage.Size=UDim2.new(.50,-48,0,short and 19 or 26)
+    rank.Position=UDim2.new(.50,38,0,2); rank.Size=UDim2.new(.50,-48,0,short and 19 or 26)
+    timer.Position=UDim2.new(.50,-36,0,1)
+    timerRule.Position=UDim2.new(.5,0,0,short and 20 or 28)
     local header=Layout.header(short)
     local captionY,numberY=header.captionY,header.numberY
     view.bankCaption.Position=UDim2.fromOffset(12,captionY)
     view.carryCaption.Position=UDim2.new(.5,0,0,captionY)
     view.bankCaption.Size=UDim2.new(.48,-12,0,header.captionH); view.carryCaption.Size=UDim2.new(.5,-12,0,header.captionH)
-    view.bankCaption.TextSize=short and 9 or 10; view.carryCaption.TextSize=short and 9 or 10
+    view.bankCaption.TextSize=short and 10 or 11; view.carryCaption.TextSize=short and 10 or 11
+    view.bankCaption.TextColor3=view.gold; view.carryCaption.TextColor3=view.cyan
     bank.Position=UDim2.fromOffset(12,numberY); bank.Size=UDim2.new(.48,-12,0,header.numberH)
-    bank.TextSize=short and 16 or (20+extra)
+    bank.TextSize=(short and 24 or 27)+extra
     carry.Position=UDim2.new(.5,0,0,numberY); carry.Size=UDim2.new(.50,-12,0,header.numberH)
-    carry.TextSize=short and 16 or (19+extra)
-    timer.Size=UDim2.fromOffset(72,short and 23 or 28)
+    carry.TextSize=(short and 24 or 27)+extra
+    timer.Size=UDim2.fromOffset(72,short and 20 or 27)
     meter.Position=UDim2.new(0,12,0,header.meterY)
     meter.Size=UDim2.new(1,-24,0,header.meterH)
     hint.Position=UDim2.new(0,10,0,header.hintY)
-    hint.Size=UDim2.new(1,view.hotBank.Visible and -125 or -20,0,header.hintH)
+    hint.Size=UDim2.new(1,view.hotBank.Visible and -147 or -20,0,header.hintH)
     hint.TextTruncate=Enum.TextTruncate.AtEnd
     hint.TextXAlignment=view.hotBank.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-    view.hotBank.Position=UDim2.new(1,-115,0,header.hintY)
-    view.hotBank.Size=UDim2.fromOffset(105,header.hintH)
-    view.hotBank.TextSize=short and 10 or 11
-    hint.TextSize=(plan.top.w<360 and 11 or 13)+extra
-    guideText.TextSize=plan.compact and 12 or 14
+    view.hotBank.Position=UDim2.new(1,-137,0,header.hintY)
+    view.hotBank.Size=UDim2.fromOffset(127,header.hintH)
+    view.hotBank.TextSize=(short and 13 or 14)+(prefs.largeText and 1 or 0)
+    view.hotBank.Font=view.ui.font.display
+    hint.TextSize=(plan.top.w<360 and 12 or 13)+extra
+    guideText.TextSize=plan.compact and 14 or 15
     for i,row in ipairs(leaderRows) do
         local height=short and 18 or 23
         row.Position=UDim2.fromOffset(8,29+(i-1)*height)
@@ -77,7 +81,7 @@ function H.hot(view,text,active)
     local show=text~=""
     if view.hotBank.Visible~=show then
         view.hotBank.Visible=show
-        view.hint.Size=UDim2.new(1,show and -125 or -20,0,view.hint.Size.Y.Offset)
+        view.hint.Size=UDim2.new(1,show and -147 or -20,0,view.hint.Size.Y.Offset)
         view.hint.TextXAlignment=show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
     end
     view.hotBank.Text=text
