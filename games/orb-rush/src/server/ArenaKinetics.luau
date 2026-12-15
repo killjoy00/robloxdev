@@ -29,8 +29,8 @@ function K.build(map,id,theme)
             piece("Pace vehicle cockpit",p,v(-.7,1.0,0),v(3.4,1.1,2.5),white,Enum.Material.Glass,"pace",phase,nil,.15)
             piece("Pace vehicle luminous nose",p,v(4.1,0,0),v(.25,.65,3.1),accent,Enum.Material.Neon,"pace",phase)
         end
-        for n=1,9 do
-            local p=v((n-5)*7,20,-77)
+        for n=1,5 do
+            local p=v((n-3)*13,20,-77)
             piece("Race gantry chase panel",p,v(0,0,0),v(5.3,.6,.25),accent,Enum.Material.Neon,"raceLight",-n*.6,nil,.38)
         end
     elseif id=="sky" then
@@ -49,8 +49,8 @@ function K.build(map,id,theme)
     elseif id=="temple" then
         local center=v(0,19,-89)
         piece("Levitating relic",center,v(0,0,0),v(4.5,4.5,4.5),accent,Enum.Material.Neon,"relic",0,CFrame.Angles(0,math.pi/4,math.pi/4),.15)
-        for j=1,12 do
-            local angle=j*math.pi/6
+        for j=1,6 do
+            local angle=j*math.pi/3
             piece("Orbiting sanctuary glyph",center,v(math.cos(angle)*6,math.sin(angle)*6,0),v(1.15,.42,.45),Color3.fromRGB(224,193,110),Enum.Material.Neon,"glyph",0,CFrame.Angles(0,0,angle),.2)
         end
         for side=-1,1,2 do
@@ -75,8 +75,8 @@ function K.build(map,id,theme)
             piece("Polar radar dish",p,v(0,1,0),v(6.5,.8,4.5),white,Enum.Material.Metal,"scanner",side*2,CFrame.Angles(.5,0,0))
             piece("Polar radar receiver",p,v(0,1.7,2),v(.5,.5,2.6),accent,Enum.Material.Neon,"scanner",side*2)
         end
-        for j=1,7 do
-            local p=v((j-4)*7,4+(j%3)*2,84)
+        for j=1,5 do
+            local p=v((j-3)*10,4+(j%3)*2,84)
             piece("Ice shelf glint",p,v(0,0,0),v(.6,2.7,.6),accent,Enum.Material.Neon,"crystal",j*.9,CFrame.Angles(0,0,.18*(j%2==0 and 1 or -1)),.4)
         end
     else
@@ -89,8 +89,8 @@ function K.build(map,id,theme)
             piece("Crane suspended container",p,v(0,-2.0,0),v(6.8,2.7,3.2),base,Enum.Material.Metal,"cargo",phase)
             for n=1,3 do piece("Container rib",p,v((n-2)*2,-2,1.65),v(.16,2.5,.12),white,nil,"cargo",phase) end
         end
-        for n=1,5 do
-            local p=v((n-3)*12,-.4,83)
+        for n=1,3 do
+            local p=v((n-2)*20,-.4,83)
             piece("Harbor wake",p,v(0,0,0),v(9,.05,.38),accent,Enum.Material.Neon,"waterWake",n*.8,nil,.65)
         end
     end

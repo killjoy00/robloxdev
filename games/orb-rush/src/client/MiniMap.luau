@@ -35,6 +35,7 @@ function Map.create(gui)
     dot("Incoming",c.purple,12,"outline")
     dot("Charge",c.cyan,6,"square")
     dot("Mechanism",c.success,7,"outline")
+    dot("Bank cut",c.cyan,7,"outline").Rotation=45
     for i=1,6 do dot("Landmark "..i,c.stroke,4,"square").ZIndex=2 end
     local function position(id,pos)
         local p=points[id]
@@ -59,7 +60,8 @@ function Map.create(gui)
         position("Charge",state.chargePos and not state.chargeUsed and now<state.chargeUntil and state.chargePos or nil)
         position("Mechanism",state.mechanism and state.mechanism.pos or nil)
         if state.mechanism then points.Mechanism.BackgroundTransparency=state.mechanism.active and .18 or 1 end
-        for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.pos or nil) end
+        position("Bank cut",state.bankCut and state.bankCut.entry or nil)
+        for i=1,6 do local item=state.landmarks and state.landmarks[i]; position("Landmark "..i,item and item.name~="Bank cut" and item.pos or nil) end
         heading.Text=hot and "HOT BANK" or (state.finalRush and "FINAL RUSH" or (state.vaultMoving and "VAULT MOVING" or (state.eventPreview and "EVENT SOON" or "RADAR  •  N")))
         heading.TextColor3=hot and Color3.fromRGB(255,151,64) or (state.eventPreview and c.purple or c.muted)
     end

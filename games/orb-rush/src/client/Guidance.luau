@@ -46,6 +46,16 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
                 elseif Experience.canDeposit(state.mode,state.carry,state.seconds,state.capacity) then target=ModeRegistry.get(state.mode).primaryBank(state.vaultPos,Vector3.zero)
                 else name="FIND FITTING ORBS" end
             end
+            local cut=state.bankCut
+            if cut and target and target.Magnitude<.01 and state.carry>0 and bankNow and root.Position.Y<5.2 then
+                local offset=root.Position-cut.entry
+                local lateral=offset:Dot(cut.right)
+                local depth=offset:Dot(cut.outward)
+                if depth>-.8 and math.abs(lateral)<=12 then
+                    target=(math.abs(lateral)>1 and cut.runup or cut.entry-cut.outward*3)
+                    name="BANK CUT"
+                end
+            end
         elseif state.tutorial==0 then target=state.practiceOrb; name="PRACTICE ORB"
         elseif state.tutorial==1 then target=state.practiceBoost; name="BOOST PAD"
         elseif state.tutorial==2 then target=state.practiceBank; name="PRACTICE BANK"
@@ -65,7 +75,7 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
             local relative=cam.CFrame:VectorToObjectSpace(Vector3.new(delta.X,0,delta.Z))
             arrow.Rotation=math.deg(math.atan2(relative.X,-relative.Z))
             guideText.Text=name.."  "..math.floor(Vector3.new(delta.X,0,delta.Z).Magnitude).." studs"
-            local color=(name=="BANK" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT" or name=="MOVING VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
+            local color=(name=="BANK" or name=="BANK CUT" or name=="PRACTICE BANK" or name=="RELAY BANK" or name=="ACTIVE VAULT" or name=="MOVING VAULT") and gold or ((name=="ORB EVENT" or name=="ORB STORM") and purple or cyan)
             arrow.TextColor3=color; guideText.TextColor3=color
         else arrow.Rotation=0; guideText.Text=name; guideText.TextColor3=cyan end
     end

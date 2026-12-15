@@ -189,15 +189,16 @@ function D.build(map,id,mode)
             local bodyColor=color:Lerp(Color3.fromRGB(12,20,30),.56)
             local material=id=="temple" and Enum.Material.Sandstone or (id=="frost" and Enum.Material.Ice or Enum.Material.Metal)
             local right=Vector3.new(dir.Z,0,-dir.X); local mid=entry+Vector3.new(0,3.0,0)
-            for j=1,12 do
-                local a=j*math.pi/6; local b=(j+1)*math.pi/6
+            local segmentCount=ring.bankCut and 8 or 12
+            for j=1,segmentCount do
+                local a=j*2*math.pi/segmentCount; local b=(j+1)*2*math.pi/segmentCount
                 local p=mid+right*(math.cos(a)*2.5)+Vector3.new(0,math.sin(a)*2.5,0)
                 local q=mid+right*(math.cos(b)*2.5)+Vector3.new(0,math.sin(b)*2.5,0)
-                local segment=make(folder,"Launch ring",Vector3.new(.20,.20,(q-p).Magnitude),CFrame.lookAt((p+q)*.5,q),color,.10)
+                local segment=make(folder,"Launch ring",Vector3.new(ring.bankCut and .28 or .20,ring.bankCut and .28 or .20,(q-p).Magnitude),CFrame.lookAt((p+q)*.5,q),color,.10)
                 table.insert(ring.parts,segment)
                 -- Different silhouettes: ancient stone gates, crystalline ice
                 -- braces, industrial housings, and lean sky/stadium flight hoops.
-                if (id=="temple" or id=="reactor" or id=="harbor" or id=="frost") and j%3==0 then
+                if not ring.bankCut and (id=="temple" or id=="reactor" or id=="harbor" or id=="frost") and j%3==0 then
                     local brace=make(folder,cfg.name.." hoop brace",Vector3.new(.32,.32,.42),CFrame.new(p),bodyColor,.20,material)
                     table.insert(ring.parts,brace)
                 end
@@ -213,7 +214,7 @@ function D.build(map,id,mode)
                 ring.landingMark=make(folder,"Flight landing",Vector3.new(2.6,.07,.45),CFrame.lookAt(landing+Vector3.new(0,.10,0),landing+dir+Vector3.new(0,.10,0)),color,.42)
             end
             local tag=Instance.new("BillboardGui"); tag.Name="Ring purpose"; tag.Size=UDim2.fromOffset(112,24); tag.StudsOffset=Vector3.new(0,1.2,0); tag.MaxDistance=20; tag.AlwaysOnTop=false; tag.Parent=ring.parts[1]
-            local text=Instance.new("TextLabel"); text.Text="FLIGHT RING"; text.TextColor3=color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag; ring.purpose=text
+            local text=Instance.new("TextLabel"); text.Text=ring.bankCut and "BANK CUT" or "FLIGHT RING"; text.TextColor3=ring.bankCut and Color3.fromRGB(255,205,70) or color; text.Font=Enum.Font.GothamBold; text.TextSize=13; text.BackgroundTransparency=1; text.TextStrokeTransparency=.3; text.Size=UDim2.fromScale(1,1); text.Parent=tag; ring.purpose=text
             table.insert(state.rings,ring)
         end
     end

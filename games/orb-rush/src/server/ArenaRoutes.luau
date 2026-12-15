@@ -88,6 +88,11 @@ function Routes.bankCut(map,id,theme,part,Clarity)
             local divider=part(folder,"Return terrace divider",Vector3.new(spec.half*2,spec.height,spec.thickness),cf,theme.ground:Lerp(Color3.fromRGB(18,25,35),.28),material,true)
             divider:SetAttribute("OrbRushBankCut",true)
             part(folder,"Terrace coping",Vector3.new(spec.half*2,.12,spec.thickness+.10),cf+Vector3.new(0,spec.height/2+.04,0),theme.accent:Lerp(theme.ground,.50),Enum.Material.SmoothPlastic,false)
+            -- A quiet matte outer court reads as one intentional pickup
+            -- terrace, not another neon lane. Noncolliding visual only.
+            local court=pt(0,(spec.depth+spec.thickness/2+55)/2)
+            local courtCf=CFrame.lookAt(court+Vector3.new(0,.018,0),court+Vector3.new(0,.018,0)+outward)
+            part(folder,"Return court inlay",Vector3.new(spec.half*2-.6,.025,55-spec.depth-spec.thickness/2),courtCf,theme.ground:Lerp(theme.accent,.11),Enum.Material.SmoothPlastic,false)
             -- The only bright markings identify the two walking exits.
             for _,side in ipairs({-1,1}) do
                 local marker=pt(side*(spec.half+2.4),spec.depth)
@@ -121,7 +126,7 @@ function Routes.topology(map,id,theme,part,ramp,orbNodes)
         local right=Vector3.new(direction.Z,0,-direction.X)
         for _,side in ipairs({-1,1}) do
             local edge=center+right*(across/2-.15)*side+Vector3.new(0,.06,0)
-            part(folder,name.." edge light",Vector3.new(.16,.10,half*2),CFrame.lookAt(edge,edge+direction),theme.accent,Enum.Material.Neon,false).Transparency=.28
+            part(folder,name.." edge light",Vector3.new(.16,.10,half*2),CFrame.lookAt(edge,edge+direction),theme.ground:Lerp(theme.accent,.50),Enum.Material.SmoothPlastic,false).Transparency=.10
         end
         -- All top surfaces are collectible routes, not scenery. One reward
         -- node per deck, plus a permanent floor-level return path.

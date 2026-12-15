@@ -241,7 +241,7 @@ local function stateFor(p,rows,counts)
         vaultMoving=(ModeRegistry.get(mode).movingVault) and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=(ModeRegistry.get(mode).movingVault) and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
         passTarget=target,passName=targetName,passAmount=target and math.min(s.carry,Rules.capacity(scores[target])-scores[target].carry) or 0,
         dashReadyAt=st.nextDash or 0,round=round,results=phase=="RESULTS" and results or {},
-        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceBoost=Arena.PracticeBoost,landmarks=map.landmarks,mechanism=map.mechanism and not map.mechanism.retired and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
+        winnerText=winnerText,practiceOrb=Arena.PracticeOrb,practiceBank=Arena.PracticeBank,practiceBoost=Arena.PracticeBoost,landmarks=map.landmarks,bankCut=map.bankCut and {entry=map.bankCut.entry,runup=map.bankCut.seed,outward=map.bankCut.outward,right=map.bankCut.right} or nil,mechanism=map.mechanism and not map.mechanism.retired and {name=map.mechanism.config.label,active=map.mechanism.active,pos=map.mechanism.origin,seconds=map.mechanism.seconds,status=map.mechanism.displayStatus} or nil,
     })
 end
 local function broadcast()

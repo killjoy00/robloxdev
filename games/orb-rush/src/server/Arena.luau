@@ -66,25 +66,26 @@ end
 function Arena.bank(parent,center,practice)
     if not practice then parent:SetAttribute("OrbRushVaultActive",true) end
     disk(parent,"Bank foundation",center+Vector3.new(0,.15,0),10,.3,Color3.fromRGB(30,33,52),Enum.Material.Metal,true)
-    disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.Neon,false)
-    disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(93,66,29),Enum.Material.Metal,false)
+    disk(parent,"Gold deposit pad",center+Vector3.new(0,.34,0),8.8,.08,Arena.Colors.gold,Enum.Material.SmoothPlastic,false)
+    disk(parent,"Bank inset",center+Vector3.new(0,.41,0),7.9,.08,Color3.fromRGB(40,38,34),Enum.Material.SmoothPlastic,false)
     local imported=not practice and Imported.clone("vault",parent,center+Vector3.new(0,.08,0),22.3,.86,Arena.Colors.gold)
     -- Collision stays identical. Imported rim replaces the older segmented shell.
-    for i=1,imported and 0 or 24 do
-        local a=(i-1)*math.pi/12
+    for i=1,imported and 0 or 12 do
+        local a=(i-1)*math.pi/6
         local pos=center+Vector3.new(math.cos(a)*10.6,.06,math.sin(a)*10.6)
-        local segment=part(parent,"Vault ring segment",Vector3.new(.7,.10,2.2),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
-        segment.Transparency=i%2==0 and .18 or .48
+        local segment=part(parent,"Vault ring segment",Vector3.new(.7,.10,4.0),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
+        segment.Transparency=.24
     end
-    for i=1,6 do
-        local a=i*math.pi/3
-        local pos=center+Vector3.new(math.cos(a)*5.6,.49,math.sin(a)*5.6)
-        part(parent,"Vault channel",Vector3.new(3.0,.06,.17),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
+    -- Four cardinal ticks frame the open deposit area.
+    for i=1,4 do
+        local a=i*math.pi/2
+        local pos=center+Vector3.new(math.cos(a)*6.5,.49,math.sin(a)*6.5)
+        part(parent,"Vault channel",Vector3.new(1.9,.06,.24),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.SmoothPlastic,false)
     end
     -- Mark the bank at floor level. No posts, raised rings or floating crown
     -- to hide runners, pickups or the approach.
-    for i=1,8 do
-        local a=i*math.pi/4
+    for i=1,4 do
+        local a=i*math.pi/2
         local pos=center+Vector3.new(math.cos(a)*9.3,.47,math.sin(a)*9.3)
         part(parent,"Bank edge marker",Vector3.new(1.25,.06,.45),CFrame.new(pos)*CFrame.Angles(0,-a,0),Arena.Colors.gold,Enum.Material.Neon,false)
     end
@@ -143,8 +144,13 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     for _,side in ipairs({-1,1}) do
         flat(map,"Boundary",side*58,1.5,0,1.8,3,116,theme.ground,Enum.Material.Metal,true)
         flat(map,"Boundary",0,1.5,side*58,116,3,1.8,theme.ground,Enum.Material.Metal,true)
-        flat(map,"Rail",side*57,3.2,0,.35,.25,116,theme.accent,Enum.Material.Neon,false)
-        flat(map,"Rail",0,3.2,side*57,116,.25,.35,theme.accent,Enum.Material.Neon,false)
+        local edge=theme.ground:Lerp(theme.accent,.36)
+        flat(map,"Rail",side*57,3.2,0,.35,.25,116,edge,Enum.Material.SmoothPlastic,false)
+        flat(map,"Rail",0,3.2,side*57,116,.25,.35,edge,Enum.Material.SmoothPlastic,false)
+        -- Short cardinal strips preserve orientation without glowing along
+        -- the whole boundary. They never collide or occlude a pickup.
+        flat(map,"Sector accent",side*57,3.36,0,.35,.08,9,theme.accent,Enum.Material.SmoothPlastic,false)
+        flat(map,"Sector accent",0,3.36,side*57,9,.08,.35,theme.accent,Enum.Material.SmoothPlastic,false)
     end
     -- One uninterrupted matte field. No decorative grids, overlapping
     -- material overlays, lane carpets or mosaic art under the gameplay.
