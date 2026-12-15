@@ -25,6 +25,7 @@ local finaleGrade=nil
 local finaleMix=0
 localFX.Destroying:Connect(function() if finaleGrade then finaleGrade:Destroy(); finaleGrade=nil end end)
 local orbArt=require(script.Parent.OrbArt).create(localFX)
+local groundShadows=require(script.Parent.GroundShadows).create(localFX)
 local holograms=require(script.Parent.WorldHolograms).create(localFX)
 local flying={}
 local deposits={}
@@ -454,6 +455,7 @@ end
         light.Enabled=not low; light.Brightness=.5+.6*pulse
     elseif hotGlow then hotGlow:Destroy(); hotGlow=nil end
     orbArt.update(orbs,focus,t,budget,motion,state and state.playing and math.max(0,Rules.capacity(state)-state.carry) or nil)
+    groundShadows.update(focus,t)
     holograms.update(state,root,t,motion)
     if t>=nextModelsAt then
         nextModelsAt=t+.35; table.clear(activeModels)
@@ -473,9 +475,11 @@ end
                 if style=="comet" then
                     orb.Position=r.CFrame:PointToWorldSpace(Vector3.new(math.sin(a)*1.1,.65+bob,2.2+(i-1)*.85))
                 else
-                    orb.Position=r.Position+Vector3.new(math.cos(a)*2.7,.9+bob,math.sin(a)*2.7)
+                    -- A halo above the head, so carried load never reads as floor orbs.
+                    orb.Position=r.Position+Vector3.new(math.cos(a)*1.25,3.7+bob*.4,math.sin(a)*1.25)
                 end
-                orb.Color=style=="prism" and Color3.fromHSV(((motion and t*.12 or 0)+i*.15)%1,.65,1) or color
+                -- A full load turns the halo gold: that runner has to bank.
+                orb.Color=amount>=Rules.Capacity and gold or (style=="prism" and Color3.fromHSV(((motion and t*.12 or 0)+i*.15)%1,.65,1) or color)
             end
         end
     end
