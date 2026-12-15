@@ -23,7 +23,13 @@ local function mergeStats(bot)
 end
 local function shortcutCheck(map)
     assert(map.plan.shortcutAudit and not map.plan.shortcutAudit.qualified)
-    assert(#map.rush.rails==0 and #map.identity.rings==0)
+    local qualified=({stadium=true,temple=true,reactor=true,harbor=true})[stressArena]==true
+    assert(#map.rush.rails==0 and #map.identity.rings==(qualified and 1 or 0))
+    assert((map.bankCut~=nil)==qualified)
+    if qualified then
+        assert(map.identity.rings[1].bankCut.audit.qualified)
+        totals.qualifiedCutChecks=(totals.qualifiedCutChecks or 0)+1
+    end
     if map.mechanism.config.kind=="shuttle" then assert(map.mechanism.retired and not map.mechanism.deck) end
     totals.retiredRouteChecks=(totals.retiredRouteChecks or 0)+1
 end

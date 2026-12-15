@@ -934,6 +934,12 @@ do
         local a=Route.reviewShortcuts(Identity.Config[id],Mechanics.Config[id],R.BaseSpeed,Rush.RailSpeed,R.BankRadius,196.2,Mechanics.ShuttleHalfTravel)
         assert(a.minimum==1.5 and not a.qualified and a.railSaving>1.2 and a.railSaving<1.5 and a.ringSaving>0 and a.ringSaving<1.5)
         if id=="sky" or id=="harbor" then assert(a.shuttleSaving and a.shuttleSaving<0) end
+        local cut=Route.cutAudit(Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,Identity.Config[id].glide or 1.25)
+        assert(cut.qualified and cut.minimum>=1.5 and cut.maximum<=2.5 and cut.mean<=2.5,id)
+        assert(Route.cutWalk(Route.ReturnCut,0,52,R.BankRadius,0)>52-R.BankRadius)
+        local short=table.clone(Route.ReturnCut); short.half=5
+        local trip=Route.cutTrip(short,0,52,Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,1.25,0)
+        assert(trip.saving<1.5,"short divider cannot qualify")
     end
     print("ORB_BANK_SHORTCUT_MODEL_PASS")
 end
