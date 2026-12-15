@@ -15,7 +15,14 @@ local HumanSpeed=Rules.BaseSpeed
 local PickupValue={magnet=4,dash=2.5,jump=2.2,capacity=3}
 function Brain.board(map)
     if not map then return {intents={},reach={}} end
-    map.botBoard=map.botBoard or {intents={},reach={}}
+    if not map.botBoard then
+        local ray
+        if map.folder then
+            ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
+            ray.FilterDescendantsInstances={map.folder}; ray.RespectCanCollide=true
+        end
+        map.botBoard={intents={},reach={},ray=ray}
+    end
     return map.botBoard
 end
 local function spotKey(pos) return math.floor(pos.X/3+.5)..":"..math.floor(pos.Y/3+.5)..":"..math.floor(pos.Z/3+.5) end
@@ -106,6 +113,13 @@ local function perceive(bot,ctx,persona)
     local board=Brain.board(ctx.map)
     local w=ctx.world
     local fresh=w and w.eventUntil and ctx.now<w.eventUntil+6
+    -- Player-like vision: a cone ahead plus what is right beside the robot,
+    -- within sight range and line of sight; recent sightings are remembered.
+    local heading=bot.heading
+    local eye=bot.pos+Vector3.new(0,1.5,0)
+    local ray=board.ray
+    local memory=bot.memory or {}
+    bot.memory=memory
     local list,all={}, {}
     for _,orb in ipairs(ctx.orbs:GetChildren()) do
         local kind=orb:GetAttribute("Kind")
@@ -118,12 +132,36 @@ local function perceive(bot,ctx,persona)
                 local eventOrb=orb:GetAttribute("EventOrb")==true
                 local item={orb=orb,kind=kind,generation=generation,pos=pos,elevated=elevated,event=eventOrb,value=Rules.Orbs[kind]}
                 table.insert(all,item)
-                if Personas.notices(persona,planar(pos-bot.pos).Magnitude,kind,eventOrb,fresh) then table.insert(list,item) end
+                -- Announced, active showers are on the HUD and minimap for everyone.
+                local seen=eventOrb and fresh
+                local offset=planar(pos-bot.pos)
+                local distance=offset.Magnitude
+                if not seen and Personas.notices(persona,distance,kind,false,false) then
+                    local dot=(heading and distance>.1) and heading:Dot(offset.Unit) or 1
+                    if Personas.visible(distance,dot) and not (ray and workspace:Raycast(eye,pos-eye,ray)) then seen=true end
+                end
+                if seen then
+                    memory[orb]={generation=generation,at=ctx.now}
+                    table.insert(list,item)
+                else
+                    local recalled=memory[orb]
+                    if recalled and recalled.generation==generation and ctx.now-recalled.at<=Personas.MemorySeconds then table.insert(list,item) end
+                end
             end
         end
     end
+    for orb,recalled in pairs(memory) do
+        if orb.Parent~=ctx.orbs or orb:GetAttribute("Generation")~=recalled.generation or ctx.now-recalled.at>Personas.MemorySeconds then memory[orb]=nil end
+    end
+    -- Nothing in view or remembered: look around (the whole arena) rather than idle.
     if #list==0 then return all,true,all end
     return list,false,all
+end
+-- Stable per-robot, per-window error in judging hot-bank arrival time.
+local function hotNoise(bot,remaining)
+    local _,_,start=HotBank.status(remaining)
+    local h=(math.abs(bot.id)*3571+(start or 0)*7919)%1000
+    return h/500-1
 end
 -- Stable, per-robot misjudgment of an orb's worth (players misread
 -- distances and values too). Deterministic: no re-roll, so no dithering.
@@ -140,6 +178,9 @@ local function routeRate(bot,ctx,persona,first,cands,carry,capacity,bankPos,full
     local myEta=t
     local factor=pressure(bot,ctx,persona,first.orb,first.pos,myEta,first.event)
     if first.elevated then factor*=.85 end
+    -- Prefer what is ahead to a U-turn (close orbs cost little to turn for).
+    local ahead=planar(first.pos-bot.pos)
+    if bot.heading and ahead.Magnitude>6 then factor*=Personas.headingFactor(bot.heading:Dot(ahead.Unit)) end
     local eventBoost=first.event and (1+.35*persona.events) or 1
     local value=first.value*eventBoost
     local total=carry+first.value
@@ -286,7 +327,7 @@ function Brain.update(bot,ctx)
             best,bestRate,bestEta=bestRoute(bot,ctx,persona,cands,carry,capacity,bankPos,fullMode,budget,remaining)
         end
         bot.lastSight=#cands; bot.widened=widened
-        local hotOnArrival=ctx.bankContext and ctx.bankContext.primary and select(1,HotBank.status(remaining-toBank))
+        local hotOnArrival=ctx.bankContext and ctx.bankContext.primary and Personas.hotArrival(persona,remaining,toBank,hotNoise(bot,remaining))
         local reason=Personas.bankReason(persona,carry,capacity,toBank,remaining,bestRate,hotOnArrival)
         -- Mode rules decide whether this carry can or should be deposited.
         local shouldBank=policy.botBankAdvice(reason~=nil,s,ctx.remaining,ctx.teamGoal)
@@ -317,17 +358,6 @@ function Brain.update(bot,ctx)
                 local _,seconds=HotBank.status(remaining)
                 if seconds and seconds>toBank+.4 then
                     nextPlan={kind="stage",reason="hot",pos=stagePoint(bot,bankPos,ctx.captureRadius or Rules.BankRadius),untilTime=ctx.now+seconds-toBank,at=ctx.now}
-                end
-            end
-            -- Event chasers move to an announced shower before it lands.
-            local preview=w and w.preview
-            if not nextPlan and preview and preview.pos and preview.untilAt and carry<=capacity-4 and persona.events>=.5 then
-                local lead=preview.untilAt-ctx.now
-                local eta=travel(bot.pos,preview.pos,bot.profile.speed)
-                if lead>0 and eta<lead+2.5 and eta<9 and (not bestRate or persona.events>=.9 or eta<3) then
-                    local away=planar(bot.pos-preview.pos)
-                    local offset=away.Magnitude>.1 and away.Unit*4 or Vector3.zero
-                    nextPlan={kind="stage",reason="event",pos=Vector3.new(preview.pos.X,bot.pos.Y,preview.pos.Z)+offset,untilTime=ctx.now+lead+.5,at=ctx.now}
                 end
             end
             local pickup=not nextPlan and pickupChoice(bot,ctx,persona,bestRate)
@@ -383,7 +413,7 @@ function Brain.update(bot,ctx)
         -- The hot window is about to open: go in.
         if plan.reason=="hot" then
             local active,seconds=HotBank.status(remaining)
-            if active or (seconds and seconds<=toBank+.25) then out.goal=bankPos; out.banking=true; out.wait=false; out.key="bank" end
+            if active or (seconds and seconds<=toBank*(1+persona.hotError*hotNoise(bot,remaining))+.25) then out.goal=bankPos; out.banking=true; out.wait=false; out.key="bank" end
         end
     elseif plan and plan.kind=="pickup" then
         out.goal=plan.part.Position; out.key="pickup"

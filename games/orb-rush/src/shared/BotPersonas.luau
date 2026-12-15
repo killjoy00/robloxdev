@@ -21,7 +21,10 @@ local P={}
 --  bankAt      ordinary carry at which this robot heads to the bank
 --  hotMin      smallest carry worth timing for a hot-bank window
 --  hotPlan     0..1 willingness to time collection around hot windows
---  events      0..1 attraction to announced and active event showers
+--  hotSense    seconds ahead a robot pays attention to the HOT countdown
+--  hotError    0..1 size of its stable error when judging arrival time
+--  events      0..1 attraction to active event showers (no head start:
+--              robots react when a shower lands, like players)
 --  contest     0..1 aversion to orbs a rival will probably reach first
 --  depth       orbs considered per planned route (1..3)
 --  commit      fractional improvement required to abandon a plan
@@ -30,17 +33,17 @@ local P={}
 --  fill        0..1 preference for exactly full loads
 P.List={
     {key="sweeper",label="Sweeper",summary="Clears dense nearby clusters, avoids crowds and banks steady 10-point loads.",
-        speed=15.5,think=.70,glance=.38,dash=4.6,sight=28,misjudge=.38,value=.82,bankAt=10,hotMin=8,hotPlan=.25,events=.30,contest=1.0,depth=3,commit=.30,margin=3.0,powers=.45,fill=.35},
+        speed=15.5,think=.70,glance=.38,dash=4.6,sight=24,misjudge=.38,value=.82,bankAt=10,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=.30,contest=1.0,depth=3,commit=.30,margin=3.0,powers=.45,fill=.35},
     {key="hunter",label="Hunter",summary="Travels for gold and purple orbs and contests the valuable ones.",
-        speed=17.0,think=.65,glance=.44,dash=4.2,sight=40,misjudge=.38,value=1.32,bankAt=10,hotMin=8,hotPlan=.30,events=.55,contest=.45,depth=2,commit=.22,margin=2.6,powers=.55,fill=.30},
+        speed=17.0,think=.65,glance=.44,dash=4.2,sight=34,misjudge=.38,value=1.32,bankAt=10,hotMin=8,hotPlan=.30,hotSense=2,hotError=.35,events=.55,contest=.45,depth=2,commit=.22,margin=2.6,powers=.55,fill=.30},
     {key="hotshot",label="Hotshot",summary="Times returns for the 1.5x hot bank and works the ring around it.",
-        speed=16.25,think=.68,glance=.42,dash=4.4,sight=33,misjudge=.38,value=1.0,bankAt=11,hotMin=5,hotPlan=1.0,events=.30,contest=.75,depth=2,commit=.28,margin=3.0,powers=.40,fill=.30},
+        speed=16.25,think=.68,glance=.42,dash=4.4,sight=28,misjudge=.38,value=1.0,bankAt=11,hotMin=5,hotPlan=1.0,hotSense=6,hotError=.15,events=.30,contest=.75,depth=2,commit=.28,margin=3.0,powers=.40,fill=.30},
     {key="banker",label="Banker",summary="Banks small, safe loads early and never risks the final return.",
-        speed=16.25,think=.75,glance=.48,dash=4.8,sight=30,misjudge=.38,value=.95,bankAt=7,hotMin=6,hotPlan=.45,events=.20,contest=.80,depth=2,commit=.32,margin=4.5,powers=.35,fill=.15},
+        speed=16.25,think=.75,glance=.48,dash=4.8,sight=26,misjudge=.38,value=.95,bankAt=7,hotMin=6,hotPlan=.45,hotSense=3,hotError=.30,events=.20,contest=.80,depth=2,commit=.32,margin=4.5,powers=.35,fill=.15},
     {key="chaser",label="Chaser",summary="Reads event announcements, arrives early and fights for showers.",
-        speed=16.0,think=.65,glance=.40,dash=4.2,sight=35,misjudge=.38,value=1.08,bankAt=10,hotMin=8,hotPlan=.25,events=1.0,contest=.30,depth=2,commit=.22,margin=2.8,powers=.70,fill=.25},
+        speed=16.0,think=.65,glance=.40,dash=4.2,sight=30,misjudge=.38,value=1.08,bankAt=10,hotMin=8,hotPlan=.25,hotSense=2,hotError=.35,events=1.0,contest=.30,depth=2,commit=.22,margin=2.8,powers=.70,fill=.25},
     {key="hauler",label="Hauler",summary="Plans exact full loads and banks complete 12-point hauls.",
-        speed=16.5,think=.70,glance=.44,dash=4.6,sight=33,misjudge=.38,value=1.0,bankAt=12,hotMin=12,hotPlan=.40,events=.40,contest=.65,depth=3,commit=.30,margin=3.2,powers=.40,fill=1.0},
+        speed=16.5,think=.70,glance=.44,dash=4.6,sight=28,misjudge=.38,value=1.0,bankAt=12,hotMin=12,hotPlan=.40,hotSense=2.5,hotError=.30,events=.40,contest=.65,depth=3,commit=.30,margin=3.2,powers=.40,fill=1.0},
 }
 P.ByKey={}
 for index,persona in ipairs(P.List) do persona.index=index; P.ByKey[persona.key]=persona end
@@ -49,6 +52,20 @@ for index,persona in ipairs(P.List) do persona.index=index; P.ByKey[persona.key]
 function P.profile(index)
     local p=P.List[(index-1)%#P.List+1]
     return {speed=p.speed,think=p.think,dash=p.dash,threshold=p.bankAt,bias=p.value,persona=p}
+end
+-- Player-like vision: a wide cone ahead plus a small all-round radius
+-- (what is right beside you), within sight range and line of sight; orbs
+-- seen recently are remembered for a few seconds.
+P.ViewDot=math.cos(math.rad(100)) -- 200 degree field of view
+P.NearSense=8
+P.MemorySeconds=5
+function P.visible(distance,dot)
+    return distance<=P.NearSense or dot>=P.ViewDot
+end
+-- Players prefer what is ahead of them to U-turns: route value scales from
+-- 0.78 (directly behind) to 1 (straight ahead).
+function P.headingFactor(dot)
+    return .78+.22*(math.clamp(dot,-1,1)+1)/2
 end
 -- Perception: whether an orb is noticed this decision. Purple orbs stand
 -- out from further away; announced/active event orbs are known everywhere.
@@ -111,6 +128,15 @@ function P.bankReason(persona,carry,capacity,toBank,remaining,bestRate,hotOnArri
     if persona.fill<.9 and toBank<=1.1 and carry>=math.max(4,persona.bankAt*.55) then return "passing" end
     return nil
 end
+-- Players see the HOT countdown but judge their own arrival roughly. A robot
+-- only plans for a window that is open or opens within its attention span,
+-- and estimates its travel time with a stable personal error (noise -1..1).
+function P.hotArrival(persona,remaining,toBank,noise)
+    local active,seconds=HotBank.status(remaining)
+    if not active and (not seconds or seconds>persona.hotSense) then return false end
+    local eta=toBank*(1+persona.hotError*math.clamp(noise or 0,-1,1))
+    return (HotBank.status(remaining-eta))==true
+end
 -- Hot-bank timing for a robot with a load: the next window, seconds until it
 -- opens (0 if open now) and whether an arrival after `eta` seconds is paid.
 function P.hotWindow(remaining,eta)
@@ -124,7 +150,7 @@ function P.stagingBudget(persona,remaining,carry)
     if persona.hotPlan<.75 or carry<persona.hotMin then return nil end
     local active,seconds=HotBank.status(remaining)
     if active then return 0 end
-    if not seconds or seconds>14 then return nil end
+    if not seconds or seconds>persona.hotSense*2 then return nil end
     return seconds+HotBank.duration-.6
 end
 -- Co-op pacing. Robots fill their fair share of the shared vault freely (the

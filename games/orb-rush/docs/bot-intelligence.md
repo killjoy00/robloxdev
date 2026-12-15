@@ -53,10 +53,16 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
   new one is better by its playstyle's `commit` margin (22–32 %), or the plan
   becomes invalid (orb taken, capacity changed, load banked, path failed). It
   re-plans on its own cadence (0.65–0.75 s), not every tick.
-- **Bounded awareness.** Ordinary orbs are noticed within 28–40 studs (purple
-  1.45×, gold 1.15×); announced and active event showers are known everywhere,
-  as they are to players. If nothing is in view the robot looks across the arena
-  rather than idling.
+- **Player-like vision.** A robot sees what a player would: a 200° cone ahead
+  plus anything within 8 studs, within its sight range (24–34 studs; purple
+  1.45×, gold 1.15×) and only with a clear line of sight, so orbs behind walls
+  or up on platforms are found by moving around. Orbs it has seen stay in its
+  memory for 5 s, so it will turn back for one it passed. Active event
+  showers are known everywhere, as they are on the HUD and minimap. If nothing
+  is in view or remembered it looks across the arena rather than idling.
+- **Prefer what is ahead.** Route value scales from 1 straight ahead to 0.78
+  directly behind (beyond 6 studs), so robots flow forward instead of
+  U-turning for a slightly better orb.
 - **Multi-orb routes.** For the best few first targets, a route is extended by
   nearby orbs that still fit (`depth` 2–3) and scored as value per second,
   charging only this load's share of the return trip. Exact full loads earn a
@@ -70,7 +76,10 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
   legitimate races for valuable orbs and showers still happen, and nothing is
   reserved. Pickup arbitration is untouched.
 - **Banking.** Reasons, in order: not enough time left (playstyle `margin`),
-  full, a hot window on arrival with a big enough load, the playstyle
+  full, a hot window on arrival with a big enough load (judged like a player:
+  only for a window open or opening within the robot's `hotSense`, 2–3 s for
+  most and 6 s for Hotshot, with a stable personal error of 15–35 % in its own
+  travel-time estimate), the playstyle
   threshold, nothing in view fits the remaining capacity, or passing the bank
   with a respectable load. A near-free orb almost on the way may be picked up
   first. Mode rules (`botBankAdvice`) still decide whether a deposit is allowed.
@@ -104,7 +113,7 @@ Shared/BotPersonas (pure)     six playstyles + deterministic decision arithmetic
 | Bolt | Hunter | Widest sight, strong preference for gold/purple, still contests valuable orbs |
 | Comet | Hotshot | Times loads for the 1.5× windows from 5 points, collects only routes that finish in time, stages outside the circle |
 | Pixel | Banker | Banks at 7, largest safety margin, low event appetite |
-| Echo | Chaser | Moves to announced shower locations before they land, least contest-averse, likes powers |
+| Echo | Chaser | Strongest pull toward showers once they land (no head start), least contest-averse, likes powers |
 | Dash | Hauler | Plans exact 12-point loads (3-orb routes), banks full hauls |
 
 Speeds are 15.5–17.0 studs/s, average 16.25 (players run 20; old robots 16–21, average 18.5). The owner chose to ease the first calibration (average 16.75) by 0.5 stud/s; see "Owner easing" under Benchmarks. Differences
@@ -287,6 +296,18 @@ capture limitation recorded in earlier PRs; the owner has a manual workaround).
 Robot motion and animation were therefore verified from runtime state, not from
 images. Not covered live: Vault Hunt, Full Haul, Co-op and Power Rush (covered
 by the benchmark), mobile/controller, multiplayer servers.
+
+## Player-like perception (run 6)
+
+Owner direction: make robots act as much like real players as possible,
+without slowing them or adding pauses. Robots now see with a 200° cone,
+line of sight and a 5 s memory, prefer orbs ahead of them, judge hot-bank
+timing like a player, and get no head start on showers; sight is about 15 %
+shorter. On run 5's seeds (`results/full-run-6-player-like.md`): no-progress
+time 2.9 → 0.7 s, bad clustering 2.1 → 0.3 s, reversals 4.6 → 3.7, but the best
+robot per match rose 170.8 → 175.8 and the mean robot 144 → 153. Hot deposits
+were already near the chance rate, so the hot-timing change does not lower
+scores. Lowering the top robot further needs a different lever (owner decision).
 
 ## Review fix: co-op pacing counts every seated human
 

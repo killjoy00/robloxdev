@@ -995,6 +995,19 @@ do
     assert(P.bankReason(P.ByKey.hotshot,5,12,3,60,1,true)=="hot" and P.bankReason(sweeper,5,12,3,60,1,true)==nil)
     assert(P.bankReason(sweeper,6,12,1,60,1,false)=="passing")
     assert(P.bankReason(hauler,9,12,1,60,1,true)==nil,"haulers finish the load")
+    -- Player-like vision and turning preference.
+    assert(P.visible(P.NearSense-1,-1),"what is right beside you is seen")
+    assert(P.visible(20,1) and P.visible(20,0) and not P.visible(20,-.5),"200 degree cone ahead, nothing behind")
+    assert(P.headingFactor(1)==1 and math.abs(P.headingFactor(-1)-.78)<1e-9 and P.headingFactor(0)<1 and P.headingFactor(0)>.78)
+    assert(P.MemorySeconds>=3 and P.MemorySeconds<=8)
+    -- Hot timing: only within the attention span, with a personal estimate.
+    -- Window opens at 60 s remaining; a robot 4 s from the bank at 64 s.
+    assert(P.hotArrival(P.ByKey.hotshot,64,4,0),"the specialist plans 4 s ahead")
+    assert(not P.hotArrival(sweeper,64,4,0),"others are not watching the countdown that far ahead")
+    assert(not P.hotArrival(P.ByKey.hotshot,64,4,-1) and P.hotArrival(P.ByKey.hotshot,64,4,1),"arrival estimates are imperfect")
+    assert(P.hotArrival(sweeper,61,1.5,0) and P.hotArrival(sweeper,73,1,0),"an open or imminent window is noticed")
+    for _,p in ipairs(P.List) do assert(p.hotSense>=1 and p.hotSense<=8 and p.hotError>=0 and p.hotError<.5) end
+    assert(most("hotSense")=="hotshot" and least("hotError")=="hotshot")
     -- Hot staging only for the hot-bank specialist, only near a window.
     local hot=P.ByKey.hotshot
     assert(P.stagingBudget(sweeper,62,9)==nil and P.stagingBudget(hot,62,2)==nil)
