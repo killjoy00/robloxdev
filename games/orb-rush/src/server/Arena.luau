@@ -130,12 +130,15 @@ local function pad(parent,pos,kind)
     -- can be turned to face its launch heading wherever the pad is placed.
     local rel={}
     for _,p in ipairs(group:GetDescendants()) do if p:IsA("BasePart") then rel[p]=CFrame.new(pos):ToObjectSpace(p.CFrame) end end
-    symbol.Rotation=kind=="jump" and 0 or -90
-    return {pos=pos,kind=kind,folder=group,rel=rel,dir=-Vector3.zAxis}
+    symbol.Rotation=kind=="jump" and 90 or 0
+    return {pos=pos,kind=kind,folder=group,rel=rel,dir=kind=="jump" and -Vector3.zAxis or nil}
 end
--- Every pad launches along a fixed heading, toward the central bank, and its
--- arrow is turned to show that heading. Called whenever a pad moves.
+-- Jump pads launch along a fixed heading, toward the central bank, and their
+-- arrow is turned to show that heading. Speed pads boost whichever way the
+-- runner is already moving, so they keep their default facing and no heading.
+-- Called whenever a pad moves.
 function Arena.orientPad(pad)
+    if pad.kind~="jump" then pad.dir=nil; return end
     local flat=Vector3.new(-pad.pos.X,0,-pad.pos.Z)
     pad.dir=flat.Magnitude>1 and flat.Unit or -Vector3.zAxis
     local frame=CFrame.lookAt(pad.pos,pad.pos+pad.dir)

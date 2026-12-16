@@ -24,11 +24,11 @@ function D.step(map,root,hum,st,t,emit)
         for _,pad in ipairs(map.pads) do
             if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<1.6 then
                 st.padAt=t+2
-                -- Pads launch along their own heading, the way the arrow points.
-                local heading=pad.dir or planar(root.AssemblyLinearVelocity)
-                if heading.Magnitude<.5 then heading=planar(root.CFrame.LookVector) end
-                heading=heading.Magnitude>.01 and heading.Unit or Vector3.zAxis
                 if pad.kind=="jump" then
+                    -- Jump pads launch along their own heading, the way the arrow points.
+                    local heading=pad.dir or planar(root.AssemblyLinearVelocity)
+                    if heading.Magnitude<.5 then heading=planar(root.CFrame.LookVector) end
+                    heading=heading.Magnitude>.01 and heading.Unit or Vector3.zAxis
                     local origin=root.Position-Vector3.new(0,3,0)
                     local direction=heading
                     local flight={entry=origin,direction=direction,vertical=66}
@@ -44,7 +44,8 @@ function D.step(map,root,hum,st,t,emit)
                 else
                     if t>=st.boostUntil then st.boostStart=t end
                     st.boostUntil=t+1.25; hum.WalkSpeed=34
-                    root.AssemblyLinearVelocity=heading*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
+                    local direction=planar(root.AssemblyLinearVelocity)
+                    if direction.Magnitude>.5 then root.AssemblyLinearVelocity=direction.Unit*34+Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
                 end
                 emit(pad.kind,root.Position,root.AssemblyLinearVelocity,t); return pad.kind
             end
