@@ -2,6 +2,7 @@
 -- from real static/swept geometry, then solve complete layouts without making
 -- Instances. Materialization is separate; failed plans never start a match.
 local RS=game:GetService("ReplicatedStorage")
+local Shape=require(RS.Shared.ArenaShape)
 local ModeRegistry=require(RS.Shared.ModeRegistry)
 local C=require(script.Parent.ArenaClarity)
 local Identity=require(RS.Shared.IdentityRules)
@@ -80,7 +81,7 @@ function P.catalog(map,id)
         return hit and math.abs(hit.Position.Y-p.Y)<.55
     end
     local function safe(p,r,h)
-        return math.abs(p.X)<=49 and math.abs(p.Z)<=49 and not C.obstruction({x=p.X,y=p.Y,z=p.Z,radius=r,height=h},solids)
+        return math.abs(p.X)<=49 and math.abs(p.Z)<=49 and Shape.margin(id,p.X,p.Z)>=r and not C.obstruction({x=p.X,y=p.Y,z=p.Z,radius=r,height=h},solids)
     end
     local fixed={}
     table.insert(fixed,P.foot("bank","bank",Vector3.zero,nil,9,2))

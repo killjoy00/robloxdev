@@ -1106,3 +1106,74 @@ do
     assert(total<180)
     print("ORB_BOT_PERSONA_PASS")
 end
+do
+    -- Arena outlines: every authored gameplay site stays inside its arena's
+    -- walkable outline with room to spare, and the floor triangulation
+    -- covers exactly the outline.
+    local Shape=require("../src/shared/ArenaShape")
+    local Layout=require("../src/shared/ArenaLayoutPlan")
+    local Identity=require("../src/shared/IdentityRules")
+    local Mechanics=require("../src/shared/MechanicRules")
+    local function need(id,x,z,m,what)
+        local got=Shape.margin(id,x,z)
+        assert(got>=m,string.format("%s %s at %.1f,%.1f has %.2f < %.2f",id,what,x,z,got,m))
+    end
+    local function box(id,x0,x1,z0,z1,m,what)
+        for i=0,8 do for j=0,8 do need(id,x0+(x1-x0)*i/8,z0+(z1-z0)*j/8,m,what) end end
+    end
+    local seen={}
+    for id in pairs(Layout.Maps) do
+        assert(Shape.has(id),"missing outline "..id); seen[id]=true
+        need(id,0,0,12,"bank")
+        for i=0,11 do need(id,27*math.cos(i*math.pi/6),27*math.sin(i*math.pi/6),4,"spawn") end
+        for _,v in ipairs({{-15,-20},{15,-20},{0,24}}) do need(id,v[1],v[2],11,"vault stop") end
+        for _,spec in ipairs(Layout.Maps[id].decks) do
+            local name,x,z,w,d,_,axis,run=table.unpack(spec)
+            if axis=="x" then box(id,x-w/2-run,x+w/2+run,z-d/2,z+d/2,1,name) else box(id,x-w/2,x+w/2,z-d/2-run,z+d/2+run,1,name) end
+        end
+        for _,h in ipairs(Layout.Maps[id].hotspots) do need(id,h[1],h[2],6,"event hotspot") end
+        local cfg=Identity.Config[id]
+        for _,n in ipairs(cfg.nodes) do need(id,n[1],n[3],6,"vault leg") end
+        for _,r in ipairs(cfg.rings) do
+            for k=-10,10,2 do need(id,r[1]+r[3]*k,r[2]+r[4]*k,3,"flight ring lane") end
+        end
+        local mech=Mechanics.Config[id]
+        if mech.kind=="shuttle" then
+            -- Legacy shuttle fixture: full deck sweep at its terminal row.
+            box(id,mech.x-Mechanics.ShuttleHalfTravel-4,mech.x+Mechanics.ShuttleHalfTravel+4,mech.z-3.5,mech.z+3.5,1,"shuttle sweep")
+        else
+            box(id,mech.x-5,mech.x+5,mech.z-11,mech.z+11,1,"mechanism lane")
+        end
+        -- Bank-cut runway: seeds near the edge, the terrace wall row and
+        -- both measured walking bypasses (RoutePlan.ReturnCut geometry).
+        if id~="sky" and id~="frost" then
+            local s=id=="harbor" and 1 or -1
+            box(id,-3.5,3.5,s*51,s*55.6,.2,"bank cut seeds")
+            box(id,-31.6,31.6,s*38,s*43,.5,"bank cut wall row")
+            for side=-1,1,2 do for t=0,10 do
+                local u=t/10
+                need(id,side*(31.6*u+2*(1-u)),s*(43.3*u+54*(1-u)),1.6,"bank cut bypass")
+            end end
+        end
+        -- Floor triangles exactly tile the outline.
+        local sum=0
+        for _,t in ipairs(Shape.triangles(id)) do
+            local a,b,c=t[1],t[2],t[3]
+            local area=((b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]))/2
+            assert(area>0,"inverted floor triangle "..id)
+            sum+=area
+        end
+        assert(math.abs(sum-Shape.area(id))<1e-6,"floor coverage "..id)
+        assert(Shape.area(id)>.75*114*114,"arena too small "..id)
+        -- Outward normals point away from the interior.
+        for _,e in ipairs(Shape.edges(id)) do
+            local mx,mz=(e.a[1]+e.b[1])/2,(e.a[2]+e.b[2])/2
+            assert(Shape.inside(id,mx-e.nx*.3,mz-e.nz*.3) and not Shape.inside(id,mx+e.nx*.3,mz+e.nz*.3),"edge normal "..id)
+        end
+        -- Every arena has its own silhouette.
+        assert(not Shape.inside(id,55,55) or not Shape.inside(id,-55,-55) or not Shape.inside(id,55,-55),"square corners "..id)
+        assert(Shape.boxClear(id,70,70,3,3,.2) and not Shape.boxClear(id,0,0,3,3,.2))
+    end
+    for _,id in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do assert(seen[id]) end
+    print("ORB_ARENA_SHAPE_PASS")
+end

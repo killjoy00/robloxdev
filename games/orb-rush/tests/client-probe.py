@@ -11,6 +11,7 @@ out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
     ("HotBank","src/shared/HotBank.luau",{}),
+    ("ArenaShape","src/shared/ArenaShape.luau",{}),
     ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
     ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
@@ -75,6 +76,13 @@ for name,path,replacements in modules:
         if old in code:
             assert code.count(old)==1,(path,old)
             code=code.replace(old,"__ModeRegistry")
+    for old in (
+        'require(RS.Shared.ArenaShape)',
+        'require(game:GetService("ReplicatedStorage").Shared.ArenaShape)',
+    ):
+        if old in code:
+            assert code.count(old)==1,(path,old)
+            code=code.replace(old,"__ArenaShape")
     for old,new in replacements.items():
         assert code.count(old)==1,(path,old)
         code=code.replace(old,"__"+new)

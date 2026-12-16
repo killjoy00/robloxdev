@@ -9,6 +9,7 @@ out=Path(sys.argv[1])
 modules=[
     ("Rules","src/shared/Rules.luau",{}),
     ("HotBank","src/shared/HotBank.luau",{}),
+    ("ArenaShape","src/shared/ArenaShape.luau",{}),
     ("ModeBase","src/shared/ModeBase.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("ModeSolo","src/shared/ModeSolo.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase"}),
     ("ModeTeams","src/shared/ModeTeams.luau",{'if script then require(script.Parent.ModeBase) else require("./ModeBase")':"ModeBase",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
@@ -44,6 +45,7 @@ modules=[
     ("EnvironmentStory","src/server/EnvironmentStory.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
     ("LobbyArt","src/server/LobbyArt.luau",{"require(script.Parent.ImportedModels)":"Imported"}),
     ("OrbJewels","src/server/OrbJewels.luau",{}),
+    ("ArenaOutline","src/server/ArenaOutline.luau",{}),
     ("Arena","src/server/Arena.luau",{
         'require(script.Parent:WaitForChild("ArenaLook"))':"ArenaLook",
         'require(script.Parent:WaitForChild("SignatureArt"))':"SignatureArt",
@@ -54,6 +56,7 @@ modules=[
         'require(script.Parent:WaitForChild("StageMechanics"))':"StageMechanics",
         'require(script.Parent:WaitForChild("ImportedModels"))':"Imported",
         'require(script.Parent:WaitForChild("OrbJewels"))':"OrbJewels",
+        'require(script.Parent:WaitForChild("ArenaOutline"))':"ArenaOutline",
     }),
     ("RushFeatures","src/server/RushFeatures.luau",{"require(RS.Shared.RushRules)":"RushRules","require(RS.Shared.Rules)":"Rules","require(script.Parent.ArenaClarity)":"ArenaClarity"}),
     ("ArenaKinetics","src/server/ArenaKinetics.luau",{}),
@@ -93,6 +96,13 @@ for name,path,replacements in modules:
         if old in s:
             assert s.count(old)==1,(path,old)
             s=s.replace(old,"__ModeRegistry")
+    for old in (
+        'require(RS.Shared.ArenaShape)',
+        'require(game:GetService("ReplicatedStorage").Shared.ArenaShape)',
+    ):
+        if old in s:
+            assert s.count(old)==1,(path,old)
+            s=s.replace(old,"__ArenaShape")
     for old,new in replacements.items():
         assert s.count(old)==1,(path,old)
         # Use a unique alias to avoid a same-name declaration shadowing the input.
