@@ -1,6 +1,7 @@
 -- Arena-specific movement and atmosphere. Every gameplay position is
 -- screened against real arena geometry before rendering or activation.
 local RS=game:GetService("ReplicatedStorage")
+local Shape=require(RS.Shared.ArenaShape)
 local ModeRegistry=require(RS.Shared.ModeRegistry)
 local I=require(RS.Shared.IdentityRules)
 local C=require(script.Parent.ArenaClarity)
@@ -221,7 +222,10 @@ function D.build(map,id,mode)
     -- Identity-specific edge lights are low-profile and never strobe.
     for _,side in ipairs({-1,1}) do
         for j=1,3 do
-            local x=side*56; local z=-32+(j-1)*32
+            local z=-32+(j-1)*32
+            -- Sit just inside the outline wall on this row.
+            local reach=math.min(math.abs(Shape.edgeX(id,side,z-4.5)),math.abs(Shape.edgeX(id,side,z)),math.abs(Shape.edgeX(id,side,z+4.5)))
+            local x=side*(reach-1.0)
             local p=make(folder,cfg.name.." edge signal",Vector3.new(.34,.08,9),CFrame.new(x,.06,z),color,1)
             table.insert(state.signals,p)
         end

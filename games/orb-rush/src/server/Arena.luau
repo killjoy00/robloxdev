@@ -9,6 +9,7 @@ local LayoutPlan=require(game:GetService("ReplicatedStorage").Shared.ArenaLayout
 local StageMechanics=require(script.Parent:WaitForChild("StageMechanics"))
 local Imported=require(script.Parent:WaitForChild("ImportedModels"))
 local Jewels=require(script.Parent:WaitForChild("OrbJewels"))
+local Outline=require(script.Parent:WaitForChild("ArenaOutline"))
 Imported.preload()
 local Arena = {}
 Arena.Bank = Vector3.new(0,0,0)
@@ -138,20 +139,9 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     local map=Instance.new("Folder"); map.Name=theme.name; map.Parent=parent
     Look.light(id,theme)
     local floorColor,markColor=Signature.palette(id)
-    -- Retain the original Slate collision/physical material on every map.
-    flat(map,"Main competition deck",0,-1,0,116,2,116,floorColor,Enum.Material.Slate,true)
-    flat(map,"Lower structure",0,-4,0,119,4,119,theme.ground:Lerp(Color3.new(0,0,0),.35),Enum.Material.Metal,true)
-    for _,side in ipairs({-1,1}) do
-        flat(map,"Boundary",side*58,1.5,0,1.8,3,116,theme.ground,Enum.Material.Metal,true)
-        flat(map,"Boundary",0,1.5,side*58,116,3,1.8,theme.ground,Enum.Material.Metal,true)
-        local edge=theme.ground:Lerp(theme.accent,.36)
-        flat(map,"Rail",side*57,3.2,0,.35,.25,116,edge,Enum.Material.SmoothPlastic,false)
-        flat(map,"Rail",0,3.2,side*57,116,.25,.35,edge,Enum.Material.SmoothPlastic,false)
-        -- Short cardinal strips preserve orientation without glowing along
-        -- the whole boundary. They never collide or occlude a pickup.
-        flat(map,"Sector accent",side*57,3.36,0,.35,.08,9,theme.accent,Enum.Material.SmoothPlastic,false)
-        flat(map,"Sector accent",0,3.36,side*57,9,.08,.35,theme.accent,Enum.Material.SmoothPlastic,false)
-    end
+    -- Each arena has its own walkable outline (shared ArenaShape). The floor
+    -- keeps the original Slate physical material on every map.
+    local outline=Outline.build(map,id,theme,floorColor,part)
     -- One uninterrupted matte field. No decorative grids, overlapping
     -- material overlays, lane carpets or mosaic art under the gameplay.
     local pads,hotspots,spawns={}, {}, {}
@@ -228,7 +218,7 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     end
     -- No floating map names or mode marquees over the field; the HUD names
     -- the map and mode. Low edge stripes remain useful for orientation.
-    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,legacyShortcuts=legacyShortcuts==true,topology=topology,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
+    local result={folder=map,pads=pads,hotspots=hotspots,spawns=spawns,orbNodes=orbNodes,beam=beam,centerBank=centerBank,landmarks=landmarks,mechanism=mechanism,legacyShortcuts=legacyShortcuts==true,topology=topology,arenaId=id,outline=outline,vaults={Vector3.new(table.unpack(Plan.vaults[1])),Vector3.new(table.unpack(Plan.vaults[2])),Vector3.new(table.unpack(Plan.vaults[3]))},scenery=scenic}
     if not legacyShortcuts then
         result.bankCut=Routes.bankCut(result,id,theme,part,Clarity)
         if result.bankCut then table.insert(landmarks,1,{name="Bank cut",pos=result.bankCut.entry}) end
@@ -291,11 +281,18 @@ function Arena.modeArt(map,mode)
     }
     local spec=specs[mode] or specs.solo
     local folder=Instance.new("Folder"); folder.Name="Mode visual identity"; folder.Parent=map.folder
-    for side=-1,1,2 do
-        for i=1,6 do
-            local color=(ModeRegistry.get(mode).teamPlay) and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
-            local z=-30+(i-1)*12
-            flat(folder,"Mode fascia",side*57.1,2.6,z,.18,.20,8,color,Enum.Material.Neon,false).Transparency=.30
+    -- Fascia strips run along the inner face of the side walls, whatever
+    -- the outline's shape.
+    local i=0
+    for _,e in ipairs(map.outline.edges) do
+        if math.abs(e.nx)>.7 and e.len>=9 then
+            local a=Vector3.new(e.a[1],0,e.a[2]); local dir=Vector3.new(e.dx,0,e.dz); local out=Vector3.new(e.nx,0,e.nz)
+            for k=1,math.floor(e.len/12) do
+                i+=1
+                local color=(ModeRegistry.get(mode).teamPlay) and (i%2==0 and Arena.Colors.cyan or Arena.Colors.gold) or spec.color
+                local p=a+dir*((k-.5)*e.len/math.floor(e.len/12))-out*.02+Vector3.new(0,2.6,0)
+                part(folder,"Mode fascia",Vector3.new(.18,.20,8),CFrame.lookAt(p,p+dir),color,Enum.Material.Neon,false).Transparency=.30
+            end
         end
     end
 end

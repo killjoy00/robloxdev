@@ -3,6 +3,7 @@ local HotBank=require(game:GetService("ReplicatedStorage").Shared.HotBank)
 -- Lightweight radar with orientation, active/preview event marks and bank symbols.
 -- No replicated geometry, remotes or extra scoring information.
 local UI=require(script.Parent.UI)
+local Shape=require(game:GetService("ReplicatedStorage").Shared.ArenaShape)
 local Map={}
 function Map.create(gui)
     local frame=UI.card(gui,"Arena minimap",UDim2.fromOffset(8,170),UDim2.fromOffset(104,104))
@@ -17,6 +18,24 @@ function Map.create(gui)
         UI.new("Frame",plot,{Name="Grid",Position=UDim2.new(0,0,fraction,0),Size=UDim2.new(1,0,0,1),BackgroundColor3=c.stroke,BackgroundTransparency=.80,BorderSizePixel=0})
     end
     local points={}
+    -- The arena's own outline, redrawn when the map or the plot size changes.
+    local outline=UI.new("Folder",plot,{Name="Arena outline"})
+    local drawnFor=nil
+    local function drawOutline(mapId)
+        local size=plot.AbsoluteSize
+        local key=tostring(mapId)..":"..size.X..":"..size.Y
+        if key==drawnFor then return end
+        drawnFor=key
+        outline:ClearAllChildren()
+        if not mapId or not Shape.has(mapId) or size.X<=0 or size.Y<=0 then return end
+        for _,e in ipairs(Shape.edges(mapId)) do
+            local dx=size.X*(e.b[1]-e.a[1])/124; local dz=size.Y*(e.b[2]-e.a[2])/124
+            UI.new("Frame",outline,{Name="Edge",AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromScale(.5+(e.a[1]+e.b[1])/248,.5+(e.a[2]+e.b[2])/248),
+                Size=UDim2.fromOffset(math.sqrt(dx*dx+dz*dz)+1,1.5),Rotation=math.deg(math.atan2(dz,dx)),
+                BackgroundColor3=c.white,BackgroundTransparency=.45,BorderSizePixel=0,ZIndex=2})
+        end
+    end
     local function dot(id,color,size,shape)
         local p=UI.new("Frame",plot,{Name=id,AnchorPoint=Vector2.new(.5,.5),Size=UDim2.fromOffset(size,size),BackgroundColor3=color,
             BorderSizePixel=0,Visible=false,ZIndex=3})
@@ -46,6 +65,7 @@ function Map.create(gui)
         local show=state and state.playing and root
         frame.Visible=show~=nil and show~=false
         if not show then return end
+        drawOutline(state.mapId)
         position("You",root.Position)
         local direction=root.CFrame.LookVector
         headingArrow.Rotation=math.deg(math.atan2(direction.X,-direction.Z))

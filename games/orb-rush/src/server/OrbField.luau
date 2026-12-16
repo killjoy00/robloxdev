@@ -6,6 +6,7 @@ local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
 local Rush=require(RS.Shared.RushRules)
+local Shape=require(RS.Shared.ArenaShape)
 local Pool=require(script.Parent.OrbPool)
 local Placement=require(script.Parent.FeaturePlacement)
 local Field={}
@@ -46,6 +47,8 @@ function Field.create(orbFolder,rng,context,clock)
     end
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
+        -- Keep collectibles off the outline walls on every arena shape.
+        if Shape.margin(map.arenaId,pos.X,pos.Z)<3.2 then return false end
         if not Placement.orbFree(map.plan,pos,elevated) then return false end
         if map.plan and map.identity and (ModeRegistry.get(map.identity.mode).movingVault) and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include

@@ -3,6 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Tags=game:GetService("CollectionService")
 local P=require(RS.Shared.ClarityPlan)
+local Shape=require(RS.Shared.ArenaShape)
 local C={}
 function C.bounds(p)
     local s=p.Size*.5; local cf=p.CFrame
@@ -91,6 +92,10 @@ function C.obstruction(zone,solids)
     end
     return nil
 end
+-- Distance from a floor point to the arena's walkable outline edge.
+function C.margin(map,pos)
+    return Shape.margin(map.arenaId,pos.X,pos.Z)
+end
 function C.padZone(pos)
     return {x=pos.X,y=pos.Y,z=pos.Z,radius=P.padRadius,height=P.padHeadroom}
 end
@@ -99,7 +104,7 @@ function C.placeVaults(map)
     local moves=0
     for i,origin in ipairs(map.vaults) do
         local function clear(pos)
-            if math.abs(pos.X)>47 or math.abs(pos.Z)>47 or pos.Magnitude<21 then return false end
+            if math.abs(pos.X)>47 or math.abs(pos.Z)>47 or pos.Magnitude<21 or C.margin(map,pos)<P.bankRadius+1 then return false end
             for j,other in ipairs(map.vaults) do if i~=j and (pos-other).Magnitude<21 then return false end end
             return not C.obstruction({x=pos.X,y=pos.Y,z=pos.Z,radius=P.bankRadius,height=P.bankHeadroom},solids)
         end
@@ -124,7 +129,7 @@ function C.placeSpawns(map)
     local moves=0
     for i,origin in ipairs(map.spawns) do
         local function clear(pos)
-            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or Vector3.new(pos.X,0,pos.Z).Magnitude<15 then return false end
+            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or Vector3.new(pos.X,0,pos.Z).Magnitude<15 or C.margin(map,pos)<3 then return false end
             for j,other in ipairs(map.spawns) do if i~=j and (pos-other).Magnitude<5 then return false end end
             return not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=2.1,height=6},solids)
         end
@@ -154,7 +159,7 @@ function C.eventSite(map,rng,exclude,orbs,radius)
     for i=#candidates,2,-1 do local j=rng:NextInteger(1,i); candidates[i],candidates[j]=candidates[j],candidates[i] end
     local function flat(p) return Vector3.new(p.X,0,p.Z) end
     for _,pos in ipairs(candidates) do
-        local safe=pos.Magnitude>=22 and not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=radius+1,height=6},solids)
+        local safe=pos.Magnitude>=22 and C.margin(map,pos)>=radius+2 and not C.obstruction({x=pos.X,y=0,z=pos.Z,radius=radius+1,height=6},solids)
         if map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<19+radius and math.abs(pos.Z-map.mechanism.origin.Z)<13+radius then safe=false end
         for _,p in ipairs(exclude or {}) do if (flat(p)-pos).Magnitude<radius+12 then safe=false end end
         for _,p in ipairs(map.pads) do if p.pos.Y<3 and (flat(p.pos)-pos).Magnitude<radius+8 then safe=false end end
@@ -179,7 +184,7 @@ function C.placePads(map)
         if pad.pos.Y>.1 then table.insert(placed,pad); continue end -- raised pads use their authored supporting decks
         local origin=pad.pos
         local function clear(pos)
-            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or C.obstruction(C.padZone(pos),solids) then return false end
+            if math.abs(pos.X)>49 or math.abs(pos.Z)>49 or C.margin(map,pos)<P.padRadius or C.obstruction(C.padZone(pos),solids) then return false end
             if pos.Magnitude<22 then return false end
             if map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<19 and math.abs(pos.Z-map.mechanism.origin.Z)<13 then return false end
             for _,other in ipairs(rng and placed or map.pads) do
