@@ -107,9 +107,10 @@ local function match(modeName,seed,baseline)
     __StageMechanics.step(map.mechanism,0,{})
     assert(__RushFeatures.spawnCapacity(map.rush,map,field,0,90))
     -- A full 15-player server: every arena must hold the largest ordinary supply.
+    field.setContestants(__Rules.MaxPlayers)
     local fullCount=field.seed(__Match.MaxSupply)
     assert(fullCount==__Match.MaxSupply,stressArena.." "..mode.." full-server supply "..tostring(fullCount).."/"..__Match.MaxSupply)
-    field.clear()
+    field.clear(); field.setContestants(__Rules.TargetPlayers)
     local count,required=field.seed(60)
     assert(count==60 and required==#map.orbNodes+2,stressArena.." "..mode.." initial supply "..count.."/"..required)
     local initial={}

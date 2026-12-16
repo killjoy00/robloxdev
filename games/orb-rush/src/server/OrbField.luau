@@ -14,10 +14,12 @@ local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context,clock)
     clock=clock or function() return workspace:GetServerTimeNow() end
     local self={}
-    -- Pool: the largest ordinary supply plus a twelve-orb shower and
-    -- transport/route headroom.
-    local limit=Match.MaxSupply+15
-    local pool=Pool.create(orbFolder,limit)
+    -- Live-orb cap: the round's ordinary supply plus 30 for showers, transport
+    -- and route rewards (90 for six seats, as before). The pool is sized for a
+    -- full server. Main sets the contestant count at each round start.
+    local limit=Match.supply(Rules.TargetPlayers)+30
+    local pool=Pool.create(orbFolder,Match.MaxSupply+30)
+    function self.setContestants(count) limit=Match.supply(count)+30 end
     local storm={}
     local transport=nil
     function self.destroy() self.clear(); pool.destroy() end

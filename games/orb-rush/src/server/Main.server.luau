@@ -721,6 +721,7 @@ local function begin()
     round+=1; previousPlayedMap=mapId
     local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
+    field.setContestants(count)
     coopBank,coopGoal=0,ModeRegistry.get(mode).roundGoal(count)
     local function startPos(i)
         -- Use the actual positions verified by ArenaClarity. With more
