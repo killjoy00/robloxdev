@@ -16,7 +16,8 @@ function Field.create(orbFolder,rng,context,clock)
     local self={}
     -- Pool: the largest ordinary supply plus a twelve-orb shower and
     -- transport/route headroom.
-    local pool=Pool.create(orbFolder,Match.MaxSupply+15)
+    local limit=Match.MaxSupply+15
+    local pool=Pool.create(orbFolder,limit)
     local storm={}
     local transport=nil
     function self.destroy() self.clear(); pool.destroy() end
@@ -85,7 +86,7 @@ function Field.create(orbFolder,rng,context,clock)
     end
     function self.spawn(kind,spot,elevated)
         local map,phase,remaining,active=context()
-        if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=90 then return nil end
+        if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=limit then return nil end
         kind=kind or Rules.kind(rng:NextNumber(),remaining)
         -- Reward distance is measured from the central bank, not the player.
         -- The moving vault and temporary relay are deliberately exceptions.
@@ -159,7 +160,7 @@ function Field.create(orbFolder,rng,context,clock)
             local kind=i%3==0 and "purple" or "gold"
             local candidate=pos+Vector3.new(x,2.1,z)
             local recycledPos
-            if #orbFolder:GetChildren()>=90 then recycledPos=retireOrdinary(); if recycledPos then recycled+=1 end end
+            if #orbFolder:GetChildren()>=limit then recycledPos=retireOrdinary(); if recycledPos then recycled+=1 end end
             local orb=self.spawn(kind,candidate,false)
             if not orb then
                 for j=1,6 do
@@ -168,7 +169,7 @@ function Field.create(orbFolder,rng,context,clock)
                     if orb then break end
                 end
             end
-            if not orb and map.plan and #orbFolder:GetChildren()<90 and active and Rules.canSpawn(remaining) then
+            if not orb and map.plan and #orbFolder:GetChildren()<limit and active and Rules.canSpawn(remaining) then
                 -- The preview is an intended formation, but occupied slots
                 -- must not silently eat the shower. Find the closest clear
                 -- ground cell without relaxing feature or orb separation.
