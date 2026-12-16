@@ -50,7 +50,29 @@ local function triangle(parent,name,a,b,c,y,thick,color,material,collide,physics
     end
 end
 O.triangle=triangle
+-- Arenas are rebuilt every round. The outline geometry is deterministic per
+-- arena, so it is built once per server and cloned afterwards. The purely
+-- decorative outskirts sit beside the map folder and are reused while the
+-- same arena is rebuilt in the same place.
+local templates,outskirts={},{}
 function O.build(map,id,theme,floorColor,part)
+    if not templates[id] then
+        local template=Instance.new("Folder"); template.Name="Arena outline"
+        O.construct(template,id,theme,floorColor,part)
+        templates[id]=template
+        outskirts[id]=O.outskirts(Instance.new("Folder"),id,theme,Shape.edges(id))
+        outskirts[id].Parent=nil
+    end
+    templates[id]:Clone().Parent=map
+    local shared=map.Parent
+    local kept=shared and shared:FindFirstChild("Arena outskirts")
+    if kept and kept:GetAttribute("ArenaId")~=id then kept:Destroy(); kept=nil end
+    if not kept then
+        kept=outskirts[id]:Clone(); kept:SetAttribute("ArenaId",id); kept.Parent=shared or map
+    end
+    return {edges=Shape.edges(id),outline=Shape.Outline[id],outskirts=kept}
+end
+function O.construct(map,id,theme,floorColor,part)
     local style=styles[id]
     local edges=Shape.edges(id)
     floorColor=style.floorColor or floorColor
@@ -111,8 +133,6 @@ function O.build(map,id,theme,floorColor,part)
             part(map,"Post warning light",Vector3.new(2.1,.3,2.1),CFrame.new(v+Vector3.new(e.nx,0,e.nz)*.9+Vector3.new(0,h+.55,0)),Color3.fromRGB(255,170,60),Enum.Material.Neon,false)
         end
     end
-    O.outskirts(map,id,theme,edges)
-    return {edges=edges,outline=Shape.Outline[id]}
 end
 -- Everything outside the walls. Never collides; above-floor pieces must stay
 -- clear of the walkable outline and give way to the camera. Distant fill is
