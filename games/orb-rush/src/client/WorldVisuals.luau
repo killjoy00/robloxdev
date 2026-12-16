@@ -195,6 +195,17 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
     elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
     elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
     elseif kind=="layoutUnavailable" then flash("Arena placement retry • still queued",gold,4)
+    elseif kind=="satOut" then
+        -- Sent as results open, where notices are hidden: show it once they close.
+        task.spawn(function()
+            local waited=os.clock()
+            while os.clock()-waited<20 do
+                local latest=getState()
+                if not latest or latest.phase~="RESULTS" then break end
+                task.wait(.25)
+            end
+            flash("Idle last round • tap PLAY to rejoin",gold,4)
+        end)
     elseif kind=="railEnd" then railAssist=nil; railInterrupted=math.max(railInterrupted,type(b)=="number" and b or stamp)
     elseif kind=="rail" then
         local char=player.Character; local root=char and char:FindFirstChild("HumanoidRootPart")

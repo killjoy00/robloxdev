@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${ROBLOX_API_KEY:?shared key unavailable}"
 case "${GITHUB_REF:-}" in
-  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout|refs/heads/orb-rush/full-match-closeout|refs/heads/orb-rush/first-bank-route-clarity|refs/heads/orb-rush/mode-modules|refs/heads/orb-rush/event-hot-banks|refs/heads/orb-rush/launch-polish|refs/heads/orb-rush/visual-pass|refs/heads/orb-rush/arena-reshape|refs/heads/orb-rush/podium-hold|refs/heads/orb-rush/launch-readiness|refs/heads/orb-rush/fifteen-player-servers) ;;
+  refs/heads/orb-rush/clarity-pass|refs/heads/orb-rush/clarity-followup|refs/heads/orb-rush/movement-visibility|refs/heads/orb-rush/gameplay-expansion|refs/heads/orb-rush/arena-identity|refs/heads/orb-rush/distinct-arena-gameplay|refs/heads/orb-rush/visual-restoration|refs/heads/orb-rush/playability-feedback|refs/heads/orb-rush/engineering-closeout|refs/heads/orb-rush/full-match-closeout|refs/heads/orb-rush/first-bank-route-clarity|refs/heads/orb-rush/mode-modules|refs/heads/orb-rush/event-hot-banks|refs/heads/orb-rush/launch-polish|refs/heads/orb-rush/visual-pass|refs/heads/orb-rush/arena-reshape|refs/heads/orb-rush/podium-hold|refs/heads/orb-rush/launch-readiness|refs/heads/orb-rush/fifteen-player-servers|refs/heads/orb-rush/mobile-header-autojoin) ;;
   *) exit 2;;
 esac
 u=10780662936;p=130425295935465

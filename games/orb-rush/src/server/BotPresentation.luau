@@ -208,7 +208,10 @@ function Visual.animate(bot,cf,moving,dt,now)
     for _,side in ipairs(bot.sides) do
         local sign=side.sign
         local shoulder=torso*CFrame.new(sign*(bot.style.body.X*.5+.28),.64,0)
-        local swing=sign*sample.arm+.75*sample.dash-1.18*sample.bank+(sign<0 and victory.left or victory.right)
+        -- Choreography raises arms with negative angles (the R15 shoulder convention);
+        -- on this rig +X swings the arm forward and up, so victory terms flip here,
+        -- scaled so short robot arms reach overhead instead of stopping at the chest.
+        local swing=sign*sample.arm+.75*sample.dash-1.18*sample.bank-1.6*(sign<0 and victory.left or victory.right)
         local arm=shoulder*CFrame.Angles(swing,sign*.08*sample.bank,sign*(.11+.24*sample.bank+victory.wide))
         local shoulderCF=shoulder*CFrame.Angles(swing*.28,0,sign*.15)
         move(side.shoulder,shoulderCF)
@@ -216,7 +219,7 @@ function Visual.animate(bot,cf,moving,dt,now)
         move(side.upper,arm*CFrame.new(0,-.43,0))
         local elbow=arm*CFrame.new(0,-.86,0)
         side.elbow.CFrame=elbow
-        local forearm=elbow*CFrame.Angles(-sample.elbow-.38*sample.bank+(sign<0 and victory.leftElbow or victory.rightElbow),0,0)
+        local forearm=elbow*CFrame.Angles(-sample.elbow-.38*sample.bank-(sign<0 and victory.leftElbow or victory.rightElbow),0,0)
         move(side.gauntlet,forearm*CFrame.new(0,-.41,0))
         local phase=bot.stride+(sign==1 and math.pi or 0)
         local z,lift=Motion.foot(phase,bot.runBlend,bot.personality)

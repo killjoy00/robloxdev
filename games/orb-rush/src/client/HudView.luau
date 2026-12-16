@@ -15,6 +15,9 @@ local c=UI.color
 local white,muted,cyan,gold,purple,dark=c.white,c.muted,c.cyan,c.gold,c.purple,c.dark
 local colors={cyan=cyan,gold=gold,purple=purple}
 local gui=Instance.new("ScreenGui"); gui.Name="OrbRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets; gui.ClipToDeviceSafeArea=true; gui.Parent=player:WaitForChild("PlayerGui")
+-- Screen-space layer for the slim phone header inside Roblox's top bar strip
+-- (GuiService.TopbarInset is in this space, as in the engine docs' sample).
+local barGui=Instance.new("ScreenGui"); barGui.Name="OrbRushTopbar"; barGui.ResetOnSpawn=false; barGui.DisplayOrder=5; barGui.IgnoreGuiInset=true; barGui.Parent=player:WaitForChild("PlayerGui")
 local rounded,label,button=UI.round,UI.label,UI.button
 local function card(name,pos,size,anchor,parent) return UI.card(parent or gui,name,pos,size,anchor) end
 local top=card("Match HUD",UDim2.new(.5,0,0,8),UDim2.new(.94,0,0,104),Vector2.new(.5,0))
@@ -96,6 +99,6 @@ local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
 local pass=button(guide,"Team pass","PASS",UDim2.fromOffset(0,0),UDim2.fromScale(1,1),Color3.fromRGB(28,108,87))
 pass.TextSize=13; pass.Visible=false; pass.ZIndex=5; pass.TextTruncate=Enum.TextTruncate.AtEnd
-    return {pass=pass,white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,hotBank=hotBank,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,quickPlay=quickPlay,modeColors=UI.mode,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultInvite=resultInvite,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText}
+    return {pass=pass,white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,barGui=barGui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,hotBank=hotBank,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,quickPlay=quickPlay,modeColors=UI.mode,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultInvite=resultInvite,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText}
 end
 return View

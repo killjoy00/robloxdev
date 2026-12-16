@@ -311,7 +311,7 @@ function C.create(gui,action)
         open.Text=(self.page=="arena" and "Map vote" or "Mode vote").."  •  "..stageRemain.."s"
         timer.Text=stageRemain.."s"; timer.TextColor3=stageRemain<=3 and c.gold or c.cyan
         fill.Size=UDim2.fromScale(math.clamp(stageDeadline and (stageDeadline-t)/duration or 0,0,1),1); fill.BackgroundColor3=timer.TextColor3
-        queue.Text=s.queued and "LEAVE" or "PLAY"; queue.BackgroundColor3=s.queued and c.button or c.selected
+        queue.Text=s.queued and "SIT OUT" or "PLAY"; queue.BackgroundColor3=s.queued and c.button or c.selected
         auto.Text=s.autoJoin and "Repeat on" or "Repeat off"
         local mission=nil
         for _,m in ipairs(s.profile and s.profile.daily or {}) do if not m.done then mission=m; break end end

@@ -370,7 +370,8 @@ local function refreshPremium(p,st)
 end
 local function onPlayer(p)
     if players[p] then return end
-    local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
+    local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,browsing=false,reward=nil,trial={next=1,best=0,finished=0}}
+    Queue.fresh(st) -- auto-join: queued for the next round until they sit out
     players[p]=st
     telemetry.onboard(p,st,1)
     -- Launch data can arrive a few seconds after join (invite notifications),
@@ -481,7 +482,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" and action~="browsing" then return end
     st.actionAt[action]=t
     lockArena(t)
     if action=="ready" then
@@ -489,7 +490,6 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         local _,counts=Rules.mapBallotVote(votes,mapChoices); stateFor(p,phase=="RESULTS" and results or ranking(),counts)
     elseif action=="queue" and not ((phase=="COUNTDOWN" or phase=="PLAYING") and participants[p.UserId]==p) and type(arg)=="boolean" then
         st.queueTouched=true; Queue.join(st,arg)
-        if arg then telemetry.onboard(p,st,2) end
         if not arg then if not lockedMap then votes[p.UserId]=nil end; modeVotes[p.UserId]=nil else
             if st.tutorial<3 then
                 st.tutorial=3; carryVisual(p,nil); st.profileRefreshAt=0
@@ -500,6 +500,8 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
     elseif action=="autoJoin" and type(arg)=="boolean" then
         Queue.setAuto(st,arg,participants[p.UserId]==p)
         broadcast()
+    elseif action=="browsing" and type(arg)=="boolean" then
+        st.browsing=arg -- locker/shop open: the next round starts without them
     elseif action=="settings" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.key)~="string" or Experience.Settings[arg.key]==nil or type(arg.value)~="boolean" then return end
         if profileView(st).settings[arg.key]~=arg.value then
@@ -701,6 +703,10 @@ local function intermission()
     return anyQueued()
 end
 local function begin()
+    -- Roster first: with nobody ready (all browsing), keep the podium and arena.
+    local roster={}
+    for _,p in ipairs(Players:GetPlayers()) do if players[p] and Queue.ready(players[p]) then table.insert(roster,p) end end
+    if #roster==0 then return false end
     mapId=assert(lockedMap,"map ballot must be locked"); mode=Arcade.chooseBallot(modeVotes,eventMode)
     maps:ClearAllChildren(); clearPodium()
     local valid
@@ -714,9 +720,6 @@ local function begin()
     end
     ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
-    local roster={}
-    for _,p in ipairs(Players:GetPlayers()) do if players[p] and players[p].queued then table.insert(roster,p) end end
-    if #roster==0 then return false end
     for i=#roster,2,-1 do local j=rng:NextInteger(1,i); roster[i],roster[j]=roster[j],roster[i] end
     round+=1; previousPlayedMap=mapId
     local events=RoundEvents.new(mode,rng:NextInteger(1,2147483646)); eventPreview=nil
@@ -741,6 +744,7 @@ local function begin()
         if st then
             Queue.nextRound(st)
             participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
+            telemetry.onboard(p,st,2) -- auto-join: step 2 is entering the first round
             if st.finishedMatch or (st.loaded and profileView(st).rounds>0) then telemetry.onboard(p,st,6) end
             if (ModeRegistry.get(mode).teamPlay) then teams[p.UserId]=Modes.team(i) end
             st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
@@ -832,7 +836,13 @@ local function finish()
         end
     end
     for p,st in pairs(players) do
-        if participants[p.UserId]==p then Queue.nextRound(st); carryVisual(p,nil); place(p,lobbyPos(p)) end
+        if participants[p.UserId]==p then
+            Queue.nextRound(st)
+            local root=rootFor(p)
+            local travel=root and st.roundSpawn and (root.Position-st.roundSpawn).Magnitude or nil
+            if Queue.idle(st,scores[p.UserId],travel) then fx:FireClient(p,"satOut") end
+            carryVisual(p,nil); place(p,lobbyPos(p))
+        end
     end
     for i=1,math.min(3,#results) do
         local podiumRows=results

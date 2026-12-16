@@ -67,7 +67,9 @@ local function layout()
     if not cam then return end
     local size=gui.AbsoluteSize
     if size.X<=0 or size.Y<=0 then size=cam.ViewportSize end
-    plan=Layout.plan(size.X,size.Y,InputMode.touch())
+    local inset=GuiService.TopbarInset
+    local bar=inset.Width>0 and {x=inset.Min.X,y=inset.Min.Y,w=inset.Width,h=inset.Height} or nil
+    plan=Layout.plan(size.X,size.Y,InputMode.touch(),bar)
     compact=plan.compact
     HudLayout.apply(view,plan,prefs)
 end
@@ -87,6 +89,18 @@ local function setCompactPlayerList(hidden)
         local ok=pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,priorPlayerList) end)
         if ok then priorPlayerList=nil end
     end
+end
+-- Auto-join: while the locker/shop is open the next round starts without this
+-- player (they stay queued). Coalesced so quick open/close sends one update.
+local browsingSent,browsingWanted,browsingPending=false,false,false
+local function setBrowsing(open)
+    browsingWanted=open==true
+    if browsingPending or browsingWanted==browsingSent then return end
+    browsingPending=true
+    task.delay(.3,function()
+        browsingPending=false
+        if browsingWanted~=browsingSent then browsingSent=browsingWanted; actionEvent:FireServer("browsing",browsingSent) end
+    end)
 end
 local function visibility()
     if not state or not plan then return end
@@ -112,6 +126,7 @@ local function visibility()
     -- Keep the native chat, but make explicit modal clicks exclusive and
     -- restore the player's prior chat state immediately when closed.
     chatFocus.set(voting or profileOpen)
+    setBrowsing(profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
     view.resultInvite.Visible=result.Visible; view.resultInvite.Active=result.Visible; view.resultInvite.Selectable=result.Visible
     setCompactPlayerList(voting or (compact and (state.inMatch or result.Visible)))
@@ -172,6 +187,7 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() layout(); visibility() end)
 InputMode.changed(function() layout(); visibility() end)
+GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function() layout(); visibility() end)
 hookCamera()
 toggle.Activated:Connect(function() showScores=not showScores; toggle.Text=showScores and "Close" or "Scores"; if showScores then toast.Visible=false end; visibility() end)
 careerToggle.Activated:Connect(function() showCareer=not showCareer; quickPlay.opened=false; visibility() end)
