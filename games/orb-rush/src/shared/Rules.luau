@@ -8,7 +8,10 @@ Rules.ResultsSeconds = 8
 Rules.Capacity = 12
 -- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
 Rules.MaxCapacity = Rules.Capacity+6
-Rules.TargetPlayers = 6
+Rules.TargetPlayers = 6 -- robots fill a round up to this many seats
+-- Every queued human races; the server size (place setting) caps how many.
+-- Orb supply and the orb pool are sized for a full server.
+Rules.MaxPlayers = 15
 Rules.BaseSpeed = 20
 Rules.DashSpeed = 54
 Rules.DashDuration = 0.30
