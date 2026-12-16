@@ -12,7 +12,9 @@ local function clean(tag)
     return tag
 end
 function J.parse(launchData)
-    if type(launchData)~="string" or launchData=="" then return nil end
+    if type(launchData)~="string" then return nil end
+    launchData=(string.gsub(string.gsub(launchData,"^%s+",""),"%s+$",""))
+    if launchData=="" then return nil end
     if #launchData>200 then return "other" end
     local json=string.match(launchData,'"src"%s*:%s*"([^"]*)"')
     if json then return clean(json) or "other" end
