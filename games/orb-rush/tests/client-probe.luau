@@ -146,7 +146,6 @@ assert(not quick.opened and not quick.panel.Visible and not quick.shade.Visible 
 quick.update({phase="WAITING",queued=false,tutorial=3,seconds=0}); assert(not quick.status.Visible and quick.queue.Size.X.Scale==1 and quick.queue.TextSize>quick.invite.TextSize,"idle play must dominate")
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+18,endsAt=t+25,activity={start=t,next=1,order={1,2,3},deadline=t+30}})
 assert(quick.eligible and not quick.opened,"don't interrupt active arcade attempt")
-local held=view.meter; view.meter=nil
 -- Phone landscape with room in Roblox's top bar: the slim header moves there.
 local barPlan=__Layout.plan(733,313,true,{x=164,y=0,w=560,h=58})
 assert(barPlan.topInBar)
@@ -154,6 +153,7 @@ __HudLayout.apply(view,barPlan,{})
 assert(view.top.Parent==view.barGui and view.barGui.IgnoreGuiInset and view.top.Size.Y.Offset==__Layout.SlimHeight)
 __HudLayout.apply(view,__Layout.plan(733,313,true),{})
 assert(view.top.Parent==view.gui)
+local held=view.meter; view.meter=nil
 local ok,err=pcall(function() __HudLayout.apply(view,__Layout.plan(360,640,true),{}) end)
 assert(not ok and string.find(tostring(err),"HudView must export carry meter",1,true),"missing-export regression must fail explicitly")
 view.meter=held

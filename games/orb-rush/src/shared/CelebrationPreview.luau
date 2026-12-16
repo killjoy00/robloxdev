@@ -4,6 +4,7 @@
 local C={}
 C.Period=2.8 -- one celebration plus a short rest, then it plays again
 C.Scale=.33 -- podium studs to preview studs
+C.RingScale=.23 -- ring diameters (the widest, 42 studs, still fits the frame)
 C.Balls=64 -- preview part pool: sparks
 C.Rings=8 -- preview part pool: rings
 local gold,cyan,purple={255,208,84},{66,230,255},{198,124,255}
@@ -61,7 +62,7 @@ function C.sample(events,t)
         if u>=0 and u<1 then
             if ev.kind=="ring" then
                 local size=2+(ev.size-2)*out(u)
-                table.insert(list,{kind="ring",pos={ev.pos[1]*s,ev.pos[2]*s,ev.pos[3]*s},size=size*s,transparency=.42+.58*out(u),rgb=ev.rgb})
+                table.insert(list,{kind="ring",pos={ev.pos[1]*s,ev.pos[2]*s,ev.pos[3]*s},size=size*C.RingScale,transparency=.42+.58*out(u),rgb=ev.rgb})
             else
                 local k=out(u)
                 for i=1,ev.count do
