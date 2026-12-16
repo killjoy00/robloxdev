@@ -742,7 +742,10 @@ do
     Q.join(s,true); Q.nextRound(s); assert(s.queued and s.autoJoin)
     Q.setAuto(s,false,true); assert(not s.queued and not s.autoJoin)
     Q.join(s,true); Q.setAuto(s,true,false); Q.join(s,false); assert(not s.queued and not s.autoJoin)
-    local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13 and not R.upgradeCarry(carry))
+    local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13)
+    -- Pickups stack one at a time up to the ceiling.
+    local stack=R.new(); for _=1,R.MaxCapacity-R.Capacity do assert(R.upgradeCarry(stack)) end
+    assert(R.capacity(stack)==R.MaxCapacity and R.MaxCapacity==18 and not R.upgradeCarry(stack))
     carry.carry=12; assert(R.collect(carry,"cyan") and not R.collect(carry,"cyan"))
     assert(A.bankTarget("haul",12,50,0,3,nil,false,13)==nil and A.bankTarget("haul",13,50,0,3,nil,false,13)=="primary")
     assert(E.canDeposit("haul",13,50,13) and not E.canDeposit("haul",12,50,13))

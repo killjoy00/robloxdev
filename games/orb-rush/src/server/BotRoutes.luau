@@ -76,9 +76,13 @@ function M.choose(bot,goal,remaining,map,now,folder,goalRadius)
         end
     end
     local function boost(kind,entry,device)
+        -- A speed pad pushes along its own heading; only worth it when the
+        -- goal lies far enough that way.
         local delta=planar(goal-entry)
-        if delta.Magnitude<8 then return end
-        local exit=entry+delta.Unit*math.min(delta.Magnitude,34*1.25)
+        local heading=device.dir or (delta.Magnitude>.01 and delta.Unit or Vector3.zAxis)
+        local along=delta:Dot(heading)
+        if along<8 then return end
+        local exit=entry+heading*math.min(along,34*1.25)
         offer(kind,entry,exit,d(entry,exit)/34,device,nil)
     end
     for _,pad in ipairs(map.pads or {}) do
@@ -86,7 +90,7 @@ function M.choose(bot,goal,remaining,map,now,folder,goalRadius)
         if pad.kind=="speed" and now>=(bot.padReady or 0) then boost("speedPad",entry,pad)
         elseif pad.kind=="jump" and now>=(bot.launchReady or 0) and d(entry,goal)>13 then
             local delta=planar(goal-entry)
-            local direction=delta.Unit
+            local direction=pad.dir or delta.Unit
             local flight={entry=pad.pos,direction=direction,vertical=66}
             local duration=Launch.travelTime(flight)
             local landing=planar(pad.pos)+direction*34*duration

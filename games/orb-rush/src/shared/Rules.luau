@@ -6,7 +6,8 @@ Rules.MapVoteSeconds = 8
 Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
 Rules.Capacity = 12
-Rules.MaxCapacity = Rules.Capacity+1
+-- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
+Rules.MaxCapacity = Rules.Capacity+6
 Rules.TargetPlayers = 6
 Rules.BaseSpeed = 20
 Rules.DashSpeed = 54
@@ -20,11 +21,13 @@ function Rules.new()
     return {capacity=Rules.Capacity, carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end
 function Rules.capacity(s)
-    return s and s.capacity==Rules.MaxCapacity and Rules.MaxCapacity or Rules.Capacity
+    local c=s and tonumber(s.capacity) or Rules.Capacity
+    return math.clamp(math.floor(c),Rules.Capacity,Rules.MaxCapacity)
 end
 function Rules.upgradeCarry(s)
-    if Rules.capacity(s)>=Rules.MaxCapacity then return false end
-    s.capacity=Rules.MaxCapacity; return true
+    local c=Rules.capacity(s)
+    if c>=Rules.MaxCapacity then return false end
+    s.capacity=c+1; return true
 end
 function Rules.collect(s, kind)
     local value = Rules.Orbs[kind]

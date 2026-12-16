@@ -36,7 +36,7 @@ function S.matchHeader(s,modePolicy,baseCapacity)
     return {
         bankCaption=s.inMatch and modePolicy.bankCaption or "PERSONAL BEST",
         bank=tostring(s.inMatch and modePolicy.hudBank(s) or s.profile.best),
-        carryCaption=s.inMatch and (s.capacity>baseCapacity and "CARRY +1" or "CARRY") or (inResults and "ROUND SCORE" or "CAREER LEVEL"),
+        carryCaption=s.inMatch and (s.capacity>baseCapacity and ("CARRY +"..(s.capacity-baseCapacity)) or "CARRY") or (inResults and "ROUND SCORE" or "CAREER LEVEL"),
         carry=s.inMatch and (s.carry.." / "..s.capacity) or tostring(inResults and s.objective or (s.profile.progress and s.profile.progress.level or 1)),
     }
 end

@@ -126,7 +126,20 @@ local function pad(parent,pos,kind)
     local symbol=Instance.new("TextLabel"); symbol.BackgroundTransparency=1; symbol.Size=UDim2.fromScale(1,1); symbol.Text=kind=="jump" and "↑" or "»»"; symbol.TextColor3=color; symbol.Font=Enum.Font.GothamBold; symbol.TextScaled=true; symbol.Parent=surface
     local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "JUMP" or "SPEED","",color,96)
     label.Parent.MaxDistance=13; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
-    return {pos=pos,kind=kind,folder=group}
+    -- Remember each piece relative to the pad centre so the whole assembly
+    -- can be turned to face its launch heading wherever the pad is placed.
+    local rel={}
+    for _,p in ipairs(group:GetDescendants()) do if p:IsA("BasePart") then rel[p]=CFrame.new(pos):ToObjectSpace(p.CFrame) end end
+    symbol.Rotation=kind=="jump" and 0 or -90
+    return {pos=pos,kind=kind,folder=group,rel=rel,dir=-Vector3.zAxis}
+end
+-- Every pad launches along a fixed heading, toward the central bank, and its
+-- arrow is turned to show that heading. Called whenever a pad moves.
+function Arena.orientPad(pad)
+    local flat=Vector3.new(-pad.pos.X,0,-pad.pos.Z)
+    pad.dir=flat.Magnitude>1 and flat.Unit or -Vector3.zAxis
+    local frame=CFrame.lookAt(pad.pos,pad.pos+pad.dir)
+    for p,rel in pairs(pad.rel or {}) do if p.Parent then p.CFrame=frame*rel end end
 end
 local function ramp(parent,from,to,width,color)
     local mid=(from+to)/2
@@ -227,6 +240,7 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     Clarity.placeSpawns(result)
     result.layoutRng=layoutRng
     Clarity.placePads(result)
+    for _,pad in ipairs(pads) do Arena.orientPad(pad) end
     -- Keep elevated collectible sites distinct from their supporting launch
     -- pad. Find a nearby supported point with real space on the deck.
     local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
@@ -262,7 +276,7 @@ function Arena.applyLayout(map,plan)
             i+=1; local pos=assert(plan.pads[i],"missing planned pad")
             local delta=pos-pad.pos
             for _,part in ipairs(pad.folder:GetDescendants()) do if part:IsA("BasePart") then part.CFrame+=delta end end
-            pad.pos=pos
+            pad.pos=pos; Arena.orientPad(pad)
         end
     end
     map.spawns=table.clone(plan.spawns)

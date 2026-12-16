@@ -167,8 +167,8 @@ local function match(modeName,seed,baseline)
     local serialAtEnd=claimSerial; loop.mechanics(now); loop.score(now,.1)
     assert(claimSerial==serialAtEnd and not field.spawn(),"post-result scoring")
     local bank,accounted,hauls,upgrades=0,0,0,0
-    for _,s in pairs(scores) do bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity==13 then upgrades+=1 end end
-    for _,receipt in pairs(receipts) do local s=receipt.score; bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity==13 then upgrades+=1 end end
+    for _,s in pairs(scores) do bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity>12 then upgrades+=1 end end
+    for _,receipt in pairs(receipts) do local s=receipt.score; bank+=s.bank; accounted+=s.bank+s.carry+s.lost; hauls+=s.fullHauls; if s.capacity>12 then upgrades+=1 end end
     -- Account for the intentional multiplier separately from raw collected
     -- points; retain the exact conservation check for raw orb value.
     assert(accounted==collectedValue+bonusPoints and claimSerial==claims,stressArena.." "..mode.." conservation failure "..accounted.."/"..collectedValue.." + "..bonusPoints)
