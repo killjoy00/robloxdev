@@ -111,6 +111,29 @@ function Arena.bank(parent,center,practice)
     beam.Transparency=.2
     return beam
 end
+-- Non-directional pad icons drawn from GUI shapes on the pad face (168px):
+-- concentric rings for a jump pad, a lightning bolt for a speed pad.
+function Arena.padIcon(surface,kind,color)
+    local icon=Instance.new("Frame"); icon.Name="Pad icon"; icon.BackgroundTransparency=1; icon.Size=UDim2.fromScale(1,1); icon.Parent=surface
+    if kind=="jump" then
+        for _,ring in ipairs({{.80,7},{.50,7},{.18,0}}) do
+            local r=Instance.new("Frame"); r.AnchorPoint=Vector2.new(.5,.5); r.Position=UDim2.fromScale(.5,.5); r.Size=UDim2.fromScale(ring[1],ring[1])
+            r.BackgroundColor3=color; r.BackgroundTransparency=ring[2]>0 and 1 or 0; r.Parent=icon
+            local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(.5,0); corner.Parent=r
+            if ring[2]>0 then local stroke=Instance.new("UIStroke"); stroke.Color=color; stroke.Thickness=ring[2]; stroke.Parent=r end
+        end
+    else
+        local px,thick=168,30
+        local points={Vector2.new(.66,.08),Vector2.new(.34,.54),Vector2.new(.66,.46),Vector2.new(.34,.92)}
+        for i=1,#points-1 do
+            local a,b=points[i]*px,points[i+1]*px
+            local seg=Instance.new("Frame"); seg.AnchorPoint=Vector2.new(.5,.5); seg.BorderSizePixel=0; seg.BackgroundColor3=color
+            seg.Position=UDim2.fromOffset((a.X+b.X)/2,(a.Y+b.Y)/2); seg.Size=UDim2.fromOffset((b-a).Magnitude+thick*.6,thick)
+            seg.Rotation=math.deg(math.atan2(b.Y-a.Y,b.X-a.X)); seg.Parent=icon
+        end
+    end
+    return icon
+end
 local function pad(parent,pos,kind)
     local group=Instance.new("Folder"); group.Name=kind.." pad assembly"; group.Parent=parent
     parent=group
@@ -118,31 +141,18 @@ local function pad(parent,pos,kind)
     local frame=kind=="speed" and Vector3.new(6.4,.16,5.8) or Vector3.new(5.9,.16,5.9)
     part(parent,kind.." pad housing",frame,CFrame.new(pos+Vector3.new(0,.08,0)),Color3.fromRGB(27,36,52),Enum.Material.Metal,false)
     part(parent,kind.." inset",Vector3.new(frame.X-.40,.06,frame.Z-.40),CFrame.new(pos+Vector3.new(0,.18,0)),Color3.fromRGB(46,65,83),Enum.Material.SmoothPlastic,false)
+    -- Accents run round all four edges: pads boost whichever way the runner
+    -- crosses them, so nothing on the pad should suggest a lane or heading.
     for side=-1,1,2 do
         part(parent,"Pad accent",Vector3.new(.18,.08,frame.Z-.65),CFrame.new(pos+Vector3.new(side*(frame.X/2-.27),.23,0)),color,Enum.Material.Neon,false)
+        part(parent,"Pad accent",Vector3.new(frame.X-.65,.08,.18),CFrame.new(pos+Vector3.new(0,.23,side*(frame.Z/2-.27))),color,Enum.Material.Neon,false)
     end
     local badge=part(parent,"Pad face",Vector3.new(4.2,.045,4.2),CFrame.new(pos+Vector3.new(0,.24,0)),Color3.fromRGB(27,36,52),Enum.Material.SmoothPlastic,false)
     local surface=Instance.new("SurfaceGui"); surface.Name="Pad symbol"; surface.Face=Enum.NormalId.Top; surface.LightInfluence=0; surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; surface.PixelsPerStud=40; surface.Parent=badge
-    local symbol=Instance.new("TextLabel"); symbol.BackgroundTransparency=1; symbol.Size=UDim2.fromScale(1,1); symbol.Text=kind=="jump" and "↑" or "»»"; symbol.TextColor3=color; symbol.Font=Enum.Font.GothamBold; symbol.TextScaled=true; symbol.Parent=surface
+    Arena.padIcon(surface,kind,color)
     local label=Arena.sign(parent,kind.." marker",pos+Vector3.new(0,2.5,0),kind=="jump" and "JUMP" or "SPEED","",color,96)
     label.Parent.MaxDistance=13; label.Parent.Size=UDim2.fromOffset(96,27); label.Parent:FindFirstChildOfClass("TextLabel").TextSize=15
-    -- Remember each piece relative to the pad centre so the whole assembly
-    -- can be turned to face its launch heading wherever the pad is placed.
-    local rel={}
-    for _,p in ipairs(group:GetDescendants()) do if p:IsA("BasePart") then rel[p]=CFrame.new(pos):ToObjectSpace(p.CFrame) end end
-    symbol.Rotation=kind=="jump" and 90 or 0
-    return {pos=pos,kind=kind,folder=group,rel=rel,dir=kind=="jump" and -Vector3.zAxis or nil}
-end
--- Jump pads launch along a fixed heading, toward the central bank, and their
--- arrow is turned to show that heading. Speed pads boost whichever way the
--- runner is already moving, so they keep their default facing and no heading.
--- Called whenever a pad moves.
-function Arena.orientPad(pad)
-    if pad.kind~="jump" then pad.dir=nil; return end
-    local flat=Vector3.new(-pad.pos.X,0,-pad.pos.Z)
-    pad.dir=flat.Magnitude>1 and flat.Unit or -Vector3.zAxis
-    local frame=CFrame.lookAt(pad.pos,pad.pos+pad.dir)
-    for p,rel in pairs(pad.rel or {}) do if p.Parent then p.CFrame=frame*rel end end
+    return {pos=pos,kind=kind,folder=group}
 end
 local function ramp(parent,from,to,width,color)
     local mid=(from+to)/2
@@ -243,7 +253,6 @@ function Arena.build(parent,id,layoutRng,noImportedArt,legacyShortcuts)
     Clarity.placeSpawns(result)
     result.layoutRng=layoutRng
     Clarity.placePads(result)
-    for _,pad in ipairs(pads) do Arena.orientPad(pad) end
     -- Keep elevated collectible sites distinct from their supporting launch
     -- pad. Find a nearby supported point with real space on the deck.
     local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include
@@ -279,7 +288,7 @@ function Arena.applyLayout(map,plan)
             i+=1; local pos=assert(plan.pads[i],"missing planned pad")
             local delta=pos-pad.pos
             for _,part in ipairs(pad.folder:GetDescendants()) do if part:IsA("BasePart") then part.CFrame+=delta end end
-            pad.pos=pos; Arena.orientPad(pad)
+            pad.pos=pos
         end
     end
     map.spawns=table.clone(plan.spawns)

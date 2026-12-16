@@ -25,12 +25,10 @@ function D.step(map,root,hum,st,t,emit)
             if planar(root.Position-pad.pos).Magnitude<3.6 and math.abs(root.Position.Y-(pad.pos.Y+3))<1.6 then
                 st.padAt=t+2
                 if pad.kind=="jump" then
-                    -- Jump pads launch along their own heading, the way the arrow points.
-                    local heading=pad.dir or planar(root.AssemblyLinearVelocity)
-                    if heading.Magnitude<.5 then heading=planar(root.CFrame.LookVector) end
-                    heading=heading.Magnitude>.01 and heading.Unit or Vector3.zAxis
+                    local d=planar(root.AssemblyLinearVelocity)
+                    if d.Magnitude<.5 then d=planar(root.CFrame.LookVector) end
                     local origin=root.Position-Vector3.new(0,3,0)
-                    local direction=heading
+                    local direction=d.Magnitude>.01 and d.Unit or Vector3.zAxis
                     local flight={entry=origin,direction=direction,vertical=66}
                     local duration=Launch.travelTime(flight)
                     flight.landing=planar(origin)+direction*34*duration
