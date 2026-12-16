@@ -55,6 +55,46 @@ local lobby=Arena.lobby(rootFolder)
 local maps=Instance.new("Folder"); maps.Name="Maps"; maps.Parent=rootFolder
 local orbFolder=Instance.new("Folder"); orbFolder.Name="Orbs"; orbFolder.Parent=rootFolder
 local botFolder=Instance.new("Folder"); botFolder.Name="Bots"; botFolder.Parent=rootFolder
+-- The top three stay on the lobby podium, still celebrating, until the next
+-- round starts. Robots stand there themselves; a human finisher is shown by
+-- an animated copy of their avatar while the player stays free in the lobby.
+local podiumFolder=Instance.new("Folder"); podiumFolder.Name="Podium finishers"; podiumFolder.Parent=rootFolder
+local podiumBots={}
+local podiumGeneration=0
+local function clearPodium() podiumGeneration+=1; podiumFolder:ClearAllChildren(); table.clear(podiumBots) end
+-- Standard Roblox avatar emotes: cheer for the winner, wave for the others.
+local PodiumEmote={winner="rbxassetid://507770677",finisher="rbxassetid://507770239"}
+local function podiumDouble(p,slot,winner)
+    local generation=podiumGeneration
+    local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+    local name=p.DisplayName
+    task.spawn(function()
+        local ok,description=pcall(function()
+            return hum and hum:GetAppliedDescription() or Players:GetHumanoidDescriptionFromUserId(math.max(1,p.UserId))
+        end)
+        if not ok or not description then return end
+        local built,model=pcall(function() return Players:CreateHumanoidModelFromDescription(description,Enum.HumanoidRigType.R15) end)
+        if not built or not model then return end
+        if generation~=podiumGeneration then model:Destroy(); return end
+        model.Name=name.." podium"
+        local double=model:FindFirstChildOfClass("Humanoid")
+        local root=model:FindFirstChild("HumanoidRootPart")
+        if not double or not root then model:Destroy(); return end
+        double.DisplayName=name; double.HealthDisplayType=Enum.HumanoidHealthDisplayType.AlwaysOff
+        double.NameDisplayDistance=45; double.BreakJointsOnDeath=false
+        for _,part in ipairs(model:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false; part.CanTouch=false end
+        end
+        root.Anchored=true
+        model:PivotTo(CFrame.new(lobby.podium[slot]))
+        model.Parent=podiumFolder
+        local animator=double:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+        animator.Parent=double
+        local emote=Instance.new("Animation"); emote.AnimationId=winner and PodiumEmote.winner or PodiumEmote.finisher
+        local okTrack,track=pcall(function() return animator:LoadAnimation(emote) end)
+        if okTrack and track then track.Looped=true; track:Play() end
+    end)
+end
 local rng=Random.new()
 local session=Http:GenerateGUID(false)
 local mapId="stadium"
@@ -650,7 +690,7 @@ local function intermission()
 end
 local function begin()
     mapId=assert(lockedMap,"map ballot must be locked"); mode=Arcade.chooseBallot(modeVotes,eventMode)
-    maps:ClearAllChildren()
+    maps:ClearAllChildren(); clearPodium()
     local valid
     local reason
     map,valid,reason=RoundLayout.build(maps,mapId,mode,rng)
@@ -783,9 +823,12 @@ local function finish()
         if row and row.objective>0 then
             local p=participants[row.id]; local b=bots[row.id]
             if p and players[p] then
-                place(p,lobby.podium[i]); if table.find(winners,row.id) then pose(p,"victory") end
+                podiumDouble(p,i,table.find(winners,row.id)~=nil)
+                if table.find(winners,row.id) then pose(p,"victory") end
             elseif b then
                 b.model:PivotTo(CFrame.new(lobby.podium[i])); if table.find(winners,row.id) then Bots.pose(b,"victory",clock()) end
+                b.model.Parent=podiumFolder
+                table.insert(podiumBots,{bot=b,winner=table.find(winners,row.id)~=nil,cheerAt=clock()+6})
             end
         end
     end
@@ -808,6 +851,20 @@ local function finish()
         task.wait(.05)
     end
 end
+local podiumFrameAt=0
+Run.Heartbeat:Connect(function()
+    if phase=="RESULTS" or #podiumBots==0 then return end
+    local now=clock()
+    if now<podiumFrameAt then return end
+    podiumFrameAt=now+.05
+    for _,entry in ipairs(podiumBots) do
+        local b=entry.bot
+        if b.model.Parent then
+            if entry.winner and now>=entry.cheerAt then Bots.pose(b,"victory",now); entry.cheerAt=now+6 end
+            Bots.animateIdle(b,now)
+        end
+    end
+end)
 task.spawn(function()
     while true do
         while not anyQueued() do

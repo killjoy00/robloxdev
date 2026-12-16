@@ -73,5 +73,5 @@ Placement keeps clear of the new walls:
   player data.
 - Out-of-bounds handling. Jumping a wall into an open bay drops a runner
   below the reset height, which is the same as leaving the old square.
-- The lobby ballot thumbnails are uploaded images of the old arenas.
-  Replacing them needs new asset uploads.
+- The lobby ballot thumbnails are illustrated key art, not layouts, so they
+  still fit the reshaped arenas (owner kept them).

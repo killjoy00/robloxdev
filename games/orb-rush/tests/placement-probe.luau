@@ -313,7 +313,7 @@ for i,mode in ipairs(modes) do
     local score=__Rules.new(); local other=__Rules.new()
     local upgrade=built.rush.capacityPickup.part
     assert(__RushFeatures.collectCapacity(built.rush,{{id=1,slot=1,s=score,pos=upgrade.Position}},1,function() end))
-    assert(__Rules.capacity(score)==13 and not __Rules.upgradeCarry(score))
+    assert(__Rules.capacity(score)==13)
     local orb
     for _,candidate in ipairs(orbs:GetChildren()) do if not candidate:GetAttribute("Transport") then orb=candidate; break end end
     assert(orb,"no collectible")

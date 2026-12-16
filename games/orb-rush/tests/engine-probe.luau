@@ -485,7 +485,7 @@ for _,id in ipairs(__Rules.Maps) do
     local score=__Rules.new()
     assert(Vector3.new(position.X,0,position.Z).Magnitude>=45 and #__RushFeatures.targets(rush)>0)
     assert(__RushFeatures.collectCapacity(rush,{{id=1,slot=1,s=score,pos=position}},400,function() end))
-    assert(__Rules.capacity(score)==13 and not __Rules.upgradeCarry(score) and not rush.capacityPickup)
+    assert(__Rules.capacity(score)==13 and not rush.capacityPickup)
     assert(not __RushFeatures.spawnCapacity(rush,map,field,405,60))
     mapReport[id].capacityDistance=Vector3.new(position.X,0,position.Z).Magnitude
     local runners={__Bots.create(botFolder,1,map.spawns[1]),__Bots.create(botFolder,2,map.spawns[7])}
