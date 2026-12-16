@@ -653,7 +653,7 @@ for _,slot in ipairs(Screen.Slots) do
 end
 assert(Screen.nextUnlock(p0).level==2 and C.item(Screen.nextUnlock(p0).slot,Screen.nextUnlock(p0).id))
 local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
-local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
+local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Sit out")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
 assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
 assert(Screen.result(nil,nil)==nil)
@@ -736,13 +736,32 @@ for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.mo
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do
     local Q=require("../src/shared/QueueRules")
-    local s={queued=false,autoJoin=false}
-    Q.join(s,true); assert(s.queued and not s.autoJoin)
+    -- Auto-join: new players start queued and stay queued until they sit out.
+    local s={}
+    Q.fresh(s); assert(s.queued and s.autoJoin)
+    Q.nextRound(s); assert(s.queued and s.autoJoin)
+    Q.join(s,false); assert(not s.queued and not s.autoJoin)
+    Q.nextRound(s); assert(not s.queued)
+    Q.join(s,true); assert(s.queued and s.autoJoin)
+    -- Profile "Repeat" off: play the queued round, then stay out.
+    Q.setAuto(s,false,false); assert(s.queued and not s.autoJoin)
     Q.nextRound(s); assert(not s.queued)
     Q.setAuto(s,true,false); assert(not s.queued and s.autoJoin)
     Q.join(s,true); Q.nextRound(s); assert(s.queued and s.autoJoin)
     Q.setAuto(s,false,true); assert(not s.queued and not s.autoJoin)
     Q.join(s,true); Q.setAuto(s,true,false); Q.join(s,false); assert(not s.queued and not s.autoJoin)
+    -- Idle rounds (nothing banked, still at spawn) sit the player out.
+    local R2=require("../src/shared/Rules")
+    Q.fresh(s); assert(Q.idle(s,R2.new(),2) and not s.queued and not s.autoJoin)
+    local drifted=R2.new(); drifted.collected=3 -- orbs drifted into a still player
+    Q.fresh(s); assert(Q.idle(s,drifted,0) and not s.queued)
+    Q.fresh(s); assert(not Q.idle(s,R2.new(),40) and s.queued and s.autoJoin) -- ran around, banked nothing
+    local banked=R2.new(); banked.bank=4
+    Q.fresh(s); assert(not Q.idle(s,banked,1) and s.queued)
+    Q.fresh(s); assert(not Q.idle(s,nil,0) and not Q.idle(s,R2.new(),nil) and s.queued)
+    -- Browsing the locker/shop delays the round start for that player only.
+    Q.fresh(s); assert(Q.ready(s)); s.browsing=true; assert(not Q.ready(s) and s.queued); s.browsing=false; assert(Q.ready(s))
+    Q.join(s,false); assert(not Q.ready(s))
     local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13)
     -- Pickups stack one at a time up to the ceiling.
     local stack=R.new(); for _=1,R.MaxCapacity-R.Capacity do assert(R.upgradeCarry(stack)) end
@@ -1215,4 +1234,60 @@ do
     end
     assert(not L.plan(1280,720,false).resultInviteInside and L.plan(280,230,true).resultInviteInside)
     print("ORB_LAUNCH_READINESS_PASS")
+end
+
+-- Mobile header: landscape phones get the slim one-row header, inside Roblox's
+-- top bar strip when it fits there, otherwise at the top of the HUD.
+do
+    local L=require("../src/shared/Layout")
+    for _,v in ipairs({{568,280},{640,320},{733,313},{750,332},{844,350},{844,389}}) do
+        local w,h=v[1],v[2]
+        local fallback=L.plan(w,h,true)
+        assert(fallback.slim and not fallback.topInBar and fallback.top.h==L.SlimHeight)
+        assert((fallback.top.y+fallback.top.h)/h<=.18,"slim header covers too much at "..w.."x"..h)
+        assert(fallback.minimapY>=fallback.top.y+fallback.top.h and fallback.scoreButton.y>=fallback.top.y+fallback.top.h)
+        local bar={x=164,y=0,w=w-180,h=58}
+        local inBar=L.plan(w,h,true,bar)
+        assert(inBar.topInBar and inBar.top.h==L.SlimHeight and inBar.top.w>=300)
+        assert(inBar.top.x>=bar.x and inBar.top.x+inBar.top.w<=bar.x+bar.w and inBar.top.y>=bar.y and inBar.top.y+inBar.top.h<=bar.y+bar.h)
+        assert(inBar.scoreButton.y<=8 and inBar.minimapY<=60,"HUD does not reclaim the header's space")
+        for _,key in ipairs({"result","vote","guide","dash","toast","lead","resultInvite"}) do assert(L.fits(inBar[key],w,h),key) end
+        assert(not L.overlap(inBar.result,inBar.resultInvite) or inBar.resultInviteInside)
+        -- A top bar strip too small for the header keeps it in the HUD.
+        assert(not L.plan(w,h,true,{x=164,y=0,w=240,h=58}).topInBar)
+        assert(not L.plan(w,h,true,{x=164,y=0,w=500,h=36}).topInBar)
+    end
+    local desktop=L.plan(1280,720,false,{x=164,y=0,w=1000,h=58})
+    assert(not desktop.slim and not desktop.topInBar and desktop.top.h==104)
+    local header=L.header(true)
+    assert(header.slim and header.captionY+header.captionH<=header.numberY and header.numberY+header.numberH<=header.meterY)
+    assert(header.stageY+header.stageH<=header.meterY and header.meterY+header.meterH<=L.SlimHeight and header.timerY+header.timerH<=header.stageY)
+    print("ORB_SLIM_MOBILE_HEADER_PASS")
+end
+
+-- Locker celebration previews: every celebration replays its podium effect,
+-- stays inside the preview frame and within the preview's part pools.
+do
+    local Career=require("../src/shared/Career")
+    local C=require("../src/shared/CelebrationPreview")
+    local base=#C.events("burst")
+    for _,item in ipairs(Career.Celebrations) do
+        local events=C.events(item.id)
+        if item.id~="burst" then assert(#events>base,"celebration "..item.id.." has no own effect") end
+        local most={ball=0,ring=0}
+        local seen=0
+        for i=0,math.floor(C.Period*100) do
+            local count={ball=0,ring=0}
+            for _,s in ipairs(C.sample(events,i/100)) do
+                count[s.kind]+=1; seen+=1
+                assert(math.abs(s.pos[1])<=5.5 and math.abs(s.pos[3])<=5.5 and s.pos[2]>=0 and s.pos[2]<=6.5,"preview spark outside frame: "..item.id)
+                assert(s.transparency>=0 and s.transparency<=1 and s.size>0 and s.size<=10)
+            end
+            most.ball=math.max(most.ball,count.ball); most.ring=math.max(most.ring,count.ring)
+        end
+        assert(seen>0 and most.ball<=C.Balls and most.ring<=C.Rings,item.id.." exceeds preview pools")
+        assert(#C.sample(events,C.Period-.01)==0,"celebration must finish before the loop restarts: "..item.id)
+    end
+    assert(C.lift(0)==0 and C.lift(1)==1 and C.lift(C.Period-.01)==0 and C.lift(.55)==1)
+    print("ORB_CELEBRATION_PREVIEW_PASS")
 end

@@ -2,13 +2,19 @@
 -- Pure module so CI can verify small/large, portrait/landscape layout.
 local Layout={}
 local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floor(w),h=math.floor(h)} end
-function Layout.plan(w,h,touch)
+-- bar: optional free strip of Roblox's top bar ({x,y,w,h} in screen pixels,
+-- from GuiService.TopbarInset). On short (landscape phone) screens the match
+-- header is one slim row; it moves into that strip when the strip can hold it.
+Layout.SlimHeight=44
+function Layout.plan(w,h,touch,bar)
     w=math.max(280,w); h=math.max(230,h)
     local short=h<390
     local compact=w<760 or h<570 or touch
-    local topW=math.min(w-16,560)
-    local topH=short and 82 or 104
-    local y=topH+10
+    local slim=short
+    local inBar=slim and bar~=nil and bar.w>=300 and bar.h>=Layout.SlimHeight
+    local topW=inBar and math.min(bar.w-8,440) or math.min(w-16,slim and 440 or 560)
+    local topH=slim and Layout.SlimHeight or 104
+    local y=inBar and 8 or topH+10
     local panelY=y+48
     local guideY=h-48
     local voteW=math.min(w-16,500)
@@ -52,8 +58,9 @@ function Layout.plan(w,h,touch)
     local voteOverlay=voteY<y+44
     if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,touch=touch,resultInviteInside=not inviteBelow,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
-        top=rect((w-topW)/2,6,topW,topH),
+        compact=compact,short=short,slim=slim,topInBar=inBar,minimapY=y+52,tiny=tiny,w=w,h=h,touch=touch,resultInviteInside=not inviteBelow,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
+        -- In the bar, top is in screen pixels (its own ScreenGui); otherwise HUD pixels.
+        top=inBar and rect(bar.x+(bar.w-topW)/2,bar.y+(bar.h-topH)/2,topW,topH) or rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
         queueButton=rect(w-8-queueW,y,queueW,44),
@@ -69,8 +76,14 @@ function Layout.plan(w,h,touch)
     }
 end
 function Layout.header(short)
-    return {captionY=short and 22 or 30,captionH=short and 10 or 11,numberY=short and 32 or 41,numberH=short and 26 or 28,
-        meterY=short and 58 or 70,meterH=short and 8 or 10,hintY=short and 66 or 82,hintH=short and 16 or 20}
+    -- Short screens (landscape phones) get the slim header: captions and timer
+    -- share the first line, numbers the second, then a thin meter. The hint
+    -- line is dropped there; the bottom guide already carries it.
+    if short then
+        return {slim=true,captionY=2,captionH=10,timerY=1,timerH=18,stageY=21,stageH=12,numberY=12,numberH=22,
+            meterY=36,meterH=6,hintY=Layout.SlimHeight,hintH=0}
+    end
+    return {captionY=30,captionH=11,numberY=41,numberH=28,meterY=70,meterH=10,hintY=82,hintH=20}
 end
 function Layout.overlap(a,b)
     return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h

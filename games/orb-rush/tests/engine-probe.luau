@@ -630,6 +630,15 @@ for i=1,6 do
     __BotPresentation.animate(bot,cf,true,.1,100)
     __BotPresentation.pose(bot,"victory",100)
     __BotPresentation.animate(bot,cf,false,.1,101)
+    -- Victory arms come forward and up, never swing behind the body (front is -Z);
+    -- every style but the bow lifts a hand above the hips.
+    local highest=-math.huge
+    for _,side in ipairs(bot.sides) do
+        local hand=cf:PointToObjectSpace(side.gauntlet.part.Position)
+        assert(hand.Z<=.15,"victory arm behind bot "..i)
+        highest=math.max(highest,hand.Y)
+    end
+    if i~=5 then assert(highest>0,"victory arms not raised on bot "..i) end
     for _,p in ipairs(bot.model:GetDescendants()) do if p:IsA("BasePart") then
         assert(not p.CanCollide and not p.CanQuery and not p.CanTouch)
     end end

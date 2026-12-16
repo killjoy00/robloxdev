@@ -17,40 +17,65 @@ function H.apply(view,plan,prefs)
     local resultPersonal=view.resultPersonal
     local short=plan.short
     local mm=short and 76 or 104
-    minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
+    minimap.frame.Position=UDim2.fromOffset(8,plan.minimapY); minimap.frame.Size=UDim2.fromOffset(mm,mm)
     for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{result,plan.result},{career,plan.career},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
+    -- The slim header lives in Roblox's top bar strip when it fits there.
+    top.Parent=plan.topInBar and view.barGui or view.gui
     put(view.resultInvite,plan.resultInvite)
     view.resultInvite.Text=plan.resultInviteInside and "Invite" or "Invite friends"
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
     local extra=prefs.largeText and 2 or 0
-    stage.TextSize=(short and 11 or 13)+extra; rank.TextSize=(short and 11 or 13)+extra; timer.TextSize=(short and 18 or 22)+extra
-    stage.Position=UDim2.fromOffset(10,2); stage.Size=UDim2.new(.50,-48,0,short and 19 or 26)
-    rank.Position=UDim2.new(.50,38,0,2); rank.Size=UDim2.new(.50,-48,0,short and 19 or 26)
-    timer.Position=UDim2.new(.50,-36,0,1)
-    timerRule.Position=UDim2.new(.5,0,0,short and 20 or 28)
     local header=Layout.header(short)
+    local slim=header.slim==true
+    view.slim=slim
+    stage.TextSize=(slim and 10 or 13)+extra; rank.TextSize=13+extra; timer.TextSize=(slim and 16 or 22)+extra
+    rank.Visible=not slim; hint.Visible=not slim
+    if slim then
+        -- One slim row: BANKED/timer/CARRY captions, numbers below, stage under the timer.
+        stage.Position=UDim2.new(.5,-80,0,header.stageY); stage.Size=UDim2.fromOffset(160,header.stageH)
+        stage.TextXAlignment=Enum.TextXAlignment.Center
+        timer.Position=UDim2.new(.5,-36,0,header.timerY); timer.Size=UDim2.fromOffset(72,header.timerH)
+        timerRule.Visible=false
+    else
+        stage.Position=UDim2.fromOffset(10,2); stage.Size=UDim2.new(.50,-48,0,26)
+        stage.TextXAlignment=Enum.TextXAlignment.Left
+        rank.Position=UDim2.new(.50,38,0,2); rank.Size=UDim2.new(.50,-48,0,26)
+        timer.Position=UDim2.new(.50,-36,0,1); timer.Size=UDim2.fromOffset(72,27)
+        timerRule.Visible=true; timerRule.Position=UDim2.new(.5,0,0,28)
+    end
     local captionY,numberY=header.captionY,header.numberY
+    local numberW=slim and UDim2.new(.5,-92,0,header.numberH) or UDim2.new(.48,-12,0,header.numberH)
     view.bankCaption.Position=UDim2.fromOffset(12,captionY)
-    view.carryCaption.Position=UDim2.new(.5,0,0,captionY)
-    view.bankCaption.Size=UDim2.new(.48,-12,0,header.captionH); view.carryCaption.Size=UDim2.new(.5,-12,0,header.captionH)
-    view.bankCaption.TextSize=short and 10 or 11; view.carryCaption.TextSize=short and 10 or 11
+    view.carryCaption.Position=slim and UDim2.new(.5,80,0,captionY) or UDim2.new(.5,0,0,captionY)
+    view.bankCaption.Size=slim and UDim2.new(.5,-92,0,header.captionH) or UDim2.new(.48,-12,0,header.captionH)
+    view.carryCaption.Size=slim and UDim2.new(.5,-92,0,header.captionH) or UDim2.new(.5,-12,0,header.captionH)
+    view.bankCaption.TextSize=slim and 9 or 11; view.carryCaption.TextSize=slim and 9 or 11
     view.bankCaption.TextColor3=view.gold; view.carryCaption.TextColor3=view.cyan
-    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=UDim2.new(.48,-12,0,header.numberH)
-    bank.TextSize=(short and 24 or 27)+extra
-    carry.Position=UDim2.new(.5,0,0,numberY); carry.Size=UDim2.new(.50,-12,0,header.numberH)
-    carry.TextSize=(short and 24 or 27)+extra
-    timer.Size=UDim2.fromOffset(72,short and 20 or 27)
+    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=numberW
+    bank.TextSize=(slim and 20 or 27)+extra
+    carry.Position=slim and UDim2.new(.5,80,0,numberY) or UDim2.new(.5,0,0,numberY); carry.Size=numberW
+    carry.TextSize=(slim and 20 or 27)+extra
     meter.Position=UDim2.new(0,12,0,header.meterY)
     meter.Size=UDim2.new(1,-24,0,header.meterH)
     hint.Position=UDim2.new(0,10,0,header.hintY)
     hint.Size=UDim2.new(1,view.hotBank.Visible and -147 or -20,0,header.hintH)
     hint.TextTruncate=Enum.TextTruncate.AtEnd
     hint.TextXAlignment=view.hotBank.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-    view.hotBank.Position=UDim2.new(1,-137,0,header.hintY)
-    view.hotBank.Size=UDim2.fromOffset(127,header.hintH)
-    view.hotBank.TextSize=(short and 13 or 14)+(prefs.largeText and 1 or 0)
+    if slim then
+        -- The hot-bank countdown takes the stage line under the timer while it runs.
+        view.hotBank.Position=UDim2.new(.5,-80,0,header.stageY)
+        view.hotBank.Size=UDim2.fromOffset(160,header.stageH)
+        view.hotBank.TextXAlignment=Enum.TextXAlignment.Center
+        stage.Visible=not view.hotBank.Visible
+    else
+        view.hotBank.Position=UDim2.new(1,-137,0,header.hintY)
+        view.hotBank.Size=UDim2.fromOffset(127,header.hintH)
+        view.hotBank.TextXAlignment=Enum.TextXAlignment.Right
+        stage.Visible=true
+    end
+    view.hotBank.TextSize=(slim and 11 or 14)+(prefs.largeText and 1 or 0)
     view.hotBank.Font=view.ui.font.display
     hint.TextSize=(plan.top.w<360 and 12 or 13)+extra
     guideText.TextSize=plan.compact and 14 or 15
@@ -86,6 +111,7 @@ function H.hot(view,text,active)
         view.hint.Size=UDim2.new(1,show and -147 or -20,0,view.hint.Size.Y.Offset)
         view.hint.TextXAlignment=show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
     end
+    if view.slim then view.stage.Visible=not show end
     view.hotBank.Text=text
     view.hotBank.TextColor3=active and Color3.fromRGB(255,151,64) or view.gold
 end

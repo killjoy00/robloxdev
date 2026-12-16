@@ -354,7 +354,7 @@ function Panel.create(parent,remote,presentation)
             local repeatRow=row(56)
             local repeatTitle=text(repeatRow,"Repeat matchmaking",14,white,true)
             repeatTitle.Position=UDim2.fromOffset(10,3); repeatTitle.Size=UDim2.new(1,-110,0,24)
-            local repeatSub=text(repeatRow,"Session only",11,muted,false)
+            local repeatSub=text(repeatRow,"Rejoin every round • off plays one",11,muted,false)
             repeatSub.Position=UDim2.fromOffset(10,27); repeatSub.Size=UDim2.new(1,-110,0,20)
             local repeating=s.autoJoin==true
             local repeatButton=button(repeatRow,repeating and "ON" or "OFF")

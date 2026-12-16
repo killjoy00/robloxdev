@@ -20,7 +20,8 @@ for _,size in ipairs(sizes) do
     local p=__Layout.plan(size[1],size[2],size[3])
     for _,large in ipairs({false,true}) do
         __HudLayout.apply(view,p,{largeText=large})
-        assert(view.meter.Size.Y.Offset==(p.short and 8 or 10))
+        assert(view.meter.Size.Y.Offset==(p.short and 6 or 10))
+        assert(view.top.Parent==view.gui and view.slim==p.short and view.hint.Visible==not p.short and view.rank.Visible==not p.short)
         assert(view.bank.TextSize>view.timer.TextSize and view.carry.TextSize>view.timer.TextSize,"bank/carry should dominate timer")
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
@@ -30,14 +31,26 @@ for _,size in ipairs(sizes) do
             assert(view.hotBank.Visible==(hotText~=""))
             if view.hotBank.Visible then
                 assert(bottom(view.hotBank)<=p.top.h)
-                local hw=p.top.w*view.hint.Size.X.Scale+view.hint.Size.X.Offset
-                local hx=p.top.w*view.hotBank.Position.X.Scale+view.hotBank.Position.X.Offset
-                assert(10+hw<=hx,"hint overlaps hot countdown")
+                if p.short then
+                    assert(not view.stage.Visible,"slim header shows stage under the hot countdown")
+                else
+                    local hw=p.top.w*view.hint.Size.X.Scale+view.hint.Size.X.Offset
+                    local hx=p.top.w*view.hotBank.Position.X.Scale+view.hotBank.Position.X.Offset
+                    assert(10+hw<=hx,"hint overlaps hot countdown")
+                end
                 local bounds=game:GetService("TextService"):GetTextSize(hotText,view.hotBank.TextSize,view.hotBank.Font,Vector2.new(10000,10000))
                 assert(bounds.X<=view.hotBank.Size.X.Offset,"hot countdown does not fit")
             end
         end
         __HudLayout.hot(view,"",false)
+        assert(view.stage.Visible)
+        if p.short then
+            -- Slim row: numbers and captions never reach the centre stage/timer column.
+            local w=p.top.w
+            for _,obj in ipairs({view.bank,view.bankCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset+w*obj.Size.X.Scale+obj.Size.X.Offset<=w*.5-80+.1) end
+            for _,obj in ipairs({view.carry,view.carryCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset>=w*.5+80-.1) end
+            assert(bottom(view.stage)<=view.meter.Position.Y.Offset and bottom(view.carry)<=view.meter.Position.Y.Offset)
+        end
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)
         -- The vote footer is hidden since the lobby polish; check it only when shown.
         assert(not view.voteSub.Visible or bottom(view.voteSub)<=ballot.panel.h,"vote footer overflow")
@@ -134,6 +147,13 @@ quick.update({phase="WAITING",queued=false,tutorial=3,seconds=0}); assert(not qu
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+18,endsAt=t+25,activity={start=t,next=1,order={1,2,3},deadline=t+30}})
 assert(quick.eligible and not quick.opened,"don't interrupt active arcade attempt")
 local held=view.meter; view.meter=nil
+-- Phone landscape with room in Roblox's top bar: the slim header moves there.
+local barPlan=__Layout.plan(733,313,true,{x=164,y=0,w=560,h=58})
+assert(barPlan.topInBar)
+__HudLayout.apply(view,barPlan,{})
+assert(view.top.Parent==view.barGui and view.barGui.IgnoreGuiInset and view.top.Size.Y.Offset==__Layout.SlimHeight)
+__HudLayout.apply(view,__Layout.plan(733,313,true),{})
+assert(view.top.Parent==view.gui)
 local ok,err=pcall(function() __HudLayout.apply(view,__Layout.plan(360,640,true),{}) end)
 assert(not ok and string.find(tostring(err),"HudView must export carry meter",1,true),"missing-export regression must fail explicitly")
 view.meter=held
@@ -148,6 +168,24 @@ local pulseCard=view.career:FindFirstChild("Career content"):FindFirstChild("Ite
 assert(pulseCard and pulseCard:IsA("TextButton") and not pulseCard:FindFirstChild("Inspect"),"cosmetic card must be directly tappable")
 local highlights=view.career:FindFirstChild("Locker highlights",true)
 assert(highlights and highlights:FindFirstChild("EQUIPPED"):IsA("TextButton") and highlights:FindFirstChild("NEXT UNLOCK"):IsA("TextButton"),"locker highlight previews missing")
+-- Celebration previews replay the effect with a cheering mannequin, not static sticks.
+do
+    local holder=Instance.new("Frame"); holder.Size=UDim2.fromOffset(600,400); holder.Visible=true; holder.Parent=view.gui
+    local preview=__CosmeticPreview.create(holder)
+    for _,item in ipairs(__Career.Celebrations) do
+        preview:show("celebration",item,true,false)
+        local model=holder:FindFirstChild("Orb Rush mannequin",true)
+        local sparks,rings=0,0
+        for _,p in ipairs(model:GetChildren()) do
+            if p.Name=="Celebration spark" then sparks+=1 elseif p.Name=="Celebration ring" then rings+=1 end
+            assert(p.Name~="Victory sample","static celebration sample left in "..item.id)
+        end
+        assert(sparks==__CelebrationPreview.Balls and rings==__CelebrationPreview.Rings and preview.celebration and #preview.celebration.arms==6,item.id)
+    end
+    preview:show("trail",__Career.item("trail",__Career.Trails[1].id),true,false)
+    assert(preview.celebration==nil)
+    holder:Destroy()
+end
 view.careerPanel.category="Shop"; view.careerPanel.shopSection="Bundles"; view.careerPanel.signature=nil
 view.careerPanel:render(true)
 assert(view.career:FindFirstChild("Career content"):FindFirstChild("Item starter_bundle",true),"missing bundle")
