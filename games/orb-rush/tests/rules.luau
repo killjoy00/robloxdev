@@ -71,7 +71,8 @@ for _,e in ipairs(M.Events) do assert(eventMarks[e.at]) end
 local skipped={}
 assert(M.nextEvent(skipped,19).at==20 and not M.nextEvent(skipped,19))
 assert(M.nextEvent({},10)==nil)
-assert(M.supply(6)==60 and M.supply(20)==76)
+assert(M.supply(6)==60 and M.supply(9)==75 and M.supply(15)==105 and M.supply(20)==105)
+assert(R.MaxPlayers==15 and M.MaxSupply==M.supply(R.MaxPlayers))
 local a,b,c=R.new(),R.new(),R.new()
 local contestants={{slot=1,s=a,distance=3},{slot=2,s=b,distance=3},{slot=3,s=c,distance=3}}
 for serial=0,11 do assert(M.claim(contestants,"cyan",serial,3).slot==serial%3+1) end

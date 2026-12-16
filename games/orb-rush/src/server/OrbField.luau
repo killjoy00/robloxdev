@@ -14,7 +14,9 @@ local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context,clock)
     clock=clock or function() return workspace:GetServerTimeNow() end
     local self={}
-    local pool=Pool.create(orbFolder,90)
+    -- Pool: the largest ordinary supply plus a twelve-orb shower and
+    -- transport/route headroom.
+    local pool=Pool.create(orbFolder,Match.MaxSupply+15)
     local storm={}
     local transport=nil
     function self.destroy() self.clear(); pool.destroy() end

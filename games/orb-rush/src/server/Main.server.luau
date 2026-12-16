@@ -723,9 +723,16 @@ local function begin()
     local count=math.max(#roster,Rules.TargetPlayers); slots=count
     coopBank,coopGoal=0,ModeRegistry.get(mode).roundGoal(count)
     local function startPos(i)
-        -- Use the actual positions verified by ArenaClarity.
-        local index=count<=#map.spawns and math.floor((i-1)*#map.spawns/count)+1 or (i-1)%#map.spawns+1
-        return map.spawns[index]
+        -- Use the actual positions verified by ArenaClarity. With more
+        -- contestants than spawn points, later laps start a few studs inside
+        -- the same spawn (toward the bank) instead of on top of another runner.
+        local n=#map.spawns
+        if count<=n then return map.spawns[math.floor((i-1)*n/count)+1] end
+        local base=map.spawns[(i-1)%n+1]
+        local lap=math.floor((i-1)/n)
+        local inward=Vector3.new(-base.X,0,-base.Z)
+        if lap==0 or inward.Magnitude<1 then return base end
+        return base+inward.Unit*(4*lap)
     end
     phase="COUNTDOWN"; seconds=3; endsAt=clock()+3
     for i,p in ipairs(roster) do

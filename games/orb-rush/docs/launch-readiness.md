@@ -49,7 +49,7 @@ Roblox Share Links are the trackable off-platform links. Creator Dashboard → C
   - Genre Action. Desktop, phone and tablet enabled.
 - **Owner decisions found:**
   - **Age label:** the page shows **"Maturity: Minimal • Ages 16+"**, while the Open Cloud universe reports `AGE_RATING_UNSPECIFIED`. A 16+ recommendation hides an all-ages arcade game from much of Roblox's audience. Recheck the Maturity & Compliance questionnaire answers in Creator Hub.
-  - **Server size:** it is **50**, but a match seats 6 and late arrivals wait in the lobby. Something like 8–12 fits the game.
+  - **Server size:** decided **15** (owner, 2026-12-16). Every queued human races, robots still fill to 6, and the orb supply now scales to 105 at 15 players (pool 120). Players 13–15 start 4 studs inside spawns 1–3.
   - **VR:** it is **enabled** but has never been tested. Console is disabled.
   - **Game passes:** the 11 cosmetic passes are provisioned but still off sale (README). Decide before launch whether they go on sale.
   - **PR #119** (launch art and scoped media release) is still open. The live page already has media, so it may be stale.

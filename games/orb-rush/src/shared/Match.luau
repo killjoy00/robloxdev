@@ -10,9 +10,11 @@ Match.BotProfiles={
     {speed=20,threshold=10,bias=1.20,think=.38,dash=4.3},
     {speed=18,threshold=9,bias=.85,think=.47,dash=4.7},
 }
+-- Ordinary orbs on the field: 30 plus 5 per contestant. Six seats keep 60;
+-- the supply keeps scaling to a full server (Rules.MaxPlayers, 105 orbs).
+Match.MaxSupply=30+5*Rules.MaxPlayers
 function Match.supply(count)
-    -- Six seats: 60 ordinary orbs, leaving real space for a twelve-orb shower.
-    return math.min(76,30+5*math.max(1,count))
+    return math.min(Match.MaxSupply,30+5*math.max(1,count))
 end
 function Match.shouldBank(score,profile,bankDistance,remaining)
     if score.carry==0 then return false end
