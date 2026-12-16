@@ -79,6 +79,9 @@ winner.Font=UI.font.display
 local awards=label(result,"Awards","",UDim2.new(0,10,0,129),UDim2.new(1,-20,0,24),13,cyan,true)
 local haulAward=label(result,"Haul award","",UDim2.new(0,10,0,154),UDim2.new(1,-20,0,23),13,muted,false)
 local resultPersonal=label(result,"Personal reward","",UDim2.new(0,10,1,-24),UDim2.new(1,-20,0,22),13,gold,true)
+-- Native friend invite at the moment a player has a score to brag about.
+local resultInvite=UI.button(gui,"Invite friends (results)","Invite friends",UDim2.new(),UDim2.new(),c.selected)
+resultInvite.TextSize=15; resultInvite.TextWrapped=false; resultInvite.Visible=false; resultInvite.Font=UI.font.display
 resultPersonal.BackgroundColor3=c.panel; resultPersonal.BackgroundTransparency=.12; rounded(resultPersonal,5)
 local resultMetrics={}
 for i,caption in ipairs({"BANKED","ORBS","BEST DEPOSIT"}) do
@@ -93,6 +96,6 @@ local arrow=label(guide,"Arrow","↑",UDim2.fromOffset(7,2),UDim2.fromOffset(42,
 local guideText=label(guide,"Target","BANK",UDim2.fromOffset(52,2),UDim2.new(1,-58,1,-4),14,gold,true,Enum.TextXAlignment.Left)
 local pass=button(guide,"Team pass","PASS",UDim2.fromOffset(0,0),UDim2.fromScale(1,1),Color3.fromRGB(28,108,87))
 pass.TextSize=13; pass.Visible=false; pass.ZIndex=5; pass.TextTruncate=Enum.TextTruncate.AtEnd
-    return {pass=pass,white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,hotBank=hotBank,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,quickPlay=quickPlay,modeColors=UI.mode,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText}
+    return {pass=pass,white=white,muted=muted,cyan=cyan,gold=gold,purple=purple,dark=dark,colors=colors,gui=gui,top=top,topMax=topMax,stage=stage,timer=timer,timerRule=timerRule,rank=rank,bank=bank,carry=carry,bankCaption=bankCaption,carryCaption=carryCaption,meter=meter,fill=fill,carryTicks=carryTicks,hint=hint,hotBank=hotBank,toast=toast,toastStroke=toastStroke,lead=lead,leaderRows=leaderRows,toggle=toggle,dash=dash,dashSub=dashSub,dashCharge=dashCharge,mute=mute,vote=vote,quickPlay=quickPlay,modeColors=UI.mode,ui=UI,voteSub=voteSub,careerToggle=careerToggle,queueToggle=queueToggle,career=career,presentation=presentation,cameraFX=cameraFX,characterMotion=characterMotion,minimap=minimap,spectate=spectate,careerPanel=careerPanel,result=result,resultMax=resultMax,winner=winner,podiumRows=podiumRows,awards=awards,haulAward=haulAward,resultPersonal=resultPersonal,resultInvite=resultInvite,resultMetrics=resultMetrics,guide=guide,arrow=arrow,guideText=guideText}
 end
 return View

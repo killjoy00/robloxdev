@@ -1,6 +1,10 @@
 -- Render custom animation accents locally for every nearby avatar (R6/R15).
 -- PreAnimation removes last additive pose; PreSimulation layers onto Animator
 -- output, preserving Roblox's default controls and animation-owned translations.
+-- Works with classic Motor6D rigs and the AnimationConstraint joints every R15
+-- avatar gets from Roblox's Avatar Joint Upgrade (Feb 2027): constraints take
+-- the offset as offset*Transform, as Roblox recommends; Motor6D keeps its order.
+-- Skipped while the Animator is throttled (distant/offscreen evaluation).
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
@@ -16,7 +20,10 @@ function C.start(player)
     local distance=105
     local function remove(rig)
         for joint,offset in pairs(rig.offsets) do
-            if joint.Parent then joint.Transform=joint.Transform*offset:Inverse() end
+            if joint.Parent then
+                if rig.constraint[joint] then joint.Transform=offset:Inverse()*joint.Transform
+                else joint.Transform=joint.Transform*offset:Inverse() end
+            end
         end
         table.clear(rig.offsets)
     end
@@ -25,17 +32,21 @@ function C.start(player)
         local root=char:FindFirstChild("HumanoidRootPart")
         local hum=char:FindFirstChildOfClass("Humanoid")
         if not root or not hum then return end
-        local joints={}
+        local joints,constraint={},{}
         for _,joint in ipairs(char:GetDescendants()) do
-            if joint:IsA("Motor6D") and keys[joint.Name] then joints[joint]=keys[joint.Name] end
+            local isConstraint=joint:IsA("AnimationConstraint")
+            if (isConstraint or joint:IsA("Motor6D")) and keys[joint.Name] then
+                joints[joint]=keys[joint.Name]; constraint[joint]=isConstraint or nil
+            end
         end
         if not next(joints) then return end
+        local animator=hum:FindFirstChildOfClass("Animator")
         if current and current.root==root and current.hum==hum then
             for joint in pairs(current.pose) do if not joints[joint] then current.pose[joint]=nil end end
-            current.joints=joints; return
+            current.joints=joints; current.constraint=constraint; current.animator=animator; return
         end
         if current then remove(current) end
-        rigs[char]={root=root,hum=hum,joints=joints,offsets={},stride=0,air=false,landAt=-100,lastPos=nil,speed=0,turn=0,forward=nil,accel=0,pose={}}
+        rigs[char]={root=root,hum=hum,animator=animator,joints=joints,constraint=constraint,offsets={},stride=0,air=false,landAt=-100,lastPos=nil,speed=0,turn=0,forward=nil,accel=0,pose={}}
     end
     Run.PreAnimation:Connect(function()
         for char,rig in pairs(rigs) do
@@ -62,7 +73,12 @@ function C.start(player)
             local age=now-at
             local active=char:GetAttribute("OrbRushActive")==true
             local oneShot=Pose.Duration[event] and age>=0 and age<Pose.Duration[event]
-            if hum.Health>0 and (active or oneShot) and (char==player.Character or (root.Position-cam.CFrame.Position).Magnitude<distance) then
+            local throttled=false
+            if rig.animator then
+                local ok,value=pcall(function() return rig.animator.EvaluationThrottled end)
+                throttled=ok and value==true
+            end
+            if not throttled and hum.Health>0 and (active or oneShot) and (char==player.Character or (root.Position-cam.CFrame.Position).Magnitude<distance) then
                 local velocity=root.AssemblyLinearVelocity
                 local speed=Vector3.new(velocity.X,0,velocity.Z).Magnitude
                 local air=hum.FloorMaterial==Enum.Material.Air
@@ -89,7 +105,8 @@ function C.start(player)
                             local desired=CFrame.Angles(a[1],a[2],a[3])
                             local offset=(rig.pose[joint] or CFrame.identity):Lerp(desired,alpha)
                             rig.pose[joint]=offset
-                            joint.Transform=joint.Transform*offset
+                            if rig.constraint[joint] then joint.Transform=offset*joint.Transform
+                            else joint.Transform=joint.Transform*offset end
                             rig.offsets[joint]=offset
                         end
                     end
