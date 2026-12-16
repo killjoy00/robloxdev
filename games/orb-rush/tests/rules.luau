@@ -709,6 +709,17 @@ assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="arena"})=="
 assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="mode"})=="Mode vote")
 assert(R.MapVoteSeconds==8 and R.ModeVoteSeconds==7 and R.MapVoteSeconds+R.ModeVoteSeconds==R.Intermission)
 assert(R.voteStage(7.999,8,15)=="arena" and R.voteStage(8,8,15)=="mode" and R.voteStage(14.999,8,15)=="mode" and R.voteStage(15,8,15)==nil)
+-- Breather: no ballot for the first VoteBreather seconds of intermission.
+assert(R.VoteBreather==3 and R.voteStage(2.999,11,18,3)==nil and R.voteStage(3,11,18,3)=="arena" and R.voteStage(11,11,18,3)=="mode" and R.voteStage(18,11,18,3)==nil)
+assert(Ballot.dockStatus({phase="RESULTS",queued=true},5,0,8,15,3)=="Voting in 8s")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,8,15,3)=="Next ~0:56")
+-- Phone ballot (touch, landscape): compact cards, not a full-screen panel.
+for _,v in ipairs({{568,280},{640,320},{733,313},{749,330},{844,350},{874,360}}) do
+    local b=Ballot.plan(v[1],v[2],true)
+    assert(b.compact and b.cols==3 and b.cardHeight<=104 and b.panel.w<=560,"phone ballot not compact at "..v[1].."x"..v[2])
+    assert(b.panel.h/v[2]<=.66 and (b.panel.w*b.panel.h)/(v[1]*v[2])<=.5,"phone ballot covers too much at "..v[1].."x"..v[2])
+end
+assert(not Ballot.plan(1280,720,false).compact and not Ballot.plan(768,1024,true).compact and Ballot.plan(1280,720,false).cardHeight>104)
 for _,previous in ipairs(R.Maps) do
     for seed=1,60 do
         local state=seed

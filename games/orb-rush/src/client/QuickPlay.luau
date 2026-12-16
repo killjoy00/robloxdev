@@ -215,6 +215,7 @@ function C.create(gui,action)
             e.button.Size=UDim2.new(1/cols,-10,0,h)
             local stacked=cols==1
             local small=cw<140
+            local compact=p.compact and not stacked
             if stacked then
                 local aw=math.floor(cw*.47)
                 e.preview.Position=UDim2.fromOffset(4,4); e.preview.Size=UDim2.fromOffset(aw-6,h-8)
@@ -222,6 +223,14 @@ function C.create(gui,action)
                 e.sub.Position=UDim2.fromOffset(aw+5,math.min(46,h-36)); e.sub.Size=UDim2.fromOffset(cw-aw-12,17); e.sub.TextSize=11; e.sub.Visible=h>=77
                 e.count.Position=UDim2.fromOffset(aw+5,h-22); e.count.Size=UDim2.fromOffset(cw-aw-12,18); e.count.TextSize=12
                 e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(90,aw-10),22)
+            elseif compact then
+                -- Phone ballot: thumbnail, one-line title, vote count.
+                local ah=math.max(20,h-50)
+                e.preview.Position=UDim2.fromOffset(4,4); e.preview.Size=UDim2.new(1,-8,0,ah)
+                e.title.Position=UDim2.fromOffset(7,ah+6); e.title.Size=UDim2.new(1,-14,0,22); e.title.TextSize=small and 11 or 13
+                e.sub.Visible=false
+                e.count.Position=UDim2.new(0,7,1,-19); e.count.Size=UDim2.new(1,-14,0,16); e.count.TextSize=11
+                e.selected.Position=UDim2.fromOffset(7,7); e.selected.Size=UDim2.fromOffset(math.min(90,cw-14),22)
             else
                 local textH=small and 52 or 67
                 local ah=math.max(20,h-textH-6)
@@ -254,6 +263,7 @@ function C.create(gui,action)
         self.plan=p; self.replacesDock=true
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,p.dock); put(panel,p.panel); put(context,p.context)
+        shade.BackgroundTransparency=p.compact and .6 or .24 -- lighter dim around the phone ballot
         open.Size=UDim2.fromScale(1,1); watch.Size=UDim2.fromScale(1,1)
         queue.Position=UDim2.fromOffset(4,4); queue.Size=UDim2.new(1,-8,0,48)
         queue.TextSize=p.dock.w<340 and 21 or 25
@@ -298,7 +308,7 @@ function C.create(gui,action)
         local stageDeadline=self.page=="arena" and s.mapVoteEndsAt or s.endsAt
         local duration=self.page=="arena" and Rules.MapVoteSeconds or Rules.ModeVoteSeconds
         local stageRemain=stageDeadline and math.max(0,math.ceil(stageDeadline-t)) or 0
-        status.Text=B.dockStatus(s,remain,stageRemain,Rules.ResultsSeconds,Rules.Intermission)
+        status.Text=B.dockStatus(s,remain,stageRemain,Rules.ResultsSeconds,Rules.Intermission,Rules.VoteBreather)
         status.Visible=status.Text~=""
         queue.Size=UDim2.new(status.Visible and .62 or 1,-8,0,48)
         title.Text=self.page=="arena" and "1 / 2  MAP VOTE" or "2 / 2  MODE VOTE"
