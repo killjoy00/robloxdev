@@ -1,21 +1,36 @@
-# Orb Rush — candidate store listing (unpublished)
+# Orb Rush — store listing
+
+**Status (2026-12-16):** this records the live public page, read from the Open Cloud universe API and the logged-out game page. Store settings are changed only by the owner in Creator Hub.
 
 **Title:** Orb Rush
 
-**Short hook:** Collect. Dash. Bank. Race the clock.
+**Description (live):**
 
-**Description:** Grab glowing orbs, dash across shortcuts and bank your haul before the clock hits zero. Every 90-second match puts your route choices to the test.
+> ⚡ Collect. Dash. Bank.
+>
+> Race against the clock in Orb Rush, a fast-paced arcade competition where every orb and every shortcut matters!
+>
+> 💎 Collect glowing orbs and bank your haul.
+> 🚀 Master boost pads, jump routes and arena shortcuts.
+> 🏆 Compete in six game modes across six unique arenas.
+> 🤖 Challenge friends and AI robot rivals.
+> 🎨 Unlock trails, auras, titles and victory celebrations.
+> 📈 Climb the leaderboards and complete daily and weekly challenges.
+>
+> 90-second rounds. Six competitors. Every second counts.
+>
+> Play on desktop or mobile!
 
-- Four modes: Solo Rush, Team Rush, Vault Hunt and Full Haul.
-- Six arenas with timed boost lanes, moving shuttles, a ruin gate, coolant flow and ice glide.
-- Unlock trails, titles, auras and celebrations; preview them in your locker.
-- Practice the basics or try the lobby arcade between matches.
-- Play with keyboard, touch or controller.
+The claims match the game:
+- **Modes:** six. Solo Rush and Team Rush are always on the ballot, and Vault Hunt, Full Haul, Co-op Rush and Power Rush rotate as the event mode every two hours (UTC).
+- **Arenas:** six.
+- **Rounds:** 90 seconds.
+- **Competitors:** six, with robots filling empty seats.
 
-**Media order:** launch-icon (512×512), launch-thumbnail (1920×1080), arena-showcase (1920×1080), mode-showcase (1920×1080).
+**Media:** the live page shows a gameplay video. The launch videos (main trailer, three Shorts) are real Studio footage; their edit sources live outside this repo.
 
-All images are original promotional illustrations, not screenshots. The six-arena and four-mode guides describe the implemented candidate, not the current public build. Export with `python3 assets/export_launch.py <output-folder>`. Actual screenshots and any store update are intentionally deferred at the owner's request. Do not publish or change store settings in this development pass.
+Original illustration sources remain in this folder: `launch-icon.svg`, `launch-thumbnail.svg`, `arena-showcase.svg` and `mode-showcase.svg`. Export them with `python3 assets/export_launch.py <output-folder>`. The mode illustration still shows four modes, so update it before using it.
 
-**Alt text:** A neon runner and glowing orbs near a gold vault; an illustrated guide to six distinct arena traversal mechanisms; an illustrated comparison of four arcade modes.
+**Open owner decisions:** see `docs/launch-readiness.md`. They cover the age label (the page shows "Minimal • Ages 16+"), server size (50), VR enabled but untested, game passes off sale, and PR #119.
 
 Roblox Creator Hub: https://create.roblox.com/docs/production/publishing/experience-icons and https://create.roblox.com/docs/production/publishing/thumbnails.

@@ -7,6 +7,7 @@ local Http=game:GetService("HttpService")
 local Run=game:GetService("RunService")
 local Analytics=game:GetService("AnalyticsService")
 local TelemetryPolicy=require(RS:WaitForChild("Shared"):WaitForChild("TelemetryPolicy"))
+local JoinSource=require(RS:WaitForChild("Shared"):WaitForChild("JoinSource"))
 local telemetry=TelemetryPolicy.new(function(p,event,value,mode,humanBucket,detail)
     if Run:IsStudio() then return end
     Analytics:LogCustomEvent(p,event,value,{
@@ -372,6 +373,17 @@ local function onPlayer(p)
     local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,reward=nil,trial={next=1,best=0,finished=0}}
     players[p]=st
     telemetry.onboard(p,st,1)
+    -- Launch data can arrive a few seconds after join (invite notifications),
+    -- so poll briefly, as Roblox's invite-prompt guide recommends.
+    task.spawn(function()
+        for _=1,10 do
+            if players[p]~=st then return end
+            local ok,data=pcall(function() return p:GetJoinData() end)
+            local source=ok and type(data)=="table" and JoinSource.parse(data.LaunchData) or nil
+            if source then telemetry.joinSource(p,st,source,humanCount(false)); return end
+            task.wait(1)
+        end
+    end)
     local resume=RoundRoster.rejoin(scores,seats,teams,departed,reconnects,p.UserId,round,phase,clock(),next(participants)~=nil)
     if resume then
         participants[p.UserId]=p

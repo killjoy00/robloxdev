@@ -38,6 +38,13 @@ function Layout.plan(w,h,touch)
     if toastY<dashY+dashH and dashY<toastY+28 and toastX+toastW>w-12-dashW then
         toastW=math.min(toastW,w-dashW-28); toastX=8
     end
+    -- Results invite: below the results card at touch height; on screens too
+    -- short for that, it sits inside the card's top-right corner.
+    local resultY=math.min(y+6,h-resultH-4)
+    local inviteW=math.min(resultW,220)
+    local inviteBelow=resultY+resultH+6+44<=h-4
+    local resultInvite=inviteBelow and rect((w-inviteW)/2,resultY+resultH+6,inviteW,44)
+        or rect((w-resultW)/2+resultW-112,resultY+6,104,44)
     local expandedVote=h>=440
     local lobbyDetail=h>=550
     local voteH=expandedVote and (lobbyDetail and 218 or 178) or 112
@@ -45,7 +52,7 @@ function Layout.plan(w,h,touch)
     local voteOverlay=voteY<y+44
     if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,touch=touch,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
+        compact=compact,short=short,tiny=tiny,w=w,h=h,touch=touch,resultInviteInside=not inviteBelow,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
         top=rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
@@ -57,7 +64,8 @@ function Layout.plan(w,h,touch)
         guide=rect(guideX,guideY,guideW,44),
         vote=rect((w-voteW)/2,voteY,voteW,voteH),
         career=rect((w-careerW)/2,panelY,careerW,careerH),
-        result=rect((w-resultW)/2,math.min(y+6,h-resultH-4),resultW,resultH),
+        result=rect((w-resultW)/2,resultY,resultW,resultH),
+        resultInvite=resultInvite,
     }
 end
 function Layout.header(short)

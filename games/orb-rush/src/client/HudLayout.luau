@@ -19,6 +19,8 @@ function H.apply(view,plan,prefs)
     local mm=short and 76 or 104
     minimap.frame.Position=UDim2.fromOffset(8,plan.top.h+62); minimap.frame.Size=UDim2.fromOffset(mm,mm)
     for _,pair in ipairs({{top,plan.top},{lead,plan.lead},{dash,plan.dash},{guide,plan.guide},{result,plan.result},{career,plan.career},{toggle,plan.scoreButton},{mute,plan.mute},{toast,plan.toast}}) do put(pair[1],pair[2]) end
+    put(view.resultInvite,plan.resultInvite)
+    view.resultInvite.Text=plan.resultInviteInside and "Invite" or "Invite friends"
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
@@ -65,7 +67,7 @@ function H.apply(view,plan,prefs)
         row.Size=UDim2.new(1,-30,0,short and 19 or 25)
         view.ui.resizeScoreRow(row,short and 19 or 25,true,prefs.largeText)
     end
-    winner.Position=UDim2.fromOffset(10,short and 3 or 10); winner.Size=UDim2.new(1,-20,0,short and 24 or 29)
+    winner.Position=UDim2.fromOffset(10,short and 3 or 10); winner.Size=UDim2.new(1,plan.resultInviteInside and -124 or -20,0,short and 24 or 29)
     winner.TextSize=short and 15 or 19
     awards.Position=UDim2.new(0,10,0,short and 87 or 126)
     awards.Size=UDim2.new(1,-20,0,short and 20 or 18)

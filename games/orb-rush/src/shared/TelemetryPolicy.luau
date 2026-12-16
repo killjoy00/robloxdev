@@ -41,6 +41,14 @@ function T.new(sink,diagnosticSink,onboardingSink)
         emit(p,"route_enter",1,mode,humans,arena..":"..kind)
         return true
     end
+    -- Acquisition: one event per server session with the cleaned source tag
+    -- (JoinSource), e.g. yt_trailer, short1, invite_results. No identifiers.
+    function self.joinSource(p,st,source,humans)
+        if st.joinSourceLogged or type(source)~="string" then return false end
+        st.joinSourceLogged=true
+        emit(p,"join_source",1,"lobby",humans,source)
+        return true
+    end
     -- Roblox keeps only a player's first log of each step; the per-session
     -- set just avoids repeat calls.
     function self.onboard(p,st,step)

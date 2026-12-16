@@ -1180,3 +1180,38 @@ do
     for _,id in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do assert(seen[id]) end
     print("ORB_ARENA_SHAPE_PASS")
 end
+
+-- Launch readiness: join-source tags, the acquisition event and the results invite slot.
+do
+    local J=require("../src/shared/JoinSource")
+    assert(J.parse(nil)==nil and J.parse("")==nil and J.parse("   ")==nil)
+    assert(J.parse("yt_trailer")=="yt_trailer" and J.parse("YT_Trailer")=="yt_trailer")
+    assert(J.parse("invite_results")=="invite_results" and J.parse("short-1")=="short-1")
+    assert(J.parse("src=short1&v=2")=="short1" and J.parse("v=2&src=discord")=="discord")
+    assert(J.parse('{"src":"tiktok","room":2}')=="tiktok" and J.parse('{"src": "Short2"}')=="short2")
+    assert(J.parse('{"room":2}')=="other" and J.parse("a=1")=="other")
+    assert(J.parse("has space")=="other" and J.parse(string.rep("a",33))=="other" and J.parse(string.rep("a",201))=="other")
+    assert(J.parse("src=")=="other" and J.parse(string.rep("a",32))==string.rep("a",32))
+    local Telemetry=require("../src/shared/TelemetryPolicy")
+    local sent={}
+    local t=Telemetry.new(function(_,...) table.insert(sent,{...}) end,function() end)
+    local st={}
+    assert(t.joinSource({},st,"short1",3) and not t.joinSource({},st,"short1",3) and #sent==1)
+    assert(sent[1][1]=="orb_join_source" and sent[1][2]==1 and sent[1][3]=="lobby" and sent[1][4]=="3" and sent[1][5]=="short1")
+    assert(not t.joinSource({},{},nil,1) and #sent==1)
+    local L=require("../src/shared/Layout")
+    for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
+        local layout=L.plan(v[1],v[2],v[3])
+        local r=layout.resultInvite
+        assert(L.fits(r,v[1],v[2]),"results invite outside "..v[1].."x"..v[2])
+        assert(r.w>=44 and r.h>=44,"results invite below touch minimum")
+        assert(not L.overlap(r,layout.top),"results invite covers the header")
+        if layout.resultInviteInside then
+            assert(r.x>=layout.result.x and r.x+r.w<=layout.result.x+layout.result.w and r.y>=layout.result.y and r.y+r.h<=layout.result.y+layout.result.h)
+        else
+            assert(not L.overlap(r,layout.result) and r.w>=200,"results invite overlaps the results card")
+        end
+    end
+    assert(not L.plan(1280,720,false).resultInviteInside and L.plan(280,230,true).resultInviteInside)
+    print("ORB_LAUNCH_READINESS_PASS")
+end

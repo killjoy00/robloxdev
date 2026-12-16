@@ -3,12 +3,11 @@ local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS.Shared.Rules)
 local Arcade=require(RS.Shared.Arcade)
 local B=require(RS.Shared.TrialBallot)
-local Players=game:GetService("Players")
-local SocialService=game:GetService("SocialService")
 local GuiService=game:GetService("GuiService")
 local UIS=game:GetService("UserInputService")
 local client=game:GetService("RunService"):IsClient()
 local UI=require(script.Parent.UI)
+local InvitePrompt=require(script.Parent.InvitePrompt)
 local C={}
 local names={stadium="Neon Stadium",sky="Sky Circuit",temple="Lost Temple",reactor="Reactor Core",frost="Frost Station",harbor="Sunset Harbor"}
 local specialties={stadium="Fast straights",sky="Elevated routes",temple="Timed gates",reactor="Power surges",frost="Ice & glide",harbor="Relay routes"}
@@ -147,19 +146,8 @@ function C.create(gui,action)
     -- Compatibility handles; actual Repeat and Rankings controls are in Profile.
     local auto=control(dock,"Auto join","Repeat off"); auto.Visible=false; auto.Active=false; auto.Selectable=false
     local ranks=control(dock,"Open ranks","Ranks"); ranks.Visible=false; ranks.Active=false; ranks.Selectable=false
-    local inviteBusy=false
     invite.Activated:Connect(function()
-        if inviteBusy then return end
-        inviteBusy=true
-        task.spawn(function()
-            local ok,allowed=pcall(function() return SocialService:CanSendGameInviteAsync(Players.LocalPlayer) end)
-            if ok and allowed then
-                if not pcall(function() SocialService:PromptGameInvite(Players.LocalPlayer) end) then invite.Text="Unavailable" end
-            else invite.Text="Unavailable" end
-            task.wait(2)
-            if invite.Parent then invite.Text="Invite" end
-            inviteBusy=false
-        end)
+        InvitePrompt.prompt(invite,"invite_lobby","Race me in Orb Rush!","Invite")
     end)
     local shade=UI.new("TextButton",gui,{Name="Vote backdrop",Position=UDim2.new(),Size=UDim2.fromScale(1,1),Text="",BackgroundColor3=Color3.fromRGB(5,10,18),BackgroundTransparency=.24,AutoButtonColor=false,BorderSizePixel=0,Selectable=false,ZIndex=9,Visible=false,Modal=true})
     local panel=UI.card(gui,"Round vote",UDim2.new(),UDim2.new()); panel.Visible=false; panel.ZIndex=10

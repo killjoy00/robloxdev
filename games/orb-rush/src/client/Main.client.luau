@@ -27,6 +27,10 @@ local bots=world:WaitForChild("Bots")
 player.CameraMinZoomDistance=7
 player.CameraMaxZoomDistance=30
 local view=require(script.Parent:WaitForChild("HudView")).create(player,actionEvent,bots)
+local InvitePrompt=require(script.Parent:WaitForChild("InvitePrompt"))
+view.resultInvite.Activated:Connect(function()
+    InvitePrompt.prompt(view.resultInvite,"invite_results","Beat my score in Orb Rush!",view.resultInvite.Text)
+end)
 local white,muted,cyan,gold,purple,dark,colors,gui=view.white,view.muted,view.cyan,view.gold,view.purple,view.dark,view.colors,view.gui
 local top,topMax,stage,timer,timerRule,rank,bank,carry=view.top,view.topMax,view.stage,view.timer,view.timerRule,view.rank,view.bank,view.carry
 local fill,carryTicks,hint,toast,lead,leaderRows,toggle,dash=view.fill,view.carryTicks,view.hint,view.toast,view.lead,view.leaderRows,view.toggle,view.dash
@@ -109,6 +113,7 @@ local function visibility()
     -- restore the player's prior chat state immediately when closed.
     chatFocus.set(voting or profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
+    view.resultInvite.Visible=result.Visible; view.resultInvite.Active=result.Visible; view.resultInvite.Selectable=result.Visible
     setCompactPlayerList(voting or (compact and (state.inMatch or result.Visible)))
     local scoreModal=state.playing and showScores and plan.short
     top.Visible=(state.inMatch or result.Visible) and not scoreModal
