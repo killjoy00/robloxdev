@@ -27,57 +27,35 @@ function H.apply(view,plan,prefs)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
     local extra=prefs.largeText and 2 or 0
+    -- One row on every screen: BANKED/timer/CARRY captions, numbers below,
+    -- the stage (or hot-bank countdown) under the timer, thin meter. Phones
+    -- get the slim sizes, desktop and tablets the roomier ones.
     local header=Layout.header(short)
-    local slim=header.slim==true
-    view.slim=slim
-    stage.TextSize=(slim and 10 or 13)+extra; rank.TextSize=13+extra; timer.TextSize=(slim and 16 or 22)+extra
-    rank.Visible=not slim; hint.Visible=not slim
-    if slim then
-        -- One slim row: BANKED/timer/CARRY captions, numbers below, stage under the timer.
-        stage.Position=UDim2.new(.5,-80,0,header.stageY); stage.Size=UDim2.fromOffset(160,header.stageH)
-        stage.TextXAlignment=Enum.TextXAlignment.Center
-        timer.Position=UDim2.new(.5,-36,0,header.timerY); timer.Size=UDim2.fromOffset(72,header.timerH)
-        timerRule.Visible=false
-    else
-        stage.Position=UDim2.fromOffset(10,2); stage.Size=UDim2.new(.50,-48,0,26)
-        stage.TextXAlignment=Enum.TextXAlignment.Left
-        rank.Position=UDim2.new(.50,38,0,2); rank.Size=UDim2.new(.50,-48,0,26)
-        timer.Position=UDim2.new(.50,-36,0,1); timer.Size=UDim2.fromOffset(72,27)
-        timerRule.Visible=true; timerRule.Position=UDim2.new(.5,0,0,28)
-    end
-    local captionY,numberY=header.captionY,header.numberY
-    local numberW=slim and UDim2.new(.5,-92,0,header.numberH) or UDim2.new(.48,-12,0,header.numberH)
-    view.bankCaption.Position=UDim2.fromOffset(12,captionY)
-    view.carryCaption.Position=slim and UDim2.new(.5,80,0,captionY) or UDim2.new(.5,0,0,captionY)
-    view.bankCaption.Size=slim and UDim2.new(.5,-92,0,header.captionH) or UDim2.new(.48,-12,0,header.captionH)
-    view.carryCaption.Size=slim and UDim2.new(.5,-92,0,header.captionH) or UDim2.new(.5,-12,0,header.captionH)
-    view.bankCaption.TextSize=slim and 9 or 11; view.carryCaption.TextSize=slim and 9 or 11
+    local c=header.center
+    view.slim=header.slim
+    stage.TextSize=header.stageSize+extra; timer.TextSize=header.timerSize+extra
+    rank.Visible=false; hint.Visible=false; timerRule.Visible=false
+    stage.Position=UDim2.new(.5,-c,0,header.stageY); stage.Size=UDim2.fromOffset(2*c,header.stageH)
+    stage.TextXAlignment=Enum.TextXAlignment.Center
+    timer.Position=UDim2.new(.5,-40,0,header.timerY); timer.Size=UDim2.fromOffset(80,header.timerH)
+    local numberW=UDim2.new(.5,-(c+12),0,header.numberH)
+    view.bankCaption.Position=UDim2.fromOffset(12,header.captionY); view.bankCaption.Size=UDim2.new(.5,-(c+12),0,header.captionH)
+    view.carryCaption.Position=UDim2.new(.5,c,0,header.captionY); view.carryCaption.Size=UDim2.new(.5,-(c+12),0,header.captionH)
+    view.bankCaption.TextSize=header.captionSize; view.carryCaption.TextSize=header.captionSize
     view.bankCaption.TextColor3=view.gold; view.carryCaption.TextColor3=view.cyan
-    bank.Position=UDim2.fromOffset(12,numberY); bank.Size=numberW
-    bank.TextSize=(slim and 20 or 27)+extra
-    carry.Position=slim and UDim2.new(.5,80,0,numberY) or UDim2.new(.5,0,0,numberY); carry.Size=numberW
-    carry.TextSize=(slim and 20 or 27)+extra
+    bank.Position=UDim2.fromOffset(12,header.numberY); bank.Size=numberW; bank.TextSize=header.numberSize+extra
+    carry.Position=UDim2.new(.5,c,0,header.numberY); carry.Size=numberW; carry.TextSize=header.numberSize+extra
     meter.Position=UDim2.new(0,12,0,header.meterY)
     meter.Size=UDim2.new(1,-24,0,header.meterH)
     hint.Position=UDim2.new(0,10,0,header.hintY)
-    hint.Size=UDim2.new(1,view.hotBank.Visible and -147 or -20,0,header.hintH)
-    hint.TextTruncate=Enum.TextTruncate.AtEnd
-    hint.TextXAlignment=view.hotBank.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-    if slim then
-        -- The hot-bank countdown takes the stage line under the timer while it runs.
-        view.hotBank.Position=UDim2.new(.5,-80,0,header.stageY)
-        view.hotBank.Size=UDim2.fromOffset(160,header.stageH)
-        view.hotBank.TextXAlignment=Enum.TextXAlignment.Center
-        stage.Visible=not view.hotBank.Visible
-    else
-        view.hotBank.Position=UDim2.new(1,-137,0,header.hintY)
-        view.hotBank.Size=UDim2.fromOffset(127,header.hintH)
-        view.hotBank.TextXAlignment=Enum.TextXAlignment.Right
-        stage.Visible=true
-    end
-    view.hotBank.TextSize=(slim and 11 or 14)+(prefs.largeText and 1 or 0)
+    hint.Size=UDim2.new(1,-20,0,header.hintH)
+    -- The hot-bank countdown takes the stage line under the timer while it runs.
+    view.hotBank.Position=UDim2.new(.5,-c,0,header.stageY)
+    view.hotBank.Size=UDim2.fromOffset(2*c,header.stageH)
+    view.hotBank.TextXAlignment=Enum.TextXAlignment.Center
+    stage.Visible=not view.hotBank.Visible
+    view.hotBank.TextSize=header.stageSize+1+(prefs.largeText and 1 or 0)
     view.hotBank.Font=view.ui.font.display
-    hint.TextSize=(plan.top.w<360 and 12 or 13)+extra
     guideText.TextSize=plan.compact and 14 or 15
     for i,row in ipairs(leaderRows) do
         local height=short and 18 or 23
@@ -103,15 +81,11 @@ function H.apply(view,plan,prefs)
     resultPersonal.Position=UDim2.new(0,8,1,-24); resultPersonal.Size=UDim2.new(1,-16,0,22); resultPersonal.TextSize=short and 12 or 13
 
 end
--- Reuse the hint row rather than adding a second HUD panel.
+-- The hot-bank countdown replaces the stage line under the timer while it runs.
 function H.hot(view,text,active)
     local show=text~=""
-    if view.hotBank.Visible~=show then
-        view.hotBank.Visible=show
-        view.hint.Size=UDim2.new(1,show and -147 or -20,0,view.hint.Size.Y.Offset)
-        view.hint.TextXAlignment=show and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-    end
-    if view.slim then view.stage.Visible=not show end
+    view.hotBank.Visible=show
+    view.stage.Visible=not show
     view.hotBank.Text=text
     view.hotBank.TextColor3=active and Color3.fromRGB(255,151,64) or view.gold
 end

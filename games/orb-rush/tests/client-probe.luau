@@ -20,8 +20,9 @@ for _,size in ipairs(sizes) do
     local p=__Layout.plan(size[1],size[2],size[3])
     for _,large in ipairs({false,true}) do
         __HudLayout.apply(view,p,{largeText=large})
-        assert(view.meter.Size.Y.Offset==(p.short and 6 or 10))
-        assert(view.top.Parent==view.gui and view.slim==p.short and view.hint.Visible==not p.short and view.rank.Visible==not p.short)
+        -- One-row header everywhere: slim on phones, roomier on desktop/tablet.
+        assert(view.meter.Size.Y.Offset==(p.short and 6 or 8) and p.top.h==(p.short and __Layout.SlimHeight or __Layout.HeaderHeight) and p.top.w<=500)
+        assert(view.top.Parent==view.gui and view.slim==p.short and not view.hint.Visible and not view.rank.Visible)
         assert(view.bank.TextSize>view.timer.TextSize and view.carry.TextSize>view.timer.TextSize,"bank/carry should dominate timer")
         assert(bottom(view.meter)<=view.hint.Position.Y.Offset,"meter/hint overlap")
         assert(bottom(view.hint)<=p.top.h,"hint overflow")
@@ -31,24 +32,19 @@ for _,size in ipairs(sizes) do
             assert(view.hotBank.Visible==(hotText~=""))
             if view.hotBank.Visible then
                 assert(bottom(view.hotBank)<=p.top.h)
-                if p.short then
-                    assert(not view.stage.Visible,"slim header shows stage under the hot countdown")
-                else
-                    local hw=p.top.w*view.hint.Size.X.Scale+view.hint.Size.X.Offset
-                    local hx=p.top.w*view.hotBank.Position.X.Scale+view.hotBank.Position.X.Offset
-                    assert(10+hw<=hx,"hint overlaps hot countdown")
-                end
+                assert(not view.stage.Visible,"slim header shows stage under the hot countdown")
                 local bounds=game:GetService("TextService"):GetTextSize(hotText,view.hotBank.TextSize,view.hotBank.Font,Vector2.new(10000,10000))
                 assert(bounds.X<=view.hotBank.Size.X.Offset,"hot countdown does not fit")
             end
         end
         __HudLayout.hot(view,"",false)
         assert(view.stage.Visible)
-        if p.short then
-            -- Slim row: numbers and captions never reach the centre stage/timer column.
-            local w=p.top.w
-            for _,obj in ipairs({view.bank,view.bankCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset+w*obj.Size.X.Scale+obj.Size.X.Offset<=w*.5-80+.1) end
-            for _,obj in ipairs({view.carry,view.carryCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset>=w*.5+80-.1) end
+        do
+            -- Numbers and captions never reach the centre stage/timer column.
+            local w,c=p.top.w,__Layout.header(p.short).center
+            for _,obj in ipairs({view.bank,view.bankCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset+w*obj.Size.X.Scale+obj.Size.X.Offset<=w*.5-c+.1) end
+            for _,obj in ipairs({view.carry,view.carryCaption}) do assert(w*obj.Position.X.Scale+obj.Position.X.Offset>=w*.5+c-.1) end
+            assert(view.timer.Size.X.Offset<=2*c)
             assert(bottom(view.stage)<=view.meter.Position.Y.Offset and bottom(view.carry)<=view.meter.Position.Y.Offset)
         end
         local ballot=__TrialBallot.plan(p.w,p.h,p.touch)

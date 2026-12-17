@@ -1268,12 +1268,20 @@ do
         assert(not L.plan(w,h,true,{x=164,y=0,w=240,h=58}).topInBar)
         assert(not L.plan(w,h,true,{x=164,y=0,w=500,h=36}).topInBar)
     end
-    local desktop=L.plan(1280,720,false,{x=164,y=0,w=1000,h=58})
-    assert(not desktop.slim and not desktop.topInBar and desktop.top.h==104)
+    -- Desktop and tablet: the roomier one-row header (64, was 104), in the HUD.
+    for _,v in ipairs({{1280,720,false},{1920,1080,false},{1024,768,true},{768,1024,true}}) do
+        for _,bar in ipairs({false,{x=164,y=0,w=v[1]-300,h=58}}) do
+            local p=L.plan(v[1],v[2],v[3],bar or nil)
+            assert(not p.slim and not p.topInBar and p.top.h==L.HeaderHeight and p.top.h<104*.65 and p.top.w<=500 and p.top.y==6)
+        end
+    end
+    local mid=L.header(false)
+    assert(not mid.slim and mid.captionY+mid.captionH<=mid.numberY and mid.numberY+mid.numberH<=mid.meterY and mid.stageY+mid.stageH<=mid.meterY)
+    assert(mid.timerY+mid.timerH<=mid.stageY and mid.meterY+mid.meterH<=L.HeaderHeight and mid.numberSize>mid.timerSize)
     local header=L.header(true)
     assert(header.slim and header.captionY+header.captionH<=header.numberY and header.numberY+header.numberH<=header.meterY)
     assert(header.stageY+header.stageH<=header.meterY and header.meterY+header.meterH<=L.SlimHeight and header.timerY+header.timerH<=header.stageY)
-    print("ORB_SLIM_MOBILE_HEADER_PASS")
+    print("ORB_SLIM_HEADER_PASS")
 end
 
 -- Locker celebration previews: every celebration replays its podium effect,
