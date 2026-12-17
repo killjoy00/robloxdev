@@ -7,18 +7,20 @@ function B.plan(w,h,touch)
     local dockY=math.max(4,h-12-dockHeight)
     local dock=rect((w-width)/2,dockY,width,dockHeight)
     local context=rect((w-math.min(width,244))/2,math.max(4,dock.y-50),math.min(width,244),44)
-    local panelW=math.min(w-12,940)
+    -- Phones in landscape (short screens): a compact ballot, not a full-screen one.
+    local compact=touch and h<390
+    local panelW=compact and math.min(560,math.max(math.floor(w*.72),math.min(w-12,420))) or math.min(w-12,940)
     local cols=(panelW<480 and h>=390) and 1 or 3
     local rows=3/cols
     local headerH=62
-    local cardH=math.min(cols==1 and 142 or 310,math.max(44,math.floor((h-84-(rows-1)*6)/rows)))
+    local cardH=math.min(cols==1 and 142 or (compact and 104 or 310),math.max(44,math.floor((h-84-(rows-1)*6)/rows)))
     local footerY=headerH+6+rows*cardH+(rows-1)*6+4
     local panelH=footerY+8
     local panel=rect((w-panelW)/2,math.max(0,(h-panelH)/2),panelW,panelH)
     local guide=rect((w-math.min(240,w-16))/2,math.max(4,context.y-44),math.min(240,w-16),40)
     local dash=rect((w-104)/2,math.max(4,guide.y-53),104,49)
     return {dock=dock,dockCols=4,dockRows=2,context=context,panel=panel,replacesDock=true,guide=guide,dash=dash,
-        cardHeight=cardH,headerHeight=headerH,rowY=headerH+6,footerY=footerY,cols=cols,rows=rows}
+        cardHeight=cardH,headerHeight=headerH,rowY=headerH+6,footerY=footerY,cols=cols,rows=rows,compact=compact}
 end
 B.modeNames={solo="Solo Rush",teams="Team Rush",vault="Vault Hunt",haul="Full Haul",coop="Co-op Rush",power="Power Rush"}
 B.modeGoals={solo="Most points wins",teams="Bank for your team",vault="Chase the moving vault",haul="Bank full loads",coop="Fill the shared vault",power="Use power-ups"}
@@ -28,7 +30,8 @@ function B.stateText(state)
     return ""
 end
 -- Only report a meaningful live phase; idle Play needs no explanation.
-function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission)
+-- breather: seconds between results and the first ballot (Rules.VoteBreather).
+function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission,breather)
     local function timeText(n) return string.format("%d:%02d",math.floor(n/60),n%60) end
     if state.phase=="WAITING" then return "" end
     if state.phase=="INTERMISSION" then
@@ -37,8 +40,8 @@ function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission
         end
         return "Match in "..remaining.."s"
     elseif state.phase=="COUNTDOWN" then return "Match starts in "..remaining.."s"
-    elseif state.phase=="RESULTS" and state.queued then return "Voting in "..remaining.."s"
-    elseif state.phase=="PLAYING" and state.queued then return "Next ~"..timeText(remaining+resultsSeconds+intermission)
+    elseif state.phase=="RESULTS" and state.queued then return "Voting in "..(remaining+(breather or 0)).."s"
+    elseif state.phase=="PLAYING" and state.queued then return "Next ~"..timeText(remaining+resultsSeconds+intermission+(breather or 0))
     end
     return ""
 end

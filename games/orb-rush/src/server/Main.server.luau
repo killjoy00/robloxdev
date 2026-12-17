@@ -101,6 +101,7 @@ local session=Http:GenerateGUID(false)
 local mapId="stadium"
 local previousPlayedMap=nil
 local mapChoices,mapVoteEndsAt,lockedMap={},0,nil
+local voteOpensAt=0 -- intermission breather: no ballot before this
 local map=Arena.build(maps,mapId)
 local phase="WAITING"
 local seconds=0
@@ -313,7 +314,7 @@ local function stateFor(p,rows,counts)
         coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
         activeHumans=humanCount(false),activeRobots=(function() local n=0; for _ in pairs(bots) do n+=1 end; return n end)(),queuedHumans=humanCount(true),
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,autoJoin=st.autoJoin==true,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
-        mapId=mapId,mapName=Arena.Maps[mapId].name,voteStage=phase=="INTERMISSION" and Rules.voteStage(nowTime,mapVoteEndsAt,endsAt) or nil,mapChoices=phase=="INTERMISSION" and mapChoices or nil,mapVoteEndsAt=mapVoteEndsAt,lockedMap=lockedMap,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
+        mapId=mapId,mapName=Arena.Maps[mapId].name,voteStage=phase=="INTERMISSION" and Rules.voteStage(nowTime,mapVoteEndsAt,endsAt,voteOpensAt) or nil,mapChoices=phase=="INTERMISSION" and mapChoices or nil,mapVoteEndsAt=mapVoteEndsAt,lockedMap=lockedMap,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
         finalRush=playing and finalRush,identity=identity and {name=identity.config.name,final=identity.config.final,open=identity.open,eta=identity.eta,rings=#identity.rings,color=identity.config.color} or nil,
         vaultMoving=(ModeRegistry.get(mode).movingVault) and identity and identity.moving or false,vaultETA=identity and identity.seconds or 0,vaultNext=(ModeRegistry.get(mode).movingVault) and identity and identity.legs[identity.leg or 1] and identity.legs[identity.leg or 1][#identity.legs[identity.leg or 1]] or nil,
@@ -514,7 +515,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
         st.activityStartedAt=t; st.activity=Arcade.activityStart(arg,t,rng:NextInteger(1,2147483646),st.activityBests[arg]); st.activityContact=nil
         st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil
         fx:FireClient(p,"activityStart",Arcade.Activities[arg].name); broadcast()
-    elseif action=="mode" and phase=="INTERMISSION" and st.queued and lockedMap and Rules.voteStage(t,mapVoteEndsAt,endsAt)=="mode" and type(arg)=="string" and table.find(Arcade.ballotOrder(eventMode),arg) then
+    elseif action=="mode" and phase=="INTERMISSION" and st.queued and lockedMap and Rules.voteStage(t,mapVoteEndsAt,endsAt,voteOpensAt)=="mode" and type(arg)=="string" and table.find(Arcade.ballotOrder(eventMode),arg) then
         modeVotes[p.UserId]=arg; broadcast()
     elseif action=="equip" and not (phase=="PLAYING" and participants[p.UserId]==p) and phase~="COUNTDOWN" and st.loaded and not st.loadError then
         if type(arg)~="table" or type(arg.slot)~="string" or type(arg.item)~="string" or #arg.slot>12 or #arg.item>24 then return end
@@ -530,7 +531,7 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
             table.insert(st.pending,{kind=item.premium and "premium_choice" or "equip",id=session..":equip:"..Http:GenerateGUID(false),slot=arg.slot,item=arg.item})
             st.profileRefreshAt=0; syncCosmetics(p,st); saveWorker(st); broadcast()
         end
-    elseif action=="vote" and phase=="INTERMISSION" and st.queued and Rules.voteStage(t,mapVoteEndsAt,endsAt)=="arena" and type(arg)=="string" and table.find(mapChoices,arg) then
+    elseif action=="vote" and phase=="INTERMISSION" and st.queued and Rules.voteStage(t,mapVoteEndsAt,endsAt,voteOpensAt)=="arena" and type(arg)=="string" and table.find(mapChoices,arg) then
         votes[p.UserId]=arg; broadcast()
     elseif action=="pass" and participants[p.UserId]==p then
         doRelay(p.UserId,arg,t)
@@ -694,7 +695,9 @@ local function intermission()
     end
     local start=clock()
     mapChoices=Rules.ballotMaps(previousPlayedMap,function(n) return rng:NextInteger(1,n) end)
-    lockedMap=nil; mapVoteEndsAt=start+Rules.MapVoteSeconds; endsAt=start+Rules.Intermission
+    -- Breather first, so the ballot doesn't pop up the moment results close.
+    voteOpensAt=start+Rules.VoteBreather
+    lockedMap=nil; mapVoteEndsAt=voteOpensAt+Rules.MapVoteSeconds; endsAt=voteOpensAt+Rules.Intermission
     while clock()<endsAt do
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
         if next(players)==nil or not anyQueued() then return false end
@@ -899,7 +902,7 @@ task.spawn(function()
     while true do
         while not anyQueued() do
             if phase~="WAITING" then
-                phase="WAITING"; mapChoices={}; lockedMap=nil; mapVoteEndsAt=0; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
+                phase="WAITING"; mapChoices={}; lockedMap=nil; mapVoteEndsAt=0; voteOpensAt=0; reconnects={}; seconds=0; endsAt=0; scores={}; participants={}; bots={}; votes={}; modeVotes={}; teams={}; departed={cyan=0,gold=0}; relayPos=nil; relayUntil=0; results={}; botFolder:ClearAllChildren(); field.clear()
                 RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
                 if map.rush then table.clear(map.rush.powers) end
                 map.chargeSpot=nil; map.relaySpot=nil; chargePos=nil; chargeUntil=0; chargeUsed={}; eventPreview=nil; eventName=""; eventUntil=0; finalRush=false; coopBank=0; coopGoal=0

@@ -5,6 +5,8 @@ Rules.Intermission = 15
 Rules.MapVoteSeconds = 8
 Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
+-- A short pause after results before the map vote opens (all platforms).
+Rules.VoteBreather = 3
 Rules.Capacity = 12
 -- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
 Rules.MaxCapacity = Rules.Capacity+6
@@ -121,8 +123,8 @@ function Rules.mapBallotVote(votes,choices)
     for _,id in ipairs(choices) do if counts[id]>counts[winner] then winner=id end end
     return winner,counts
 end
-function Rules.voteStage(t,mapEndsAt,endsAt)
-    if t>=endsAt then return nil end
+function Rules.voteStage(t,mapEndsAt,endsAt,opensAt)
+    if t>=endsAt or (opensAt and t<opensAt) then return nil end
     return t<mapEndsAt and "arena" or "mode"
 end
 return Rules

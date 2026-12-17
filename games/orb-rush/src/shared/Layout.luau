@@ -3,17 +3,19 @@
 local Layout={}
 local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floor(w),h=math.floor(h)} end
 -- bar: optional free strip of Roblox's top bar ({x,y,w,h} in screen pixels,
--- from GuiService.TopbarInset). On short (landscape phone) screens the match
--- header is one slim row; it moves into that strip when the strip can hold it.
+-- from GuiService.TopbarInset). The match header is one row on every screen:
+-- slim (44) on landscape phones, moved into that strip when it fits there, and
+-- a roomier 64 on desktop and tablets.
 Layout.SlimHeight=44
+Layout.HeaderHeight=64
 function Layout.plan(w,h,touch,bar)
     w=math.max(280,w); h=math.max(230,h)
     local short=h<390
     local compact=w<760 or h<570 or touch
     local slim=short
     local inBar=slim and bar~=nil and bar.w>=300 and bar.h>=Layout.SlimHeight
-    local topW=inBar and math.min(bar.w-8,440) or math.min(w-16,slim and 440 or 560)
-    local topH=slim and Layout.SlimHeight or 104
+    local topW=inBar and math.min(bar.w-8,440) or math.min(w-16,slim and 440 or 500)
+    local topH=slim and Layout.SlimHeight or Layout.HeaderHeight
     local y=inBar and 8 or topH+10
     local panelY=y+48
     local guideY=h-48
@@ -76,14 +78,15 @@ function Layout.plan(w,h,touch,bar)
     }
 end
 function Layout.header(short)
-    -- Short screens (landscape phones) get the slim header: captions and timer
-    -- share the first line, numbers the second, then a thin meter. The hint
-    -- line is dropped there; the bottom guide already carries it.
+    -- One row: captions and timer share the first line, numbers the second
+    -- with the stage under the timer, then a thin meter. No hint line; the
+    -- bottom guide already carries it. center: half-width of the timer column.
     if short then
-        return {slim=true,captionY=2,captionH=10,timerY=1,timerH=18,stageY=21,stageH=12,numberY=12,numberH=22,
-            meterY=36,meterH=6,hintY=Layout.SlimHeight,hintH=0}
+        return {slim=true,height=Layout.SlimHeight,center=80,captionY=2,captionH=10,captionSize=9,timerY=1,timerH=18,timerSize=16,
+            stageY=21,stageH=12,stageSize=10,numberY=12,numberH=22,numberSize=20,meterY=36,meterH=6,hintY=Layout.SlimHeight,hintH=0}
     end
-    return {captionY=30,captionH=11,numberY=41,numberH=28,meterY=70,meterH=10,hintY=82,hintH=20}
+    return {slim=false,height=Layout.HeaderHeight,center=100,captionY=3,captionH=12,captionSize=11,timerY=1,timerH=24,timerSize=21,
+        stageY=27,stageH=15,stageSize=12,numberY=16,numberH=30,numberSize=27,meterY=50,meterH=8,hintY=Layout.HeaderHeight,hintH=0}
 end
 function Layout.overlap(a,b)
     return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
