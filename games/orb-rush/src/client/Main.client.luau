@@ -50,14 +50,15 @@ local compact=false
 local plan=nil
 local toastUntil=0
 local lastToastPriority=0
-local function flash(text,color,priority)
+local bankTipShown=false
+local function flash(text,color,priority,duration)
     local t=workspace:GetServerTimeNow()
     priority=priority or 1
     if priority<lastToastPriority and t<toastUntil-.6 then return end
     lastToastPriority=priority
     toast.Text=text; toast.TextColor3=color or gold; view.toastStroke.Color=color or gold
     toast.Visible=not showScores and not showCareer and not result.Visible and not vote.Visible
-    toastUntil=t+1.7
+    toastUntil=t+(duration or 1.7)
 end
 local HudLayout=require(script.Parent:WaitForChild("HudLayout"))
 local InputMode=require(script.Parent:WaitForChild("InputMode"))
@@ -376,6 +377,11 @@ stateEvent.OnClientEvent:Connect(function(s)
         local unlocks=s.careerReward.unlocks
         hint.Text="LEVEL "..s.careerReward.level.."  •  +"..s.careerReward.xp.." XP"
         if #unlocks>0 then hint.Text=hint.Text.."  •  New unlocks!" end
+    end
+    -- How to score, once per session, just after the first round's GO.
+    if s.playing and s.phase=="PLAYING" and oldPhase~="PLAYING" and not bankTipShown then
+        bankTipShown=true
+        task.delay(1.4,function() if state and state.playing then flash(Experience.BankTip,gold,5,4.5) end end)
     end
     oldRound=s.round; oldSecond=s.seconds; oldPhase=s.phase
     visibility()

@@ -313,6 +313,11 @@ assert(E.practiceBoostContact(3.5,3) and not E.practiceBoostContact(3.6,3) and n
 assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
 assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
 assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+-- Late-round guidance: carried orbs point to the bank in the last 20 s (guidance only).
+assert(E.BankHurrySeconds==20 and E.bankHurry("solo",4,15,12) and E.bankHurry("solo",1,20,12))
+assert(not E.bankHurry("solo",4,25,12) and not E.bankHurry("solo",0,15,12))
+assert(not E.bankHurry("haul",4,15,12) and E.bankHurry("haul",12,15,12)) -- Full Haul still banks only full loads
+assert(type(E.BankTip)=="string" and string.find(E.BankTip,"GOLD BANK",1,true))
 local hints={mode="solo",carry=1,capacity=12,seconds=60,coopBank=8,coopGoal=30,teamGoal={hauls=1,count=1},vaultMoving=true,vaultETA=4}
 for _,id in ipairs({"solo","teams","vault","haul","coop","power"}) do
     hints.mode=id; assert(#E.roundHint(hints,0)>0,id)
@@ -712,7 +717,7 @@ assert(R.voteStage(7.999,8,15)=="arena" and R.voteStage(8,8,15)=="mode" and R.vo
 -- Breather: no ballot for the first VoteBreather seconds of intermission.
 assert(R.VoteBreather==3 and R.voteStage(2.999,11,18,3)==nil and R.voteStage(3,11,18,3)=="arena" and R.voteStage(11,11,18,3)=="mode" and R.voteStage(18,11,18,3)==nil)
 assert(Ballot.dockStatus({phase="RESULTS",queued=true},5,0,8,15,3)=="Voting in 8s")
-assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,8,15,3)=="Next ~0:56")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,8,15,3)=="Next match ~0:56")
 -- Phone ballot (touch, landscape): compact cards, not a full-screen panel.
 for _,v in ipairs({{568,280},{640,320},{733,313},{749,330},{844,350},{874,360}}) do
     local b=Ballot.plan(v[1],v[2],true)
@@ -742,7 +747,8 @@ assert(Ballot.dockStatus({phase="INTERMISSION",queued=true,voteStage="arena"},13
 assert(Ballot.dockStatus({phase="COUNTDOWN",queued=true},3,0,6,15)=="Match starts in 3s")
 assert(Ballot.dockStatus({phase="RESULTS",queued=true},6,0,6,15)=="Voting in 6s")
 assert(Ballot.dockStatus({phase="PLAYING",queued=false},30,0,6,15)=="")
-assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,6,15)=="Next ~0:51")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,6,15)=="Next match ~0:51")
+assert(Ballot.dockStatus({phase="INTERMISSION",queued=true},17,0,8,15,3)=="Next match in 17s")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do

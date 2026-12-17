@@ -64,7 +64,10 @@ function H.apply(view,plan,prefs)
         row.Visible=29+i*height<=plan.lead.h
         view.ui.resizeScoreRow(row,height,false,prefs.largeText)
     end
+    -- Long notices (the bank tip) shrink to fit the toast instead of clipping.
     toast.TextSize=plan.tiny and 12 or 15
+    toast.TextScaled=true
+    view.toastSize.MaxTextSize=plan.tiny and 12 or 15
     for i,row in ipairs(podiumRows) do
         row.Position=UDim2.fromOffset(15,(short and 28 or 45)+(i-1)*(short and 19 or 27))
         row.Size=UDim2.new(1,-30,0,short and 19 or 25)

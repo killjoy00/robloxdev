@@ -47,6 +47,15 @@ end
 function E.canDeposit(mode,carry,remaining,capacity)
     return ModeRegistry.get(mode).canDeposit({carry=carry,capacity=capacity},nil,nil,remaining)
 end
+-- Guidance only (no scoring or bot change): late in the round, any carried
+-- orbs are worth banking, so the arrow points at the bank rather than at
+-- more orbs or an orb event.
+E.BankHurrySeconds=20
+function E.bankHurry(mode,carry,remaining,capacity)
+    return carry>0 and remaining<=E.BankHurrySeconds and E.canDeposit(mode,carry,remaining,capacity)
+end
+-- Shown once per session as the first round starts.
+E.BankTip="Collect orbs → bring them to the GOLD BANK"
 function E.tutorial(step,signal)
     if step==0 and signal=="pickup" then return 1 end
     if step==1 and signal=="boost" then return 2 end

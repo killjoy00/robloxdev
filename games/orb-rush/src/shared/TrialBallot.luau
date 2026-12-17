@@ -38,10 +38,10 @@ function B.dockStatus(state,remaining,stageRemaining,resultsSeconds,intermission
         if state.queued and state.voteStage then
             return (state.voteStage=="arena" and "Map vote" or "Mode vote").." • "..stageRemaining.."s"
         end
-        return "Match in "..remaining.."s"
+        return "Next match in "..remaining.."s"
     elseif state.phase=="COUNTDOWN" then return "Match starts in "..remaining.."s"
     elseif state.phase=="RESULTS" and state.queued then return "Voting in "..(remaining+(breather or 0)).."s"
-    elseif state.phase=="PLAYING" and state.queued then return "Next ~"..timeText(remaining+resultsSeconds+intermission+(breather or 0))
+    elseif state.phase=="PLAYING" and state.queued then return "Next match ~"..timeText(remaining+resultsSeconds+intermission+(breather or 0))
     end
     return ""
 end

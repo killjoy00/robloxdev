@@ -17,8 +17,10 @@ function G.create(orbs,guide,arrow,guideText,cyan,gold,purple)
         nextGuideAt=t+.20; wasFull=full
         if state.playing then
             local teamFull=(ModeRegistry.get(state.mode).teamPlay) and state.teamGoal and not state.teamGoal.complete and state.seconds>10
-            local bankNow=Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) and (not teamFull or state.carry==state.capacity)
-            if (ModeRegistry.get(state.mode).movingVault) and Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) then target=state.vaultPos; name=ModeRegistry.get(state.mode).guidanceVaultName(state.vaultMoving)
+            -- Late in the round any carried orbs go to the bank, ahead of events and more orbs.
+            local advice=Experience.bankAdvice(state.mode,state.carry,state.seconds,state.capacity) or Experience.bankHurry(state.mode,state.carry,state.seconds,state.capacity)
+            local bankNow=advice and (not teamFull or state.carry==state.capacity)
+            if (ModeRegistry.get(state.mode).movingVault) and advice then target=state.vaultPos; name=ModeRegistry.get(state.mode).guidanceVaultName(state.vaultMoving)
             elseif (ModeRegistry.get(state.mode).fullHaulOnly) and bankNow then
                 target=Vector3.zero
                 if state.relayPos and t<state.relayUntil and (root.Position-state.relayPos).Magnitude<root.Position.Magnitude then target=state.relayPos; name="RELAY BANK" end

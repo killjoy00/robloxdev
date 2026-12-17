@@ -11,10 +11,11 @@ local white=Color3.fromRGB(237,246,255)
 local styles={
     stadium={floor=Enum.Material.Asphalt,wall=Enum.Material.Metal,wallTint=0,cap=Enum.Material.Neon,capAlpha=.35,trim=.22},
     sky={floor=Enum.Material.Metal,wall=Enum.Material.Glass,wallTint=.55,wallAlpha=.55,cap=Enum.Material.Neon,capAlpha=.15,trim=.30},
-    temple={floor=Enum.Material.Sandstone,wall=Enum.Material.Sandstone,wallColor=Color3.fromRGB(122,108,78),cap=Enum.Material.Sandstone,capColor=Color3.fromRGB(160,145,104),trim=.18},
-    reactor={floor=Enum.Material.DiamondPlate,wall=Enum.Material.DiamondPlate,wallColor=Color3.fromRGB(52,52,58),cap=Enum.Material.Neon,capColor=Color3.fromRGB(255,170,60),capAlpha=.30,trim=.20},
-    frost={floor=Enum.Material.Ice,wall=Enum.Material.Glacier,wallColor=Color3.fromRGB(150,196,222),cap=Enum.Material.Snow,capColor=Color3.fromRGB(236,244,250),trim=.24},
-    harbor={floor=Enum.Material.WoodPlanks,floorColor=Color3.fromRGB(96,72,58),wall=Enum.Material.WoodPlanks,wallColor=Color3.fromRGB(104,74,56),cap=Enum.Material.Wood,capColor=Color3.fromRGB(140,104,76),trim=.20},
+    -- Mossy wall tops and a greener floor trim carry the vote card's jungle green.
+    temple={floor=Enum.Material.Sandstone,wall=Enum.Material.Sandstone,wallColor=Color3.fromRGB(122,108,78),cap=Enum.Material.Grass,capColor=Color3.fromRGB(104,150,92),trim=.46},
+    reactor={floor=Enum.Material.DiamondPlate,wall=Enum.Material.DiamondPlate,wallColor=Color3.fromRGB(52,52,58),cap=Enum.Material.Neon,capColor=Color3.fromRGB(255,170,60),capAlpha=.30,trim=.42},
+    frost={floor=Enum.Material.Ice,wall=Enum.Material.Glacier,wallColor=Color3.fromRGB(150,196,222),cap=Enum.Material.Snow,capColor=Color3.fromRGB(236,244,250),trim=.36},
+    harbor={floor=Enum.Material.WoodPlanks,floorColor=Color3.fromRGB(96,72,58),wall=Enum.Material.WoodPlanks,wallColor=Color3.fromRGB(104,74,56),cap=Enum.Material.Wood,capColor=Color3.fromRGB(140,104,76),trim=.40},
 }
 O.WallHeight=3
 O.WallThickness=1.8
