@@ -140,6 +140,12 @@ assert(string.find(quick.modes.solo.selected.Text,"✓",1,true) and not quick.fo
 quick.update({phase="COUNTDOWN",queued=true,tutorial=3,seconds=3})
 assert(not quick.opened and not quick.panel.Visible and not quick.shade.Visible and not quick.choose("mode","solo"))
 quick.update({phase="WAITING",queued=false,tutorial=3,seconds=0}); assert(not quick.status.Visible and quick.queue.Size.X.Scale==1 and quick.queue.TextSize>quick.invite.TextSize,"idle play must dominate")
+-- Auto-joined: "Next match in Ns" is the headline and Sit out is secondary (still a 44 px target).
+quick.update({phase="INTERMISSION",queued=true,tutorial=3,seconds=17,endsAt=workspace:GetServerTimeNow()+17})
+assert(quick.status.Visible and string.find(quick.status.Text,"Next match in",1,true),"queued headline missing")
+assert(quick.queue.Text=="Sit out" and quick.status.TextSize>quick.queue.TextSize and quick.queue.Size.X.Scale<.5 and quick.queue.Size.Y.Offset>=44,"Sit out must be secondary")
+quick.update({phase="WAITING",queued=true,tutorial=3,seconds=0}); assert(quick.status.Visible and quick.status.Text=="Queued for the next match")
+quick.update({phase="WAITING",queued=false,tutorial=3,seconds=0}); assert(not quick.status.Visible and quick.queue.Size.X.Scale==1 and quick.queue.Text=="PLAY")
 quick.update({phase="INTERMISSION",queued=true,tutorial=3,voteStage="arena",mapChoices=offers,mapVoteEndsAt=t+18,endsAt=t+25,activity={start=t,next=1,order={1,2,3},deadline=t+30}})
 assert(quick.eligible and not quick.opened,"don't interrupt active arcade attempt")
 -- Phone landscape with room in Roblox's top bar: the slim header moves there.

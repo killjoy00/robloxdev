@@ -126,7 +126,9 @@ function Routes.topology(map,id,theme,part,ramp,orbNodes)
         local right=Vector3.new(direction.Z,0,-direction.X)
         for _,side in ipairs({-1,1}) do
             local edge=center+right*(across/2-.15)*side+Vector3.new(0,.06,0)
-            part(folder,name.." edge light",Vector3.new(.16,.10,half*2),CFrame.lookAt(edge,edge+direction),theme.ground:Lerp(theme.accent,.50),Enum.Material.SmoothPlastic,false).Transparency=.10
+            -- The route carries the arena's card accent (thin, soft glow); the
+            -- gold bank and orbs stay the brightest things on the field.
+            part(folder,name.." edge light",Vector3.new(.22,.10,half*2),CFrame.lookAt(edge,edge+direction),theme.accent,Enum.Material.Neon,false).Transparency=.42
         end
         -- All top surfaces are collectible routes, not scenery. One reward
         -- node per deck, plus a permanent floor-level return path.

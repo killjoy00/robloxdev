@@ -259,16 +259,34 @@ function C.create(gui,action)
         self.pending=id; self.pendingAt=os.clock(); action:FireServer(category=="arena" and "vote" or "mode",id); self.refresh()
         return true
     end
+    -- Dock headline row. Not queued: PLAY dominates. Queued (auto-join): the
+    -- next-match status is the headline and Sit out is a smaller button.
+    function self.arrangeHead()
+        local narrow=self.narrowDock
+        local s=self.lastState
+        if s and s.queued and status.Visible then
+            status.Position=UDim2.fromOffset(8,4); status.Size=UDim2.new(.64,-10,0,48)
+            status.TextSize=narrow and 16 or 20; status.Font=UI.font.display
+            status.TextColor3=c.white; status.TextXAlignment=Enum.TextXAlignment.Left
+            queue.Position=UDim2.new(.64,0,0,6); queue.Size=UDim2.new(.36,-6,0,44)
+            queue.TextSize=narrow and 13 or 15; queue.Font=UI.font.heading
+        else
+            status.Position=UDim2.new(.62,2,0,4); status.Size=UDim2.new(.38,-6,0,48)
+            status.TextSize=narrow and 11 or 14; status.Font=UI.font.heading
+            status.TextColor3=c.cyan; status.TextXAlignment=Enum.TextXAlignment.Center
+            queue.Position=UDim2.fromOffset(4,4); queue.Size=UDim2.new(status.Visible and .62 or 1,-8,0,48)
+            queue.TextSize=narrow and 21 or 25; queue.Font=UI.font.display
+        end
+    end
     function self.layout(p)
         self.plan=p; self.replacesDock=true
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,p.dock); put(panel,p.panel); put(context,p.context)
         shade.BackgroundTransparency=p.compact and .6 or .24 -- lighter dim around the phone ballot
         open.Size=UDim2.fromScale(1,1); watch.Size=UDim2.fromScale(1,1)
-        queue.Position=UDim2.fromOffset(4,4); queue.Size=UDim2.new(1,-8,0,48)
-        queue.TextSize=p.dock.w<340 and 21 or 25
-        status.Position=UDim2.new(.62,2,0,4); status.Size=UDim2.new(.38,-6,0,48)
-        status.TextWrapped=true; status.TextSize=p.dock.w<340 and 11 or 14
+        self.narrowDock=p.dock.w<340
+        status.TextWrapped=true
+        self.arrangeHead()
         local shortcuts={invite,locker,goals,career}
         for i,b in ipairs(shortcuts) do
             b.Position=UDim2.new((i-1)/4,4,0,55); b.Size=UDim2.new(1/4,-8,0,44)
@@ -308,9 +326,11 @@ function C.create(gui,action)
         local stageDeadline=self.page=="arena" and s.mapVoteEndsAt or s.endsAt
         local duration=self.page=="arena" and Rules.MapVoteSeconds or Rules.ModeVoteSeconds
         local stageRemain=stageDeadline and math.max(0,math.ceil(stageDeadline-t)) or 0
-        status.Text=B.dockStatus(s,remain,stageRemain,Rules.ResultsSeconds,Rules.Intermission,Rules.VoteBreather)
-        status.Visible=status.Text~=""
-        queue.Size=UDim2.new(status.Visible and .62 or 1,-8,0,48)
+        local text=B.dockStatus(s,remain,stageRemain,Rules.ResultsSeconds,Rules.Intermission,Rules.VoteBreather)
+        if s.queued and text=="" then text="Queued for the next match" end
+        status.Text=text
+        status.Visible=text~=""
+        self.arrangeHead()
         title.Text=self.page=="arena" and "1 / 2  MAP VOTE" or "2 / 2  MODE VOTE"
         -- Give the locked arena a brief confirmation without taking a single
         -- millisecond away from the already-running mode ballot.
@@ -321,7 +341,7 @@ function C.create(gui,action)
         open.Text=(self.page=="arena" and "Map vote" or "Mode vote").."  •  "..stageRemain.."s"
         timer.Text=stageRemain.."s"; timer.TextColor3=stageRemain<=3 and c.gold or c.cyan
         fill.Size=UDim2.fromScale(math.clamp(stageDeadline and (stageDeadline-t)/duration or 0,0,1),1); fill.BackgroundColor3=timer.TextColor3
-        queue.Text=s.queued and "SIT OUT" or "PLAY"; queue.BackgroundColor3=s.queued and c.button or c.selected
+        queue.Text=s.queued and "Sit out" or "PLAY"; queue.BackgroundColor3=s.queued and c.button or c.selected
         auto.Text=s.autoJoin and "Repeat on" or "Repeat off"
         local mission=nil
         for _,m in ipairs(s.profile and s.profile.daily or {}) do if not m.done then mission=m; break end end
