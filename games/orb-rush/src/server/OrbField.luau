@@ -1,10 +1,12 @@
 -- Owns physical orb spawn, validated clearance and event formation layout.
 -- All score changes remain in the authoritative server.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Formation=require(RS.Shared.EventFormation)
 local Rush=require(RS.Shared.RushRules)
+local Shape=require(RS.Shared.ArenaShape)
 local Pool=require(script.Parent.OrbPool)
 local Placement=require(script.Parent.FeaturePlacement)
 local Field={}
@@ -12,7 +14,12 @@ local function planar(v) return Vector3.new(v.X,0,v.Z) end
 function Field.create(orbFolder,rng,context,clock)
     clock=clock or function() return workspace:GetServerTimeNow() end
     local self={}
-    local pool=Pool.create(orbFolder,90)
+    -- Live-orb cap: the round's ordinary supply plus 30 for showers, transport
+    -- and route rewards (90 for six seats, as before). The pool is sized for a
+    -- full server. Main sets the contestant count at each round start.
+    local limit=Match.supply(Rules.TargetPlayers)+30
+    local pool=Pool.create(orbFolder,Match.MaxSupply+30)
+    function self.setContestants(count) limit=Match.supply(count)+30 end
     local storm={}
     local transport=nil
     function self.destroy() self.clear(); pool.destroy() end
@@ -28,8 +35,8 @@ function Field.create(orbFolder,rng,context,clock)
     -- rewards count against the ordinary supply; no inflated initial cap.
     function self.seed(count)
         local map=context(); local placed=0
-        if map.plan and map.plan.journey then
-            for _,p in ipairs({map.plan.journey.from,map.plan.journey.to}) do
+        if map.plan and map.plan.seedGround then
+            for _,p in ipairs(map.plan.seedGround) do
                 local kind=p.Magnitude>=44 and "purple" or (p.Magnitude>=30 and "gold" or "cyan")
                 if self.spawn(kind,p+Vector3.new(0,2.1,0),false) then placed+=1 end
             end
@@ -45,8 +52,10 @@ function Field.create(orbFolder,rng,context,clock)
     end
     function self.clearSpot(map,pos,elevated,ignore)
         if math.abs(pos.X)>52 or math.abs(pos.Z)>52 or planar(pos).Magnitude<13 then return false end
+        -- Keep collectibles off the outline walls on every arena shape.
+        if Shape.margin(map.arenaId,pos.X,pos.Z)<3.2 then return false end
         if not Placement.orbFree(map.plan,pos,elevated) then return false end
-        if map.plan and map.identity and map.identity.mode=="vault" and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
+        if map.plan and map.identity and (ModeRegistry.get(map.identity.mode).movingVault) and map.identity.position and planar(pos-map.identity.position).Magnitude<11 then return false end
         local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
         params.FilterDescendantsInstances={map.folder}; params.RespectCanCollide=true
         local hit=workspace:Raycast(Vector3.new(pos.X,18,pos.Z),Vector3.new(0,-30,0),params)
@@ -60,7 +69,7 @@ function Field.create(orbFolder,rng,context,clock)
         for _,ring in ipairs(map.identity and map.identity.rings or {}) do
             if math.abs(pos.Y-ring.entry.Y-2)<2 and planar(pos-ring.entry).Magnitude<4 then return false end
         end
-        if not elevated and map.mechanism and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
+        if not elevated and map.mechanism and not map.mechanism.retired and math.abs(pos.X-map.mechanism.origin.X)<18 and math.abs(pos.Z-map.mechanism.origin.Z)<11 then return false end
         if not elevated then
             for _,rail in ipairs(map.rush and map.rush.rails or {}) do
                 local delta=pos-rail.center
@@ -79,7 +88,7 @@ function Field.create(orbFolder,rng,context,clock)
     end
     function self.spawn(kind,spot,elevated)
         local map,phase,remaining,active=context()
-        if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=90 then return nil end
+        if not active or not Rules.canSpawn(remaining) or #orbFolder:GetChildren()>=limit then return nil end
         kind=kind or Rules.kind(rng:NextNumber(),remaining)
         -- Reward distance is measured from the central bank, not the player.
         -- The moving vault and temporary relay are deliberately exceptions.
@@ -153,7 +162,7 @@ function Field.create(orbFolder,rng,context,clock)
             local kind=i%3==0 and "purple" or "gold"
             local candidate=pos+Vector3.new(x,2.1,z)
             local recycledPos
-            if #orbFolder:GetChildren()>=90 then recycledPos=retireOrdinary(); if recycledPos then recycled+=1 end end
+            if #orbFolder:GetChildren()>=limit then recycledPos=retireOrdinary(); if recycledPos then recycled+=1 end end
             local orb=self.spawn(kind,candidate,false)
             if not orb then
                 for j=1,6 do
@@ -162,7 +171,7 @@ function Field.create(orbFolder,rng,context,clock)
                     if orb then break end
                 end
             end
-            if not orb and map.plan and #orbFolder:GetChildren()<90 and active and Rules.canSpawn(remaining) then
+            if not orb and map.plan and #orbFolder:GetChildren()<limit and active and Rules.canSpawn(remaining) then
                 -- The preview is an intended formation, but occupied slots
                 -- must not silently eat the shower. Find the closest clear
                 -- ground cell without relaxing feature or orb separation.

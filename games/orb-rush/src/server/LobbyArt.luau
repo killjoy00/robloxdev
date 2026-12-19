@@ -40,8 +40,8 @@ function L.decorate(folder,z,part,sign,colors)
         local gateway=Imported.clone("arcade-gateway",art,Vector3.new(0,0,z+30),24,16,colors.cyan)
         if gateway then fallback:Destroy() end
     end)
-    sign(art,"Arcade hall identity",Vector3.new(0,15.8,z+28),"ORBIT ARCADE","SPRINT   •   REFLEX   •   LOUNGE",colors.cyan,370)
-    sign(art,"Training district",Vector3.new(0,10,z-7),"TRAINING BAY","COLLECT   /   BANK   /   DASH",colors.cyan,320)
+    sign(art,"Arcade hall identity",Vector3.new(0,15.8,z+28),"ORBIT ARCADE","SPRINT   •   PARKOUR   •   LOUNGE",colors.cyan,370)
+    sign(art,"Play district",Vector3.new(0,10,z-7),"ORB RUSH","PLAY   /   COMPETE   /   UNLOCK",colors.cyan,320)
     sign(art,"Locker district",Vector3.new(34,8.5,z+12),"CUSTOMIZE","TRAILS   •   TITLES   •   AURAS",colors.purple,260)
     -- Raised visual lounge perimeter, leaving seats and targets untouched.
     for side=-1,1,2 do

@@ -1,9 +1,11 @@
 -- Authoritative match tick and mechanism transport. The coordinator owns phase,
 -- roster, profiles and release lifecycle; this service sees a per-tick snapshot.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Run=game:GetService("RunService")
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
+local Personas=require(RS.Shared.BotPersonas)
 local Arcade=require(RS.Shared.Arcade)
 local Experience=require(RS.Shared.Experience)
 local StageMechanics=require(script.Parent.StageMechanics)
@@ -12,6 +14,7 @@ local RushFeatures=require(script.Parent.RushFeatures)
 local ArenaIdentity=require(script.Parent.ArenaIdentity)
 local Arena=require(script.Parent.Arena)
 local Bots=require(script.Parent.Bots)
+local BotRoutes=require(script.Parent.BotRoutes)
 local Devices=require(script.Parent.RunnerDevices)
 local LobbyPractice=require(script.Parent.LobbyPractice)
 local Simulation={}
@@ -75,7 +78,7 @@ function self.score(t,dt)
                     if (root.Position-st.roundSpawn).Magnitude>4 then place(p,st.roundSpawn) end
                 elseif participants[p.UserId]~=p then
                     hum.WalkSpeed=Experience.speed(t,st.dashUntil,st.boostUntil)
-                    local step=LobbyPractice.step(p,st,root,hum,lobby,clock,place,lobbyPos,fx)
+                    local step=LobbyPractice.step(p,st,root,hum,lobby,clock,place,lobbyPos,fx,ctx.onArcadeBest)
                     if step and ctx.onPractice then ctx.onPractice(p,step) end
                 end
             elseif active and participants[p.UserId]==p and ctx.onRouteTick then
@@ -87,20 +90,35 @@ function self.score(t,dt)
             RushFeatures.spawnPowers(map.rush,map,field,t,Match.remaining(t,endsAt))
             if Match.remaining(t,endsAt)<=10 then RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush) end
             ctx.setStormCenter(field.stepStorm(t))
+            -- What every robot may know this tick: where runners are, robots'
+            -- declared targets (on the board), announcements, co-op progress
+            -- and the published vault schedule. No hidden information.
+            local runners,seated={},{}
+            for _,c in ipairs(contenders) do table.insert(runners,{id=c.id,pos=c.pos,human=true,speed=Rules.BaseSpeed}) end
+            for id,bot in pairs(bots) do table.insert(runners,{id=id,pos=bot.pos,human=bot.proxy==true,speed=bot.profile.speed}) end
+            -- Co-op pacing counts every seated human, not only those that pass
+            -- this tick's movement check (respawning, reset or lag-rejected).
+            for id in pairs(participants) do seated[id]=true end
+            for id,bot in pairs(bots) do if bot.proxy then seated[id]=true end end
+            local humans,humanBank=Personas.coopTally(seated,scores)
+            local world={runners=runners,teams=snapshot.teams,elapsed=Rules.RoundSeconds-(endsAt-t),
+                preview=snapshot.eventPreview,eventPos=snapshot.eventPos,eventUntil=snapshot.eventUntil,
+                predictBank=ModeRegistry.get(mode).movingVault and function(elapsed) return ArenaIdentity.predict(map.identity,elapsed) end or nil,
+                coop=(snapshot.coopGoal or 0)>0 and {goal=snapshot.coopGoal,shared=snapshot.coopBank or 0,seats=slots,humans=humans,humanBank=humanBank} or nil}
             for id,bot in pairs(bots) do
                 local s=scores[id]
-                local bankTarget=mode=="vault" and vaultPos or Arena.Bank
-                if mode~="vault" and relayPos and t<relayUntil and planar(bot.pos-relayPos).Magnitude<planar(bot.pos-Arena.Bank).Magnitude then bankTarget=relayPos end
+                local primary=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
+                local relay=ModeRegistry.get(mode).relayVault and relayPos and t<relayUntil and relayPos or nil
+                local bankTarget,bankRadius=BotRoutes.bankTarget(bot,s,primary,relay,endsAt-t,relayUntil-t)
                 if not bot.flight and not bot.launchFall and not bot.featurePlan then StageMechanics.boostBot(map.mechanism,bot,t); RushFeatures.rideBot(map.rush,bot,t) end
                 local power=RushFeatures.power(map.rush,id,t)
                 local goal=map.rush and snapshot.teams[id] and map.rush.teams[snapshot.teams[id]]
-                local bankRadius=mode~="vault" and relayPos~=nil and bankTarget==relayPos and t<relayUntil and 6 or Rules.BankRadius
-                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius)
+                Bots.step(bot,s,orbFolder,bankTarget,Match.remaining(t,endsAt),t,dt,map.folder,mode,power,goal,RushFeatures.botTargets(map.rush),map.identity,map,bankRadius,{primary=bankTarget==primary,remaining=endsAt-t},world)
                 -- Rare failed flights must recover like a human fall, with
                 -- no retained carry or ability advantage.
                 if math.abs(bot.pos.X)>59 or math.abs(bot.pos.Z)>59 or bot.pos.Y< -8 or bot.pos.Y>35 then
                     Rules.lose(s); RushFeatures.dropPower(map.rush,id)
-                    bot.flight=nil; bot.launchFall=nil; bot.launchPlan=nil; bot.featurePlan=nil; bot.target=nil; bot.nav=nil; bot.retarget=0; bot.boostUntil=0; bot.laneUntil=0; bot.banking=false; bot.stuck=0
+                    bot.flight=nil; bot.launchFall=nil; bot.launchPlan=nil; bot.featurePlan=nil; bot.target=nil; bot.nav=nil; bot.retarget=0; bot.boostUntil=0; bot.laneUntil=0; bot.banking=false; bot.stuck=0; bot.plan=nil; bot.progress=nil; bot.replanAt=0
                     bot.pos=map.spawns[(seats[id]-1)%#map.spawns+1]; bot.model:PivotTo(CFrame.new(bot.pos)); bot.model:SetAttribute("OrbRushCarry",0)
                     bot.recoveries=(bot.recoveries or 0)+1
                 end
@@ -130,18 +148,18 @@ function self.score(t,dt)
             end)
             ctx.setClaimSerial(claimSerial)
             -- Bots only initiate a relay when the receiver is meaningfully closer to the bank.
-            if mode=="teams" or mode=="coop" then
+            if ModeRegistry.get(mode).runnerRelay then
                 table.sort(contenders,function(a,b) return a.slot<b.slot end)
                 for _,c in ipairs(contenders) do if c.bot and c.s.carry>0 then ctx.relayBot(c.id,t) end end
             end
             for _,c in ipairs(contenders) do
                 if c.s.carry>0 then
-                    local primary=mode=="vault" and vaultPos or Arena.Bank
-                    local relayOpen=mode~="vault" and relayPos~=nil and t<relayUntil
+                    local primary=ModeRegistry.get(mode).primaryBank(vaultPos,Arena.Bank)
+                    local relayOpen=ModeRegistry.get(mode).relayVault and relayPos~=nil and t<relayUntil
                     local distance=planar(c.pos-primary).Magnitude
                     local relayDistance=relayOpen and planar(c.pos-relayPos).Magnitude or nil
                     local target=Arcade.bankTarget(mode,c.s.carry,Match.remaining(t,endsAt),distance,c.pos.Y-primary.Y,relayDistance,relayOpen,Rules.capacity(c.s))
-                    if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos) end
+                    if target then deposit(c.id,c.s,c.pos,c.p,c.bot,target=="primary" and primary or relayPos,target) end
                 end
             end
         end

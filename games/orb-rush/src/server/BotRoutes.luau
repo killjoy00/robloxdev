@@ -2,6 +2,7 @@
 -- against the current target; no forced demonstration, score or teleport.
 local RS=game:GetService("ReplicatedStorage")
 local R=require(RS.Shared.RushRules)
+local HotBank=require(RS.Shared.HotBank)
 local Launch=require(script.Parent:WaitForChild("BotLaunch"))
 local M={}
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
@@ -13,6 +14,29 @@ local function stat(bot,kind,field,amount)
 end
 local function count(bot,kind)
     bot.featureUses=bot.featureUses or {}; bot.featureUses[kind]=(bot.featureUses[kind] or 0)+1; stat(bot,kind,"completed")
+end
+-- Planning heuristic only; actual payout is evaluated by RoundScoring at
+-- the physical bank on the server clock. Do not wait inside capture range.
+function M.hotArrival(remaining,distance,speed,radius)
+    local eta=R.toCapture(distance,radius)/math.max(1,speed)
+    return HotBank.status(remaining-eta),eta
+end
+function M.hotBankIntent(score,profile,distance,remaining,radius)
+    if score.carry<6 then return false end
+    return M.hotArrival(remaining,distance,profile.speed,radius)
+end
+function M.bankTarget(bot,score,primary,relay,remaining,relaySeconds)
+    if not relay or d(bot.pos,relay)>=d(bot.pos,primary) then return primary,9 end
+    local primaryHot,primaryETA=M.hotArrival(remaining,d(bot.pos,primary),bot.profile.speed,9)
+    local relayETA=R.toCapture(d(bot.pos,relay),6)/bot.profile.speed
+    if relaySeconds and relayETA>=relaySeconds then return primary,9 end
+    -- Prefer the hot bank only if it remains competitive after approach time.
+    -- The baseline favors the closer relay; the bonus can justify a modest detour.
+    if score.carry>=6 and primaryHot and primaryETA<=relayETA+1.25
+        and HotBank.payout(score.carry,true)/(primaryETA+1)>=score.carry/(relayETA+1) then
+        return primary,9
+    end
+    return relay,6
 end
 function M.choose(bot,goal,remaining,map,now,folder,goalRadius)
     if not map or remaining<2 or now<(bot.featureReady or 0) then return nil end

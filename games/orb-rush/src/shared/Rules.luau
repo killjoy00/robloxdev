@@ -2,10 +2,18 @@
 local Rules = {}
 Rules.RoundSeconds = 90
 Rules.Intermission = 15
+Rules.MapVoteSeconds = 8
+Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
+-- A short pause after results before the map vote opens (all platforms).
+Rules.VoteBreather = 3
 Rules.Capacity = 12
-Rules.MaxCapacity = Rules.Capacity+1
-Rules.TargetPlayers = 6
+-- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
+Rules.MaxCapacity = Rules.Capacity+6
+Rules.TargetPlayers = 6 -- robots fill a round up to this many seats
+-- Every queued human races; the server size (place setting) caps how many.
+-- Orb supply and the orb pool are sized for a full server.
+Rules.MaxPlayers = 15
 Rules.BaseSpeed = 20
 Rules.DashSpeed = 54
 Rules.DashDuration = 0.30
@@ -18,11 +26,13 @@ function Rules.new()
     return {capacity=Rules.Capacity, carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end
 function Rules.capacity(s)
-    return s and s.capacity==Rules.MaxCapacity and Rules.MaxCapacity or Rules.Capacity
+    local c=s and tonumber(s.capacity) or Rules.Capacity
+    return math.clamp(math.floor(c),Rules.Capacity,Rules.MaxCapacity)
 end
 function Rules.upgradeCarry(s)
-    if Rules.capacity(s)>=Rules.MaxCapacity then return false end
-    s.capacity=Rules.MaxCapacity; return true
+    local c=Rules.capacity(s)
+    if c>=Rules.MaxCapacity then return false end
+    s.capacity=c+1; return true
 end
 function Rules.collect(s, kind)
     local value = Rules.Orbs[kind]
@@ -31,15 +41,16 @@ function Rules.collect(s, kind)
     s.collected += 1
     return true
 end
-function Rules.deposit(s)
+function Rules.deposit(s, hot)
     if s.carry <= 0 then return 0 end
     local points = s.carry
-    s.bank += points
+    local paid = hot and math.floor(points * 1.5) or points
+    s.bank += paid
     s.carry = 0
     s.deposits += 1
     if points==Rules.capacity(s) then s.fullHauls=(s.fullHauls or 0)+1 end
     s.largest = math.max(s.largest, points)
-    return points
+    return paid
 end
 function Rules.lose(s)
     local points = s.carry
@@ -95,5 +106,25 @@ function Rules.mapVote(votes, previous)
         if counts[id] > most then winner, most = id, counts[id] end
     end
     return winner, counts
+end
+-- The server supplies a random integer function. Shuffled offer order is
+-- also the neutral tie/no-vote order; no unoffered choice can win.
+function Rules.ballotMaps(previous,randomIndex)
+    local pool={}
+    for _,id in ipairs(Rules.Maps) do if id~=previous then table.insert(pool,id) end end
+    for i=#pool,2,-1 do local j=randomIndex(i); pool[i],pool[j]=pool[j],pool[i] end
+    return {pool[1],pool[2],pool[3]}
+end
+function Rules.mapBallotVote(votes,choices)
+    local counts={}
+    for _,id in ipairs(choices) do counts[id]=0 end
+    for _,id in pairs(votes) do if counts[id]~=nil then counts[id]+=1 end end
+    local winner=choices[1]
+    for _,id in ipairs(choices) do if counts[id]>counts[winner] then winner=id end end
+    return winner,counts
+end
+function Rules.voteStage(t,mapEndsAt,endsAt,opensAt)
+    if t>=endsAt or (opensAt and t<opensAt) then return nil end
+    return t<mapEndsAt and "arena" or "mode"
 end
 return Rules

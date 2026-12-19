@@ -1,29 +1,26 @@
 -- Shared authoritative round mutations and mode-specific outcomes. This
+local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 -- contract is called by production and by the all-mode acceptance matrix.
-local Rules=if script then require(script.Parent.Rules) else require("./Rules")
-local Rush=if script then require(script.Parent.RushRules) else require("./RushRules")
-local Arcade=if script then require(script.Parent.Arcade) else require("./Arcade")
-local Modes=if script then require(script.Parent.Modes) else require("./Modes")
+local HotBank=if script then require(script.Parent.HotBank) else require("./HotBank")
 local S={}
 function S.deposit(mode,score,id,teamGoal,shared,goal)
-    local amount=Rules.deposit(score)
-    local teamCompleted=false
-    local coopCompleted=false
-    if amount>0 then
-        if mode=="coop" then
-            local before=Rush.coopWon(shared,goal); shared+=amount
-            coopCompleted=not before and Rush.coopWon(shared,goal)
-        elseif mode=="teams" and teamGoal then teamCompleted=Rush.teamDeposit(teamGoal,id,amount,Rules.capacity(score)) end
+    return ModeRegistry.get(mode).scoreDeposit(score,id,teamGoal,shared,goal)
+end
+-- Physical capture target is decided by the authoritative match loop.
+-- Recheck the deadline and objective gate at the same server timestamp used
+-- to determine the multiplier. No client or bot-supplied time/bonus.
+function S.depositAt(mode,score,id,teamGoal,shared,goal,phase,t,endsAt,target)
+    local policy=ModeRegistry.get(mode)
+    if phase~="PLAYING" or t>=endsAt or (target~="primary" and target~="relay")
+        or not policy.canDeposit(score,id,target,math.max(0,math.ceil(endsAt-t))) then
+        return 0,shared,false,false,false,0
     end
-    return amount,shared,coopCompleted,teamCompleted
+    local raw=score.carry
+    local hot=HotBank.active(phase,t,endsAt,target)
+    local amount,nextShared,coopDone,teamDone=policy.scoreDeposit(score,id,teamGoal,shared,goal,hot)
+    return amount,nextShared,coopDone,teamDone,hot,raw
 end
 function S.winners(mode,scores,teams,departed,shared,goal)
-    if mode=="teams" then return Modes.winners(scores,teams,departed) end
-    if mode=="coop" then
-        local winners={}
-        if Rush.coopWon(shared,goal) then for id in pairs(scores) do table.insert(winners,id) end end
-        table.sort(winners); return winners,shared
-    end
-    return Arcade.winners(mode,scores)
+    return ModeRegistry.get(mode).winners(scores,teams,departed,shared,goal)
 end
 return S

@@ -1,8 +1,8 @@
 -- Presentation-only summaries derived from the existing authoritative snapshot.
 local C=if script then require(script.Parent.Career) else require("./Career")
 local S={}
-S.Slots={"trail","title","aura","celebration","deposit"}
-S.SlotNames={trail="Trails",title="Titles",aura="Auras",celebration="Victory",deposit="Bank FX"}
+S.Slots=C.Slots
+S.SlotNames={outfit="Outfits",trail="Trails",title="Titles",aura="Auras",celebration="Victory",deposit="Bank FX"}
 function S.collection(profile,slot)
     local count,total=0,0
     for _,item in ipairs(C.catalog(slot) or {}) do
@@ -16,7 +16,7 @@ function S.nextUnlock(profile)
     for _,slot in ipairs(S.Slots) do
         for _,item in ipairs(C.catalog(slot) or {}) do
             if item.level and not C.canEquip(profile,slot,item.id) and (not nextItem or item.level<nextItem.level) then
-                nextItem={name=item.name,level=item.level,slot=slot}
+                nextItem={id=item.id,name=item.name,level=item.level,slot=slot}
             end
         end
     end
@@ -24,10 +24,21 @@ function S.nextUnlock(profile)
 end
 function S.lobby(queued,tutorial,phase)
     if queued then
-        return phase=="INTERMISSION" and "QUEUED • choose your next arena and mode" or "QUEUED • join the next round","Leave queue"
+        return phase=="INTERMISSION" and "QUEUED • choose your next arena and mode" or "QUEUED • join the next round","Sit out"
     end
     if tutorial<3 then return "TRAINING BAY • collect, bank, dash","Skip & join" end
     return "PRACTICE • join whenever you are ready","Join next"
+end
+-- Keep all-time personal best and current round objective explicitly separate.
+-- Pure presentation policy: no score, profile or network mutation.
+function S.matchHeader(s,modePolicy,baseCapacity)
+    local inResults=s.phase=="RESULTS" and s.wasParticipant
+    return {
+        bankCaption=s.inMatch and modePolicy.bankCaption or "PERSONAL BEST",
+        bank=tostring(s.inMatch and modePolicy.hudBank(s) or s.profile.best),
+        carryCaption=s.inMatch and (s.capacity>baseCapacity and ("CARRY +"..(s.capacity-baseCapacity)) or "CARRY") or (inResults and "ROUND SCORE" or "CAREER LEVEL"),
+        carry=s.inMatch and (s.carry.." / "..s.capacity) or tostring(inResults and s.objective or (s.profile.progress and s.profile.progress.level or 1)),
+    }
 end
 function S.result(personal,reward)
     if not personal then return nil end

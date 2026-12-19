@@ -5,11 +5,12 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Career=require(RS.Shared.Career)
+local StorageEpoch=require(RS.Shared.StorageEpoch)
 local Boards={}
 function Boards.new()
     local self={studio=Run:IsStudio(),queue={},written={},cache={global={},weekly={},status="Loading rankings"},names={},localRows={},lastRead=0,week=nil}
     function self:store(kind,week)
-        return DS:GetOrderedDataStore("OrbRushSoloBest_v1",kind=="global" and "all" or ("week_"..week))
+        return DS:GetOrderedDataStore(StorageEpoch.soloNamespace,StorageEpoch.soloScope(kind,week))
     end
     function self:record(id,name,globalScore,week,weeklyScore)
         if type(id)~="number" or (id<=0 and not self.studio) then return end

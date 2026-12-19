@@ -1,6 +1,7 @@
 -- The exact same elapsed-time event scheduler serves live rounds and
 -- accelerated full-match acceptance. No client or clock side effects.
 local RS=game:GetService("ReplicatedStorage")
+local ModeRegistry=require(RS.Shared.ModeRegistry)
 local Rules=require(RS.Shared.Rules)
 local Match=require(RS.Shared.Match)
 local Arcade=require(RS.Shared.Arcade)
@@ -17,7 +18,8 @@ function E.new(mode,seed)
 end
 function E.step(state,remaining,round,map,rng,emit)
     if remaining<=0 then state.preview=nil; return end
-    if remaining<=Identity.FinalSeconds and not state.final then
+    local modeTick=ModeRegistry.get(state.mode).onTick(Rules.RoundSeconds-remaining,remaining)
+    if modeTick.finalRush and not state.final then
         state.final=true
         local spec=map.identity.config
         local pos=map.hotspots[(round-1)%#map.hotspots+1]
@@ -35,8 +37,8 @@ function E.step(state,remaining,round,map,rng,emit)
         local pos=preview and preview.pos or map.hotspots[rng:NextInteger(1,#map.hotspots)]
         emit("wave",state.plan[e.at] or Arcade.Events[e.at],pos,e.count,preview and preview.turn)
         state.preview=nil
-        if (state.mode=="vault" or state.mode=="haul") and (e.at==65 or e.at==20) then emit("charge",map.plan.charge,10) end
-        if e.at==43 and state.mode~="vault" then emit("relay",map.plan.relay,12) end
+        if modeTick.chargeStations and (e.at==65 or e.at==20) then emit("charge",map.plan.charge,10) end
+        if e.at==43 and modeTick.relayVault then emit("relay",map.plan.relay,12) end
     end
     if state.preview and state.triggered[state.preview.at] then state.preview=nil end
 end

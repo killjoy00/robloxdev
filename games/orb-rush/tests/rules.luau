@@ -31,20 +31,34 @@ assert(chosen=="sky" and counts.sky==2 and counts.temple==1 and counts.stadium==
 assert(R.mapVote({},"stadium")=="sky" and R.mapVote({},"temple")=="reactor" and R.mapVote({},"harbor")=="stadium")
 assert(R.mapVote({[1]="stadium",[2]="temple"},"stadium")=="temple")
 local legacy=P.normalize(25)
-assert(legacy.best==25 and legacy.rounds==0 and legacy.version==6)
-local p=P.apply(25,"round-1",s,true)
-assert(p.best==25 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
+assert(legacy.best==0 and legacy.rounds==0 and legacy.version==6)
+local p=P.apply(nil,"round-1",s,true)
+assert(p.best==12 and p.rounds==1 and p.wins==1 and p.points==12 and p.orbs==5 and p.deposits==1 and p.largest==12)
 local dup=P.apply(p,"round-1",s,true)
 assert(dup.rounds==1 and dup.points==12 and dup.wins==1)
 local second=P.apply(dup,"round-2",t,false)
-assert(second.rounds==2 and second.wins==1 and second.points==24 and second.best==25)
+assert(second.rounds==2 and second.wins==1 and second.points==24 and second.best==12)
 local better=R.new(); better.bank=31; better.largest=12
 assert(P.apply(second,"round-3",better,false).best==31)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).best==0)
 assert(P.normalize({best=-3,wins="x",rounds=2.9}).rounds==2)
 assert(P.public(second).receipts==nil)
-assert(P.withLegacy(second,44).best==44 and P.withLegacy(second,44).rounds==2)
-assert(P.withLegacy(second,8).best==25 and P.withLegacy(nil,22).best==22)
+do
+    local Epoch=require("../src/shared/StorageEpoch")
+    assert(Epoch.profileNamespace=="OrbRushHotBankProfiles_v1" and Epoch.soloNamespace=="OrbRushHotBankSoloBest_v1")
+    assert(Epoch.profileNamespace~="OrbRushProfiles_v1" and Epoch.soloNamespace~="OrbRushSoloBest_v1")
+    assert(Epoch.careerKey(123)=="career:p:123")
+    assert(Epoch.soloScope("global",20)=="all" and Epoch.soloScope("weekly",20)=="week_20")
+    local fresh=P.normalize(nil)
+    assert(fresh.best==0 and fresh.soloBest==0 and next(fresh.soloWeeks)==nil and fresh.points==0 and fresh.rounds==0)
+    assert(fresh.wins==0 and fresh.largest==0 and #fresh.receipts==0 and not fresh.tutorialDone)
+    local paid=R.new(); paid.carry=10; assert(R.deposit(paid,true)==15)
+    local receipt={kind="round",id="fresh-solo",score=paid,won=true,day=140,week=20,mode="solo"}
+    local current=P.applyOperation(fresh,receipt)
+    assert(current.best==15 and current.soloBest==15 and current.soloWeeks["20"]==15 and current.points==15)
+    assert(P.applyOperation(current,receipt).points==15)
+    print("ORB_FRESH_STORAGE_EPOCH_PASS")
+end
 print("Orb Rush: capacity, banking, forfeited carry, stages, odds, ranking, votes, dash cooldown and profile receipt migration passed")
 
 local M=require("../src/shared/Match")
@@ -57,7 +71,8 @@ for _,e in ipairs(M.Events) do assert(eventMarks[e.at]) end
 local skipped={}
 assert(M.nextEvent(skipped,19).at==20 and not M.nextEvent(skipped,19))
 assert(M.nextEvent({},10)==nil)
-assert(M.supply(6)==60 and M.supply(20)==76)
+assert(M.supply(6)==60 and M.supply(9)==75 and M.supply(15)==105 and M.supply(20)==105)
+assert(R.MaxPlayers==15 and M.MaxSupply==M.supply(R.MaxPlayers))
 local a,b,c=R.new(),R.new(),R.new()
 local contestants={{slot=1,s=a,distance=3},{slot=2,s=b,distance=3},{slot=3,s=c,distance=3}}
 for serial=0,11 do assert(M.claim(contestants,"cyan",serial,3).slot==serial%3+1) end
@@ -136,7 +151,8 @@ assert(late.daily["100"].rounds==3 and late.challengeXP==250)
 local future=P.applyOperation(late,{kind="round",id="mission-5",score=matchScore,won=false,day=104,week=15})
 assert(future.daily["100"]==nil and future.daily["104"].rounds==1 and future.weekly["15"].rounds==1)
 assert(P.public(future,105,15).daily[1].value==0)
-assert(#C.unlockedBetween(zero,earned)==2)
+local levelTwo=C.unlockedBetween(zero,earned)
+assert(#levelTwo==3 and table.find(levelTwo,"Circuit Runner outfit") and table.find(levelTwo,"Ember trail") and table.find(levelTwo,"Orb Runner title"))
 assert(C.milestones(second)[1].done and C.milestones(second)[3].done)
 print("ORB_CAREER_COSMETICS_MISSIONS_PASS")
 
@@ -249,12 +265,19 @@ local wrong,done=A.activityHit(sprint,2,11); assert(wrong==sprint and not done)
 for i=1,6 do sprint,done=A.activityHit(sprint,i,10+i) end
 assert(done and sprint.finished==6 and sprint.best==6 and sprint.start==nil and sprint.next==0)
 assert(A.activityHit(sprint,6,20)==sprint)
-local reflex=A.activityStart("reflex",20,1234,3)
-assert(#reflex.order==8 and reflex.deadline==45)
-for i=2,#reflex.order do assert(reflex.order[i]~=reflex.order[i-1]) end
-assert(A.activityHit(reflex,reflex.order[1],45)==reflex)
-for i=1,8 do reflex,done=A.activityHit(reflex,reflex.order[i],20+i) end
-assert(done and reflex.finished==8 and reflex.best==3)
+assert(A.activityStart("reflex",20,1234,3)==nil,"retired Reflex Grid")
+do
+    local best=P.normalize({rounds=7,points=50})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=8400})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=10000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="sprint",ms=7200})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=21000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="reflex",ms=1000})
+    best=P.applyOperation(best,{kind="arcade_best",activity="parkour",ms=120001})
+    assert(best.arcadeBests.sprint==7200 and best.arcadeBests.parkour==21000 and best.arcadeBests.reflex==nil)
+    assert(best.rounds==7 and best.points==50 and best.challengeXP==0)
+    assert(P.normalize(best).arcadeBests.sprint==7200)
+end
 assert(P.normalize({version=4,best=99,trail="classic"}).aura=="none")
 assert(not C.canEquip(zero,"aura","pulse"))
 local high=P.normalize({points=1800})
@@ -290,6 +313,11 @@ assert(E.practiceBoostContact(3.5,3) and not E.practiceBoostContact(3.6,3) and n
 assert(not E.bankAdvice("haul",11,11) and E.bankAdvice("haul",12,11))
 assert(E.canDeposit("haul",11,10) and not E.canDeposit("haul",11,11))
 assert(not E.canDeposit("solo",0,10) and E.bankAdvice("vault",7,60))
+-- Late-round guidance: carried orbs point to the bank in the last 20 s (guidance only).
+assert(E.BankHurrySeconds==20 and E.bankHurry("solo",4,15,12) and E.bankHurry("solo",1,20,12))
+assert(not E.bankHurry("solo",4,25,12) and not E.bankHurry("solo",0,15,12))
+assert(not E.bankHurry("haul",4,15,12) and E.bankHurry("haul",12,15,12)) -- Full Haul still banks only full loads
+assert(type(E.BankTip)=="string" and string.find(E.BankTip,"GOLD BANK",1,true))
 local hints={mode="solo",carry=1,capacity=12,seconds=60,coopBank=8,coopGoal=30,teamGoal={hauls=1,count=1},vaultMoving=true,vaultETA=4}
 for _,id in ipairs({"solo","teams","vault","haul","coop","power"}) do
     hints.mode=id; assert(#E.roundHint(hints,0)>0,id)
@@ -594,16 +622,67 @@ for personality=1,6 do
 end
 local Screen=require("../src/shared/ScreenComposition")
 local p0=P.normalize(nil)
+-- Monetization: catalog references, purchase/bundle ownership, migration and
+-- selection persistence, with zero scoring or permanent grant from raw data.
+do
+    local keys,items,passIds={},{},{}
+    for _,offer in ipairs(C.Offers) do
+        assert(not keys[offer.id] and offer.price>0 and #offer.items>=1); keys[offer.id]=true
+        assert(type(offer.passId)=="number" and offer.passId>0 and not passIds[offer.passId]); passIds[offer.passId]=true
+        for _,pair in ipairs(offer.items) do
+            assert(C.item(pair[1],pair[2]).premium); items[pair[1]..":"..pair[2]]=true
+            assert(not C.canEquip(p0,pair[1],pair[2]))
+            local entitled=C.withAccess(p0,{[offer.id]=true})
+            assert(C.canEquip(entitled,pair[1],pair[2]))
+        end
+    end
+    local n=0; for _ in pairs(items) do n+=1 end; assert(n==8 and #C.Offers==11)
+    local saved=P.applyOperation({rounds=9,points=250,premium={void_bundle=true}},{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"})
+    assert(saved.premium==nil and saved.outfit=="original" and saved.premiumSelection.outfit=="void_knight")
+    assert(not C.canEquip(saved,"outfit","void_knight"))
+    local applied=C.withAccess(saved,{void_bundle=true})
+    assert(applied.outfit=="void_knight" and C.canEquip(applied,"trail","void_ribbon") and C.canEquip(applied,"celebration","galaxy"))
+    local public=P.public(applied); assert(public.outfit=="void_knight" and public.premium.void_bundle)
+    assert(C.withAccess(saved,{}).outfit=="original")
+    local free=P.applyOperation(saved,{kind="equip",id="free-selection",slot="outfit",item="original"})
+    assert(free.premiumSelection.outfit==nil and free.rounds==9 and free.points==250)
+    assert(P.applyOperation(free,{kind="premium_choice",id="premium-1",slot="outfit",item="void_knight"}).premiumSelection.outfit==nil,"replayed premium selection must not override later free equip")
+    assert(C.xp(saved)==C.xp(applied))
+    local invalid=P.applyOperation(saved,{kind="premium_choice",id="premium-invalid",slot="outfit",item="invalid"})
+    assert(invalid.premiumSelection.outfit=="void_knight")
+    assert(#C.featured(0)==5 and #C.featured(604800)==5 and C.featured(0)[2].id~=C.featured(604800)[2].id)
+end
 for _,slot in ipairs(Screen.Slots) do
     local unlocked,total=Screen.collection(p0,slot)
     assert(unlocked>=1 and unlocked<=total)
 end
-assert(Screen.nextUnlock(p0).level==2)
+assert(Screen.nextUnlock(p0).level==2 and C.item(Screen.nextUnlock(p0).slot,Screen.nextUnlock(p0).id))
 local _,join=Screen.lobby(false,0,"WAITING"); assert(join=="Skip & join")
-local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Leave queue")
+local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Sit out")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
 assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
 assert(Screen.result(nil,nil)==nil)
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    local snapshot={phase="PLAYING",inMatch=true,wasParticipant=true,bank=16,objective=16,carry=5,capacity=13,fullHauls=2,profile={best=108,progress={level=3}}}
+    local playing=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(playing.bankCaption=="BANKED" and playing.bank=="16" and playing.carryCaption=="CARRY +1" and playing.carry=="5 / 13")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false
+    local result=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(result.bankCaption=="PERSONAL BEST" and result.bank=="108")
+    assert(result.carryCaption=="ROUND SCORE" and result.carry=="16")
+    local metrics=Screen.result({points=16,collected=14,largest=8},{xp=20})
+    assert(metrics.banked==16 and metrics.orbs==14 and metrics.largest==8)
+    snapshot.wasParticipant=false
+    local spectator=Screen.matchHeader(snapshot,Registry.get("power"),12)
+    assert(spectator.carryCaption=="CAREER LEVEL" and spectator.carry=="3")
+    snapshot.phase="PLAYING"; snapshot.inMatch=true; snapshot.capacity=12
+    local haul=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haul.bankCaption=="FULL HAULS" and haul.bank=="2" and haul.carryCaption=="CARRY")
+    snapshot.phase="RESULTS"; snapshot.inMatch=false; snapshot.wasParticipant=true; snapshot.objective=2
+    local haulResult=Screen.matchHeader(snapshot,Registry.get("haul"),12)
+    assert(haulResult.bank=="108" and haulResult.carry=="2")
+end
 for _,v in ipairs({{280,230},{320,390},{390,440},{390,499},{390,500},{390,550},{844,350},{1280,720},{1920,1080}}) do
     local layout=L.plan(v[1],v[2],true)
     if layout.expandedResult then
@@ -622,29 +701,88 @@ for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{390,780,true},{
     local w,h,touch=v[1],v[2],v[3]
     local b=Ballot.plan(w,h,touch)
     assert(L.fits(b.dock,w,h) and L.fits(b.panel,w,h))
-    assert(b.dock.h==44 and b.panel.h>=168 and b.cardHeight>=44)
-    assert(b.headerHeight==44 and b.rowY+math.ceil(6/b.cols)*(b.cardHeight+6)==b.footerY)
-    assert(b.footerY+16<=b.panel.h)
+    assert(b.dock.h==116 and b.dockRows==2 and b.dockCols==4 and b.dock.w/4-8>=44 and b.panel.h>=168 and b.cardHeight>=44)
+    assert(L.fits(b.context,w,h) and not L.overlap(b.context,b.dock) and b.replacesDock)
+    assert(b.headerHeight==62 and b.rows*b.cols==3 and b.rowY+b.rows*b.cardHeight+(b.rows-1)*6+4==b.footerY)
+    assert(b.footerY+8==b.panel.h)
     assert(L.fits(b.guide,w,h) and L.fits(b.dash,w,h))
-    assert(not L.overlap(b.guide,b.dock) and not L.overlap(b.dash,b.guide) and not L.overlap(b.dash,b.dock))
+    assert(not L.overlap(b.guide,b.dock)) -- obsolete lobby training dash is never shown
     if not b.replacesDock then assert(not L.overlap(b.panel,b.dock)) end
-    assert(b.panel.w<=510 and b.dock.w<=480)
+    assert(b.panel.w<=940 and b.dock.w<=460)
 end
-assert(Ballot.stateText({phase="INTERMISSION",queued=true,seconds=9})=="Vote • 9s")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="arena"})=="Map vote")
+assert(Ballot.stateText({phase="INTERMISSION",queued=true,voteStage="mode"})=="Mode vote")
+assert(R.MapVoteSeconds==8 and R.ModeVoteSeconds==7 and R.MapVoteSeconds+R.ModeVoteSeconds==R.Intermission)
+assert(R.voteStage(7.999,8,15)=="arena" and R.voteStage(8,8,15)=="mode" and R.voteStage(14.999,8,15)=="mode" and R.voteStage(15,8,15)==nil)
+-- Breather: no ballot for the first VoteBreather seconds of intermission.
+assert(R.VoteBreather==3 and R.voteStage(2.999,11,18,3)==nil and R.voteStage(3,11,18,3)=="arena" and R.voteStage(11,11,18,3)=="mode" and R.voteStage(18,11,18,3)==nil)
+assert(Ballot.dockStatus({phase="RESULTS",queued=true},5,0,8,15,3)=="Voting in 8s")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,8,15,3)=="Next match ~0:56")
+-- Phone ballot (touch, landscape): compact cards, not a full-screen panel.
+for _,v in ipairs({{568,280},{640,320},{733,313},{749,330},{844,350},{874,360}}) do
+    local b=Ballot.plan(v[1],v[2],true)
+    assert(b.compact and b.cols==3 and b.cardHeight<=104 and b.panel.w<=560,"phone ballot not compact at "..v[1].."x"..v[2])
+    assert(b.panel.h/v[2]<=.66 and (b.panel.w*b.panel.h)/(v[1]*v[2])<=.5,"phone ballot covers too much at "..v[1].."x"..v[2])
+end
+assert(not Ballot.plan(1280,720,false).compact and not Ballot.plan(768,1024,true).compact and Ballot.plan(1280,720,false).cardHeight>104)
+for _,previous in ipairs(R.Maps) do
+    for seed=1,60 do
+        local state=seed
+        local offers=R.ballotMaps(previous,function(n) state=(state*48271)%2147483647; return state%n+1 end)
+        assert(#offers==3 and not table.find(offers,previous))
+        assert(offers[1]~=offers[2] and offers[1]~=offers[3] and offers[2]~=offers[3])
+        local winner,counts=R.mapBallotVote({a=offers[2],b=offers[2],c=previous},offers)
+        assert(winner==offers[2] and counts[offers[2]]==2 and counts[previous]==nil)
+        assert(R.mapBallotVote({},offers)==offers[1])
+        assert(R.mapBallotVote({a=offers[1],b=offers[2]},offers)==offers[1])
+    end
+end
+local initial=R.ballotMaps(nil,function(n) return n end)
+assert(#initial==3 and initial[1]=="stadium")
+print("ORB_TIMED_BALLOT_PASS")
 assert(Ballot.stateText({phase="PLAYING",queued=true})=="Queued")
-assert(Ballot.stateText({phase="WAITING",queued=false})=="Practice")
+assert(Ballot.stateText({phase="WAITING",queued=false})=="")
+assert(Ballot.dockStatus({phase="WAITING",queued=false},0,0,6,15)=="")
+assert(Ballot.dockStatus({phase="INTERMISSION",queued=true,voteStage="arena"},13,6,6,15)=="Map vote • 6s")
+assert(Ballot.dockStatus({phase="COUNTDOWN",queued=true},3,0,6,15)=="Match starts in 3s")
+assert(Ballot.dockStatus({phase="RESULTS",queued=true},6,0,6,15)=="Voting in 6s")
+assert(Ballot.dockStatus({phase="PLAYING",queued=false},30,0,6,15)=="")
+assert(Ballot.dockStatus({phase="PLAYING",queued=true},30,0,6,15)=="Next match ~0:51")
+assert(Ballot.dockStatus({phase="INTERMISSION",queued=true},17,0,8,15,3)=="Next match in 17s")
 for _,mode in ipairs(A.ModeOrder) do assert(Ballot.modeNames[mode] and Ballot.modeGoals[mode]) end
 print("ORB_COMPACT_TRIAL_BALLOT_PASS")
 do
     local Q=require("../src/shared/QueueRules")
-    local s={queued=false,autoJoin=false}
-    Q.join(s,true); assert(s.queued and not s.autoJoin)
+    -- Auto-join: new players start queued and stay queued until they sit out.
+    local s={}
+    Q.fresh(s); assert(s.queued and s.autoJoin)
+    Q.nextRound(s); assert(s.queued and s.autoJoin)
+    Q.join(s,false); assert(not s.queued and not s.autoJoin)
+    Q.nextRound(s); assert(not s.queued)
+    Q.join(s,true); assert(s.queued and s.autoJoin)
+    -- Profile "Repeat" off: play the queued round, then stay out.
+    Q.setAuto(s,false,false); assert(s.queued and not s.autoJoin)
     Q.nextRound(s); assert(not s.queued)
     Q.setAuto(s,true,false); assert(not s.queued and s.autoJoin)
     Q.join(s,true); Q.nextRound(s); assert(s.queued and s.autoJoin)
     Q.setAuto(s,false,true); assert(not s.queued and not s.autoJoin)
     Q.join(s,true); Q.setAuto(s,true,false); Q.join(s,false); assert(not s.queued and not s.autoJoin)
-    local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13 and not R.upgradeCarry(carry))
+    -- Idle rounds (nothing banked, still at spawn) sit the player out.
+    local R2=require("../src/shared/Rules")
+    Q.fresh(s); assert(Q.idle(s,R2.new(),2) and not s.queued and not s.autoJoin)
+    local drifted=R2.new(); drifted.collected=3 -- orbs drifted into a still player
+    Q.fresh(s); assert(Q.idle(s,drifted,0) and not s.queued)
+    Q.fresh(s); assert(not Q.idle(s,R2.new(),40) and s.queued and s.autoJoin) -- ran around, banked nothing
+    local banked=R2.new(); banked.bank=4
+    Q.fresh(s); assert(not Q.idle(s,banked,1) and s.queued)
+    Q.fresh(s); assert(not Q.idle(s,nil,0) and not Q.idle(s,R2.new(),nil) and s.queued)
+    -- Browsing the locker/shop delays the round start for that player only.
+    Q.fresh(s); assert(Q.ready(s)); s.browsing=true; assert(not Q.ready(s) and s.queued); s.browsing=false; assert(Q.ready(s))
+    Q.join(s,false); assert(not Q.ready(s))
+    local carry=R.new(); assert(R.capacity(carry)==12 and R.upgradeCarry(carry) and R.capacity(carry)==13)
+    -- Pickups stack one at a time up to the ceiling.
+    local stack=R.new(); for _=1,R.MaxCapacity-R.Capacity do assert(R.upgradeCarry(stack)) end
+    assert(R.capacity(stack)==R.MaxCapacity and R.MaxCapacity==18 and not R.upgradeCarry(stack))
     carry.carry=12; assert(R.collect(carry,"cyan") and not R.collect(carry,"cyan"))
     assert(A.bankTarget("haul",12,50,0,3,nil,false,13)==nil and A.bankTarget("haul",13,50,0,3,nil,false,13)=="primary")
     assert(E.canDeposit("haul",13,50,13) and not E.canDeposit("haul",12,50,13))
@@ -812,7 +950,369 @@ assert(not tracker.diagnostic("supply_shortfall",9,"solo",1,"stadium","refill",2
 assert(tracker.diagnostic("supply_shortfall",10,"solo",1,"stadium","refill",2) and #diagnostics==2)
 local broken=Telemetry.new(function() error("sink unavailable") end,function() error("sink unavailable") end)
 assert(broken.first(fakePlayer,{},"first_round","solo",1,"stadium"))
+local steps={}
+local onboarding=Telemetry.new(function() end,function() end,function(_,step,name) table.insert(steps,{step,name}) end)
+local newcomer={}
+assert(onboarding.onboard(fakePlayer,newcomer,1) and not onboarding.onboard(fakePlayer,newcomer,1))
+assert(not onboarding.onboard(fakePlayer,newcomer,0) and not onboarding.onboard(fakePlayer,newcomer,7))
+assert(onboarding.onboard(fakePlayer,newcomer,6) and #steps==2 and steps[2][2]=="Started Second Match")
+assert(#Telemetry.Onboarding==6 and not tracker.onboard(fakePlayer,{},1))
+assert(Telemetry.new(function() end,function() end,function() error("down") end).onboard(fakePlayer,{},2))
 print("ORB_BOUNDED_TELEMETRY_PASS")
 
 local RouteCapture=require("../src/shared/RushRules")
 assert(RouteCapture.toCapture(4,9)==0 and RouteCapture.toCapture(19,9)==10 and RouteCapture.toCapture(19,6)==13 and RouteCapture.toCapture(19)==19)
+
+-- Every registered mode exposes the same complete contract.
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    assert(#Registry.order==6,"six registered modes")
+    for _,id in ipairs(Registry.order) do
+        local mode=Registry.get(id)
+        for _,method in ipairs({"canDeposit","scoreDeposit","rank","onTick","primaryBank","bankTarget","objective","winners","individualWinners","roundHint","hud","hudBank","finalStage","personalResult","resultText","finishSuccess","liveSuffix","roundGoal","sameSide","bankAdvice","botBankAdvice","botFallback","guidanceVaultName"}) do
+            assert(type(mode[method])=="function",id.." missing "..method)
+        end
+        assert(type(mode.bankCaption)=="string" and type(mode.podiumSuffix)=="string")
+        assert(mode.onTick(80,10).finalBank,"final bank tick "..id)
+    end
+end
+
+-- Event ballot is UTC-stable, excludes off-ballot votes, and defaults to Solo
+-- on every tie, including a tie between Team and Event.
+do
+    local A=require("../src/shared/Arcade")
+    for i,id in ipairs({"vault","haul","coop","power"}) do
+        local start=(i-1)*7200
+        assert(A.eventMode(start)==id and A.eventMode(start+7199)==id)
+        local order=A.ballotOrder(id); assert(#order==3 and order[1]=="solo" and order[2]=="teams" and order[3]==id)
+        assert(A.chooseBallot({[1]=id},id)==id)
+        assert(A.chooseBallot({[1]=id,[2]="teams"},id)=="solo")
+        for _,other in ipairs(A.EventModes) do if other~=id then assert(A.chooseBallot({[1]=other},id)=="solo") end end
+    end
+    assert(A.eventMode(28800)=="vault")
+end
+-- Exact clock boundaries and raw-load conservation under the new payout rule.
+do
+    local H=require("../src/shared/HotBank")
+    local S=require("../src/shared/RoundScoring")
+    local Rush=require("../src/shared/RushRules")
+    for _,remaining in ipairs(H.starts) do
+        local start=90-remaining
+        assert(not H.active("PLAYING",start-.001,90,"primary"))
+        assert(H.active("PLAYING",start,90,"primary"))
+        assert(H.active("PLAYING",start+3.999,90,"primary"))
+        assert(not H.active("PLAYING",start+4,90,"primary"))
+        assert(not H.active("PLAYING",start,90,"relay"))
+        assert(not H.active("RESULTS",start,90,"primary"))
+    end
+    assert(H.payout(1,true)==1 and H.payout(3,true)==4 and H.payout(5,true)==7 and H.payout(13,true)==19)
+    local function score(c,cap)
+        local s=R.new(); s.carry=c; s.capacity=cap or 12; return s
+    end
+    local s=score(5)
+    local amount,_,_,_,hot,raw=S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"primary")
+    assert(amount==7 and hot and raw==5 and s.bank==7 and s.largest==5 and s.carry==0)
+    s=score(5); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",15,90,"relay")==5 and s.bank==5)
+    s=score(5); assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"relay")==0 and s.carry==5)
+    assert(S.depositAt("vault",s,1,nil,0,0,"PLAYING",15,90,"primary")==7 and s.bank==7)
+    s=score(12); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==18 and s.fullHauls==1 and s.bank==18 and s.largest==12)
+    s=score(11); assert(S.depositAt("haul",s,1,nil,0,0,"PLAYING",15,90,"primary")==0 and s.carry==11)
+    local team=Rush.newTeam()
+    local a,b=score(12),score(12)
+    assert(S.depositAt("teams",a,1,team,0,0,"PLAYING",15,90,"primary")==18 and team.hauls==1)
+    assert(S.depositAt("teams",b,2,team,0,0,"PLAYING",30,90,"primary")==18 and team.hauls==2)
+    local _,best=S.winners("teams",{[1]=a,[2]=b},{[1]="cyan",[2]="cyan"},{},0,0)
+    assert(best==36)
+    s=score(12); local paid,shared,done=S.depositAt("coop",s,1,nil,17,30,"PLAYING",15,90,"primary")
+    assert(paid==18 and shared==35 and done and s.bank==18)
+    s=score(7); assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0 and s.carry==7)
+    assert(S.depositAt("solo",s,1,nil,0,0,"RESULTS",15,90,"primary")==0 and s.carry==7)
+    -- Simulate a phase/deadline race: even with an earlier hot sample, the
+    -- final arbitration timestamp is at the deadline, and must reject it.
+    assert(H.active("PLAYING",75,90,"primary"))
+    assert(S.depositAt("solo",s,1,nil,0,0,"PLAYING",90,90,"primary")==0)
+    print("ORB_HOT_BANK_CONTRACT_PASS")
+end
+
+-- Model-based elimination of current shortcut families: even perfect
+-- alignment and no waiting fail the 1.5 s carried-return target.
+do
+    local Route=require("../src/shared/RoutePlan")
+    local Identity=require("../src/shared/IdentityRules")
+    local Mechanics=require("../src/shared/MechanicRules")
+    local Rush=require("../src/shared/RushRules")
+    for _,id in ipairs(R.Maps) do
+        local a=Route.reviewShortcuts(Identity.Config[id],Mechanics.Config[id],R.BaseSpeed,Rush.RailSpeed,R.BankRadius,196.2,Mechanics.ShuttleHalfTravel)
+        assert(a.minimum==1.5 and not a.qualified and a.railSaving>1.2 and a.railSaving<1.5 and a.ringSaving>0 and a.ringSaving<1.5)
+        if id=="sky" or id=="harbor" then assert(a.shuttleSaving and a.shuttleSaving<0) end
+        local cut=Route.cutAudit(Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,Identity.Config[id].glide or 1.25)
+        assert(cut.qualified and cut.minimum>=1.5 and cut.maximum<=2.5 and cut.mean<=2.5,id)
+        assert(Route.cutWalk(Route.ReturnCut,0,52,R.BankRadius,0)>52-R.BankRadius)
+        local short=table.clone(Route.ReturnCut); short.half=5
+        local trip=Route.cutTrip(short,0,52,Identity.Config[id].vertical,196.2,R.BaseSpeed,Rush.RailSpeed,R.BankRadius,1.25,0)
+        assert(trip.saving<1.5,"short divider cannot qualify")
+    end
+    print("ORB_BANK_SHORTCUT_MODEL_PASS")
+end
+
+-- Robot playstyles: six distinct strategies, bounded speeds, soft contest
+-- penalties that never forbid competition, and mode-aware banking/pacing.
+do
+    local P=require("../src/shared/BotPersonas")
+    local H=require("../src/shared/HotBank")
+    assert(#P.List==6)
+    local keys,speedSum={},0
+    for i,p in ipairs(P.List) do
+        assert(p.index==i and not keys[p.key] and P.ByKey[p.key]==p); keys[p.key]=true
+        assert(p.speed>=15 and p.speed<R.BaseSpeed,"robots never outrun players")
+        assert(p.think>=.5 and p.think<=1 and p.glance>=.2 and p.glance<=.5 and p.sight>=24 and p.depth>=1 and p.depth<=3)
+        assert(p.contest>0 and p.contest<=1 and p.commit>0 and p.margin>=2)
+        assert(p.aim>=0 and p.aim<=8 and p.notice>=0 and p.notice<=1)
+        local profile=P.profile(i); assert(profile.speed==p.speed and profile.persona==p and profile.threshold==p.bankAt)
+        speedSum+=p.speed
+    end
+    assert(speedSum/6>=16 and speedSum/6<=18.67,"speeds never exceed the previous average")
+    for _,key in ipairs({"sweeper","hunter","hotshot","banker","chaser","hauler"}) do assert(keys[key]) end
+    -- Strategic differences, not just numbers: each specialist leads its trait.
+    local function most(field) local best; for _,p in ipairs(P.List) do if not best or p[field]>best[field] then best=p end end; return best.key end
+    assert(most("value")=="hunter" and most("hotPlan")=="hotshot" and most("events")=="chaser" and most("fill")=="hauler" and most("contest")=="sweeper")
+    local function least(field) local best; for _,p in ipairs(P.List) do if not best or p[field]<best[field] then best=p end end; return best.key end
+    assert(least("bankAt")=="banker" and most("margin")=="banker")
+    -- Perception: purple and announced events stand out.
+    local sweeper,hunter=P.ByKey.sweeper,P.ByKey.hunter
+    assert(P.notices(sweeper,sweeper.sight-1,"cyan") and not P.notices(sweeper,sweeper.sight+1,"cyan"))
+    assert(P.notices(sweeper,sweeper.sight*1.3,"purple") and P.notices(sweeper,200,"cyan",true,true) and not P.notices(sweeper,200,"cyan",true,false))
+    -- Contest: committed rivals who arrive first are avoided, never forbidden.
+    for _,p in ipairs(P.List) do
+        local lose=P.contestFactor(p,2,1,true,false); local tie=P.contestFactor(p,2,2,true,false); local win=P.contestFactor(p,2,3,true,false)
+        assert(lose>0 and lose<=tie and tie<=win and win<=1)
+        assert(P.contestFactor(p,2,nil)==1 and P.contestFactor(p,2,5,false,false)==1)
+        assert(P.contestFactor(p,2,1,true,true)<lose or p.contest<.2,"teammates leave each other's targets")
+        assert(P.crowdFactor(p,0)==1 and P.crowdFactor(p,3)<1 and P.crowdFactor(p,3)>0)
+    end
+    -- Players get room: orbs near a player are left to them.
+    assert(P.playerRoom(2,1,6)<.2 and P.playerRoom(2,2.4,6)<.2,"player first or about as soon")
+    assert(P.playerRoom(1,3,10)==.5 and P.playerRoom(1,1,P.RoomRadius+1)==1)
+    assert(P.contestFactor(hunter,2,1,true,false)>P.contestFactor(sweeper,2,1,true,false),"hunters still contest")
+    -- Routes: more value per second is better; full loads get a bonus.
+    local hauler=P.ByKey.hauler
+    assert(P.routeRate(hauler,5,2,3,12,12,false)>P.routeRate(hauler,5,2,3,11,12,false))
+    assert(P.routeRate(sweeper,3,1,2,6,12,false)>P.routeRate(sweeper,3,2,2,6,12,false))
+    assert(P.routeRate(hunter,5,2,2,8,12,false)/P.routeRate(hunter,1,2,2,8,12,false)>P.routeRate(sweeper,5,2,2,8,12,false)/P.routeRate(sweeper,1,2,2,8,12,false))
+    assert(P.fits(11,12,"cyan") and not P.fits(11,12,"gold") and P.fits(10,13,"gold"))
+    -- Banking reasons.
+    local banker=P.ByKey.banker
+    assert(P.bankReason(banker,0,12,3,60,1,false)==nil)
+    assert(P.bankReason(banker,3,12,3,5,1,false)=="time")
+    assert(P.bankReason(banker,12,12,3,60,1,false)=="full")
+    assert(P.bankReason(banker,banker.bankAt,12,3,60,1,false)=="threshold")
+    assert(P.bankReason(sweeper,sweeper.bankAt-1,12,3,60,1,false)==nil and P.bankReason(sweeper,sweeper.bankAt-1,12,3,60,nil,false)=="nothing_fits")
+    assert(P.bankReason(P.ByKey.hotshot,5,12,3,60,1,true)=="hot" and P.bankReason(sweeper,5,12,3,60,1,true)==nil)
+    assert(P.bankReason(sweeper,6,12,1,60,1,false)=="passing")
+    assert(P.bankReason(hauler,9,12,1,60,1,true)==nil,"haulers finish the load")
+    -- Player-like vision and turning preference.
+    assert(P.visible(P.NearSense-1,-1),"what is right beside you is seen")
+    assert(P.visible(20,1) and P.visible(20,0) and not P.visible(20,-.5),"200 degree cone ahead, nothing behind")
+    assert(P.headingFactor(1)==1 and math.abs(P.headingFactor(-1)-.78)<1e-9 and P.headingFactor(0)<1 and P.headingFactor(0)>.78)
+    assert(P.MemorySeconds>=3 and P.MemorySeconds<=8)
+    -- Hot timing: only within the attention span, with a personal estimate.
+    -- Window opens at 60 s remaining; a robot 4 s from the bank at 64 s.
+    assert(P.hotArrival(P.ByKey.hotshot,64,4,0),"the specialist plans 4 s ahead")
+    assert(not P.hotArrival(sweeper,64,4,0),"others are not watching the countdown that far ahead")
+    assert(not P.hotArrival(P.ByKey.hotshot,64,4,-1) and P.hotArrival(P.ByKey.hotshot,64,4,1),"arrival estimates are imperfect")
+    assert(P.hotArrival(sweeper,61,1.5,0) and P.hotArrival(sweeper,73,1,0),"an open or imminent window is noticed")
+    for _,p in ipairs(P.List) do assert(p.hotSense>=1 and p.hotSense<=8 and p.hotError>=0 and p.hotError<.5) end
+    assert(most("hotSense")=="hotshot" and least("hotError")=="hotshot")
+    -- Hot staging only for the hot-bank specialist, only near a window.
+    local hot=P.ByKey.hotshot
+    assert(P.stagingBudget(sweeper,62,9)==nil and P.stagingBudget(hot,62,2)==nil)
+    local budget=P.stagingBudget(hot,62,8); assert(budget and budget>2 and budget<2+H.duration)
+    assert(P.stagingBudget(hot,73,8)==0 and P.stagingBudget(hot,80,8)~=nil and P.stagingBudget(hot,90,8)==nil)
+    -- Co-op pacing: free up to a fair share; beyond it only with human effort.
+    assert(P.coopMayBank(100,12,180,6,0,0,45,100),"no humans: play normally")
+    assert(P.coopMayBank(12,12,180,6,1,0,45,100),"deposit fits inside the fair share")
+    assert(not P.coopMayBank(25,12,180,6,1,0,45,100),"a deposit may not overshoot the share")
+    assert(not P.coopMayBank(40,6,180,6,1,0,45,150),"idle human: no carrying past the share")
+    assert(P.coopMayBank(40,6,180,6,1,20,45,150),"contributing human: help")
+    assert(P.coopMayBank(40,6,180,6,1,0,45,180),"goal already met")
+    -- Every seated human counts, even one who is not a valid contender this
+    -- tick (respawning, reset, lag-rejected), so pacing never switches off.
+    local seatedHumans,seatedBank=P.coopTally({[7]=true},{[7]={bank=12},[-10001]={bank=40}})
+    assert(seatedHumans==1 and seatedBank==12 and P.coopTally({},{})==0)
+    assert(not P.coopMayBank(40,6,180,6,seatedHumans,0,45,150),"an absent-this-tick human keeps pacing on")
+    -- Five robots alone can never fill a six-seat vault.
+    local total=0
+    for _=1,5 do local bank=0; while P.coopMayBank(bank,4,180,6,1,0,45,0) do bank+=H.payout(4,true) end; total+=bank end
+    assert(total<180)
+    print("ORB_BOT_PERSONA_PASS")
+end
+do
+    -- Arena outlines: every authored gameplay site stays inside its arena's
+    -- walkable outline with room to spare, and the floor triangulation
+    -- covers exactly the outline.
+    local Shape=require("../src/shared/ArenaShape")
+    local Layout=require("../src/shared/ArenaLayoutPlan")
+    local Identity=require("../src/shared/IdentityRules")
+    local Mechanics=require("../src/shared/MechanicRules")
+    local function need(id,x,z,m,what)
+        local got=Shape.margin(id,x,z)
+        assert(got>=m,string.format("%s %s at %.1f,%.1f has %.2f < %.2f",id,what,x,z,got,m))
+    end
+    local function box(id,x0,x1,z0,z1,m,what)
+        for i=0,8 do for j=0,8 do need(id,x0+(x1-x0)*i/8,z0+(z1-z0)*j/8,m,what) end end
+    end
+    local seen={}
+    for id in pairs(Layout.Maps) do
+        assert(Shape.has(id),"missing outline "..id); seen[id]=true
+        need(id,0,0,12,"bank")
+        for i=0,11 do need(id,27*math.cos(i*math.pi/6),27*math.sin(i*math.pi/6),4,"spawn") end
+        for _,v in ipairs({{-15,-20},{15,-20},{0,24}}) do need(id,v[1],v[2],11,"vault stop") end
+        for _,spec in ipairs(Layout.Maps[id].decks) do
+            local name,x,z,w,d,_,axis,run=table.unpack(spec)
+            if axis=="x" then box(id,x-w/2-run,x+w/2+run,z-d/2,z+d/2,1,name) else box(id,x-w/2,x+w/2,z-d/2-run,z+d/2+run,1,name) end
+        end
+        for _,h in ipairs(Layout.Maps[id].hotspots) do need(id,h[1],h[2],6,"event hotspot") end
+        local cfg=Identity.Config[id]
+        for _,n in ipairs(cfg.nodes) do need(id,n[1],n[3],6,"vault leg") end
+        for _,r in ipairs(cfg.rings) do
+            for k=-10,10,2 do need(id,r[1]+r[3]*k,r[2]+r[4]*k,3,"flight ring lane") end
+        end
+        local mech=Mechanics.Config[id]
+        if mech.kind=="shuttle" then
+            -- Legacy shuttle fixture: full deck sweep at its terminal row.
+            box(id,mech.x-Mechanics.ShuttleHalfTravel-4,mech.x+Mechanics.ShuttleHalfTravel+4,mech.z-3.5,mech.z+3.5,1,"shuttle sweep")
+        else
+            box(id,mech.x-5,mech.x+5,mech.z-11,mech.z+11,1,"mechanism lane")
+        end
+        -- Bank-cut runway: seeds near the edge, the terrace wall row and
+        -- both measured walking bypasses (RoutePlan.ReturnCut geometry).
+        if id~="sky" and id~="frost" then
+            local s=id=="harbor" and 1 or -1
+            box(id,-3.5,3.5,s*51,s*55.6,.2,"bank cut seeds")
+            box(id,-31.6,31.6,s*38,s*43,.5,"bank cut wall row")
+            for side=-1,1,2 do for t=0,10 do
+                local u=t/10
+                need(id,side*(31.6*u+2*(1-u)),s*(43.3*u+54*(1-u)),1.6,"bank cut bypass")
+            end end
+        end
+        -- Floor triangles exactly tile the outline.
+        local sum=0
+        for _,t in ipairs(Shape.triangles(id)) do
+            local a,b,c=t[1],t[2],t[3]
+            local area=((b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]))/2
+            assert(area>0,"inverted floor triangle "..id)
+            sum+=area
+        end
+        assert(math.abs(sum-Shape.area(id))<1e-6,"floor coverage "..id)
+        assert(Shape.area(id)>.75*114*114,"arena too small "..id)
+        -- Outward normals point away from the interior.
+        for _,e in ipairs(Shape.edges(id)) do
+            local mx,mz=(e.a[1]+e.b[1])/2,(e.a[2]+e.b[2])/2
+            assert(Shape.inside(id,mx-e.nx*.3,mz-e.nz*.3) and not Shape.inside(id,mx+e.nx*.3,mz+e.nz*.3),"edge normal "..id)
+        end
+        -- Every arena has its own silhouette.
+        assert(not Shape.inside(id,55,55) or not Shape.inside(id,-55,-55) or not Shape.inside(id,55,-55),"square corners "..id)
+        assert(Shape.boxClear(id,70,70,3,3,.2) and not Shape.boxClear(id,0,0,3,3,.2))
+    end
+    for _,id in ipairs({"stadium","sky","temple","reactor","frost","harbor"}) do assert(seen[id]) end
+    print("ORB_ARENA_SHAPE_PASS")
+end
+
+-- Launch readiness: join-source tags, the acquisition event and the results invite slot.
+do
+    local J=require("../src/shared/JoinSource")
+    assert(J.parse(nil)==nil and J.parse("")==nil and J.parse("   ")==nil)
+    assert(J.parse("yt_trailer")=="yt_trailer" and J.parse("YT_Trailer")=="yt_trailer")
+    assert(J.parse("invite_results")=="invite_results" and J.parse("short-1")=="short-1")
+    assert(J.parse("src=short1&v=2")=="short1" and J.parse("v=2&src=discord")=="discord")
+    assert(J.parse('{"src":"tiktok","room":2}')=="tiktok" and J.parse('{"src": "Short2"}')=="short2")
+    assert(J.parse('{"room":2}')=="other" and J.parse("a=1")=="other")
+    assert(J.parse("has space")=="other" and J.parse(string.rep("a",33))=="other" and J.parse(string.rep("a",201))=="other")
+    assert(J.parse("src=")=="other" and J.parse(string.rep("a",32))==string.rep("a",32))
+    local Telemetry=require("../src/shared/TelemetryPolicy")
+    local sent={}
+    local t=Telemetry.new(function(_,...) table.insert(sent,{...}) end,function() end)
+    local st={}
+    assert(t.joinSource({},st,"short1",3) and not t.joinSource({},st,"short1",3) and #sent==1)
+    assert(sent[1][1]=="orb_join_source" and sent[1][2]==1 and sent[1][3]=="lobby" and sent[1][4]=="3" and sent[1][5]=="short1")
+    assert(not t.joinSource({},{},nil,1) and #sent==1)
+    local L=require("../src/shared/Layout")
+    for _,v in ipairs({{280,230,true},{300,280,true},{320,390,true},{320,568,true},{360,640,true},{390,780,true},{568,280,true},{640,320,true},{844,350,true},{768,1024,true},{1280,720,false},{1920,1080,false}}) do
+        local layout=L.plan(v[1],v[2],v[3])
+        local r=layout.resultInvite
+        assert(L.fits(r,v[1],v[2]),"results invite outside "..v[1].."x"..v[2])
+        assert(r.w>=44 and r.h>=44,"results invite below touch minimum")
+        assert(not L.overlap(r,layout.top),"results invite covers the header")
+        if layout.resultInviteInside then
+            assert(r.x>=layout.result.x and r.x+r.w<=layout.result.x+layout.result.w and r.y>=layout.result.y and r.y+r.h<=layout.result.y+layout.result.h)
+        else
+            assert(not L.overlap(r,layout.result) and r.w>=200,"results invite overlaps the results card")
+        end
+    end
+    assert(not L.plan(1280,720,false).resultInviteInside and L.plan(280,230,true).resultInviteInside)
+    print("ORB_LAUNCH_READINESS_PASS")
+end
+
+-- Mobile header: landscape phones get the slim one-row header, inside Roblox's
+-- top bar strip when it fits there, otherwise at the top of the HUD.
+do
+    local L=require("../src/shared/Layout")
+    for _,v in ipairs({{568,280},{640,320},{733,313},{750,332},{844,350},{844,389}}) do
+        local w,h=v[1],v[2]
+        local fallback=L.plan(w,h,true)
+        assert(fallback.slim and not fallback.topInBar and fallback.top.h==L.SlimHeight)
+        assert((fallback.top.y+fallback.top.h)/h<=.18,"slim header covers too much at "..w.."x"..h)
+        assert(fallback.minimapY>=fallback.top.y+fallback.top.h and fallback.scoreButton.y>=fallback.top.y+fallback.top.h)
+        local bar={x=164,y=0,w=w-180,h=58}
+        local inBar=L.plan(w,h,true,bar)
+        assert(inBar.topInBar and inBar.top.h==L.SlimHeight and inBar.top.w>=300)
+        assert(inBar.top.x>=bar.x and inBar.top.x+inBar.top.w<=bar.x+bar.w and inBar.top.y>=bar.y and inBar.top.y+inBar.top.h<=bar.y+bar.h)
+        assert(inBar.scoreButton.y<=8 and inBar.minimapY<=60,"HUD does not reclaim the header's space")
+        for _,key in ipairs({"result","vote","guide","dash","toast","lead","resultInvite"}) do assert(L.fits(inBar[key],w,h),key) end
+        assert(not L.overlap(inBar.result,inBar.resultInvite) or inBar.resultInviteInside)
+        -- A top bar strip too small for the header keeps it in the HUD.
+        assert(not L.plan(w,h,true,{x=164,y=0,w=240,h=58}).topInBar)
+        assert(not L.plan(w,h,true,{x=164,y=0,w=500,h=36}).topInBar)
+    end
+    -- Desktop and tablet: the roomier one-row header (64, was 104), in the HUD.
+    for _,v in ipairs({{1280,720,false},{1920,1080,false},{1024,768,true},{768,1024,true}}) do
+        for _,bar in ipairs({false,{x=164,y=0,w=v[1]-300,h=58}}) do
+            local p=L.plan(v[1],v[2],v[3],bar or nil)
+            assert(not p.slim and not p.topInBar and p.top.h==L.HeaderHeight and p.top.h<104*.65 and p.top.w<=500 and p.top.y==6)
+        end
+    end
+    local mid=L.header(false)
+    assert(not mid.slim and mid.captionY+mid.captionH<=mid.numberY and mid.numberY+mid.numberH<=mid.meterY and mid.stageY+mid.stageH<=mid.meterY)
+    assert(mid.timerY+mid.timerH<=mid.stageY and mid.meterY+mid.meterH<=L.HeaderHeight and mid.numberSize>mid.timerSize)
+    local header=L.header(true)
+    assert(header.slim and header.captionY+header.captionH<=header.numberY and header.numberY+header.numberH<=header.meterY)
+    assert(header.stageY+header.stageH<=header.meterY and header.meterY+header.meterH<=L.SlimHeight and header.timerY+header.timerH<=header.stageY)
+    print("ORB_SLIM_HEADER_PASS")
+end
+
+-- Locker celebration previews: every celebration replays its podium effect,
+-- stays inside the preview frame and within the preview's part pools.
+do
+    local Career=require("../src/shared/Career")
+    local C=require("../src/shared/CelebrationPreview")
+    local base=#C.events("burst")
+    for _,item in ipairs(Career.Celebrations) do
+        local events=C.events(item.id)
+        if item.id~="burst" then assert(#events>base,"celebration "..item.id.." has no own effect") end
+        local most={ball=0,ring=0}
+        local seen=0
+        for i=0,math.floor(C.Period*100) do
+            local count={ball=0,ring=0}
+            for _,s in ipairs(C.sample(events,i/100)) do
+                count[s.kind]+=1; seen+=1
+                assert(math.abs(s.pos[1])<=5.5 and math.abs(s.pos[3])<=5.5 and s.pos[2]>=0 and s.pos[2]<=6.5,"preview spark outside frame: "..item.id)
+                assert(s.transparency>=0 and s.transparency<=1 and s.size>0 and s.size<=10)
+            end
+            most.ball=math.max(most.ball,count.ball); most.ring=math.max(most.ring,count.ring)
+        end
+        assert(seen>0 and most.ball<=C.Balls and most.ring<=C.Rings,item.id.." exceeds preview pools")
+        assert(#C.sample(events,C.Period-.01)==0,"celebration must finish before the loop restarts: "..item.id)
+    end
+    assert(C.lift(0)==0 and C.lift(1)==1 and C.lift(C.Period-.01)==0 and C.lift(.55)==1)
+    print("ORB_CELEBRATION_PREVIEW_PASS")
+end

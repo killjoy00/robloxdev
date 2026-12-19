@@ -2,13 +2,21 @@
 -- Pure module so CI can verify small/large, portrait/landscape layout.
 local Layout={}
 local function rect(x,y,w,h) return {x=math.floor(x),y=math.floor(y),w=math.floor(w),h=math.floor(h)} end
-function Layout.plan(w,h,touch)
+-- bar: optional free strip of Roblox's top bar ({x,y,w,h} in screen pixels,
+-- from GuiService.TopbarInset). The match header is one row on every screen:
+-- slim (44) on landscape phones, moved into that strip when it fits there, and
+-- a roomier 64 on desktop and tablets.
+Layout.SlimHeight=44
+Layout.HeaderHeight=64
+function Layout.plan(w,h,touch,bar)
     w=math.max(280,w); h=math.max(230,h)
     local short=h<390
     local compact=w<760 or h<570 or touch
-    local topW=math.min(w-16,560)
-    local topH=short and 82 or 104
-    local y=topH+10
+    local slim=short
+    local inBar=slim and bar~=nil and bar.w>=300 and bar.h>=Layout.SlimHeight
+    local topW=inBar and math.min(bar.w-8,440) or math.min(w-16,slim and 440 or 500)
+    local topH=slim and Layout.SlimHeight or Layout.HeaderHeight
+    local y=inBar and 8 or topH+10
     local panelY=y+48
     local guideY=h-48
     local voteW=math.min(w-16,500)
@@ -38,6 +46,13 @@ function Layout.plan(w,h,touch)
     if toastY<dashY+dashH and dashY<toastY+28 and toastX+toastW>w-12-dashW then
         toastW=math.min(toastW,w-dashW-28); toastX=8
     end
+    -- Results invite: below the results card at touch height; on screens too
+    -- short for that, it sits inside the card's top-right corner.
+    local resultY=math.min(y+6,h-resultH-4)
+    local inviteW=math.min(resultW,220)
+    local inviteBelow=resultY+resultH+6+44<=h-4
+    local resultInvite=inviteBelow and rect((w-inviteW)/2,resultY+resultH+6,inviteW,44)
+        or rect((w-resultW)/2+resultW-112,resultY+6,104,44)
     local expandedVote=h>=440
     local lobbyDetail=h>=550
     local voteH=expandedVote and (lobbyDetail and 218 or 178) or 112
@@ -45,8 +60,9 @@ function Layout.plan(w,h,touch)
     local voteOverlay=voteY<y+44
     if voteOverlay then voteY=54 end
     return {
-        compact=compact,short=short,tiny=tiny,w=w,h=h,touch=touch,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
-        top=rect((w-topW)/2,6,topW,topH),
+        compact=compact,short=short,slim=slim,topInBar=inBar,minimapY=y+52,tiny=tiny,w=w,h=h,touch=touch,resultInviteInside=not inviteBelow,expandedVote=expandedVote,expandedResult=expandedResult,lobbyDetail=lobbyDetail,voteOverlay=voteOverlay,guideInLobby=voteY+voteH<=guideY-4,
+        -- In the bar, top is in screen pixels (its own ScreenGui); otherwise HUD pixels.
+        top=inBar and rect(bar.x+(bar.w-topW)/2,bar.y+(bar.h-topH)/2,topW,topH) or rect((w-topW)/2,6,topW,topH),
         mute=rect(8,y,utilityW,44),
         careerButton=rect(12+utilityW,y,utilityW,44),
         queueButton=rect(w-8-queueW,y,queueW,44),
@@ -57,12 +73,20 @@ function Layout.plan(w,h,touch)
         guide=rect(guideX,guideY,guideW,44),
         vote=rect((w-voteW)/2,voteY,voteW,voteH),
         career=rect((w-careerW)/2,panelY,careerW,careerH),
-        result=rect((w-resultW)/2,math.min(y+6,h-resultH-4),resultW,resultH),
+        result=rect((w-resultW)/2,resultY,resultW,resultH),
+        resultInvite=resultInvite,
     }
 end
 function Layout.header(short)
-    return {captionY=short and 26 or 33,captionH=short and 9 or 10,numberY=short and 36 or 43,numberH=short and 16 or 20,
-        meterY=short and 53 or 64,meterH=short and 8 or 12,hintY=short and 62 or 78,hintH=19}
+    -- One row: captions and timer share the first line, numbers the second
+    -- with the stage under the timer, then a thin meter. No hint line; the
+    -- bottom guide already carries it. center: half-width of the timer column.
+    if short then
+        return {slim=true,height=Layout.SlimHeight,center=80,captionY=2,captionH=10,captionSize=9,timerY=1,timerH=18,timerSize=16,
+            stageY=21,stageH=12,stageSize=10,numberY=12,numberH=22,numberSize=20,meterY=36,meterH=6,hintY=Layout.SlimHeight,hintH=0}
+    end
+    return {slim=false,height=Layout.HeaderHeight,center=100,captionY=3,captionH=12,captionSize=11,timerY=1,timerH=24,timerSize=21,
+        stageY=27,stageH=15,stageSize=12,numberY=16,numberH=30,numberSize=27,meterY=50,meterH=8,hintY=Layout.HeaderHeight,hintH=0}
 end
 function Layout.overlap(a,b)
     return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
