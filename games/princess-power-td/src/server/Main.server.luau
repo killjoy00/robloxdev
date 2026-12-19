@@ -24,10 +24,12 @@ local current=Instance.new("RemoteFunction")
 current.Name="Current"
 current.Parent=remotes
 Players.CharacterAutoLoads=false
+local activeSaves=0
 local function snapshot(e)
 	local match=if e.match then M.view(e.match) else nil
 	return {profile=if e.p then P.view(e.p) else nil,match=match,busy=e.busy or e.saving,
-		message=e.message,rewarded=e.rewarded,isStudio=not persistence}
+		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
+		lastReward=e.lastReward,isStudio=not persistence}
 end
 local function sync(player,e)
 	if player.Parent==Players then update:FireClient(player,snapshot(e)) end
@@ -48,59 +50,101 @@ local function loadPlayer(player,e)
 end
 local function transact(player,e,operation)
 	local reason=nil
+	local meta=nil
 	if not store then
-		local p,why=operation(e.p)
-		if p then e.p=p; return true end
-		return false,why
+		local p,why,extra=operation(e.p)
+		if p then e.p=p; return true,nil,extra end
+		if extra and extra.alreadySettled then return true,nil,extra end
+		return false,why,extra
 	end
+	activeSaves+=1
+	local okFinal,whyFinal,metaFinal=false,"Couldn’t confirm the save. Try again shortly.",nil
 	for attempt=1,2 do
+		reason=nil
+		meta=nil
 		local ok,value=pcall(function()
 			return store:UpdateAsync("p:"..player.UserId,function(raw)
-				local next,why=operation(P.normalize(raw))
+				local next,why,extra=operation(P.normalize(raw))
 				reason=why
+				meta=extra
 				return next
 			end)
 		end)
 		if ok then
-			if value then e.p=P.normalize(value); return true end
-			return false,reason or "No change was made."
+			if value then
+				e.p=P.normalize(value)
+				okFinal,whyFinal,metaFinal=true,nil,meta
+			elseif meta and meta.alreadySettled and meta.profile then
+				e.p=meta.profile
+				okFinal,whyFinal,metaFinal=true,nil,meta
+			else
+				if meta and meta.profile then e.p=meta.profile end
+				okFinal,whyFinal,metaFinal=false,reason or "No change was made.",meta
+			end
+			break
 		end
 		if attempt==1 then task.wait(1.25) end
 	end
-	return false,"Couldn’t confirm the save. Try again shortly."
+	activeSaves-=1
+	return okFinal,whyFinal,metaFinal
 end
 local function settle(player,e)
-	if e.saving or not e.match or e.rewarded or (e.match.phase~="won" and e.match.phase~="lost") then return end
+	if e.saving or not e.match or e.rewarded or e.settleBlocked or (e.match.phase~="won" and e.match.phase~="lost") then return end
 	e.saving=true
 	local m=e.match
-	local previous=P.view(e.p)
+	local seq=e.seq
 	task.spawn(function()
-		local ok,why=transact(player,e,function(p)
-			if p.runs~=e.seq then return nil,"This run was replaced by a newer session." end
-			local next=P.reward(p,e.seq,m.cleared,m.gate==m.maxGate,m.profile.hero)
-			return next
+		local ok,why,meta=transact(player,e,function(p)
+			if p.runs~=seq then
+				return nil,"This run was replaced by a newer session.",{conflict=true,profile=p}
+			end
+			if p.settled>=seq then
+				return nil,nil,{alreadySettled=true,profile=p}
+			end
+			local next,_,breakdown=P.reward(p,seq,m.cleared,m.gate==m.maxGate,m.profile.hero)
+			return next,nil,{breakdown=breakdown}
 		end)
 		e.saving=false
-		e.rewarded=ok
 		if ok then
-			local new=P.view(e.p)
-			local expected=m.cleared + (if m.phase=="won" then 2 else 0)
-			local earned=math.max(expected,new.stones-previous.stones)
-			local blueprints=math.max(0,new.plans-previous.plans)
+			e.rewarded=true
+			e.settleBlocked=false
+			local breakdown=meta and meta.breakdown
+			local earned=if breakdown then breakdown.stones else m.cleared+(if m.phase=="won" then 2 else 0)
+			local blueprints=if breakdown then breakdown.plans else 0
+			local milestones=if breakdown then breakdown.milestones else {}
+			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=m.cleared,won=m.phase=="won",gate=m.gate,maxGate=m.maxGate}
 			e.message=string.format("Run saved. Earned %d Stitchstones%s.",earned,if blueprints>0 then " and "..blueprints.." Blueprints" else "")
-		else e.message=why end
-		e.rewardRetry=os.clock()+8
+		elseif meta and meta.conflict then
+			e.settleBlocked=true
+			e.rewarded=false
+			e.lastReward=nil
+			e.message=why or "This run was replaced by a newer session."
+		else
+			e.rewarded=false
+			e.message=why
+			e.rewardRetry=os.clock()+8
+		end
 		sync(player,e)
 	end)
 end
 local function playerAdded(player)
 	if states[player] then return end
-	local e={tokens=12,last=os.clock(),rewarded=true,message=""}
+	local e={tokens=12,last=os.clock(),rewarded=true,settleBlocked=false,message=""}
 	states[player]=e
 	task.spawn(loadPlayer,player,e)
 end
 Players.PlayerAdded:Connect(playerAdded)
-Players.PlayerRemoving:Connect(function(player) states[player]=nil end)
+Players.PlayerRemoving:Connect(function(player)
+	local e=states[player]
+	if e and e.match and not e.rewarded and not e.settleBlocked and not e.saving then
+		local m=e.match
+		if m.phase=="won" or m.phase=="lost" or m.cleared>0 then
+			if m.phase~="won" then m.phase="lost" end
+			settle(player,e)
+		end
+	end
+	states[player]=nil
+end)
 for _,player in ipairs(Players:GetPlayers()) do playerAdded(player) end
 current.OnServerInvoke=function(player)
 	local e=states[player]
@@ -134,14 +178,23 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 			e.startToken=nil
 			e.match=M.new(e.p,140)
 			e.rewarded=false
+			e.settleBlocked=false
+			e.lastReward=nil
 			e.rewardRetry=nil
 		end
 	elseif action=="return" then
-		if e.match and e.rewarded then e.match=nil; e.message="" end
+		if e.match and (e.rewarded or e.settleBlocked) then
+			e.match=nil
+			e.settleBlocked=false
+			e.lastReward=nil
+			e.message=""
+		end
 	elseif e.match then
 		local m=e.match
 		local ok,why
 		if action=="place" then ok,why=M.place(m,id,arg)
+		elseif action=="upgrade" then ok,why=M.upgrade(m,id)
+		elseif action=="sell" then ok,why=M.sell(m,id)
 		elseif action=="move" then ok,why=M.move(m,id)
 		elseif action=="cast" then ok,why=M.cast(m,id)
 		elseif action=="wave" then ok,why=M.startWave(m)
@@ -171,7 +224,7 @@ Run.Heartbeat:Connect(function(dt)
 			local m=e.match
 			if m then
 				M.tick(m,.1)
-				if not e.rewarded and (not e.rewardRetry or e.rewardRetry<=os.clock()) then settle(p,e) end
+				if not e.rewarded and not e.settleBlocked and (not e.rewardRetry or e.rewardRetry<=os.clock()) then settle(p,e) end
 			end
 		end
 	end
@@ -181,11 +234,13 @@ Run.Heartbeat:Connect(function(dt)
 	end
 end)
 game:BindToClose(function()
-	-- Let already-started result receipts finish; never write default data on shutdown.
+	-- Let already-started DataStore transactions finish; never write default data on shutdown.
 	local cutoff=os.clock()+12
 	repeat
-		local pending=false
-		for _,e in pairs(states) do if e.saving then pending=true; break end end
+		local pending=activeSaves>0
+		if not pending then
+			for _,e in pairs(states) do if e.saving then pending=true; break end end
+		end
 		if not pending then break end
 		task.wait(.15)
 	until os.clock()>=cutoff

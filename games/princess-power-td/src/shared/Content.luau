@@ -35,12 +35,42 @@ C.tree = {
 }
 C.nodeOrder = {"frost", "watch", "roseguard", "wanderweave", "guard", "bastion"}
 C.towers = {
-	archer = {name="Rose Archer", cost=34, range=.28, interval=1, damage=8, text="Steady shots. Armor cuts their damage.", color="#F79EBF"},
-	hedge = {name="Thorn Hedge", cost=25, range=.22, interval=1.35, damage=2, text="Slows the leading foe. Pair with an attacker.", color="#92DCAD"},
-	mage = {name="Lantern Mage", cost=48, range=.26, interval=2.05, damage=10, text="Splash damages clustered enemies and pierces armor.", color="#F2C077"},
-	guard = {name="Glass Guard", cost=42, range=.2, interval=2.6, damage=9, text="Briefly stalls one leading foe. Pressure the other lane while it holds.", color="#A3DAF0", unlock="guard"},
+	archer = {name="Rose Archer", cost=34, upgradeCost=28, range=.28, interval=1, damage=8, armorMult=.48,
+		tier2={range=.30, interval=.88, damage=12, armorMult=.62, note="T2: faster shots, +4 damage, pierces more armor."},
+		text="Steady shots. Armor cuts their damage.", color="#F79EBF"},
+	hedge = {name="Thorn Hedge", cost=25, upgradeCost=22, range=.22, interval=1.35, damage=2, slowFactor=.68, slowBase=1.5, targets=1,
+		tier2={range=.25, interval=1.25, damage=3, slowFactor=.56, slowBase=2.0, targets=2, note="T2: slows up to 2 foes deeper and longer."},
+		text="Slows the leading foe. Pair with an attacker.", color="#92DCAD"},
+	mage = {name="Lantern Mage", cost=48, upgradeCost=38, range=.26, interval=2.05, damage=10, splashBase=.11,
+		tier2={range=.28, interval=1.95, damage=15, splashBase=.14, note="T2: stronger +5 splash damage over a wider radius."},
+		text="Splash damages clustered enemies and pierces armor.", color="#F2C077"},
+	guard = {name="Glass Guard", cost=42, upgradeCost=34, range=.2, interval=2.6, damage=9, rootBase=1.3,
+		tier2={range=.24, interval=2.4, damage=14, rootBase=1.7, note="T2: longer stall, wider reach, +5 damage."},
+		text="Briefly stalls one leading foe. Pressure the other lane while it holds.", color="#A3DAF0", unlock="guard"},
 }
 C.towerOrder = {"archer", "hedge", "mage", "guard"}
+function C.towerStats(id: string, tier: number?)
+	local def = C.towers[id]
+	if not def then return nil end
+	local t2 = if (tier or 1) >= 2 then def.tier2 else nil
+	return {
+		range = if t2 then t2.range else def.range,
+		interval = if t2 then t2.interval else def.interval,
+		damage = if t2 then t2.damage else def.damage,
+		armorMult = if t2 and t2.armorMult then t2.armorMult else (def.armorMult or 1),
+		slowFactor = if t2 and t2.slowFactor then t2.slowFactor else (def.slowFactor or .68),
+		slowBase = if t2 and t2.slowBase then t2.slowBase else (def.slowBase or 1.5),
+		targets = if t2 and t2.targets then t2.targets else (def.targets or 1),
+		splashBase = if t2 and t2.splashBase then t2.splashBase else (def.splashBase or .11),
+		rootBase = if t2 and t2.rootBase then t2.rootBase else (def.rootBase or 1.3),
+	}
+end
+function C.sellRefund(id: string, tier: number?): number
+	local def = C.towers[id]
+	if not def then return 0 end
+	local invested = def.cost + (if (tier or 1) >= 2 then def.upgradeCost else 0)
+	return math.floor(invested * .75)
+end
 C.enemy = {
 	foot = {name="Thistle Foe", hp=24, speed=.034, bounty=5, color="#B683C5"},
 	runner = {name="Briar Runner", hp=19, speed=.052, bounty=5, color="#E9929D"},

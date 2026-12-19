@@ -84,25 +84,31 @@ function P.begin(raw, token)
 end
 function P.reward(raw, sequence, cleared, goodGate, entryHero)
 	local p=P.normalize(raw)
-	if type(sequence)~="number" or sequence~=p.runs or sequence<=p.settled then return p,false end
+	if type(sequence)~="number" or sequence~=p.runs or sequence<=p.settled then return p,false,nil end
 	p.settled=sequence
 	cleared=int(cleared,0,#C.waves)
 	p.best=math.max(p.best,cleared)
-	p.stones=math.min(1000000,p.stones+cleared+(if cleared==#C.waves then 2 else 0))
-	local function first(key,n)
+	local earnedStones=cleared+(if cleared==#C.waves then 2 else 0)
+	local earnedPlans=0
+	local milestones={}
+	p.stones=math.min(1000000,p.stones+earnedStones)
+	local function first(key,n,label)
 		if not p.rewards[key] then
 			p.rewards[key]=true
+			earnedPlans+=n
 			p.plans=math.min(1000000,p.plans+n)
+			table.insert(milestones,label)
 		end
 	end
 	if cleared==#C.waves then
+		earnedPlans+=1
 		p.plans=math.min(1000000,p.plans+1)
-		first("clear",2)
-		if goodGate then first("perfect",1) end
+		first("clear",2,"First Clear")
+		if goodGate then first("perfect",1,"Untouched Gate") end
 		if C.heroes[entryHero] then p.rewards[entryHero]=true end
-		if p.rewards.Briar and p.rewards.Lumi then first("both",2) end
+		if p.rewards.Briar and p.rewards.Lumi then first("both",2,"Both Princesses") end
 	end
-	return p,true
+	return p,true,{stones=earnedStones,plans=earnedPlans,milestones=milestones}
 end
 function P.view(p)
 	p=P.normalize(p)

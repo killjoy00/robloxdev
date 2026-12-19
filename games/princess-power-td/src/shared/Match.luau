@@ -16,7 +16,7 @@ function M.new(profile, seed)
 		profile=p, phase="first", wave=0, cleared=0, now=0,
 		rng=(seed or 140)%2147483646+1, nextId=0, enemies={}, towers={},
 		crowns=112, gate=maxGate, maxGate=maxGate, post=2, lastPost=2,
-		castReady=0, moveReady=0, enteredPost=0, waveLeak=0,
+		castReady=0, moveReady=0, enteredPost=0, waveLeak=0, lastWaveBonus=0,
 		prettyHits=0, clones=0, losses=0,
 	}
 end
@@ -48,6 +48,7 @@ local function launch(s)
 	s.spawnIndex=1
 	s.waveStart=s.now
 	s.waveLeak=0
+	s.lastWaveBonus=0
 end
 function M.startWave(s)
 	if s.phase~="build" then return false,"The next wave is not ready." end
@@ -62,8 +63,29 @@ function M.place(s,pad,id)
 	if tower.unlock and not s.profile.nodes[tower.unlock] then return false,"Unlock Glass Guard in the Workshop." end
 	if s.crowns<tower.cost then return false,"Not enough crowns." end
 	s.crowns-=tower.cost
-	s.towers[pad]={kind=id,ready=s.now,flash=-1,target=0}
+	s.towers[pad]={kind=id,tier=1,ready=s.now,flash=-1,target=0}
 	if s.phase=="first" then launch(s) end
+	return true
+end
+function M.upgrade(s,pad)
+	if s.phase~="first" and s.phase~="wave" and s.phase~="build" then return false,"This run is over." end
+	if not validPad(pad) then return false,"Choose a marked post." end
+	local t=s.towers[pad]
+	if not t then return false,"No tower at that post." end
+	if (t.tier or 1)>=2 then return false,"That tower is already at max tier." end
+	local def=C.towers[t.kind]
+	if s.crowns<def.upgradeCost then return false,"Not enough crowns to upgrade." end
+	s.crowns-=def.upgradeCost
+	t.tier=2
+	return true
+end
+function M.sell(s,pad)
+	if s.phase~="first" and s.phase~="wave" and s.phase~="build" then return false,"This run is over." end
+	if not validPad(pad) then return false,"Choose a marked post." end
+	local t=s.towers[pad]
+	if not t then return false,"No tower at that post." end
+	s.crowns+=C.sellRefund(t.kind,t.tier)
+	s.towers[pad]=nil
 	return true
 end
 function M.move(s,pad)
@@ -106,7 +128,7 @@ local function spawn(s,kind,lane,pos)
 	s.nextId+=1
 	local scale=1+math.max(0,s.wave-2)*.035
 	local hp=math.ceil(def.hp*scale)
-	local e={id=s.nextId,kind=kind,lane=lane,pos=pos,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false,reveal=false}
+	local e={id=s.nextId,kind=kind,lane=lane,pos=pos,hp=hp,maxHp=hp,root=0,slow=0,deepSlow=0,frozen=0,flash=-1,copied=false}
 	table.insert(s.enemies,e)
 	return e
 end
@@ -130,16 +152,21 @@ local function postAura(s,pad,id,level,style)
 end
 local function attack(s,pad,t)
 	local lane,pos=C.pad(pad)
-	local def=C.towers[t.kind]
+	local stats=C.towerStats(t.kind,t.tier)
 	local best=nil
+	local candidates=nil
+	if t.kind=="hedge" and stats.targets>1 then candidates={} end
 	for _,e in ipairs(s.enemies) do
-		if e.hp>0 and e.lane==lane and math.abs(e.pos-pos)<=def.range and revealed(s,e) and (not best or e.pos>best.pos) then best=e end
+		if e.hp>0 and e.lane==lane and math.abs(e.pos-pos)<=stats.range and revealed(s,e) then
+			if not best or e.pos>best.pos then best=e end
+			if candidates then table.insert(candidates,e) end
+		end
 	end
 	if not best then return end
 	local dress,level,style=gear(s,"dress")
 	local near=postAura(s,pad,dress,level,style)
 	local pl,pp=C.pad(s.post)
-	local interval=def.interval * (if lane==pl and math.abs(pos-pp)<=.13 then C.heroes[s.profile.hero].aura else 1)
+	local interval=stats.interval * (if lane==pl and math.abs(pos-pp)<=.13 then C.heroes[s.profile.hero].aura else 1)
 	local shoes,shoeLevel,shoeStyle=gear(s,"shoes")
 	if shoes=="boots" and s.now-s.enteredPost>=(if shoeStyle=="focus" then 1.2 else 3) and (pad==s.post or (shoeStyle=="reach" and lane==pl and math.abs(pos-pp)<=.24)) then
 		interval*=if shoeLevel>1 then .72 else .8
@@ -155,15 +182,28 @@ local function attack(s,pad,t)
 		s.prettyHits+=1
 	end
 	if t.kind=="mage" then
-		local splash=.11+(if dress=="starlight" and near then .035+(if level>1 then .018 else 0)+(if style=="focus" then .03 else 0) else 0)
+		local splash=stats.splashBase+(if dress=="starlight" and near then .035+(if level>1 then .018 else 0)+(if style=="focus" then .03 else 0) else 0)
 		for _,e in ipairs(s.enemies) do
-			if e.hp>0 and e.lane==lane and math.abs(e.pos-best.pos)<=splash and revealed(s,e) then damage(e,def.damage) end
+			if e.hp>0 and e.lane==lane and math.abs(e.pos-best.pos)<=splash and revealed(s,e) then damage(e,stats.damage) end
+		end
+	elseif t.kind=="hedge" then
+		local stall=if (dress=="roseguard" or dress=="wanderweave") and near then .5+(if level>1 then .2 else 0)+(if style=="focus" then .45 else 0) else 0
+		local slowUntil=s.now+stats.slowBase+stall
+		local hitList={best}
+		if candidates and #candidates>1 then
+			table.sort(candidates,function(a,b) return a.pos>b.pos end)
+			hitList={}
+			for idx=1,math.min(stats.targets,#candidates) do table.insert(hitList,candidates[idx]) end
+		end
+		for _,e in ipairs(hitList) do
+			damage(e,stats.damage)
+			e.slow=math.max(e.slow,slowUntil)
+			if stats.slowFactor<.68 then e.deepSlow=math.max(e.deepSlow or 0,slowUntil) end
 		end
 	else
-		damage(best,def.damage*(if t.kind=="archer" and C.enemy[best.kind].armored then .48 else 1))
+		damage(best,stats.damage*(if t.kind=="archer" and C.enemy[best.kind].armored then stats.armorMult else 1))
 		local stall=if (dress=="roseguard" or dress=="wanderweave") and near then .5+(if level>1 then .2 else 0)+(if style=="focus" then .45 else 0) else 0
-		if t.kind=="hedge" then best.slow=math.max(best.slow,s.now+1.5+stall) end
-		if t.kind=="guard" then best.root=math.max(best.root,s.now+1.3+stall) end
+		if t.kind=="guard" then best.root=math.max(best.root,s.now+stats.rootBase+stall) end
 	end
 end
 function M.tick(s,dt)
@@ -200,7 +240,7 @@ function M.tick(s,dt)
 					table.insert(copies,{lane=3-e.lane,pos=math.max(.1,e.pos-.12)})
 				end
 			end
-			local modifier=if e.root>s.now then 0 elseif e.frozen>s.now then .44 elseif e.slow>s.now then .68 else 1
+			local modifier=if e.root>s.now then 0 elseif e.frozen>s.now then .44 elseif (e.deepSlow or 0)>s.now then .56 elseif e.slow>s.now then .68 else 1
 			e.pos+=C.enemy[e.kind].speed*dt*modifier
 			if e.pos>=1 then
 				local loss=if e.kind=="witch" then 5 elseif e.kind=="echo" then 2 else 1
@@ -220,6 +260,7 @@ function M.tick(s,dt)
 		else
 			local charm,level,style=gear(s,"charm")
 			local bonus=if charm=="mirror" and s.waveLeak<=(if style=="reach" then 1 else 0) then 10+(if level>1 then 5 else 0)+(if style=="focus" then 7 else 0) else 0
+			s.lastWaveBonus=bonus
 			s.crowns+=25+bonus
 			s.phase="build"
 			s.buildUntil=s.now+16
@@ -229,20 +270,35 @@ end
 function M.view(s)
 	local eview,tview={},{}
 	local alarm=nil
+	local boss=nil
 	for _,e in ipairs(s.enemies) do
 		local show=revealed(s,e)
+		local status=if e.root>s.now then "root" elseif e.frozen>s.now then "frost" elseif e.slow>s.now then "slow" else nil
 		table.insert(eview,{id=e.id,kind=if show then e.kind else "foot",lane=e.lane,pos=e.pos,
 			hp=if show then e.hp/e.maxHp else 1,hidden=not show,flash=e.flash>s.now,
-			slow=math.max(e.root,e.slow,e.frozen)>s.now})
+			slow=status~=nil,status=status})
 		if not e.copied and e.copyAt then alarm={lane=3-e.lane,seconds=math.max(0,math.ceil(e.copyAt-s.now))} end
+		if e.kind=="witch" then
+			boss={hp=math.max(0,e.hp),maxHp=e.maxHp,lane=e.lane,copyIn=if not e.copied and e.copyAt then math.max(0,math.ceil(e.copyAt-s.now)) else nil}
+		end
 	end
 	-- String keys avoid sparse numeric-key table serialization.
-	for i,t in pairs(s.towers) do tview[tostring(i)]={kind=t.kind,flash=t.flash>s.now,target=t.target} end
+	for i,t in pairs(s.towers) do tview[tostring(i)]={kind=t.kind,tier=t.tier or 1,flash=t.flash>s.now,target=t.target} end
 	local _,_,style=gear(s,"tiara")
+	local dress,dressLevel=gear(s,"dress")
+	local lingerPost=if dress=="wanderweave" and s.lastPost~=s.post and (s.now-s.enteredPost)<(if dressLevel>1 then 7 else 5) then s.lastPost else nil
+	local shoes,_,shoeStyle=gear(s,"shoes")
+	local bootsSettled=shoes=="boots" and (s.now-s.enteredPost)>=(if shoeStyle=="focus" then 1.2 else 3)
+	local pulseActive=s.pulse~=nil and s.pulse.untilTime>s.now
+	local waveTotal=if s.queue then #s.queue else 0
+	local waveRemaining=if s.phase=="wave" and s.queue then math.max(0,waveTotal-s.spawnIndex+1)+#s.enemies else 0
 	return {phase=s.phase,wave=s.wave,cleared=s.cleared,gate=s.gate,maxGate=s.maxGate,crowns=s.crowns,post=s.post,
-		alarm=alarm,enemies=eview,towers=tview,move=math.max(0,s.moveReady-s.now),
+		alarm=alarm,boss=boss,enemies=eview,towers=tview,move=math.max(0,s.moveReady-s.now),
 		cast=math.max(0,s.castReady-s.now),radius=if style=="reach" then .27 else .19,
-		pulse=if s.pulse and s.pulse.untilTime>s.now then s.pulse.kind else nil,
+		pulse=if pulseActive then s.pulse.kind else nil,
+		pulsePost=if pulseActive then s.pulse.post else nil,
+		lingerPost=lingerPost,bootsSettled=bootsSettled,bootsReach=bootsSettled and shoeStyle=="reach",
+		lastWaveBonus=s.lastWaveBonus,waveRemaining=waveRemaining,waveTotal=waveTotal,
 		breakTime=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else 0}
 end
 return M
