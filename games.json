@@ -64,6 +64,19 @@
       ],
       "universe_id": "10780662763",
       "publish_mode": "assets"
+    },
+    {
+      "id": "princess-power-td",
+      "name": "Princess Power TD",
+      "save_namespace": "PrincessPowerTDProfiles_v1",
+      "place_id": null,
+      "auto_publish": false,
+      "tests": [
+        "tests/profile.luau",
+        "tests/match.luau"
+      ],
+      "universe_id": null,
+      "publish_mode": "assets"
     }
   ]
 }

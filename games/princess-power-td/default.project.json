@@ -1,0 +1,9 @@
+{
+  "name": "PrincessPowerTD",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {"$className": "ReplicatedStorage", "PrincessShared": {"$path": "src/shared"}},
+    "ServerScriptService": {"$className": "ServerScriptService", "PrincessServer": {"$path": "src/server"}},
+    "StarterPlayer": {"$className": "StarterPlayer", "StarterPlayerScripts": {"$className": "StarterPlayerScripts", "PrincessClient": {"$path": "src/client"}}}
+  }
+}
