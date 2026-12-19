@@ -206,4 +206,53 @@ do
 	assert(mirrorReach.phase=="build" and mirrorReach.waveLeak==1 and mirrorReach.lastWaveBonus==15)
 end
 
-print("PASS PTD full starter runs, loss, determinism, all gear/specializations, towers, views, and alternate-lane copy")
+-- Tower Tier-2 upgrades, 75% sell refund, validation, and Tier-2 combat mechanics.
+do
+	local s=fixture({hero="Lumi",nodes={guard=true}},{{kind="armor",lane=1,pos=.40}})
+	assert(not M.upgrade(s,2)) -- empty pad
+	assert(not M.sell(s,2)) -- empty pad
+	assert(not M.upgrade(s,99) and not M.sell(s,0/0))
+	assert(M.place(s,2,"archer")) -- 112 - 34 = 78
+	assert(M.view(s).towers["2"].tier==1)
+	assert(M.upgrade(s,2)) -- 78 - 28 = 50
+	assert(s.crowns==50 and M.view(s).towers["2"].tier==2)
+	assert(not M.upgrade(s,2)) -- already max tier
+	M.tick(s,.1)
+	-- T2 Archer vs armor: 12 * 0.62 = 7.44 damage
+	assert(math.abs(s.enemies[1].hp-(48-12*.62))<.01)
+	-- Selling T2 Archer refunds floor((34+28)*0.75) = 46 crowns and frees pad 2.
+	assert(M.sell(s,2) and s.towers[2]==nil and s.crowns==50+46)
+	-- Insufficient crowns rejects upgrade.
+	s.crowns=25
+	assert(M.place(s,2,"hedge") and s.crowns==0)
+	assert(not M.upgrade(s,2))
+	-- T2 Hedge hits 2 foes and applies deepSlow (0.56 speed multiplier).
+	local h=fixture({hero="Lumi"},{{kind="foot",lane=1,pos=.42},{kind="foot",lane=1,pos=.35}})
+	assert(M.place(h,2,"hedge") and M.upgrade(h,2))
+	M.tick(h,.1)
+	assert(h.enemies[1].hp==21 and h.enemies[2].hp==21)
+	assert(h.enemies[1].deepSlow>h.now and h.enemies[2].deepSlow>h.now)
+	local posBefore=h.enemies[1].pos
+	M.tick(h,.1)
+	assert(math.abs((h.enemies[1].pos-posBefore)-(C.enemy.foot.speed*.1*.56))<.0001)
+	-- T2 Guard deals 14 damage and roots for 1.7s base.
+	local g=fixture({hero="Lumi",nodes={guard=true}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.place(g,2,"guard") and M.upgrade(g,2))
+	M.tick(g,.1)
+	assert(g.enemies[1].hp==10 and math.abs((g.enemies[1].root-g.now)-1.7)<.01)
+	-- T2 Mage deals 15 splash damage over 0.14 base radius (hits foe 0.13 away without Starlight).
+	local mg=fixture({hero="Lumi",equip={dress="moon"}},{{kind="armor",lane=1,pos=.40},{kind="foot",lane=1,pos=.27}})
+	assert(M.place(mg,2,"mage") and M.upgrade(mg,2))
+	M.tick(mg,.1)
+	assert(mg.enemies[1].hp==33 and mg.enemies[2].hp==9)
+end
+
+-- Boss HUD telemetry & waveRemaining count in M.view.
+do
+	local wb=witchScenario(true)
+	local vb=M.view(wb)
+	assert(vb.boss~=nil and vb.boss.maxHp==math.ceil(C.enemy.witch.hp*(1+4*.035)) and vb.boss.lane==1 and vb.boss.copyIn and vb.boss.copyIn>0)
+	assert(vb.waveTotal==1 and vb.waveRemaining==1)
+end
+
+print("PASS PTD full starter runs, loss, determinism, all gear/specializations, Tier-2 upgrades, sell, towers, views, and alternate-lane copy")

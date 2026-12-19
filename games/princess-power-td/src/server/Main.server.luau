@@ -193,6 +193,8 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		local m=e.match
 		local ok,why
 		if action=="place" then ok,why=M.place(m,id,arg)
+		elseif action=="upgrade" then ok,why=M.upgrade(m,id)
+		elseif action=="sell" then ok,why=M.sell(m,id)
 		elseif action=="move" then ok,why=M.move(m,id)
 		elseif action=="cast" then ok,why=M.cast(m,id)
 		elseif action=="wave" then ok,why=M.startWave(m)
