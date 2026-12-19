@@ -8,6 +8,9 @@ One repository for multiple independently developed Roblox experiences. Each gam
 |---|---|---|
 | Star/Run | [games/star-run](games/star-run) | [Private playtest](https://www.roblox.com/games/94083437446941) |
 | Orb Rush | [games/orb-rush](games/orb-rush) | [Roblox playtest](https://www.roblox.com/games/130425295935465) |
+| EZ Trivia: Showdown | [games/ez-trivia](games/ez-trivia) | [Roblox playtest](https://www.roblox.com/games/104059448588974) |
+| Under Pressure (Deep Trouble) | [games/under-pressure](games/under-pressure) | [Roblox playtest](https://www.roblox.com/games/111700655370661) |
+| Princess Power TD | [games/princess-power-td](games/princess-power-td) | Prototype (unregistered place) |
 
 ## Layout
 

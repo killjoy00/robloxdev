@@ -77,23 +77,50 @@ def isolated_registration(previous, current, changed):
         return None
     return added
 
-def isolated_source_release(games, changed):
-    """CI/routing maintenance accompanying game source changes can require
+def tests_only_registry_edit(previous, current, changed):
+    """Updating only game test lists in games.json must not publish unchanged places."""
+    if not changed or not isinstance(previous, dict) or previous.get("schema") != current.get("schema"):
+        return False
+    old = {g["id"]: g for g in previous["games"]}
+    new = {g["id"]: g for g in current["games"]}
+    if set(old) != set(new):
+        return False
+    changed_tests = False
+    for k, old_entry in old.items():
+        new_entry = new[k]
+        if old_entry == new_entry:
+            continue
+        if {f: v for f, v in old_entry.items() if f != "tests"} != {f: v for f, v in new_entry.items() if f != "tests"}:
+            return False
+        changed_tests = True
+    if not changed_tests:
+        return False
+    allowed = {"games.json", "README.md", "tools/plan_games.py", "tools/test_plan_games.py"}
+    return all(p in allowed or p.startswith(".github/workflows/") for p in filter(None, changed))
+
+def isolated_source_release(games, changed, tests_only_registry=False):
+    """CI/routing maintenance (alone or accompanying game source changes) can require
     every build, but must not publish an unchanged game's place."""
     if not changed:
         return None
     touched = set()
+    saw_maintenance = False
     for path in filter(None, changed):
         game = next((g["game"] for g in games if path.startswith(g["directory"] + "/")), None)
         if game:
             touched.add(game)
-        elif path.startswith(".github/workflows/") or path in ("tools/plan_games.py", "tools/test_plan_games.py"):
+        elif (path.startswith(".github/workflows/")
+              or path in ("tools/plan_games.py", "tools/test_plan_games.py", "README.md")
+              or (tests_only_registry and path == "games.json")):
+            saw_maintenance = True
             continue
         else:
             return None
-    return touched or None
+    if touched or saw_maintenance:
+        return touched
+    return None
 
-def select(games, event, changed=None, game="all", publish=False, registration_only=None):
+def select(games, event, changed=None, game="all", publish=False, registration_only=None, tests_only_registry=False):
     if event not in ("push", "pull_request", "workflow_dispatch"):
         raise ValueError("Unexpected event")
     if game != "all" and game not in {g["game"] for g in games}:
@@ -101,7 +128,7 @@ def select(games, event, changed=None, game="all", publish=False, registration_o
     if publish and (event != "workflow_dispatch" or game == "all"):
         raise ValueError("Manual publication requires exactly one game")
     common = changed is None or any(p in ("games.json", "rokit.toml") or p.startswith(COMMON) for p in changed)
-    release_scope = isolated_source_release(games, changed) if event == "push" else None
+    release_scope = isolated_source_release(games, changed, tests_only_registry=tests_only_registry) if event == "push" else None
     def should_publish(g):
         if event == "workflow_dispatch":
             return publish
@@ -145,13 +172,15 @@ def main():
     games = validate(registry, ROOT)
     changed = diff(args.base, args.head) if args.event == "push" else None
     isolated = None
+    tests_only = False
     if changed and "games.json" in changed:
         try:
             previous = json.loads(subprocess.check_output(["git", "show", f"{args.base}:games.json"], cwd=ROOT))
             isolated = isolated_registration(previous, registry, changed)
+            tests_only = tests_only_registry_edit(previous, registry, changed)
         except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
             pass
-    builds, publishes = select(games, args.event, changed, args.game or "all", args.publish == "true", isolated)
+    builds, publishes = select(games, args.event, changed, args.game or "all", args.publish == "true", isolated, tests_only)
     print("builds=" + json.dumps({"include": builds}, separators=(",", ":")))
     print("publishes=" + json.dumps({"include": publishes}, separators=(",", ":")))
     print("has_builds=" + str(bool(builds)).lower())
