@@ -11,6 +11,35 @@ function M.plan(w,h)
  local bottom=h-console-8
  return {w=w,h=h,compact=compact,short=short,console=console,harbor=harbor,strip=strip,sceneTop=top,sceneBottom=bottom,sceneHeight=math.max(1,bottom-top),sceneCenter=(top+bottom)/2}
 end
+-- Keep a larger crew region and a smaller non-overlapping exterior.
+function M.sceneRegions(plan,hasCrew,showExterior)
+ local gap=6
+ local whole={x=4,y=plan.sceneTop,w=math.max(1,plan.w-8),h=plan.sceneHeight}
+ if not showExterior then return whole,nil end
+ if not hasCrew then return whole,whole end
+ if plan.w<plan.h*.86 then
+  local ph=math.max(1,math.min(math.floor(whole.h*.28),148))
+  return {x=whole.x,y=whole.y+ph+gap,w=whole.w,h=math.max(1,whole.h-ph-gap)},{x=whole.x,y=whole.y,w=whole.w,h=ph}
+ end
+ local pw=math.max(1,math.min(320,math.floor(whole.w*.28)))
+ local ph=math.max(1,math.min(whole.h,math.floor(pw*.72)))
+ return {x=whole.x,y=whole.y,w=math.max(1,whole.w-pw-gap),h=whole.h},{x=whole.x+whole.w-pw,y=whole.y,w=pw,h=ph}
+end
+-- Projection includes physical safe insets and the bounded public callout feed.
+function M.cameraRegion(plan,region,safeX,safeY,fullW,fullH,feed)
+ local w,h=math.max(1,fullW),math.max(1,fullH)
+ local rh=math.max(1,region.h-(feed and 22 or 0))
+ return math.clamp((safeX+region.x+region.w/2)/w,.08,.92),
+  math.clamp((safeY+region.y+rh/2)/h,.08,.92),
+  math.clamp(region.w/w,.16,.99),math.clamp((rh-20)/h,.12,.9)
+end
+function M.quickBar(plan)
+ local width=math.min(plan.compact and 820 or 650,math.floor(plan.w*.96))
+ local menu=math.min(68,math.max(44,math.floor(width*.14)))
+ local gap=4
+ local tap=math.floor((width-menu-4*gap)/4)
+ return {width=width,menu=menu,tap=tap,gap=gap,height=plan.strip}
+end
 -- Compact cabin is a clearly labeled close-up of real public roster members.
 -- The local diver is always featured; spectators may select a specific diver.
 -- Never use private choices or alter the authoritative roster.
@@ -39,7 +68,7 @@ function M.cameraBand(plan,safeTop,fullHeight)
  return center,fraction
 end
 -- Fit the actual seats, not an arbitrary width designed for a desktop cabin.
-function M.fit(seats,aspect,clearFraction)
+function M.fit(seats,aspect,clearFraction,clearWidth)
  if #seats==0 then return nil end
  local minX,maxX,minY,maxY,minZ,maxZ=math.huge,-math.huge,math.huge,-math.huge,math.huge,-math.huge
  for _,s in ipairs(seats)do
@@ -52,7 +81,7 @@ function M.fit(seats,aspect,clearFraction)
  local halfW=(maxX-minX)/2+1.4
  local halfH=(maxY-minY)/2+.8
  local depth=(maxZ-minZ)/2
- local dist=math.max(13,halfW/(tan*math.max(.35,aspect)*.9)+depth+2,halfH/(tan*math.clamp(clearFraction,.16,.9)*.90)+depth+2)
+ local dist=math.max(13,halfW/(tan*math.max(.35,aspect)*math.clamp(clearWidth or 1,.16,1)*.90)+depth+2,halfH/(tan*math.clamp(clearFraction,.12,.9)*.90)+depth+2)
  return {x=(minX+maxX)/2,y=(minY+maxY)/2,z=(minZ+maxZ)/2,distance=dist}
 end
 -- Decisions outrank optional panels; routine snapshots must not dismiss a drawer.

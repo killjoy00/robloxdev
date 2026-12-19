@@ -17,6 +17,42 @@ function R.earnedVictories(stats)
  local u={confetti=true};if (stats.matches or 0)>=1 then u.bubble=true end;if (stats.wins or 0)>=1 then u.salute=true end;if (stats.deepest or 0)>=600 then u.glow=true end;if (stats.solos or 0)>=1 then u.spotlight=true end;if (stats.matches or 0)>=10 then u.carnival=true end;return u
 end
 R.reactions={stay="I am staying!",escape="Everybody out!",trust="Trust me.",chicken="Chicken!",cheer="You got this!",panic="Oh no!",laugh="Ha ha!",respect="Respect!",wave="Wave",dance="Dance",salute="Salute",facepalm="Facepalm",heart="Heart",cry="Cry",flex="Flex",yawn="Yawn"}
+-- Four voluntary public bluffs: never derived from or submitted as a choice.
+R.quickCodes={"bluff_stay","bluff_go","urge_stay","urge_go"}
+R.reactions.bluff_stay="I'm diving!"
+R.reactions.bluff_go="Pod for me!"
+R.reactions.urge_stay="One more dive!"
+R.reactions.urge_go="Save your score!"
+local voices={
+ otter={"I'm diving!","I'm otter here!","Paddle deeper!","Save your whiskers!"},
+ axolotl={"I'm diving deeper!","I'm pod-bound!","Swim deeper!","Surface now!"},
+ cat={"I'll risk a life!","I'm cashing a life!","Risk another life!","Save your paws!"},
+ frog={"I'm staying put!","I'm hopping out!","Leap deeper!","Hop to safety!"},
+ penguin={"I'm diving on!","I'm sliding out!","Waddle deeper!","Slide to safety!"},
+ rabbit={"I'm staying down!","I'm bolting out!","One more hop!","Bolt for the pod!"},
+ pufferfish={"I'm puffing through!","I'm floating out!","Dive, don't blink!","Float to safety!"},
+ crab={"I'm gripping tight!","I'm scuttling out!","Claw for more!","Scuttle to safety!"},
+ seal={"I'm in, flippers!","I'm off in a pod!","Dive with me!","Flippers up, out!"},
+ shark={"I'm cruising deeper!","I'm fin-ished!","Keep hunting points!","Swim to safety!"},
+ turtle={"I'm safe in here!","I'm turtling out!","Slow dive onward!","Shellter in a pod!"},
+ octopus={"I'm hanging on!","I'm outta here!","Eight arms, more points!","Ink and escape!"},
+ golden_otter={"I'm chasing gold!","I'm banking gold!","Go for treasure!","Bank that treasure!"},
+ moon_axolotl={"I'm diving for moons!","I'm surfacing!","Chase the moon!","Back to the surface!"},
+ coral_otter={"I'm reef diving!","I'm reef retreating!","Deeper to the reef!","Race to safety!"},
+}
+function R.quickIndex(code)return table.find(R.quickCodes,code)end
+function R.smallCrew(players)
+ local n=0;for _,p in pairs(players or {})do if p.status~="spectator" then n+=1 end end
+ return n<=8
+end
+function R.reactionText(code,kind,small)
+ local i=R.quickIndex(code)
+ return small and i and voices[kind] and voices[kind][i] or R.reactions[code] or ""
+end
+function R.quickEmotion(code)
+ local i=R.quickIndex(code)
+ return i and ({"salute","panic","cheer","wave"})[i] or code
+end
 R.bots={{"Captain Clam","Steady"},{"Pebble","Cautious"},{"Fin","Daredevil"},{"Miso","Sneaky"},{"Bubbles","Cheerleader"},{"Waffles","Reckless"},{"Pip","Careful"}}
 local function reset(p) p.status="ready";p.total=0;p.earned=0;p.deepest=0;p.early=0;p.implosions=0;p.soloEscapes=0;p.closeCalls=0;p.soloLaunches=0;p.basePoints=0;p.closeCallBonus=0;p.soloLaunchBonus=0;p.rank=nil;p.previousRank=nil;p.dives={} end
 function R.completed(p)
@@ -40,7 +76,9 @@ function R.identity(s,id,animal,suit,accessory,pod,victory)
  p.animal=animal;p.suit=suit;p.accessory=accessory or "none";p.pod=pod or "classic";p.victory=victory or p.victory or "confetti";s.revision+=1;return true
 end
 function R.react(s,id,code,now)
- if not s.players[id] or type(code)~="string" or not R.reactions[code] or now-(s.lastReaction[id] or -math.huge)<1.6 then return false end
+ local p=s.players[id]
+ if not p or type(code)~="string" or not R.reactions[code] or now-(s.lastReaction[id] or -math.huge)<1.6 then return false end
+ if R.quickIndex(code) and (s.phase~="dive" or p.status~="aboard" or p.connected==false) then return false end
  s.lastReaction[id]=now;s.messageId+=1;table.insert(s.messages,{id=s.messageId,player=id,code=code,at=now})
  while #s.messages>24 or (#s.messages>0 and now-s.messages[1].at>12) do table.remove(s.messages,1) end
  s.revision+=1;return true
@@ -91,7 +129,7 @@ local function open(s,now)
  end
  if s.turn>1 then
   local bots={};for _,p in pairs(s.players) do if p.bot and p.status~="spectator" then table.insert(bots,p) end end;table.sort(bots,function(a,b)return a.id<b.id end)
-  if #bots>0 then local p=bots[(s.round+s.turn)%#bots+1];R.react(s,p.id,p.status~="aboard" and "cheer" or ({"stay","trust","chicken","panic"})[(s.round+s.turn)%4+1],now) end
+  if #bots>0 then local p=bots[(s.round+s.turn)%#bots+1];R.react(s,p.id,p.status~="aboard" and "cheer" or R.quickCodes[(s.round+s.turn)%4+1],now) end
  end
  s.revision+=1
 end
