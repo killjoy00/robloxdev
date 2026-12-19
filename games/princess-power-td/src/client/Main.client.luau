@@ -109,10 +109,24 @@ local function menuScroll(parent,y,bottom)
 	make("UIListLayout",scroll,{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)})
 	return scroll
 end
+local lobbyResize=nil
+local function isShort()
+	return root.AbsoluteSize.Y<400 and root.AbsoluteSize.X>440
+end
+local function applyChrome(short)
+	title.Size=UDim2.new(1,-28,0,if short then 25 else 42)
+	title.TextSize=if short then 16 else 21
+	body.Position=UDim2.fromOffset(12,if short then 31 else 51)
+	body.Size=UDim2.new(1,-24,1,if short then -61 else -102)
+	message.Size=UDim2.new(1,-20,0,if short then 28 else 42)
+	message.Position=UDim2.new(0,10,1,if short then -29 else -44)
+end
 local function lobby()
 	local p=state.profile
+	local short=isShort()
+	applyChrome(short)
 	if not p then
-		local notice=label(body,state.message or "Opening the wardrobe…",UDim2.new(1,-20,.35,0),UDim2.fromOffset(10,20),17,color.muted)
+		label(body,state.message or "Opening the wardrobe…",UDim2.new(1,-20,.35,0),UDim2.fromOffset(10,20),17,color.muted)
 		if not state.busy then
 			local retry=button(body,"Try again",UDim2.new(.56,0,0,48),UDim2.fromScale(.22,.6),function() send("load") end,true)
 			focus(retry)
@@ -120,22 +134,26 @@ local function lobby()
 		return
 	end
 	title.Text="PRINCESS POWER TD"
-	local header=rounded(frame(body,UDim2.new(1,0,0,82),UDim2.new(),color.plate),12)
-	local doll=frame(header,UDim2.fromOffset(62,72),UDim2.fromOffset(6,3),color.plate)
+	local headH=if short then 58 else 82
+	local tabH=if short then 34 else 42
+	local playH=if short then 38 else 47
+	local header=rounded(frame(body,UDim2.new(1,0,0,headH),UDim2.new(),color.plate),12)
+	local doll=frame(header,if short then UDim2.fromOffset(44,52) else UDim2.fromOffset(62,72),UDim2.fromOffset(6,3),color.plate)
 	dressDoll(doll,p)
-	local h=label(header,p.hero.."  •  Wardrobe",UDim2.new(1,-82,0,32),UDim2.fromOffset(75,4),17,color.pink,true)
+	local hX=if short then 58 else 75
+	local h=label(header,p.hero.."  •  Wardrobe",UDim2.new(1,-hX-8,0,if short then 22 else 32),UDim2.fromOffset(hX,if short then 3 else 4),if short then 15 else 17,color.pink,true)
 	h.TextXAlignment=Enum.TextXAlignment.Left
-	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints\nBest: %d / 6 waves",p.stones,p.plans,p.best),UDim2.new(1,-82,0,39),UDim2.fromOffset(75,35),13,color.muted)
+	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints%sBest: %d / 6 waves",p.stones,p.plans,if short then "   |   " else "\n",p.best),UDim2.new(1,-hX-8,0,if short then 28 else 39),UDim2.fromOffset(hX,if short then 26 else 35),if short then 12 else 13,color.muted)
 	stats.TextXAlignment=Enum.TextXAlignment.Left
 	local tabs={{"hero","Princess"},{"gear","Wardrobe"},{"tree","Workshop"}}
 	local defaultFocus
 	for i,entry in ipairs(tabs) do
-		local b=button(body,entry[2],UDim2.new(1/3,-5,0,42),UDim2.new((i-1)/3,2,0,87),function()
+		local b=button(body,entry[2],UDim2.new(1/3,-5,0,tabH),UDim2.new((i-1)/3,2,0,headH+5),function()
 			openTab=entry[1]; selectedGear=nil; refreshLobby()
 		end,entry[1]==openTab)
 		if entry[1]==openTab then defaultFocus=b end
 	end
-	local list=menuScroll(body,135,55)
+	local list=menuScroll(body,headH+tabH+11,playH+8)
 	if openTab=="hero" then
 		for _,id in ipairs(C.heroOrder) do
 			local def=C.heroes[id]
@@ -147,14 +165,21 @@ local function lobby()
 		end
 	elseif openTab=="gear" then
 		if not selectedGear then
-			local desc=row(list,52)
-			copy(desc,"Equip a power, or wear an unlocked piece just for its look.",42,4,color.muted)
+			local desc=row(list,50)
+			copy(desc,"Equip a power, or wear an unlocked piece just for its look.",40,4,color.muted)
 			for _,slot in ipairs(C.slots) do
-				local r=row(list,56)
+				local r=row(list,58)
 				local id=p.equip[slot]
 				local spec=C.gear[id]
+				local item=p.gear[id]
+				local lookSpec=p.looks[slot] and C.gear[p.looks[slot]] or nil
 				local name=if spec then spec.name else "Empty"
-				button(r,slot:sub(1,1):upper()..slot:sub(2).."  •  "..name,UDim2.new(1,-12,0,46),UDim2.fromOffset(6,5),function()
+				if item then
+					local styleTag=if item.style then " • "..(if slot=="tiara" then (if item.style=="reach" then "Wider" else "Quick") else (if item.style=="reach" then "Reach" else "Focus")) else ""
+					name..=" (L"..item.level..styleTag..")"
+				end
+				if lookSpec then name..="  |  Look: "..lookSpec.name end
+				button(r,slot:sub(1,1):upper()..slot:sub(2).."  •  "..name,UDim2.new(1,-12,0,48),UDim2.fromOffset(6,5),function()
 					selectedGear=slot; refreshLobby()
 				end,false)
 			end
@@ -162,8 +187,12 @@ local function lobby()
 			local slot=selectedGear
 			local bar=row(list,57)
 			button(bar,"Back",UDim2.new(.27,-8,0,45),UDim2.fromOffset(4,6),function() selectedGear=nil; refreshLobby() end,false)
-			button(bar,"Unequip",UDim2.new(.34,-8,0,45),UDim2.new(.27,4,0,6),function() send("equip","none",slot) end,false)
-			button(bar,"Clear look",UDim2.new(.39,-8,0,45),UDim2.new(.61,4,0,6),function() send("look","none",slot) end,false)
+			button(bar,"Unequip",UDim2.new(.34,-8,0,45),UDim2.new(.27,4,0,6),function()
+				if p.equip[slot]~="none" then send("equip","none",slot) end
+			end,false)
+			button(bar,"Clear look",UDim2.new(.39,-8,0,45),UDim2.new(.61,4,0,6),function()
+				if p.looks[slot] then send("look","none",slot) end
+			end,false)
 			for _,id in ipairs(C.gearOrder) do
 				local def=C.gear[id]
 				if def.slot==slot then
@@ -171,24 +200,29 @@ local function lobby()
 					local item=p.gear[id]
 					local lv=item and item.level or 0
 					local canLevel=item and lv<3
-					local r=row(list,if item then 225 else (if owned then 125 else 99))
+					local r=row(list,if item then 242 else (if owned then 125 else 99))
 					copy(r,def.name.."  •  "..(if def.power then "Power" else "Cosmetic")..(if item then " L"..lv else ""),25,4,hex(def.color):Lerp(color.text,.32),true)
 					copy(r,def.text,39,32,color.muted)
 					if owned then
 						button(r,if p.equip[slot]==id then "Equipped" else "Equip",UDim2.new(.5,-12,0,44),UDim2.fromOffset(8,73),function()
 							if p.equip[slot]~=id then send("equip",id,slot) end
 						end,p.equip[slot]==id)
-						button(r,if p.looks[slot]==id then "Wearing as look" else "Wear as look",UDim2.new(.5,-12,0,44),UDim2.new(.5,4,0,73),function() send("look",id,slot) end,p.looks[slot]==id)
+						button(r,if p.looks[slot]==id then "Wearing as look" else "Wear as look",UDim2.new(.5,-12,0,44),UDim2.new(.5,4,0,73),function()
+							send("look",if p.looks[slot]==id then "none" else id,slot)
+						end,p.looks[slot]==id)
 						if item then
 							local nextText=if lv==1 then def.next else def.third
-							copy(r,nextText,46,120,color.muted)
+							copy(r,nextText,56,122,color.muted)
 							if lv==1 then
-								button(r,"Level up  •  3 Stitchstones",UDim2.new(1,-16,0,45),UDim2.fromOffset(8,171),function() send("level",id) end,p.stones>=3)
+								button(r,"Level up  •  3 Stitchstones",UDim2.new(1,-16,0,45),UDim2.fromOffset(8,186),function() send("level",id) end,p.stones>=3)
 							else
 								for index,style in ipairs({"reach","focus"}) do
 									local text=if def.slot=="tiara" then (if style=="reach" then "Wider cast" else "Quick cast") else (if style=="reach" then "Reach" else "Focus")
-									button(r,text..(if canLevel then " · 5 stones" else (if item.style==style then " ✓" else "")),UDim2.new(.5,-12,0,45),UDim2.new((index-1)*.5,8,0,171),
-									function() send(if canLevel then "level" else "style",id,style) end,(if canLevel then p.stones>=5 else item.style==style))
+									button(r,text..(if canLevel then " · 5 stones" else (if item.style==style then " ✓" else "")),UDim2.new(.5,-12,0,45),UDim2.new((index-1)*.5,8,0,186),
+									function()
+										if canLevel then send("level",id,style)
+										elseif item.style~=style then send("style",id,style) end
+									end,(if canLevel then p.stones>=5 else item.style==style))
 								end
 							end
 						end
@@ -210,7 +244,7 @@ local function lobby()
 			end,not owned and not need and p.plans>=node.cost)
 		end
 	end
-	button(body,"Defend Moonrose Castle",UDim2.new(1,0,0,47),UDim2.new(0,0,1,-50),function() send("begin") end,true)
+	button(body,"Defend Moonrose Castle",UDim2.new(1,0,0,playH),UDim2.new(0,0,1,-playH-3),function() send("begin") end,true)
 	focus(defaultFocus)
 end
 refreshLobby=function()
@@ -230,9 +264,10 @@ end
 local function drawRoad()
 	local ui=matchUI
 	if not ui or not ui.board.Parent then return end
-	for _,v in ipairs(ui.roads) do v:Destroy() end
+	for _,v in ipairs(ui.roads) do v.line:Destroy() end
 	table.clear(ui.roads)
 	local w,h=ui.board.AbsoluteSize.X,ui.board.AbsoluteSize.Y
+	if w<=0 or h<=0 then return end
 	local function segment(lane,u,v)
 		local ax,ay,bx,by=px(u)*w,py(lane,u)*h,px(v)*w,py(lane,v)*h
 		local dx,dy=bx-ax,by-ay
@@ -241,14 +276,29 @@ local function drawRoad()
 		line.AnchorPoint=Vector2.new(.5,.5)
 		line.Rotation=math.deg(math.atan2(dy,dx))
 		line.ZIndex=1
-		table.insert(ui.roads,line)
+		table.insert(ui.roads,{lane=lane,line=line})
 	end
 	for lane=1,2 do segment(lane,0,.83); segment(lane,.83,1) end
 end
+local function isTowerUnlocked(id)
+	local t=C.towers[id]
+	return t~=nil and (not t.unlock or (state.profile and state.profile.nodes[t.unlock]==true))
+end
 local function setMode(new,tower)
+	confirmRetreat=false
+	if tower then
+		if not isTowerUnlocked(tower) then
+			message.Text="Unlock Glass Guard in the Royal Workshop."
+			return
+		end
+		selectedTower=tower
+	end
+	if new=="cast" and toolMode=="cast" and state.match then
+		send("cast",state.match.post)
+		return
+	end
 	toolMode=new
 	previewPad=nil
-	if tower then selectedTower=tower end
 	renderMatch()
 end
 local function setupMatch()
@@ -262,6 +312,12 @@ local function setupMatch()
 	board.ClipsDescendants=true
 	local note=label(board,"",UDim2.new(1,-12,0,46),UDim2.fromOffset(6,1),13,color.text,true)
 	note.ZIndex=3
+	local upperTag=label(board,"UPPER",UDim2.fromOffset(48,16),UDim2.fromScale(.055,.30),10,color.muted,true)
+	upperTag.AnchorPoint=Vector2.new(.5,.5)
+	upperTag.ZIndex=2
+	local lowerTag=label(board,"LOWER",UDim2.fromOffset(48,16),UDim2.fromScale(.055,.77),10,color.muted,true)
+	lowerTag.AnchorPoint=Vector2.new(.5,.5)
+	lowerTag.ZIndex=2
 	local gate=label(board,"GATE",UDim2.fromOffset(43,28),UDim2.fromScale(.927,.535),11,color.text,true)
 	rounded(gate,6,true)
 	gate.BackgroundTransparency=0
@@ -278,9 +334,11 @@ local function setupMatch()
 	doll.AnchorPoint=Vector2.new(.5,.5)
 	doll.ZIndex=4
 	local pads={}
+	local padStrokes={}
 	for i=1,C.padCount do
 		local lane,pos=C.pad(i)
 		local b=button(board,"+",UDim2.fromOffset(46,44),UDim2.fromScale(px(pos),py(lane,pos)+(if lane==1 then -.14 else .14)),function()
+			confirmRetreat=false
 			if toolMode=="move" then send("move",i)
 			elseif toolMode=="cast" then send("cast",i)
 			elseif previewPad==i then send("place",i,selectedTower)
@@ -289,6 +347,7 @@ local function setupMatch()
 		b.AnchorPoint=Vector2.new(.5,.5)
 		b.ZIndex=3
 		pads[i]=b
+		padStrokes[i]=b:FindFirstChildOfClass("UIStroke")
 	end
 	for i,b in ipairs(pads) do
 		local lane=C.pad(i)
@@ -310,6 +369,7 @@ local function setupMatch()
 			if i==1 then setMode("move")
 			elseif i==2 then setMode("cast")
 			elseif i==3 then
+				confirmRetreat=false
 				if previewPad and toolMode=="place" then send("place",previewPad,selectedTower) else send("wave") end
 			else
 				if confirmRetreat then send("retreat") else confirmRetreat=true; renderMatch() end
@@ -317,18 +377,13 @@ local function setupMatch()
 		end,false)
 	end
 	local hint=label(controls,"",UDim2.new(1,-12,0,21),UDim2.fromOffset(6,98),11,color.muted)
-	matchUI={hud=head,board=board,note=note,pads=pads,towers=towers,doll=doll,area=area,roads={},enemy={},actions=actions,hint=hint,controls=controls}
+	matchUI={hud=head,board=board,note=note,pads=pads,padStrokes=padStrokes,towers=towers,doll=doll,area=area,roads={},beams={},enemy={},actions=actions,hint=hint,controls=controls}
 	board:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawRoad)
 	task.defer(drawRoad)
 	local function resize()
-		local short=root.AbsoluteSize.Y<400 and root.AbsoluteSize.X>440
+		local short=isShort()
 		root.BackgroundColor3=color.bg
-		title.Size=UDim2.new(1,-28,0,if short then 25 else 42)
-		title.TextSize=if short then 16 else 21
-		body.Position=UDim2.fromOffset(12,if short then 31 else 51)
-		body.Size=UDim2.new(1,-24,1,if short then -61 else -102)
-		message.Size=UDim2.new(1,-20,0,if short then 28 else 42)
-		message.Position=UDim2.new(0,10,1,if short then -29 else -44)
+		applyChrome(short)
 		local sidebar=if short then math.clamp(math.floor(body.AbsoluteSize.X*.36),172,220) else 0
 		hud.Size=if short then UDim2.new(1,-sidebar-7,0,32) else UDim2.new(1,0,0,54)
 		head.TextSize=if short then 13 else 17
@@ -362,60 +417,94 @@ renderMatch=function()
 	ui.hud.Text=string.format("Wave %d / 6    •    Gate %d / %d    •    %d crowns",math.max(1,m.wave),m.gate,m.maxGate,m.crowns)
 	if m.phase=="first" then ui.note.Text="Place a tower to start wave one."
 	elseif m.alarm then ui.note.Text="MIRROR COPY  •  "..(if m.alarm.lane==1 then "upper" else "lower").." lane in "..m.alarm.seconds.."s"
-	elseif m.phase=="build" then ui.note.Text=C.waves[m.wave+1].note.."  "..m.breakTime.."s"
+	elseif m.phase=="build" then
+		local bonusText=if m.lastWaveBonus and m.lastWaveBonus>0 then "  •  Mirror +"..m.lastWaveBonus.." crowns" else ""
+		ui.note.Text=C.waves[m.wave+1].note.."  "..m.breakTime.."s"..bonusText
 	else ui.note.Text=C.waves[m.wave].note end
 	ui.note.TextColor3=if m.alarm then color.warn else color.text
+	for _,r in ipairs(ui.roads) do
+		r.line.BackgroundColor3=if m.alarm and m.alarm.lane==r.lane then hex("9E587D") else hex("665075")
+	end
 	for id,x in pairs(ui.towers) do
 		local t=C.towers[id]
-		x.Text=t.name.."\n"..(if t.unlock and not state.profile.nodes[t.unlock] then "LOCKED" else t.cost.." crowns")
-		x.BackgroundColor3=if toolMode=="place" and selectedTower==id then color.pink else color.card
-		x.TextColor3=if toolMode=="place" and selectedTower==id then color.dark else color.text
+		local unlocked=isTowerUnlocked(id)
+		local canAfford=unlocked and m.crowns>=t.cost
+		local selected=toolMode=="place" and selectedTower==id
+		x.Text=t.name.."\n"..(if not unlocked then "LOCKED" else t.cost.." crowns")
+		x.BackgroundColor3=if selected then color.pink else color.card
+		x.TextColor3=if selected then color.dark elseif canAfford then color.text else color.muted
 	end
 	local equipped=state.profile.equip.tiara
 	local tiara=C.gear[equipped]
 	ui.actions[1].Text=if m.move>0 then "Move\n"..math.ceil(m.move).."s" else "Move"
-	ui.actions[2].Text=if not tiara or not tiara.power then "No power" elseif m.cast>0 then "Tiara\n"..math.ceil(m.cast).."s" else "Tiara"
+	ui.actions[2].Text=if not tiara or not tiara.power then "No power" elseif m.cast>0 then "Tiara\n"..math.ceil(m.cast).."s" elseif toolMode=="cast" then "Cast\nnow" else "Tiara"
 	ui.actions[3].Text=if previewPad then "Place\n"..C.towers[selectedTower].cost elseif m.phase=="build" then "Next wave\n"..m.breakTime.."s" else "Next wave"
 	ui.actions[3].BackgroundColor3=if previewPad or m.phase=="build" then color.pink else color.card
 	ui.actions[3].TextColor3=if previewPad or m.phase=="build" then color.dark else color.text
 	ui.actions[4].Text=if confirmRetreat then "Confirm\nretreat" else "Retreat"
+	ui.actions[4].BackgroundColor3=if confirmRetreat then color.warn else color.card
+	ui.actions[4].TextColor3=if confirmRetreat then color.dark else color.text
 	for i=1,2 do
 		local selected=(i==1 and toolMode=="move") or (i==2 and toolMode=="cast")
 		ui.actions[i].BackgroundColor3=if selected then color.pink else color.card
 		ui.actions[i].TextColor3=if selected then color.dark else color.text
 	end
-	ui.hint.Text=if toolMode=="cast" then "Tap your royal post to cast within the marked area."
+	ui.hint.Text=if toolMode=="cast" then "Tap your royal post or Cast now to trigger your tiara."
 		elseif toolMode=="move" then "Tap a post to move your princess there."
 		elseif previewPad then "Lane "..C.pad(previewPad).."  •  Tap again or Place. "..C.towers[selectedTower].text
 		else C.towers[selectedTower].text
+	local plPost,ppPost=C.pad(m.post)
 	for i,b in ipairs(ui.pads) do
 		local t=m.towers[tostring(i)]
+		local isPost=(i==m.post)
+		local isLinger=(m.lingerPost==i)
+		local laneI,posI=C.pad(i)
+		local isBootsBoost=m.bootsSettled and (isPost or (m.bootsReach and laneI==plPost and math.abs(posI-ppPost)<=.24))
 		if t then
 			local spec=C.towers[t.kind]
-			b.Text=spec.name:gsub(" ","\n")
+			b.Text=spec.name:gsub(" ","\n")..(if isBootsBoost then " ★" else "")
 			b.TextSize=10
 			b.BackgroundColor3=if t.flash then color.text else hex(spec.color)
 			b.TextColor3=color.dark
 		else
-			b.Text=if (toolMode=="move" or toolMode=="cast") and i==m.post then "Here" else "+"
+			b.Text=if (toolMode=="move" or toolMode=="cast") and isPost then "Here" else "+"
 			b.TextSize=if b.Text=="+" then 20 else 12
-			b.BackgroundColor3=if previewPad==i then hex("B774A6") elseif i==m.post then hex("674D83") else color.card
+			b.BackgroundColor3=if previewPad==i then hex("B774A6") elseif isPost then hex("674D83") else color.card
 			b.TextColor3=color.text
+		end
+		local stroke=ui.padStrokes[i]
+		if stroke then
+			if isPost then
+				stroke.Color=if toolMode=="cast" then color.gold else color.pink
+				stroke.Thickness=2.5
+			elseif isLinger then
+				stroke.Color=hex("B59CF0")
+				stroke.Thickness=2
+			elseif previewPad==i then
+				stroke.Color=color.gold
+				stroke.Thickness=2
+			else
+				stroke.Color=color.line
+				stroke.Thickness=1
+			end
 		end
 		-- The princess's own post is always a usable absolute target, even occupied.
 		b.BorderSizePixel=0
 	end
 	if not ui.doll:FindFirstChildWhichIsA("Frame") then dressDoll(ui.doll,state.profile) end
 	updatePost(m.post)
-	local pl,pp=C.pad(if previewPad and not m.pulse then previewPad else m.post)
+	local areaPad=if m.pulse and m.pulsePost then m.pulsePost elseif previewPad and not m.pulse then previewPad else m.post
+	local pl,pp=C.pad(areaPad)
 	ui.area.Visible=toolMode=="cast" or m.pulse~=nil or previewPad~=nil
 	local coverage=if m.pulse or toolMode=="cast" then m.radius else C.towers[selectedTower].range
 	ui.area.Position=UDim2.fromScale(px(pp),py(pl,pp))
 	ui.area.Size=UDim2.new(coverage*1.70,0,0,23)
 	ui.area.BackgroundColor3=if m.pulse=="frost" then hex("91E6FF") elseif m.pulse=="thorn" then hex("A1D888") else hex("9173A8")
 	local alive={}
+	local enemyById={}
 	for _,e in ipairs(m.enemies) do
 		alive[e.id]=true
+		enemyById[e.id]=e
 		local token=ui.enemy[e.id]
 		local def=C.enemy[e.kind]
 		local dst=UDim2.fromScale(px(e.pos),py(e.lane,e.pos))
@@ -431,7 +520,8 @@ renderMatch=function()
 			token={body=x,health=health,symbol=symbol}
 			ui.enemy[e.id]=token
 		end
-		token.body.BackgroundColor3=if e.flash then color.text elseif e.slow then hex("8FE4ED") else hex(def.color)
+		local statusColor=if e.status=="root" then hex("A1E591") elseif e.status=="frost" then hex("8FE4ED") elseif e.status=="slow" then hex("B7E5D0") else hex(def.color)
+		token.body.BackgroundColor3=if e.flash then color.text else statusColor
 		token.body.Rotation=if e.kind=="witch" then 45 elseif e.kind=="armor" then 12 else 0
 		token.symbol.Rotation=-token.body.Rotation
 		token.symbol.Text=({runner="R",armor="A",shade="S",witch="W",echo="E"})[e.kind] or ""
@@ -447,21 +537,68 @@ renderMatch=function()
 			ui.enemy[id]=nil
 		end
 	end
+	for _,beam in ipairs(ui.beams) do beam:Destroy() end
+	table.clear(ui.beams)
+	local bw,bh=ui.board.AbsoluteSize.X,ui.board.AbsoluteSize.Y
+	if bw>0 and bh>0 then
+		for padStr,t in pairs(m.towers) do
+			if t.flash and t.target and enemyById[t.target] then
+				local padNum=tonumber(padStr)
+				local target=enemyById[t.target]
+				if padNum then
+					local tl,tp=C.pad(padNum)
+					local ax,ay=px(tp)*bw,(py(tl,tp)+(if tl==1 then -.14 else .14))*bh
+					local bx,by=px(target.pos)*bw,py(target.lane,target.pos)*bh
+					local dx,dy=bx-ax,by-ay
+					local span=math.sqrt(dx*dx+dy*dy)
+					if span>4 then
+						local beam=frame(ui.board,UDim2.fromOffset(span,if t.kind=="mage" then 4 else 2),UDim2.fromOffset((ax+bx)/2,(ay+by)/2),hex(C.towers[t.kind].color))
+						beam.AnchorPoint=Vector2.new(.5,.5)
+						beam.Rotation=math.deg(math.atan2(dy,dx))
+						beam.BackgroundTransparency=.2
+						beam.ZIndex=4
+						table.insert(ui.beams,beam)
+					end
+				end
+			end
+		end
+	end
 	if m.phase=="lost" or m.phase=="won" then
 		if not ui.result then
-			local box=rounded(frame(ui.board,UDim2.new(.76,0,0,128),UDim2.fromScale(.12,.32),color.plate),14,true)
+			local box=rounded(frame(ui.board,UDim2.new(.78,0,0,164),UDim2.fromScale(.5,.52),color.plate),14,true)
+			box.AnchorPoint=Vector2.new(.5,.5)
 			box.ZIndex=6
-			local txt=label(box,if m.phase=="won" then "THE GATE HOLDS!" else "REGROUP IN THE WARDROBE",UDim2.new(1,-12,0,40),UDim2.fromOffset(6,4),16,color.pink,true)
+			local txt=label(box,if m.phase=="won" then "THE GATE HOLDS!" else "REGROUP IN THE WARDROBE",UDim2.new(1,-12,0,34),UDim2.fromOffset(6,6),16,color.pink,true)
 			txt.ZIndex=7
-			local detail=label(box,m.cleared.." of 6 waves cleared",UDim2.new(1,-12,0,27),UDim2.fromOffset(6,42),13,color.muted)
+			local detail=label(box,string.format("%d of 6 waves cleared  •  Gate %d / %d",m.cleared,m.gate,m.maxGate),UDim2.new(1,-12,0,22),UDim2.fromOffset(6,40),13,color.muted)
 			detail.ZIndex=7
-			ui.result=button(box,"Saving…",UDim2.new(1,-22,0,43),UDim2.fromOffset(11,75),function()
-				if state.rewarded then send("return") end
+			local rewardLine=label(box,"Saving progress…",UDim2.new(1,-16,0,42),UDim2.fromOffset(8,64),13,color.gold,true)
+			rewardLine.ZIndex=7
+			ui.rewardLine=rewardLine
+			ui.result=button(box,"Saving…",UDim2.new(1,-22,0,43),UDim2.fromOffset(11,112),function()
+				if state.rewarded or state.settleBlocked then send("return") end
 			end,true)
 			ui.result.ZIndex=7
 		end
-		ui.result.Text=if state.rewarded then "Back to Wardrobe" else "Saving progress…"
-		if state.rewarded and not ui.resultFocused then focus(ui.result); ui.resultFocused=true end
+		local canReturn=state.rewarded or state.settleBlocked
+		if ui.rewardLine then
+			if state.lastReward then
+				local r=state.lastReward
+				local line=string.format("+%d Stitchstones",r.stones)
+				if r.plans>0 then line..=string.format("   •   +%d Blueprints",r.plans) end
+				if r.milestones and #r.milestones>0 then line..="\n"..table.concat(r.milestones,"  •  ") end
+				ui.rewardLine.Text=line
+				ui.rewardLine.TextColor3=color.gold
+			elseif state.settleBlocked then
+				ui.rewardLine.Text=state.message or "This run was replaced by a newer session."
+				ui.rewardLine.TextColor3=color.warn
+			else
+				ui.rewardLine.Text="Saving progress…"
+				ui.rewardLine.TextColor3=color.muted
+			end
+		end
+		ui.result.Text=if canReturn then "Back to Wardrobe" else "Saving progress…"
+		if canReturn and not ui.resultFocused then focus(ui.result); ui.resultFocused=true end
 	end
 end
 local lastProfile=nil
@@ -481,6 +618,7 @@ draw=function(data)
 	state=data
 	message.Text=data.message or ""
 	if data.match then
+		if lobbyResize then lobbyResize:Disconnect(); lobbyResize=nil end
 		if mode~="match" then
 			mode="match"
 			body:ClearAllChildren()
@@ -494,13 +632,19 @@ draw=function(data)
 			lastProfile=key
 			if matchUI and matchUI.resize then matchUI.resize:Disconnect() end
 			matchUI=nil
-			title.Size=UDim2.new(1,-28,0,42)
-			title.TextSize=21
-			body.Position=UDim2.fromOffset(12,51)
-			body.Size=UDim2.new(1,-24,1,-102)
-			message.Size=UDim2.new(1,-20,0,42)
-			message.Position=UDim2.new(0,10,1,-44)
 			refreshLobby()
+			if not lobbyResize then
+				local wasShort=isShort()
+				lobbyResize=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+					if mode=="lobby" then
+						local nowShort=isShort()
+						if nowShort~=wasShort then
+							wasShort=nowShort
+							refreshLobby()
+						end
+					end
+				end)
+			end
 		end
 	end
 end
@@ -511,8 +655,17 @@ UIS.InputBegan:Connect(function(input,consumed)
 	elseif input.KeyCode==Enum.KeyCode.M then setMode("move")
 	elseif input.KeyCode==Enum.KeyCode.F then setMode("cast")
 	elseif input.KeyCode==Enum.KeyCode.Space then
-		if previewPad then send("place",previewPad,selectedTower) elseif state.match.phase=="build" then send("wave") end end
+		confirmRetreat=false
+		if toolMode=="cast" then send("cast",state.match.post)
+		elseif previewPad then send("place",previewPad,selectedTower)
+		elseif state.match.phase=="build" then send("wave") end end
 end)
-event.OnClientEvent:Connect(draw)
+local receivedEvent=false
+event.OnClientEvent:Connect(function(data)
+	receivedEvent=true
+	draw(data)
+end)
 local ok,initial=pcall(function() return requestCurrent:InvokeServer() end)
-if ok and initial then draw(initial) elseif mode~="match" then draw({busy=false,message="Couldn’t connect. Try the wardrobe again."}) end
+if not receivedEvent then
+	if ok and initial then draw(initial) else draw({busy=false,message="Couldn’t connect. Try the wardrobe again."}) end
+end

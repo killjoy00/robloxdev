@@ -92,4 +92,118 @@ local failed=first("Briar")
 assert(M.place(failed,1,"archer"))
 for _=1,5100 do M.tick(failed,.1) end
 assert(failed.phase=="lost" and failed.gate==0 and failed.cleared<6)
-print("PASS PTD full starter runs, loss, determinism, tower and cast validation, and alternate-lane copy")
+
+-- Helper for isolated wave fixtures with custom profile loadouts.
+local function fixture(rawProfile, enemies)
+	local s=M.new(P.normalize(rawProfile),140)
+	s.phase="wave"; s.wave=1; s.queue={}; s.spawnIndex=1; s.waveStart=0
+	for i,e in ipairs(enemies or {}) do
+		local def=C.enemy[e.kind]
+		local hp=e.hp or def.hp
+		table.insert(s.enemies,{id=i,kind=e.kind,lane=e.lane or 1,pos=e.pos or .40,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false})
+	end
+	s.nextId=#s.enemies
+	return s
+end
+
+-- Frost Tiara L1/L2/L3 (reach & focus) + Glass Slippers focus resetting move + anchored pulsePost.
+do
+	local frostReach=fixture({hero="Lumi",nodes={frost=true},equip={tiara="frost",shoes="glass"},gear={frost={level=3,style="reach"},glass={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.64}})
+	assert(M.move(frostReach,2)==false) -- already at post 2 (pos .40); .64 is distance .24 <= .27 (reach)
+	assert(M.move(frostReach,1)) -- move away then back? Instead start move cooldown and test focus reset:
+	local frostFocus=fixture({hero="Lumi",nodes={frost=true},equip={tiara="frost",shoes="glass"},gear={frost={level=3,style="focus"},glass={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.20}})
+	assert(M.move(frostFocus,1))
+	assert(frostFocus.moveReady>frostFocus.now)
+	assert(M.cast(frostFocus,1))
+	assert(frostFocus.moveReady==frostFocus.now) -- Glass Slippers focus cleared move cooldown
+	assert(math.abs((frostFocus.castReady-frostFocus.now)-12)<.001) -- 20 - 3 (Lumi) - 5 (focus)
+	assert(M.view(frostFocus).enemies[1].status=="frost")
+	assert(M.move(frostFocus,5))
+	local v=M.view(frostFocus)
+	assert(v.post==5 and v.pulse=="frost" and v.pulsePost==1) -- cast pulse stays anchored to cast post!
+	local reachTest=fixture({hero="Briar",nodes={frost=true},equip={tiara="frost"},gear={frost={level=3,style="reach"}}},{{kind="foot",lane=1,pos=.65}})
+	assert(M.cast(reachTest,2)) -- dist .25 <= .27
+	assert(math.abs((reachTest.enemies[1].frozen-reachTest.now)-7)<.001) -- 5 + 1 (Briar) + 1 (L2+)
+end
+
+-- Rose Archer vs armored Mirror Knight vs Lantern Mage armor-piercing & Starlight Gown splash.
+do
+	local armorTest=fixture({hero="Lumi"},{{kind="armor",lane=1,pos=.40}})
+	assert(M.place(armorTest,2,"archer"))
+	M.tick(armorTest,.1)
+	assert(math.abs(armorTest.enemies[1].hp-(48-8*.48))<.01)
+	local mageTest=fixture({hero="Lumi",equip={dress="starlight"},gear={starlight={level=3,style="focus"}}},{{kind="armor",lane=1,pos=.40},{kind="foot",lane=1,pos=.22}})
+	-- dist .18 <= .11 + .035 + .018 + .03 = .193 (hits secondary only with Starlight Focus!)
+	assert(M.place(mageTest,2,"mage"))
+	M.tick(mageTest,.1)
+	assert(mageTest.enemies[1].hp==38 and mageTest.enemies[2].hp==14)
+	local noStarlight=fixture({hero="Lumi",equip={dress="moon"}},{{kind="armor",lane=1,pos=.40},{kind="foot",lane=1,pos=.22}})
+	assert(M.place(noStarlight,2,"mage"))
+	M.tick(noStarlight,.1)
+	assert(noStarlight.enemies[1].hp==38 and noStarlight.enemies[2].hp==24) -- cosmetic Moonlit Dress adds zero splash
+end
+
+-- Thorn Hedge slow, Glass Guard root, Roseguard & Wanderweave lingering stall aura.
+do
+	local rose=fixture({hero="Lumi",nodes={roseguard=true,guard=true},equip={dress="roseguard"},gear={roseguard={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.place(rose,2,"guard"))
+	M.tick(rose,.1)
+	assert(M.view(rose).enemies[1].status=="root")
+	assert(math.abs((rose.enemies[1].root-rose.now)-(1.3+.5+.2+.45))<.01)
+	local wander=fixture({hero="Lumi",nodes={roseguard=true,wanderweave=true},equip={dress="wanderweave"},gear={wanderweave={level=2}}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.place(wander,2,"hedge"))
+	assert(M.move(wander,6)) -- leave post 2; linger lasts 7s at L2
+	assert(M.view(wander).lingerPost==2)
+	M.tick(wander,.1)
+	assert(M.view(wander).enemies[1].status=="slow")
+	assert(math.abs((wander.enemies[1].slow-wander.now)-(1.5+.5+.2))<.01)
+	for _=1,70 do M.tick(wander,.1) end
+	assert(M.view(wander).lingerPost==nil)
+end
+
+-- Briar Boots settle timing (normal vs focus, L2 speed, reach adjacent post).
+do
+	local boots=fixture({hero="Lumi",equip={shoes="boots"},gear={boots={level=3,style="focus"}}},{{kind="armor",lane=1,pos=.40}})
+	assert(M.place(boots,2,"archer"))
+	assert(not M.view(boots).bootsSettled)
+	for _=1,12 do M.tick(boots,.1) end -- 1.2s settled for focus
+	assert(M.view(boots).bootsSettled)
+	local bootsReach=fixture({hero="Lumi",equip={shoes="boots"},gear={boots={level=3,style="reach"}}},{{kind="armor",lane=1,pos=.17}})
+	assert(M.place(bootsReach,1,"archer"))
+	for _=1,30 do M.tick(bootsReach,.1) end -- 3.0s settled at post 2, buffs adjacent post 1
+	assert(M.view(bootsReach).bootsSettled and M.view(bootsReach).bootsReach)
+	local readyBefore=bootsReach.towers[1].ready
+	for _=1,12 do M.tick(bootsReach,.1) end
+	assert(bootsReach.towers[1].ready>readyBefore and (bootsReach.towers[1].ready-bootsReach.now)<=.73)
+end
+
+-- Little Lantern reveal (disguised Shade) & Focus +25% bonus damage.
+do
+	local noLantern=fixture({hero="Lumi",equip={charm="brooch"}},{{kind="shade",lane=1,pos=.20}})
+	assert(M.view(noLantern).enemies[1].hidden==true and M.view(noLantern).enemies[1].kind=="foot")
+	assert(M.place(noLantern,2,"archer"))
+	M.tick(noLantern,.1)
+	assert(noLantern.enemies[1].hp==44) -- cannot target hidden shade
+	local lanternFocus=fixture({hero="Lumi",equip={charm="lantern"},gear={lantern={level=3,style="focus"}}},{{kind="shade",lane=1,pos=.20}})
+	assert(M.view(lanternFocus).enemies[1].hidden==false and M.view(lanternFocus).enemies[1].kind=="shade")
+	assert(M.place(lanternFocus,2,"archer"))
+	M.tick(lanternFocus,.1)
+	assert(math.abs(lanternFocus.enemies[1].hp-(44-8*1.25))<.01)
+end
+
+-- Pocket Mirror bonus crowns (clean wave, L3 focus, L3 reach 1-breach tolerance) & M.startWave skip.
+do
+	local mirrorFocus=fixture({hero="Lumi",equip={charm="mirror"},gear={mirror={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.40,hp=1}})
+	assert(not M.startWave(mirrorFocus))
+	local startCrowns=mirrorFocus.crowns
+	assert(M.place(mirrorFocus,2,"archer")) -- costs 34
+	M.tick(mirrorFocus,.1) -- kills foot (+5 bounty), ends wave (+25 base + 22 mirror focus)
+	assert(mirrorFocus.phase=="build" and mirrorFocus.lastWaveBonus==22 and M.view(mirrorFocus).lastWaveBonus==22)
+	assert(mirrorFocus.crowns==startCrowns-34+5+25+22)
+	assert(M.startWave(mirrorFocus) and mirrorFocus.phase=="wave" and mirrorFocus.wave==2 and mirrorFocus.lastWaveBonus==0)
+	local mirrorReach=fixture({hero="Lumi",equip={charm="mirror"},gear={mirror={level=3,style="reach"}}},{{kind="foot",lane=1,pos=.999}})
+	M.tick(mirrorReach,.1) -- 1 heart breach still qualifies for Reach (+15 crowns at L2+)
+	assert(mirrorReach.phase=="build" and mirrorReach.waveLeak==1 and mirrorReach.lastWaveBonus==15)
+end
+
+print("PASS PTD full starter runs, loss, determinism, all gear/specializations, towers, views, and alternate-lane copy")

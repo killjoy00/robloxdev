@@ -16,7 +16,7 @@ function M.new(profile, seed)
 		profile=p, phase="first", wave=0, cleared=0, now=0,
 		rng=(seed or 140)%2147483646+1, nextId=0, enemies={}, towers={},
 		crowns=112, gate=maxGate, maxGate=maxGate, post=2, lastPost=2,
-		castReady=0, moveReady=0, enteredPost=0, waveLeak=0,
+		castReady=0, moveReady=0, enteredPost=0, waveLeak=0, lastWaveBonus=0,
 		prettyHits=0, clones=0, losses=0,
 	}
 end
@@ -48,6 +48,7 @@ local function launch(s)
 	s.spawnIndex=1
 	s.waveStart=s.now
 	s.waveLeak=0
+	s.lastWaveBonus=0
 end
 function M.startWave(s)
 	if s.phase~="build" then return false,"The next wave is not ready." end
@@ -106,7 +107,7 @@ local function spawn(s,kind,lane,pos)
 	s.nextId+=1
 	local scale=1+math.max(0,s.wave-2)*.035
 	local hp=math.ceil(def.hp*scale)
-	local e={id=s.nextId,kind=kind,lane=lane,pos=pos,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false,reveal=false}
+	local e={id=s.nextId,kind=kind,lane=lane,pos=pos,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false}
 	table.insert(s.enemies,e)
 	return e
 end
@@ -220,6 +221,7 @@ function M.tick(s,dt)
 		else
 			local charm,level,style=gear(s,"charm")
 			local bonus=if charm=="mirror" and s.waveLeak<=(if style=="reach" then 1 else 0) then 10+(if level>1 then 5 else 0)+(if style=="focus" then 7 else 0) else 0
+			s.lastWaveBonus=bonus
 			s.crowns+=25+bonus
 			s.phase="build"
 			s.buildUntil=s.now+16
@@ -231,18 +233,27 @@ function M.view(s)
 	local alarm=nil
 	for _,e in ipairs(s.enemies) do
 		local show=revealed(s,e)
+		local status=if e.root>s.now then "root" elseif e.frozen>s.now then "frost" elseif e.slow>s.now then "slow" else nil
 		table.insert(eview,{id=e.id,kind=if show then e.kind else "foot",lane=e.lane,pos=e.pos,
 			hp=if show then e.hp/e.maxHp else 1,hidden=not show,flash=e.flash>s.now,
-			slow=math.max(e.root,e.slow,e.frozen)>s.now})
+			slow=status~=nil,status=status})
 		if not e.copied and e.copyAt then alarm={lane=3-e.lane,seconds=math.max(0,math.ceil(e.copyAt-s.now))} end
 	end
 	-- String keys avoid sparse numeric-key table serialization.
 	for i,t in pairs(s.towers) do tview[tostring(i)]={kind=t.kind,flash=t.flash>s.now,target=t.target} end
 	local _,_,style=gear(s,"tiara")
+	local dress,dressLevel=gear(s,"dress")
+	local lingerPost=if dress=="wanderweave" and s.lastPost~=s.post and (s.now-s.enteredPost)<(if dressLevel>1 then 7 else 5) then s.lastPost else nil
+	local shoes,_,shoeStyle=gear(s,"shoes")
+	local bootsSettled=shoes=="boots" and (s.now-s.enteredPost)>=(if shoeStyle=="focus" then 1.2 else 3)
+	local pulseActive=s.pulse~=nil and s.pulse.untilTime>s.now
 	return {phase=s.phase,wave=s.wave,cleared=s.cleared,gate=s.gate,maxGate=s.maxGate,crowns=s.crowns,post=s.post,
 		alarm=alarm,enemies=eview,towers=tview,move=math.max(0,s.moveReady-s.now),
 		cast=math.max(0,s.castReady-s.now),radius=if style=="reach" then .27 else .19,
-		pulse=if s.pulse and s.pulse.untilTime>s.now then s.pulse.kind else nil,
+		pulse=if pulseActive then s.pulse.kind else nil,
+		pulsePost=if pulseActive then s.pulse.post else nil,
+		lingerPost=lingerPost,bootsSettled=bootsSettled,bootsReach=bootsSettled and shoeStyle=="reach",
+		lastWaveBonus=s.lastWaveBonus,
 		breakTime=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else 0}
 end
 return M
