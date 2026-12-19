@@ -47,15 +47,14 @@ function S.new(gui,command,id)
  self.progressUI=ProgressUI.new({journal=page("journal"),trophy=page("trophy"),showroom=page("showroom"),boards=page("boards"),events=page("events"),patron=page("patron")},command)
  function self:resize(plan,harbor,decision)
   self.compact=plan.compact
-  local outside=self.state and (self.state.phase=="dive" or self.state.phase=="break") and not harbor
-  local lesson=self.state and (self.state.tutorial or self.state.phase=="lobby" or self.state.phase=="finished");local k=plan.w..":"..plan.h..":"..tostring(harbor)..":"..tostring(decision)..":"..tostring(outside)..":"..tostring(lesson)
+  local lesson=self.state and (self.state.tutorial or self.state.phase=="lobby" or self.state.phase=="finished");local k=plan.w..":"..plan.h..":"..tostring(harbor)..":"..tostring(decision)..":"..tostring(self.quick)..":"..tostring(lesson)
   if self.resizeKey==k then return end;self.resizeKey=k
   if plan.compact then
-   strip.AnchorPoint=Vector2.zero;strip.Position=UDim2.new(.02,0,0,1);strip.Size=UDim2.new(.96,outside and -108 or 0,0,plan.strip);max.MaxSize=Vector2.new(820,plan.strip)
+   strip.AnchorPoint=Vector2.zero;strip.Position=UDim2.new(.02,0,0,1);strip.Size=UDim2.new(.96,0,0,plan.strip);max.MaxSize=Vector2.new(820,plan.strip)
    local top=harbor and 6 or plan.strip+4;local bottom=decision and plan.console+9 or 8
    local h=math.max(70,math.min(430,plan.h-top-bottom));panel.Position=UDim2.new(.5,0,0,top);panel.Size=UDim2.new(.96,0,0,h);lim.MaxSize=Vector2.new(620,h)
   else
-   strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,outside and -54 or 0,0,1);strip.Size=UDim2.new(.94,outside and -108 or 0,0,44);max.MaxSize=Vector2.new(650,44)
+   strip.AnchorPoint=Vector2.new(.5,0);strip.Position=UDim2.new(.5,0,0,1);strip.Size=UDim2.new(.96,0,0,44);max.MaxSize=Vector2.new(650,44)
    local h=math.max(100,math.min(430,plan.h-52-(decision and plan.console+9 or 8)));panel.Position=UDim2.new(.5,0,0,harbor and 6 or 49);panel.Size=UDim2.new(.94,0,0,h);lim.MaxSize=Vector2.new(620,h)
   end
   local head=plan.compact and 50 or 37
@@ -72,6 +71,11 @@ function S.new(gui,command,id)
   if self.deckScroll then for _,b in ipairs(self.deckScroll:GetChildren())do if b:IsA("TextButton")then b.Size=UDim2.new(1,-8,0,plan.compact and 44 or 29)end end end
   if self.helpLabel then self.helpLabel.Position=UDim2.new(.02,0,0,not harbor and (lesson and 102 or 52) or 0);self.helpLabel.Size=UDim2.new(.94,0,0,164);self.helpLabel.TextSize=14;self.helpLabel.AutomaticSize=Enum.AutomaticSize.Y end
   for _,v in ipairs(strip:GetChildren())do if v:IsA("TextButton")then v.TextSize=plan.compact and 11 or 12 end end
+   if self.quick then
+    local q=Mobile.quickBar(plan)
+    for i,b in ipairs(self.quickButtons)do b.Position=UDim2.fromOffset((i-1)*(q.tap+q.gap),0);b.Size=UDim2.fromOffset(q.tap,q.height)end
+    self.menuButton.Position=UDim2.fromOffset(4*(q.tap+q.gap),0);self.menuButton.Size=UDim2.fromOffset(q.menu,q.height)
+   end
  end
  function self:station(key)
   if key=="look" then if self.savedLook then for k,v in pairs(self.savedLook)do self[k]=v end end;self.refresh();panel.Visible=false;toggle("look","Customize")
@@ -91,7 +95,16 @@ function S.new(gui,command,id)
  local career=page("career");local careerScroll=Instance.new("ScrollingFrame");careerScroll.Size=UDim2.fromScale(1,1);careerScroll.BackgroundTransparency=1;careerScroll.ScrollBarThickness=4;careerScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;careerScroll.CanvasSize=UDim2.new();careerScroll.Parent=career;local cl=Instance.new("UIListLayout");cl.Padding=UDim.new(0,4);cl.Parent=careerScroll;self.careerScroll=careerScroll
  self.careerButton=btn(strip,"Profile",UDim2.fromScale(0,0),UDim2.fromScale(.14,1),function()toggle("career","Profile")end)
  local menu=page("menu",true);self.menuPage=menu;self.menuButton=btn(strip,"Menu",UDim2.fromScale(.75,0),UDim2.fromScale(.24,1),function()toggle("menu","Menu")end)
- local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
+ self.quickButtons={}
+  for i,code in ipairs(Rules.quickCodes)do
+   local b=btn(strip,Rules.reactions[code],UDim2.new(),UDim2.fromOffset(60,44),function()
+    if self.quick and os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end
+   end)
+   b.Name="Quick_"..code;b.TextScaled=true;b.BackgroundColor3=i<=2 and C(43,103,119) or C(92,89,136);b.Visible=false
+   local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=14;cap.Parent=b;self.quickButtons[i]=b
+  end
+  self.quickFeed=label(gui,"",UDim2.new(),UDim2.fromOffset(100,20),12);self.quickFeed.Name="PublicCallout";self.quickFeed.BackgroundColor3=C(33,76,94);self.quickFeed.BackgroundTransparency=.12;self.quickFeed.TextTruncate=Enum.TextTruncate.AtEnd;self.quickFeed.TextWrapped=false;self.quickFeed.ZIndex=2;self.quickFeed.Visible=false;rounded(self.quickFeed,7)
+  local deck=page("deck");local deckScroll=Instance.new("ScrollingFrame");deckScroll.Size=UDim2.fromScale(1,1);deckScroll.BackgroundTransparency=1;deckScroll.ScrollBarThickness=4;deckScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;deckScroll.CanvasSize=UDim2.new();deckScroll.Parent=deck;local dl=Instance.new("UIListLayout");dl.Padding=UDim.new(0,4);dl.Parent=deckScroll;self.deckScroll=deckScroll
  self.party=RescueParty.new(deckScroll,id,function(code)if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)
  local chat=page("chat",true);self.chatButtons={};local codes={"stay","escape","trust","chicken","cheer","panic","laugh","respect"};for _,code in ipairs(Rules.emotes)do table.insert(codes,code)end
  for i,code in ipairs(codes) do local col=(i-1)%4;local row=math.floor((i-1)/4);self.chatButtons[i]=btn(chat,Rules.reactions[code],UDim2.new(col*.25,2,0,row*28),UDim2.new(.25,-4,0,25),function()if os.clock()>=self.nextReaction then self.nextReaction=os.clock()+1.6;send(command,"react",code)end end)end
@@ -156,22 +169,30 @@ function S.new(gui,command,id)
    random.Position=UDim2.fromScale(.02,.81);random.Size=UDim2.fromScale(.39,.17);equip.Position=UDim2.fromScale(.44,.81);equip.Size=UDim2.fromScale(.54,.17)
   end
  end
- local help=page("help",true);self.helpLabel=label(help,"SIX DIVES\nEscape to bank the points shown. Stay to risk those points for the next depth.\n\nYour choice is private; change it until the timer ends. No input = base escape.\n\n+1 Solo Launch: only deliberate escape. +2 Close Call: escape just before collapse. Bonuses stack.\n\nHull risk varies secretly. Collapse costs all unbanked points for that dive. Highest total after six dives wins. Cheer from the rescue pod party.",UDim2.fromScale(0,0),UDim2.new(1,0,0,164),14);self.helpLabel.AutomaticSize=Enum.AutomaticSize.Y;self.helpLabel.TextXAlignment=Enum.TextXAlignment.Left;self.helpLabel.TextYAlignment=Enum.TextYAlignment.Top
+ local help=page("help",true);self.helpLabel=label(help,"SIX DIVES\nEscape to bank the points shown. Stay to risk those points for the next depth.\n\nYour choice is private; change it until the timer ends. The four top buttons are public bluffs, not decisions. No input = base escape.\n\n+1 Solo Launch: only deliberate escape. +2 Close Call: escape just before collapse. Bonuses stack.\n\nHull risk varies secretly. Collapse costs all unbanked points for that dive. Highest total after six dives wins. Cheer from the rescue pod party.",UDim2.fromScale(0,0),UDim2.new(1,0,0,164),14);self.helpLabel.AutomaticSize=Enum.AutomaticSize.Y;self.helpLabel.TextXAlignment=Enum.TextXAlignment.Left;self.helpLabel.TextYAlignment=Enum.TextYAlignment.Top
  return setmetatable(self,{__index=S})
 end
 function S:update(s)
- self.state=s;if self.panel.Visible then ProgressUI.update(self.progressUI,s,self.page)end;self.strip.Visible=not s.harbor;local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished");self.loungeButton.Visible=ready;self.careerButton.Visible=ready
- self.menuButton.Visible=ready
- -- Only four primary controls. Waiting-room utilities live in Menu.
+ self.state=s;if self.panel.Visible then ProgressUI.update(self.progressUI,s,self.page)end;self.strip.Visible=not s.harbor
+ local p=nil;local nameBy={};local byId={};local aboard={}
+ for _,q in ipairs(s.players)do nameBy[q.id]=q.name;byId[q.id]=q;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q)end end
+ local ready=not s.tutorial and (s.phase=="lobby" or s.phase=="finished")
+ local quick=not s.harbor and s.phase=="dive" and p~=nil and p.status=="aboard"
+ self.quick=quick;self.loungeButton.Visible=ready;self.careerButton.Visible=ready;self.menuButton.Visible=ready or quick
+ local small=Rules.smallCrew(s.players);local kind=p and Layout.kind(p.id,p.animal,p.suit)
+ for i,b in ipairs(self.quickButtons)do b.Visible=quick;b.Text=Rules.reactionText(Rules.quickCodes[i],kind,small)end
+ -- One row of four voluntary comments + Menu while choosing. Utilities
+ -- remain available from Menu; Rescue keeps its existing observer controls.
  self.lookButton.Parent=self.menuPage;self.careerButton.Parent=self.menuPage
- for i,b in ipairs({self.lookButton,self.careerButton,self.deckButton,self.helpButton})do
-  if ready or i<=2 then b.Parent=self.menuPage;b.Position=UDim2.new(.02,0,0,(i-1)*48);b.Size=UDim2.new(.96,0,0,44);b.TextSize=14
-  else b.Parent=self.strip end
+ local menuButtons=ready and {self.lookButton,self.careerButton,self.deckButton,self.helpButton} or quick and {self.chatButton,self.scoresButton,self.deckButton,self.helpButton} or {}
+ local inMenu={};for i,b in ipairs(menuButtons)do inMenu[b]=true;b.Parent=self.menuPage;b.Position=UDim2.new(.02,0,0,(i-1)*48);b.Size=UDim2.new(.96,0,0,44);b.TextSize=14 end
+ for _,b in ipairs({self.chatButton,self.scoresButton,self.deckButton,self.helpButton})do if not inMenu[b]then b.Parent=self.strip end end
+ if not quick then
+  local buttons=ready and {self.loungeButton,self.scoresButton,self.chatButton,self.menuButton} or {self.chatButton,self.scoresButton,self.deckButton,self.helpButton}
+  for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
  end
- local buttons=ready and {self.loungeButton,self.scoresButton,self.chatButton,self.menuButton} or {self.chatButton,self.scoresButton,self.deckButton,self.helpButton}
- for i,b in ipairs(buttons)do local n=#buttons;b.Position=UDim2.fromScale((i-1)/n,0);b.Size=UDim2.fromScale(1/n-.008,1)end
- if not ready and (self.page=="lounge" or self.page=="career" or self.page=="menu")then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)
- local p=nil;local nameBy={};local aboard={}
+ if not ready and (self.page=="lounge" or self.page=="career" or self.page=="menu" and not quick)then self.panel.Visible=false end;LobbyUI.update(self.lounge,s)
+ if s.harbor then self.quickFeed.Visible=false end
  if ready then
   local data=s.career or {};local stats=s.logbook or {};local bits={tostring(stats.matches),tostring(s.logbookSaved),tostring(data.online),tostring(data.practice),tostring(s.recentRecap and s.recentRecap.id)};for _,r in ipairs(data.rivals or {})do table.insert(bits,r.id..":"..r.wins..":"..r.losses..":"..r.ties)end;local k=table.concat(bits,"|")
   if self.careerKey~=k then self.careerKey=k;for _,v in ipairs(self.careerScroll:GetChildren())do if v:IsA("GuiObject")then v:Destroy()end end
@@ -179,7 +200,6 @@ function S:update(s)
    line("CAREER • "..(s.careerTitle or "New Diver"),C(36,84,105));line("Expeditions "..(stats.matches or 0).."  |  Wins / ties "..(stats.wins or 0));line("Best "..(stats.best or 0).." pts  |  Deepest "..(stats.deepest or 0).."m");line("Solo escapes "..(stats.solos or 0).."  |  Implosions "..(stats.implosions or 0));line("Online "..(data.online or 0).."  |  Practice "..(data.practice or 0));line("Close calls "..(stats.closeCalls or 0).."  |  Solo launches "..(stats.soloLaunches or 0));line(s.logbookSaved and "Saved" or "Not saved yet",C(36,84,105));local recap=s.recentRecap;if recap then line("LAST EXPEDITION • "..(recap.practice and "Practice" or "Online"),C(36,84,105));line(tostring(recap.total).." pts • Place "..tostring(recap.rank).." • "..recap.deepest.."m deepest");line(recap.banked.." safe • "..recap.lost.." lost • "..recap.bonuses.." bonus points");for _,d in ipairs(recap.dives)do line("Dive "..d.round.." • "..(d.outcome=="escaped" and (d.depth.."m / +"..d.points.." pts") or d.outcome=="lost" and (d.depth.."m / implosion") or "Not played").." • "..d.total.." total",d.outcome=="lost" and C(126,78,87) or nil)end;line("Biggest missed score: "..recap.biggestLoss.." pts • Last aboard escapes: "..recap.lastAboard)end;line("Rivals · last 100 matches",C(36,84,105));if #(data.rivals or {})==0 then line("Complete an online match to add rivals.")end;for _,r in ipairs(data.rivals or {})do line(r.name.."  •  "..r.wins.." W / "..r.losses.." L / "..r.ties.." T")end
   end
  end
- for _,q in ipairs(s.players) do nameBy[q.id]=q.name;if q.id==self.id then p=q end;if q.status=="aboard" then table.insert(aboard,q) end end
  self.unlocked=s.unlockedVictories or {confetti=true};local unlockKey="";local ownedKeys={};for v,owned in pairs(self.unlocked)do if owned then table.insert(ownedKeys,v)end end;table.sort(ownedKeys);unlockKey=table.concat(ownedKeys,";");local unlockChanged=unlockKey~=self.unlockKey;self.unlockKey=unlockKey;local lobby=s.phase=="lobby" or s.phase=="finished";self.lookButton.Visible=ready
  if not lobby and self.page=="look" then self.panel.Visible=false end
  if lobby and p then local k=tostring(p.animal)..":"..tostring(p.suit)..":"..tostring(p.accessory)..":"..tostring(p.pod)..":"..tostring(p.victory);if self.lookKey~=k then self.lookKey=k;local a,c=Layout.kind(p.id,p.animal,p.suit);self.animal=table.find(Rules.animals,a) or 1;self.suit=c;self.accessory=table.find(Rules.accessories,p.accessory) or 1;self.pod=table.find(Rules.pods,p.pod) or 1;self.victory=table.find(Rules.victories,p.victory) or 1;self.savedLook={animal=self.animal,suit=self.suit,accessory=self.accessory,pod=self.pod,victory=self.victory};self.refresh()elseif unlockChanged and self.panel.Visible and self.page=="look" then self.refresh()end end
@@ -201,7 +221,14 @@ function S:update(s)
    for _,milestone in ipairs({{"First Expedition",l.matches>=1},{"Into the Abyss",l.deepest>=600},{"Last Aboard Legend",l.solos>=1},{"Captain",l.wins>=1},{"Veteran",l.dives>=60}}) do line((milestone[2] and "✓ " or "○ ")..milestone[1],milestone[2] and C(147,112,58) or C(58,103,117)) end
   else line("No dives yet.") end
  end
- local messages={};for i=math.max(1,#(s.messages or {})-2),#(s.messages or {}) do local m=s.messages[i];table.insert(messages,(nameBy[m.player] or "Diver")..": "..(Rules.reactions[m.code] or ""))end;self.feed.Text=#messages>0 and table.concat(messages,"\n") or "No messages"
+ local messages={};self.latestQuick=nil
+ for i,m in ipairs(s.messages or {})do
+  local q=byId[m.player];local speaker=q and Layout.kind(q.id,q.animal,q.suit)
+  local line=(nameBy[m.player] or "Diver")..": "..Rules.reactionText(m.code,speaker,small)
+  if i>=#s.messages-2 then table.insert(messages,line)end
+  if Rules.quickIndex(m.code)then self.latestQuick={text=line,at=m.at}end
+ end
+ self.feed.Text=#messages>0 and table.concat(messages,"\n") or "No messages"
  local key=tostring(s.revision)..":"..s.phase..":"..s.round
  if key~=self.key then self.key=key;self.winnerArt=nil
   for _,v in ipairs(self.scoreScroll:GetChildren()) do if v:IsA("GuiObject") then v:Destroy() end end
@@ -228,6 +255,12 @@ function S:update(s)
  if self.phaseKey~=phaseKey then self.phaseKey=phaseKey end -- Main closes optional drawers on a new compact timed choice.
  if live.watching and live.escaped and not s.tutorial and not self.rescueOpened then self.rescueOpened=true;if not(self.panel.Visible and self.page=="deck")then self.open("deck","Rescue")end end
  if self.wasWatching and not live.watching and self.page=="deck" then self.panel.Visible=false end;self.wasWatching=live.watching
+end
+function S:showQuickFeed(region,enabled)
+ local m=self.latestQuick
+ local show=enabled and m and type(m.at)=="number" and workspace:GetServerTimeNow()-m.at<3.2
+ self.quickFeed.Visible=show==true
+ if show then self.quickFeed.Text=m.text;self.quickFeed.Position=UDim2.fromOffset(region.x,region.y+region.h-20);self.quickFeed.Size=UDim2.fromOffset(region.w,20)end
 end
 function S:frame(reduced)if self.panel.Visible then if self.page=="look" then VictoryArt.frame(self.victoryPreview,reduced) elseif self.page=="scores" then VictoryArt.frame(self.winnerArt,reduced) elseif self.page=="deck" then RescueParty.frame(self.party,reduced)end end end
 return S

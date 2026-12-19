@@ -329,3 +329,53 @@ local megaIds={};for i=1,100 do megaIds[i]=string.format("%03d",i)end
 local visible=DM.visiblePods(megaIds,"100");assert(#visible==12 and visible[1]=="100" and #megaIds==100)
 assert(#DM.visiblePods({"a","b"},"b")==2 and DM.visiblePods({"a","b"},"b")[1]=="b")
 print("Checkpoint beats and bounded public pod display OK")
+
+
+-- Crew-first camera and four public bluff intents, without choice leakage.
+do
+ local M=require("../src/shared/MobileLayout")
+ local L=require("../src/shared/CrewLayout")
+ for _,size in ipairs({{570,240},{667,284},{780,320},{844,350},{390,650},{320,480},{768,1024},{1280,720},{1920,1080}})do
+  local plan=M.plan(size[1],size[2])
+  local cabin,ext=M.sceneRegions(plan,true,true)
+  local disjoint=cabin.x+cabin.w<=ext.x or ext.x+ext.w<=cabin.x or cabin.y+cabin.h<=ext.y or ext.y+ext.h<=cabin.y
+  assert(disjoint and cabin.w*cabin.h>ext.w*ext.h*2,"exterior must not cover the crew")
+  for _,region in ipairs({cabin,ext})do assert(region.x>=0 and region.x+region.w<=plan.w and region.y>=plan.sceneTop and region.y+region.h<=plan.sceneBottom and region.h>=1)end
+  local full,empty=M.sceneRegions(plan,false,true);assert(full.w==empty.w and full.h==empty.h)
+  local whole,hidden=M.sceneRegions(plan,true,false);assert(not hidden and whole.w==plan.w-8)
+  local bar=M.quickBar(plan);assert(bar.tap>=44 and bar.height>=44 and bar.menu>=44 and bar.tap*4+bar.gap*4+bar.menu<=bar.width)
+  for _,n in ipairs({1,3,8,32,100})do
+   local crew={};for i=1,n do table.insert(crew,{id=tostring(i)})end
+   local stage=M.stage(crew,"1",nil,plan.compact and M.stageLimit(plan.w/plan.h) or nil)
+   local cx,cy,w,h=M.cameraRegion(plan,cabin,0,36,plan.w,plan.h+36,#stage<n or n>8)
+   assert(cx>0 and cx<1 and cy>0 and cy<1 and w>0 and h>0)
+   local fit=M.fit(L.seats(stage),plan.w/(plan.h+36),h,w)
+   assert(fit and fit.distance>=13 and fit.distance<350)
+   assert(table.find(stage,crew[1]))
+  end
+ end
+ local q=R.new(100,function()return .99 end,function()return .5 end)
+ for i=1,3 do assert(R.add(q,tostring(i),"Crew "..i,false))end
+ assert(#R.quickCodes==4 and not R.react(q,"1",R.quickCodes[1],0))
+ assert(R.start(q,"1",0))
+ assert(R.choose(q,"1",q.match,q.round,q.turn,"escape",1,.1))
+ assert(R.react(q,"1","bluff_stay",.2),"bluff may disagree with choice")
+ assert(not R.react(q,"1","urge_go",.3),"public reaction rate limit")
+ assert(R.react(q,"2","bluff_go",.4))
+ assert(q.choices["1"].choice=="escape" and q.choices["2"]==nil)
+ local pub=R.snapshot(q,nil);assert(pub.choices==nil and pub.ownChoice==nil and pub.fragility==nil)
+ assert(pub.messages[1].code=="bluff_stay" and pub.messages[1].player=="1" and pub.messages[1].choice==nil)
+ assert(not R.react(q,"2","custom text",2))
+ assert(R.react(q,"1","urge_stay",2) and R.react(q,"2","urge_go",2))
+ assert(R.smallCrew(pub.players))
+ for i=4,9 do assert(R.add(q,tostring(i),"Late",false))end
+ assert(R.smallCrew(q.players),"late spectators do not change small-crew wording")
+ local nine={};for i=1,9 do nine[i]={status="aboard"}end;assert(not R.smallCrew(nine))
+ for _,code in ipairs(R.quickCodes)do
+  local seen={};for _,kind in ipairs(R.animals)do local line=R.reactionText(code,kind,true);assert(#line>0 and #line<=27 and not seen[line],kind.." missing unique voice for "..code);seen[line]=true;assert(R.reactionText(code,kind,false)==R.reactions[code])end
+  assert(R.reactionText(code,"unknown",true)==R.reactions[code])
+ end
+ assert(R.advance(q,q.deadline));assert(q.players["1"].status=="escaped")
+ assert(not R.react(q,"1","bluff_go",8),"escaped diver must not claim an active bluff")
+end
+print("Crew-first split viewport, five touch targets, fifteen unique animal voices, four public bluff intents and private decision isolation passed")

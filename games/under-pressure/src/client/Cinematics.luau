@@ -4,6 +4,7 @@ local Players=game:GetService("Players")
 local TweenService=game:GetService("TweenService")
 local Layout=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CrewLayout"))
 local Animal=require(script.Parent:WaitForChild("AnimalCrew"))
+local Rules=require(game:GetService("ReplicatedStorage").Shared:WaitForChild("Rules"))
 local Mobile=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MobileLayout"))
 local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
 local Themes=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CabinThemes"))
@@ -73,8 +74,19 @@ function F.update(self,s)
  local depth=s.depth or 100
  self.zone=depth>=600 and 4 or depth>=400 and 3 or depth>=200 and 2 or 1
  self.depth=depth
- self.phase=s.phase;self.round=s.round
- for _,m in ipairs(s.messages or {}) do if m.id>self.reactionId then self.reactionId=m.id;self.emotions[m.player]={code=m.code,untilAt=os.clock()+1.5}end end
+ self.phase=s.phase;self.round=s.round;self.smallCrew=Rules.smallCrew(s.players)
+ local scope=tostring(s.match)..":"..tostring(s.tutorial==true)
+ if self.reactionScope~=scope then self.reactionScope=scope;self.reactionId=0;self.emotions={}end
+ local now=Workspace:GetServerTimeNow()
+ for _,m in ipairs(s.messages or {}) do
+  if m.id>self.reactionId then
+   self.reactionId=m.id
+   local quick=Rules.quickIndex(m.code)~=nil
+   local duration=quick and 3.2 or 1.5
+   local remaining=math.clamp(duration-math.max(0,now-(m.at or now)),0,duration)
+   if remaining>0 then self.emotions[m.player]={code=m.code,untilAt=os.clock()+remaining,quick=quick}end
+  end
+ end
  Worlds.set(self.world,s.round);if self.sea then self.sea.Color=Worlds.color(s.round,depth)end
  self.stress=math.clamp((depth-100)/600,0,1)
  local revision=tostring(s.match)..":"..tostring(s.revision)
@@ -126,7 +138,28 @@ function F.update(self,s)
  local few=s.phase=="dive" and self.total>=1 and self.total<=4
  self.finalFew=few;self.paint=s.ship or "classic"
 end
-function F.frame(self,reduced,depth)
+-- The existing nameplate carries a short public line for small crews.
+-- No extra per-player rig or GUI allocation for Mega Dive.
+local function speech(rig,line,width)
+ local tag=rig.tag;if not tag or not tag.Parent then return end
+ local name=tag:FindFirstChild("DiverName") or tag:FindFirstChildOfClass("TextLabel")
+ if not name then return end;name.Name="DiverName"
+ local bubble=tag:FindFirstChild("QuickSpeech")
+ if line and line~="" then
+  if not bubble then
+   bubble=Instance.new("TextLabel");bubble.Name="QuickSpeech";bubble.BackgroundColor3=C(250,238,199);bubble.BackgroundTransparency=.03;bubble.TextColor3=C(33,63,78);bubble.Font=Enum.Font.GothamBold;bubble.TextWrapped=true;bubble.TextScaled=true;bubble.Parent=tag
+   local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,7);corner.Parent=bubble
+   local cap=Instance.new("UITextSizeConstraint");cap.MinTextSize=10;cap.MaxTextSize=14;cap.Parent=bubble
+  end
+  tag.Size=UDim2.fromOffset(math.clamp((width or 116)-6,64,128),42)
+  name.Position=UDim2.fromOffset(0,0);name.Size=UDim2.new(1,0,0,18)
+  bubble.Position=UDim2.fromOffset(0,20);bubble.Size=UDim2.new(1,0,0,22);bubble.Text=line;bubble.Visible=true
+ else
+  if bubble then bubble.Visible=false end
+  tag.Size=UDim2.fromOffset(104,20);name.Position=UDim2.new();name.Size=UDim2.fromScale(1,1)
+ end
+end
+function F.frame(self,reduced,depth,speechWidth)
  local t=os.clock()
  if t-self.lastFrame<(#self.seats>32 and .12 or #self.seats>12 and .075 or .05) then return end
  self.lastFrame=t
@@ -138,9 +171,10 @@ function F.frame(self,reduced,depth)
    local q=seat
    if not reduced and #self.seats<=12 and rig.fromSeat and rig.seatChanged then local a=math.clamp((t-rig.seatChanged)/.48,0,1);local ease=1-(1-a)^3;local old=rig.fromSeat;q={player=seat.player,x=old.x+(seat.x-old.x)*ease,y=old.y+(seat.y-old.y)*ease,z=old.z+(seat.z-old.z)*ease,scale=old.scale+(seat.scale-old.scale)*ease,row=seat.row,col=seat.col};if a>=1 then rig.fromSeat=nil end else rig.fromSeat=nil end
    if math.abs((rig.scale or 0)-q.scale)>.0001 then rig.model:ScaleTo(q.scale);rig.scale=q.scale end;rig.drawSeat=q
-   local em=self.emotions[seat.player.id];local expression=em and em.untilAt>t and em.code or nil
+   local em=self.emotions[seat.player.id];local expression=em and em.untilAt>t and Rules.quickEmotion(em.code) or nil
    if self.finalFew and not expression then local beat=math.floor(clock*.65+seat.col*1.7)%5;expression=beat==0 and "salute" or beat==2 and "panic" or nil end
    Animal.pose(rig,q,clock,self.stress,reduced,#self.seats,expression)
+    if self.smallCrew and self.phase=="dive" and em and em.quick and em.untilAt>t then speech(rig,Rules.reactionText(em.code,rig.kind,true),speechWidth)elseif rig.tag:FindFirstChild("QuickSpeech") then speech(rig,nil,speechWidth)end
   end
  end
  if self.needle then

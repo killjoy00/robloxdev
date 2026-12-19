@@ -7,6 +7,7 @@ local Worlds=require(script.Parent:WaitForChild("DestinationArt"))
 local Players=game:GetService("Players")
 local E={}
 local Motion=require(game:GetService("ReplicatedStorage").Shared:WaitForChild("DiveMotion"))
+local Mobile=require(RS.Shared:WaitForChild("MobileLayout"))
 local C=Color3.fromRGB
 local function part(parent,name,size,pos,color,shape)
  local p=Instance.new("Part");p.Name=name;p.Anchored=true;p.CanCollide=false;p.CanQuery=false;p.CanTouch=false;p.CastShadow=false;p.Material=Enum.Material.SmoothPlastic;p.Size=size;p.CFrame=CFrame.new(pos);p.Color=color;p.Shape=shape or Enum.PartType.Ball;p.Parent=parent;return p
@@ -21,7 +22,7 @@ function E.new(gui,id)
  local frame=Instance.new("Frame");frame.Name="OutsideCamera";frame.AnchorPoint=Vector2.new(0,1);frame.Position=UDim2.new(.035,0,.98,-237);frame.Size=UDim2.fromOffset(145,90);frame.BackgroundColor3=C(34,101,135);frame.Visible=false;frame.Parent=gui
  local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,10);c.Parent=frame
  local stroke=Instance.new("UIStroke");stroke.Color=C(152,222,220);stroke.Thickness=2;stroke.Parent=frame
- local caption=Instance.new("TextButton");caption.Size=UDim2.new(1,0,0,20);caption.Text="OUTSIDE  ▾";caption.TextSize=10;caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,242,206);caption.BackgroundTransparency=1;caption.Parent=frame
+ local caption=Instance.new("TextLabel");caption.Name="ExteriorLabel";caption.Size=UDim2.new(1,0,0,18);caption.Text="OUTSIDE";caption.TextSize=10;caption.Font=Enum.Font.GothamBold;caption.TextColor3=C(255,242,206);caption.BackgroundTransparency=1;caption.Parent=frame
  local view=Instance.new("ViewportFrame");view.Position=UDim2.fromOffset(0,20);view.Size=UDim2.new(1,0,1,-20);view.BackgroundColor3=C(66,164,201);view.Ambient=C(100,127,151);view.LightColor=C(255,236,199);view.LightDirection=Vector3.new(-1,-1,-1);view.Parent=frame
  local world=Instance.new("WorldModel");world.Parent=view;local camera=Instance.new("Camera");camera.CFrame=CFrame.lookAt(Vector3.new(0,2,17),Vector3.new(0,0,0));camera.FieldOfView=43;camera.Parent=view;view.CurrentCamera=camera
  local sub=vessel(world,"classic")
@@ -33,32 +34,26 @@ function E.new(gui,id)
   self.beams[side]=beam
  end
  for i=1,24 do local q=part(world,"Collapse bubble",Vector3.one*.15,Vector3.zero,C(198,242,230));q.Transparency=1;self.burst[i]=q end
- caption.Activated:Connect(function()self.collapsed=not self.collapsed;E.resize(self,self.plan)end)
  return self
 end
 function E.resize(self,plan)
- plan=plan or require(RS.Shared.MobileLayout).plan(1024,768);self.plan=plan
- if self.collapsed==nil then self.collapsed=false end
- self.wasCompact=plan.compact
- local compact=plan.compact
- -- Exterior is the primary camera, taking the clear band above the controls.
- -- Cabin remains one tap away. Never cover the decision console.
- self.frame.AnchorPoint=Vector2.new(.5,0);self.frame.Position=UDim2.new(.5,0,0,plan.sceneTop)
- self.frame.Size=UDim2.fromOffset(math.min(compact and 680 or 1180,math.floor(plan.w*.96)),plan.sceneHeight)
- self.caption.Parent=self.gui;self.caption.Position=UDim2.new(.98,-104,0,1);self.caption.Size=UDim2.fromOffset(104,44)
- self.caption.BackgroundColor3=C(25,70,90);self.caption.BackgroundTransparency=.03;self.caption.TextSize=13;self.caption.ZIndex=6
- self.view.Position=UDim2.fromOffset(0,0);self.view.Size=UDim2.fromScale(1,1)
- self.caption.Text=self.collapsed and "Outside" or "Cabin"
- self.view.Visible=not self.collapsed;E.show(self,self.visible)
+ plan=plan or Mobile.plan(1024,768);self.plan=plan
+ local _,region=Mobile.sceneRegions(plan,not self.empty,true)
+ self.frame.AnchorPoint=Vector2.zero;self.frame.Position=UDim2.fromOffset(region.x,region.y)
+ self.frame.Size=UDim2.fromOffset(region.w,region.h);self.frame.ClipsDescendants=true
+ self.caption.Position=UDim2.fromOffset(0,0);self.caption.Size=UDim2.new(1,0,0,18)
+ self.view.Position=UDim2.fromOffset(0,18);self.view.Size=UDim2.new(1,0,1,-18)
+ self.beatLabel.AnchorPoint=Vector2.new(.5,1);self.beatLabel.Position=UDim2.new(.5,0,1,-2);self.beatLabel.Size=UDim2.new(.94,0,0,math.min(21,math.max(15,region.h-20)))
+ self.caption.Text="OUTSIDE";self.view.Visible=true;E.show(self,self.visible)
 end
 function E.show(self,visible)
  self.visible=visible==true
- self.frame.Visible=self.visible and not self.collapsed
+ self.frame.Visible=self.visible
  self.caption.Visible=self.visible
 end
 function E.setEmpty(self,empty)
  if self.empty==empty then return end;self.empty=empty
- if empty then self.collapsed=false end;if self.plan then E.resize(self,self.plan) end
+ if self.plan then E.resize(self,self.plan) end
 end
 function E.update(self,s)
  local ready=s.phase=="lobby" or s.phase=="finished";if self.ready~=ready then self.ready=ready;E.resize(self,self.plan)end
@@ -76,9 +71,9 @@ function E.update(self,s)
 end
 function E.frame(self,s,depth,reduced)
  local now=os.clock();if now-self.lastFrame<.06 then return end;self.lastFrame=now
- if not self.frame.Visible or self.collapsed then return end
+ if not self.frame.Visible then return end
  local age=math.max(0,now-self.at);local fraction=s.phase=="dive" and math.clamp(1-(s.deadline-workspace:GetServerTimeNow())/math.max(.1,s.deadline-s.started),0,1) or 0
- local beat=Motion.beat(s.phase,fraction,age,self.launchCount,self.failed);local labels={ready="Ready room",approach="Approaching checkpoint",decision="Checkpoint · choose now",release=self.launchCount.." pod"..(self.launchCount==1 and "" or "s").." released",collapse="Hull collapsed",complete="Dive complete"};self.beatLabel.Text=labels[beat];self.beatLabel.BackgroundColor3=beat=="collapse" and C(110,55,56) or beat=="release" and C(36,103,82) or C(26,70,87)
+ local beat=Motion.beat(s.phase,fraction,age,self.launchCount,self.failed);local labels={ready="Ready room",approach="Descending",decision="Checkpoint",release=self.launchCount.." pod"..(self.launchCount==1 and "" or "s").." released",collapse="Hull collapsed",complete="Dive complete"};self.beatLabel.Text=labels[beat];self.beatLabel.BackgroundColor3=beat=="collapse" and C(110,55,56) or beat=="release" and C(36,103,82) or C(26,70,87)
  if self.plan then
   local size=self.view.AbsoluteSize;local aspect=math.max(.25,size.X/math.max(1,size.Y))
   local tan=math.tan(math.rad(21.5));local dist=math.max(17,6/(tan*aspect)+2,4.6/tan+2)

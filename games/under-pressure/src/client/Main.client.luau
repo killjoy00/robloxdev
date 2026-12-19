@@ -5,7 +5,7 @@ local Workspace=game:GetService("Workspace")
 local player=Players.LocalPlayer
 local GuiService=game:GetService("GuiService")
 local Mobile=require(RS:WaitForChild("Shared"):WaitForChild("MobileLayout"))
-local layout=Mobile.plan(1024,768);local layoutKey="";local fullY,fullH=0,768
+local layout=Mobile.plan(1024,768);local layoutKey="";local fullX,fullY,fullW,fullH=0,0,1024,768
 local remotes=RS:WaitForChild("UnderPressure")
 local command=remotes:WaitForChild("Command")
 local event=remotes:WaitForChild("State")
@@ -282,8 +282,9 @@ local function responsive()
  if key==layoutKey then return end
  layoutKey=key;layout=Mobile.plan(dims.X,dims.Y);cameraPose=nil
  local ok,rect,safe=pcall(function()return GuiService:GetInsetArea(Enum.ScreenInsets.None),GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)end)
+ fullX=ok and math.max(0,safe.Min.X-rect.Min.X) or 0;fullW=ok and (rect.Max.X-rect.Min.X) or layout.w
  fullY=ok and math.max(0,safe.Min.Y-rect.Min.Y) or 0;fullH=ok and (rect.Max.Y-rect.Min.Y) or layout.h
- if fullH<=0 then fullH=layout.h end
+ if fullH<=0 then fullH=layout.h end;if fullW<=0 then fullW=layout.w end
  local compact,short=layout.compact,layout.short
  panel.Position=UDim2.new(.5,0,1,-4);panel.Size=UDim2.new(compact and .97 or .94,0,0,layout.console);limit.MaxSize=Vector2.new(compact and 850 or 700,layout.console)
  panel.BackgroundTransparency=Mobile.backgroundTransparency(compact and .10 or .025,preferredTransparency);corner.CornerRadius=UDim.new(0,compact and 11 or 22)
@@ -401,7 +402,11 @@ RunService.RenderStepped:Connect(function(dt)
  outcome.frame.Visible=showOutcome;panel.Visible=showConsole
  if cinematic:configure(layout.compact,layout.w/layout.h,social.watching and social.focus or nil) then cinematic:update(s);cameraPose=nil end
  Exterior.setEmpty(outside,#cinematic.seats==0);Exterior.show(outside,not showOutcome and not social.panel.Visible and (s.phase=="dive" or s.phase=="break" or (s.phase=="finished" and s.last and s.last.imploded==true)))
- if not outside.frame.Visible then cinematic:frame(fx.reduced,liveDepth)end;Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
+ local cabinRegion=Mobile.sceneRegions(layout,#cinematic.seats>0,outside.frame.Visible)
+  local feed=s.phase=="dive" and not showOutcome and not social.panel.Visible and (cinematic.total>#cinematic.seats or not cinematic.smallCrew)
+  social:showQuickFeed(cabinRegion,feed)
+  cinematic:frame(fx.reduced,liveDepth,math.floor(cabinRegion.w/math.max(1,math.min(#cinematic.seats,4))))
+  Exterior.frame(outside,s,liveDepth,fx.reduced);Audio.frame(audio,s,remain,id);social:frame(fx.reduced);Outcome.frame(outcome,fx.reduced)
  local camera=Workspace.CurrentCamera;if camera then
   local t=fx.reduced and 0 or os.clock();local viewport=camera.ViewportSize
   local aspect=math.max(.35,viewport.X/math.max(1,viewport.Y))
@@ -418,19 +423,21 @@ RunService.RenderStepped:Connect(function(dt)
   if focusSeat then local seat=focusSeat;aim=Vector3.new(seat.x,seat.y+2*seat.scale,seat.z);distance=math.max(13,6*seat.scale/(math.tan(math.rad(34))*aspect)+3) end
   camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=68
   local pos=focusSeat and (aim+Vector3.new(0,2.3,distance)) or few and (aim+Vector3.new(finalAngle,3.8,distance)) or Vector3.new(0,14.5,aim.Z+distance)
-  if layout.compact then
-   local _,clear=Mobile.cameraBand(layout,fullY,fullH)
-    local fit=Mobile.fit(cinematic.seats,aspect,clear)
-   if fit then aim=Vector3.new(fit.x,fit.y,fit.z);distance=fit.distance;pos=aim+Vector3.new(0,math.min(6,distance*.10),distance)end
-  end
+  local cx,cy,clearW,clearH=Mobile.cameraRegion(layout,cabinRegion,fullX,fullY,fullW,fullH,feed)
+   local frameCrew=#cinematic.seats>0 and (layout.compact or outside.frame.Visible)
+   if frameCrew then
+    local fit=Mobile.fit(cinematic.seats,aspect,clearH,clearW)
+    if fit then aim=Vector3.new(fit.x,fit.y,fit.z);distance=fit.distance;pos=aim+Vector3.new(0,math.min(6,distance*.10),distance)end
+   end
   local divePitch=not fx.reduced and s.phase=="dive" and math.sin(math.pi*math.clamp(fraction/.30,0,1)) or 0
   local desired=CFrame.lookAt(pos+Vector3.new(math.sin(t*.35)*.15,math.sin(t*.6)*.10-divePitch*.24,0),aim)*CFrame.Angles(0,0,divePitch*.011)
-  if layout.compact then
-   -- Aim the actual crew into the unobstructed band above the decision console.
-   local y=Mobile.cameraBand(layout,fullY,fullH)
-   local pitch=math.clamp(math.atan((.5-y)*2*math.tan(math.rad(34))),-.24,.24)
-   desired=desired*CFrame.Angles(-pitch,0,0)
-  end
+  if frameCrew then
+    -- Recenter the actual crew in its own safe region, not behind the exterior.
+    local tangent=math.tan(math.rad(34))
+    local pitch=math.clamp(math.atan((.5-cy)*2*tangent),-.40,.40)
+    local yaw=math.clamp(math.atan((cx-.5)*2*tangent*aspect),-.48,.48)
+    desired=desired*CFrame.Angles(-pitch,yaw,0)
+   end
   local dk=tostring(s.match)..":"..tostring(s.round)..(layout.compact and ":"..tostring(#cinematic.seats)..":"..tostring(cinematic.stageFocus) or "");if fx.reduced or not cameraPose or cameraDive~=dk then cameraPose=desired;cameraDive=dk else cameraPose=cameraPose:Lerp(desired,1-math.exp(-math.min(dt,.1)*8))end;camera.CFrame=cameraPose;camera.Focus=CFrame.new(aim)
  end
  local launchDue=s.phase=="lobby" and s.arrival and s.arrival.due or s.phase=="finished" and s.rematch and s.rematch.due
@@ -448,7 +455,7 @@ RunService.RenderStepped:Connect(function(dt)
  else stay.BackgroundColor3=Color3.fromRGB(114,194,174);escape.BackgroundColor3=Color3.fromRGB(204,227,219);panel.BackgroundColor3=Color3.fromRGB(244,244,226);panelStroke.Color=Color3.fromRGB(102,165,164)
  end
  if s.phase=="dive" then
-  title.Text="Hull: "..names[stage+1]..(outside.collapsed and layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
+  title.Text="Hull: "..names[stage+1]..(layout.compact and cinematic.total>#cinematic.seats and (" · Cabin "..#cinematic.seats.."/"..cinematic.total) or "")
  end
  if training then if s.phase=="finished" then depth.Text="One guided dive complete" elseif s.phase=="lobby" then depth.Text="Practice only · no career progress"end;lessonLabels()end
  -- Bounded acknowledgement after the actual personal receipt was displayed; never reports choices.

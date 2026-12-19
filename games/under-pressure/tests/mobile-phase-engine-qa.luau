@@ -62,8 +62,13 @@ for round=1,6 do
  local s=snap();local show,console=push(s)
  check(s.phase=="dive" and s.round==round and console and not show,"decision not available")
  check(#L.roster(s)==3,"round roster incorrect")
- check(exterior.frame.Visible and not exterior.collapsed,"outside must be default in each new dive")
- check(exterior.frame.Size.Y.Offset==plan.sceneHeight and exterior.caption.Size.Y.Offset==44,"exterior must fit clear band")
+ check(exterior.frame.Visible,"secondary outside view missing")
+ local cabin,ext=M.sceneRegions(plan,true,true)
+  check(exterior.frame.Position.X.Offset==ext.x and exterior.frame.Position.Y.Offset==ext.y and exterior.frame.Size.X.Offset==ext.w and exterior.frame.Size.Y.Offset==ext.h,"outside must match reserved region")
+  check(cabin.x+cabin.w<=ext.x or ext.y+ext.h<=cabin.y,"exterior covered crew")
+  check(#social.quickButtons==4 and social.menuButton.Visible and social.chatButton.Parent==social.menuPage,"quick comments or Menu missing")
+  for i,b in ipairs(social.quickButtons)do check(b.Visible and b.Parent==social.strip and b.Size.Y.Offset>=44 and b.Size.X.Offset>=44 and b.Name=="Quick_"..R.quickCodes[i],"quick comment target")end
+  check(social.scoresButton.Parent==social.menuPage and social.deckButton.Parent==social.menuPage,"utility access lost")
  local Worlds=require(Client.DestinationArt);local sample=exterior.worldArt.flow[1];Worlds.frame(exterior.worldArt,100,false,0);local y0=sample.q.Position.Y;Worlds.frame(exterior.worldArt,140,false,0);check(sample.q.Position.Y>y0,"terrain must rise relative to descending vessel")
  check(not social.watching and not social.party.gameBox.Visible,"aboard player offered rescue game")
  roll=.999
@@ -71,7 +76,7 @@ for round=1,6 do
   choice(id,"escape");choice("1002","stay");choice("1003","stay");s=advance()
   show,console=push(s);escapes+=1
   check(s.phase=="dive" and social.watching and social.party.canPlay and not social.party.gameBox.Visible and console and not show,"escape did not offer optional spectator game")
-  check(#exterior.pods==1,"escaped diver pod missing")
+  check(#exterior.pods==1,"escaped diver pod missing");for _,b in ipairs(social.quickButtons)do check(not b.Visible,"escaped diver still offered active bluffs")end
   check(social.panel.Visible and social.page=="deck","rescue did not auto-open")
   check(social.party.live.Visible and #social.party.liveRigs==2 and string.find(social.party.liveText.Text,"pts to bank",1,true)~=nil,"public live rescue missing")
   social.panel.Visible=false;push(s);check(not social.panel.Visible,"dismissed rescue reopened automatically")
