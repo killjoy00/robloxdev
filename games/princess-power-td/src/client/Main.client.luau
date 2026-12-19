@@ -225,7 +225,7 @@ end
 local function updatePost(p)
 	local ui=matchUI
 	local lane,pos=C.pad(p)
-	ui.doll.Position=UDim2.fromScale(px(pos),py(lane,pos)+(if lane==1 then -.30 else .27))
+	ui.doll.Position=UDim2.fromScale(px(pos),py(lane,pos)+(if lane==1 then .105 else -.105))
 end
 local function drawRoad()
 	local ui=matchUI
@@ -262,7 +262,10 @@ local function setupMatch()
 	board.ClipsDescendants=true
 	local note=label(board,"",UDim2.new(1,-12,0,46),UDim2.fromOffset(6,1),13,color.text,true)
 	note.ZIndex=3
-	local gate=label(board,"GATE",UDim2.fromOffset(44,25),UDim2.fromScale(.927,.535),13,color.green,true)
+	local gate=label(board,"GATE",UDim2.fromOffset(43,28),UDim2.fromScale(.927,.535),11,color.text,true)
+	rounded(gate,6,true)
+	gate.BackgroundTransparency=0
+	gate.BackgroundColor3=hex("4B3E63")
 	gate.AnchorPoint=Vector2.new(.5,.5)
 	gate.ZIndex=3
 	local area=rounded(frame(board,UDim2.new(.2,0,0,22),UDim2.new(),hex("7E5AA3")),5)
@@ -372,7 +375,7 @@ renderMatch=function()
 	local tiara=C.gear[equipped]
 	ui.actions[1].Text=if m.move>0 then "Move\n"..math.ceil(m.move).."s" else "Move"
 	ui.actions[2].Text=if not tiara or not tiara.power then "No power" elseif m.cast>0 then "Tiara\n"..math.ceil(m.cast).."s" else "Tiara"
-	ui.actions[3].Text=if m.phase=="build" then "Next wave\n"..m.breakTime.."s" else "Next wave"
+	ui.actions[3].Text=if previewPad then "Place\n"..C.towers[selectedTower].cost elseif m.phase=="build" then "Next wave\n"..m.breakTime.."s" else "Next wave"
 	ui.actions[3].BackgroundColor3=if previewPad or m.phase=="build" then color.pink else color.card
 	ui.actions[3].TextColor3=if previewPad or m.phase=="build" then color.dark else color.text
 	ui.actions[4].Text=if confirmRetreat then "Confirm\nretreat" else "Retreat"
@@ -423,11 +426,15 @@ renderMatch=function()
 			x.ZIndex=5
 			local health=rounded(frame(x,UDim2.new(1,0,0,4),UDim2.new(0,0,1,0),color.green),2)
 			health.ZIndex=5
-			token={body=x,health=health}
+			local symbol=label(x,"",UDim2.fromScale(1,1),UDim2.new(),12,color.dark,true)
+			symbol.ZIndex=6
+			token={body=x,health=health,symbol=symbol}
 			ui.enemy[e.id]=token
 		end
 		token.body.BackgroundColor3=if e.flash then color.text elseif e.slow then hex("8FE4ED") else hex(def.color)
 		token.body.Rotation=if e.kind=="witch" then 45 elseif e.kind=="armor" then 12 else 0
+		token.symbol.Rotation=-token.body.Rotation
+		token.symbol.Text=({runner="R",armor="A",shade="S",witch="W",echo="E"})[e.kind] or ""
 		token.health.Size=UDim2.new(math.clamp(e.hp,0,1),0,0,4)
 		if token.tween then token.tween:Cancel() end
 		token.tween=TweenService:Create(token.body,TweenInfo.new(.16,Enum.EasingStyle.Linear),{Position=dst})

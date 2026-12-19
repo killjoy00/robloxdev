@@ -9,8 +9,8 @@ C.heroes = {
 }
 C.heroOrder = {"Briar", "Lumi"}
 C.gear = {
-	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near your post for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Snare: wider root. Quickthorn: quicker recharge.", color="#BEE890"},
-	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near your post for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Snare: wider frost. Quickthorn: quicker recharge.", color="#91E6FF", unlock="frost"},
+	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near your post for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#BEE890"},
+	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near your post for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#91E6FF", unlock="frost"},
 	starlight = {name="Starlight Gown", slot="dress", power=true, text="Nearby Lantern Mages splash a wider area.", next="Level 2: extend the splash bonus.", third="Reach: larger aura. Focus: greater splash.", color="#5967BB"},
 	roseguard = {name="Roseguard Dress", slot="dress", power=true, text="Hedges and Guards near your post stall longer.", next="Level 2: stalling lasts longer.", third="Reach: larger aura. Focus: longer stall.", color="#B3537F", unlock="roseguard"},
 	wanderweave = {name="Wanderweave Dress", slot="dress", power=true, text="Leave a lingering stall aura at the post you just left.", next="Level 2: add 2 seconds to the lingering aura.", third="Reach: larger aura. Focus: longer stall.", color="#7558A3", unlock="wanderweave"},
@@ -45,7 +45,7 @@ C.enemy = {
 	foot = {name="Thistle Foe", hp=24, speed=.034, bounty=5, color="#B683C5"},
 	runner = {name="Briar Runner", hp=19, speed=.052, bounty=5, color="#E9929D"},
 	armor = {name="Mirror Knight", hp=48, speed=.028, bounty=9, color="#9AAAC8", armored=true},
-	shade = {name="Mirror Knight", hp=44, speed=.038, bounty=8, color="#A08EDB", concealed=true},
+	shade = {name="Mirror Shade", hp=44, speed=.038, bounty=8, color="#A08EDB", concealed=true},
 	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF"},
 	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8"},
 }
