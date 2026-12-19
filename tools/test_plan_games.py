@@ -5,7 +5,7 @@ import unittest
 import os
 import subprocess
 import shutil
-from plan_games import validate, select, isolated_registration, ROOT
+from plan_games import validate, select, isolated_registration, tests_only_registry_edit, ROOT
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
@@ -34,7 +34,13 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual([x["game"] for x in p], ["star-run"])
         b, p = select(g, "pull_request")
         self.assertEqual(len(b), 2); self.assertEqual(p, [])
+        # Maintenance-only routing/workflow edits build every game but publish none.
         b, p = select(g, "push", ["tools/plan_games.py"])
+        self.assertEqual(len(b), 2); self.assertEqual(p, [])
+        b, p = select(g, "push", [".github/workflows/build.yml", "README.md"])
+        self.assertEqual(len(b), 2); self.assertEqual(p, [])
+        # Shared runtime/package edits still publish opt-in games.
+        b, p = select(g, "push", ["packages/runtime/module.luau"])
         self.assertEqual(len(b), 2); self.assertEqual(len(p), 1)
         self.assertEqual(select(g, "push", ["README.md"]), ([], []))
     def test_source_release_with_workflow_changes(self):
@@ -77,6 +83,18 @@ class WorkspaceTests(unittest.TestCase):
         changed = json.loads(json.dumps(self.registry))
         changed["games"][0]["auto_publish"] = False
         self.assertIsNone(isolated_registration(previous, changed, paths))
+    def test_tests_only_registry_edit(self):
+        (self.root / "games/star-run/tests/extra.luau").write_text("print('extra')")
+        updated = json.loads(json.dumps(self.registry))
+        updated["games"][0]["tests"].append("tests/extra.luau")
+        paths = ["games.json", "README.md", "tools/plan_games.py", "tools/test_plan_games.py", ""]
+        self.assertTrue(tests_only_registry_edit(self.registry, updated, paths))
+        b, p = select(validate(updated, self.root), "push", paths, tests_only_registry=True)
+        self.assertEqual(len(b), 2)
+        self.assertEqual(p, [])
+        updated_place = json.loads(json.dumps(updated))
+        updated_place["games"][0]["place_id"] = "999"
+        self.assertFalse(tests_only_registry_edit(self.registry, updated_place, paths))
     def test_manual(self):
         g = validate(self.registry, self.root)
         with self.assertRaises(ValueError): select(g, "workflow_dispatch", game="all", publish=True)
