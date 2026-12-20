@@ -335,6 +335,27 @@ do
 	assert(M.place(bad,2,"archer") and not M.setTarget(bad,2,"random") and not M.setTarget(bad,3,"last"))
 end
 
+-- Back plots by the castle (pads 4 and 8) cover both roads; other plots only their own.
+do
+	assert(C.coversBoth(4) and C.coversBoth(8) and not C.coversBoth(3) and not C.coversBoth(12))
+	local back=fixture({},{{kind="foot",lane=2,pos=.80}})
+	assert(M.place(back,4,"archer"))
+	M.tick(back,.1)
+	assert(back.towers[4].target==1 and back.enemies[1].hp<24)
+	local mid=fixture({},{{kind="foot",lane=2,pos=.63}})
+	assert(M.place(mid,3,"archer"))
+	M.tick(mid,.1)
+	assert(mid.enemies[1].hp==24)
+	-- Splash stays on the struck foe's road.
+	local splash=fixture({},{{kind="foot",lane=2,pos=.80},{kind="foot",lane=1,pos=.80}})
+	assert(M.setTarget(splash,4,"first")==false)
+	assert(M.place(splash,4,"mage") and M.setTarget(splash,4,"last"))
+	M.tick(splash,.1)
+	local hit,missed=0,0
+	for _,e in ipairs(splash.enemies) do if e.hp<24 then hit+=1 else missed+=1 end end
+	assert(hit==1 and missed==1)
+end
+
 -- Phase 4: loadouts, limits, Tier 3 paths, troops, support towers and new foes.
 do
 	local s=fixture({hero="Briar",loadout={"archer","knight"}},{})
@@ -451,4 +472,4 @@ do
 	assert(math.abs(L.studsPerPos(1)-L.studsPerPos(2))<1e-6)
 end
 
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting")
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads")

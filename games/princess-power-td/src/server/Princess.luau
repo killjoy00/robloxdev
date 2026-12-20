@@ -44,6 +44,157 @@ local cuts = {
 
 Princess.cuts = cuts
 
+-- Gown designs, after dress-up games like Royale High and Dress to Impress: each dress has
+-- its own silhouette and signature details, not just its own colour. Princess.gown builds
+-- one onto a body described by `f`; `add(props, anchor)` makes each part (welded to the
+-- avatar's "lower", "upper", "left" or "right" part, or anchored on a dress form).
+--   f.at(y)     CFrame at the body's centre line, height y, facing forward (-Z)
+--   f.topY      waist height; f.groundY floor height; f.h = topY - groundY
+--   f.waist     waist radius; f.chest / f.back front and back of the bust
+--   f.chestW    torso width; f.shoulderY shoulder height
+--   f.arms      {{anchor = "left", cf = top of the upper arm, size = arm size}, ...}
+local leaf = Color3.fromRGB(104, 160, 96)
+local up = CFrame.Angles(0, 0, math.rad(90))
+local Fabric = Enum.Material.Fabric
+
+function Princess.gown(id, gown, f, add)
+	local trim = gown:Lerp(white, .5)
+	local deep = gown:Lerp(black, .2)
+	local h, waist, topY, groundY = f.h, f.waist, f.topY, f.groundY
+	local function ring(y, r, thick, color, props)
+		local p = {Name = "Skirt", Shape = Enum.PartType.Cylinder, Size = Vector3.new(thick, r * 2, r * 2), CFrame = f.at(y) * up, Color = color}
+		for k, v in pairs(props or {}) do p[k] = v end
+		return add(p, "lower")
+	end
+	local function skirt(profile, slices, shade, from, to)
+		from, to = from or 0, to or 1
+		for i = 1, slices do
+			local t = from + (to - from) * (i - .5) / slices
+			ring(topY - h * t, profile(t), h * (to - from) / slices + .06, shade(t), {Reflectance = .04})
+		end
+	end
+	local function onSkirt(t, angle, r, out) -- a point on the skirt surface, facing out
+		return f.at(topY - h * t) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -(r + (out or 0)))
+	end
+	local function back(length, width, color, props, drop) -- a panel hanging from the shoulders
+		local p = {Name = "Cape", Size = Vector3.new(width, length, .12), CFrame = f.back * CFrame.new(0, -length / 2 + (drop or .5), .22) * CFrame.Angles(math.rad(7), 0, 0), Color = color, Material = Fabric}
+		for k, v in pairs(props or {}) do p[k] = v end
+		return add(p, "upper")
+	end
+	local function sash(color, material)
+		ring(topY + .05, waist + .07, .32, color, {Name = "Sash", Material = material or Fabric})
+	end
+
+	if id == "roseguard" then
+		-- Rose garden: tiers of overlapping petals, a leaf belt and a rose corsage.
+		local hem = waist + h * .52
+		local prof = function(t) return waist + (hem - waist) * t ^ .85 end
+		skirt(prof, 7, function(t) return gown:Lerp(black, .1 - t * .1) end)
+		for tier = 1, 3 do
+			local t = .22 + tier * .25
+			local r = prof(t)
+			local n = 8 + tier * 2
+			for i = 1, n do
+				local a = (i / n) * math.pi * 2 + tier * .35
+				add({Name = "Petal", Shape = Enum.PartType.Ball, Size = Vector3.new(r * .62, h * .3, .4),
+					CFrame = onSkirt(t, a, r * .96) * CFrame.Angles(math.rad(-14), 0, 0), Color = if i % 2 == 0 then gown:Lerp(white, .22) else gown}, "lower")
+			end
+		end
+		sash(leaf)
+		for k = 0, 2 do
+			add({Name = "Rose", Shape = Enum.PartType.Ball, Size = Vector3.one * (.5 - k * .06), CFrame = f.at(topY + .05) * CFrame.Angles(0, math.rad(-48 + k * 14), 0) * CFrame.new(0, k * .12, -waist - .2), Color = gown:Lerp(black, .25)}, "lower")
+			add({Name = "Leaf", Size = Vector3.new(.45, .08, .25), CFrame = f.at(topY - .15) * CFrame.Angles(0, math.rad(-40 + k * 16), 0) * CFrame.new(0, 0, -waist - .25) * CFrame.Angles(0, 0, math.rad(25)), Color = leaf}, "lower")
+		end
+		for _, arm in ipairs(f.arms) do
+			for k = -1, 1 do
+				add({Name = "PetalSleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.2, arm.size.Y * .35, arm.size.Z * .9),
+					CFrame = arm.cf * CFrame.Angles(0, k * 1.1, 0) * CFrame.new(0, 0, -arm.size.Z * .35), Color = gown:Lerp(white, .15)}, arm.anchor)
+			end
+		end
+		add({Name = "Neckline", Size = Vector3.new(f.chestW * .86, .14, .1), CFrame = f.chest * CFrame.new(0, 0, -.03), Color = leaf, Material = Fabric}, "upper")
+	elseif id == "wanderweave" then
+		-- Adventurer's high-low: short in front, long sweeping panels behind, a hooded
+		-- cloak and a belt with a pouch.
+		local knee = .5
+		local hem = waist + h * .42
+		local prof = function(t) return waist + (hem - waist) * t ^ .8 end
+		skirt(prof, 5, function(t) return if t > .3 then gown:Lerp(white, .18) else gown end, 0, knee)
+		ring(topY - h * knee, prof(knee) + .14, .2, trim, {Name = "Ruffle", Material = Fabric})
+		ring(topY - h * knee * .55, prof(knee * .55) + .1, .16, trim, {Name = "Ruffle", Material = Fabric})
+		local tail = h * (1 - knee) + .3
+		for k = -2, 2 do
+			add({Name = "Tail", Size = Vector3.new(prof(knee) * .9, tail, .12),
+				CFrame = f.at(topY - h * knee - tail / 2 + .2) * CFrame.Angles(0, math.rad(k * 30), 0) * CFrame.new(0, 0, prof(knee) * .95) * CFrame.Angles(math.rad(10), 0, 0),
+				Color = if k % 2 == 0 then gown else deep, Material = Fabric}, "lower")
+		end
+		local cloak = f.shoulderY - (groundY + h * .25)
+		back(cloak, f.chestW * 1.45, deep)
+		add({Name = "Hood", Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, .9, .9), CFrame = f.back * CFrame.new(0, .75, .35), Color = deep, Material = Fabric}, "upper")
+		sash(Color3.fromRGB(122, 86, 64), Enum.Material.Leather)
+		add({Name = "Buckle", Size = Vector3.new(.38, .3, .08), CFrame = f.at(topY + .05) * CFrame.new(0, 0, -waist - .1), Color = gold, Material = Enum.Material.Metal}, "lower")
+		add({Name = "Pouch", Size = Vector3.new(.5, .55, .3), CFrame = f.at(topY - .2) * CFrame.Angles(0, math.rad(55), 0) * CFrame.new(0, 0, -waist - .2), Color = Color3.fromRGB(122, 86, 64), Material = Enum.Material.Leather}, "lower")
+		for _, arm in ipairs(f.arms) do
+			add({Name = "Sleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.45, arm.size.Y * .4, arm.size.Z * 1.45), CFrame = arm.cf, Color = trim, Material = Fabric}, arm.anchor)
+		end
+	elseif id == "moon" then
+		-- Moonlit mermaid: fitted to the knee, then a tulle fishtail; a sheer star cape,
+		-- halter straps and a crescent-moon clasp.
+		local fit, flare = waist * 1.08, .66
+		local hem = waist + h * .6
+		local prof = function(t)
+			if t < flare then return fit + (t / flare) * .12 end
+			return fit + .12 + (hem - fit - .12) * ((t - flare) / (1 - flare)) ^ 1.5
+		end
+		skirt(prof, 10, function(t) return if t < flare then gown else gown:Lerp(white, (t - flare) * .9) end)
+		for i = 1, 3 do
+			local t = flare + (i - .5) / 3 * (1 - flare)
+			ring(topY - h * t, prof(t) + .25, h * (1 - flare) / 3 + .05, gown:Lerp(white, .55), {Name = "Tulle", Material = Fabric, Transparency = .5})
+		end
+		local cape = f.shoulderY - groundY - .3
+		back(cape, f.chestW * 1.8, gown:Lerp(white, .6), {Transparency = .5})
+		for i = 1, 7 do
+			add({Name = "CapeStar", Shape = Enum.PartType.Ball, Size = Vector3.one * .16,
+				CFrame = f.back * CFrame.new(((i * 37) % 9 / 9 - .5) * f.chestW * 1.4, .2 - (i / 8) * cape, .32), Color = Color3.fromRGB(255, 250, 225), Material = Enum.Material.Neon}, "upper")
+		end
+		for side = -1, 1, 2 do
+			add({Name = "Halter", Size = Vector3.new(.14, .7, .08), CFrame = f.chest * CFrame.new(side * f.chestW * .2, .3, -.02) * CFrame.Angles(0, 0, math.rad(side * 22)), Color = trim, Material = Fabric}, "upper")
+		end
+		sash(trim)
+		add({Name = "Moon", Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = f.at(topY + .05) * CFrame.new(0, 0, -waist - .18), Color = Color3.fromRGB(255, 244, 200), Material = Enum.Material.Neon}, "lower")
+		add({Name = "MoonShadow", Shape = Enum.PartType.Ball, Size = Vector3.one * .48, CFrame = f.at(topY + .1) * CFrame.new(.14, 0, -waist - .25), Color = gown}, "lower")
+	else
+		-- Starlight ball gown (and the fallback): a huge bell skirt with a sheer sparkling
+		-- overskirt, a train, off-shoulder puffs, a sweetheart neckline and a back bow.
+		local hem = waist + h * .72
+		local prof = function(t) return waist + (hem - waist) * math.sqrt(t) end
+		skirt(prof, 9, function(t) return gown:Lerp(white, t * .1) end)
+		for i = 1, 5 do
+			local t = (i - .5) / 5 * .96
+			ring(topY - h * t, prof(t) + .2, h * .96 / 5 + .04, gown:Lerp(white, .45), {Name = "Overskirt", Material = Fabric, Transparency = .55})
+		end
+		for k = 1, 3 do
+			add({Name = "Train", Size = Vector3.new(hem * 1.3 - k * .35, .14, 1.5), CFrame = f.at(groundY + .07) * CFrame.new(0, 0, hem * .62 + k * 1.15),
+				Color = gown:Lerp(white, .1 + k * .04), Material = Fabric}, "lower")
+		end
+		for i = 1, 16 do
+			local t = .3 + (i % 6) * .11
+			add({Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * .17, CFrame = onSkirt(t, i * 2.39996, prof(t), .2),
+				Color = Color3.fromRGB(255, 250, 225), Material = Enum.Material.Neon}, "lower")
+		end
+		ring(groundY + .13, hem + .12, .18, gold, {Name = "Hem", Material = Enum.Material.Metal})
+		sash(gold, Enum.Material.Metal)
+		local bowAt = f.at(topY + .05) * CFrame.new(0, 0, waist + .2)
+		for side = -1, 1, 2 do
+			add({Name = "Bow", Shape = Enum.PartType.Ball, Size = Vector3.new(1.15, .75, .32), CFrame = bowAt * CFrame.new(side * .58, .05, 0) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = deep, Material = Fabric}, "lower")
+			add({Name = "BowTail", Size = Vector3.new(.28, 1.3, .08), CFrame = bowAt * CFrame.new(side * .3, -.7, .02) * CFrame.Angles(0, 0, math.rad(side * 12)), Color = deep, Material = Fabric}, "lower")
+			add({Name = "Sweetheart", Shape = Enum.PartType.Ball, Size = Vector3.new(f.chestW * .42, .3, .16), CFrame = f.chest * CFrame.new(side * f.chestW * .2, -.04, -.04), Color = trim, Material = Fabric}, "upper")
+		end
+		for _, arm in ipairs(f.arms) do
+			add({Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 2.1, math.min(1.3, arm.size.Y * .6), arm.size.Z * 2.1), CFrame = arm.cf, Color = gown:Lerp(white, .15), Material = Fabric}, arm.anchor)
+		end
+	end
+end
+
 function Princess.dress(char, p)
 	local old = char:FindFirstChild("PrincessOutfit")
 	if old then old:Destroy() end
@@ -75,8 +226,6 @@ function Princess.dress(char, p)
 	local dressId = shownId(p, "dress")
 	local tiaraId, charmId, shoesId = shownId(p, "tiara"), shownId(p, "charm"), shownId(p, "shoes")
 	local tiara, charm, shoes = shown(p, "tiara"), shown(p, "charm"), shown(p, "shoes")
-	local trim = gown:Lerp(white, .5)
-	local deep = gown:Lerp(black, .18)
 
 	-- Set aside clashing clothes now, and any that finish loading later.
 	for _, x in ipairs(char:GetChildren()) do if clashes(x) then x:Destroy() end end
@@ -91,81 +240,26 @@ function Princess.dress(char, p)
 	upper.Color = gown
 	lower.Color = gown
 
-	-- Skirt: stacked slices following the dress's silhouette, from the waist to the floor.
-	local upright = CFrame.Angles(0, 0, math.rad(90))
+	-- The gown itself: see Princess.gown. Describe this avatar's body for it.
 	local facing = CFrame.new(root.Position) * root.CFrame.Rotation
-	local function at(y) return facing + Vector3.new(0, y - root.Position.Y, 0) end
 	local topY = if r6 then upper.Position.Y - upper.Size.Y * .3 else lower.Position.Y + lower.Size.Y * .1
 	local groundY = if r6 then root.Position.Y - 3 else root.Position.Y - root.Size.Y / 2 - hum.HipHeight
-	local h = math.max(1.4, topY - groundY - .08)
-	local waist = math.max(lower.Size.X, 1.6) / 2 * 1.08
-	local hem = waist + h * .58
-	local cut = cuts[dressId] or cuts.starlight
-	local slices = 8
-	for i = 1, slices do
-		local t = (i - .5) / slices
-		local r = cut(t, waist, hem)
-		local band = if dressId == "wanderweave" then math.ceil(t * 3 - 1e-6) else 1
-		local shade = if dressId == "wanderweave" and band % 2 == 0 then gown:Lerp(white, .22) else gown:Lerp(white, t * .12)
-		wear(lower, {Name = "Skirt", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h / slices + .06, r * 2, r * 2),
-			CFrame = at(topY - h * t) * upright, Color = shade, Reflectance = .04})
+	local arms = {}
+	for _, pair in ipairs({{"left", if r6 then "Left Arm" else "LeftUpperArm"}, {"right", if r6 then "Right Arm" else "RightUpperArm"}}) do
+		local arm = char:FindFirstChild(pair[2])
+		if arm then table.insert(arms, {anchor = pair[1], part = arm, cf = arm.CFrame * CFrame.new(0, arm.Size.Y * (if r6 then .36 else .22), 0), size = arm.Size}) end
 	end
-	-- Hem trim, with pearls or petals.
-	local hemR = cut(1, waist, hem)
-	wear(lower, {Name = "Hem", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, hemR * 2 + .2, hemR * 2 + .2),
-		CFrame = at(groundY + .14) * upright, Color = trim, Material = Enum.Material.Fabric})
-	if dressId == "wanderweave" then
-		for band = 1, 2 do
-			local r = cut(band / 3, waist, hem)
-			wear(lower, {Name = "Ruffle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.16, r * 2 + .18, r * 2 + .18),
-				CFrame = at(topY - h * band / 3 + .05) * upright, Color = trim, Material = Enum.Material.Fabric})
-		end
-	end
-	local around = if dressId == "roseguard" then 9 else 14
-	for i = 1, around do
-		local a = (i / around) * math.pi * 2
-		if dressId == "roseguard" then
-			-- Overlapping petals around the hem.
-			wear(lower, {Name = "Petal", Shape = Enum.PartType.Ball, Size = Vector3.new(hemR * .75, h * .42, .5),
-				CFrame = at(groundY + h * .22) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -hemR * .93) * CFrame.Angles(math.rad(-10), 0, 0),
-				Color = gown:Lerp(white, .3)})
-		else
-			wear(lower, {Name = "Pearl", Shape = Enum.PartType.Ball, Size = Vector3.one * .28,
-				CFrame = at(groundY + .3) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -hemR - .06), Color = white, Material = Enum.Material.Glass})
-		end
-	end
-	if dressId == "starlight" or dressId == "moon" then
-		-- A scatter of tiny stars over the lower skirt.
-		for i = 1, 11 do
-			local a = i * 2.39996
-			local t = .45 + (i % 5) * .11
-			local r = cut(t, waist, hem)
-			wear(lower, {Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * .16,
-				CFrame = at(topY - h * t) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -r - .02), Color = Color3.fromRGB(255, 250, 225), Material = Enum.Material.Neon})
-		end
-	end
-	-- Sash with a bow at the back.
-	wear(lower, {Name = "Sash", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.34, waist * 2 + .14, waist * 2 + .14),
-		CFrame = at(topY + .05) * upright, Color = trim, Material = Enum.Material.Fabric})
-	local bowAt = at(topY + .05) * CFrame.new(0, 0, waist + .2)
-	for side = -1, 1, 2 do
-		wear(lower, {Name = "Bow", Shape = Enum.PartType.Ball, Size = Vector3.new(.95, .62, .3),
-			CFrame = bowAt * CFrame.new(side * .5, .05, 0) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = deep, Material = Enum.Material.Fabric})
-		wear(lower, {Name = "BowTail", Size = Vector3.new(.24, .9, .08),
-			CFrame = bowAt * CFrame.new(side * .25, -.5, .02) * CFrame.Angles(0, 0, math.rad(side * 12)), Color = deep, Material = Enum.Material.Fabric})
-	end
-	wear(lower, {Name = "BowKnot", Shape = Enum.PartType.Ball, Size = Vector3.one * .34, CFrame = bowAt * CFrame.new(0, .05, .05), Color = trim})
-	-- Neckline trim and puff sleeves that move with the arms.
-	wear(upper, {Name = "Neckline", Size = Vector3.new(upper.Size.X * .86, .14, .1),
-		CFrame = upper.CFrame * CFrame.new(0, upper.Size.Y * .3, -upper.Size.Z / 2 - .03), Color = trim, Material = Enum.Material.Fabric})
-	for _, name in ipairs(if r6 then {"Left Arm", "Right Arm"} else {"LeftUpperArm", "RightUpperArm"}) do
-		local arm = char:FindFirstChild(name)
-		if arm then
-			local top = if r6 then arm.Size.Y * .36 else arm.Size.Y * .22
-			wear(arm, {Name = "Sleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.Size.X * 1.75, math.min(1.1, arm.Size.Y * .62), arm.Size.Z * 1.75),
-				CFrame = arm.CFrame * CFrame.new(0, top, 0), Color = gown:Lerp(white, .12), Material = Enum.Material.Fabric})
-		end
-	end
+	local frame = {
+		at = function(y) return facing + Vector3.new(0, y - root.Position.Y, 0) end,
+		topY = topY, groundY = groundY, h = math.max(1.4, topY - groundY - .08),
+		waist = math.max(lower.Size.X, 1.6) / 2 * 1.08,
+		chest = upper.CFrame * CFrame.new(0, upper.Size.Y * .3, -upper.Size.Z / 2), back = upper.CFrame * CFrame.new(0, upper.Size.Y * .3, upper.Size.Z / 2),
+		chestW = upper.Size.X, shoulderY = upper.Position.Y + upper.Size.Y / 2, arms = arms,
+	}
+	local anchors = {lower = lower, upper = upper}
+	for _, arm in ipairs(arms) do anchors[arm.anchor] = arm.part end
+	Princess.gown(dressId, gown, frame, function(props, anchor) return wear(anchors[anchor] or lower, props) end)
+	local upright = CFrame.Angles(0, 0, math.rad(90))
 
 	-- Tiara, raised above any hair.
 	local crownY = head.Position.Y + head.Size.Y / 2 - .05

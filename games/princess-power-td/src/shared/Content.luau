@@ -242,6 +242,12 @@ function C.chapterOf(wave: number): number
 	return #C.chapters
 end
 -- Lane, progress along the lane, and whether the pad is on the outer side.
+-- The two inner plots nearest the castle (pads 4 and 8) sit where the roads converge
+-- before the gate: towers there cover both roads with their full range.
+C.dualPads = {[4] = true, [8] = true}
+function C.coversBoth(pad: number): boolean
+	return C.dualPads[pad] == true
+end
 function C.pad(pad: number): (number, number, boolean)
 	local n = #C.padPositions
 	local outer = pad > n * 2

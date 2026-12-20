@@ -89,16 +89,27 @@ local function layoutRoot()
 		root.BackgroundTransparency=0
 	end
 end
--- While a panel is open the camera frames the princess from the front, left of the panel.
+-- While a panel is open the princess turns to face back into the room and the camera
+-- frames her from the front, left of the panel, with the station's displays behind her
+-- (so a gown rack or dress form never sits between the camera and her).
+local stationPos=nil
 local function frameCamera(open)
 	local cam=workspace.CurrentCamera
 	local char=Players.LocalPlayer.Character
 	local rootPart=char and char:FindFirstChild("HumanoidRootPart")
 	if open and rootPart then
 		cam.CameraType=Enum.CameraType.Scriptable
-		local look=rootPart.CFrame
-		local eye=(look*CFrame.new(-2.4,1.4,-9.5)).Position
-		TweenService:Create(cam,TweenInfo.new(.5,Enum.EasingStyle.Sine),{CFrame=CFrame.lookAt(eye,(look*CFrame.new(-2.4,.4,0)).Position)}):Play()
+		local away=-rootPart.CFrame.LookVector*Vector3.new(1,0,1)
+		if stationPos then
+			local d=(rootPart.Position-stationPos)*Vector3.new(1,0,1)
+			if d.Magnitude>.5 then away=d end
+		end
+		away=if away.Magnitude>.01 then away.Unit else Vector3.new(1,0,0)
+		rootPart.CFrame=CFrame.lookAt(rootPart.Position,rootPart.Position+away)
+		local right=(-away):Cross(Vector3.yAxis)
+		local eye=rootPart.Position+away*10.5+Vector3.new(0,1.8,0)
+		local focus=rootPart.Position+Vector3.new(0,.5,0)+right*2.3
+		TweenService:Create(cam,TweenInfo.new(.5,Enum.EasingStyle.Sine),{CFrame=CFrame.lookAt(eye,focus)}):Play()
 	else
 		cam.CameraType=Enum.CameraType.Custom
 		local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -124,7 +135,27 @@ local function closeStation()
 end
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local key=prompt:GetAttribute("Station")
-	if type(key)=="string" and mode=="lobby" and state.profile then openStation(key) end
+	if type(key)=="string" and mode=="lobby" and state.profile then
+		stationPos=if prompt.Parent and prompt.Parent:IsA("BasePart") then prompt.Parent.Position else nil
+		openStation(key)
+	end
+end)
+-- A big close button that sits above everything in the panel; Backspace or gamepad B
+-- also closes it, and so does walking away from the station.
+local closeButton=rounded(make("TextButton",gui,{AnchorPoint=Vector2.new(1,0),Size=UDim2.fromOffset(112,44),BorderSizePixel=0,ZIndex=20,
+	Text="Close  \u{2715}",Font=Enum.Font.GothamBold,TextSize=16,TextColor3=color.dark,BackgroundColor3=color.pink,Visible=false}),12)
+closeButton.Activated:Connect(function() if station then closeStation() end end)
+UIS.InputBegan:Connect(function(input,processed)
+	if station and (input.KeyCode==Enum.KeyCode.Backspace or input.KeyCode==Enum.KeyCode.ButtonB) and not UIS:GetFocusedTextBox() then closeStation() end
+end)
+game:GetService("RunService").Heartbeat:Connect(function()
+	closeButton.Visible=station~=nil and root.Visible
+	if station then
+		closeButton.Position=UDim2.new(1,-14,0,12)
+		local char=Players.LocalPlayer.Character
+		local rootPart=char and char:FindFirstChild("HumanoidRootPart")
+		if rootPart and stationPos and ((rootPart.Position-stationPos)*Vector3.new(1,0,1)).Magnitude>16 then closeStation() end
+	end
 end)
 local function unlock(p,id)
 	local spec=C.gear[id]
@@ -192,7 +223,6 @@ local function lobby()
 	local tabH=if short then 34 else 42
 	local playH=if short then 38 else 47
 	local header=rounded(frame(body,UDim2.new(1,0,0,headH),UDim2.new(),color.plate),12)
-	if station then button(header,"Close",UDim2.fromOffset(64,30),UDim2.new(1,-70,0,6),closeStation,false) end
 	local face=rounded(make("ImageLabel",header,{Size=if short then UDim2.fromOffset(48,48) else UDim2.fromOffset(66,66),Position=UDim2.fromOffset(6,if short then 5 else 8),
 		BackgroundColor3=color.card,BorderSizePixel=0,Image=headshot}),40)
 	make("UIStroke",face,{Color=hex(C.heroes[p.hero].color):Lerp(color.gold,.5),Thickness=2})
