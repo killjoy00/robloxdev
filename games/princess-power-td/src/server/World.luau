@@ -32,7 +32,7 @@ local palette = {
 	rose = rgb(236, 110, 160),
 	enemyGate = rgb(74, 56, 98),
 	dais = rgb(184, 156, 214),
-	gold = rgb(232, 186, 106),
+	gold = rgb(236, 206, 146),
 	marble = rgb(238, 226, 224),
 	marblePink = rgb(206, 140, 170),
 	velvet = rgb(118, 58, 124),
@@ -160,46 +160,28 @@ local function sign(parent: Instance, x: number, z: number, text: string)
 	corner.Parent = label
 end
 
--- Terrain: a grass meadow, plain ground under the roads and pads, paving in the courtyard,
--- the moon lake, and soft hills past the edges. Terrain is stored in 4-stud voxels, so
--- every fill's top sits on a multiple of 4 (the ground at Y = 0): a top part-way through
--- a voxel renders as a bulge that would bury the roads and build plots.
-local function buildTerrain()
+-- Ground: the play area is one flat grass part, so roads, build plots and floors sit
+-- exactly on it. (Terrain renders its surface on a 4-stud grid and grows tall grass
+-- blades, which buried the roads and plots.) Terrain is kept only for soft hills past
+-- the edges, with grass blades off, and for the clouds. The moon lake is a sheet of
+-- water on a sandy shore.
+local function buildTerrain(world: Instance)
 	terrain:Clear()
-	terrain:FillBlock(CFrame.new(-40, Y - 6, 0), Vector3.new(560, 12, 360), Enum.Material.Grass)
+	pcall(function() (terrain :: any).Decoration = false end)
+	part(world, {Name = "Ground", Size = Vector3.new(560, 4, 360), CFrame = CFrame.new(-40, Y - 2, 0), Color = palette.grass, Material = Enum.Material.Grass})
 	for _, h in ipairs({{-300, 0, 60}, {-260, -170, 56}, {-250, 170, 56}, {-120, -200, 54}, {-110, 210, 50}, {60, -200, 50}, {70, 200, 50}, {200, -110, 46}, {210, 120, 46}}) do
 		terrain:FillBall(Vector3.new(h[1], Y - h[3] * .62, h[2]), h[3], Enum.Material.Grass)
 	end
-	for _, l in ipairs(L.lanes) do
-		local pts = l.points
-		for i = 2, #pts do
-			local a, b = Vector3.new(pts[i - 1][1], Y - 2, pts[i - 1][2]), Vector3.new(pts[i][1], Y - 2, pts[i][2])
-			terrain:FillBlock(CFrame.lookAt((a + b) / 2, b), Vector3.new(L.roadWidth + 2, 4, (b - a).Magnitude), Enum.Material.Ground)
-		end
-		for i = 1, #pts do
-			terrain:FillCylinder(CFrame.new(pts[i][1], Y - 2, pts[i][2]), 4, L.roadWidth / 2 + 1, Enum.Material.Ground)
-		end
-	end
-	for i = 1, C.padCount do
-		local x, z = L.pad(i)
-		terrain:FillCylinder(CFrame.new(x, Y - 2, z), 4, L.padRadius + 2, Enum.Material.Ground)
-	end
-	terrain:FillCylinder(CFrame.new(L.spawn.x, Y - 2, L.spawn.z), 4, 11, Enum.Material.Pavement)
-	terrain:FillBlock(CFrame.new(L.gate.x + 44, Y - 2, 0), Vector3.new(96, 4, 124), Enum.Material.Pavement)
-	-- Moon lake: water outside the lower road, with a sandy shore.
-	terrain:FillBlock(CFrame.new(-90, Y - 4, 94), Vector3.new(180, 8, 56), Enum.Material.Sand)
-	terrain:FillBlock(CFrame.new(-90, Y - 4, 94), Vector3.new(168, 8, 44), Enum.Material.Water)
 	terrain:SetMaterialColor(Enum.Material.Grass, palette.grass)
-	terrain:SetMaterialColor(Enum.Material.Cobblestone, palette.road)
-	terrain:SetMaterialColor(Enum.Material.Ground, rgb(146, 118, 104))
-	terrain:SetMaterialColor(Enum.Material.Pavement, rgb(226, 214, 230))
-	terrain:SetMaterialColor(Enum.Material.Sand, rgb(240, 222, 196))
-	terrain.WaterColor = palette.water
-	terrain.WaterTransparency = .35
-	terrain.WaterReflectance = .7
-	terrain.WaterWaveSize = .08
-	terrain.WaterWaveSpeed = 6
-	pcall(function() (terrain :: any).Decoration = true end)
+	-- Moon lake: water outside the lower road, with a sandy shore.
+	part(world, {Name = "LakeShoreBody", Size = Vector3.new(124, .16, 56), CFrame = CFrame.new(-90, Y + .08, 94), Color = rgb(238, 220, 192), Material = Enum.Material.Sand})
+	for side = -1, 1, 2 do
+		part(world, {Name = "LakeShoreEnd", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.16, 56, 56), CFrame = CFrame.new(-90 + side * 62, Y + .08, 94) * upright,
+			Color = rgb(238, 220, 192), Material = Enum.Material.Sand})
+		part(world, {Name = "MoonlakeEnd", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, 46, 46), CFrame = CFrame.new(-90 + side * 62, Y + .12, 94) * upright,
+			Color = palette.water, Material = Enum.Material.Glass, Transparency = .1, Reflectance = .25})
+	end
+	part(world, {Name = "Moonlake", Size = Vector3.new(124, .2, 46), CFrame = CFrame.new(-90, Y + .12, 94), Color = palette.water, Material = Enum.Material.Glass, Transparency = .1, Reflectance = .25})
 	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Cover = .42
 	clouds.Density = .45
@@ -271,7 +253,7 @@ local function buildPads(world: Instance)
 		disc(pads, x, z, L.padRadius * 2 + 4, top * .5, Y + top * .25, palette.stoneShade, "Step" .. i).Material = Enum.Material.Cobblestone
 		disc(pads, x, z, L.padRadius * 2 + 1.6, top - .2, Y + (top - .2) / 2, palette.stone, "Plinth" .. i).Material = Enum.Material.Brick
 		disc(pads, x, z, L.padRadius * 2 + 2, .25, Y + top - .2, palette.gold, "PlinthTrim" .. i).Material = Enum.Material.Metal
-		local glow = disc(pads, x, z, L.padRadius * 2 + .8, .14, Y + top - .02, palette.rose, "Inlay" .. i)
+		local glow = disc(pads, x, z, L.padRadius * 2 + .8, .14, Y + top - .09, palette.rose, "Inlay" .. i)
 		glow.Material = Enum.Material.Neon
 		glow.CanQuery = false
 		local p = disc(pads, x, z, L.padRadius * 2, .2, Y + top - .05, palette.pad, "Pad" .. i)
@@ -799,7 +781,6 @@ local function buildDressingRoom(world: Instance)
 		flowers(room, (cf * CFrame.new(side * 8, 0, -1)).Position.X, (cf * CFrame.new(side * 8, 0, -1)).Position.Z, 4, side + 2)
 	end
 	part(room, {Name = "PortalTop", Size = Vector3.new(13, 1.6, 2), CFrame = cf * CFrame.new(0, 14.6, 0), Color = gold, Material = Enum.Material.Metal})
-	part(room, {Name = "PortalArch", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 11, 11), CFrame = cf * CFrame.new(0, 13.4, .1) * CFrame.Angles(0, math.rad(90), 0), Color = gold, Material = Enum.Material.Metal})
 	local mirror = part(room, {Name = "PortalMirror", Size = Vector3.new(9.6, 13, .3), CFrame = cf * CFrame.new(0, 7, .1), Color = rgb(201, 166, 242),
 		Material = Enum.Material.Neon, Transparency = .35, CanCollide = false})
 	light(mirror, "PointLight", rgb(201, 166, 242), 18, 1.2)
@@ -820,7 +801,7 @@ function W.build(): Model
 	if old then old:Destroy() end
 	local world = Instance.new("Model")
 	world.Name = "MoonroseCastle"
-	buildTerrain()
+	buildTerrain(world)
 	buildRoads(world)
 	buildPads(world)
 	buildCastle(world)
