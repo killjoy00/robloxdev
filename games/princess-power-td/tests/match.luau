@@ -42,35 +42,52 @@ assert(not M.place(noSpend,3,"hedge") and noSpend.crowns==16)
 local glass=M.new(P.normalize({nodes={guard=true,bastion=true}}),140)
 assert(glass.gate==15 and M.place(glass,7,"guard"))
 
--- Same commands as the UI; full deterministic solo runs using starter gear.
-local function full(hero)
-	local s=first(hero)
-	assert(M.place(s,2,"archer"))
-	assert(M.place(s,6,"archer"))
-	local shopping={{3,"mage"},{7,"mage"},{1,"hedge"},{5,"hedge"},{4,"archer"},{8,"archer"}}
+-- Full deterministic campaign runs: a bot builds a plan in order as crowns allow, walks
+-- the princess to the busier road, and casts. Plan steps: {pad, tower} or {pad, "up", path}.
+local function bot(hero, raw, plan)
+	raw.hero=hero
+	local s=M.new(P.normalize(raw),140)
 	local at=1
-	for _=1,6200 do
+	for _=1,20000 do
 		if s.phase=="won" or s.phase=="lost" then break end
-		if shopping[at] and s.crowns>=C.towers[shopping[at][2]].cost then
-			assert(M.place(s,shopping[at][1],shopping[at][2]))
-			at+=1
+		local step=plan[at]
+		if step then
+			if step[2]=="up" then
+				local t=s.towers[step[1]]
+				if t and s.crowns>=C.towers[t.kind].upgrade[t.tier] then assert(M.upgrade(s,step[1],step[3])); at+=1 end
+			elseif s.crowns>=C.towers[step[2]].cost then assert(M.place(s,step[1],step[2])); at+=1 end
 		end
 		if s.phase=="wave" then
-			local active=false
-			for _,e in ipairs(s.enemies) do if e.lane==C.pad(s.post) then active=true end end
-			if not active then M.move(s,if s.post==2 then 6 else 2) end
+			local count={0,0}
+			for _,e in ipairs(s.enemies) do count[e.lane]+=1 end
+			local want=if count[1]>=count[2] then 2 else 6
+			if s.post~=want then M.arrive(s,want) end
 			M.cast(s,s.post)
 		end
 		M.tick(s,.1)
 	end
 	return s
 end
+local ups={"up"}
+-- Mixed: archers, mages and hedges, plus Knight Halls on the outer pads by the gate.
+local mixed={{2,"archer"},{6,"archer"},{3,"hedge"},{7,"hedge"},{1,"hedge"},{5,"hedge"},{11,"mage"},{15,"mage"},{12,"knight"},{16,"knight"},
+	{2,"up"},{6,"up"},{3,"up"},{7,"up"},{11,"up"},{15,"up"},{4,"archer"},{8,"archer"},{1,"up"},{5,"up"},
+	{3,"up","a"},{7,"up","a"},{2,"up","a"},{6,"up","a"},{11,"up","a"},{15,"up","a"},{12,"up"},{16,"up"},
+	{10,"mage"},{14,"mage"},{4,"up"},{8,"up"},{10,"up"},{14,"up"},{9,"archer"},{13,"archer"},
+	{1,"up","a"},{5,"up","a"},{4,"up","a"},{8,"up","a"},{9,"up"},{13,"up"},{10,"up","a"},{14,"up","a"},{12,"up","a"},{16,"up","a"}}
+local damageOnly={{2,"archer"},{6,"archer"},{3,"mage"},{7,"mage"},{1,"archer"},{5,"archer"},{11,"mage"},{15,"mage"},
+	{2,"up"},{6,"up"},{3,"up"},{7,"up"},{11,"up"},{15,"up"},{4,"archer"},{8,"archer"},{1,"up"},{5,"up"},
+	{3,"up","a"},{7,"up","a"},{2,"up","a"},{6,"up","a"},{11,"up","a"},{15,"up","a"},
+	{4,"up"},{8,"up"},{1,"up","b"},{5,"up","b"},{4,"up","b"},{8,"up","b"}}
 for _,hero in ipairs(C.heroOrder) do
-	local s=full(hero)
-	print(string.format("PTD_FULL_RUN hero=%s result=%s waves=%d hearts=%d elapsed=%.1f",hero,s.phase,s.cleared,s.gate,s.now))
-	assert(s.phase=="won" and s.cleared==6 and s.gate>0)
-	assert(s.now>300 and s.now<540 and s.prettyHits>0)
+	local s=bot(hero,{},mixed)
+	print(string.format("PTD_FULL_RUN mixed hero=%s result=%s waves=%d hearts=%d elapsed=%.1f",hero,s.phase,s.cleared,s.gate,s.now))
+	assert(s.phase=="won" and s.cleared==#C.waves and s.gate>0 and s.prettyHits>0)
+	local d=bot(hero,{loadout={"archer","mage"}},damageOnly)
+	print(string.format("PTD_FULL_RUN damage-only hero=%s result=%s waves=%d hearts=%d",hero,d.phase,d.cleared,d.gate))
+	assert(d.phase=="lost","winning needs more than one tower family")
 end
+_=ups
 
 -- Isolated fixture: Witch wind-up, copy, and warning exposed to the client.
 local function witchScenario(watch)
@@ -91,7 +108,7 @@ assert(scouted.clones==1)
 local failed=first("Briar")
 assert(M.place(failed,1,"archer"))
 for _=1,5100 do M.tick(failed,.1) end
-assert(failed.phase=="lost" and failed.gate==0 and failed.cleared<6)
+assert(failed.phase=="lost" and failed.gate==0 and failed.cleared<#C.waves)
 
 -- Helper for isolated wave fixtures with custom profile loadouts.
 local function fixture(rawProfile, enemies)
@@ -251,8 +268,124 @@ end
 do
 	local wb=witchScenario(true)
 	local vb=M.view(wb)
-	assert(vb.boss~=nil and vb.boss.maxHp==math.ceil(C.enemy.witch.hp*(1+4*.035)) and vb.boss.lane==1 and vb.boss.copyIn and vb.boss.copyIn>0)
+	assert(vb.boss~=nil and vb.boss.maxHp==math.ceil(C.enemy.witch.hp*C.hpScale(6)) and vb.boss.lane==1 and vb.boss.copyIn and vb.boss.copyIn>0)
 	assert(vb.waveTotal==1 and vb.waveRemaining==1)
 end
 
-print("PASS PTD full starter runs, loss, determinism, all gear/specializations, Tier-2 upgrades, sell, towers, views, and alternate-lane copy")
+-- Phase 4: loadouts, limits, Tier 3 paths, troops, support towers and new foes.
+do
+	local s=fixture({hero="Briar",loadout={"archer","knight"}},{})
+	assert(not M.place(s,2,"mage") and not M.place(s,2,"bell"))
+	s.crowns=1000
+	for pad=1,6 do assert(M.place(s,pad,"archer")) end
+	assert(not M.place(s,9,"archer"))
+	assert(M.upgrade(s,1) and not M.upgrade(s,1) and not M.upgrade(s,1,"c"))
+	assert(M.upgrade(s,1,"b") and s.towers[1].tier==3 and s.towers[1].path=="b" and not M.upgrade(s,1,"a"))
+	assert(C.towerStats("archer",3,"b").range==.40 and C.towerStats("archer",3,"a").targets==3 and C.towerStats("archer",2,"a").targets==1)
+	assert(C.sellRefund("archer",3)==math.floor((34+28+45)*.75))
+	assert(M.view(s).towers["1"].path=="b")
+end
+do
+	-- Knights hold ground foes at the rally point and fight; fliers pass over.
+	local k=fixture({hero="Lumi"},{{kind="foot",lane=1,pos=.39},{kind="moth",lane=1,pos=.39}})
+	assert(M.place(k,2,"knight"))
+	for _=1,5 do M.tick(k,.1) end
+	local foot,moth=k.enemies[1],k.enemies[2]
+	assert(foot.blockedBy==2 and moth.blockedBy==nil and moth.pos>.40)
+	local held=foot.pos
+	M.tick(k,.1)
+	assert(foot.pos==held and foot.hp<24 and M.view(k).squads["2"].held==1 and M.view(k).enemies[1].held)
+	-- Ogres smash every knight; fallen knights return after 10 seconds.
+	local o=fixture({hero="Lumi"},{{kind="ogre",lane=1,pos=.395}})
+	assert(M.place(o,2,"knight"))
+	for _=1,40 do M.tick(o,.1) end
+	local down=0
+	for _,kn in ipairs(o.squads[2].knights) do if kn.hp<=0 then down+=1 end end
+	assert(down==3 and o.enemies[1].blockedBy==nil)
+	for _=1,110 do M.tick(o,.1) end
+	assert(o.squads[2].knights[1].hp==C.towers.knight.knightHp)
+	local cap=fixture({hero="Lumi",nodes={stables=true,captains=true}},{})
+	assert(M.place(cap,2,"knight") and #cap.squads[2].knights==4)
+	assert(M.sell(cap,2) and cap.squads[2]==nil)
+end
+do
+	-- Cavalry ride from the gate, striking each ground foe once; armor cuts the blow.
+	local c=fixture({hero="Lumi",nodes={stables=true},loadout={"stables"}},{{kind="armor",lane=1,pos=.5,hp=48},{kind="moth",lane=1,pos=.5}})
+	c.crowns=500
+	assert(M.place(c,2,"stables"))
+	for _=1,80 do M.tick(c,.1) end
+	assert(math.abs(c.enemies[1].hp-(48-30*.6))<.01 and c.enemies[2].hp==16)
+end
+do
+	-- Bell Towers speed up towers on their road; Fountains pay crowns each wave.
+	local function belled(bellPad)
+		local b=fixture({hero="Lumi",nodes={guard=true,bell=true},loadout={"archer","bell"}},{{kind="foot",lane=1,pos=.40,hp=500}})
+		b.crowns=500
+		assert(M.place(b,2,"archer") and M.place(b,bellPad,"bell"))
+		M.tick(b,.1)
+		return b.towers[2].ready-b.now
+	end
+	assert(math.abs(belled(3)-1)<.01 and math.abs(belled(10)-.85)<.01)
+	local f=fixture({hero="Lumi",nodes={guard=true,bell=true,fountain=true},loadout={"archer","fountain"}},{{kind="foot",lane=1,pos=.40,hp=1}})
+	f.crowns=200
+	assert(M.place(f,2,"archer") and M.place(f,10,"fountain"))
+	local before=f.crowns
+	M.tick(f,.1)
+	assert(f.phase=="build" and f.lastIncome==12 and f.crowns==before+5+25+12 and M.view(f).lastIncome==12)
+	-- Rose Steel: damage towers hit 10% harder.
+	local r=fixture({hero="Lumi",nodes={ballista=true,rosesteel=true}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.place(r,2,"archer"))
+	M.tick(r,.1)
+	assert(math.abs(r.enemies[1].hp-(24-8.8))<.001)
+	-- Hedges cannot touch fliers; archers can.
+	local mh=fixture({hero="Lumi"},{{kind="moth",lane=1,pos=.40}})
+	assert(M.place(mh,2,"hedge"))
+	M.tick(mh,.1)
+	assert(mh.enemies[1].hp==16 and mh.enemies[1].slow==0)
+	local ma=fixture({hero="Lumi"},{{kind="moth",lane=1,pos=.40}})
+	assert(M.place(ma,2,"archer"))
+	M.tick(ma,.1)
+	assert(ma.enemies[1].hp==8)
+	-- Mirror Healers mend nearby foes.
+	local hl=fixture({hero="Lumi"},{{kind="healer",lane=1,pos=.1},{kind="foot",lane=1,pos=.12,hp=10}})
+	hl.enemies[2].maxHp=24
+	for _=1,10 do M.tick(hl,.1) end
+	assert(hl.enemies[2].hp>15 and hl.enemies[2].hp<=24)
+	-- Sixteen pads: 9-16 mirror 1-8 on the far side of each road.
+	assert(C.padCount==16 and select(3,C.pad(9)) and not select(3,C.pad(1)) and C.pad(13)==2 and select(2,C.pad(13))==select(2,C.pad(5)))
+end
+
+-- 3D castle: walking onto a pad makes it the post at once; the layout maps pads both ways.
+do
+	local L=require("../src/shared/Layout")
+	local w=first("Briar")
+	assert(M.arrive(w,5) and w.post==5 and w.lastPost==2 and w.enteredPost==w.now)
+	assert(M.arrive(w,1) and w.post==1 and w.lastPost==5)
+	assert(not M.arrive(w,1) and not M.arrive(w,0) and not M.arrive(w,17) and not M.arrive(w,1.5))
+	assert(w.moveReady==0)
+	for i=1,C.padCount do
+		local x,z=L.pad(i)
+		local lane=C.pad(i)
+		assert(L.postAt(x,z)==i and L.nearestPad(x,z)==i)
+		assert((z<0)==(lane==1),"pads sit on their own lane's side")
+		for other=1,C.padCount do
+			if other~=i then
+				local ox,oz=L.pad(other)
+				assert(math.sqrt((ox-x)^2+(oz-z)^2)>L.padRadius*2,"pads do not overlap")
+			end
+		end
+		for l=1,2 do
+			for k=0,200 do
+				local rx,rz=L.point(l,k/200)
+				assert(math.sqrt((rx-x)^2+(rz-z)^2)>=L.roadWidth/2+L.padRadius,"pad clear of the road")
+			end
+		end
+	end
+	assert(L.postAt(L.spawn.x,L.spawn.z)==nil,"the princess arrives away from every post")
+	local ex,ez=L.point(1,1)
+	local fx,fz=L.point(2,1)
+	assert(ex==fx and ez==fz and ex<L.gate.x,"both roads end at the gate")
+	assert(math.abs(L.studsPerPos(1)-L.studsPerPos(2))<1e-6)
+end
+
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads and 3D walking posts")

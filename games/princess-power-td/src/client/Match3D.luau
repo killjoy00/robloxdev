@@ -1,0 +1,941 @@
+--!nonstrict
+-- The 3D match view: renders towers, enemies and highlights in Moonrose Castle from
+-- server snapshots, and drives the match HUD and controls. The server owns all rules;
+-- this module only sends the same requests the old board did (place, upgrade, sell,
+-- cast, wave, retreat, return).
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
+local Shared = RS:WaitForChild("PrincessShared")
+local C = require(Shared:WaitForChild("Content"))
+local L = require(Shared:WaitForChild("Layout"))
+local Models = require(script.Parent:WaitForChild("Models"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local Y = L.groundY
+
+local function hex(s) return Color3.fromHex((s:gsub("#", ""))) end
+local color = {bg = hex("161629"), plate = hex("25233D"), card = hex("302B47"), line = hex("504163"), text = hex("FFEDF8"),
+	muted = hex("D3C2E0"), pink = hex("EEAAD8"), gold = hex("F3CC89"), green = hex("A0E2C0"), warn = hex("FAC2A6"), dark = hex("25172D")}
+local padColor, padHover, padTaken = hex("F6B0D6"), hex("F3CC89"), hex("C9B6D8")
+local statusColor = {root = hex("A1E591"), frost = hex("8FE4ED"), slow = hex("B7E5D0")}
+local enemyGlyph = {runner = "Runner", armor = "Knight", shade = "Shade", witch = "WITCH", echo = "Echo", moth = "Moths", ogre = "OGRE", healer = "Healer"}
+
+local function make(klass, parent, props)
+	local x = Instance.new(klass)
+	for k, v in pairs(props or {}) do x[k] = v end
+	x.Parent = parent
+	return x
+end
+local function corner(x, r)
+	make("UICorner", x, {CornerRadius = UDim.new(0, r or 10)})
+	return x
+end
+local function stroke(x, c, t)
+	return make("UIStroke", x, {Color = c or color.line, Thickness = t or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+end
+local function text(parent, props)
+	local base = {BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextColor3 = color.text, TextSize = 14, TextWrapped = true}
+	for k, v in pairs(props) do base[k] = v end
+	return make("TextLabel", parent, base)
+end
+local function part(parent, props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	local shape = props.Shape
+	for k, v in pairs(props) do if k ~= "Shape" then p[k] = v end end
+	if shape then p.Shape = shape end
+	p.Parent = parent
+	return p
+end
+local function upright(x, y, z) -- cylinders stand on their X axis
+	return CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(90))
+end
+
+local Match3D = {}
+Match3D.__index = Match3D
+
+-- Construction ------------------------------------------------------------------
+
+function Match3D.new(send)
+	local self = setmetatable({}, Match3D)
+	self.send = send
+	self.selected = "archer"
+	self.hover = nil
+	self.preview = nil
+	self.inspect = nil
+	self.confirmRetreat = false
+	self.royal = false
+	self.enemies = {}
+	self.towers = {}
+	self.spans = {}
+	self.conns = {}
+	self.world = workspace:WaitForChild("MoonroseCastle")
+	self.pads = {}
+	local padFolder = self.world:WaitForChild("Pads")
+	for i = 1, C.padCount do self.pads[i] = padFolder:WaitForChild("Pad" .. i) end
+	self.door = self.world:WaitForChild("Castle"):WaitForChild("GateDoor")
+	self.doorColor = self.door.Color
+	self.folder = make("Folder", workspace, {Name = "PrincessView"})
+	self.towerFolder = make("Folder", self.folder, {Name = "Towers"})
+	self.effects = Effects.new(self.folder)
+	self.lighting = {ClockTime = Lighting.ClockTime, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness}
+	self.postRing = part(self.folder, {Name = "PostRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.3, L.padRadius * 2 + 5, L.padRadius * 2 + 5),
+		Color = color.pink, Material = Enum.Material.Neon, Transparency = .35, CanQuery = false})
+	self:buildHud()
+	self:bindInput()
+	table.insert(self.conns, RunService.RenderStepped:Connect(function(dt) self:step(dt) end))
+	player.CameraMaxZoomDistance = 90
+	return self
+end
+
+function Match3D:buildHud()
+	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {Name = "PrincessMatchHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling})
+	self.gui = gui
+	self.scale = make("UIScale", gui, {})
+	-- Top status panel.
+	local top = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 6), Size = UDim2.fromOffset(560, 60),
+		BackgroundColor3 = color.plate, BackgroundTransparency = .12, BorderSizePixel = 0}), 12)
+	stroke(top)
+	self.stat = text(top, {Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 4), TextColor3 = color.gold, TextSize = 18})
+	self.note = text(top, {Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 32), Font = Enum.Font.Gotham, TextSize = 13})
+	self.boss = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 72), Size = UDim2.fromOffset(360, 20),
+		BackgroundColor3 = hex("322347"), BorderSizePixel = 0, Visible = false}), 6)
+	stroke(self.boss)
+	self.bossFill = corner(make("Frame", self.boss, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("F09EEF"), BorderSizePixel = 0}), 6)
+	self.bossText = text(self.boss, {Size = UDim2.fromScale(1, 1), TextSize = 12, TextColor3 = color.dark})
+	-- Wave and boss banner.
+	self.bannerFrame = corner(make("CanvasGroup", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 100), Size = UDim2.fromOffset(440, 74),
+		BackgroundColor3 = color.plate, BackgroundTransparency = .1, BorderSizePixel = 0, GroupTransparency = 1}), 14)
+	stroke(self.bannerFrame, color.pink, 1.5)
+	self.bannerTitle = text(self.bannerFrame, {Size = UDim2.new(1, -20, 0, 38), Position = UDim2.fromOffset(10, 6), TextSize = 28, Font = Enum.Font.GothamBlack, TextColor3 = color.pink})
+	self.bannerSub = text(self.bannerFrame, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 44), TextSize = 13, Font = Enum.Font.Gotham})
+	-- Top-right buttons.
+	local function smallButton(label, y, fn)
+		local b = corner(make("TextButton", gui, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, y), Size = UDim2.fromOffset(132, 36),
+			BackgroundColor3 = color.card, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = color.text, Text = label}), 9)
+		stroke(b)
+		b.Activated:Connect(fn)
+		return b
+	end
+	self.royalButton = smallButton("Royal View", 6, function() self:toggleRoyal() end)
+	self.retreatButton = smallButton("Retreat", 48, function() self:retreat() end)
+	-- Bottom hotbar.
+	local bar = make("Frame", gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -10), Size = UDim2.fromOffset(7 * 104 + 6 * 6, 70), BackgroundTransparency = 1})
+	make("UIListLayout", bar, {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center})
+	self.bar = bar
+	self.cards = {}
+	local function card(key, order, fn)
+		local b = corner(make("TextButton", bar, {Size = UDim2.fromOffset(104, 70), BackgroundColor3 = color.card, BorderSizePixel = 0, Text = "", AutoButtonColor = true, LayoutOrder = order}), 10)
+		local s = stroke(b)
+		local title = text(b, {Size = UDim2.new(1, -8, 0, 34), Position = UDim2.fromOffset(4, 4), TextSize = 13})
+		local sub = text(b, {Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 38), TextSize = 12, Font = Enum.Font.Gotham, TextColor3 = color.muted})
+		local hint = text(b, {Size = UDim2.fromOffset(26, 16), Position = UDim2.new(1, -28, 1, -18), TextSize = 11, TextColor3 = color.gold})
+		if C.towers[key] then
+			corner(make("Frame", b, {Size = UDim2.new(1, -16, 0, 4), Position = UDim2.fromOffset(8, 2), BackgroundColor3 = hex(C.towers[key].color), BorderSizePixel = 0}), 2)
+		end
+		b.Activated:Connect(fn)
+		self.cards[key] = {button = b, title = title, sub = sub, hint = hint, stroke = s}
+	end
+	-- Tower cards follow the run's loadout and are added on the first snapshot.
+	self.addCard = card
+	card("tiara", 6, function() self:cast() end)
+	card("wave", 7, function() self:nextWave() end)
+	self.hint = text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -86), Size = UDim2.fromOffset(620, 20), TextSize = 13,
+		Font = Enum.Font.GothamMedium, TextStrokeTransparency = .35})
+	self.message = text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -108), Size = UDim2.fromOffset(620, 20), TextSize = 14,
+		TextColor3 = color.warn, TextStrokeTransparency = .3})
+	-- Tower inspect panel.
+	local panel = corner(make("Frame", gui, {AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(240, 168),
+		BackgroundColor3 = color.plate, BorderSizePixel = 0, Visible = false}), 12)
+	stroke(panel)
+	self.panel = panel
+	self.panelTitle = text(panel, {Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(12, 8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color.pink, TextSize = 16})
+	self.panelNote = text(panel, {Size = UDim2.new(1, -24, 0, 50), Position = UDim2.fromOffset(12, 36), TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = color.muted})
+	local function panelButton(x, w, fn)
+		local b = corner(make("TextButton", panel, {Position = UDim2.fromOffset(x, 100), Size = UDim2.fromOffset(w, 56), BackgroundColor3 = color.card, BorderSizePixel = 0,
+			Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = color.text, TextWrapped = true}), 9)
+		stroke(b)
+		b.Activated:Connect(fn)
+		return b
+	end
+	-- Tier 1: Upgrade and Sell. Tier 2: both Tier 3 paths, Sell below. Tier 3: Max and Sell.
+	self.upgradeButton = panelButton(12, 104, function() self:upgradeInspected("a") end)
+	self.pathButton = panelButton(124, 104, function() self:upgradeInspected("b") end)
+	self.sellButton = panelButton(124, 104, function() if self.inspect then self.send("sell", self.inspect) end end)
+	local close = corner(make("TextButton", panel, {Position = UDim2.new(1, -36, 0, 8), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = color.card, BorderSizePixel = 0,
+		Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = color.text, Text = "X"}), 8)
+	close.Activated:Connect(function() self.inspect = nil; self:refresh() end)
+	-- Result panel.
+	local result = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .45), Size = UDim2.fromOffset(380, 190),
+		BackgroundColor3 = color.plate, BorderSizePixel = 0, Visible = false}), 14)
+	stroke(result, color.pink, 1.5)
+	self.result = result
+	self.resultTitle = text(result, {Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), TextColor3 = color.pink, TextSize = 20})
+	self.resultDetail = text(result, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 46), Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = color.muted})
+	self.resultReward = text(result, {Size = UDim2.new(1, -20, 0, 42), Position = UDim2.fromOffset(10, 70), TextSize = 14, TextColor3 = color.gold})
+	self.resultButton = corner(make("TextButton", result, {Position = UDim2.new(0, 14, 1, -60), Size = UDim2.new(1, -28, 0, 46), BackgroundColor3 = color.pink, BorderSizePixel = 0,
+		Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = color.dark, Text = "Saving…"}), 10)
+	self.resultButton.Activated:Connect(function()
+		local s = self.state
+		if s and (s.rewarded or s.settleBlocked) then self.send("return") end
+	end)
+	local function fit()
+		local w = workspace.CurrentCamera.ViewportSize.X
+		self.scale.Scale = math.clamp((w - 16) / 780, .55, 1)
+	end
+	table.insert(self.conns, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit))
+	fit()
+end
+
+-- Input --------------------------------------------------------------------------
+
+local function preferred()
+	local ok, v = pcall(function() return UIS.PreferredInput end)
+	if not ok then return "KeyboardAndMouse" end
+	return v.Name
+end
+
+function Match3D:bindInput()
+	local K = Enum.KeyCode
+	local bindings = {
+		{"Tower1", {K.One}, function() self:selectSlot(1) end},
+		{"Tower2", {K.Two}, function() self:selectSlot(2) end},
+		{"Tower3", {K.Three}, function() self:selectSlot(3) end},
+		{"Tower4", {K.Four}, function() self:selectSlot(4) end},
+		{"Tower5", {K.Five}, function() self:selectSlot(5) end},
+		{"TowerPrev", {K.DPadLeft}, function() self:cycle(-1) end},
+		{"TowerNext", {K.DPadRight}, function() self:cycle(1) end},
+		{"BuildHere", {K.E, K.ButtonX}, function() self:buildHere() end},
+		{"Tiara", {K.F, K.ButtonY}, function() self:cast() end},
+		{"Upgrade", {K.U}, function() self:upgradeTarget() end},
+		{"Sell", {K.X}, function() if self.inspect then self.send("sell", self.inspect) end end},
+		{"NextWave", {K.Q, K.ButtonL2}, function() self:nextWave() end},
+		{"RoyalView", {K.R, K.ButtonL1}, function() self:toggleRoyal() end},
+		{"Close", {K.ButtonB, K.Backspace}, function() self.inspect = nil; self.preview = nil; self:refresh() end},
+	}
+	local function guarded(fn)
+		return function()
+			if UIS:GetFocusedTextBox() or not self.state or not self.state.match then return end
+			fn()
+		end
+	end
+	local ok, err = pcall(function()
+		local ctx = Instance.new("InputContext")
+		ctx.Name = "PrincessMatch"
+		for _, b in ipairs(bindings) do
+			local action = Instance.new("InputAction")
+			action.Name = b[1]
+			for _, key in ipairs(b[2]) do
+				local binding = Instance.new("InputBinding")
+				binding.KeyCode = key
+				binding.Parent = action
+			end
+			action.Pressed:Connect(guarded(b[3]))
+			action.Parent = ctx
+		end
+		local folder = RS:FindFirstChild("Inputs") or make("Folder", RS, {Name = "Inputs"})
+		ctx.Parent = folder
+		self.context = ctx
+	end)
+	if not ok then
+		-- Older clients without the Input Action System fall back to plain key events.
+		warn("PrincessMatch input actions unavailable, using key events:", err)
+		local byKey = {}
+		for _, b in ipairs(bindings) do for _, key in ipairs(b[2]) do byKey[key] = guarded(b[3]) end end
+		table.insert(self.conns, UIS.InputBegan:Connect(function(input, processed)
+			if not processed and byKey[input.KeyCode] then byKey[input.KeyCode]() end
+		end))
+	end
+	-- Pointer picking in the world: click or tap a rose pad or a tower.
+	local touchStart = {}
+	table.insert(self.conns, UIS.InputBegan:Connect(function(input, processed)
+		if processed or not self.state or not self.state.match then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			self:pick(self:padAt(input.Position), false)
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			touchStart[input] = {pos = input.Position, t = os.clock()}
+		end
+	end))
+	table.insert(self.conns, UIS.InputEnded:Connect(function(input)
+		local start = touchStart[input]
+		touchStart[input] = nil
+		if start and (input.Position - start.pos).Magnitude < 12 and os.clock() - start.t < .4 then
+			self:pick(self:padAt(input.Position), true)
+		end
+	end))
+	table.insert(self.conns, UIS.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			local pad = self:padAt(input.Position)
+			if pad ~= self.hover then self.hover = pad; self:refreshHighlights() end
+		end
+	end))
+	pcall(function()
+		table.insert(self.conns, UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() self:refresh() end))
+	end)
+end
+
+function Match3D:padAt(screen)
+	local cam = workspace.CurrentCamera
+	local ray = cam:ScreenPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = {self.world.Pads, self.towerFolder}
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+	local inst = hit and hit.Instance
+	while inst and inst ~= workspace do
+		local pad = inst:GetAttribute("Pad")
+		if pad then return pad end
+		inst = inst.Parent
+	end
+	return nil
+end
+
+function Match3D:pick(pad, touch)
+	local m = self.state and self.state.match
+	if not m or m.phase == "won" or m.phase == "lost" then return end
+	self.confirmRetreat = false
+	if not pad then
+		self.inspect, self.preview = nil, nil
+	elseif m.towers[tostring(pad)] then
+		self.preview = nil
+		self.inspect = if self.inspect == pad then nil else pad
+	else
+		self.inspect = nil
+		if touch and self.preview ~= pad then
+			self.preview = pad
+		else
+			self.preview = nil
+			self.send("place", pad, self.selected)
+		end
+	end
+	self:refresh()
+end
+
+function Match3D:princessXZ()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return nil end
+	return root.Position.X, root.Position.Z
+end
+
+function Match3D:standingPad()
+	local x, z = self:princessXZ()
+	if not x then return nil end
+	return L.postAt(x, z)
+end
+
+function Match3D:loadout()
+	local p = self.state and self.state.profile
+	return if p then p.loadout else {}
+end
+
+function Match3D:select(id)
+	if not table.find(self:loadout(), id) then return end
+	self.selected = id
+	self.localMessage = nil
+	self.inspect = nil
+	self:refresh()
+end
+
+function Match3D:selectSlot(i)
+	local id = self:loadout()[i]
+	if id then self:select(id) end
+end
+
+function Match3D:cycle(dir)
+	local order = self:loadout()
+	if #order == 0 then return end
+	local at = table.find(order, self.selected) or 1
+	self:select(order[(at - 1 + dir) % #order + 1])
+end
+
+function Match3D:upgradeInspected(path)
+	local m = self.state and self.state.match
+	local t = m and self.inspect and m.towers[tostring(self.inspect)]
+	if not t then return end
+	self.send("upgrade", self.inspect, if (t.tier or 1) == 2 then path else nil)
+end
+
+function Match3D:buildHere()
+	local m = self.state and self.state.match
+	if not m then return end
+	local pad = self:standingPad()
+	if not pad then
+		self.localMessage = "Walk onto a rose pad to build there."
+		self:refresh()
+		return
+	end
+	if m.towers[tostring(pad)] then
+		self.inspect = pad
+		self:refresh()
+	else
+		self.send("place", pad, self.selected)
+	end
+end
+
+function Match3D:upgradeTarget()
+	local pad = self.inspect or self:standingPad()
+	if pad then self.send("upgrade", pad) end
+end
+
+function Match3D:cast()
+	local m = self.state and self.state.match
+	if m then self.send("cast", m.post) end
+end
+
+function Match3D:nextWave()
+	local m = self.state and self.state.match
+	if m and m.phase == "build" then self.send("wave") end
+end
+
+function Match3D:retreat()
+	local m = self.state and self.state.match
+	if not m or m.phase == "won" or m.phase == "lost" then return end
+	if self.confirmRetreat then
+		self.confirmRetreat = false
+		self.send("retreat")
+	else
+		self.confirmRetreat = true
+		task.delay(3, function() if self.confirmRetreat then self.confirmRetreat = false; self:refresh() end end)
+	end
+	self:refresh()
+end
+
+function Match3D:toggleRoyal()
+	self.royal = not self.royal
+	local cam = workspace.CurrentCamera
+	if self.royal then
+		cam.CameraType = Enum.CameraType.Scriptable
+		local focus = Vector3.new(-50, Y, 0)
+		TweenService:Create(cam, TweenInfo.new(.6, Enum.EasingStyle.Sine), {CFrame = CFrame.lookAt(focus + Vector3.new(0, 235, 75), focus)}):Play()
+	else
+		cam.CameraType = Enum.CameraType.Custom
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then cam.CameraSubject = hum end
+	end
+	self:refresh()
+end
+
+-- Highlights -----------------------------------------------------------------------
+
+-- Glowing strip over the road covering lane progress [center - radius, center + radius].
+function Match3D:span(key, lane, center, radius, tint, alpha)
+	local sig = if lane then string.format("%d:%.3f:%.3f:%s:%.2f", lane, center, radius, tint:ToHex(), alpha) else nil
+	local old = self.spans[key]
+	if old and old.sig == sig then return end
+	if old then for _, p in ipairs(old.parts) do p:Destroy() end end
+	self.spans[key] = nil
+	if not sig then return end
+	local a, b = math.max(0, center - radius), math.min(1, center + radius)
+	local parts = {}
+	local steps = math.max(1, math.ceil((b - a) * L.studsPerPos(lane) / 5))
+	for i = 1, steps do
+		local u, v = a + (b - a) * (i - 1) / steps, a + (b - a) * i / steps
+		local ax, az = L.point(lane, u)
+		local bx, bz = L.point(lane, v)
+		local pa, pb = Vector3.new(ax, Y + .42, az), Vector3.new(bx, Y + .42, bz)
+		local len = (pb - pa).Magnitude
+		if len > .05 then
+			table.insert(parts, part(self.folder, {Name = "Span_" .. key, Size = Vector3.new(L.roadWidth - 1, .12, len + .6),
+				CFrame = CFrame.lookAt((pa + pb) / 2, pb), Color = tint, Material = Enum.Material.Neon, Transparency = alpha, CanQuery = false, CastShadow = false}))
+		end
+	end
+	self.spans[key] = {sig = sig, parts = parts}
+end
+
+function Match3D:refreshHighlights()
+	local m = self.state and self.state.match
+	if not m then return end
+	local live = m.phase ~= "won" and m.phase ~= "lost"
+	-- Range preview: inspected tower, else the pad under the pointer or a touch preview.
+	local rangePad, rangeTint, rangeValue = nil, nil, nil
+	if self.inspect and m.towers[tostring(self.inspect)] then
+		local t = m.towers[tostring(self.inspect)]
+		rangePad, rangeTint, rangeValue = self.inspect, color.gold, C.towerStats(t.kind, t.tier).range
+	else
+		local pad = self.preview or self.hover
+		if pad and live then
+			local t = m.towers[tostring(pad)]
+			if t then rangePad, rangeTint, rangeValue = pad, color.gold, C.towerStats(t.kind, t.tier).range
+			else rangePad, rangeTint, rangeValue = pad, hex(C.towers[self.selected].color), C.towers[self.selected].range end
+		end
+	end
+	if rangePad then
+		local lane, pos = C.pad(rangePad)
+		self:span("range", lane, pos, rangeValue, rangeTint, .45)
+	else
+		self:span("range", nil)
+	end
+	-- See-through preview of the selected tower on the pad under the pointer.
+	local ghostPad = if not self.inspect and live then (self.preview or self.hover) else nil
+	if ghostPad and m.towers[tostring(ghostPad)] then ghostPad = nil end
+	local ghostKey = if ghostPad then self.selected .. ghostPad else nil
+	if ghostKey ~= self.ghostKey then
+		if self.ghost then self.ghost:Destroy(); self.ghost = nil end
+		self.ghostKey = ghostKey
+		if ghostPad then
+			local gx, gz = L.pad(ghostPad)
+			local gl, gp = C.pad(ghostPad)
+			local rx, rz = L.point(gl, gp)
+			self.ghost = (Models.ghost(self.selected))
+			self.ghost:PivotTo(CFrame.lookAt(Vector3.new(gx, Y, gz), Vector3.new(rx, Y, rz)))
+			self.ghost.Parent = self.folder
+		end
+	end
+	-- Tiara: bright when a cast just fired, faint while ready during a wave.
+	local lane, pos = C.pad(m.post)
+	if m.pulse then
+		self:span("tiara", lane, pos, m.radius, if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"), .2)
+	elseif live and m.phase == "wave" and m.cast <= 0 and not m.away then
+		self:span("tiara", lane, pos, m.radius, hex("B59CF0"), .72)
+	else
+		self:span("tiara", nil)
+	end
+	-- Pads.
+	for i, p in ipairs(self.pads) do
+		local taken = m.towers[tostring(i)] ~= nil
+		p.Color = if (self.preview == i or self.hover == i) and not taken and live then padHover elseif taken then padTaken else padColor
+		p.Transparency = if taken then .6 else .25
+	end
+	local px, pz = L.pad(m.post)
+	self.postRing.CFrame = upright(px, Y + .12, pz)
+	self.postRing.Color = if m.away then color.muted else color.pink
+	self.postRing.Transparency = if m.away then .7 else .3
+end
+
+-- Ambience and moments --------------------------------------------------------------
+
+-- Twilight deepens each wave until the Witch arrives under the moon.
+local ambience = {
+	{ClockTime = 17.4, OutdoorAmbient = Color3.fromRGB(160, 140, 170), Brightness = 2.2},
+	{ClockTime = 17.8, OutdoorAmbient = Color3.fromRGB(165, 132, 168), Brightness = 2},
+	{ClockTime = 18.2, OutdoorAmbient = Color3.fromRGB(150, 120, 165), Brightness = 1.7},
+	{ClockTime = 18.6, OutdoorAmbient = Color3.fromRGB(130, 110, 165), Brightness = 1.3},
+	{ClockTime = 19.2, OutdoorAmbient = Color3.fromRGB(110, 100, 160), Brightness = 1},
+	{ClockTime = 20.4, OutdoorAmbient = Color3.fromRGB(95, 90, 150), Brightness = .8},
+}
+function Match3D:ambience(wave)
+	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), ambience[math.clamp(wave, 1, #ambience)]):Play()
+end
+
+function Match3D:banner(title, sub)
+	local b = self.bannerFrame
+	self.bannerTitle.Text, self.bannerSub.Text = title, sub or ""
+	self.bannerToken = (self.bannerToken or 0) + 1
+	local token = self.bannerToken
+	b.GroupTransparency = 1
+	b.Position = UDim2.new(.5, 0, 0, 112)
+	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, 100)}):Play()
+	task.delay(2.8, function()
+		if self.bannerToken == token and b.Parent then TweenService:Create(b, TweenInfo.new(.5), {GroupTransparency = 1}):Play() end
+	end)
+end
+
+function Match3D:tiaraEffect(m)
+	local lane, pos = C.pad(m.post)
+	local pts = {}
+	for k = -4, 4 do
+		local x, z = L.point(lane, pos + m.radius * k / 4)
+		table.insert(pts, Vector3.new(x, Y + 1.2, z))
+	end
+	local px, pz = L.pad(m.post)
+	self.effects:tiara(pts, Vector3.new(px, Y + .6, pz), if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"))
+end
+
+function Match3D:gateHit()
+	self.effects:burst(self.door.Position - Vector3.new(3, 0, 0), hex("FF8FA3"), 22, 16, .9)
+	self.effects:shockwave(self.door.Position - Vector3.new(3, 8, 0), hex("FF8FA3"), 16, .4)
+end
+
+-- Rendering --------------------------------------------------------------------------
+
+function Match3D:render(state)
+	self.state = state
+	local m = state.match
+	if not m then return end
+	if self.inspect and not m.towers[tostring(self.inspect)] then self.inspect = nil end
+	if self.preview and m.towers[tostring(self.preview)] then self.preview = nil end
+	local wave = math.max(1, m.wave)
+	if wave ~= self.litWave then self.litWave = wave; self:ambience(wave) end
+	if m.phase == "wave" and m.wave ~= self.bannerWave then
+		self.bannerWave = m.wave
+		local chapter = C.chapterOf(m.wave)
+		if C.chapters[chapter].first == m.wave then
+			self:banner("Chapter " .. chapter .. ": " .. C.chapters[chapter].name, "Wave " .. m.wave .. " of " .. #C.waves .. ". " .. C.waves[m.wave].note)
+		else
+			self:banner("Wave " .. m.wave .. " of " .. #C.waves, C.waves[m.wave].note)
+		end
+	end
+	if m.boss and not self.bossShown then
+		self.bossShown = true
+		self:banner("The Mirror Witch!", "She copies herself onto the other road. Guard both lanes.")
+	end
+	if m.phase ~= self.lastPhase then
+		if m.phase == "won" then self:banner("The gate holds!", "Moonrose Castle is safe tonight.") end
+		self.lastPhase = m.phase
+	end
+	if m.pulse and not self.lastPulse then self:tiaraEffect(m) end
+	self.lastPulse = m.pulse
+	if self.lastGate and m.gate < self.lastGate then self:gateHit() end
+	self.lastGate = m.gate
+	if not self.addedCards and state.profile then
+		self.addedCards = true
+		for i, id in ipairs(state.profile.loadout) do self.addCard(id, i, function() self:select(id) end) end
+		if not table.find(state.profile.loadout, self.selected) then self.selected = state.profile.loadout[1] end
+	end
+	if m.phase == "build" and self.incomeWave ~= m.wave and (m.lastIncome or 0) > 0 then
+		self.incomeWave = m.wave
+		for key, t in pairs(m.towers) do
+			if t.kind == "fountain" and self.towers[key] then
+				self.effects:float(self.towers[key].root.Position + Vector3.new(0, 7, 0), "+" .. C.towerStats(t.kind, t.tier, t.path).income, color.gold)
+			end
+		end
+	end
+	self:renderTowers(m)
+	self:renderTroops(m)
+	self:renderEnemies(m)
+	self:refresh()
+end
+
+function Match3D:renderTowers(m)
+	for key, t in pairs(m.towers) do
+		local have = self.towers[key]
+		local sig = t.kind .. t.tier
+		if not have or have.sig ~= sig then
+			local upgraded = have ~= nil
+			if have then have.model:Destroy() end
+			local pad = tonumber(key)
+			local x, z = L.pad(pad)
+			local lane, pos = C.pad(pad)
+			local rx, rz = L.point(lane, pos)
+			local root = CFrame.lookAt(Vector3.new(x, Y, z), Vector3.new(rx, Y, rz))
+			local model, info = Models.tower(t.kind, t.tier)
+			model:PivotTo(root)
+			model:SetAttribute("Pad", pad)
+			model.Parent = self.towerFolder
+			have = {model = model, info = info, root = root, sig = sig}
+			self.towers[key] = have
+			local tint = hex(C.towers[t.kind].color)
+			self.effects:burst(root.Position + Vector3.new(0, 3, 0), if upgraded then hex("F3CC89") else tint, 24, 14, .8)
+			self.effects:shockwave(root.Position + Vector3.new(0, .4, 0), tint, 14, .5)
+		end
+		if t.target and self.enemies[t.target] then have.aim = self.enemies[t.target].body.Position end
+		if t.flash and t.target and self.enemies[t.target] and (not have.fired or os.clock() - have.fired > .2) then
+			have.fired = os.clock()
+			self:shot(t.kind, have.info.top.Position, self.enemies[t.target])
+		end
+	end
+	for key, have in pairs(self.towers) do
+		if not m.towers[key] then have.model:Destroy(); self.towers[key] = nil end
+	end
+end
+
+-- Troops: knights stand at their hall's rally point; cavalry ride toward the enemy gates.
+local knightSpots = {{0, -3}, {0, 3}, {1.5, 0}, {-1.5, 0}, {0, 0}}
+function Match3D:renderTroops(m)
+	self.squadViews = self.squadViews or {}
+	self.rides = self.rides or {}
+	local squads = m.squads or {}
+	for key, sq in pairs(squads) do
+		local v = self.squadViews[key]
+		if not v then v = {knights = {}}; self.squadViews[key] = v end
+		v.lane, v.rally, v.held = sq.lane, sq.rally, sq.held
+		for i, ratio in ipairs(sq.knights) do
+			local k = v.knights[i]
+			if not k then
+				local model, body = Models.knightUnit(hex(C.towers.knight.color))
+				k = {model = model, body = body, fill = self:healthBar(body, 2.2, "knight", false), spot = knightSpots[(i - 1) % #knightSpots + 1]}
+				v.knights[i] = k
+			end
+			k.alive = ratio > 0
+			k.model.Parent = if k.alive then self.folder else nil
+			k.fill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+		end
+	end
+	for key, v in pairs(self.squadViews) do
+		if not squads[key] then
+			for _, k in ipairs(v.knights) do k.model:Destroy() end
+			self.squadViews[key] = nil
+		end
+	end
+	local alive = {}
+	for _, c in ipairs(m.charges or {}) do
+		alive[c.id] = true
+		local r = self.rides[c.id]
+		if not r then
+			local horn = false
+			for key, t in pairs(m.towers) do
+				if t.kind == "stables" and C.pad(tonumber(key)) == c.lane and t.path == "b" then horn = true end
+			end
+			local model = Models.rider(hex(C.towers.stables.color), horn)
+			model.Parent = self.folder
+			r = {model = model, lane = c.lane, shown = c.pos}
+			self.rides[c.id] = r
+		end
+		r.target = c.pos
+	end
+	for id, r in pairs(self.rides) do
+		if not alive[id] then r.model:Destroy(); self.rides[id] = nil end
+	end
+end
+
+function Match3D:stepTroops(dt, t)
+	for _, v in pairs(self.squadViews or {}) do
+		local x, z, dx, dz = L.point(v.lane, v.rally)
+		local fwd = Vector3.new(-dx, 0, -dz) -- knights face the oncoming foes
+		local side = Vector3.new(-dz, 0, dx)
+		for i, k in ipairs(v.knights) do
+			if k.alive then
+				local lunge = if (v.held or 0) > 0 then math.abs(math.sin(t * 6 + i)) * .8 else 0
+				local at = Vector3.new(x, Y + .3, z) + side * k.spot[2] + fwd * (k.spot[1] + lunge)
+				k.model:PivotTo(CFrame.lookAt(at, at + fwd))
+			end
+		end
+	end
+	for _, r in pairs(self.rides or {}) do
+		r.shown += ((r.target or r.shown) - r.shown) * math.min(1, dt * 9)
+		local x, z, dx, dz = L.point(r.lane, r.shown)
+		local at = Vector3.new(x, Y + .3 + math.abs(math.sin(t * 10)) * .3, z)
+		r.model:PivotTo(CFrame.lookAt(at, at - Vector3.new(dx, 0, dz)))
+	end
+end
+
+function Match3D:shot(kind, from, enemy)
+	local to = enemy.body.Position
+	local tint = hex(C.towers[kind].color)
+	if kind == "archer" or kind == "ballista" or kind == "griffin" then self.effects:arrow(from, to, tint)
+	elseif kind == "mage" then self.effects:orb(from, to, tint, 9)
+	elseif kind == "starfall" then self.effects:orb(to + Vector3.new(0, 40, 0), to, hex("F3CC89"), 16)
+	elseif kind == "hedge" then self.effects:thorns(to, hex("4C8A60"))
+	elseif kind == "guard" then self.effects:shield(to, tint) end
+end
+
+function Match3D:healthBar(body, top, kind, hidden)
+	local bb = make("BillboardGui", body, {Size = UDim2.fromOffset(if kind == "witch" then 90 else 56, 18), StudsOffset = Vector3.new(0, top + .8, 0), MaxDistance = 220})
+	local back = corner(make("Frame", bb, {Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 1, -6), BackgroundColor3 = color.dark, BorderSizePixel = 0}), 3)
+	local fill = corner(make("Frame", back, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = color.green, BorderSizePixel = 0}), 3)
+	text(bb, {Size = UDim2.new(1, 0, 0, 11), Text = if hidden then "?" else (enemyGlyph[kind] or ""), TextSize = 10, TextStrokeTransparency = .3})
+	return fill
+end
+
+function Match3D:renderEnemies(m)
+	local alive = {}
+	for _, e in ipairs(m.enemies) do
+		alive[e.id] = true
+		local v = self.enemies[e.id]
+		local look = if e.hidden then "hidden" else e.kind
+		if v and v.look ~= look then v.model:Destroy(); v = nil; self.enemies[e.id] = nil end
+		if not v then
+			local model, info = Models.enemy(e.kind, e.hidden)
+			local fill = self:healthBar(info.body, info.top, e.kind, e.hidden)
+			model.Parent = self.folder
+			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6}
+			self.enemies[e.id] = v
+		end
+		v.target = e.pos
+		v.lane = e.lane
+		v.fill.Size = UDim2.fromScale(math.clamp(e.hp, 0, 1), 1)
+		v.fill.BackgroundColor3 = if e.hp > .5 then color.green elseif e.hp > .25 then color.gold else color.warn
+		local tint = if e.status then statusColor[e.status] else nil
+		v.body.Color = if e.flash then Color3.new(1, 1, 1) elseif tint then v.base:Lerp(tint, .6) else v.base
+	end
+	for id, v in pairs(self.enemies) do
+		if not alive[id] then
+			self.enemies[id] = nil
+			local reached = (v.target or 0) > .9
+			local pos = v.body.Position
+			if reached then
+				self.effects:float(pos + Vector3.new(0, 3, 0), "Gate hit!", color.warn)
+			else
+				self.effects:burst(pos, v.base, 20, 14, .7)
+				self.effects:burst(pos, hex("FFD1E6"), 8, 8, .5)
+				self.effects:float(pos + Vector3.new(0, 3, 0), "+" .. C.enemy[v.kind].bounty, color.gold)
+			end
+			for _, d in ipairs(v.model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					TweenService:Create(d, TweenInfo.new(.25), {Transparency = 1, Size = d.Size * (if reached then .4 else 1.6)}):Play()
+				elseif d:IsA("BillboardGui") then d:Destroy() end
+			end
+			Debris:AddItem(v.model, .3)
+		end
+	end
+end
+
+function Match3D:step(dt)
+	local t = os.clock()
+	for _, v in pairs(self.enemies) do
+		v.shown += ((v.target or v.shown) - v.shown) * math.min(1, dt * 9)
+		local x, z, dx, dz = L.point(v.lane, v.shown)
+		local info = v.info
+		local floats = info.lift > 0
+		local bob = if floats then math.sin(t * 2 + v.seed) * .6 else math.abs(math.sin(t * 8 + v.seed)) * .5
+		local at = Vector3.new(x, Y + .3 + info.ground + info.lift + bob, z)
+		local wobble = if floats then 0 else math.sin(t * 8 + v.seed) * .1
+		local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)) * CFrame.Angles(math.rad(-info.lean), 0, wobble)
+		v.model:PivotTo(cf)
+		Models.animate(info, cf, t)
+	end
+	for _, tw in pairs(self.towers) do Models.animate(tw.info, tw.root, t, tw.aim) end
+	self:stepTroops(dt, t)
+	local pulse = (math.sin(t * 3) + 1) / 2
+	if self.postRing then self.postRing.Size = Vector3.new(.3, L.padRadius * 2 + 4 + pulse * 1.5, L.padRadius * 2 + 4 + pulse * 1.5) end
+end
+
+-- HUD ----------------------------------------------------------------------------------
+
+function Match3D:refresh()
+	local state = self.state
+	local m = state and state.match
+	if not m then return end
+	local p = state.profile
+	local live = m.phase ~= "won" and m.phase ~= "lost"
+	local input = preferred()
+	local keys = input == "KeyboardAndMouse"
+	local pad = input == "Gamepad"
+	-- Status line and wave note.
+	local left = if m.phase == "wave" and m.waveRemaining and m.waveRemaining > 0 then string.format(" (%d left)", m.waveRemaining) else ""
+	self.stat.Text = string.format("Wave %d / %d%s   •   Gate %d / %d   •   %d crowns", math.max(1, m.wave), #C.waves, left, m.gate, m.maxGate, m.crowns)
+	if m.phase == "first" then self.note.Text = "Build a tower on a rose pad to start wave one."
+	elseif m.alarm then self.note.Text = "MIRROR COPY: " .. L.names[m.alarm.lane] .. " in " .. m.alarm.seconds .. "s"
+	elseif m.phase == "build" then
+		local bonus = if m.lastWaveBonus and m.lastWaveBonus > 0 then "   •   Mirror +" .. m.lastWaveBonus .. " crowns" else ""
+		self.note.Text = C.waves[m.wave + 1].note .. "   " .. m.breakTime .. "s" .. bonus
+	elseif C.waves[m.wave] then self.note.Text = C.waves[m.wave].note
+	else self.note.Text = "" end
+	self.note.TextColor3 = if m.alarm then color.warn else color.text
+	if m.boss and m.phase == "wave" then
+		self.boss.Visible = true
+		self.bossFill.Size = UDim2.fromScale(math.clamp(m.boss.hp / math.max(1, m.boss.maxHp), 0, 1), 1)
+		self.bossText.Text = string.format("MIRROR WITCH   %d / %d", math.ceil(m.boss.hp), m.boss.maxHp)
+	else
+		self.boss.Visible = false
+	end
+	-- Gate door darkens as hearts are lost.
+	local ratio = math.clamp(m.gate / math.max(1, m.maxGate), 0, 1)
+	self.door.Color = self.doorColor:Lerp(hex("4A2030"), 1 - ratio)
+	-- Hotbar.
+	for i, id in ipairs(self:loadout()) do
+		local def = C.towers[id]
+		local c = self.cards[id]
+		if not c then continue end
+		local unlocked = not def.unlock or (p and p.nodes[def.unlock])
+		local selected = self.selected == id
+		c.title.Text = def.name
+		c.sub.Text = if unlocked then def.cost .. " crowns" else "Locked"
+		c.hint.Text = if keys then tostring(i) else ""
+		c.button.BackgroundColor3 = if selected then color.pink else color.card
+		c.title.TextColor3 = if selected then color.dark elseif unlocked and m.crowns >= def.cost then color.text else color.muted
+		c.sub.TextColor3 = if selected then color.dark else color.muted
+		c.stroke.Color = if selected then color.gold else color.line
+	end
+	local tiara = p and C.gear[p.equip.tiara]
+	local tc = self.cards.tiara
+	tc.title.Text = if tiara and tiara.power then tiara.name else "No tiara power"
+	tc.sub.Text = if not (tiara and tiara.power) then "Equip in Wardrobe" elseif m.cast > 0 then "Ready in " .. math.ceil(m.cast) .. "s" elseif m.away then "Walk to a pad" else "Cast now"
+	tc.hint.Text = if keys then "F" elseif pad then "Y" else ""
+	local ready = tiara and tiara.power and m.cast <= 0 and m.phase == "wave" and not m.away
+	tc.button.BackgroundColor3 = if ready then hex("7E5AA3") else color.card
+	local wc = self.cards.wave
+	wc.title.Text = "Next wave"
+	wc.sub.Text = if m.phase == "build" then "Skip " .. m.breakTime .. "s break" elseif m.phase == "first" then "Build first" else "In progress"
+	wc.hint.Text = if keys then "Q" elseif pad then "L2" else ""
+	wc.button.BackgroundColor3 = if m.phase == "build" then color.pink else color.card
+	wc.title.TextColor3 = if m.phase == "build" then color.dark else color.text
+	wc.sub.TextColor3 = if m.phase == "build" then color.dark else color.muted
+	-- Hint line.
+	local def = C.towers[self.selected]
+	local verb = if pad then "Press X on a rose pad" elseif keys then "Click a rose pad, or stand on one and press E," else "Tap a rose pad twice"
+	if self.inspect then self.hint.Text = if keys then "U upgrades, X sells." else ""
+	elseif m.away and m.phase ~= "first" then self.hint.Text = "Walk to a rose pad: towers near you attack faster, and your tiara casts there."
+	else self.hint.Text = verb .. " to build " .. def.name .. ". " .. def.text end
+	self.message.Text = self.localMessage or (state.message or "")
+	if state.message and state.message ~= "" then self.localMessage = nil end
+	-- Inspect panel.
+	local t = self.inspect and m.towers[tostring(self.inspect)]
+	self.panel.Visible = t ~= nil and live
+	if t then
+		local spec = C.towers[t.kind]
+		local tier = t.tier or 1
+		local function afford(b, cost)
+			local can = cost ~= nil and m.crowns >= cost
+			b.BackgroundColor3 = if can then color.gold else color.card
+			b.TextColor3 = if can then color.dark else color.muted
+		end
+		self.panelTitle.Text = (if tier >= 3 and t.path then spec.paths[t.path].name else spec.name) .. "  T" .. tier
+		self.pathButton.Visible = tier == 2
+		if tier == 1 then
+			self.panelNote.Text = spec.tier2.note
+			self.upgradeButton.Text = "Upgrade\n" .. spec.upgrade[1] .. " crowns"
+			afford(self.upgradeButton, spec.upgrade[1])
+		elseif tier == 2 then
+			self.panelNote.Text = "A: " .. spec.paths.a.note .. "\nB: " .. spec.paths.b.note
+			self.upgradeButton.Text = "A: " .. spec.paths.a.name .. "\n" .. spec.upgrade[2] .. " crowns"
+			self.pathButton.Text = "B: " .. spec.paths.b.name .. "\n" .. spec.upgrade[2] .. " crowns"
+			afford(self.upgradeButton, spec.upgrade[2])
+			afford(self.pathButton, spec.upgrade[2])
+		else
+			self.panelNote.Text = spec.paths[t.path].note .. " Max tier."
+			self.upgradeButton.Text = "Max tier"
+			afford(self.upgradeButton, nil)
+		end
+		self.panel.Size = UDim2.fromOffset(240, if tier == 2 then 222 else 168)
+		self.sellButton.Position = if tier == 2 then UDim2.fromOffset(12, 162) else UDim2.fromOffset(124, 100)
+		self.sellButton.Size = if tier == 2 then UDim2.fromOffset(216, 48) else UDim2.fromOffset(104, 56)
+		self.sellButton.Text = "Sell\n+" .. C.sellRefund(t.kind, t.tier) .. " crowns"
+		self.sellButton.BackgroundColor3 = color.warn
+		self.sellButton.TextColor3 = color.dark
+	end
+	self.retreatButton.Text = if self.confirmRetreat then "Tap again to retreat" else "Retreat"
+	self.retreatButton.BackgroundColor3 = if self.confirmRetreat then color.warn else color.card
+	self.retreatButton.TextColor3 = if self.confirmRetreat then color.dark else color.text
+	self.royalButton.Text = (if self.royal then "Follow princess" else "Royal View") .. (if keys then "  (R)" else "")
+	-- Result.
+	self.result.Visible = not live
+	if not live then
+		self.resultTitle.Text = if m.phase == "won" then "THE GATE HOLDS!" else "REGROUP IN THE WARDROBE"
+		self.resultDetail.Text = string.format("%d of %d waves cleared   •   Gate %d / %d", m.cleared, #C.waves, m.gate, m.maxGate)
+		local r = state.lastReward
+		if r then
+			local line = string.format("+%d Stitchstones", r.stones)
+			if r.plans > 0 then line ..= string.format("   •   +%d Blueprints", r.plans) end
+			if r.milestones and #r.milestones > 0 then line ..= "\n" .. table.concat(r.milestones, "  •  ") end
+			self.resultReward.Text = line
+		elseif state.settleBlocked then
+			self.resultReward.Text = state.message or "This run was replaced by a newer session."
+		else
+			self.resultReward.Text = "Saving progress…"
+		end
+		local canReturn = state.rewarded or state.settleBlocked
+		self.resultButton.Text = if canReturn then "Back to Wardrobe" else "Saving progress…"
+		if canReturn and pad and not self.resultFocused then GuiService.SelectedObject = self.resultButton; self.resultFocused = true end
+	end
+	self:refreshHighlights()
+end
+
+function Match3D:destroy()
+	for _, c in ipairs(self.conns) do c:Disconnect() end
+	if self.context then self.context:Destroy() end
+	if self.gui then self.gui:Destroy() end
+	if self.folder then self.folder:Destroy() end
+	if self.door then self.door.Color = self.doorColor end
+	if self.lighting then TweenService:Create(Lighting, TweenInfo.new(1.5), self.lighting):Play() end
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Custom
+	if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then GuiService.SelectedObject = nil end
+end
+
+return Match3D

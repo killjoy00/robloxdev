@@ -50,5 +50,6 @@ Use the registered IDs in `games.json` rather than hard-coded session IDs. Curre
 | EZ Trivia: Showdown | `games/ez-trivia` | 104059448588974 |
 | Star/Run | `games/star-run` | 94083437446941 |
 | Orb Rush | `games/orb-rush` | 130425295935465 |
+| Princess Power TD (private test, `auto_publish` off) | `games/princess-power-td` | 121951768917956 |
 
 Update these examples if registry identities change; the registry always controls. Start with the assigned game's existing acceptance checklist, then exercise the specific feature under development.

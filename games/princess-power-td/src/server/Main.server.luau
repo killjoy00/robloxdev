@@ -7,6 +7,9 @@ local S=RS:WaitForChild("PrincessShared")
 local C=require(S.Content)
 local P=require(S.Profile)
 local M=require(S.Match)
+local L=require(S.Layout)
+require(script.Parent:WaitForChild("World")).build()
+local Princess=require(script.Parent:WaitForChild("Princess"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
@@ -24,9 +27,56 @@ local current=Instance.new("RemoteFunction")
 current.Name="Current"
 current.Parent=remotes
 Players.CharacterAutoLoads=false
+-- The princess walks Moonrose Castle during a run; the lobby has no character yet.
+local function walkSpeed(p)
+	local speed=if p.hero=="Lumi" then 19 else 16
+	if p.equip.shoes=="glass" then speed+=2+(if p.gear.glass and p.gear.glass.level>1 then 1 else 0) end
+	return speed
+end
+-- Princess.dress puts on her outfit; between runs she stays in the Royal Dressing Room.
+local function placePrincess(char,where)
+	local spot=if where=="castle" then L.spawn else L.lobby
+	local at=Vector3.new(spot.x,L.groundY+4,spot.z)
+	char:PivotTo(CFrame.lookAt(at,at+Vector3.new(spot.fx,0,spot.fz)))
+end
+local spawnPrincess
+spawnPrincess=function(player,e)
+	if not e.p or player.Parent~=Players then return end
+	player:LoadCharacter()
+	local char=player.Character
+	if not char or not e.p then return end
+	local hum=char:WaitForChild("Humanoid",5)
+	local root=char:WaitForChild("HumanoidRootPart",5)
+	if not hum or not root then return end
+	placePrincess(char,if e.match then "castle" else "lobby")
+	hum.WalkSpeed=walkSpeed(e.p)
+	Princess.dress(char,e.p)
+	hum.Died:Connect(function()
+		task.delay(2,function() if player.Character==char then spawnPrincess(player,e) end end)
+	end)
+end
+local function redress(player,e)
+	local char=player.Character
+	local hum=char and char:FindFirstChildOfClass("Humanoid")
+	if hum and e.p then
+		hum.WalkSpeed=walkSpeed(e.p)
+		Princess.dress(char,e.p)
+	end
+end
+local function movePrincess(player,e,where)
+	local char=player.Character
+	if char and char:FindFirstChild("HumanoidRootPart") then placePrincess(char,where)
+	else task.spawn(spawnPrincess,player,e) end
+end
+local function princessPosition(player)
+	local char=player.Character
+	local root=char and char:FindFirstChild("HumanoidRootPart")
+	return if root then root.Position else nil
+end
 local activeSaves=0
 local function snapshot(e)
 	local match=if e.match then M.view(e.match) else nil
+	if match then match.away=e.away==true end
 	return {profile=if e.p then P.view(e.p) else nil,match=match,busy=e.busy or e.saving,
 		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
 		lastReward=e.lastReward,isStudio=not persistence}
@@ -44,6 +94,7 @@ local function loadPlayer(player,e)
 	e.busy=false
 	if ok then
 		e.p=P.normalize(raw)
+		task.spawn(spawnPrincess,player,e)
 		e.message=if persistence then "" else "Studio practice. Progress lasts for this session."
 	else e.message="Couldn’t load the wardrobe. Try again without resetting your save." end
 	sync(player,e)
@@ -151,7 +202,7 @@ current.OnServerInvoke=function(player)
 	if not e then return nil end
 	return snapshot(e)
 end
-local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true}
+local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -181,10 +232,13 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 			e.settleBlocked=false
 			e.lastReward=nil
 			e.rewardRetry=nil
+			e.away=true
+			movePrincess(player,e,"castle")
 		end
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
 			e.match=nil
+			movePrincess(player,e,"lobby")
 			e.settleBlocked=false
 			e.lastReward=nil
 			e.message=""
@@ -193,10 +247,15 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		local m=e.match
 		local ok,why
 		if action=="place" then ok,why=M.place(m,id,arg)
-		elseif action=="upgrade" then ok,why=M.upgrade(m,id)
+		elseif action=="upgrade" then ok,why=M.upgrade(m,id,arg)
 		elseif action=="sell" then ok,why=M.sell(m,id)
 		elseif action=="move" then ok,why=M.move(m,id)
-		elseif action=="cast" then ok,why=M.cast(m,id)
+		elseif action=="cast" then
+			-- She must stand near her post to cast there.
+			local at=princessPosition(player)
+			local px,pz=L.pad(m.post)
+			if not at or math.sqrt((at.X-px)^2+(at.Z-pz)^2)>L.castReach then ok,why=false,"Walk to a rose pad to cast your tiara there."
+			else ok,why=M.cast(m,id) end
 		elseif action=="wave" then ok,why=M.startWave(m)
 		elseif action=="retreat" and m.phase~="won" and m.phase~="lost" then m.phase="lost"; ok=true
 		else return end
@@ -211,6 +270,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		ok,why=transact(player,e,function(p) return P.action(p,action,id,arg,op) end)
 		e.busy=false
 		e.message=if ok then "" else why
+		if ok then redress(player,e) end
 	else return end
 	sync(player,e)
 end)
@@ -223,6 +283,10 @@ Run.Heartbeat:Connect(function(dt)
 		for p,e in pairs(states) do
 			local m=e.match
 			if m then
+				local at=princessPosition(p)
+				local post=if at then L.postAt(at.X,at.Z) else nil
+				e.away=post==nil
+				if post then M.arrive(m,post) end
 				M.tick(m,.1)
 				if not e.rewarded and not e.settleBlocked and (not e.rewardRetry or e.rewardRetry<=os.clock()) then settle(p,e) end
 			end

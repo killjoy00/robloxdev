@@ -15,6 +15,7 @@ function P.normalize(raw)
 	local hero = if type(raw.hero) == "string" and C.heroes[raw.hero] then raw.hero else "Briar"
 	local p = {hero=hero, equip={}, looks={}, gear={}, nodes={}, stones=int(raw.stones,0,1000000), plans=int(raw.plans,0,1000000),
 		runs=int(raw.runs,0,9007199254740991), settled=int(raw.settled,0,9007199254740991), best=int(raw.best,0,#C.waves),
+		tint=if type(raw.tint)=="string" and C.palettes[raw.tint] then raw.tint else nil,
 		rewards={}, lastEdit=if type(raw.lastEdit)=="string" and #raw.lastEdit<=64 then raw.lastEdit else nil,
 		startToken=if type(raw.startToken) == "string" and #raw.startToken <= 64 then raw.startToken else nil}
 	p.settled = math.min(p.settled,p.runs)
@@ -35,6 +36,23 @@ function P.normalize(raw)
 		p.equip[slot] = if item == "none" or (type(item) == "string" and P.owns(p,item) and C.gear[item].slot == slot) then item else C.defaults[slot]
 		if type(look) == "string" and P.owns(p,look) and C.gear[look].slot == slot then p.looks[slot]=look end
 	end
+	-- Tower loadout: up to C.loadoutSize owned towers; defaults to the first owned in order.
+	local owned={}
+	for _,id in ipairs(C.towerOrder) do
+		local t=C.towers[id]
+		if not t.unlock or p.nodes[t.unlock] then owned[id]=true end
+	end
+	p.loadout={}
+	if type(raw.loadout)=="table" then
+		for _,id in ipairs(raw.loadout) do
+			if type(id)=="string" and owned[id] and not table.find(p.loadout,id) and #p.loadout<C.loadoutSize then table.insert(p.loadout,id) end
+		end
+	end
+	if #p.loadout==0 then
+		for _,id in ipairs(C.towerOrder) do
+			if owned[id] and #p.loadout<C.loadoutSize then table.insert(p.loadout,id) end
+		end
+	end
 	for _,id in ipairs({"clear", "perfect", "both"}) do
 		if dict(raw.rewards)[id] == true then p.rewards[id]=true end
 	end
@@ -53,6 +71,10 @@ function P.action(raw, action, id, arg, op)
 		if not node or p.nodes[id] or (node.need and not p.nodes[node.need]) or p.plans<node.cost then return nil,"Workshop choice is locked or unaffordable." end
 		p.nodes[id]=true
 		p.plans-=node.cost
+		-- A newly unlocked tower joins the loadout while there is room.
+		for _,tid in ipairs(C.towerOrder) do
+			if C.towers[tid].unlock==id and #p.loadout<C.loadoutSize and not table.find(p.loadout,tid) then table.insert(p.loadout,tid) end
+		end
 	elseif action=="equip" or action=="look" then
 		if not table.find(C.slots,arg) then return nil,"Choose an outfit slot." end
 		if id ~= "none" and (not P.owns(p,id) or C.gear[id].slot~=arg) then return nil,"That item does not fit this slot or is locked." end
@@ -69,6 +91,22 @@ function P.action(raw, action, id, arg, op)
 	elseif action=="style" then
 		if not p.gear[id] or p.gear[id].level~=3 or (arg~="reach" and arg~="focus") then return nil,"That specialization is locked." end
 		p.gear[id].style=arg
+	elseif action=="loadout" then
+		local t=C.towers[id]
+		if not t or (t.unlock and not p.nodes[t.unlock]) then return nil,"That tower is locked." end
+		local at=table.find(p.loadout,id)
+		if arg=="remove" then
+			if not at then return nil,"That tower is not in your loadout." end
+			if #p.loadout<=1 then return nil,"Keep at least one tower in your loadout." end
+			table.remove(p.loadout,at)
+		elseif arg=="add" then
+			if at then return nil,"That tower is already in your loadout." end
+			if #p.loadout>=C.loadoutSize then return nil,"Your loadout holds "..C.loadoutSize.." towers. Remove one first." end
+			table.insert(p.loadout,id)
+		else return nil,"Choose add or remove." end
+	elseif action=="tint" then
+		if id~="none" and not C.palettes[id] then return nil,"Choose a gown colour." end
+		p.tint=if id=="none" then nil else id
 	else return nil,"Unknown wardrobe action." end
 	p.lastEdit=op
 	return P.normalize(p)
@@ -92,6 +130,10 @@ function P.reward(raw, sequence, cleared, goodGate, entryHero)
 	local earnedPlans=0
 	local milestones={}
 	p.stones=math.min(1000000,p.stones+earnedStones)
+	-- Steady Blueprints: one for every three waves cleared.
+	local steady=math.floor(cleared/3)
+	earnedPlans+=steady
+	p.plans=math.min(1000000,p.plans+steady)
 	local function first(key,n,label)
 		if not p.rewards[key] then
 			p.rewards[key]=true

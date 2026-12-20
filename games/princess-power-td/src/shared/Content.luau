@@ -25,71 +25,190 @@ C.gear = {
 }
 C.gearOrder = {"thorn", "frost", "petal", "starlight", "roseguard", "wanderweave", "moon", "glass", "boots", "ribbon", "lantern", "mirror", "brooch"}
 C.defaults = {tiara="thorn", dress="starlight", shoes="glass", charm="lantern"}
+-- Gown colour palettes: appearance only, never power.
+C.palettes = {
+	rose={name="Rose", color="#F29CC4"}, lilac={name="Lilac", color="#B9A2EC"}, moon={name="Moonlit Blue", color="#8FB4F0"},
+	mint={name="Mint", color="#9FE0C2"}, sunrise={name="Sunrise", color="#F7B98A"}, pearl={name="Pearl", color="#F5EEF2"},
+	midnight={name="Midnight", color="#4B3F8F"}, berry={name="Berry", color="#B44B7E"},
+}
+C.paletteOrder = {"rose", "lilac", "moon", "mint", "sunrise", "pearl", "midnight", "berry"}
 C.tree = {
+	-- Outfit recipes.
 	frost = {name="Frost Forge", branch="Crowncraft", cost=2, text="Unlocks the Frost Tiara recipe."},
 	watch = {name="Mirror Watch", branch="Crowncraft", cost=2, need="frost", text="Your scouts give 4 more seconds to react before the Witch copies. Works with any outfit."},
 	roseguard = {name="Roseguard Pattern", branch="Royal Tailoring", cost=2, text="Unlocks a stationary dress that extends stalls near your post."},
 	wanderweave = {name="Wanderweave", branch="Royal Tailoring", cost=2, need="roseguard", text="Unlocks a new dress that lets a stall aura linger after leaving a post."},
-	guard = {name="Glassworks", branch="Castlecraft", cost=2, text="Unlocks Glass Guard, which stalls a single strong enemy."},
-	bastion = {name="Gate Bastion", branch="Castlecraft", cost=2, need="guard", text="Adds 3 gate hearts in every run, with any tower lineup."},
+	-- Tower families: Arms (damage), Court (utility), Barracks (troops).
+	ballista = {name="Crossbow Works", branch="Arms", cost=2, text="Unlocks the Crossbow Ballista: very long range, bolts pierce a line of foes."},
+	rosesteel = {name="Rose Steel", branch="Arms", cost=3, need="ballista", text="Damage towers hit 10% harder."},
+	starfall = {name="Star Observatory", branch="Arms", cost=4, need="rosesteel", text="Unlocks the Starfall Spire: huge star strikes that also hit hidden Shades."},
+	guard = {name="Glassworks", branch="Court", cost=2, text="Unlocks Glass Guard, which stalls a single strong enemy."},
+	bell = {name="Bell Foundry", branch="Court", cost=2, need="guard", text="Unlocks the Bell Tower: nearby towers attack faster."},
+	fountain = {name="Fairy Spring", branch="Court", cost=3, need="bell", text="Unlocks the Fairy Fountain: extra crowns every wave, and it heals nearby troops."},
+	bastion = {name="Gate Bastion", branch="Court", cost=2, need="guard", text="Adds 3 gate hearts in every run, with any tower lineup."},
+	stables = {name="Royal Stables", branch="Barracks", cost=2, text="Unlocks the Royal Stables: a cavalry charge rides down the road."},
+	captains = {name="Knight Captains", branch="Barracks", cost=3, need="stables", text="Each Knight Hall fields one more knight."},
+	griffin = {name="Griffin Eyrie", branch="Barracks", cost=4, need="captains", text="Unlocks the Griffin Roost: flying riders that strike foes knights can't block."},
 }
-C.nodeOrder = {"frost", "watch", "roseguard", "wanderweave", "guard", "bastion"}
+C.nodeOrder = {"ballista", "rosesteel", "starfall", "guard", "bell", "fountain", "bastion", "stables", "captains", "griffin", "frost", "watch", "roseguard", "wanderweave"}
+
+-- Towers come in three families. Every tower upgrades to Tier 2, then picks one of two
+-- Tier 3 paths ("a" or "b"). `limit` caps copies of one tower in a run.
+C.families = {
+	damage = {name="Damage", color="#F79EBF"},
+	utility = {name="Utility", color="#92DCAD"},
+	troops = {name="Troops", color="#A9BDF5"},
+}
+C.familyOrder = {"damage", "utility", "troops"}
+C.loadoutSize = 5
 C.towers = {
-	archer = {name="Rose Archer", cost=34, upgradeCost=28, range=.28, interval=1, damage=8, armorMult=.48,
+	archer = {name="Rose Archer", family="damage", cost=34, upgrade={28, 45}, limit=6, air=true,
+		range=.28, interval=1, damage=8, armorMult=.48,
 		tier2={range=.30, interval=.88, damage=12, armorMult=.62, note="T2: faster shots, +4 damage, pierces more armor."},
-		text="Steady shots. Armor cuts their damage.", color="#F79EBF"},
-	hedge = {name="Thorn Hedge", cost=25, upgradeCost=22, range=.22, interval=1.35, damage=2, slowFactor=.68, slowBase=1.5, targets=1,
-		tier2={range=.25, interval=1.25, damage=3, slowFactor=.56, slowBase=2.0, targets=2, note="T2: slows up to 2 foes deeper and longer."},
-		text="Slows the leading foe. Pair with an attacker.", color="#92DCAD"},
-	mage = {name="Lantern Mage", cost=48, upgradeCost=38, range=.26, interval=2.05, damage=10, splashBase=.11,
+		paths={a={name="Volley Archers", targets=3, note="Each volley hits 3 foes."},
+			b={name="Longbow Tower", range=.40, damage=24, armorMult=.9, note="Long range, heavy armor-piercing shots."}},
+		text="Steady shots that also hit flying foes. Armor cuts their damage.", color="#F79EBF"},
+	mage = {name="Lantern Mage", family="damage", cost=48, upgrade={38, 55}, limit=4, air=true,
+		range=.26, interval=2.05, damage=10, splashBase=.11,
 		tier2={range=.28, interval=1.95, damage=15, splashBase=.14, note="T2: stronger +5 splash damage over a wider radius."},
+		paths={a={name="Nova Mage", damage=20, splashBase=.2, note="Huge blasts over a wide area."},
+			b={name="Frostfire Mage", damage=18, chill=2, note="Blasts also slow foes for 2 seconds."}},
 		text="Splash damages clustered enemies and pierces armor.", color="#F2C077"},
-	guard = {name="Glass Guard", cost=42, upgradeCost=34, range=.2, interval=2.6, damage=9, rootBase=1.3,
+	ballista = {name="Crossbow Ballista", family="damage", cost=60, upgrade={45, 70}, limit=3, unlock="ballista", air=true,
+		range=.45, interval=2.4, damage=26, pierce=.08,
+		tier2={range=.5, damage=36, note="T2: longer range, +10 damage."},
+		paths={a={name="Siege Ballista", damage=64, interval=2.6, note="Huge bolts that crack ogres."},
+			b={name="Repeater Ballista", interval=1.2, damage=30, note="Fires twice as fast."}},
+		text="Very long range; each bolt pierces a line of foes.", color="#E7A3C9"},
+	starfall = {name="Starfall Spire", family="damage", cost=90, upgrade={70, 100}, limit=2, unlock="starfall", air=true, reveal=true,
+		range=.6, interval=4.5, damage=40, splashBase=.16,
+		tier2={damage=60, note="T2: +20 damage per strike."},
+		paths={a={name="Comet Spire", damage=110, splashBase=.2, note="Rare, massive strikes."},
+			b={name="Meteor Shower", interval=2.6, damage=48, note="Strikes far more often."}},
+		text="Slow, huge star strikes that also hit hidden Shades.", color="#B9A6F2"},
+	hedge = {name="Thorn Hedge", family="utility", cost=25, upgrade={22, 35}, limit=4,
+		range=.22, interval=1.35, damage=2, slowFactor=.68, slowBase=1.5, targets=1,
+		tier2={range=.25, interval=1.25, damage=3, slowFactor=.56, slowBase=2.0, targets=2, note="T2: slows up to 2 foes deeper and longer."},
+		paths={a={name="Briar Wall", targets=3, slowFactor=.5, slowBase=2.4, damage=4, note="Slows 3 foes hard."},
+			b={name="Rootwall", rootHit=1, damage=4, note="Every hit also roots the leading foe for 1 second."}},
+		text="Slows the leading ground foe. Pair with an attacker.", color="#92DCAD"},
+	guard = {name="Glass Guard", family="utility", cost=42, upgrade={34, 50}, limit=3, unlock="guard",
+		range=.2, interval=2.6, damage=9, rootBase=1.3,
 		tier2={range=.24, interval=2.4, damage=14, rootBase=1.7, note="T2: longer stall, wider reach, +5 damage."},
-		text="Briefly stalls one leading foe. Pressure the other lane while it holds.", color="#A3DAF0", unlock="guard"},
+		paths={a={name="Crystal Fortress", rootBase=2.6, damage=16, note="Stalls one foe for much longer."},
+			b={name="Prism Guard", targets=2, damage=20, note="Stalls two foes at once."}},
+		text="Briefly stalls one leading ground foe. Pressure the other lane while it holds.", color="#A3DAF0"},
+	bell = {name="Bell Tower", family="utility", cost=55, upgrade={40, 55}, limit=2, unlock="bell",
+		range=.22, buff=.85,
+		tier2={range=.26, buff=.8, note="T2: nearby towers attack 20% faster over a wider area."},
+		paths={a={name="Chime Tower", buff=.72, note="Nearby towers attack 28% faster."},
+			b={name="War Bell", buff=.8, might=1.2, note="Nearby towers also hit 20% harder."}},
+		text="Nearby towers on its road attack 15% faster.", color="#F3D98A"},
+	fountain = {name="Fairy Fountain", family="utility", cost=70, upgrade={45, 60}, limit=2, unlock="fountain",
+		range=.2, income=12, heal=3,
+		tier2={income=18, heal=5, note="T2: 18 crowns a wave, faster healing."},
+		paths={a={name="Golden Spring", income=30, note="30 crowns every wave."},
+			b={name="Healing Spring", heal=12, range=.3, note="Heals troops fast over a wide area."}},
+		text="Extra crowns every wave; heals nearby troops.", color="#9FE0E8"},
+	knight = {name="Knight Hall", family="troops", cost=40, upgrade={35, 60}, limit=4,
+		range=.12, knights=3, knightHp=90, knightDamage=11, block=2, respawn=10,
+		tier2={knightHp=140, knightDamage=16, note="T2: tougher knights, +5 damage."},
+		paths={a={name="Paladin Hall", knightHp=220, knightDamage=18, knightHeal=8, note="Tough knights who heal each other."},
+			b={name="Lancer Hall", knightHp=160, knightDamage=30, note="Knights hit far harder."}},
+		text="Three Rose Knights hold the road beside the hall and fight. Fliers pass over them.", color="#A9BDF5"},
+	stables = {name="Royal Stables", family="troops", cost=70, upgrade={50, 70}, limit=2, unlock="stables",
+		range=.04, charge=20, chargeDamage=30, chargeHits=6,
+		tier2={charge=16, chargeDamage=45, chargeHits=8, note="T2: charges every 16 seconds, hits harder."},
+		paths={a={name="Knights Errant", charge=10, note="A charge every 10 seconds."},
+			b={name="Unicorn Lancers", chargeDamage=90, chargeHits=10, pierceArmor=true, note="Unicorns pierce armor and hit twice as hard."}},
+		text="A cavalry charge rides from the gate down its road every 20 seconds.", color="#C9B6F0"},
+	griffin = {name="Griffin Roost", family="troops", cost=85, upgrade={60, 80}, limit=2, unlock="griffin", air=true, airFirst=true,
+		range=.5, interval=1.6, damage=14,
+		tier2={damage=22, note="T2: +8 damage."},
+		paths={a={name="Storm Griffins", interval=.9, damage=22, note="Riders dive almost twice as often."},
+			b={name="Royal Griffins", damage=50, note="Huge dives that crush bosses."}},
+		text="Flying riders dive on foes knights can't block, even the Witch.", color="#F2B98A"},
 }
-C.towerOrder = {"archer", "hedge", "mage", "guard"}
-function C.towerStats(id: string, tier: number?)
+C.towerOrder = {"archer", "mage", "ballista", "starfall", "hedge", "guard", "bell", "fountain", "knight", "stables", "griffin"}
+local statKeys = {"range", "interval", "damage", "armorMult", "slowFactor", "slowBase", "targets", "splashBase", "rootBase", "pierce",
+	"buff", "might", "income", "heal", "knights", "knightHp", "knightDamage", "block", "respawn", "knightHeal",
+	"charge", "chargeDamage", "chargeHits", "pierceArmor", "chill", "rootHit"}
+local statDefaults = {armorMult=1, slowFactor=.68, slowBase=1.5, targets=1, splashBase=.11, rootBase=1.3}
+function C.towerStats(id: string, tier: number?, path: string?)
 	local def = C.towers[id]
 	if not def then return nil end
-	local t2 = if (tier or 1) >= 2 then def.tier2 else nil
-	return {
-		range = if t2 then t2.range else def.range,
-		interval = if t2 then t2.interval else def.interval,
-		damage = if t2 then t2.damage else def.damage,
-		armorMult = if t2 and t2.armorMult then t2.armorMult else (def.armorMult or 1),
-		slowFactor = if t2 and t2.slowFactor then t2.slowFactor else (def.slowFactor or .68),
-		slowBase = if t2 and t2.slowBase then t2.slowBase else (def.slowBase or 1.5),
-		targets = if t2 and t2.targets then t2.targets else (def.targets or 1),
-		splashBase = if t2 and t2.splashBase then t2.splashBase else (def.splashBase or .11),
-		rootBase = if t2 and t2.rootBase then t2.rootBase else (def.rootBase or 1.3),
-	}
+	local out = {}
+	for _, k in ipairs(statKeys) do out[k] = def[k] end
+	local function over(t)
+		if t then for _, k in ipairs(statKeys) do if t[k] ~= nil then out[k] = t[k] end end end
+	end
+	if (tier or 1) >= 2 then over(def.tier2) end
+	if (tier or 1) >= 3 and def.paths and path then over(def.paths[path]) end
+	for k, v in pairs(statDefaults) do if out[k] == nil then out[k] = v end end
+	return out
 end
-function C.sellRefund(id: string, tier: number?): number
+function C.invested(id: string, tier: number?): number
 	local def = C.towers[id]
 	if not def then return 0 end
-	local invested = def.cost + (if (tier or 1) >= 2 then def.upgradeCost else 0)
-	return math.floor(invested * .75)
+	local total = def.cost
+	for i = 2, math.min(tier or 1, 3) do total += def.upgrade[i - 1] end
+	return total
 end
+function C.sellRefund(id: string, tier: number?): number
+	return math.floor(C.invested(id, tier) * .75)
+end
+-- `atk` is damage per second against knights; flying foes ignore knights, hedges and guards;
+-- `unblockable` foes float past knights but can still be slowed.
 C.enemy = {
-	foot = {name="Thistle Foe", hp=24, speed=.034, bounty=5, color="#B683C5"},
-	runner = {name="Briar Runner", hp=19, speed=.052, bounty=5, color="#E9929D"},
-	armor = {name="Mirror Knight", hp=48, speed=.028, bounty=9, color="#9AAAC8", armored=true},
-	shade = {name="Mirror Shade", hp=44, speed=.038, bounty=8, color="#A08EDB", concealed=true},
-	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF"},
-	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8"},
+	foot = {name="Thistle Foe", hp=24, speed=.034, bounty=5, color="#B683C5", atk=4},
+	runner = {name="Briar Runner", hp=19, speed=.07, bounty=5, color="#E9929D", atk=3},
+	armor = {name="Mirror Knight", hp=48, speed=.028, bounty=9, color="#9AAAC8", armored=true, atk=8},
+	shade = {name="Mirror Shade", hp=44, speed=.038, bounty=8, color="#A08EDB", concealed=true, atk=5},
+	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF", unblockable=true},
+	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8", unblockable=true},
+	moth = {name="Moth Swarm", hp=16, speed=.05, bounty=4, color="#E6D7A8", flying=true},
+	ogre = {name="Thorn Ogre", hp=260, speed=.018, bounty=26, color="#8FA36B", atk=24, smash=true},
+	healer = {name="Mirror Healer", hp=60, speed=.03, bounty=12, color="#F2B5D4", atk=3, healer=true},
 }
+-- Pads 1-8 sit between the roads (1-4 upper, 5-8 lower); 9-16 sit on the outer side
+-- (9-12 upper, 13-16 lower) at the same points along each road.
 C.padPositions = {.17, .40, .63, .83}
-C.padCount = #C.padPositions * 2
+C.padCount = #C.padPositions * 4
+C.chapters = {
+	{name="Thornwood Dusk", first=1, last=5},
+	{name="Moonlake Night", first=6, last=10},
+	{name="The Mirror Witch", first=11, last=15},
+}
 C.waves = {
 	{n=7, gap=4.3, mix={"foot"}, note="A small wave on both lanes."},
 	{n=8, gap=4.2, mix={"foot","runner","foot"}, note="Runners slip through gaps. Cover the other lane before starting."},
 	{n=10, gap=4.0, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Mage."},
 	{n=10, gap=3.8, mix={"armor","foot","shade","runner"}, note="Shades hide until close. A Little Lantern can reveal them sooner."},
+	{n=12, gap=3.4, mix={"moth","foot","moth","runner"}, note="Moth Swarms fly over knights and hedges. Archers and mages can hit them."},
 	{n=11, gap=3.6, mix={"shade","armor","runner","foot"}, note="Fast clusters arrive together. Place a Mage near a Hedge."},
-	{n=12, gap=3.4, mix={"armor","runner","shade","foot","runner"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},
+	{n=12, gap=3.4, mix={"foot","healer","armor","foot"}, note="Mirror Healers mend nearby foes. Pick them off from range."},
+	{n=8, gap=5.0, mix={"ogre","foot","foot"}, note="Thorn Ogres smash knights. Slow and stall them first."},
+	{n=14, gap=3.0, mix={"moth","runner","moth","armor","healer"}, note="Air and ground together. Balance your towers."},
+	{n=13, gap=3.2, mix={"armor","ogre","shade","healer","runner"}, note="Chapter finale: two roads of heavy foes."},
+	{n=26, gap=1.6, mix={"runner","runner","moth","runner","shade"}, note="Night falls: a runner rush. Knights hold the crowd that slips past slows."},
+	{n=14, gap=3.0, mix={"armor","healer","ogre","armor"}, note="An armored march with healers behind."},
+	{n=26, gap=1.6, mix={"runner","moth","runner","healer","runner"}, note="Wings above, runners below."},
+	{n=22, gap=2.0, mix={"ogre","runner","armor","runner","healer","runner"}, note="The last stand before the Witch."},
+	{n=24, gap=1.9, mix={"runner","armor","runner","shade","healer"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},
 }
-function C.pad(pad: number): (number, number)
-	return if pad <= #C.padPositions then 1 else 2, C.padPositions[(pad-1) % #C.padPositions + 1]
+-- Foes grow tougher each wave.
+function C.hpScale(wave: number): number
+	return 1 + math.max(0, wave - 2) * .65
+end
+function C.chapterOf(wave: number): number
+	for i, ch in ipairs(C.chapters) do if wave <= ch.last then return i end end
+	return #C.chapters
+end
+-- Lane, progress along the lane, and whether the pad is on the outer side.
+function C.pad(pad: number): (number, number, boolean)
+	local n = #C.padPositions
+	local outer = pad > n * 2
+	local i = if outer then pad - n * 2 else pad
+	return if i <= n then 1 else 2, C.padPositions[(i - 1) % n + 1], outer
 end
 return C
