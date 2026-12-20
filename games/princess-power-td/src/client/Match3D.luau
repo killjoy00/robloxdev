@@ -415,6 +415,7 @@ function Match3D:retreat()
 end
 
 function Match3D:toggleRoyal()
+	if self.victoryAt then return end
 	self.royal = not self.royal
 	local cam = workspace.CurrentCamera
 	if self.royal then
@@ -556,6 +557,50 @@ function Match3D:tiaraEffect(m)
 	self.effects:tiara(pts, Vector3.new(px, Y + .6, pz), if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"))
 end
 
+-- Victory: the camera circles the princess while she strikes her pose, with confetti
+-- around her and fireworks over the castle. The result card waits a moment, then
+-- appears low on the screen so the pose stays in view.
+local confetti = {hex("F79EBF"), hex("F3CC89"), hex("A9BDF5"), hex("92DCAD"), hex("FFFFFF"), hex("C9A2F2")}
+function Match3D:victory()
+	if self.victoryAt then return end
+	self.victoryAt = os.clock()
+	self.resultAt = os.clock() + 3.6
+	if self.royal then self.royal = false end
+	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	self.result.Position = UDim2.new(.5, 0, 1, -118)
+	task.delay(3.7, function() if self.gui and self.gui.Parent then self:refresh() end end)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	self.victoryFacing = if root then root.CFrame.LookVector * Vector3.new(1, 0, 1) else Vector3.new(-1, 0, 0)
+	for i = 0, 9 do
+		task.delay(i * .45, function()
+			if not (self.folder and self.folder.Parent) then return end
+			local here = root and root.Position or Vector3.new(L.spawn.x, Y, L.spawn.z)
+			local c = confetti[i % #confetti + 1]
+			if i % 3 == 0 then self.effects:confetti(here + Vector3.new(math.random(-3, 3), 1, math.random(-3, 3)), confetti, 90) end
+			self.effects:burst(here + Vector3.new(math.random(-6, 6), 6 + math.random() * 3, math.random(-6, 6)), c, 26, 14, .5)
+			local sky = Vector3.new(L.gate.x + math.random(-10, 30), Y + 46 + math.random() * 22, math.random(-40, 40))
+			self.effects:burst(sky, confetti[(i + 2) % #confetti + 1], 40, 30, 1.1)
+			self.effects:shockwave(sky, c, 18, .7)
+		end)
+	end
+end
+
+function Match3D:stepVictory()
+	if not self.victoryAt then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local t = os.clock() - self.victoryAt
+	local face = self.victoryFacing
+	if face.Magnitude < .1 then face = Vector3.new(-1, 0, 0) end
+	local angle = math.sin(t * .35) * .9
+	local dist = 13 - math.min(t, 3) * 1.2
+	local dir = (CFrame.Angles(0, angle, 0) * face.Unit)
+	local center = root.Position + Vector3.new(0, 1.2, 0)
+	workspace.CurrentCamera.CFrame = CFrame.lookAt(center + dir * dist + Vector3.new(0, 2.6, 0), center)
+end
+
 function Match3D:gateHit()
 	self.effects:burst(self.door.Position - Vector3.new(3, 0, 0), hex("FF8FA3"), 22, 16, .9)
 	self.effects:shockwave(self.door.Position - Vector3.new(3, 8, 0), hex("FF8FA3"), 16, .4)
@@ -585,7 +630,10 @@ function Match3D:render(state)
 		self:banner("The Mirror Witch!", "She copies herself onto the other road. Guard both lanes.")
 	end
 	if m.phase ~= self.lastPhase then
-		if m.phase == "won" then self:banner("The gate holds!", "Moonrose Castle is safe tonight.") end
+		if m.phase == "won" then
+			self:banner("The gate holds!", "Moonrose Castle is safe tonight.")
+			self:victory()
+		end
 		self.lastPhase = m.phase
 	end
 	if m.pulse and not self.lastPulse then self:tiaraEffect(m) end
@@ -791,6 +839,7 @@ function Match3D:step(dt)
 	end
 	for _, tw in pairs(self.towers) do Models.animate(tw.info, tw.root, t, tw.aim) end
 	self:stepTroops(dt, t)
+	self:stepVictory()
 	local pulse = (math.sin(t * 3) + 1) / 2
 	if self.postRing then self.postRing.Size = Vector3.new(.3, L.padRadius * 2 + 4 + pulse * 1.5, L.padRadius * 2 + 4 + pulse * 1.5) end
 end
@@ -904,7 +953,7 @@ function Match3D:refresh()
 	self.retreatButton.TextColor3 = if self.confirmRetreat then color.dark else color.text
 	self.royalButton.Text = (if self.royal then "Follow princess" else "Royal View") .. (if keys then "  (R)" else "")
 	-- Result.
-	self.result.Visible = not live
+	self.result.Visible = not live and os.clock() >= (self.resultAt or 0)
 	if not live then
 		self.resultTitle.Text = if m.phase == "won" then "THE GATE HOLDS!" else "REGROUP IN THE WARDROBE"
 		self.resultDetail.Text = string.format("%d of %d waves cleared   •   Gate %d / %d", m.cleared, #C.waves, m.gate, m.maxGate)

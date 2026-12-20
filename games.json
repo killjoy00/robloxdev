@@ -82,7 +82,8 @@
       "auto_publish": false,
       "tests": [
         "tests/profile.luau",
-        "tests/match.luau"
+        "tests/match.luau",
+        "tests/poses.luau"
       ],
       "universe_id": "10791082766",
       "publish_mode": "assets"

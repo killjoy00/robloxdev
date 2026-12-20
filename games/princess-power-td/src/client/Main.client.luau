@@ -4,6 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local GuiService=game:GetService("GuiService")
 local UIS=game:GetService("UserInputService")
 local C=require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
+require(script.Parent:WaitForChild("PoseDriver"))
 local remotes=RS:WaitForChild("PrincessRemotes")
 local req=remotes:WaitForChild("Request")
 local event=remotes:WaitForChild("Update")
@@ -58,12 +59,12 @@ make("UICorner",root,{CornerRadius=UDim.new(0,14)})
 -- station opens the wardrobe as a side panel. This HUD shows when no panel is open.
 local TweenService=game:GetService("TweenService")
 local ProximityPromptService=game:GetService("ProximityPromptService")
-local hud=rounded(frame(gui,UDim2.fromOffset(560,58),UDim2.new(.5,0,0,6),color.plate),12,true)
+local hud=rounded(frame(gui,UDim2.fromOffset(660,58),UDim2.new(.5,0,0,6),color.plate),12,true)
 hud.AnchorPoint=Vector2.new(.5,0)
 hud.BackgroundTransparency=.12
 hud.Visible=false
 local hudTitle=label(hud,"",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,4),16,color.pink,true)
-label(hud,"Walk to a station to change your look. Step through the Mirror Portal to defend the castle.",UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
+label(hud,"Step onto a glowing ring to change your look. Step through the Mirror Portal to defend the castle.",UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
 local station=nil
 local state={}
 local mode=nil
@@ -107,7 +108,7 @@ end
 local function openStation(key)
 	if key=="begin" then send("begin"); return end
 	station=key
-	if key=="hero" or key=="tree" or key=="towers" then openTab=key; selectedGear=nil else openTab="gear"; selectedGear=key end
+	if key=="hero" or key=="tree" or key=="towers" or key=="pose" then openTab=key; selectedGear=nil else openTab="gear"; selectedGear=key end
 	layoutRoot()
 	refreshLobby()
 	root.Visible=true
@@ -135,51 +136,18 @@ end
 local function shown(p,slot)
 	return C.gear[shownId(p,slot)]
 end
-local function dressDoll(parent,p)
-	parent:ClearAllChildren()
-	local tiaraId,gownId,shoeId,charmId=shownId(p,"tiara"),shownId(p,"dress"),shownId(p,"shoes"),shownId(p,"charm")
-	local tiara,gown,shoes,charm=C.gear[tiaraId],C.gear[gownId],C.gear[shoeId],C.gear[charmId]
-	local hair=hex(C.heroes[p.hero].color)
-	swatch(parent,UDim2.fromScale(.54,.68),UDim2.fromScale(.23,.12),hair)
-	local gownCol=if p.tint and C.palettes[p.tint] then hex(C.palettes[p.tint].color) elseif gown then hex(gown.color) else color.card
-	swatch(parent,UDim2.fromScale(.50,.36),UDim2.fromScale(.25,.45),gownCol,10)
-	swatch(parent,UDim2.fromScale(.46,.39),UDim2.fromScale(.27,.43),gownCol,-12)
-	if gown then
-		-- Skirt trim & bodice accent distinguish each dress silhouette.
-		local trim=gownCol:Lerp(color.text,if gownId=="starlight" or gownId=="moon" then .45 else .25)
-		swatch(parent,UDim2.fromScale(.54,.075),UDim2.fromScale(.23,.74),trim)
-		swatch(parent,UDim2.fromScale(.30,.12),UDim2.fromScale(.35,.46),trim)
+-- Your avatar's headshot for the wardrobe header, fetched once.
+local headshot=""
+task.spawn(function()
+	local ok,image=pcall(function()
+		return Players:GetUserThumbnailAsync(Players.LocalPlayer.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
+	end)
+	if ok and image then
+		headshot=image
+		if refreshLobby and mode=="lobby" and state.profile then refreshLobby() end
 	end
-	swatch(parent,UDim2.fromScale(.35,.31),UDim2.fromScale(.325,.20),hex("FBD6CF"))
-	swatch(parent,UDim2.fromScale(.06,.05),UDim2.fromScale(.41,.35),color.dark)
-	swatch(parent,UDim2.fromScale(.06,.05),UDim2.fromScale(.55,.35),color.dark)
-	if tiara then
-		local tCol=hex(tiara.color)
-		swatch(parent,UDim2.fromScale(.42,.09),UDim2.fromScale(.29,.14),tCol)
-		if tiaraId=="frost" then
-			swatch(parent,UDim2.fromScale(.17,.17),UDim2.fromScale(.415,.05),tCol:Lerp(color.text,.35),45)
-			swatch(parent,UDim2.fromScale(.10,.10),UDim2.fromScale(.30,.085),tCol,45)
-			swatch(parent,UDim2.fromScale(.10,.10),UDim2.fromScale(.60,.085),tCol,45)
-		elseif tiaraId=="petal" then
-			swatch(parent,UDim2.fromScale(.13,.13),UDim2.fromScale(.31,.085),tCol:Lerp(color.text,.2))
-			swatch(parent,UDim2.fromScale(.14,.14),UDim2.fromScale(.43,.065),tCol)
-			swatch(parent,UDim2.fromScale(.13,.13),UDim2.fromScale(.56,.085),tCol:Lerp(color.text,.2))
-		else
-			swatch(parent,UDim2.fromScale(.16,.16),UDim2.fromScale(.42,.062),tCol,45)
-			swatch(parent,UDim2.fromScale(.09,.12),UDim2.fromScale(.31,.085),tCol,-20)
-			swatch(parent,UDim2.fromScale(.09,.12),UDim2.fromScale(.60,.085),tCol,20)
-		end
-	end
-	if charm then
-		local cCol=hex(charm.color)
-		swatch(parent,UDim2.fromScale(.14,.13),UDim2.fromScale(.43,.53),cCol,if charmId=="brooch" then 0 else 45)
-		swatch(parent,UDim2.fromScale(.07,.065),UDim2.fromScale(.465,.56),cCol:Lerp(color.text,.55))
-	end
-	local shoeH=if shoeId=="boots" then .125 else .085
-	local shoeY=if shoeId=="boots" then .795 else .83
-	swatch(parent,UDim2.fromScale(.18,shoeH),UDim2.fromScale(.29,shoeY),shoes and hex(shoes.color) or color.dark)
-	swatch(parent,UDim2.fromScale(.18,shoeH),UDim2.fromScale(.52,shoeY),shoes and hex(shoes.color) or color.dark)
-end
+end)
+local displayName=Players.LocalPlayer.DisplayName
 local function row(list,height)
 	return rounded(frame(list,UDim2.new(1,-8,0,height),UDim2.new(),color.plate),10)
 end
@@ -225,14 +193,15 @@ local function lobby()
 	local playH=if short then 38 else 47
 	local header=rounded(frame(body,UDim2.new(1,0,0,headH),UDim2.new(),color.plate),12)
 	if station then button(header,"Close",UDim2.fromOffset(64,30),UDim2.new(1,-70,0,6),closeStation,false) end
-	local doll=frame(header,if short then UDim2.fromOffset(44,52) else UDim2.fromOffset(62,72),UDim2.fromOffset(6,3),color.plate)
-	dressDoll(doll,p)
-	local hX=if short then 58 else 75
-	local h=label(header,p.hero.."  •  Wardrobe",UDim2.new(1,-hX-8,0,if short then 22 else 32),UDim2.fromOffset(hX,if short then 3 else 4),if short then 15 else 17,color.pink,true)
+	local face=rounded(make("ImageLabel",header,{Size=if short then UDim2.fromOffset(48,48) else UDim2.fromOffset(66,66),Position=UDim2.fromOffset(6,if short then 5 else 8),
+		BackgroundColor3=color.card,BorderSizePixel=0,Image=headshot}),40)
+	make("UIStroke",face,{Color=hex(C.heroes[p.hero].color):Lerp(color.gold,.5),Thickness=2})
+	local hX=if short then 62 else 80
+	local h=label(header,displayName.."'s Wardrobe  •  "..C.heroes[p.hero].name,UDim2.new(1,-hX-8,0,if short then 22 else 32),UDim2.fromOffset(hX,if short then 3 else 4),if short then 15 else 17,color.pink,true)
 	h.TextXAlignment=Enum.TextXAlignment.Left
-	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints%sBest: %d / 6 waves",p.stones,p.plans,if short then "   |   " else "\n",p.best),UDim2.new(1,-hX-8,0,if short then 28 else 39),UDim2.fromOffset(hX,if short then 26 else 35),if short then 12 else 13,color.muted)
+	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints%sBest: %d / %d waves",p.stones,p.plans,if short then "   |   " else "\n",p.best,#C.waves),UDim2.new(1,-hX-8,0,if short then 28 else 39),UDim2.fromOffset(hX,if short then 26 else 35),if short then 12 else 13,color.muted)
 	stats.TextXAlignment=Enum.TextXAlignment.Left
-	local tabs={{"hero","Princess"},{"gear","Wardrobe"},{"towers","Towers"},{"tree","Workshop"}}
+	local tabs={{"hero","Crown"},{"gear","Wardrobe"},{"pose","Poses"},{"towers","Towers"},{"tree","Workshop"}}
 	local defaultFocus
 	for i,entry in ipairs(tabs) do
 		local b=button(body,entry[2],UDim2.new(1/#tabs,-5,0,tabH),UDim2.new((i-1)/#tabs,2,0,headH+5),function()
@@ -242,13 +211,35 @@ local function lobby()
 	end
 	local list=menuScroll(body,headH+tabH+11,playH+8)
 	if openTab=="hero" then
+		local intro=row(list,50)
+		copy(intro,"You are the princess. Your crown sets how you defend the castle.",40,4,color.muted)
 		for _,id in ipairs(C.heroOrder) do
 			local def=C.heroes[id]
 			local r=row(list,116)
 			copy(r,def.name,23,5,hex(def.color):Lerp(color.text,.48),true)
 			copy(r,def.detail,41,28,color.muted)
-			button(r,if id==p.hero then "Selected" else "Play as "..id,UDim2.new(1,-18,0,41),UDim2.fromOffset(9,71),
+			button(r,if id==p.hero then "Wearing" else "Wear the "..def.name,UDim2.new(1,-18,0,41),UDim2.fromOffset(9,71),
 				function() if id~=p.hero then send("hero",id) end end,id==p.hero)
+		end
+	elseif openTab=="pose" then
+		-- Victory poses: struck when the gate holds; try them on the Royal Runway.
+		local head=row(list,108)
+		copy(head,"Victory pose  •  "..C.poses[p.pose].name,22,4,color.pink,true)
+		copy(head,"You strike this pose when the gate holds.",22,28,color.muted)
+		button(head,"Strike your pose",UDim2.new(1,-16,0,42),UDim2.fromOffset(8,58),function() send("strike") end,true)
+		for _,id in ipairs(C.poseOrder) do
+			local def=C.poses[id]
+			local open=def.best<=p.best
+			local r=row(list,100)
+			copy(r,def.name,22,4,if open then color.text else color.muted,true)
+			copy(r,def.text,22,28,color.muted)
+			if open then
+				button(r,if p.pose==id then "Chosen" else "Choose",UDim2.new(1,-16,0,38),UDim2.fromOffset(8,56),function()
+					if p.pose~=id then send("pose",id) end
+				end,p.pose==id)
+			else
+				copy(r,string.format("Clear %d waves in one run to unlock  •  Best %d",def.best,p.best),22,60,color.gold,true)
+			end
 		end
 	elseif openTab=="gear" then
 		if not selectedGear then
@@ -391,7 +382,7 @@ local function profileKey(p)
 		if v then table.insert(a,id..v.level..(v.style or "")) end
 	end
 	for _,id in ipairs(C.nodeOrder) do if p.nodes[id] then table.insert(a,id) end end
-	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},","))
+	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},",").."|"..(p.pose or ""))
 	return table.concat(a,"/")
 end
 draw=function(data)
@@ -413,7 +404,7 @@ draw=function(data)
 		hud.Visible=inRoom and station==nil
 		if data.profile then
 			local p=data.profile
-			hudTitle.Text=string.format("Princess %s   •   %d Stitchstones   •   %d Blueprints   •   Best %d / %d",p.hero,p.stones,p.plans,p.best,#C.waves)
+			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   Best %d / %d",displayName,C.heroes[p.hero].name,p.stones,p.plans,p.best,#C.waves)
 		end
 		local key=profileKey(data.profile)..tostring(data.busy)
 		if mode~="lobby" or key~=lastProfile then
@@ -435,6 +426,41 @@ draw=function(data)
 		end
 	end
 end
+-- Dressing Room displays: models with a "Spin" attribute turn and bob gently, and the
+-- station rings pulse. Only while in the lobby; parts may stream in late, so the list
+-- is gathered again whenever the room gains parts.
+local RunService=game:GetService("RunService")
+local spinners,rings,dirty={},{},true
+task.spawn(function()
+	local room=workspace:WaitForChild("MoonroseCastle"):WaitForChild("DressingRoom")
+	room.DescendantAdded:Connect(function() dirty=true end)
+	RunService.RenderStepped:Connect(function()
+		if mode~="lobby" then return end
+		if dirty then
+			dirty=false
+			spinners,rings={},{}
+			for _,d in ipairs(room:GetChildren()) do
+				if d:IsA("Model") and d:GetAttribute("Spin") then
+					local center=d:GetBoundingBox().Position
+					local parts,rel={},{}
+					for _,p in ipairs(d:GetDescendants()) do
+						if p:IsA("BasePart") then table.insert(parts,p); table.insert(rel,CFrame.new(center):ToObjectSpace(p.CFrame)) end
+					end
+					table.insert(spinners,{center=center,parts=parts,rel=rel,speed=math.rad(d:GetAttribute("Spin")),seed=#spinners})
+				elseif d:IsA("BasePart") and d:GetAttribute("Pulse") then table.insert(rings,d) end
+			end
+		end
+		local t=os.clock()
+		for _,s in ipairs(spinners) do
+			local turn=CFrame.new(s.center+Vector3.new(0,math.sin(t*1.6+s.seed)*.12,0))*CFrame.Angles(0,t*s.speed,0)
+			local cfs=table.create(#s.parts)
+			for i,r in ipairs(s.rel) do cfs[i]=turn*r end
+			workspace:BulkMoveTo(s.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		local glow=.35+(math.sin(t*2.4)+1)*.15
+		for _,r in ipairs(rings) do r.Transparency=glow end
+	end)
+end)
 local receivedEvent=false
 event.OnClientEvent:Connect(function(data)
 	receivedEvent=true

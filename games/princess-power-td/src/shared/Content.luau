@@ -3,11 +3,23 @@
 local C = {}
 C.namespace = "PrincessPowerTDProfiles_v1"
 C.slots = {"tiara", "dress", "shoes", "charm"}
+-- You play as your own avatar, dressed as a princess. A crown sets your play style.
+-- The IDs ("Briar", "Lumi") stay as they are so existing saves keep their choice.
 C.heroes = {
-	Briar = {name = "Briar", detail = "Hold a lane. Your tiara lasts 1 second longer, and towers near your post attack 12% faster.", cast = 1, move = 7, aura = .89, color = "#A24E72"},
-	Lumi = {name = "Lumi", detail = "Answer both lanes. Your tiara recharges 3 seconds faster, and you can change posts sooner.", cast = 0, move = 4, aura = 1, color = "#7465C7"},
+	Briar = {name = "Rose Crown", detail = "Hold a lane. Your tiara lasts 1 second longer, and towers near your post attack 12% faster.", cast = 1, move = 7, aura = .89, color = "#A24E72"},
+	Lumi = {name = "Moon Crown", detail = "Answer both lanes. Your tiara recharges 3 seconds faster, and you can change posts sooner.", cast = 0, move = 4, aura = 1, color = "#7465C7"},
 }
 C.heroOrder = {"Briar", "Lumi"}
+-- Victory poses: struck when the gate holds, and on the Dressing Room runway.
+-- `best` is the best run (waves cleared) needed to unlock the pose.
+C.poses = {
+	curtsy = {name = "Royal Curtsy", best = 0, text = "A deep, graceful curtsy."},
+	cheer = {name = "Crown Cheer", best = 0, text = "Both arms up and a happy hop."},
+	star = {name = "Star Reach", best = 5, text = "One hand to the stars, one on the hip."},
+	twirl = {name = "Ballroom Twirl", best = 10, text = "A full spin with arms held wide."},
+	kiss = {name = "Blown Kiss", best = 15, text = "A blown kiss to the cheering castle."},
+}
+C.poseOrder = {"curtsy", "cheer", "star", "twirl", "kiss"}
 C.gear = {
 	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near your post for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#BEE890"},
 	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near your post for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#91E6FF", unlock="frost"},
