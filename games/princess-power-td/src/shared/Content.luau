@@ -173,7 +173,7 @@ end
 -- `unblockable` foes float past knights but can still be slowed.
 -- Foes arrive in packs: each slot in a wave's mix sends `pack` of that foe, close
 -- together (bosses come alone). Pack foes are weaker one by one, so waves are hordes.
-C.packGap = .45 -- seconds between foes in one pack
+C.packGap = .8 -- seconds between foes in one pack
 C.enemy = {
 	foot = {name="Thistle Foe", hp=22, speed=.034, bounty=2, color="#B683C5", atk=3, pack=3},
 	runner = {name="Briar Runner", hp=17, speed=.07, bounty=2, color="#E9929D", atk=2, pack=3},

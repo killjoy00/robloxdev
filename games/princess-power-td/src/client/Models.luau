@@ -511,6 +511,9 @@ function Models.ghost(kind)
 end
 
 -- Enemies --------------------------------------------------------------------------
+-- Each builder makes one foe around its body at the origin, facing -Z. info.body is the
+-- part tinted for status and hit flashes; info.ground is how far the feet are below the
+-- body's centre, info.lift how high a flier floats, info.top where the health bar sits.
 
 local function eyes(m, z, y, spread, d, hidden)
 	for side = -1, 1, 2 do
@@ -518,27 +521,55 @@ local function eyes(m, z, y, spread, d, hidden)
 		ball(m, at(side * spread, y, z - d * .3), d * .5, ink.dark, {Transparency = if hidden then .7 else 0})
 	end
 end
+-- Legs that swing as the foe walks: alternate sides swing in opposite phase.
+local function legs(m, info, spread, top, length, width, color, extra, speed)
+	for side = -1, 1, 2 do
+		local leg = block(m, at(side * spread, top - length / 2, 0), Vector3.new(width, length, width), color, extra)
+		local foot = block(m, at(side * spread, top - length + .1, -.15), Vector3.new(width * 1.3, .3, width * 1.8), color:Lerp(ink.dark, .25), extra)
+		local phase = if side > 0 then 0 else math.pi
+		table.insert(info.bob, {part = leg, cf = leg.CFrame, amp = .4, speed = speed, roll = true, phase = phase})
+		table.insert(info.bob, {part = foot, cf = foot.CFrame, amp = .4, speed = speed, roll = true, phase = phase})
+	end
+end
 
 local enemyBuilders = {}
 function enemyBuilders.foot(m, info, base)
-	info.body = ball(m, CFrame.identity, 3.4, base)
-	local spikeColor = base:Lerp(ink.dark, .35)
-	for i = 0, 7 do
-		local a = i * math.pi / 4
-		local dir = Vector3.new(math.cos(a), .5 + (i % 2) * .4, math.sin(a)).Unit
-		spike(m, dir * 1.5, dir, 1.2, .3, spikeColor)
+	-- Thistle Foe: a purple thistle bulb in a cup of leaves, with a spiky crown.
+	info.body = ball(m, CFrame.identity, Vector3.new(2.8, 2.6, 2.6), base)
+	for i = 0, 5 do
+		local a = i * math.pi / 3
+		block(m, CFrame.Angles(0, a, 0) * CFrame.new(0, -.65, -1.15) * CFrame.Angles(math.rad(25), 0, 0), Vector3.new(1, 1.5, .25), ink.leaf)
 	end
-	spike(m, Vector3.new(0, 1.6, 0), Vector3.yAxis, 1.3, .3, spikeColor)
-	eyes(m, -1.45, .35, .6, .75)
-	for side = -1, 1, 2 do ball(m, at(side * .8, -1.65, -.2), .95, spikeColor) end
-	info.ground, info.top = 2.1, 3.2
+	local crown = base:Lerp(ink.white, .35)
+	for i = 0, 9 do
+		local a = i * math.pi / 5
+		local dir = Vector3.new(math.cos(a) * .6, 1, math.sin(a) * .6).Unit
+		spike(m, Vector3.new(0, .9, 0) + dir * .5, dir, 1, .16, crown)
+	end
+	spike(m, Vector3.new(0, 1.1, 0), Vector3.yAxis, 1.1, .18, crown)
+	eyes(m, -1.15, .2, .45, .62)
+	for side = -1, 1, 2 do
+		block(m, at(side * .45, .62, -1.22) * CFrame.Angles(0, 0, math.rad(side * -22)), Vector3.new(.6, .13, .12), ink.dark)
+		block(m, at(side * 1.45, -.2, -.2) * CFrame.Angles(0, 0, math.rad(side * 40)), Vector3.new(.25, 1, .5), ink.leafDark)
+	end
+	legs(m, info, .55, -1.2, 1, .32, ink.leafDark, nil, 9)
+	info.ground, info.top = 2.2, 2.4
 end
 function enemyBuilders.runner(m, info, base)
-	info.body = ball(m, CFrame.identity, 2.6, base)
+	-- Briar Runner: a lean thorn imp with horns, leaf ears and a thorny tail.
+	info.body = ball(m, CFrame.identity, Vector3.new(1.7, 2, 1.6), base)
+	ball(m, at(0, 1.35, -.3), 1.45, base:Lerp(ink.white, .1))
 	for side = -1, 1, 2 do
-		block(m, at(side * .7, 1.5, .2) * CFrame.Angles(0, 0, side * -.4), Vector3.new(.3, 1.3, .7), ink.leaf)
+		spike(m, Vector3.new(side * .35, 1.85, -.35), Vector3.new(side * .4, 1, -.3).Unit, .8, .14, ink.thorn)
+		block(m, at(side * .85, 1.5, -.2) * CFrame.Angles(0, 0, math.rad(side * -55)), Vector3.new(.25, .9, .45), ink.leaf)
+		block(m, at(side * .75, .2, .35) * CFrame.Angles(math.rad(-50), 0, math.rad(side * 20)), Vector3.new(.25, 1.1, .25), base:Lerp(ink.dark, .2))
 	end
-	eyes(m, -1.1, .3, .5, .6)
+	eyes(m, -1, 1.4, .3, .42)
+	for i = 1, 3 do
+		local t = ball(m, at(0, -.2 - i * .1, .8 + i * .45), Vector3.one * (.55 - i * .1), ink.thorn)
+		spike(m, t.Position, Vector3.new(0, 1, .3).Unit, .45, .08, ink.thorn)
+	end
+	legs(m, info, .4, -.8, 1.4, .26, base:Lerp(ink.dark, .3), nil, 14)
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position, a1.Position = Vector3.new(0, .6, .8), Vector3.new(0, -.6, .8)
 	a0.Parent, a1.Parent = info.body, info.body
@@ -550,21 +581,40 @@ function enemyBuilders.runner(m, info, base)
 	trail.LightEmission = .4
 	trail.Parent = info.body
 	info.lean = 14
-	info.ground, info.top = 1.4, 2.4
+	info.ground, info.top = 2.2, 2.4
 end
 function enemyBuilders.armor(m, info, base)
+	-- Mirror Knight: steel armour, a glowing visor and a glass tower shield.
 	local metal = {Material = Enum.Material.Metal}
-	info.body = block(m, CFrame.identity, Vector3.new(3.4, 3.6, 2.8), base, metal)
-	cyl(m, at(0, 2.5, 0), 1.5, 3, base:Lerp(ink.white, .2), metal)
-	block(m, at(0, 2.5, -1.45), Vector3.new(2, .28, .12), ink.dark)
-	block(m, at(0, 3.6, .2), Vector3.new(.4, 1, 1.8), ink.rose)
-	block(m, at(0, -.2, -1.7), Vector3.new(2.6, 3, .4), hex("E6F0FF"), {Material = Enum.Material.Glass, Transparency = .15})
-	for side = -1, 1, 2 do block(m, at(side * .8, -2.3, 0), Vector3.new(1, 1, 1.2), base:Lerp(ink.dark, .3), metal) end
-	info.ground, info.top = 2.8, 4.2
+	info.body = block(m, CFrame.identity, Vector3.new(2.4, 2.2, 1.6), base, metal)
+	block(m, at(0, -1.3, 0), Vector3.new(2.5, .5, 1.7), base:Lerp(ink.dark, .3), metal)
+	for side = -1, 1, 2 do
+		ball(m, at(side * 1.35, .85, 0), Vector3.new(1.1, .8, 1.2), base:Lerp(ink.white, .15), metal)
+		block(m, at(side * 1.45, -.1, -.1), Vector3.new(.55, 1.5, .6), base:Lerp(ink.dark, .15), metal)
+	end
+	cyl(m, at(0, 1.85, 0), 1.3, 1.5, base:Lerp(ink.white, .2), metal)
+	ball(m, at(0, 2.5, 0), 1.5, base:Lerp(ink.white, .2), metal)
+	block(m, at(0, 1.9, -.74), Vector3.new(1, .16, .1), hex("8FF0FF"), {Material = Enum.Material.Neon})
+	block(m, at(0, 3.25, .2), Vector3.new(.25, .8, 1.5), hex("7A4AA0"), {Material = Enum.Material.Fabric})
+	block(m, at(-.7, .1, -1.25), Vector3.new(1.8, 2.8, .25), hex("DDEFFF"), {Material = Enum.Material.Glass, Transparency = .2})
+	block(m, at(-.7, .1, -1.12), Vector3.new(2, 3, .12), base:Lerp(ink.dark, .2), metal)
+	block(m, at(1.55, .4, -1), Vector3.new(.16, 2.2, .35), hex("DDEFFF"), {Material = Enum.Material.Glass, Transparency = .1})
+	legs(m, info, .55, -1.5, 1.4, .6, base:Lerp(ink.dark, .2), metal, 6)
+	info.ground, info.top = 2.9, 3.2
 end
 function enemyBuilders.shade(m, info, base)
-	info.body = ball(m, CFrame.identity, 3.2, base, {Material = Enum.Material.ForceField})
-	for side = -1, 1, 2 do ball(m, at(side * .55, .35, -1.35), .55, ink.white, {Material = Enum.Material.Neon}) end
+	-- Mirror Shade: a hooded ghost with a glowing core and a trailing tail.
+	local ghost = {Material = Enum.Material.ForceField}
+	info.body = ball(m, CFrame.identity, Vector3.new(2.5, 2.8, 2.5), base, ghost)
+	ball(m, CFrame.identity, 1.2, base:Lerp(ink.white, .3), {Material = Enum.Material.Neon, Transparency = .4})
+	spike(m, Vector3.new(0, 1.2, .2), Vector3.new(0, 1, .5).Unit, 1.2, .5, base, ghost)
+	for i = 1, 3 do
+		ball(m, at(0, -1 - i * .45, .3 + i * .35), Vector3.one * (1.8 - i * .45), base, ghost)
+	end
+	for side = -1, 1, 2 do
+		block(m, at(side * .45, .35, -1.2) * CFrame.Angles(0, 0, math.rad(side * -15)), Vector3.new(.55, .14, .1), ink.white, {Material = Enum.Material.Neon})
+		block(m, at(side * 1.4, -.2, -.3) * CFrame.Angles(math.rad(-20), 0, math.rad(side * 35)), Vector3.new(.35, 1.6, .35), base, ghost)
+	end
 	local wisps = Instance.new("ParticleEmitter")
 	wisps.Color = ColorSequence.new(base)
 	wisps.LightEmission = .5
@@ -578,59 +628,98 @@ function enemyBuilders.shade(m, info, base)
 	info.lift, info.ground, info.top = .8, 1.6, 2.4
 end
 local function witch(m, info, base, scale, ghost)
-	local fx = if ghost then {Material = Enum.Material.ForceField} else nil
-	info.body = cone(m, at(0, -4 * scale, 0), 6 * scale, 5 * scale, 5, ink.witch, fx)
-	cyl(m, at(0, -3.85 * scale, 0), .3, 5.1 * scale, base, {Material = Enum.Material.Neon})
-	ball(m, at(0, 2.6 * scale, 0), 2.2 * scale, hex("E6D7F2"), fx)
-	eyes(m, -.95 * scale, 2.7 * scale, .45 * scale, .5 * scale)
-	cyl(m, at(0, 3.55 * scale, 0), .25, 3.8 * scale, ink.witch, fx)
-	cone(m, at(0, 3.65 * scale, 0), 3.2 * scale, 2.1 * scale, 4, ink.witch, fx)
-	local mirror = cyl(m, at(2.6 * scale, 1 * scale, 0) * CFrame.Angles(math.rad(90), 0, 0), .35, 2.3 * scale, base, {Material = Enum.Material.Neon})
-	table.insert(info.orbit, {part = mirror, center = Vector3.new(0, 1 * scale, 0), r = 3 * scale, speed = 1.6, face = true})
+	-- Mirror Witch: a tall robe, a high spiked collar, a cape and a crooked hat, with a
+	-- mirror that circles her. Her Echo is a smaller ghostly copy.
+	local s = scale
+	local fx = if ghost then {Material = Enum.Material.ForceField} else {Material = Enum.Material.Fabric}
+	cone(m, at(0, -4 * s, 0), 4.2 * s, 5 * s, 6, ink.witch, fx)
+	info.body = cyl(m, at(0, .9 * s, 0), 1.9 * s, 1.9 * s, ink.witch, fx)
+	cyl(m, at(0, -.05 * s, 0), .3, 2.2 * s, base, {Material = Enum.Material.Neon})
+	block(m, at(0, -1.2 * s, .95 * s), Vector3.new(3 * s, 4.6 * s, .15), deep(base), fx)
+	for i = 0, 6 do
+		local a = math.rad(-90 + i * 30)
+		spike(m, Vector3.new(math.cos(a) * .85 * s, 1.9 * s, math.sin(a) * .85 * s + .2 * s), Vector3.new(math.cos(a) * .4, 1, math.sin(a) * .4 + .3).Unit, 1 * s, .18 * s, deep(base), fx)
+	end
+	ball(m, at(0, 2.5 * s, 0), 1.9 * s, hex("E6D7F2"), if ghost then fx else nil)
+	eyes(m, -.82 * s, 2.6 * s, .38 * s, .42 * s)
+	cyl(m, at(0, 3.3 * s, 0), .25, 3.6 * s, ink.witch, fx)
+	for i = 0, 5 do
+		local f = i / 6
+		cyl(m, at(0, 3.5 * s + i * .55 * s, f * f * .9 * s), .58 * s, (2.1 - i * .32) * s, ink.witch:Lerp(base, f * .3), fx)
+	end
+	local mirror = cyl(m, at(2.6 * s, 1 * s, 0) * CFrame.Angles(math.rad(90), 0, 0), .35, 2.3 * s, base, {Material = Enum.Material.Neon})
+	table.insert(info.orbit, {part = mirror, center = Vector3.new(0, 1 * s, 0), r = 3 * s, speed = 1.6, face = true})
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = base, 18 * scale, 2
+	light.Color, light.Range, light.Brightness = base, 18 * s, 2
 	light.Parent = mirror
-	info.lift, info.ground, info.top = 1.6 * scale, 4 * scale, 7.5 * scale
+	info.lift, info.ground, info.top = 1.6 * s, 4 * s, 7 * s
 end
 function enemyBuilders.witch(m, info, base) witch(m, info, base, 1, false) end
 function enemyBuilders.echo(m, info, base) witch(m, info, base, .65, true) end
 function enemyBuilders.moth(m, info, base)
-	for i, o in ipairs({{0, 0, 0}, {-1.4, .5, 1}, {1.3, -.3, 1.2}}) do
-		local body = ball(m, at(o[1], o[2], o[3]), 1.2, base)
+	-- Moth Swarm: two fuzzy moths with patterned, flapping wings.
+	for i, o in ipairs({{0, 0, 0}, {1.3, .7, 1.1}}) do
+		local cf = at(o[1], o[2], o[3])
+		local body = ball(m, cf, Vector3.new(.7, .7, 1.5), base:Lerp(ink.white, .2), {Material = Enum.Material.Fabric})
 		if i == 1 then info.body = body end
+		ball(m, cf * CFrame.new(0, .1, -.85), .6, base:Lerp(ink.dark, .3))
 		for side = -1, 1, 2 do
-			local wing = block(m, at(o[1] + side * 1, o[2] + .2, o[3]), Vector3.new(1.6, .1, 1.2), base:Lerp(ink.white, .4), {Transparency = .2})
-			table.insert(info.bob, {part = wing, cf = wing.CFrame, amp = .6 * side, speed = 16 + i, flap = true})
+			spike(m, (cf * CFrame.new(side * .15, .35, -1)).Position, Vector3.new(side * .4, .8, -.5).Unit, .7, .06, ink.dark)
+			local upper = block(m, cf * CFrame.new(side * 1, .2, -.2), Vector3.new(1.7, .08, 1.1), base, {Material = Enum.Material.Fabric, Transparency = .05})
+			local lower = block(m, cf * CFrame.new(side * .8, .15, .6), Vector3.new(1.2, .08, .8), base:Lerp(ink.white, .35), {Material = Enum.Material.Fabric, Transparency = .05})
+			local spot = ball(m, cf * CFrame.new(side * 1.2, .26, -.2), Vector3.new(.45, .05, .45), deep(base), {Material = Enum.Material.Neon})
+			for _, w in ipairs({upper, lower, spot}) do
+				table.insert(info.bob, {part = w, cf = w.CFrame, amp = .6 * side, speed = 16 + i, flap = true})
+			end
 		end
 	end
 	info.lift, info.ground, info.top = 4, 1, 1.6
 end
 function enemyBuilders.ogre(m, info, base)
-	info.body = ball(m, CFrame.identity, 5, base)
-	ball(m, at(0, -.6, -1.6), 3, base:Lerp(ink.white, .2))
-	ball(m, at(0, 3, -.4), 2.6, base:Lerp(ink.dark, .15))
-	eyes(m, -1.6, 3.2, .5, .6)
+	-- Thorn Ogre: a hulking brute with tusks, bark shoulders and a thorny club.
+	info.body = ball(m, CFrame.identity, Vector3.new(5, 4.6, 4), base)
+	ball(m, at(0, -.5, -1.3), Vector3.new(3.4, 3, 1.8), base:Lerp(ink.white, .25))
+	ball(m, at(0, 2.6, -.8), 2.4, base:Lerp(ink.dark, .1))
+	block(m, at(0, 2.05, -1.75), Vector3.new(1.6, .6, .7), base:Lerp(ink.dark, .1))
 	for side = -1, 1, 2 do
-		spike(m, Vector3.new(side * .8, 4, -.3), Vector3.new(side * .5, 1, 0).Unit, 1.2, .35, ink.white)
-		ball(m, at(side * 1.1, -2.4, 0), 1.6, base:Lerp(ink.dark, .3))
+		spike(m, Vector3.new(side * .55, 2.2, -2), Vector3.new(side * .2, 1, -.2).Unit, .7, .2, ink.white)
+		spike(m, Vector3.new(side * .8, 3.5, -.5), Vector3.new(side * .6, 1, 0).Unit, 1.2, .3, ink.thorn)
+		local pad = ball(m, at(side * 2.3, 1.5, 0), Vector3.new(1.8, 1.3, 1.8), ink.wood, {Material = Enum.Material.Wood})
+		for k = 0, 2 do spike(m, pad.Position + Vector3.new(side * .3, .4, k * .4 - .4), Vector3.new(side * .5, 1, 0).Unit, .7, .14, ink.thorn) end
+		cyl(m, at(side * 2.6, -.2, -.2) * CFrame.Angles(0, 0, math.rad(side * 15)), 2.6, 1.1, base)
 	end
-	cyl(m, at(2.8, .4, -1) * CFrame.Angles(math.rad(-30), 0, 0), 3.6, .9, ink.wood)
-	ball(m, at(2.8, 2.2, -2), 1.6, ink.wood)
-	info.ground, info.top = 3.2, 4.8
+	eyes(m, -1.95, 2.9, .45, .5)
+	block(m, at(0, -1.7, -.5), Vector3.new(3, 1.2, 3), hex("7A5A40"), {Material = Enum.Material.Fabric})
+	cyl(m, at(2.9, -.4, -1.4) * CFrame.Angles(math.rad(-30), 0, 0), 3.6, .9, ink.wood, {Material = Enum.Material.Wood})
+	local head = ball(m, at(2.9, 1.3, -2.4), 1.7, ink.wood, {Material = Enum.Material.Wood})
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		spike(m, head.Position, Vector3.new(math.cos(a), .5, math.sin(a)).Unit, 1.3, .16, ink.thorn)
+	end
+	legs(m, info, 1.1, -2, 1.4, .9, base:Lerp(ink.dark, .25), nil, 5)
+	info.ground, info.top = 3.4, 4.6
 end
 function enemyBuilders.healer(m, info, base)
-	info.body = cone(m, at(0, -2, 0), 3, 2.6, 4, base)
-	ball(m, at(0, 1.6, 0), 1.4, hex("F6DDE8"))
-	eyes(m, -.62, 1.7, .3, .4)
-	local halo = cyl(m, at(1, 2.8, 0), .2, 1.4, ink.gold, {Material = Enum.Material.Neon})
-	table.insert(info.orbit, {part = halo, center = Vector3.new(0, 2.8, 0), r = .01, speed = 2})
+	-- Mirror Healer: a robed cleric with a halo and a glowing heart crystal staff.
+	info.body = cyl(m, CFrame.identity, 1.6, 1.8, base, {Material = Enum.Material.Fabric})
+	cone(m, at(0, -2.6, 0), 1.9, 2.8, 4, base:Lerp(ink.white, .1), {Material = Enum.Material.Fabric})
+	ball(m, at(0, 1.3, 0), 1.2, hex("F6DDE8"))
+	ball(m, at(0, 1.4, .2), 1.4, deep(base), {Material = Enum.Material.Fabric})
+	eyes(m, -.55, 1.35, .25, .32)
+	local halo = cyl(m, at(1, 2.2, 0), .15, 1.3, ink.gold, {Material = Enum.Material.Neon})
+	table.insert(info.orbit, {part = halo, center = Vector3.new(0, 2.2, 0), r = .01, speed = 2})
+	cyl(m, at(.95, -.2, -.45), 3.6, .2, ink.wood)
+	local heart = ball(m, at(.95, 1.8, -.45), .7, hex("FF8FC4"), {Material = Enum.Material.Neon})
+	table.insert(info.bob, {part = heart, cf = heart.CFrame, amp = .15, speed = 3})
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = base, 10, 1.4
-	light.Parent = halo
-	info.lift, info.ground, info.top = .4, 2, 3.4
+	light.Parent = heart
+	info.lift, info.ground, info.top = .4, 2.6, 2.4
 end
 function enemyBuilders.hidden(m, info, base)
-	info.body = ball(m, CFrame.identity, 3.2, base, {Material = Enum.Material.Glass, Transparency = .6})
+	info.body = ball(m, CFrame.identity, 3, base, {Material = Enum.Material.Glass, Transparency = .55})
+	ball(m, CFrame.identity, 1.4, base:Lerp(ink.white, .3), {Material = Enum.Material.Neon, Transparency = .75})
+	eyes(m, -1.3, .3, .45, .5, true)
 	info.ground, info.top = 1.7, 2.6
 end
 
@@ -642,7 +731,7 @@ function Models.enemy(kind, hidden)
 	m.Name = "Enemy_" .. key
 	local info = {bob = {}, orbit = {}, aim = {}, base = base, lift = 0, lean = 0}
 	;(enemyBuilders[key] or enemyBuilders.foot)(m, info, base)
-	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
+	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false; d.CastShadow = false end end
 	m.WorldPivot = CFrame.identity
 	return m, info
 end

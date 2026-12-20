@@ -825,7 +825,9 @@ function Match3D:renderEnemies(m)
 			local model, info = Models.enemy(e.kind, e.hidden)
 			local fill = self:healthBar(info.body, info.top, e.kind, e.hidden)
 			model.Parent = self.folder
-			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6}
+			-- Each foe walks its own line across the road, so packs spread out sideways.
+			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6,
+				lateral = (math.random() - .5) * (L.roadWidth - 4.5)}
 			self.enemies[e.id] = v
 		end
 		v.target = e.pos
@@ -865,7 +867,7 @@ function Match3D:step(dt)
 		local info = v.info
 		local floats = info.lift > 0
 		local bob = if floats then math.sin(t * 2 + v.seed) * .6 else math.abs(math.sin(t * 8 + v.seed)) * .5
-		local at = Vector3.new(x, Y + .3 + info.ground + info.lift + bob, z)
+		local at = Vector3.new(x - dz * (v.lateral or 0), Y + .3 + info.ground + info.lift + bob, z + dx * (v.lateral or 0))
 		local wobble = if floats then 0 else math.sin(t * 8 + v.seed) * .1
 		local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)) * CFrame.Angles(math.rad(-info.lean), 0, wobble)
 		v.model:PivotTo(cf)
