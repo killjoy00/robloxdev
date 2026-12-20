@@ -6,7 +6,7 @@
 local C = if script then require(script.Parent.Content) else require("./Content")
 local L = {}
 
-L.groundY = 1 -- top of the ground
+L.groundY = 0 -- top of the ground: on the 4-stud terrain grid, so terrain sits flush with parts
 L.roadWidth = 12
 L.padInset = 14 -- road centre to pad centre, toward the middle of the map; clears the first bend
 L.padRadius = 5

@@ -160,8 +160,10 @@ local function sign(parent: Instance, x: number, z: number, text: string)
 	corner.Parent = label
 end
 
--- Terrain: a grass meadow, cobbled roads, dirt under the pads, paving in the courtyard,
--- the moon lake, and soft hills past the edges.
+-- Terrain: a grass meadow, plain ground under the roads and pads, paving in the courtyard,
+-- the moon lake, and soft hills past the edges. Terrain is stored in 4-stud voxels, so
+-- every fill's top sits on a multiple of 4 (the ground at Y = 0): a top part-way through
+-- a voxel renders as a bulge that would bury the roads and build plots.
 local function buildTerrain()
 	terrain:Clear()
 	terrain:FillBlock(CFrame.new(-40, Y - 6, 0), Vector3.new(560, 12, 360), Enum.Material.Grass)
@@ -180,13 +182,13 @@ local function buildTerrain()
 	end
 	for i = 1, C.padCount do
 		local x, z = L.pad(i)
-		terrain:FillCylinder(CFrame.new(x, Y - 2, z), 4, L.padRadius + 2.6, Enum.Material.Ground)
+		terrain:FillCylinder(CFrame.new(x, Y - 2, z), 4, L.padRadius + 2, Enum.Material.Ground)
 	end
-	terrain:FillCylinder(CFrame.new(L.spawn.x, Y - 2, L.spawn.z), 4.2, 11, Enum.Material.Pavement)
-	terrain:FillBlock(CFrame.new(L.gate.x + 44, Y - 2, 0), Vector3.new(96, 4.2, 124), Enum.Material.Pavement)
+	terrain:FillCylinder(CFrame.new(L.spawn.x, Y - 2, L.spawn.z), 4, 11, Enum.Material.Pavement)
+	terrain:FillBlock(CFrame.new(L.gate.x + 44, Y - 2, 0), Vector3.new(96, 4, 124), Enum.Material.Pavement)
 	-- Moon lake: water outside the lower road, with a sandy shore.
-	terrain:FillBlock(CFrame.new(-90, Y - 3, 94), Vector3.new(178, 6, 54), Enum.Material.Sand)
-	terrain:FillBlock(CFrame.new(-90, Y - 3.4, 94), Vector3.new(170, 5.4, 46), Enum.Material.Water)
+	terrain:FillBlock(CFrame.new(-90, Y - 4, 94), Vector3.new(180, 8, 56), Enum.Material.Sand)
+	terrain:FillBlock(CFrame.new(-90, Y - 4, 94), Vector3.new(168, 8, 44), Enum.Material.Water)
 	terrain:SetMaterialColor(Enum.Material.Grass, palette.grass)
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, palette.road)
 	terrain:SetMaterialColor(Enum.Material.Ground, rgb(146, 118, 104))
