@@ -216,7 +216,8 @@ end
 -- Pocket Mirror bonus crowns (clean wave, L3 focus, L3 reach 1-breach tolerance) & M.startWave skip.
 do
 	local mirrorFocus=fixture({hero="Lumi",equip={charm="mirror"},gear={mirror={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.40,hp=1}})
-	assert(not M.startWave(mirrorFocus))
+	-- Before the first tower there is no wave to start.
+	assert(not M.startWave(M.new(P.normalize({}),140)))
 	local startCrowns=mirrorFocus.crowns
 	assert(M.place(mirrorFocus,2,"archer")) -- costs 34
 	M.tick(mirrorFocus,.1) -- kills foot (its bounty), ends wave (+25 base + 22 mirror focus)
