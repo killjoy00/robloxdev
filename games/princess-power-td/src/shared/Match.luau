@@ -275,7 +275,9 @@ local function attack(s,pad,t)
 	local best=nil
 	local candidates={}
 	-- Targeting order: First (furthest along), Last, Strongest (most health) or Closest.
+	-- Towers on the back plots where the roads meet cover both roads.
 	local mode=t.mode or "first"
+	local both=C.coversBoth(pad)
 	local function better(e,b)
 		if mode=="last" then return e.pos<b.pos
 		elseif mode=="strong" then return e.hp>b.hp or (e.hp==b.hp and e.pos>b.pos)
@@ -283,7 +285,7 @@ local function attack(s,pad,t)
 		else return e.pos>b.pos end
 	end
 	for _,e in ipairs(s.enemies) do
-		if e.hp>0 and e.lane==lane and math.abs(e.pos-pos)<=st.range and (def.reveal or revealed(s,e)) and canHit(def,e) then
+		if e.hp>0 and (e.lane==lane or both) and math.abs(e.pos-pos)<=st.range and (def.reveal or revealed(s,e)) and canHit(def,e) then
 			table.insert(candidates,e)
 			local foe=C.enemy[e.kind]
 			local priority=def.airFirst and (foe.flying or foe.unblockable)
@@ -315,14 +317,14 @@ local function attack(s,pad,t)
 	if t.kind=="mage" or t.kind=="starfall" then
 		local splash=st.splashBase+(if t.kind=="mage" and dress=="starlight" and near then .035+(if level>1 then .018 else 0)+(if style=="focus" then .03 else 0) else 0)
 		for _,e in ipairs(candidates) do
-			if math.abs(e.pos-best.pos)<=splash then
+			if e.lane==best.lane and math.abs(e.pos-best.pos)<=splash then
 				damage(e,st.damage)
 				if st.chill then e.slow=math.max(e.slow,s.now+st.chill) end
 			end
 		end
 		-- Splash also catches foes just outside the tower's own range.
 		for _,e in ipairs(s.enemies) do
-			if e.hp>0 and e.lane==lane and not table.find(candidates,e) and math.abs(e.pos-best.pos)<=splash and (def.reveal or revealed(s,e)) and canHit(def,e) then damage(e,st.damage) end
+			if e.hp>0 and e.lane==best.lane and not table.find(candidates,e) and math.abs(e.pos-best.pos)<=splash and (def.reveal or revealed(s,e)) and canHit(def,e) then damage(e,st.damage) end
 		end
 	elseif t.kind=="hedge" then
 		local stall=if (dress=="roseguard" or dress=="wanderweave") and near then .5+(if level>1 then .2 else 0)+(if style=="focus" then .45 else 0) else 0
@@ -341,7 +343,7 @@ local function attack(s,pad,t)
 		if st.rootHit then best.root=math.max(best.root,s.now+st.rootHit) end
 	elseif t.kind=="ballista" then
 		for _,e in ipairs(s.enemies) do
-			if e.hp>0 and e.lane==lane and e.pos<=best.pos and e.pos>=best.pos-st.pierce and canHit(def,e) and (e==best or revealed(s,e)) then damage(e,st.damage) end
+			if e.hp>0 and e.lane==best.lane and e.pos<=best.pos and e.pos>=best.pos-st.pierce and canHit(def,e) and (e==best or revealed(s,e)) then damage(e,st.damage) end
 		end
 	elseif t.kind=="guard" then
 		local stall=if (dress=="roseguard" or dress=="wanderweave") and near then .5+(if level>1 then .2 else 0)+(if style=="focus" then .45 else 0) else 0

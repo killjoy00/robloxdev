@@ -512,8 +512,11 @@ function Match3D:refreshHighlights()
 	if rangePad then
 		local lane, pos = C.pad(rangePad)
 		self:span("range", lane, pos, rangeValue, rangeTint, .72)
+		-- Back plots cover both roads: show the reach on the other road too.
+		self:span("range2", if C.coversBoth(rangePad) then 3 - lane else nil, pos, rangeValue, rangeTint, .72)
 	else
 		self:span("range", nil)
+		self:span("range2", nil)
 	end
 	-- See-through preview of the selected tower on the pad under the pointer.
 	local ghostPad = if not self.inspect and live then (self.preview or self.hover) else nil
@@ -709,7 +712,11 @@ function Match3D:renderTowers(m)
 			model:PivotTo(root)
 			model:SetAttribute("Pad", pad)
 			model.Parent = self.towerFolder
-			have = {model = model, info = info, root = root, sig = sig}
+			-- A gold "Upgrade" badge shows over the tower whenever its next upgrade is affordable.
+			local badge = make("BillboardGui", info.top, {Size = UDim2.fromOffset(120, 26), StudsOffset = Vector3.new(0, 4.4, 0), MaxDistance = 160, AlwaysOnTop = true, Enabled = false})
+			corner(make("TextLabel", badge, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = color.gold, BorderSizePixel = 0, Font = Enum.Font.GothamBold,
+				TextSize = 13, TextColor3 = color.dark, Text = "\u{25B2} Upgrade"}), 8)
+			have = {model = model, info = info, root = root, sig = sig, badge = badge}
 			self.towers[key] = have
 			local tint = hex(C.towers[t.kind].color)
 			self.effects:burst(root.Position + Vector3.new(0, 3, 0), if upgraded then hex("F3CC89") else tint, 24, 14, .8)
@@ -958,10 +965,17 @@ function Match3D:refresh()
 	else
 		self.previewText.Text = if m.wave >= #C.waves then "Final wave: defeat the Mirror Witch!" else ""
 	end
+	-- Upgrade badges over towers whose next upgrade is affordable.
+	for key, have in pairs(self.towers) do
+		local tw = m.towers[key]
+		local cost = tw and (tw.tier or 1) < 3 and C.towers[tw.kind].upgrade[tw.tier or 1]
+		if have.badge then have.badge.Enabled = live and cost ~= nil and cost ~= false and m.crowns >= cost and self.inspect ~= tonumber(key) end
+	end
 	-- Hint line.
 	local def = C.towers[self.selected]
 	local verb = if pad then "Press X on a rose pad" elseif keys then "Click a rose pad, or stand on one and press E," else "Tap a rose pad twice"
-	if self.inspect then self.hint.Text = if keys then "U upgrades, X sells." else ""
+	if self.inspect then self.hint.Text = if keys then "U upgrades, X sells, T changes targeting." else "Upgrade, sell or change targeting in the tower panel."
+	elseif self.hover and m.towers[tostring(self.hover)] then self.hint.Text = (if pad then "Press X" elseif keys then "Click" else "Tap") .. " this tower to upgrade it, sell it or change its targeting."
 	elseif m.away and m.phase ~= "first" then self.hint.Text = "Walk to a rose pad: towers near you attack faster, and your tiara casts there."
 	else self.hint.Text = verb .. " to build " .. def.name .. ". " .. def.text end
 	self.message.Text = self.localMessage or (state.message or "")
@@ -978,19 +992,20 @@ function Match3D:refresh()
 			b.TextColor3 = if can then color.dark else color.muted
 		end
 		self.panelTitle.Text = (if tier >= 3 and t.path then spec.paths[t.path].name else spec.name) .. "  T" .. tier
+		local both = if C.coversBoth(self.inspect) and C.towerStats(t.kind, tier, t.path).damage then "Covers both roads. " else ""
 		self.pathButton.Visible = tier == 2
 		if tier == 1 then
-			self.panelNote.Text = spec.tier2.note
+			self.panelNote.Text = both .. spec.tier2.note
 			self.upgradeButton.Text = "Upgrade\n" .. spec.upgrade[1] .. " crowns"
 			afford(self.upgradeButton, spec.upgrade[1])
 		elseif tier == 2 then
-			self.panelNote.Text = "A: " .. spec.paths.a.note .. "\nB: " .. spec.paths.b.note
+			self.panelNote.Text = both .. "A: " .. spec.paths.a.note .. "\nB: " .. spec.paths.b.note
 			self.upgradeButton.Text = "A: " .. spec.paths.a.name .. "\n" .. spec.upgrade[2] .. " crowns"
 			self.pathButton.Text = "B: " .. spec.paths.b.name .. "\n" .. spec.upgrade[2] .. " crowns"
 			afford(self.upgradeButton, spec.upgrade[2])
 			afford(self.pathButton, spec.upgrade[2])
 		else
-			self.panelNote.Text = spec.paths[t.path].note .. " Max tier."
+			self.panelNote.Text = both .. spec.paths[t.path].note .. " Max tier."
 			self.upgradeButton.Text = "Max tier"
 			afford(self.upgradeButton, nil)
 		end

@@ -253,7 +253,8 @@ local function buildPads(world: Instance)
 		disc(pads, x, z, L.padRadius * 2 + 4, top * .5, Y + top * .25, palette.stoneShade, "Step" .. i).Material = Enum.Material.Cobblestone
 		disc(pads, x, z, L.padRadius * 2 + 1.6, top - .2, Y + (top - .2) / 2, palette.stone, "Plinth" .. i).Material = Enum.Material.Brick
 		disc(pads, x, z, L.padRadius * 2 + 2, .25, Y + top - .2, palette.gold, "PlinthTrim" .. i).Material = Enum.Material.Metal
-		local glow = disc(pads, x, z, L.padRadius * 2 + .8, .14, Y + top - .09, palette.rose, "Inlay" .. i)
+		-- Plots that cover both roads (by the castle) get a gold ring.
+		local glow = disc(pads, x, z, L.padRadius * 2 + .8, .14, Y + top - .09, if C.coversBoth(i) then palette.gold else palette.rose, "Inlay" .. i)
 		glow.Material = Enum.Material.Neon
 		glow.CanQuery = false
 		local p = disc(pads, x, z, L.padRadius * 2, .2, Y + top - .05, palette.pad, "Pad" .. i)
@@ -487,29 +488,27 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 	part(m, {Name = "Gem", Shape = Enum.PartType.Ball, Size = Vector3.one * .32, CFrame = cf * CFrame.new(0, .22, -.62), Color = color, Material = Enum.Material.Neon})
 end
 
--- A dress form wearing gown `id`, standing on a plinth at cf.
+-- A dress form wearing gown `id` (the same design the princess wears), on a plinth at cf.
 local function mannequin(parent: Instance, cf: CFrame, id: string, color: Color3)
-	standing(parent, cf * CFrame.new(0, .3, 0), .6, 3.6, palette.marble, "Plinth").Material = Enum.Material.Marble
-	standing(parent, cf * CFrame.new(0, .62, 0), .1, 3.8, palette.gold, "PlinthRim").Material = Enum.Material.Metal
+	standing(parent, cf * CFrame.new(0, .3, 0), .6, 4.4, palette.marble, "Plinth").Material = Enum.Material.Marble
+	standing(parent, cf * CFrame.new(0, .62, 0), .1, 4.6, palette.gold, "PlinthRim").Material = Enum.Material.Metal
 	standing(parent, cf * CFrame.new(0, 4.6, 0), 8, .22, palette.gold, "Stand").Material = Enum.Material.Metal
-	local base = .7
-	local topY, h = 4.2, 3.5
-	local cut = Princess.cuts[id] or Princess.cuts.starlight
-	for i = 1, 8 do
-		local t = (i - .5) / 8
-		local r = cut(t, 1.05, 1.05 + h * .58)
-		local shade = if id == "wanderweave" and math.ceil(t * 3 - 1e-6) % 2 == 0 then color:Lerp(Color3.new(1, 1, 1), .22) else color:Lerp(Color3.new(1, 1, 1), t * .12)
-		standing(parent, cf * CFrame.new(0, base + topY - h * t, 0), h / 8 + .04, r * 2, shade, "Skirt").Reflectance = .04
-	end
-	local hem = cut(1, 1.05, 1.05 + h * .58)
-	standing(parent, cf * CFrame.new(0, base + topY - h + .1, 0), .2, hem * 2 + .2, color:Lerp(Color3.new(1, 1, 1), .5), "Hem").Material = Enum.Material.Fabric
-	part(parent, {Name = "Bodice", Size = Vector3.new(1.9, 1.9, 1), CFrame = cf * CFrame.new(0, base + topY + 1, 0), Color = color})
-	part(parent, {Name = "Neckline", Size = Vector3.new(1.7, .16, .1), CFrame = cf * CFrame.new(0, base + topY + 1.75, -.52), Color = color:Lerp(Color3.new(1, 1, 1), .5), Material = Enum.Material.Fabric})
-	standing(parent, cf * CFrame.new(0, base + topY + .1, 0), .3, 2.3, color:Lerp(Color3.new(1, 1, 1), .5), "Sash").Material = Enum.Material.Fabric
-	for side = -1, 1, 2 do
-		part(parent, {Name = "Sleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, .9, 1.1), CFrame = cf * CFrame.new(side * 1.15, base + topY + 1.6, 0), Color = color:Lerp(Color3.new(1, 1, 1), .12), Material = Enum.Material.Fabric})
-	end
-	part(parent, {Name = "FormTop", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .5, .9), CFrame = cf * CFrame.new(0, base + topY + 2.1, 0), Color = palette.gold, Material = Enum.Material.Metal})
+	local base = cf.Position.Y + .7
+	local waistY = base + 3.7
+	local form = cf * CFrame.new(0, waistY - cf.Position.Y + 1, 0)
+	part(parent, {Name = "Form", Size = Vector3.new(1.9, 1.9, 1), CFrame = form, Color = color})
+	part(parent, {Name = "FormTop", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .5, .9), CFrame = form * CFrame.new(0, 1.1, 0), Color = palette.gold, Material = Enum.Material.Metal})
+	local frame = {
+		at = function(y: number): CFrame return CFrame.new(cf.Position.X, y, cf.Position.Z) * cf.Rotation end,
+		topY = waistY, groundY = base, h = 3.62, waist = 1.05,
+		chest = form * CFrame.new(0, .57, -.5), back = form * CFrame.new(0, .57, .5), chestW = 1.9, shoulderY = form.Position.Y + .95,
+		arms = {{anchor = "left", cf = form * CFrame.new(-1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}, {anchor = "right", cf = form * CFrame.new(1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}},
+	}
+	Princess.gown(id, color, frame, function(props: {[string]: any}): BasePart
+		local p = part(parent, props)
+		p.CanCollide = false
+		return p
+	end)
 end
 
 local function chandelier(parent: Instance, x: number, z: number, y: number, size: number)
@@ -644,12 +643,12 @@ local function buildDressingRoom(world: Instance)
 	station(room, cf, "tiara", "Tiara Vanity", "Try on tiaras", rgb(255, 214, 123))
 	-- Gown Gallery: a dress form for every gown.
 	cf = face(119, -38, 0, 1)
-	part(room, {Name = "GalleryArch", Size = Vector3.new(17, 1, 1.2), CFrame = cf * CFrame.new(0, 11, 2.4), Color = gold, Material = Enum.Material.Metal})
-	for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 8.2, 5.5, 2.4), 11, .7, gold, "GalleryPost").Material = Enum.Material.Metal end
-	part(room, {Name = "GalleryDrape", Size = Vector3.new(16, 9.6, .3), CFrame = cf * CFrame.new(0, 6, 2.8), Color = palette.velvet, Material = Enum.Material.Fabric})
+	part(room, {Name = "GalleryArch", Size = Vector3.new(30, 1, 1.2), CFrame = cf * CFrame.new(0, 11, 6.2), Color = gold, Material = Enum.Material.Metal})
+	for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 14.8, 5.5, 6.2), 11, .7, gold, "GalleryPost").Material = Enum.Material.Metal end
+	part(room, {Name = "GalleryDrape", Size = Vector3.new(29, 9.6, .3), CFrame = cf * CFrame.new(0, 6, 6.6), Color = palette.velvet, Material = Enum.Material.Fabric})
 	local gowns = gear("dress")
 	for i, g in ipairs(gowns) do
-		mannequin(room, cf * CFrame.new((i - (#gowns + 1) / 2) * 4, floorY - Y, 0), g.id, g.color)
+		mannequin(room, cf * CFrame.new((i - (#gowns + 1) / 2) * 6.8, floorY - Y, 0), g.id, g.color)
 	end
 	station(room, cf, "dress", "Gown Gallery", "Try on gowns", rgb(186, 162, 236))
 	-- Slipper Wall.
