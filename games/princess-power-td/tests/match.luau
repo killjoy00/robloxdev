@@ -394,7 +394,7 @@ do
 	assert(M.place(f,2,"archer") and M.place(f,10,"fountain"))
 	local before=f.crowns
 	M.tick(f,.1)
-	assert(f.phase=="build" and f.lastIncome==12 and f.crowns==before+5+25+12 and M.view(f).lastIncome==12)
+	assert(f.phase=="build" and f.lastIncome==12 and f.crowns==before+C.enemy.foot.bounty+25+12 and M.view(f).lastIncome==12)
 	-- Rose Steel: damage towers hit 10% harder.
 	local r=fixture({hero="Lumi",nodes={ballista=true,rosesteel=true}},{{kind="foot",lane=1,pos=.40}})
 	assert(M.place(r,2,"archer"))
