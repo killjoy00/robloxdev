@@ -1,20 +1,22 @@
 # Princess Power TD
 
-Dress your princess, then defend **Moonrose Castle** in a walkable 3D castle. One solo castle, two roads, 16 rose pads, eleven towers in three families and a 15-wave campaign in three chapters. No purchases, PvP, cross-game assets or public release. A private test experience, Princess Power Tower Defense (place 121951768917956, universe 10791082766), was published from Studio for play-testing; it is not public and `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
+You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. Dress up, then defend **Moonrose Castle** in a walkable 3D castle. One solo castle, two roads, 16 rose pads, eleven towers in three families and a 15-wave campaign in three chapters. No purchases, PvP, cross-game assets or public release. A private test experience, Princess Power Tower Defense (place 121951768917956, universe 10791082766), was published from Studio for play-testing; it is not public and `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
 
 ## Play
 
-1. **Royal Dressing Room.** Between runs your princess walks the castle courtyard. Walk up to a station and press its prompt:
-   - **Tiara Vanity, Gown Racks, Slipper Wall, Charm Case** open that wardrobe slot. Equip affects gameplay; Wear as look changes appearance only. The Gown Racks also offer eight gown colour palettes (appearance only).
-   - **Princess Portraits** picks **Briar** (strong stationary post) or **Lumi** (faster, quicker tiara).
+1. **Royal Dressing Room.** Between runs you walk a marble hall in the castle courtyard, with colonnades, rose garlands, chandeliers and drifting petals. Step onto a station's glowing ring and press its prompt:
+   - **Tiara Vanity, Gown Gallery, Slipper Wall, Charm Case** open that wardrobe slot. Equip affects gameplay; Wear as look changes appearance only. The Gown Gallery shows every gown on a dress form and offers eight gown colour palettes (appearance only).
+   - **Crown Pedestals** choose the **Rose Crown** (strong stationary post) or the **Moon Crown** (faster, quicker tiara).
+   - **Royal Runway** at the mirror stage chooses your **victory pose** and lets you strike it.
    - **War Table** chooses the **loadout**: up to 5 towers you bring into a run. New unlocks join automatically while there is room.
    - **Royal Workshop** spends Blueprints on the tech tree.
    - **Mirror Portal** starts a run.
-   What she wears is what she fights in: gown, tiara, charm and shoes show on her character.
+   Your avatar keeps its face, skin, hair and back accessories; hats and clothing are set aside for the outfit. Each gown has its own cut (ball gown, petal, tiered, A-line) with puff sleeves and a sash bow; each tiara, charm and pair of slippers has its own look. What you wear is what you fight in.
 2. **Build.** Your princess appears on the royal dais between **Thornwood Road** and **Moonlake Road**, which meet at the castle gate. Pick a tower on the hotbar (keys 1-5), then click a glowing rose pad, or stand on one and press E. Pads 1-8 sit between the roads, 9-16 on their far sides. Hovering a pad previews the tower and the stretch of road it covers. The first tower starts wave one.
 3. **Upgrade.** Click a tower: Tier 1 upgrades to Tier 2; Tier 2 chooses one of two Tier 3 paths (for example a Knight Hall becomes a Paladin Hall or a Lancer Hall). Sell refunds 75% of everything spent on the tower. Each tower has a placement limit per run.
 4. **Walk and cast.** The rose pad you stand on becomes your post (pink ring): towers near it attack faster, and your **Tiara** casts over the road beside it. **Next wave** skips intermission; **Royal View** switches to an overhead camera; two taps of Retreat end a run and settle cleared-wave rewards.
-5. **Progress.** Stitchstones come from waves; Blueprints come from every three waves cleared plus first-time challenges. The **Royal Workshop** unlocks outfit recipes and the tower tech tree.
+5. **Victory.** When the gate holds, you strike your victory pose while the camera circles you, with confetti and fireworks over the castle. **Royal Curtsy** and **Crown Cheer** are open from the start; **Star Reach**, **Ballroom Twirl** and **Blown Kiss** unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on your own avatar, so they need no uploaded animations.
+6. **Progress.** Stitchstones come from waves; Blueprints come from every three waves cleared plus first-time challenges. The **Royal Workshop** unlocks outfit recipes and the tower tech tree.
 
 ### Tower families
 
@@ -38,11 +40,13 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Match.luau` | Server-authoritative match rules: placement, upgrades, troops, charges, waves |
 | `src/shared/Profile.luau` | Save data: wardrobe, loadout, tech tree, rewards |
 | `src/shared/Layout.luau` | 3D map geometry: roads, 16 pads, spawn points (plain numbers, tested) |
-| `src/server/World.luau` | Builds the castle, roads, pads, Dressing Room and lighting from code |
-| `src/server/Princess.luau` | Dresses the player's character in her outfit |
+| `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
+| `src/server/World.luau` | Builds the terrain, castle, roads, pads, Dressing Room hall and lighting from code |
+| `src/server/Princess.luau` | Dresses the player's own avatar in her outfit |
+| `src/client/PoseDriver.luau` | Plays poses on every princess from character attributes, over the joints' animation |
 | `src/client/Match3D.luau` | 3D match view, HUD and controls |
 | `src/client/Models.luau`, `Effects.luau` | Part-built tower, foe and troop models; shot and burst effects |
-| `src/client/Main.client.luau` | Dressing Room panels (wardrobe, towers, workshop) and the match hand-off |
+| `src/client/Main.client.luau` | Dressing Room panels (crown, wardrobe, poses, towers, workshop), spinning displays and the match hand-off |
 
 ## Build and audit
 
@@ -50,11 +54,14 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 cd games/princess-power-td
 luau tests/profile.luau
 luau tests/match.luau
+luau tests/poses.luau
 rojo build default.project.json --output /tmp/princess-power-td.rbxl
 ```
 
-`tests/match.luau` plays the full campaign with a bot: a mixed loadout must win all 15 waves with both princesses, and a damage-only loadout must lose. Balance note: in these bot runs a damage + utility build without troops also wins, so troops are strong but not yet required.
+`tests/match.luau` plays the full campaign with a bot: a mixed loadout must win all 15 waves with both crowns, and a damage-only loadout must lose. Balance note: in these bot runs a damage + utility build without troops also wins, so troops are strong but not yet required.
 
 The server owns enemies, build sites, budgets, inventory, unlocks, cooldowns, troops and rewards. Registered experiences use the unique `PrincessPowerTDProfiles_v1` DataStore namespace; Studio and zero-place-ID builds use in-session data only. Rewards settle a server-issued run sequence at most once. `auto_publish` is false.
 
-Studio acceptance still to do: a full playtest of the Dressing Room stations, both princesses' runs through all 15 waves, troops and cavalry on the roads, the Witch warning and echo, Tier 3 paths, retreat rewards, Workshop and loadout flows, and mouse, keyboard/controller and simulated touch in portrait and landscape. Studio does not write DataStore; durable rejoin needs the private test experience. Luau tests and compilation do not replace this engine acceptance.
+`default.project.json` sets Lighting to Future. The Studio-published test place needs the same setting in Lighting's properties, since scripts cannot set it.
+
+Studio acceptance still to do: how the new hall, terrain, castle and gowns look in play (edit-mode screenshots from the Studio tools come back blank), the outfit on different avatar body types, all five victory poses on R15 avatars with AnimationConstraint joints, a full playtest of the Dressing Room stations, both crowns' runs through all 15 waves, troops and cavalry on the roads, the Witch warning and echo, Tier 3 paths, retreat rewards, Workshop and loadout flows, and mouse, keyboard/controller and simulated touch in portrait and landscape. Studio does not write DataStore; durable rejoin needs the private test experience. Luau tests and compilation do not replace this engine acceptance.

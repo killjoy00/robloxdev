@@ -84,12 +84,14 @@ A match is a walk through Moonrose Castle, not a screen of buttons. Where the pr
 
 ## Princesses, towers and enemies in 3D
 
-**Princesses.** The old "post" becomes the rose pad where she stands, and "moving posts" becomes walking.
+**The princess is you.** Each player plays as their own Roblox avatar, dressed in our gown, tiara, charm and slippers. Face, skin, hair and back accessories stay; hats and clothing are set aside for the outfit. The old "post" becomes the rose pad where she stands, and "moving posts" becomes walking. A crown sets her play style:
 
-| Princess | Rule | In 3D |
+| Crown | Rule | In 3D |
 | --- | --- | --- |
-| Briar | Tiara lasts 1 s longer; towers near her post attack 12% faster | Strong when she holds a spot |
-| Lumi | Tiara recharges 3 s faster | Walks faster between roads |
+| Rose Crown | Tiara lasts 1 s longer; towers near her post attack 12% faster | Strong when she holds a spot |
+| Moon Crown | Tiara recharges 3 s faster | Walks faster between roads |
+
+The crowns keep the old Briar and Lumi save IDs, so existing progress carries over.
 
 **Enemies.** Each has its own shape and colour plus a floating health bar: Thistle Foe (basic), Briar Runner (fast), Mirror Knight (armoured), Mirror Shade (hidden until close), Mirror Witch (boss, wave 15, copies herself onto the other road), Witch Echo, plus the phase 4 foes below.
 
@@ -149,27 +151,31 @@ Waves 11 to 15 add runner rushes that slip past slows.
 
 ## The Royal Dressing Room
 
-The lobby is a walk-in dressing room in the castle courtyard, and it replaces the old full-screen menus.
+The lobby is a walk-in marble hall in the castle courtyard, and it replaces the old full-screen menus. Colonnades with rose garlands line both sides, chandeliers hang over a carpet runway, and petals drift down. Each station has a glowing ring on the floor to step onto, and its displays (tiaras on velvet cushions, a dress form for every gown, charms in a glass case, crowns under glass domes) turn slowly.
 
 | Station | What you do there |
 | --- | --- |
 | Tiara Vanity | Tiara slot |
-| Gown Racks | Dress slot, plus eight gown colour palettes (appearance only) |
+| Gown Gallery | Dress slot, plus eight gown colour palettes (appearance only) |
 | Slipper Wall | Shoes slot |
 | Charm Case | Charm slot |
-| Princess Portraits | Choose Briar or Lumi |
+| Crown Pedestals | Choose the Rose Crown or the Moon Crown |
+| Royal Runway | Choose your victory pose and strike it on the mirror stage |
 | War Table | Choose the 5-tower loadout |
 | Royal Workshop | Spend Blueprints on recipes and the tech tree |
 | Mirror Portal | Start a run |
 
-Each station opens its wardrobe page as a side panel while the camera frames the princess, so changes show on her at once. "Equip" (gear with powers) and "Wear as look" (appearance only) stay separate, so players never choose between strong and pretty. What she wears is what she fights in.
+Each station opens its wardrobe page as a side panel while the camera frames the princess, so changes show on her at once. Every gown has its own cut: Starlight is a full ball gown, Roseguard has a petal hem, Wanderweave has three tiers and Moonlit is an A-line.
+
+**Victory poses.** When the gate holds, she strikes her chosen pose while the camera circles her, with confetti and fireworks over the castle. Royal Curtsy and Crown Cheer are open from the start; Star Reach, Ballroom Twirl and Blown Kiss unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on the player's own avatar, so they need no uploaded animations, and every player in the server sees them. "Equip" (gear with powers) and "Wear as look" (appearance only) stay separate, so players never choose between strong and pretty. What she wears is what she fights in.
 
 ## Look, camera, HUD and sound
 
 The target look is a storybook castle at twilight: soft, chunky shapes in pastel pink, lilac and cream, with units that read clearly from far away.
 
 - **Lighting tells the story:** wave 1 starts at sunset, and the sky darkens each wave until the Mirror Witch arrives under a full moon in the final wave.
-- **Shapes:** rounded, slightly oversized props, like a toy castle. No realistic textures.
+- **Shapes:** rounded, slightly oversized props, like a toy castle, with soft materials: marble, brick, slate roofs, fabric, metal trim.
+- **The grounds:** a terrain meadow with swaying grass, pink cobbled roads, a moon lake with a sandy shore, blossom trees, flower beds, fireflies and drifting clouds. Castle towers have pointed roofs, pennants and glowing windows; banners hang either side of the arched gate.
 - **Effects:** arrows, magic orbs, thorn bursts, star strikes, death bursts with floating crown rewards, gate-hit flashes.
 
 **HUD.** Top centre: wave, gate hearts and crowns, plus wave and chapter banners. Bottom: a hotbar with five tower cards (the loadout), the tiara button with its cooldown, and Next wave. In the world: range highlights, health bars and a see-through preview before placing.
@@ -186,17 +192,18 @@ The game rules stay server-authoritative and tested; the client was rebuilt.
 | Match rules | `src/shared/Match.luau` |
 | Profile, rewards and save namespace | `src/shared/Profile.luau` |
 | Map geometry | `src/shared/Layout.luau` |
+| Victory poses | `src/shared/Poses.luau` |
 | Server, world builder, princess outfit | `src/server/` |
-| 3D client, models, effects, Dressing Room panels | `src/client/` |
-| Tests | `tests/match.luau`, `tests/profile.luau` |
+| 3D client, models, effects, Dressing Room panels, pose player | `src/client/` |
+| Tests | `tests/match.luau`, `tests/profile.luau`, `tests/poses.luau` |
 
 ## Build milestones
 
 Five milestones, each closed by a playable gate:
 
 1. **Graybox castle** (built, not yet playtested). Gate: a full run plays start to finish in 3D.
-2. **Make it beautiful** (built, not yet playtested). Gate: screenshots read clearly at a glance on PC and phone.
-3. **Royal Dressing Room** (built, not yet playtested; victory poses still to do). Gate: an outfit change is visible in the next match.
+2. **Make it beautiful** (built, not yet playtested; second graphics pass added terrain, materials and castle detail). Gate: screenshots read clearly at a glance on PC and phone.
+3. **Royal Dressing Room** (built, not yet playtested; now with the player's own avatar, the marble hall and victory poses). Gate: an outfit change is visible in the next match.
 4. **Deeper tower defense** (built, not yet playtested). Gate: winning wave 15 takes all three tower families.
 5. **Co-op and polish** (next): 2 to 4 princesses per match, music and sound, touch and gamepad pass, low-end phone performance. Gate: you play a full run and sign off for launch.
 
@@ -206,7 +213,7 @@ A private test experience (place 121951768917956) was published from Studio for 
 
 | Decision | Options | Recommendation |
 | --- | --- | --- |
-| Who is the princess? | Fixed princess characters (Briar, Lumi) or the player's own Roblox avatar wearing our outfits | Fixed princesses for the first version; add "play as my avatar" later |
+| Who is the princess? | Decided: the player's own Roblox avatar wearing our outfits. Briar and Lumi became the Rose and Moon Crowns | Done |
 | Solo or co-op? | Solo only, or 2 to 4 princesses defending together | Build solo first, keep the code ready for co-op as milestone 5 |
 | How free is movement? | Free walking, or tap-to-jump between posts | Free walking; the pad she stands on counts as her post |
 | Paid items | None, cosmetic-only, or paid power | None for now; later, cosmetic-only outfits, never paid power |
