@@ -7,6 +7,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local S = RS:WaitForChild("PrincessShared")
 local C = require(S:WaitForChild("Content"))
+local Theme = require(S:WaitForChild("Theme"))
 local L = require(S:WaitForChild("Layout"))
 local Princess = require(script.Parent:WaitForChild("Princess"))
 
@@ -151,7 +152,7 @@ local function sign(parent: Instance, x: number, z: number, text: string)
 	label.BackgroundColor3 = rgb(48, 36, 64)
 	label.BackgroundTransparency = .2
 	label.TextColor3 = rgb(255, 237, 248)
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Theme.bold
 	label.TextSize = 15
 	label.Text = text
 	label.Parent = bb
@@ -438,7 +439,7 @@ local function station(parent: Instance, cf: CFrame, key: string, label: string,
 	text.BackgroundColor3 = rgb(48, 36, 64)
 	text.BackgroundTransparency = .2
 	text.TextColor3 = rgb(255, 237, 248)
-	text.Font = Enum.Font.GothamBold
+	text.FontFace = Theme.bold
 	text.TextSize = 15
 	text.Text = label
 	text.Parent = bb
@@ -691,12 +692,12 @@ local function buildDressingRoom(world: Instance)
 		if i == 1 then light(gem, "PointLight", g.color, 10, 1) end
 	end
 	station(room, cf, "charm", "Charm Case", "Try on charms", rgb(241, 171, 222))
-	-- Crown Pedestals: choose the Rose Crown or the Moon Crown.
+	-- Crown Pedestals: one crown per play style.
 	cf = face(142, -24, -1, 0)
 	for i, id in ipairs(C.heroOrder) do
 		local hero = C.heroes[id]
 		local hc = Color3.fromHex((hero.color:gsub("#", "")))
-		local at = cf * CFrame.new(if i == 1 then -3 else 3, 0, 0)
+		local at = cf * CFrame.new((i - (#C.heroOrder + 1) / 2) * 2.9, 0, 0)
 		standing(room, at * CFrame.new(0, floorY - Y + 2, 0), 4, 2.2, white, "Pedestal").Material = Enum.Material.Marble
 		standing(room, at * CFrame.new(0, floorY - Y + 4.1, 0), .3, 2.6, gold, "PedestalTop").Material = Enum.Material.Metal
 		part(room, {Name = "CrownDome", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.6, CFrame = at * CFrame.new(0, floorY - Y + 5.4, 0), Color = rgb(230, 244, 255), Material = Enum.Material.Glass, Transparency = .75, CanCollide = false})
@@ -708,7 +709,7 @@ local function buildDressingRoom(world: Instance)
 			part(m, {Name = "CrownPoint", Size = Vector3.new(.2, .55, .2), CFrame = at * CFrame.new(math.cos(a) * .62, floorY - Y + 5.4, math.sin(a) * .62) * CFrame.Angles(0, math.rad(45), 0), Color = gold, Material = Enum.Material.Metal})
 			part(m, {Name = "CrownJewel", Shape = Enum.PartType.Ball, Size = Vector3.one * .22, CFrame = at * CFrame.new(math.cos(a) * .62, floorY - Y + 5.75, math.sin(a) * .62), Color = hc:Lerp(Color3.new(1, 1, 1), .25), Material = Enum.Material.Neon})
 		end
-		local emblem = part(m, {Name = if i == 1 then "Rose" else "Moon", Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = at * CFrame.new(0, floorY - Y + 4.9, -.78), Color = hc:Lerp(Color3.new(1, 1, 1), .2), Material = Enum.Material.Neon})
+		local emblem = part(m, {Name = "Emblem_" .. id, Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = at * CFrame.new(0, floorY - Y + 4.9, -.78), Color = hc:Lerp(Color3.new(1, 1, 1), .2), Material = Enum.Material.Neon})
 		light(emblem, "PointLight", hc, 9, 1)
 		local plate = part(room, {Name = "CrownPlate", Size = Vector3.new(2, .6, .1), CFrame = at * CFrame.new(0, floorY - Y + 2.6, -1.15), Color = gold, Material = Enum.Material.Metal})
 		local sg = Instance.new("SurfaceGui")
@@ -718,7 +719,7 @@ local function buildDressingRoom(world: Instance)
 		local name = Instance.new("TextLabel")
 		name.Size = UDim2.fromScale(1, 1)
 		name.BackgroundTransparency = 1
-		name.Font = Enum.Font.GothamBold
+		name.FontFace = Theme.bold
 		name.TextScaled = true
 		name.TextColor3 = rgb(80, 52, 82)
 		name.Text = hero.name
@@ -743,7 +744,7 @@ local function buildDressingRoom(world: Instance)
 	sparks.Parent = ember
 	standing(room, cf * CFrame.new(-2, 3.6 + (floorY - Y), 0), 1.6, 1.2, palette.roof, "Spool").Material = Enum.Material.Fabric
 	part(room, {Name = "Blueprint", Size = Vector3.new(2, .1, 1.4), CFrame = cf * CFrame.new(-.2, 3.1 + (floorY - Y), -.4), Color = rgb(160, 200, 245)})
-	station(room, cf, "tree", "Royal Workshop", "Unlock recipes", rgb(255, 176, 120))
+	station(room, cf, "tree", "Royal Workshop", "Unlock towers and outfits", rgb(255, 176, 120))
 	-- War Table: choose the run's tower loadout.
 	cf = face(88, -26, 1, 0)
 	part(room, {Name = "WarTable", Size = Vector3.new(7, 3, 4.4), CFrame = cf * CFrame.new(0, 1.5 + (floorY - Y), 0), Color = palette.trunk, Material = Enum.Material.WoodPlanks})
@@ -792,7 +793,7 @@ local function buildDressingRoom(world: Instance)
 	motes.Speed = NumberRange.new(.5, 1.5)
 	motes.SpreadAngle = Vector2.new(60, 60)
 	motes.Parent = mirror
-	station(room, cf, "begin", "Mirror Portal", "Defend Moonrose Castle", rgb(201, 166, 242))
+	station(room, cf, "begin", "Mirror Portal", "Defend the castle", rgb(201, 166, 242))
 end
 
 -- Twilight lighting; matches darken it wave by wave. The place file carries the same

@@ -12,13 +12,14 @@ local function pick(s,n)
 	return s.rng%n+1
 end
 local function live(s) return s.phase=="first" or s.phase=="wave" or s.phase=="build" end
+local function crown(s) return C.heroes[s.profile.hero] end
 function M.new(profile, seed)
 	local p=P.normalize(profile)
 	local maxGate=if p.nodes.bastion then 15 else 12
 	return {
 		profile=p, phase="first", wave=0, cleared=0, now=0,
 		rng=(seed or 140)%2147483646+1, nextId=0, enemies={}, towers={}, squads={}, charges={},
-		crowns=112, gate=maxGate, maxGate=maxGate, post=2, lastPost=2, speed=1, auto=false, earlyCrowns=0,
+		crowns=112+(C.heroes[p.hero].startCrowns or 0), gate=maxGate, maxGate=maxGate, post=2, lastPost=2, speed=1, auto=false, earlyCrowns=0,
 		castReady=0, moveReady=0, enteredPost=0, waveLeak=0, lastWaveBonus=0, lastIncome=0,
 		prettyHits=0, clones=0, losses=0,
 	}
@@ -76,7 +77,7 @@ function M.startWave(s)
 		launch(s)
 		return true
 	end
-	return false,"The next wave is not ready."
+	return false,"The next wave isn't ready yet."
 end
 function M.setSpeed(s,speed)
 	if not live(s) or not table.find(C.speeds,speed) then return false,"Choose a game speed." end
@@ -90,10 +91,10 @@ function M.setAuto(s,on)
 	return true
 end
 function M.setTarget(s,pad,mode)
-	if not live(s) or not validPad(pad) then return false,"Choose a marked post." end
+	if not live(s) or not validPad(pad) then return false,"Pick a rose pad." end
 	local t=s.towers[pad]
-	if not t then return false,"No tower at that post." end
-	if not table.find(C.targetModes,mode) then return false,"Choose a targeting order." end
+	if not t then return false,"There's no tower on that rose pad." end
+	if not table.find(C.targetModes,mode) then return false,"Pick First, Last, Strongest or Closest." end
 	t.mode=mode
 	return true
 end
@@ -105,18 +106,20 @@ local function makeSquad(s,pad)
 	local st=stats(t)
 	local lane,pos=C.pad(pad)
 	local sq={lane=lane,rally=pos,knights={}}
-	for i=1,squadSize(s,st) do sq.knights[i]={hp=st.knightHp,maxHp=st.knightHp,back=0} end
+	local hp=st.knightHp*(crown(s).troops or 1)
+	for i=1,squadSize(s,st) do sq.knights[i]={hp=hp,maxHp=hp,back=0} end
 	s.squads[pad]=sq
 end
 local function refreshSquad(s,pad)
 	local sq=s.squads[pad]
 	if not sq then return end
 	local st=stats(s.towers[pad])
+	local hp=st.knightHp*(crown(s).troops or 1)
 	for i=1,squadSize(s,st) do
 		local k=sq.knights[i]
-		if not k then sq.knights[i]={hp=st.knightHp,maxHp=st.knightHp,back=0}
+		if not k then sq.knights[i]={hp=hp,maxHp=hp,back=0}
 		else
-			k.maxHp=st.knightHp
+			k.maxHp=hp
 			if k.hp>0 then k.hp=k.maxHp end
 		end
 	end
@@ -128,15 +131,15 @@ end
 -- Placement ------------------------------------------------------------------------
 function M.place(s,pad,id)
 	if not live(s) then return false,"This run is over." end
-	if not validPad(pad) or type(id)~="string" or #id>20 or not C.towers[id] then return false,"Choose a marked post and tower." end
-	if s.towers[pad] then return false,"There is already a tower at that post." end
+	if not validPad(pad) or type(id)~="string" or #id>20 or not C.towers[id] then return false,"Pick a rose pad and a tower." end
+	if s.towers[pad] then return false,"There's already a tower on that rose pad." end
 	local def=C.towers[id]
 	if def.unlock and not s.profile.nodes[def.unlock] then return false,"Unlock "..def.name.." in the Royal Workshop." end
-	if not table.find(s.profile.loadout,id) then return false,"Add "..def.name.." to your loadout in the Dressing Room." end
+	if not table.find(s.profile.loadout,id) then return false,"Add the "..def.name.." to your towers at the War Table first." end
 	local count=0
 	for _,t in pairs(s.towers) do if t.kind==id then count+=1 end end
 	if count>=def.limit then return false,"You can place up to "..def.limit.." "..def.name.."s." end
-	if s.crowns<def.cost then return false,"Not enough crowns." end
+	if s.crowns<def.cost then return false,"You need "..(def.cost-s.crowns).." more crowns for a "..def.name.."." end
 	s.crowns-=def.cost
 	s.towers[pad]={kind=id,tier=1,ready=s.now,flash=-1,target=0,mode="first"}
 	if def.knights then makeSquad(s,pad) end
@@ -146,14 +149,14 @@ function M.place(s,pad,id)
 end
 function M.upgrade(s,pad,path)
 	if not live(s) then return false,"This run is over." end
-	if not validPad(pad) then return false,"Choose a marked post." end
+	if not validPad(pad) then return false,"Pick a rose pad." end
 	local t=s.towers[pad]
-	if not t then return false,"No tower at that post." end
+	if not t then return false,"There's no tower on that rose pad." end
 	local tier=t.tier or 1
-	if tier>=3 then return false,"That tower is already at max tier." end
-	if tier==2 and path~="a" and path~="b" then return false,"Choose a Tier 3 path." end
+	if tier>=3 then return false,"That tower is fully upgraded." end
+	if tier==2 and path~="a" and path~="b" then return false,"Pick one of the two upgrades." end
 	local cost=C.towers[t.kind].upgrade[tier]
-	if s.crowns<cost then return false,"Not enough crowns to upgrade." end
+	if s.crowns<cost then return false,"You need "..(cost-s.crowns).." more crowns to upgrade." end
 	s.crowns-=cost
 	t.tier=tier+1
 	if t.tier==3 then t.path=path end
@@ -162,9 +165,9 @@ function M.upgrade(s,pad,path)
 end
 function M.sell(s,pad)
 	if not live(s) then return false,"This run is over." end
-	if not validPad(pad) then return false,"Choose a marked post." end
+	if not validPad(pad) then return false,"Pick a rose pad." end
 	local t=s.towers[pad]
-	if not t then return false,"No tower at that post." end
+	if not t then return false,"There's no tower on that rose pad." end
 	s.crowns+=C.sellRefund(t.kind,t.tier)
 	s.towers[pad]=nil
 	if s.squads[pad] then release(s,pad); s.squads[pad]=nil end
@@ -173,9 +176,9 @@ end
 
 -- The princess ---------------------------------------------------------------------
 function M.move(s,pad)
-	if not live(s) or not validPad(pad) then return false,"Choose a marked post." end
-	if pad==s.post then return false,"Already at that post." end
-	if s.now<s.moveReady then return false,"Your princess is still moving." end
+	if not live(s) or not validPad(pad) then return false,"Pick a rose pad." end
+	if pad==s.post then return false,"You're already on that rose pad." end
+	if s.now<s.moveReady then return false,"You're still walking there." end
 	local id,level,style=gear(s,"shoes")
 	local relief=if id=="glass" then 2+(if level>1 then 1 else 0)+(if style=="reach" then 1 else 0) else 0
 	s.moveReady=s.now+math.max(1.6,C.heroes[s.profile.hero].move-relief)
@@ -187,26 +190,26 @@ end
 -- In the 3D castle the princess walks between posts; travel time replaces the
 -- move cooldown, so arriving at a pad makes it her post at once.
 function M.arrive(s,pad)
-	if not live(s) or not validPad(pad) then return false,"Choose a marked post." end
-	if pad==s.post then return false,"Already at that post." end
+	if not live(s) or not validPad(pad) then return false,"Pick a rose pad." end
+	if pad==s.post then return false,"You're already on that rose pad." end
 	s.lastPost=s.post
 	s.post=pad
 	s.enteredPost=s.now
 	return true
 end
 function M.cast(s,pad)
-	if s.phase~="wave" or pad~=s.post then return false,"Cast at your princess's post during a wave." end
+	if s.phase~="wave" or pad~=s.post then return false,"Cast your tiara during a wave, standing on a rose pad." end
 	local id,level,style=gear(s,"tiara")
-	if not id then return false,"Equip a powered tiara in the Wardrobe." end
-	if s.now<s.castReady then return false,"Your tiara is recharging." end
+	if not id then return false,"Equip a tiara with a power at the Tiara Vanity." end
+	if s.now<s.castReady then return false,"Your tiara is still recharging." end
 	local lane,pos=C.pad(pad)
-	local radius=if style=="reach" then .27 else .19
+	local radius=(if style=="reach" then .27 else .19)+(crown(s).reach or 0)
 	local targets={}
 	for _,e in ipairs(s.enemies) do
 		if e.lane==lane and math.abs(e.pos-pos)<=radius then table.insert(targets,e) end
 	end
-	if #targets==0 then return false,"Wait for foes to enter the marked cast area." end
-	s.castReady=s.now+20-(if s.profile.hero=="Lumi" then 3 else 0)-(if style=="focus" then 5 else 0)
+	if #targets==0 then return false,"No foes are close enough yet. Wait until they reach the glowing stretch of road." end
+	s.castReady=s.now+20-(crown(s).recharge or 0)-(if style=="focus" then 5 else 0)
 	local duration=(if id=="frost" then 5 else 3)+C.heroes[s.profile.hero].cast+(if level>1 then (if id=="frost" then 1 else .6) else 0)
 	for _,e in ipairs(targets) do
 		if id=="frost" then e.frozen=math.max(e.frozen,s.now+duration)
@@ -298,12 +301,13 @@ local function attack(s,pad,t)
 	local near=postAura(s,pad,dress,level,style)
 	local pl,pp=C.pad(s.post)
 	local speed,might=bellBoost(s,pad)
-	local interval=st.interval*speed*(if lane==pl and math.abs(pos-pp)<=.13 then C.heroes[s.profile.hero].aura else 1)
+	local nearPost=lane==pl and math.abs(pos-pp)<=.13
+	local interval=st.interval*speed*(if nearPost then crown(s).aura else 1)
 	local shoes,shoeLevel,shoeStyle=gear(s,"shoes")
 	if shoes=="boots" and s.now-s.enteredPost>=(if shoeStyle=="focus" then 1.2 else 3) and (pad==s.post or (shoeStyle=="reach" and lane==pl and math.abs(pos-pp)<=.24)) then
 		interval*=if shoeLevel>1 then .72 else .8
 	end
-	local power=might*(if def.family=="damage" and s.profile.nodes.rosesteel then 1.1 else 1)
+	local power=might*(if def.family=="damage" and s.profile.nodes.rosesteel then 1.1 else 1)*(if nearPost then crown(s).damage or 1 else 1)
 	t.ready=s.now+interval
 	t.flash=s.now+.25
 	t.target=best.id
@@ -413,7 +417,7 @@ local function squads(s,dt)
 			-- Knights strike the frontmost foe they hold.
 			table.sort(held,function(a,b) return a.pos>b.pos end)
 			local front=held[1]
-			front.hp-=#alive*st.knightDamage*dt
+			front.hp-=#alive*st.knightDamage*(crown(s).troops or 1)*dt
 			front.flash=s.now+.15
 			-- Held foes strike back; ogres smash every knight.
 			for _,e in ipairs(held) do
@@ -536,7 +540,7 @@ function M.tick(s,dt)
 			for _,t in pairs(s.towers) do if t.kind=="fountain" then income+=stats(t).income end end
 			s.lastWaveBonus=bonus
 			s.lastIncome=income
-			s.crowns+=25+bonus+income
+			s.crowns+=25+bonus+income+(crown(s).waveCrowns or 0)
 			s.phase="build"
 			s.buildUntil=s.now+(if s.auto then C.autoBreak else 16)
 		end
@@ -576,7 +580,7 @@ function M.view(s)
 	local waveRemaining=if s.phase=="wave" and s.queue then math.max(0,waveTotal-s.spawnIndex+1)+#s.enemies else 0
 	return {phase=s.phase,wave=s.wave,cleared=s.cleared,gate=s.gate,maxGate=s.maxGate,crowns=s.crowns,post=s.post,
 		alarm=alarm,boss=boss,enemies=eview,towers=tview,squads=sview,charges=cview,move=math.max(0,s.moveReady-s.now),
-		cast=math.max(0,s.castReady-s.now),radius=if style=="reach" then .27 else .19,
+		cast=math.max(0,s.castReady-s.now),radius=(if style=="reach" then .27 else .19)+(crown(s).reach or 0),
 		pulse=if pulseActive then s.pulse.kind else nil,
 		pulsePost=if pulseActive then s.pulse.post else nil,
 		lingerPost=lingerPost,bootsSettled=bootsSettled,bootsReach=bootsSettled and shoeStyle=="reach",

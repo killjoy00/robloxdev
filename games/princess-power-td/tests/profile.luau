@@ -92,4 +92,15 @@ assert(cheer.pose=="cheer" and P.normalize(cheer).pose=="cheer")
 assert(P.normalize({best=#C.waves,pose="kiss"}).pose=="kiss")
 assert(P.normalize({best=4,pose="star"}).pose=="curtsy")
 for _,id in ipairs(C.poseOrder) do assert(C.poses[id] and C.poses[id].best<=#C.waves) end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses")
+-- Crowns beyond the first two unlock with the best run.
+do
+	local fresh=P.normalize(nil)
+	assert(not P.action(fresh,"hero","Sol") and P.normalize({hero="Star"}).hero=="Briar")
+	local vet=P.normalize({best=#C.waves})
+	for _,id in ipairs(C.heroOrder) do
+		local worn=assert(P.action(vet,"hero",id))
+		assert(worn.hero==id and P.normalize(worn).hero==id)
+	end
+	assert(P.normalize({best=3,hero="Sol"}).hero=="Sol" and P.normalize({best=2,hero="Sol"}).hero=="Briar")
+end
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, crown unlocks")

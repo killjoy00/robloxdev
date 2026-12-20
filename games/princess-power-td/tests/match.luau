@@ -48,6 +48,7 @@ assert(glass.gate==15 and M.place(glass,7,"guard"))
 -- the princess to the busier road, and casts. Plan steps: {pad, tower} or {pad, "up", path}.
 local function bot(hero, raw, plan)
 	raw.hero=hero
+	raw.best=raw.best or #C.waves -- every crown unlocked, so each plays as itself
 	local s=M.new(P.normalize(raw),140)
 	local at=1
 	for _=1,20000 do

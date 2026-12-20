@@ -12,7 +12,9 @@ function P.owns(p, id)
 end
 function P.normalize(raw)
 	raw = dict(raw)
-	local hero = if type(raw.hero) == "string" and C.heroes[raw.hero] then raw.hero else "Briar"
+	-- A crown counts only once the best run has unlocked it.
+	local bestRun = int(raw.best,0,#C.waves)
+	local hero = if type(raw.hero) == "string" and C.heroes[raw.hero] and (C.heroes[raw.hero].best or 0) <= bestRun then raw.hero else "Briar"
 	local p = {hero=hero, equip={}, looks={}, gear={}, nodes={}, stones=int(raw.stones,0,1000000), plans=int(raw.plans,0,1000000),
 		runs=int(raw.runs,0,9007199254740991), settled=int(raw.settled,0,9007199254740991), best=int(raw.best,0,#C.waves),
 		tint=if type(raw.tint)=="string" and C.palettes[raw.tint] then raw.tint else nil,
@@ -66,10 +68,13 @@ function P.action(raw, action, id, arg, op)
 	local p = P.normalize(raw)
 	if op and p.lastEdit==op then return p end
 	if type(id) ~= "string" or #id > 32 then return nil, "Choose an available item." end
-	if action=="hero" and C.heroes[id] then p.hero=id
+	if action=="hero" and C.heroes[id] then
+		local need=C.heroes[id].best or 0
+		if need>p.best then return nil,"Clear "..need.." waves in one run to unlock the "..C.heroes[id].name.."." end
+		p.hero=id
 	elseif action=="buy" then
 		local node=C.tree[id]
-		if not node or p.nodes[id] or (node.need and not p.nodes[node.need]) or p.plans<node.cost then return nil,"Workshop choice is locked or unaffordable." end
+		if not node or p.nodes[id] or (node.need and not p.nodes[node.need]) or p.plans<node.cost then return nil,"You need more Blueprints, or the step before it first." end
 		p.nodes[id]=true
 		p.plans-=node.cost
 		-- A newly unlocked tower joins the loadout while there is room.
@@ -77,43 +82,43 @@ function P.action(raw, action, id, arg, op)
 			if C.towers[tid].unlock==id and #p.loadout<C.loadoutSize and not table.find(p.loadout,tid) then table.insert(p.loadout,tid) end
 		end
 	elseif action=="equip" or action=="look" then
-		if not table.find(C.slots,arg) then return nil,"Choose an outfit slot." end
-		if id ~= "none" and (not P.owns(p,id) or C.gear[id].slot~=arg) then return nil,"That item does not fit this slot or is locked." end
+		if not table.find(C.slots,arg) then return nil,"Pick a tiara, dress, shoes or charm slot." end
+		if id ~= "none" and (not P.owns(p,id) or C.gear[id].slot~=arg) then return nil,"That item doesn't go there, or it's still locked." end
 		if action=="equip" then p.equip[arg]=id else p.looks[arg]=if id=="none" then nil else id end
 	elseif action=="level" then
 		local g=p.gear[id]
-		if not g or g.level>=3 then return nil,"That item cannot gain a level." end
+		if not g or g.level>=3 then return nil,"That item is already at its top level." end
 		local cost=if g.level==1 then 3 else 5
-		if p.stones<cost then return nil,"Not enough Stitchstones." end
-		if g.level==2 and arg~="focus" and arg~="reach" then return nil,"Choose your level-3 specialization first." end
+		if p.stones<cost then return nil,"You need more Stitchstones. You earn them by clearing waves." end
+		if g.level==2 and arg~="focus" and arg~="reach" then return nil,"Pick one of the two level 3 upgrades." end
 		p.stones-=cost
 		g.level+=1
 		if g.level==3 then g.style=arg end
 	elseif action=="style" then
-		if not p.gear[id] or p.gear[id].level~=3 or (arg~="reach" and arg~="focus") then return nil,"That specialization is locked." end
+		if not p.gear[id] or p.gear[id].level~=3 or (arg~="reach" and arg~="focus") then return nil,"Reach level 3 first." end
 		p.gear[id].style=arg
 	elseif action=="loadout" then
 		local t=C.towers[id]
-		if not t or (t.unlock and not p.nodes[t.unlock]) then return nil,"That tower is locked." end
+		if not t or (t.unlock and not p.nodes[t.unlock]) then return nil,"Unlock that tower at the Royal Workshop first." end
 		local at=table.find(p.loadout,id)
 		if arg=="remove" then
-			if not at then return nil,"That tower is not in your loadout." end
-			if #p.loadout<=1 then return nil,"Keep at least one tower in your loadout." end
+			if not at then return nil,"You're not bringing that tower." end
+			if #p.loadout<=1 then return nil,"Bring at least one tower." end
 			table.remove(p.loadout,at)
 		elseif arg=="add" then
-			if at then return nil,"That tower is already in your loadout." end
-			if #p.loadout>=C.loadoutSize then return nil,"Your loadout holds "..C.loadoutSize.." towers. Remove one first." end
+			if at then return nil,"You're already bringing that tower." end
+			if #p.loadout>=C.loadoutSize then return nil,"You can bring "..C.loadoutSize.." towers. Remove one first." end
 			table.insert(p.loadout,id)
-		else return nil,"Choose add or remove." end
+		else return nil,"Pick add or remove." end
 	elseif action=="pose" then
 		local pose=C.poses[id]
-		if not pose then return nil,"Choose a victory pose." end
+		if not pose then return nil,"Pick a victory pose." end
 		if pose.best>p.best then return nil,"Clear "..pose.best.." waves in one run to unlock "..pose.name.."." end
 		p.pose=id
 	elseif action=="tint" then
-		if id~="none" and not C.palettes[id] then return nil,"Choose a gown colour." end
+		if id~="none" and not C.palettes[id] then return nil,"Pick a gown color." end
 		p.tint=if id=="none" then nil else id
-	else return nil,"Unknown wardrobe action." end
+	else return nil,"That didn't work. Try again." end
 	p.lastEdit=op
 	return P.normalize(p)
 end

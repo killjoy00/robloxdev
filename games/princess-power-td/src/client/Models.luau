@@ -6,6 +6,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("PrincessShared")
 local C = require(Shared:WaitForChild("Content"))
+local Theme = require(Shared:WaitForChild("Theme"))
 
 local Models = {}
 local function hex(s) return Color3.fromHex((s:gsub("#", ""))) end
@@ -420,7 +421,7 @@ function builders.stables(m, info, big, tint)
 end
 
 -- A griffin (eagle front, lion back) built around cf, facing -Z, about 3 studs long.
-local function griffinParts(m, cf, tint)
+local function griffinParts(m, cf, tint, path)
 	local list = {}
 	local function put(rel, props)
 		local p = part(m, merge(props, {CFrame = cf * rel}))
@@ -440,10 +441,18 @@ local function griffinParts(m, cf, tint)
 	end
 	put(CFrame.new(0, .2, 1.6) * CFrame.Angles(math.rad(30), 0, 0), {Size = Vector3.new(.2, .2, 1), Color = fur})
 	put(CFrame.new(0, .45, 2.05), {Shape = Enum.PartType.Ball, Size = Vector3.one * .4, Color = hex("7A5432")})
+	if path == "a" then
+		-- Storm Griffins: glowing blue wingtips.
+		for side = -1, 1, 2 do put(CFrame.new(side * 2.55, .2, .2) * CFrame.Angles(0, 0, math.rad(side * -30)), {Size = Vector3.new(.5, .14, .9), Color = hex("8FD8FF"), Material = Enum.Material.Neon}) end
+	elseif path == "b" then
+		-- Royal Griffins: a gold helmet and chest plate.
+		put(CFrame.new(0, .75, -.8), {Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .5, .9), Color = ink.gold, Material = Enum.Material.Metal})
+		put(CFrame.new(0, -.05, -.45), {Size = Vector3.new(1, .8, .3), Color = ink.gold, Material = Enum.Material.Metal})
+	end
 	return list
 end
 
-function builders.griffin(m, info, big, tint)
+function builders.griffin(m, info, big, tint, tier, path)
 	cyl(m, at(0, 1.5, 0), 3, 5.4, ink.rock)
 	cyl(m, at(.4, 4, .2), 2.8, 4.2, ink.rock)
 	cyl(m, at(-.2, 6.1, 0), 1.8, 3.4, ink.rock)
@@ -453,28 +462,45 @@ function builders.griffin(m, info, big, tint)
 		local a = i * math.pi / 4
 		spike(m, Vector3.new(math.cos(a) * 1.7 - .2, 7.3, math.sin(a) * 1.7), Vector3.new(-math.sin(a), .2, math.cos(a)).Unit, 1.6, .15, ink.wood)
 	end
-	local perch = griffinParts(m, at(-.2, 8.3, 0), tint)
+	local perch = griffinParts(m, at(-.2, 8.3, 0), tint, path)
 	info.top = perch[2][1]
 	for i = 1, (if big then 2 else 1) do
-		local list = griffinParts(m, at(4, 11, 0), tint)
+		local list = griffinParts(m, at(4, 11, 0), tint, path)
 		table.insert(info.orbit, {group = list, center = Vector3.new(0, 11 + i, 0), r = 4.5, speed = 1.1, phase = i * math.pi})
 	end
 	banner(m, at(0, 3, -2.75), 1.2, 1.6, tint)
 end
 
 -- Returns model, info. info.top is where shots start; info.aim/bob/orbit animate.
-function Models.tower(kind, tier)
+function Models.tower(kind, tier, path)
 	local def = C.towers[kind]
 	local tint = hex(def.color)
 	local m = Instance.new("Model")
 	m.Name = "Tower_" .. kind
 	local info = {aim = {}, bob = {}, orbit = {}}
-	builders[kind](m, info, tier >= 2, tint)
+	builders[kind](m, info, tier >= 2, tint, tier, path)
 	if tier >= 3 then
-		-- Tier 3 crest: a golden crown floating over the tower.
+		-- Tier 3: a golden crown floats over the tower, a glowing ring in the path's colour
+		-- circles its base, pennants fly at the back, and sparkles drift up.
+		local pathColor = if path == "b" then tint:Lerp(ink.white, .25) else ink.gold
 		local y = info.top.Position.Y + 2.6
 		local crest = cyl(m, at(0, y, 0), .5, 1.2, ink.gold, neon)
 		table.insert(info.bob, {part = crest, cf = crest.CFrame, amp = .3, speed = 2})
+		cyl(m, at(0, .08, 0), .12, 9.4, pathColor, {Material = Enum.Material.Neon, Transparency = .2})
+		for side = -1, 1, 2 do
+			cyl(m, at(side * 3.6, 3.2, 3.2), 6.4, .18, ink.gold)
+			local flag = block(m, at(side * 3.6, 5.8, 2.5), Vector3.new(.08, 1, 1.4), pathColor, fabric)
+			table.insert(info.bob, {part = flag, cf = flag.CFrame, amp = .12, speed = 3 + side * .3, roll = true})
+		end
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(pathColor)
+		sparkle.LightEmission = .8
+		sparkle.Size = NumberSequence.new(.3, 0)
+		sparkle.Lifetime = NumberRange.new(1, 1.6)
+		sparkle.Rate = 6
+		sparkle.Speed = NumberRange.new(1, 2)
+		sparkle.SpreadAngle = Vector2.new(40, 40)
+		sparkle.Parent = crest
 	end
 	m.WorldPivot = CFrame.identity
 	local bb = Instance.new("BillboardGui")
@@ -485,7 +511,7 @@ function Models.tower(kind, tier)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Theme.bold
 	label.TextSize = 13
 	label.TextColor3 = ink.eye
 	label.TextStrokeTransparency = .4
@@ -737,48 +763,72 @@ function Models.enemy(kind, hidden)
 end
 
 -- Troops ---------------------------------------------------------------------------
+-- Troops change with their hall's upgrades: tier 2 adds gold trim and a cape; at tier 3
+-- the path shows (Paladins in white and gold with a halo, Lancers in blued steel with a
+-- lance; Knights Errant in gold-trimmed barding, Unicorn Lancers on unicorns).
 
 -- An armoured knight's upper body (torso, tabard, arms, helmet and plume) on top of the
 -- point cf; returns the torso.
-local function knightTop(m, cf, tint)
-	local torso = block(m, cf * CFrame.new(0, .7, 0), Vector3.new(1.3, 1.4, .8), ink.steel)
+local function knightTop(m, cf, tint, armor, tier, path)
+	local torso = block(m, cf * CFrame.new(0, .7, 0), Vector3.new(1.3, 1.4, .8), armor, {Material = Enum.Material.Metal})
 	block(m, cf * CFrame.new(0, .55, -.05), Vector3.new(1.1, 1.5, .86), tint, fabric)
-	block(m, cf * CFrame.new(0, .05, 0), Vector3.new(1.36, .2, .9), ink.wood)
+	block(m, cf * CFrame.new(0, .05, 0), Vector3.new(1.36, .2, .9), if tier >= 2 then ink.gold else ink.wood)
 	ball(m, cf * CFrame.new(0, .75, -.5), Vector3.new(.45, .45, .08), ink.gold)
-	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .78, 1.3, 0), .7, ink.steel) end
-	cyl(m, cf * CFrame.new(0, 1.95, 0), 1, .95, ink.steel)
-	ball(m, cf * CFrame.new(0, 2.45, 0), .95, ink.steel)
+	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .78, 1.3, 0), .7, if tier >= 2 then ink.gold else armor, {Material = Enum.Material.Metal}) end
+	cyl(m, cf * CFrame.new(0, 1.95, 0), 1, .95, armor, {Material = Enum.Material.Metal})
+	ball(m, cf * CFrame.new(0, 2.45, 0), .95, armor, {Material = Enum.Material.Metal})
 	block(m, cf * CFrame.new(0, 1.95, -.47), Vector3.new(.7, .12, .05), ink.dark)
-	block(m, cf * CFrame.new(0, 2.95, .1) * CFrame.Angles(math.rad(-15), 0, 0), Vector3.new(.18, .7, 1.1), tint, fabric)
+	if tier >= 2 then cyl(m, cf * CFrame.new(0, 2.2, 0), .14, 1, ink.gold) end
+	local plume = if path == "b" then 1.6 else 1.1
+	block(m, cf * CFrame.new(0, 2.95 + (plume - 1.1) / 2, .1) * CFrame.Angles(math.rad(-15), 0, 0), Vector3.new(.18, .7 + (plume - 1.1), plume), if path == "a" then ink.gold else tint, fabric)
+	if tier >= 2 then
+		block(m, cf * CFrame.new(0, .2, .55) * CFrame.Angles(math.rad(8), 0, 0), Vector3.new(1.3, 2.2, .1), deep(tint), fabric)
+	end
+	if path == "a" then
+		local halo = cyl(m, cf * CFrame.new(0, 3.35, 0), .08, 1.1, ink.gold, neon)
+		local glow = Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness = ink.gold, 6, .6
+		glow.Parent = halo
+	end
 	return torso
 end
 
 -- A Rose Knight (about 5 studs) standing on the ground at the origin, facing -Z, with a
--- kite shield and a raised sword.
-function Models.knightUnit(tint)
+-- kite shield and a raised sword (or a lance, for Lancers).
+function Models.knightUnit(tint, tier, path)
+	tier = tier or 1
 	local m = Instance.new("Model")
 	m.Name = "RoseKnight"
+	local armor = if path == "a" then hex("F2EEF8") elseif path == "b" then hex("8A9BC8") else ink.steel
 	for side = -1, 1, 2 do
-		block(m, at(side * .32, .75, 0), Vector3.new(.5, 1.4, .6), ink.steelDark)
+		block(m, at(side * .32, .75, 0), Vector3.new(.5, 1.4, .6), armor:Lerp(ink.dark, .25), {Material = Enum.Material.Metal})
 		block(m, at(side * .32, .15, -.1), Vector3.new(.55, .3, .8), ink.dark)
 	end
-	local torso = knightTop(m, at(0, 1.45, 0), tint)
+	local torso = knightTop(m, at(0, 1.45, 0), tint, armor, tier, path)
 	-- Shield on the left arm.
 	block(m, at(-.95, 1.9, -.45), Vector3.new(.25, 1.6, 1.15), ink.gold)
-	block(m, at(-1.02, 1.9, -.45), Vector3.new(.2, 1.45, 1), tint)
-	wedge(m, at(-.99, .9, -.45) * CFrame.Angles(math.rad(180), 0, 0), Vector3.new(.22, .5, 1), tint)
-	ball(m, at(-1.12, 1.95, -.45), Vector3.new(.1, .5, .5), ink.gold)
-	-- Sword arm raised.
-	block(m, at(.85, 2.1, -.3) * CFrame.Angles(math.rad(40), 0, 0), Vector3.new(.38, 1.1, .42), ink.steel)
-	block(m, at(.85, 2.55, -.75), Vector3.new(.7, .14, .16), ink.gold)
-	block(m, at(.85, 3.5, -.95) * CFrame.Angles(math.rad(-12), 0, 0), Vector3.new(.14, 1.9, .3), ink.white, {Material = Enum.Material.Metal, Reflectance = .2})
+	block(m, at(-1.02, 1.9, -.45), Vector3.new(.2, 1.45, 1), if path == "a" then hex("FFFFFF") else tint)
+	wedge(m, at(-.99, .9, -.45) * CFrame.Angles(math.rad(180), 0, 0), Vector3.new(.22, .5, 1), if path == "a" then hex("FFFFFF") else tint)
+	ball(m, at(-1.12, 1.95, -.45), Vector3.new(.1, .5, .5), if path == "a" then ink.rose else ink.gold, if path == "a" then neon else nil)
+	block(m, at(.85, 2.1, -.3) * CFrame.Angles(math.rad(40), 0, 0), Vector3.new(.38, 1.1, .42), armor, {Material = Enum.Material.Metal})
+	if path == "b" then
+		-- Lancers carry a long lance with a pennant.
+		cyl(m, at(.85, 2.6, -1.6) * CFrame.Angles(math.rad(75), 0, 0), 4.4, .2, ink.wood)
+		cyl(m, at(.85, 3.15, -3.7) * CFrame.Angles(math.rad(75), 0, 0), .8, .26, ink.steel, {Material = Enum.Material.Metal})
+		block(m, at(.85, 3.05, -2.9), Vector3.new(.06, .45, .8), tint, fabric)
+	else
+		block(m, at(.85, 2.55, -.75), Vector3.new(.7, .14, .16), ink.gold)
+		block(m, at(.85, 3.5, -.95) * CFrame.Angles(math.rad(-12), 0, 0), Vector3.new(.14, 1.9, .3), if path == "a" then hex("FFF4C8") else ink.white,
+			if path == "a" then neon else {Material = Enum.Material.Metal, Reflectance = .2})
+	end
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
 	m.WorldPivot = CFrame.identity
 	return m, torso
 end
 
 -- A mounted cavalry knight with a lance (on a unicorn when `horn`) at the origin, facing -Z.
-function Models.rider(tint, horn)
+function Models.rider(tint, horn, tier, path)
+	tier = tier or 1
 	local m = Instance.new("Model")
 	m.Name = "Cavalry"
 	local coat = if horn then ink.white else hex("A87450")
@@ -788,18 +838,24 @@ function Models.rider(tint, horn)
 	ball(m, at(0, 2.4, 1.5), 1.6, coat)
 	for _, p in ipairs({{-.45, -1.2}, {.45, -1.2}, {-.45, 1.4}, {.45, 1.4}}) do
 		block(m, at(p[1], 1, p[2]), Vector3.new(.38, 1.7, .42), coat)
-		block(m, at(p[1], .15, p[2]), Vector3.new(.42, .3, .46), ink.dark)
+		block(m, at(p[1], .15, p[2]), Vector3.new(.42, .3, .46), if horn then ink.gold else ink.dark)
 	end
 	horseHead(m, at(0, 3.3, -2), coat, mane, horn)
-	block(m, at(0, 2.5, 2.3) * CFrame.Angles(math.rad(-35), 0, 0), Vector3.new(.3, 1.4, .3), mane, fabric)
-	-- Saddle cloth with gold trim.
-	block(m, at(0, 2.75, .2), Vector3.new(1.75, 1.1, 1.8), tint, fabric)
-	block(m, at(0, 2.2, .2), Vector3.new(1.8, .14, 1.85), ink.gold)
-	knightTop(m, at(0, 3.2, .3), tint)
+	block(m, at(0, 2.5, 2.3) * CFrame.Angles(math.rad(-35), 0, 0), Vector3.new(.3, 1.4, .3), mane, if horn then neon else fabric)
+	-- Saddle cloth with gold trim; from tier 2, full barding and a head plate.
+	if tier >= 2 then
+		block(m, at(0, 2.2, .1), Vector3.new(1.75, 1.3, 3.6), tint, fabric)
+		block(m, at(0, 1.55, .1), Vector3.new(1.8, .14, 3.65), ink.gold)
+		block(m, at(0, 3.75, -2.55), Vector3.new(.66, .5, .9), if path == "a" then ink.gold else ink.steel, {Material = Enum.Material.Metal})
+	else
+		block(m, at(0, 2.75, .2), Vector3.new(1.75, 1.1, 1.8), tint, fabric)
+		block(m, at(0, 2.2, .2), Vector3.new(1.8, .14, 1.85), ink.gold)
+	end
+	knightTop(m, at(0, 3.2, .3), tint, if path == "a" then hex("F2EEF8") else ink.steel, tier, nil)
 	-- Lance couched forward with a pennant.
-	local lance = cyl(m, at(.75, 4, -1.2) * CFrame.Angles(math.rad(80), 0, 0), 5, .2, ink.wood)
+	cyl(m, at(.75, 4, -1.2) * CFrame.Angles(math.rad(80), 0, 0), 5, .2, ink.wood)
 	cyl(m, at(.75, 4.4, -3.6) * CFrame.Angles(math.rad(80), 0, 0), .9, .26, ink.steel)
-	block(m, at(.75, 4.2, -2.6), Vector3.new(.06, .5, .9), tint, fabric)
+	block(m, at(.75, 4.2, -2.6), Vector3.new(.06, if path == "a" then .8 else .5, if path == "a" then 1.3 else .9), tint, fabric)
 	cyl(m, at(.75, 3.8, .2) * CFrame.Angles(math.rad(80), 0, 0), .3, .5, ink.gold)
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
 	m.WorldPivot = CFrame.identity
