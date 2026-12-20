@@ -78,13 +78,13 @@
       "id": "princess-power-td",
       "name": "Princess Power TD",
       "save_namespace": "PrincessPowerTDProfiles_v1",
-      "place_id": null,
+      "place_id": "121951768917956",
       "auto_publish": false,
       "tests": [
         "tests/profile.luau",
         "tests/match.luau"
       ],
-      "universe_id": null,
+      "universe_id": "10791082766",
       "publish_mode": "assets"
     }
   ]
