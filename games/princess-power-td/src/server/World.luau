@@ -822,9 +822,13 @@ function W.build(): Model
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = .35
 	-- Realistic lighting (what the retired Lighting.Technology "Future" mode gave), with
-	-- quality kept ahead of view distance on devices that can afford it.
-	Lighting.LightingStyle = Enum.LightingStyle.Realistic
-	Lighting.PrioritizeLightingQuality = true
+	-- quality kept ahead of view distance. Game scripts may lack the capability to set
+	-- these (only Studio and plugins can), so a refusal must never stop the build; the
+	-- saved place's own Lighting settings then apply.
+	pcall(function()
+		Lighting.LightingStyle = Enum.LightingStyle.Realistic
+		Lighting.PrioritizeLightingQuality = true
+	end)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmo.Density = .28
 	atmo.Offset = .1
