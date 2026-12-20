@@ -107,7 +107,7 @@ local function castleTower(parent: Instance, x: number, z: number, d: number, h:
 	local finial = part(parent, {Name = "Finial", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.4, CFrame = CFrame.new(x, top + .3, z), Color = palette.gold, Material = Enum.Material.Metal})
 	light(finial, "PointLight", rgb(255, 196, 222), 26, .7)
 	standing(parent, CFrame.new(x, top + 3, z), 5, .25, palette.gold, "FlagPole").Material = Enum.Material.Metal
-	part(parent, {Name = "Pennant", Size = Vector3.new(.1, 1.6, 3.4), CFrame = CFrame.new(x, top + 4.6, z + 1.7), Color = palette.rose, Material = Enum.Material.Fabric})
+	part(parent, {Name = "Pennant", Size = Vector3.new(.1, 1.6, 3.4), CFrame = CFrame.new(x, top + 4.6, z + 1.7), Color = palette.rose, Material = Enum.Material.SmoothPlastic})
 	-- Glowing windows facing the meadow.
 	for _, a in ipairs({-.6, 0, .6}) do
 		local dir = CFrame.Angles(0, math.rad(-90) + a, 0)
@@ -174,15 +174,46 @@ local function buildTerrain(world: Instance)
 		terrain:FillBall(Vector3.new(h[1], Y - h[3] * .62, h[2]), h[3], Enum.Material.Grass)
 	end
 	terrain:SetMaterialColor(Enum.Material.Grass, palette.grass)
-	-- Moon lake: water outside the lower road, with a sandy shore.
-	part(world, {Name = "LakeShoreBody", Size = Vector3.new(124, .16, 56), CFrame = CFrame.new(-90, Y + .08, 94), Color = rgb(238, 220, 192), Material = Enum.Material.Sand})
-	for side = -1, 1, 2 do
-		part(world, {Name = "LakeShoreEnd", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.16, 56, 56), CFrame = CFrame.new(-90 + side * 62, Y + .08, 94) * upright,
-			Color = rgb(238, 220, 192), Material = Enum.Material.Sand})
-		part(world, {Name = "MoonlakeEnd", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, 46, 46), CFrame = CFrame.new(-90 + side * 62, Y + .12, 94) * upright,
-			Color = palette.water, Material = Enum.Material.Glass, Transparency = .1, Reflectance = .25})
+	-- Moonlake: a natural pond outside the lower road. Overlapping round pools make an
+	-- uneven shoreline, ringed with moss, reeds and stones, with lily pads on the water.
+	local pond = Instance.new("Model")
+	pond.Name = "Moonlake"
+	pond.Parent = world
+	local centre = Vector3.new(-92, Y, 96)
+	local pools = {{0, 0, 30}, {-17, 7, 22}, {15, -5, 22}, {-6, -11, 17}, {26, 7, 15}, {-29, -2, 14}}
+	local water, moss = rgb(104, 168, 204), rgb(112, 142, 84)
+	for i, p in ipairs(pools) do
+		local at = centre + Vector3.new(p[1], 0, p[2])
+		part(pond, {Name = "Moss", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.14, p[3] + 5, p[3] + 5), CFrame = CFrame.new(at + Vector3.new(0, .07, 0)) * upright,
+			Color = moss, Material = Enum.Material.Grass})
+		part(pond, {Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, p[3], p[3]), CFrame = CFrame.new(at + Vector3.new(0, .1 + i * .002, 0)) * upright,
+			Color = water, Material = Enum.Material.Glass, Transparency = .15, Reflectance = .2})
 	end
-	part(world, {Name = "Moonlake", Size = Vector3.new(124, .2, 46), CFrame = CFrame.new(-90, Y + .12, 94), Color = palette.water, Material = Enum.Material.Glass, Transparency = .1, Reflectance = .25})
+	-- Lily pads with pink blossoms.
+	for _, l in ipairs({{-4, 3}, {6, -2}, {-15, 9}, {18, -7}, {24, 5}, {-24, -1}, {2, -9}, {12, 4}}) do
+		local at = centre + Vector3.new(l[1], .26, l[2])
+		part(pond, {Name = "LilyPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.06, 2.6, 2.6), CFrame = CFrame.new(at) * upright, Color = rgb(110, 176, 96)})
+		if (l[1] + l[2]) % 2 == 0 then
+			part(pond, {Name = "Lily", Shape = Enum.PartType.Ball, Size = Vector3.one * .7, CFrame = CFrame.new(at + Vector3.new(.3, .2, .2)), Color = rgb(255, 170, 205)})
+		end
+	end
+	-- Reeds and stones around the shore.
+	for k = 0, 21 do
+		local ang = k / 22 * math.pi * 2
+		local at = centre + Vector3.new(math.cos(ang) * 40, 0, math.sin(ang) * 17)
+		if k % 3 == 0 then
+			part(pond, {Name = "Stone", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, CFrame = CFrame.new(at + Vector3.new(0, -.3, 0)), Color = rgb(176, 168, 182), Material = Enum.Material.Slate})
+		else
+			for r = 0, 2 do
+				local h = 2.2 + (k + r) % 3 * .6
+				part(pond, {Name = "Reed", Size = Vector3.new(.18, h, .18), CFrame = CFrame.new(at + Vector3.new(r * .5 - .5, h / 2, (r % 2) * .4)) * CFrame.Angles(0, 0, math.rad((r - 1) * 8)),
+					Color = rgb(96, 140, 72)})
+				if r == 1 then
+					part(pond, {Name = "Cattail", Size = Vector3.new(.32, .8, .32), CFrame = CFrame.new(at + Vector3.new(0, h + .2, .4)), Color = rgb(140, 96, 70)})
+				end
+			end
+		end
+	end
 	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Cover = .42
 	clouds.Density = .45
@@ -313,7 +344,7 @@ local function buildCastle(world: Instance)
 		part(castle, {Name = "GatePillar", Size = Vector3.new(t + 3, h + 4, 4), CFrame = CFrame.new(front, Y + (h + 4) / 2, side * 12), Color = palette.stoneShade, Material = Enum.Material.Marble})
 		part(castle, {Name = "GateLamp", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, CFrame = CFrame.new(front - 4, Y + 12, side * 12), Color = palette.glow, Material = Enum.Material.Neon})
 		-- Tall banners either side of the gate.
-		local banner = part(castle, {Name = "Banner", Size = Vector3.new(.2, 14, 6), CFrame = CFrame.new(front - 3.2, Y + h - 9, side * 22), Color = palette.roof, Material = Enum.Material.Fabric})
+		local banner = part(castle, {Name = "Banner", Size = Vector3.new(.2, 14, 6), CFrame = CFrame.new(front - 3.2, Y + h - 9, side * 22), Color = palette.roof, Material = Enum.Material.SmoothPlastic})
 		part(castle, {Name = "BannerTrim", Size = Vector3.new(.25, .6, 6.2), CFrame = banner.CFrame * CFrame.new(0, -6.8, 0), Color = palette.gold, Material = Enum.Material.Metal})
 		part(castle, {Name = "BannerCrest", Shape = Enum.PartType.Ball, Size = Vector3.new(.5, 2.6, 2.6), CFrame = banner.CFrame * CFrame.new(-.1, 2, 0), Color = palette.gold, Material = Enum.Material.Metal})
 		part(castle, {Name = "BannerRod", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.4, .4, 7.2), CFrame = banner.CFrame * CFrame.new(0, 7, 0), Color = palette.gold, Material = Enum.Material.Metal})
@@ -601,7 +632,7 @@ local function buildDressingRoom(world: Instance)
 	petals.Parent = sky
 
 	-- Runway from the portal to the mirror stage.
-	part(room, {Name = "Runway", Size = Vector3.new(36, .12, 7), CFrame = CFrame.new(106, floorY + .06, 0), Color = palette.carpet, Material = Enum.Material.Fabric})
+	part(room, {Name = "Runway", Size = Vector3.new(36, .12, 7), CFrame = CFrame.new(106, floorY + .06, 0), Color = palette.carpet, Material = Enum.Material.SmoothPlastic})
 	for side = -1, 1, 2 do
 		part(room, {Name = "RunwayEdge", Size = Vector3.new(36, .14, .4), CFrame = CFrame.new(106, floorY + .07, side * 3.6), Color = gold, Material = Enum.Material.Metal})
 	end
@@ -622,7 +653,7 @@ local function buildDressingRoom(world: Instance)
 		local spot = light(holder, "SpotLight", rgb(255, 234, 246), 60, 1.2);
 		(spot :: any).Angle = 26
 		-- Curtains framing the mirror.
-		part(room, {Name = "Curtain", Size = Vector3.new(.4, 17, 4), CFrame = CFrame.new(143, floorY + 8.6, side * 7.6), Color = palette.velvet, Material = Enum.Material.Fabric})
+		part(room, {Name = "Curtain", Size = Vector3.new(.4, 17, 4), CFrame = CFrame.new(143, floorY + 8.6, side * 7.6), Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 		part(room, {Name = "CurtainTie", Size = Vector3.new(.6, .5, 4.2), CFrame = CFrame.new(142.8, floorY + 6, side * 7.6), Color = gold, Material = Enum.Material.Metal})
 	end
 	station(room, face(132, 0, -1, 0), "pose", "Royal Runway", "Strike a pose", rgb(255, 196, 228))
@@ -630,15 +661,15 @@ local function buildDressingRoom(world: Instance)
 	-- Tiara Vanity.
 	local cf = face(96, -38, 0, 1)
 	part(room, {Name = "VanityTable", Size = Vector3.new(8, .5, 3.4), CFrame = cf * CFrame.new(0, 3.2, 0), Color = white, Material = Enum.Material.Marble})
-	part(room, {Name = "VanitySkirt", Size = Vector3.new(7.8, 2.6, 3.2), CFrame = cf * CFrame.new(0, 1.7, 0), Color = palette.marblePink, Material = Enum.Material.Fabric})
+	part(room, {Name = "VanitySkirt", Size = Vector3.new(7.8, 2.6, 3.2), CFrame = cf * CFrame.new(0, 1.7, 0), Color = palette.marblePink, Material = Enum.Material.SmoothPlastic})
 	part(room, {Name = "VanityTrim", Size = Vector3.new(8.2, .3, .2), CFrame = cf * CFrame.new(0, 2.9, -1.75), Color = gold, Material = Enum.Material.Metal})
 	part(room, {Name = "VanityMirror", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.3, 5, 5), CFrame = cf * CFrame.new(0, 7, 1.2) * CFrame.Angles(0, math.rad(90), 0),
 		Color = rgb(210, 234, 248), Material = Enum.Material.Glass, Reflectance = .4})
 	part(room, {Name = "VanityFrame", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, 5.8, 5.8), CFrame = cf * CFrame.new(0, 7, 1.4) * CFrame.Angles(0, math.rad(90), 0), Color = gold, Material = Enum.Material.Metal})
-	standing(room, cf * CFrame.new(0, 1.1, -3.4), 2.2, 2.2, palette.roof, "Stool").Material = Enum.Material.Fabric
+	standing(room, cf * CFrame.new(0, 1.1, -3.4), 2.2, 2.2, palette.roof, "Stool").Material = Enum.Material.SmoothPlastic
 	for i, g in ipairs(gear("tiara")) do
 		local at = cf * CFrame.new(-2.6 + (i - 1) * 2.6, 3.65, -.2)
-		part(room, {Name = "Cushion", Size = Vector3.new(1.9, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.Fabric})
+		part(room, {Name = "Cushion", Size = Vector3.new(1.9, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 		miniTiara(room, at * CFrame.new(0, .4, 0), g.id, g.color)
 	end
 	station(room, cf, "tiara", "Tiara Vanity", "Try on tiaras", rgb(255, 214, 123))
@@ -646,7 +677,7 @@ local function buildDressingRoom(world: Instance)
 	cf = face(119, -38, 0, 1)
 	part(room, {Name = "GalleryArch", Size = Vector3.new(30, 1, 1.2), CFrame = cf * CFrame.new(0, 11, 6.2), Color = gold, Material = Enum.Material.Metal})
 	for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 14.8, 5.5, 6.2), 11, .7, gold, "GalleryPost").Material = Enum.Material.Metal end
-	part(room, {Name = "GalleryDrape", Size = Vector3.new(29, 9.6, .3), CFrame = cf * CFrame.new(0, 6, 6.6), Color = palette.velvet, Material = Enum.Material.Fabric})
+	part(room, {Name = "GalleryDrape", Size = Vector3.new(29, 9.6, .3), CFrame = cf * CFrame.new(0, 6, 6.6), Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 	local gowns = gear("dress")
 	for i, g in ipairs(gowns) do
 		mannequin(room, cf * CFrame.new((i - (#gowns + 1) / 2) * 6.8, floorY - Y, 0), g.id, g.color)
@@ -668,7 +699,7 @@ local function buildDressingRoom(world: Instance)
 			part(room, {Name = "ShoeBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .3, .3), CFrame = cf * CFrame.new(-3.2 + (i - 1) * 3.2, s * 2.7 + .95, -.3), Color = g.color:Lerp(Color3.new(1, 1, 1), .4)})
 		end
 	end
-	standing(room, cf * CFrame.new(0, 1, -3.4), 2, 3.4, palette.velvet, "Ottoman").Material = Enum.Material.Fabric
+	standing(room, cf * CFrame.new(0, 1, -3.4), 2, 3.4, palette.velvet, "Ottoman").Material = Enum.Material.SmoothPlastic
 	station(room, cf, "shoes", "Slipper Wall", "Try on slippers", rgb(158, 230, 238))
 	-- Charm Case.
 	cf = face(119, 38, 0, -1)
@@ -742,13 +773,13 @@ local function buildDressingRoom(world: Instance)
 	sparks.SpreadAngle = Vector2.new(30, 30)
 	sparks.Acceleration = Vector3.new(0, -6, 0)
 	sparks.Parent = ember
-	standing(room, cf * CFrame.new(-2, 3.6 + (floorY - Y), 0), 1.6, 1.2, palette.roof, "Spool").Material = Enum.Material.Fabric
+	standing(room, cf * CFrame.new(-2, 3.6 + (floorY - Y), 0), 1.6, 1.2, palette.roof, "Spool").Material = Enum.Material.SmoothPlastic
 	part(room, {Name = "Blueprint", Size = Vector3.new(2, .1, 1.4), CFrame = cf * CFrame.new(-.2, 3.1 + (floorY - Y), -.4), Color = rgb(160, 200, 245)})
 	station(room, cf, "tree", "Royal Workshop", "Unlock towers and outfits", rgb(255, 176, 120))
 	-- War Table: choose the run's tower loadout.
 	cf = face(88, -26, 1, 0)
 	part(room, {Name = "WarTable", Size = Vector3.new(7, 3, 4.4), CFrame = cf * CFrame.new(0, 1.5 + (floorY - Y), 0), Color = palette.trunk, Material = Enum.Material.WoodPlanks})
-	part(room, {Name = "WarMap", Size = Vector3.new(6.4, .2, 3.8), CFrame = cf * CFrame.new(0, 3.1 + (floorY - Y), 0), Color = palette.grass, Material = Enum.Material.Fabric})
+	part(room, {Name = "WarMap", Size = Vector3.new(6.4, .2, 3.8), CFrame = cf * CFrame.new(0, 3.1 + (floorY - Y), 0), Color = palette.grass, Material = Enum.Material.SmoothPlastic})
 	for i, id in ipairs({"damage", "utility", "troops", "damage", "troops"}) do
 		standing(room, cf * CFrame.new(-2.4 + (i - 1) * 1.2, 3.7 + (floorY - Y), (i % 2) * .8 - .4), 1, .7, Color3.fromHex((C.families[id].color:gsub("#", ""))), "TowerPiece")
 	end
@@ -796,14 +827,15 @@ local function buildDressingRoom(world: Instance)
 	station(room, cf, "begin", "Mirror Portal", "Defend the castle", rgb(201, 166, 242))
 end
 
--- Twilight lighting; matches darken it wave by wave. The place file carries the same
--- settings (default.project.json), so players never see default daylight first.
+-- Afternoon light (C.sky.castle); battles warm it toward sunset wave by wave. The place
+-- file carries the same settings (default.project.json), so nothing changes on load.
 local function applyLighting()
-	Lighting.ClockTime = 17.4
-	Lighting.Brightness = 1.8
-	Lighting.ExposureCompensation = -.25
-	Lighting.OutdoorAmbient = rgb(140, 120, 150)
-	Lighting.Ambient = rgb(70, 58, 84)
+	local sky = C.sky.castle
+	Lighting.ClockTime = sky.ClockTime
+	Lighting.Brightness = sky.Brightness
+	Lighting.ExposureCompensation = sky.ExposureCompensation
+	Lighting.OutdoorAmbient = rgb(table.unpack(sky.OutdoorAmbient))
+	Lighting.Ambient = rgb(table.unpack(sky.Ambient))
 	Lighting.EnvironmentDiffuseScale = .5
 	Lighting.EnvironmentSpecularScale = .6
 	Lighting.GlobalShadows = true
@@ -822,7 +854,7 @@ local function applyLighting()
 	atmo.Color = rgb(226, 190, 210)
 	atmo.Decay = rgb(120, 96, 150)
 	atmo.Glare = 0
-	atmo.Haze = .3
+	atmo.Haze = .15
 	atmo.Parent = Lighting
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
 	sky.SunAngularSize = 16
@@ -838,7 +870,7 @@ local function applyLighting()
 		e.Parent = Lighting
 	end
 	effect("BloomEffect", {Intensity = .25, Size = 18, Threshold = 2.2})
-	effect("ColorCorrectionEffect", {Saturation = .22, Contrast = .16, Brightness = -.04, TintColor = rgb(255, 246, 250)})
+	effect("ColorCorrectionEffect", {Saturation = .2, Contrast = .12, Brightness = 0, TintColor = rgb(255, 248, 250)})
 	effect("SunRaysEffect", {Intensity = .04, Spread = .5})
 end
 

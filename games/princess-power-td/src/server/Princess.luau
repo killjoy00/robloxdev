@@ -56,7 +56,8 @@ Princess.cuts = cuts
 --   f.arms      {{anchor = "left", cf = top of the upper arm, size = arm size}, ...}
 local leaf = Color3.fromRGB(104, 160, 96)
 local up = CFrame.Angles(0, 0, math.rad(90))
-local Fabric = Enum.Material.Fabric
+-- Gowns are smooth: Roblox's Fabric material renders pastel colours as dark knit.
+local Fabric = Enum.Material.SmoothPlastic
 
 function Princess.gown(id, gown, f, add)
 	local trim = gown:Lerp(white, .5)

@@ -92,7 +92,6 @@ function Match3D.new(send)
 	self.folder = make("Folder", workspace, {Name = "PrincessView"})
 	self.towerFolder = make("Folder", self.folder, {Name = "Towers"})
 	self.effects = Effects.new(self.folder)
-	self.lighting = {ClockTime = Lighting.ClockTime, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness}
 	self.postRing = part(self.folder, {Name = "PostRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.3, L.padRadius * 2 + 5, L.padRadius * 2 + 5),
 		Color = color.pink, Material = Enum.Material.Neon, Transparency = .35, CanQuery = false})
 	self:buildHud()
@@ -164,7 +163,7 @@ function Match3D:buildHud()
 	self.message = text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -108), Size = UDim2.fromOffset(620, 20), TextSize = 14,
 		TextColor3 = color.warn, TextStrokeTransparency = .3})
 	-- Tower inspect panel.
-	local panel = corner(make("Frame", gui, {AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(240, 168),
+	local panel = corner(make("Frame", gui, {AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(260, 168),
 		BackgroundColor3 = color.plate, BorderSizePixel = 0, Visible = false}), 12)
 	stroke(panel)
 	self.panel = panel
@@ -173,15 +172,16 @@ function Match3D:buildHud()
 		TextYAlignment = Enum.TextYAlignment.Top, FontFace = Theme.body, TextSize = 12, TextColor3 = color.muted})
 	local function panelButton(x, w, fn)
 		local b = corner(make("TextButton", panel, {Position = UDim2.fromOffset(x, 100), Size = UDim2.fromOffset(w, 56), BackgroundColor3 = color.card, BorderSizePixel = 0,
-			FontFace = Theme.bold, TextSize = 13, TextColor3 = color.text, TextWrapped = true}), 9)
+			FontFace = Theme.bold, TextSize = 13, TextColor3 = color.text, TextWrapped = true, RichText = true}), 9)
 		stroke(b)
 		b.Activated:Connect(fn)
 		return b
 	end
-	-- Tier 1: Upgrade and Sell. Tier 2: both Tier 3 paths, Sell below. Tier 3: Max and Sell.
+	-- Level 1: Upgrade and Sell. Level 2: two specialty cards (tap one, then tap it again
+	-- to buy), Sell below. Level 3: Fully upgraded and Sell.
 	self.upgradeButton = panelButton(12, 104, function() self:upgradeInspected("a") end)
-	self.pathButton = panelButton(124, 104, function() self:upgradeInspected("b") end)
-	self.sellButton = panelButton(124, 104, function() if self.inspect then self.send("sell", self.inspect) end end)
+	self.pathButton = panelButton(134, 104, function() self:upgradeInspected("b") end)
+	self.sellButton = panelButton(134, 104, function() if self.inspect then self.send("sell", self.inspect) end end)
 	self.targetButton = panelButton(12, 216, function() self:cycleTarget() end)
 	local close = corner(make("TextButton", panel, {Position = UDim2.new(1, -36, 0, 8), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = color.card, BorderSizePixel = 0,
 		FontFace = Theme.bold, TextSize = 14, TextColor3 = color.text, Text = "X"}), 8)
@@ -373,11 +373,26 @@ function Match3D:cycle(dir)
 	self:select(order[(at - 1 + dir) % #order + 1])
 end
 
+-- Upgrades are deliberate: after one, the panel waits until the new tower has risen, and
+-- a level 3 specialty is bought with a second tap on its card.
 function Match3D:upgradeInspected(path)
 	local m = self.state and self.state.match
 	local t = m and self.inspect and m.towers[tostring(self.inspect)]
-	if not t then return end
-	self.send("upgrade", self.inspect, if (t.tier or 1) == 2 then path else nil)
+	if not t or (t.tier or 1) >= 3 or os.clock() < (self.upgradeLock or 0) then return end
+	if (t.tier or 1) == 2 then
+		if self.pendingPath ~= path then
+			self.pendingPath = path
+			self:refresh()
+			return
+		end
+		self.send("upgrade", self.inspect, path)
+	else
+		self.send("upgrade", self.inspect)
+	end
+	self.pendingPath = nil
+	self.upgradeLock = os.clock() + 1.2
+	self:refresh()
+	task.delay(1.25, function() if self.gui and self.gui.Parent then self:refresh() end end)
 end
 
 function Match3D:buildHere()
@@ -399,7 +414,17 @@ end
 
 function Match3D:upgradeTarget()
 	local pad = self.inspect or self:standingPad()
-	if pad then self.send("upgrade", pad) end
+	local m = self.state and self.state.match
+	local t = m and pad and m.towers[tostring(pad)]
+	if not t or os.clock() < (self.upgradeLock or 0) then return end
+	if (t.tier or 1) == 2 then
+		-- The specialty is a choice: open the panel rather than pick one.
+		self.inspect = pad
+		self:refresh()
+		return
+	end
+	self.send("upgrade", pad)
+	self.upgradeLock = os.clock() + 1.2
 end
 
 function Match3D:cast()
@@ -559,17 +584,18 @@ end
 
 -- Ambience and moments --------------------------------------------------------------
 
--- Twilight deepens each wave until the Witch arrives under the moon.
-local ambience = {
-	{ClockTime = 17.4, OutdoorAmbient = Color3.fromRGB(140, 120, 150), Brightness = 1.8},
-	{ClockTime = 17.8, OutdoorAmbient = Color3.fromRGB(140, 114, 150), Brightness = 1.6},
-	{ClockTime = 18.2, OutdoorAmbient = Color3.fromRGB(128, 106, 150), Brightness = 1.4},
-	{ClockTime = 18.6, OutdoorAmbient = Color3.fromRGB(114, 100, 152), Brightness = 1.15},
-	{ClockTime = 19.2, OutdoorAmbient = Color3.fromRGB(100, 94, 150), Brightness = .95},
-	{ClockTime = 20.4, OutdoorAmbient = Color3.fromRGB(90, 86, 144), Brightness = .8},
-}
+-- The afternoon sun sinks toward a golden sunset as the waves go by (C.sky), and the
+-- castle's own light always comes back when the battle ends.
+local function skyAt(f)
+	local a, b = C.sky.castle, C.sky.dusk
+	local function rgb(x, y) return Color3.fromRGB(x[1] + (y[1] - x[1]) * f, x[2] + (y[2] - x[2]) * f, x[3] + (y[3] - x[3]) * f) end
+	return {ClockTime = a.ClockTime + (b.ClockTime - a.ClockTime) * f, Brightness = a.Brightness + (b.Brightness - a.Brightness) * f,
+		ExposureCompensation = a.ExposureCompensation + (b.ExposureCompensation - a.ExposureCompensation) * f,
+		OutdoorAmbient = rgb(a.OutdoorAmbient, b.OutdoorAmbient), Ambient = rgb(a.Ambient, b.Ambient)}
+end
 function Match3D:ambience(wave)
-	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), ambience[math.clamp(wave, 1, #ambience)]):Play()
+	local f = math.clamp((wave - 1) / math.max(1, #C.waves - 1), 0, 1)
+	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), skyAt(f)):Play()
 end
 
 function Match3D:banner(title, sub)
@@ -706,27 +732,45 @@ function Match3D:renderTowers(m)
 		local have = self.towers[key]
 		local sig = t.kind .. t.tier .. (t.path or "")
 		if not have or have.sig ~= sig then
+			-- Building or upgrading takes a moment: the old tower sinks into its pad, then the
+			-- new one rises out of it with a little overshoot and a burst of gold.
 			local upgraded = have ~= nil
-			if have then have.model:Destroy() end
+			local old = nil
+			if have then
+				if have.old then have.old.model:Destroy() end
+				old = {model = have.model, info = have.info, t0 = os.clock()}
+				if self.inspect == tonumber(key) then self.pendingPath = nil end
+			end
 			local pad = tonumber(key)
 			local x, z = L.pad(pad)
 			local lane, pos = C.pad(pad)
 			local rx, rz = L.point(lane, pos)
 			local root = CFrame.lookAt(Vector3.new(x, Y + L.padTop, z), Vector3.new(rx, Y + L.padTop, rz))
 			local model, info = Models.tower(t.kind, t.tier, t.path)
-			model:PivotTo(root)
+			model:PivotTo(root - Vector3.new(0, 12, 0))
 			model:SetAttribute("Pad", pad)
 			model.Parent = self.towerFolder
 			-- A gold "Upgrade" badge shows over the tower whenever its next upgrade is affordable.
 			local badge = make("BillboardGui", info.top, {Size = UDim2.fromOffset(120, 26), StudsOffset = Vector3.new(0, 4.4, 0), MaxDistance = 160, AlwaysOnTop = true, Enabled = false})
 			corner(make("TextLabel", badge, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = color.gold, BorderSizePixel = 0, FontFace = Theme.bold,
 				TextSize = 13, TextColor3 = color.dark, Text = "\u{25B2} Upgrade"}), 8)
-			have = {model = model, info = info, root = root, sig = sig, badge = badge}
+			have = {model = model, info = info, root = root, sig = sig, badge = badge, old = old,
+				rise = {t0 = os.clock() + (if upgraded then .35 else 0), dur = if upgraded then .9 else .55, depth = if upgraded then 12 else 8}}
 			self.towers[key] = have
 			local tint = hex(C.towers[t.kind].color)
 			Sfx.play(if upgraded then "upgrade" else "build", root.Position)
-			self.effects:burst(root.Position + Vector3.new(0, 3, 0), if upgraded then hex("F3CC89") else tint, 24, 14, .8)
 			self.effects:shockwave(root.Position + Vector3.new(0, .4, 0), tint, 14, .5)
+			if upgraded then
+				self.effects:burst(root.Position + Vector3.new(0, 1.5, 0), hex("F3CC89"), 16, 10, .6)
+				task.delay(1.1, function()
+					if self.towers[key] == have then
+						self.effects:burst(root.Position + Vector3.new(0, 6, 0), hex("F3CC89"), 36, 18, 1)
+						self.effects:shockwave(root.Position + Vector3.new(0, .4, 0), hex("F3CC89"), 18, .6)
+					end
+				end)
+			else
+				self.effects:burst(root.Position + Vector3.new(0, 3, 0), tint, 24, 14, .8)
+			end
 		end
 		if t.target and self.enemies[t.target] then have.aim = self.enemies[t.target].body.Position end
 		if t.flash and t.target and self.enemies[t.target] and (not have.fired or os.clock() - have.fired > .2) then
@@ -735,7 +779,11 @@ function Match3D:renderTowers(m)
 		end
 	end
 	for key, have in pairs(self.towers) do
-		if not m.towers[key] then have.model:Destroy(); self.towers[key] = nil end
+		if not m.towers[key] then
+			have.model:Destroy()
+			if have.old then have.old.model:Destroy() end
+			self.towers[key] = nil
+		end
 	end
 end
 
@@ -902,7 +950,29 @@ function Match3D:step(dt)
 		v.model:PivotTo(cf)
 		Models.animate(info, cf, t)
 	end
-	for _, tw in pairs(self.towers) do Models.animate(tw.info, tw.root, t, tw.aim) end
+	local now = os.clock()
+	for _, tw in pairs(self.towers) do
+		local root = tw.root
+		if tw.old then
+			local f = (now - tw.old.t0) / .35
+			if f >= 1 then
+				tw.old.model:Destroy()
+				tw.old = nil
+			else
+				local r = tw.root - Vector3.new(0, f * f * 12, 0)
+				tw.old.model:PivotTo(r)
+				Models.animate(tw.old.info, r, t)
+			end
+		end
+		if tw.rise then
+			local f = math.clamp((now - tw.rise.t0) / tw.rise.dur, 0, 1)
+			local e = 1 + 2.70158 * (f - 1) ^ 3 + 1.70158 * (f - 1) ^ 2 -- ease out, with a little overshoot
+			root = tw.root - Vector3.new(0, (1 - e) * tw.rise.depth, 0)
+			tw.model:PivotTo(root)
+			if f >= 1 then tw.rise = nil end
+		end
+		Models.animate(tw.info, root, t, tw.aim)
+	end
 	self:stepTroops(dt, t)
 	self:stepVictory()
 	local pulse = (math.sin(t * 3) + 1) / 2
@@ -1013,32 +1083,48 @@ function Match3D:refresh()
 			b.BackgroundColor3 = if can then color.gold else color.card
 			b.TextColor3 = if can then color.dark else color.muted
 		end
-		self.panelTitle.Text = (if tier >= 3 and t.path then spec.paths[t.path].name else spec.name) .. "  T" .. tier
+		self.panelTitle.Text = (if tier >= 3 and t.path then spec.paths[t.path].name else spec.name) .. "  \u{2022}  Level " .. tier
 		local both = if C.coversBoth(self.inspect) and C.towerStats(t.kind, tier, t.path).damage then "Covers both roads. " else ""
+		local busy = os.clock() < (self.upgradeLock or 0)
+		if self.pendingFor ~= self.inspect then self.pendingFor, self.pendingPath = self.inspect, nil end
 		self.pathButton.Visible = tier == 2
-		if tier == 1 then
-			self.panelNote.Text = both .. spec.tier2.note
-			self.upgradeButton.Text = "Upgrade\n" .. spec.upgrade[1] .. " crowns"
+		self.upgradeButton.Size = UDim2.fromOffset(114, if tier == 2 then 104 else 56)
+		self.pathButton.Size = UDim2.fromOffset(114, 104)
+		self.upgradeButton.Position = UDim2.fromOffset(12, if tier == 2 then 88 else 100)
+		self.pathButton.Position = UDim2.fromOffset(134, 88)
+		if busy then
+			self.panelNote.Text = "Upgrading\u{2026}"
+			self.upgradeButton.Text = "Upgrading\u{2026}"
+			self.pathButton.Text = "Upgrading\u{2026}"
+			afford(self.upgradeButton, nil)
+			afford(self.pathButton, nil)
+		elseif tier == 1 then
+			self.panelNote.Text = both .. "Level 2: " .. spec.tier2.note
+			self.upgradeButton.Text = "<b>Upgrade to Level 2</b>\n" .. spec.upgrade[1] .. " crowns"
 			afford(self.upgradeButton, spec.upgrade[1])
 		elseif tier == 2 then
-			self.panelNote.Text = both .. "A: " .. spec.paths.a.note .. "\nB: " .. spec.paths.b.note
-			self.upgradeButton.Text = "A: " .. spec.paths.a.name .. "\n" .. spec.upgrade[2] .. " crowns"
-			self.pathButton.Text = "B: " .. spec.paths.b.name .. "\n" .. spec.upgrade[2] .. " crowns"
-			afford(self.upgradeButton, spec.upgrade[2])
-			afford(self.pathButton, spec.upgrade[2])
+			self.panelNote.Text = both .. "Level 3: pick one specialty. You can't switch later."
+			for _, pair in ipairs({{"a", self.upgradeButton}, {"b", self.pathButton}}) do
+				local p, b = spec.paths[pair[1]], pair[2]
+				local chosen = self.pendingPath == pair[1]
+				b.Text = string.format("<b>%s</b>\n<font size=\"11\">%s</font>\n<b>%s</b>", p.name, p.note,
+					if chosen then "Tap again to buy" else spec.upgrade[2] .. " crowns")
+				afford(b, spec.upgrade[2])
+				if chosen then b.BackgroundColor3 = color.pink end
+			end
 		else
-			self.panelNote.Text = both .. spec.paths[t.path].note .. " Fully upgraded."
+			self.panelNote.Text = both .. spec.paths[t.path].note
 			self.upgradeButton.Text = "Fully upgraded"
 			afford(self.upgradeButton, nil)
 		end
 		local shoots = C.towerStats(t.kind, tier, t.path).damage ~= nil
 		self.targetButton.Visible = shoots
-		self.targetButton.Position = UDim2.fromOffset(12, if tier == 2 then 216 else 164)
-		self.targetButton.Size = UDim2.fromOffset(216, 38)
+		self.targetButton.Position = UDim2.fromOffset(12, if tier == 2 then 256 else 164)
+		self.targetButton.Size = UDim2.fromOffset(236, 38)
 		self.targetButton.Text = "Target: " .. C.targetNames[t.mode or "first"] .. (if keys then "  (T)" else "")
-		self.panel.Size = UDim2.fromOffset(240, (if tier == 2 then 222 else 168) + (if shoots then 46 else 0))
-		self.sellButton.Position = if tier == 2 then UDim2.fromOffset(12, 162) else UDim2.fromOffset(124, 100)
-		self.sellButton.Size = if tier == 2 then UDim2.fromOffset(216, 48) else UDim2.fromOffset(104, 56)
+		self.panel.Size = UDim2.fromOffset(260, (if tier == 2 then 256 else 168) + (if shoots then 46 else 0))
+		self.sellButton.Position = if tier == 2 then UDim2.fromOffset(12, 200) else UDim2.fromOffset(134, 100)
+		self.sellButton.Size = if tier == 2 then UDim2.fromOffset(236, 48) else UDim2.fromOffset(114, 56)
 		self.sellButton.Text = "Sell\n+" .. C.sellRefund(t.kind, t.tier) .. " crowns"
 		self.sellButton.BackgroundColor3 = color.warn
 		self.sellButton.TextColor3 = color.dark
@@ -1076,7 +1162,7 @@ function Match3D:destroy()
 	if self.gui then self.gui:Destroy() end
 	if self.folder then self.folder:Destroy() end
 	if self.door then self.door.Color = self.doorColor end
-	if self.lighting then TweenService:Create(Lighting, TweenInfo.new(1.5), self.lighting):Play() end
+	TweenService:Create(Lighting, TweenInfo.new(1.5), skyAt(0)):Play()
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Custom
 	if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then GuiService.SelectedObject = nil end

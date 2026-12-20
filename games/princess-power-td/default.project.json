@@ -26,18 +26,18 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 17.4,
-        "Brightness": 1.8,
-        "ExposureCompensation": -0.25,
+        "ClockTime": 14.6,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0,
         "OutdoorAmbient": [
-          0.549,
-          0.4706,
-          0.5882
+          0.5882,
+          0.5412,
+          0.6275
         ],
         "Ambient": [
-          0.2745,
-          0.2275,
-          0.3294
+          0.3765,
+          0.3373,
+          0.4235
         ],
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0.6,
@@ -60,7 +60,7 @@
             0.5882
           ],
           "Glare": 0,
-          "Haze": 0.3
+          "Haze": 0.15
         }
       },
       "Sky": {
@@ -83,12 +83,12 @@
       "PrincessColorCorrectionEffect": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Saturation": 0.22,
-          "Contrast": 0.16,
-          "Brightness": -0.04,
+          "Saturation": 0.2,
+          "Contrast": 0.12,
+          "Brightness": 0,
           "TintColor": [
             1.0,
-            0.9647,
+            0.9725,
             0.9804
           ]
         }
