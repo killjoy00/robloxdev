@@ -10,13 +10,15 @@ You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. 
    - **Royal Runway** at the mirror stage chooses your **victory pose** and lets you strike it.
    - **War Table** chooses the **loadout**: up to 5 towers you bring into a run. New unlocks join automatically while there is room.
    - **Royal Workshop** spends Blueprints on the tech tree.
-   - **Mirror Portal** starts a run.
+   - **Mirror Portal** starts a run: walk through it, or press its prompt.
    Your avatar keeps its face, skin, hair and back accessories; hats and clothing are set aside for the outfit. Each gown has its own cut (ball gown, petal, tiered, A-line) with puff sleeves and a sash bow; each tiara, charm and pair of slippers has its own look. What you wear is what you fight in.
 2. **Build.** Your princess appears on the royal dais between **Thornwood Road** and **Moonlake Road**, which meet at the castle gate. Pick a tower on the hotbar (keys 1-5), then click a glowing rose pad, or stand on one and press E. Pads 1-8 sit between the roads, 9-16 on their far sides. Hovering a pad previews the tower and the stretch of road it covers. The first tower starts wave one.
-3. **Upgrade.** Click a tower: Tier 1 upgrades to Tier 2; Tier 2 chooses one of two Tier 3 paths (for example a Knight Hall becomes a Paladin Hall or a Lancer Hall). Sell refunds 75% of everything spent on the tower. Each tower has a placement limit per run.
-4. **Walk and cast.** The rose pad you stand on becomes your post (pink ring): towers near it attack faster, and your **Tiara** casts over the road beside it. **Next wave** skips intermission; **Royal View** switches to an overhead camera; two taps of Retreat end a run and settle cleared-wave rewards.
-5. **Victory.** When the gate holds, you strike your victory pose while the camera circles you, with confetti and fireworks over the castle. **Royal Curtsy** and **Crown Cheer** are open from the start; **Star Reach**, **Ballroom Twirl** and **Blown Kiss** unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on your own avatar, so they need no uploaded animations.
-6. **Progress.** Stitchstones come from waves; Blueprints come from every three waves cleared plus first-time challenges. The **Royal Workshop** unlocks outfit recipes and the tower tech tree.
+3. **Hordes and wave controls.** Foes come in packs (three Thistle Foes or Runners, four Moths, two Knights or Shades; bosses alone), about 550 over the campaign. The top panel previews the next wave's foes. **Next wave** in a break pays a crown for every second skipped; once a wave's last foe is on the road it becomes **Call early** for +15 crowns, and the next wave rolls in on top. **Speed** runs the match at 1x, 2x or 3x, and **Auto waves** starts each wave after a 4-second break.
+4. **Upgrade.** Click a tower: Tier 1 upgrades to Tier 2; Tier 2 chooses one of two Tier 3 paths (for example a Knight Hall becomes a Paladin Hall or a Lancer Hall). Sell refunds 75% of everything spent on the tower. Each tower has a placement limit per run.
+   Attacking towers can target **First**, **Last**, **Strongest** or **Closest** from the tower panel.
+5. **Walk and cast.** The rose pad you stand on becomes your post (pink ring): towers near it attack faster, and your **Tiara** casts over the road beside it. **Next wave** skips intermission; **Royal View** switches to an overhead camera; two taps of Retreat end a run and settle cleared-wave rewards.
+6. **Victory.** When the gate holds, you strike your victory pose while the camera circles you, with confetti and fireworks over the castle. **Royal Curtsy** and **Crown Cheer** are open from the start; **Star Reach**, **Ballroom Twirl** and **Blown Kiss** unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on your own avatar, so they need no uploaded animations.
+7. **Progress.** Stitchstones come from waves; Blueprints come from every three waves cleared plus first-time challenges. The **Royal Workshop** unlocks outfit recipes and the tower tech tree.
 
 ### Tower families
 
@@ -30,7 +32,7 @@ Workshop boosts: **Rose Steel** (damage towers +10%) and **Knight Captains** (+1
 
 ### Controls
 
-Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E builds on the pad you stand on, F casts the tiara, U upgrades and X sells, Q starts the next wave, R toggles Royal View, Backspace closes the tower panel. Gamepad: D-pad left/right cycles towers, X builds, Y casts, L2 next wave, L1 Royal View, B closes. Touch: tap a pad twice to build; tap hotbar cards; tap a tower to upgrade.
+Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E builds on the pad you stand on, F casts the tiara, U upgrades and X sells, Q starts or calls the next wave, Z changes game speed, C toggles auto waves, T changes the inspected tower's targeting, R toggles Royal View, Backspace closes the tower panel. Gamepad: D-pad left/right cycles towers, X builds, Y casts, L2 next wave, R2 game speed, L1 Royal View, B closes. Touch: tap a pad twice to build; tap hotbar cards; tap a tower to upgrade.
 
 ## Code map
 
