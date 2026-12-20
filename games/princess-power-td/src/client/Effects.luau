@@ -45,6 +45,31 @@ function Effects:burst(pos, color, count, speed, size)
 	Debris:AddItem(holder, 1.2)
 end
 
+-- Confetti: bright flakes that pop up, flutter and fall.
+function Effects:confetti(pos, colors, count)
+	local holder = part(self.folder, {Name = "Confetti", Size = Vector3.one * .2, CFrame = CFrame.new(pos), Transparency = 1})
+	for _, c in ipairs(colors) do
+		local pe = Instance.new("ParticleEmitter")
+		pe.Color = ColorSequence.new(c)
+		pe.LightEmission = .25
+		pe.Size = NumberSequence.new(.32)
+		pe.Squash = NumberSequence.new(-.6)
+		pe.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(.8, 0), NumberSequenceKeypoint.new(1, 1)})
+		pe.Lifetime = NumberRange.new(2.2, 3.2)
+		pe.Speed = NumberRange.new(10, 18)
+		pe.SpreadAngle = Vector2.new(40, 40)
+		pe.EmissionDirection = Enum.NormalId.Top
+		pe.Acceleration = Vector3.new(0, -9, 0)
+		pe.Drag = 1.4
+		pe.Rotation = NumberRange.new(0, 360)
+		pe.RotSpeed = NumberRange.new(-260, 260)
+		pe.Rate = 0
+		pe.Parent = holder
+		pe:Emit(math.floor((count or 60) / #colors))
+	end
+	Debris:AddItem(holder, 3.6)
+end
+
 -- Flat ring that expands and fades.
 function Effects:shockwave(pos, color, size, time)
 	local ring = part(self.folder, {Name = "Shockwave", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.15, 1, 1),

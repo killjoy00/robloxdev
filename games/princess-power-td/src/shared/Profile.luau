@@ -19,6 +19,7 @@ function P.normalize(raw)
 		rewards={}, lastEdit=if type(raw.lastEdit)=="string" and #raw.lastEdit<=64 then raw.lastEdit else nil,
 		startToken=if type(raw.startToken) == "string" and #raw.startToken <= 64 then raw.startToken else nil}
 	p.settled = math.min(p.settled,p.runs)
+	p.pose = if type(raw.pose)=="string" and C.poses[raw.pose] and C.poses[raw.pose].best<=p.best then raw.pose else "curtsy"
 	for _,id in ipairs(C.nodeOrder) do
 		local node=C.tree[id]
 		if dict(raw.nodes)[id] == true and (not node.need or p.nodes[node.need]) then p.nodes[id]=true end
@@ -104,6 +105,11 @@ function P.action(raw, action, id, arg, op)
 			if #p.loadout>=C.loadoutSize then return nil,"Your loadout holds "..C.loadoutSize.." towers. Remove one first." end
 			table.insert(p.loadout,id)
 		else return nil,"Choose add or remove." end
+	elseif action=="pose" then
+		local pose=C.poses[id]
+		if not pose then return nil,"Choose a victory pose." end
+		if pose.best>p.best then return nil,"Clear "..pose.best.." waves in one run to unlock "..pose.name.."." end
+		p.pose=id
 	elseif action=="tint" then
 		if id~="none" and not C.palettes[id] then return nil,"Choose a gown colour." end
 		p.tint=if id=="none" then nil else id
@@ -148,7 +154,7 @@ function P.reward(raw, sequence, cleared, goodGate, entryHero)
 		first("clear",2,"First Clear")
 		if goodGate then first("perfect",1,"Untouched Gate") end
 		if C.heroes[entryHero] then p.rewards[entryHero]=true end
-		if p.rewards.Briar and p.rewards.Lumi then first("both",2,"Both Princesses") end
+		if p.rewards.Briar and p.rewards.Lumi then first("both",2,"Both Crowns") end
 	end
 	return p,true,{stones=earnedStones,plans=earnedPlans,milestones=milestones}
 end

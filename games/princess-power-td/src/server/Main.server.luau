@@ -8,6 +8,7 @@ local C=require(S.Content)
 local P=require(S.Profile)
 local M=require(S.Match)
 local L=require(S.Layout)
+local Poses=require(S.Poses)
 require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
@@ -55,6 +56,44 @@ spawnPrincess=function(player,e)
 		task.delay(2,function() if player.Character==char then spawnPrincess(player,e) end end)
 	end)
 end
+-- Victory poses: every client plays the pose named by these attributes (see PoseDriver).
+-- She stands still while posing; `hold` is how long the last key lasts.
+local function strikePose(player,id,hold)
+	local char=player.Character
+	local hum=char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or not C.poses[id] then return end
+	local token=(char:GetAttribute("PoseToken") or 0)+1
+	char:SetAttribute("PoseToken",token)
+	char:SetAttribute("Pose",id)
+	char:SetAttribute("PoseHold",hold)
+	char:SetAttribute("PoseAt",workspace:GetServerTimeNow())
+	if char:GetAttribute("PoseSpeed")==nil then char:SetAttribute("PoseSpeed",hum.WalkSpeed) end
+	hum.WalkSpeed=0
+	hum.JumpHeight=0
+	hum.JumpPower=0
+	task.delay(Poses.length(id)+hold+.5,function()
+		if char:GetAttribute("PoseToken")==token then
+			char:SetAttribute("Pose",nil)
+			hum.WalkSpeed=char:GetAttribute("PoseSpeed") or hum.WalkSpeed
+			char:SetAttribute("PoseSpeed",nil)
+			hum.JumpHeight=7.2
+			hum.JumpPower=50
+		end
+	end)
+end
+local function endPose(player)
+	local char=player.Character
+	local hum=char and char:FindFirstChildOfClass("Humanoid")
+	if not char or char:GetAttribute("Pose")==nil then return end
+	char:SetAttribute("PoseToken",(char:GetAttribute("PoseToken") or 0)+1)
+	char:SetAttribute("Pose",nil)
+	if hum then
+		hum.WalkSpeed=char:GetAttribute("PoseSpeed") or hum.WalkSpeed
+		hum.JumpHeight=7.2
+		hum.JumpPower=50
+	end
+	char:SetAttribute("PoseSpeed",nil)
+end
 local function redress(player,e)
 	local char=player.Character
 	local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -65,6 +104,7 @@ local function redress(player,e)
 end
 local function movePrincess(player,e,where)
 	local char=player.Character
+	endPose(player)
 	if char and char:FindFirstChild("HumanoidRootPart") then placePrincess(char,where)
 	else task.spawn(spawnPrincess,player,e) end
 end
@@ -202,7 +242,7 @@ current.OnServerInvoke=function(player)
 	if not e then return nil end
 	return snapshot(e)
 end
-local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true}
+local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -233,6 +273,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 			e.lastReward=nil
 			e.rewardRetry=nil
 			e.away=true
+			e.posed=false
 			movePrincess(player,e,"castle")
 		end
 	elseif action=="return" then
@@ -261,6 +302,11 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		else return end
 		e.message=if ok then "" else (why or "")
 		if m.phase=="won" or m.phase=="lost" then settle(player,e) end
+	elseif action=="strike" then
+		-- Runway preview of the chosen victory pose.
+		local char=player.Character
+		if char and char:GetAttribute("Pose")==nil then strikePose(player,e.p.pose,1.6) end
+		return
 	elseif profileActions[action] then
 		local _,why=P.action(e.p,action,id,arg)
 		if why then e.message=why; sync(player,e); return end
@@ -288,6 +334,11 @@ Run.Heartbeat:Connect(function(dt)
 				e.away=post==nil
 				if post then M.arrive(m,post) end
 				M.tick(m,.1)
+				if m.phase=="won" and not e.posed then
+					-- The gate holds: she strikes her victory pose until she leaves.
+					e.posed=true
+					strikePose(p,e.p.pose,600)
+				end
 				if not e.rewarded and not e.settleBlocked and (not e.rewardRetry or e.rewardRetry<=os.clock()) then settle(p,e) end
 			end
 		end

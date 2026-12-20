@@ -15,6 +15,14 @@ local ink = {stone = hex("F2E9F3"), stoneDark = hex("D9C8DF"), gold = hex("F3CC8
 	robe = hex("6E58A8"), glass = hex("D4F0FA"), witch = hex("4A2E66"), white = Color3.new(1, 1, 1), eye = hex("FFF8FC")}
 Models.ink = ink
 
+-- Parts take a material from their palette colour unless they name one: marble stone,
+-- metal gold, wood grain and leafy hedges.
+local materialFor = {
+	[ink.stone:ToHex()] = Enum.Material.Marble, [ink.stoneDark:ToHex()] = Enum.Material.Marble,
+	[ink.gold:ToHex()] = Enum.Material.Metal, [ink.wood:ToHex()] = Enum.Material.Wood,
+	[ink.leaf:ToHex()] = Enum.Material.LeafyGrass, [ink.leafDark:ToHex()] = Enum.Material.LeafyGrass,
+	[ink.thorn:ToHex()] = Enum.Material.Wood,
+}
 local function part(parent, props)
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -26,6 +34,7 @@ local function part(parent, props)
 	local shape = props.Shape
 	for k, v in pairs(props) do if k ~= "Shape" then p[k] = v end end
 	if shape then p.Shape = shape end
+	if props.Material == nil then p.Material = materialFor[p.Color:ToHex()] or Enum.Material.SmoothPlastic end
 	p.Parent = parent
 	return p
 end
