@@ -26,7 +26,8 @@ local function make(klass,parent,props)
 end
 local function rounded(x,r,stroke)
 	make("UICorner",x,{CornerRadius=UDim.new(0,r or 10)})
-	if stroke then make("UIStroke",x,{Color=color.line,Thickness=1}) end
+	-- Border mode: on a button, the default (Contextual) outlines the letters instead.
+	if stroke then make("UIStroke",x,{Color=color.line,Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}) end
 	return x
 end
 local function frame(parent,x,y,bg)
@@ -148,7 +149,7 @@ end)
 -- A big close button that sits above everything in the panel; Backspace or gamepad B
 -- also closes it, and so does walking away from the station.
 local closeButton=rounded(make("TextButton",gui,{AnchorPoint=Vector2.new(1,0),Size=UDim2.fromOffset(112,44),BorderSizePixel=0,ZIndex=20,
-	Text="Close  \u{2715}",FontFace=Theme.display,TextSize=18,TextColor3=color.dark,BackgroundColor3=color.pink,Visible=false}),12)
+	Text="Close",FontFace=Theme.display,TextSize=18,TextColor3=color.dark,BackgroundColor3=color.pink,Visible=false}),12)
 closeButton.Activated:Connect(function() if station then closeStation() end end)
 UIS.InputBegan:Connect(function(input,processed)
 	if station and (input.KeyCode==Enum.KeyCode.Backspace or input.KeyCode==Enum.KeyCode.ButtonB) and not UIS:GetFocusedTextBox() then closeStation() end
@@ -470,7 +471,7 @@ draw=function(data)
 		hud.Visible=inRoom and station==nil
 		if data.profile then
 			local p=data.profile
-			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   Best %d / %d",displayName,C.heroes[p.hero].name,p.stones,p.plans,p.best,#C.waves)
+			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   Best run: %d of %d waves",displayName,C.heroes[p.hero].name,p.stones,p.plans,p.best,#C.waves)
 		end
 		local key=profileKey(data.profile)..tostring(data.busy)
 		if mode~="lobby" or key~=lastProfile then

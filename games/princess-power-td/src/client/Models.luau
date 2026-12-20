@@ -767,16 +767,22 @@ end
 -- the path shows (Paladins in white and gold with a halo, Lancers in blued steel with a
 -- lance; Knights Errant in gold-trimmed barding, Unicorn Lancers on unicorns).
 
+-- Bright armour (Paladins, Knights Errant) is enamelled, since metal renders white as grey.
+local function armorLook(c)
+	return {Material = if c.R + c.G + c.B > 2.7 then Enum.Material.SmoothPlastic else Enum.Material.Metal}
+end
+
 -- An armoured knight's upper body (torso, tabard, arms, helmet and plume) on top of the
 -- point cf; returns the torso.
 local function knightTop(m, cf, tint, armor, tier, path)
-	local torso = block(m, cf * CFrame.new(0, .7, 0), Vector3.new(1.3, 1.4, .8), armor, {Material = Enum.Material.Metal})
+	local mat = armorLook(armor)
+	local torso = block(m, cf * CFrame.new(0, .7, 0), Vector3.new(1.3, 1.4, .8), armor, mat)
 	block(m, cf * CFrame.new(0, .55, -.05), Vector3.new(1.1, 1.5, .86), tint, fabric)
 	block(m, cf * CFrame.new(0, .05, 0), Vector3.new(1.36, .2, .9), if tier >= 2 then ink.gold else ink.wood)
 	ball(m, cf * CFrame.new(0, .75, -.5), Vector3.new(.45, .45, .08), ink.gold)
-	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .78, 1.3, 0), .7, if tier >= 2 then ink.gold else armor, {Material = Enum.Material.Metal}) end
-	cyl(m, cf * CFrame.new(0, 1.95, 0), 1, .95, armor, {Material = Enum.Material.Metal})
-	ball(m, cf * CFrame.new(0, 2.45, 0), .95, armor, {Material = Enum.Material.Metal})
+	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .78, 1.3, 0), .7, if tier >= 2 then ink.gold else armor, mat) end
+	cyl(m, cf * CFrame.new(0, 1.95, 0), 1, .95, armor, mat)
+	ball(m, cf * CFrame.new(0, 2.45, 0), .95, armor, mat)
 	block(m, cf * CFrame.new(0, 1.95, -.47), Vector3.new(.7, .12, .05), ink.dark)
 	if tier >= 2 then cyl(m, cf * CFrame.new(0, 2.2, 0), .14, 1, ink.gold) end
 	local plume = if path == "b" then 1.6 else 1.1
@@ -785,7 +791,7 @@ local function knightTop(m, cf, tint, armor, tier, path)
 		block(m, cf * CFrame.new(0, .2, .55) * CFrame.Angles(math.rad(8), 0, 0), Vector3.new(1.3, 2.2, .1), deep(tint), fabric)
 	end
 	if path == "a" then
-		local halo = cyl(m, cf * CFrame.new(0, 3.35, 0), .08, 1.1, ink.gold, neon)
+		local halo = cyl(m, cf * CFrame.new(0, 3.8, 0), .1, 1.5, ink.gold, neon)
 		local glow = Instance.new("PointLight")
 		glow.Color, glow.Range, glow.Brightness = ink.gold, 6, .6
 		glow.Parent = halo
@@ -801,7 +807,7 @@ function Models.knightUnit(tint, tier, path)
 	m.Name = "RoseKnight"
 	local armor = if path == "a" then hex("F2EEF8") elseif path == "b" then hex("8A9BC8") else ink.steel
 	for side = -1, 1, 2 do
-		block(m, at(side * .32, .75, 0), Vector3.new(.5, 1.4, .6), armor:Lerp(ink.dark, .25), {Material = Enum.Material.Metal})
+		block(m, at(side * .32, .75, 0), Vector3.new(.5, 1.4, .6), armor:Lerp(ink.dark, if path == "a" then .1 else .25), armorLook(armor))
 		block(m, at(side * .32, .15, -.1), Vector3.new(.55, .3, .8), ink.dark)
 	end
 	local torso = knightTop(m, at(0, 1.45, 0), tint, armor, tier, path)
@@ -810,7 +816,7 @@ function Models.knightUnit(tint, tier, path)
 	block(m, at(-1.02, 1.9, -.45), Vector3.new(.2, 1.45, 1), if path == "a" then hex("FFFFFF") else tint)
 	wedge(m, at(-.99, .9, -.45) * CFrame.Angles(math.rad(180), 0, 0), Vector3.new(.22, .5, 1), if path == "a" then hex("FFFFFF") else tint)
 	ball(m, at(-1.12, 1.95, -.45), Vector3.new(.1, .5, .5), if path == "a" then ink.rose else ink.gold, if path == "a" then neon else nil)
-	block(m, at(.85, 2.1, -.3) * CFrame.Angles(math.rad(40), 0, 0), Vector3.new(.38, 1.1, .42), armor, {Material = Enum.Material.Metal})
+	block(m, at(.85, 2.1, -.3) * CFrame.Angles(math.rad(40), 0, 0), Vector3.new(.38, 1.1, .42), armor, armorLook(armor))
 	if path == "b" then
 		-- Lancers carry a long lance with a pennant.
 		cyl(m, at(.85, 2.6, -1.6) * CFrame.Angles(math.rad(75), 0, 0), 4.4, .2, ink.wood)
