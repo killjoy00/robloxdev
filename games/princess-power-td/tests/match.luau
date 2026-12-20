@@ -113,12 +113,15 @@ for _=1,5100 do M.tick(failed,.1) end
 assert(failed.phase=="lost" and failed.gate==0 and failed.cleared<#C.waves)
 
 -- Helper for isolated wave fixtures with custom profile loadouts.
+-- Fixture foes start at fixed reference health (unless a case sets hp), so the damage
+-- maths below stays the same when the campaign's foe health is retuned.
+local referenceHp={foot=24,runner=19,armor=48,shade=44,moth=16}
 local function fixture(rawProfile, enemies)
 	local s=M.new(P.normalize(rawProfile),140)
 	s.phase="wave"; s.wave=1; s.queue={}; s.spawnIndex=1; s.waveStart=0
 	for i,e in ipairs(enemies or {}) do
 		local def=C.enemy[e.kind]
-		local hp=e.hp or def.hp
+		local hp=e.hp or referenceHp[e.kind] or def.hp
 		table.insert(s.enemies,{id=i,kind=e.kind,lane=e.lane or 1,pos=e.pos or .40,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false})
 	end
 	s.nextId=#s.enemies
