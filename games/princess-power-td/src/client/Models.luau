@@ -1,8 +1,8 @@
 --!nonstrict
--- Tower and enemy models for the 3D match, built from parts (no uploaded assets).
+-- Tower, troop and enemy models for the 3D match, built from parts (no uploaded assets).
 -- Every model is built around the origin, standing on y = 0 and facing -Z, with an
--- identity WorldPivot; callers place it with PivotTo. `anim` lists parts that move
--- relative to the model each frame (see Models.animate).
+-- identity WorldPivot; callers place it with PivotTo (towers on top of a build plot).
+-- `info` lists parts that move each frame (see Models.animate).
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("PrincessShared")
 local C = require(Shared:WaitForChild("Content"))
@@ -10,21 +10,23 @@ local C = require(Shared:WaitForChild("Content"))
 local Models = {}
 local function hex(s) return Color3.fromHex((s:gsub("#", ""))) end
 Models.hex = hex
-local ink = {stone = hex("F2E9F3"), stoneDark = hex("D9C8DF"), gold = hex("F3CC89"), dark = hex("25172D"), skin = hex("F8D9CF"),
-	leaf = hex("6FB07E"), leafDark = hex("4C8A60"), rose = hex("EC78A8"), thorn = hex("6E4A5A"), wood = hex("8A6450"),
-	robe = hex("6E58A8"), glass = hex("D4F0FA"), witch = hex("4A2E66"), white = Color3.new(1, 1, 1), eye = hex("FFF8FC")}
+local ink = {stone = hex("E2D0CC"), stoneDark = hex("B29EAA"), gold = hex("E8BA6A"), dark = hex("25172D"), skin = hex("F2CDBF"),
+	leaf = hex("609860"), leafDark = hex("46784A"), rose = hex("E0609A"), thorn = hex("6E4A5A"), wood = hex("80604A"),
+	robe = hex("5E4A9A"), glass = hex("D4F0FA"), witch = hex("4A2E66"), white = Color3.new(1, 1, 1), eye = hex("FFF8FC"),
+	steel = hex("C8CED8"), steelDark = hex("8A90A0"), plaster = hex("EFE4D4"), rock = hex("8E8494"), hay = hex("E4C46A")}
 Models.ink = ink
 
--- Parts take a material from their palette colour unless they name one: marble stone,
--- metal gold, wood grain and leafy hedges.
+-- Parts take a material from their palette colour unless they name one: brick stone,
+-- marble trim, metal gold and steel, wood grain, leafy hedges.
 local materialFor = {
-	[ink.stone:ToHex()] = Enum.Material.Marble, [ink.stoneDark:ToHex()] = Enum.Material.Marble,
-	[ink.gold:ToHex()] = Enum.Material.Metal, [ink.wood:ToHex()] = Enum.Material.Wood,
+	[ink.stone:ToHex()] = Enum.Material.Brick, [ink.stoneDark:ToHex()] = Enum.Material.Cobblestone,
+	[ink.gold:ToHex()] = Enum.Material.Metal, [ink.wood:ToHex()] = Enum.Material.WoodPlanks,
 	[ink.leaf:ToHex()] = Enum.Material.LeafyGrass, [ink.leafDark:ToHex()] = Enum.Material.LeafyGrass,
-	[ink.thorn:ToHex()] = Enum.Material.Wood,
+	[ink.thorn:ToHex()] = Enum.Material.Wood, [ink.steel:ToHex()] = Enum.Material.Metal, [ink.steelDark:ToHex()] = Enum.Material.Metal,
+	[ink.plaster:ToHex()] = Enum.Material.Plaster, [ink.rock:ToHex()] = Enum.Material.Slate, [ink.hay:ToHex()] = Enum.Material.Fabric,
 }
-local function part(parent, props)
-	local p = Instance.new("Part")
+local function part(parent, props, class)
+	local p = Instance.new(class or "Part")
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
@@ -45,195 +47,419 @@ local function cyl(m, cf, h, d, color, extra)
 	return part(m, merge({Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, d, d), CFrame = cf * CFrame.Angles(0, 0, math.rad(90)), Color = color}, extra))
 end
 local function ball(m, cf, d, color, extra)
-	return part(m, merge({Shape = Enum.PartType.Ball, Size = Vector3.one * d, CFrame = cf, Color = color}, extra))
+	local size = if typeof(d) == "Vector3" then d else Vector3.one * d
+	return part(m, merge({Shape = Enum.PartType.Ball, Size = size, CFrame = cf, Color = color}, extra))
 end
 local function block(m, cf, size, color, extra)
 	return part(m, merge({Size = size, CFrame = cf, Color = color}, extra))
+end
+-- Wedge: its slope rises from -Z (low) to +Z (high).
+local function wedge(m, cf, size, color, extra)
+	return part(m, merge({Size = size, CFrame = cf, Color = color}, extra), "WedgePart")
 end
 -- Stepped cone: `steps` stacked discs from base centre cf, narrowing to the top.
 local function cone(m, cf, h, d, steps, color, extra)
 	local top
 	for i = 0, steps - 1 do
-		top = cyl(m, cf * CFrame.new(0, h * (i + .5) / steps, 0), h / steps + .03, d * (1 - i / (steps + .4)), color, extra)
+		top = cyl(m, cf * CFrame.new(0, h * (i + .5) / steps, 0), h / steps + .03, d * (1 - i / (steps + .4)), color:Lerp(ink.white, i * .02), extra)
 	end
 	return top
 end
 -- A spike (thin cylinder) from point p pointing along dir.
-local function spike(m, p, dir, len, d, color)
+local function spike(m, p, dir, len, d, color, extra)
 	local cf = CFrame.lookAt(p + dir * len / 2, p + dir * len) * CFrame.Angles(0, math.rad(90), 0)
-	return part(m, {Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, d, d), CFrame = cf, Color = color})
+	return part(m, merge({Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, d, d), CFrame = cf, Color = color}, extra))
 end
 local function at(x, y, z) return CFrame.new(x, y, z) end
+local slate = {Material = Enum.Material.Slate}
+local fabric = {Material = Enum.Material.Fabric}
+local neon = {Material = Enum.Material.Neon}
+local function deep(c) return c:Lerp(ink.dark, .28) end
+
+-- A pointed slate roof with a gold finial.
+local function roof(m, cf, d, h, color)
+	cone(m, cf, h, d, 7, color, slate)
+	return ball(m, cf * CFrame.new(0, h + .2, 0), .5, ink.gold)
+end
+-- A ring of merlons of radius r at height y.
+local function crenels(m, y, r, n, size, color)
+	for i = 0, n - 1 do
+		local a = i / n * math.pi * 2
+		block(m, CFrame.Angles(0, a, 0) * CFrame.new(0, y, -r), size, color or ink.stone)
+	end
+end
+-- A hanging banner on a gold rod; returns the cloth so it can sway.
+local function banner(m, cf, w, h, tint)
+	block(m, cf * CFrame.new(0, h / 2 + .1, 0), Vector3.new(w + .4, .14, .14), ink.gold)
+	local cloth = block(m, cf, Vector3.new(w, h, .1), tint, fabric)
+	wedge(m, cf * CFrame.new(-w / 4, -h / 2 - .3, 0) * CFrame.Angles(0, math.rad(90), math.rad(180)), Vector3.new(.1, .6, w / 2), tint, fabric)
+	wedge(m, cf * CFrame.new(w / 4, -h / 2 - .3, 0) * CFrame.Angles(0, math.rad(-90), math.rad(180)), Vector3.new(.1, .6, w / 2), tint, fabric)
+	ball(m, cf * CFrame.new(0, h * .12, -.07), Vector3.new(w * .5, w * .5, .08), ink.gold)
+	return cloth
+end
+-- A gabled roof over a w (X) by d (Z) box whose top is at y; ridge along X.
+local function gable(m, y, w, d, h, color)
+	wedge(m, at(0, y + h / 2, -d / 4), Vector3.new(w, h, d / 2), color, slate)
+	wedge(m, at(0, y + h / 2, d / 4) * CFrame.Angles(0, math.pi, 0), Vector3.new(w, h, d / 2), color, slate)
+	block(m, at(0, y + h + .05, 0), Vector3.new(w + .2, .18, .3), ink.gold)
+end
+-- A glowing arched window facing -Z on a wall at cf.
+local function window(m, cf, w, h, glow)
+	block(m, cf, Vector3.new(w, h, .12), glow or hex("FFD9A0"), neon)
+	ball(m, cf * CFrame.new(0, h / 2, 0), Vector3.new(w, w, .12), glow or hex("FFD9A0"), neon)
+	block(m, cf * CFrame.new(0, -h / 2 - .08, -.05), Vector3.new(w + .3, .16, .25), ink.stoneDark)
+end
+
+-- A small figure (about 2.7 studs) standing at base, facing -Z. `kind` is "archer",
+-- "mage" or "guard". Returns {part, offset} pairs so the figure can turn to aim.
+local function figure(m, base, tint, kind)
+	local list = {}
+	local function put(rel, props)
+		local p = part(m, merge(props, {CFrame = base * rel}))
+		table.insert(list, {p, rel})
+		return p
+	end
+	local glassy = if kind == "guard" then {Material = Enum.Material.Glass, Transparency = .1} else {}
+	local cloth = if kind == "guard" then ink.glass else tint
+	if kind == "mage" then
+		for i = 0, 3 do
+			put(CFrame.new(0, .25 + i * .45, 0) * CFrame.Angles(0, 0, math.rad(90)), {Shape = Enum.PartType.Cylinder, Size = Vector3.new(.47, 1.4 - i * .22, 1.4 - i * .22), Color = cloth:Lerp(ink.white, i * .05), Material = Enum.Material.Fabric})
+		end
+	else
+		for side = -1, 1, 2 do put(CFrame.new(side * .22, .45, 0), merge({Size = Vector3.new(.34, .9, .4), Color = if kind == "guard" then ink.glass else ink.stoneDark}, glassy)) end
+		put(CFrame.new(0, 1.35, 0), merge({Size = Vector3.new(1, 1.1, .6), Color = cloth, Material = Enum.Material.Fabric}, glassy))
+		put(CFrame.new(0, .93, 0), {Size = Vector3.new(1.04, .16, .64), Color = ink.wood})
+	end
+	for side = -1, 1, 2 do
+		put(CFrame.new(side * .6, 1.45, -.25) * CFrame.Angles(math.rad(55), 0, 0), merge({Size = Vector3.new(.28, .9, .3), Color = cloth, Material = Enum.Material.Fabric}, glassy))
+	end
+	put(CFrame.new(0, 2.25, 0), merge({Shape = Enum.PartType.Ball, Size = Vector3.one * .78, Color = if kind == "guard" then ink.glass else ink.skin}, glassy))
+	if kind == "archer" then
+		put(CFrame.new(0, 2.36, .08), {Shape = Enum.PartType.Ball, Size = Vector3.one * .88, Color = deep(tint), Material = Enum.Material.Fabric})
+		put(CFrame.new(0, 1.55, -.95), {Size = Vector3.new(.12, 1.7, .14), Color = ink.wood})
+		for side = -1, 1, 2 do put(CFrame.new(0, 1.55 + side * .95, -.8) * CFrame.Angles(math.rad(side * 30), 0, 0), {Size = Vector3.new(.12, .5, .12), Color = ink.wood}) end
+		put(CFrame.new(0, 1.55, -.72), {Size = Vector3.new(.04, 2.2, .04), Color = ink.white})
+		put(CFrame.new(.3, 1.6, .42) * CFrame.Angles(0, 0, math.rad(-18)), {Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, .34, .34), Color = ink.wood})
+	elseif kind == "mage" then
+		for i = 0, 2 do
+			put(CFrame.new(0, 2.6 + i * .32, .04) * CFrame.Angles(0, 0, math.rad(90)), {Shape = Enum.PartType.Cylinder, Size = Vector3.new(.34, 1.25 - i * .4, 1.25 - i * .4), Color = deep(tint), Material = Enum.Material.Fabric})
+		end
+		put(CFrame.new(0, 2.52, 0) * CFrame.Angles(0, 0, math.rad(90)), {Shape = Enum.PartType.Cylinder, Size = Vector3.new(.1, 1.6, 1.6), Color = deep(tint), Material = Enum.Material.Fabric})
+	elseif kind == "guard" then
+		put(CFrame.new(0, 2.4, 0) * CFrame.Angles(0, 0, math.rad(90)), merge({Shape = Enum.PartType.Cylinder, Size = Vector3.new(.7, .9, .9), Color = ink.glass}, glassy))
+		put(CFrame.new(0, 2.95, .1), {Size = Vector3.new(.14, .5, .8), Color = tint, Material = Enum.Material.Neon})
+	end
+	return list
+end
 
 -- Towers ---------------------------------------------------------------------------
-
-local function archerFigure(m, info, x, y, tint)
-	local base = Vector3.new(x, y, 0)
-	local parts = {
-		{cyl(m, at(x, y + .9, 0), 1.8, 1.4, tint), CFrame.new(0, .9, 0) * CFrame.Angles(0, 0, math.rad(90))},
-		{ball(m, at(x, y + 2.2, 0), 1.1, ink.skin), CFrame.new(0, 2.2, 0)},
-		{ball(m, at(x, y + 2.35, .12), 1.25, tint), CFrame.new(0, 2.35, .12)},
-		{block(m, at(x, y + 1.5, -.75), Vector3.new(.18, 2, .18), ink.wood), CFrame.new(0, 1.5, -.75)},
-	}
-	table.insert(info.aim, {base = base, parts = parts})
-	return parts[2][1]
-end
+-- Each builder fills model m, sets info.top (where shots start) and may add parts to
+-- info.aim (turn toward the target), info.bob (sway or bob) and info.orbit (circle).
 
 local builders = {}
 function builders.archer(m, info, big, tint)
-	local h = if big then 9 else 7
-	cyl(m, at(0, 1 + h / 2, 0), h, 5, ink.stone)
-	cyl(m, at(0, 1 + h * .35, 0), .5, 5.4, ink.stoneDark)
-	cyl(m, at(0, 1 + h + .2, 0), .4, 5.6, ink.stoneDark)
-	for i = 0, 5 do
-		local a = i * math.pi / 3
-		block(m, at(math.cos(a) * 2.45, 1 + h + .9, math.sin(a) * 2.45) * CFrame.Angles(0, -a, 0), Vector3.new(1, 1, 1.1), ink.stone)
+	local h = if big then 9 else 7.4
+	cyl(m, at(0, .4, 0), .8, 5.6, ink.stoneDark)
+	cyl(m, at(0, .8 + h / 2, 0), h, 4.6, ink.stone)
+	cyl(m, at(0, .8 + h * .45, 0), .35, 4.85, ink.stoneDark)
+	block(m, at(0, 2, -2.2), Vector3.new(1.3, 2.4, .3), ink.wood)
+	ball(m, at(0, 3.2, -2.2), Vector3.new(1.3, 1.3, .3), ink.wood)
+	for _, a in ipairs({-.9, .9}) do
+		block(m, CFrame.Angles(0, a, 0) * CFrame.new(0, .8 + h * .68, -2.3), Vector3.new(.32, 1.3, .2), ink.dark)
 	end
-	block(m, at(0, 1 + h * .6, -2.45), Vector3.new(.9, 1.4, .2), ink.dark) -- window
-	if big then
-		cyl(m, at(0, 1 + h * .82, 0), .35, 5.2, ink.gold, {Material = Enum.Material.Neon})
-		cyl(m, at(2.2, 1 + h + 2.5, 1.6), 5, .25, ink.wood)
-		local flag = block(m, at(2.2, 1 + h + 4, 2.6), Vector3.new(.15, 1.5, 2), tint)
-		table.insert(info.bob, {part = flag, cf = flag.CFrame, amp = .12, speed = 3, roll = true})
-		info.top = archerFigure(m, info, -.9, 1 + h + .4, tint)
-		archerFigure(m, info, .9, 1 + h + .4, tint)
-	else
-		info.top = archerFigure(m, info, 0, 1 + h + .4, tint)
+	local top = .8 + h
+	cyl(m, at(0, top + .3, 0), .6, 6, ink.stoneDark)
+	crenels(m, top + 1.05, 2.75, 10, Vector3.new(.95, .9, .7))
+	for i = 0, 3 do
+		local a = i * math.pi / 2 + math.pi / 4
+		cyl(m, at(math.cos(a) * 2.35, top + 2.3, math.sin(a) * 2.35), 3.4, .3, ink.wood)
 	end
+	roof(m, at(0, top + 3.9, 0), 6.6, 3.6, deep(tint))
+	local cloth = banner(m, at(0, top - 1.8, -2.42), 1.5, 2.6, tint)
+	table.insert(info.bob, {part = cloth, cf = cloth.CFrame, amp = .05, speed = 2.4, roll = true})
+	local spots = if big then {-1, 1} else {0}
+	for i, x in ipairs(spots) do
+		local base = at(x, top + .6, 0)
+		local parts = figure(m, base, tint, "archer")
+		table.insert(info.aim, {base = base.Position, parts = parts})
+		if i == 1 then info.top = parts[9][1] end -- the bow
+	end
+	if big then cyl(m, at(0, top - .2, 0), .25, 4.9, ink.gold) end
 end
-function builders.hedge(m, info, big, tint)
-	local s = if big then 1.25 else 1
-	local mounds = {{-1.8, 0, 3.8}, {1.8, .5, 3.6}, {0, -1.9, 3.4}, {.3, 1.9, 3.4}, {0, 0, 4.4}}
-	for i, b in ipairs(mounds) do
-		ball(m, at(b[1] * s, 1 + 1.5 * s + (if i == 5 then .6 else 0), b[2] * s), b[3] * s, if i % 2 == 0 then ink.leafDark else tint:Lerp(ink.leaf, .5))
-	end
-	for i = 0, 9 do
-		local a = i * math.pi / 5
-		local dir = Vector3.new(math.cos(a), .35 + (i % 3) * .2, math.sin(a)).Unit
-		spike(m, Vector3.new(math.cos(a) * 2.2 * s, 1 + 1.6 * s, math.sin(a) * 2.2 * s), dir, 1.5 * s, .28, ink.thorn)
-	end
-	local roses = if big then {{0, 4.1}, {-1.6, 3.2}, {1.7, 3.3}, {.4, 3}, {-.6, 3.4}} else {{0, 4}, {-1.5, 3.1}, {1.6, 3.2}}
-	for i, r in ipairs(roses) do
-		local rose = ball(m, at(r[1] * s, 1 + r[2] * s, (if i % 2 == 0 then .8 else -.6) * s), 1.2 * s, ink.rose)
-		table.insert(info.bob, {part = rose, cf = rose.CFrame, amp = .12, speed = 2 + i * .3})
-		if i == 1 then info.top = rose end
-	end
-	if big then cyl(m, at(0, 1.1, 0), .3, 7.4, ink.gold, {Material = Enum.Material.Neon}) end
-end
+
 function builders.mage(m, info, big, tint)
-	cyl(m, at(0, 1.6, 0), 1.2, 3.6, ink.stone)
-	cone(m, at(0, 2.2, 0), 3.3, 2.8, 4, ink.robe)
-	if big then cyl(m, at(0, 2.35, 0), .3, 2.9, ink.gold, {Material = Enum.Material.Neon}) end
-	ball(m, at(0, 6, 0), 1.3, ink.skin)
-	cyl(m, at(0, 6.65, 0), .2, 2.3, ink.robe)
-	cone(m, at(0, 6.7, 0), 1.9, 1.3, 3, ink.robe)
-	cyl(m, at(1.3, 4.4, 0), 4.6, .25, ink.wood)
-	local orb = ball(m, at(1.3, 7.3, 0), if big then 2 else 1.6, tint, {Material = Enum.Material.Neon})
+	local h = if big then 7.4 else 6
+	cyl(m, at(0, .4, 0), .8, 5, ink.stoneDark)
+	for i = 0, 2 do cyl(m, at(0, .8 + h * (i + .5) / 3, 0), h / 3 + .02, 4.2 - i * .35, ink.stone) end
+	for _, a in ipairs({0, 2.1, -2.1}) do window(m, CFrame.Angles(0, a, 0) * CFrame.new(0, .8 + h * .45, -2.02), .6, 1, tint:Lerp(ink.white, .3)) end
+	local top = .8 + h
+	cyl(m, at(0, top + .25, 0), .5, 5, ink.stoneDark)
+	cyl(m, at(0, top + .55, 0), .14, 5.1, ink.gold)
+	-- The mage on her balcony, staff raised with a glowing lantern orb.
+	local base = at(0, top + .5, 0)
+	local parts = figure(m, base, ink.robe, "mage")
+	local staff = part(m, {Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, .2, .2), CFrame = base * CFrame.new(.75, 1.7, -.35) * CFrame.Angles(0, 0, math.rad(90)), Color = ink.wood})
+	table.insert(parts, {staff, CFrame.new(.75, 1.7, -.35) * CFrame.Angles(0, 0, math.rad(90))})
+	table.insert(info.aim, {base = base.Position, parts = parts})
+	local orb = ball(m, base * CFrame.new(.75, 3.7, -.35), if big then 1.3 else 1, tint, neon)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = tint, 16, 1.6
+	light.Color, light.Range, light.Brightness = tint, 14, 1.2
 	light.Parent = orb
-	table.insert(info.bob, {part = orb, cf = orb.CFrame, amp = .35, speed = 2.2})
+	table.insert(info.bob, {part = orb, cf = orb.CFrame, amp = .2, speed = 2.2})
 	info.top = orb
-	if big then
-		local spark = ball(m, at(1.8, 6.2, 0), .7, tint, {Material = Enum.Material.Neon})
-		table.insert(info.orbit, {part = spark, center = Vector3.new(0, 6.2, 0), r = 1.9, speed = 2.6})
+	for i = 1, (if big then 6 else 4) do
+		local rune = ball(m, at(2.6, top + 1.4, 0), .32, tint, neon)
+		table.insert(info.orbit, {part = rune, center = Vector3.new(0, top + 1.4, 0), r = 2.6, speed = 1.4, phase = i * math.pi * 2 / (if big then 6 else 4)})
 	end
-end
-function builders.guard(m, info, big, tint)
-	local glass = {Material = Enum.Material.Glass, Transparency = .08}
-	for side = -1, 1, 2 do block(m, at(side * .55, 1.8, 0), Vector3.new(.8, 1.6, .8), ink.glass, glass) end
-	block(m, at(0, 3.7, 0), Vector3.new(2.4, 2.6, 1.6), ink.glass, glass)
-	ball(m, at(0, 5.7, 0), 1.5, ink.glass, glass)
-	block(m, at(0, 6.4, 0), Vector3.new(.3, .7, 1.4), tint, {Material = Enum.Material.Neon})
-	local w = if big then 4.6 else 3.4
-	info.top = block(m, at(0, 3.8, -1.3), Vector3.new(w, 4, .45), tint, {Material = Enum.Material.Glass, Transparency = .2})
-	block(m, at(0, 3.8, -1.55), Vector3.new(w * .35, w * .35, .1), ink.white, {Material = Enum.Material.Neon})
-	if big then cyl(m, at(0, 1.1, 0), .3, 7.4, ink.gold, {Material = Enum.Material.Neon}) end
 end
 
 function builders.ballista(m, info, big, tint)
-	block(m, at(0, 1.6, 0), Vector3.new(4.6, 1.2, 4.6), ink.wood, {Material = Enum.Material.WoodPlanks})
-	cyl(m, at(0, 2.7, 0), 1.2, 1.4, ink.stoneDark)
-	local w = if big then 6.6 else 5.6
-	local parts = {
-		{block(m, at(0, 3.6, -.4), Vector3.new(w, .35, .5), ink.wood), CFrame.new(0, 0, -.4)},
-		{block(m, at(0, 3.6, -.6), Vector3.new(.5, .5, 4.2), ink.wood), CFrame.new(0, 0, -.6)},
-		{block(m, at(0, 3.95, -1.4), Vector3.new(.25, .25, 3.4), tint, {Material = Enum.Material.Neon}), CFrame.new(0, .35, -1.4)},
+	block(m, at(0, 1, 0), Vector3.new(5.4, 2, 5.4), ink.stone)
+	block(m, at(0, 2.1, 0), Vector3.new(5.8, .3, 5.8), ink.stoneDark)
+	for _, p in ipairs({{-2.5, -2.5}, {2.5, -2.5}, {-2.5, 2.5}, {2.5, 2.5}}) do block(m, at(p[1], 2.7, p[2]), Vector3.new(.9, .9, .9), ink.stone) end
+	block(m, at(0, 2.3, 0), Vector3.new(4.6, .15, 4.6), ink.wood)
+	cyl(m, at(0, 2.6, 0), .5, 1.6, ink.steelDark)
+	local w = if big then 5 else 4.2
+	local rel = {
+		{CFrame.new(0, .6, -.3), Vector3.new(.7, .5, 4), ink.wood},
+		{CFrame.new(-w / 4, .7, -1.5) * CFrame.Angles(0, math.rad(-18), 0), Vector3.new(w / 2, .28, .3), ink.wood},
+		{CFrame.new(w / 4, .7, -1.5) * CFrame.Angles(0, math.rad(18), 0), Vector3.new(w / 2, .28, .3), ink.wood},
+		{CFrame.new(-w / 2, .7, -1.15), Vector3.new(.3, .4, .3), ink.steel},
+		{CFrame.new(w / 2, .7, -1.15), Vector3.new(.3, .4, .3), ink.steel},
+		{CFrame.new(0, .72, -.5) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(.05, .05, w), ink.white},
+		{CFrame.new(0, .95, -1.2), Vector3.new(.16, .16, 3), ink.steel},
+		{CFrame.new(0, .95, .3), Vector3.new(.5, .06, .5), tint},
+		{CFrame.new(0, .6, 1.5), Vector3.new(.9, .6, .6), ink.wood},
 	}
-	table.insert(info.aim, {base = Vector3.new(0, 3.6, 0), parts = parts})
-	info.top = parts[3][1]
+	local parts = {}
+	local base = Vector3.new(0, 2.6, 0)
+	for _, r in ipairs(rel) do
+		local p = block(m, CFrame.new(base) * r[1], r[2], r[3])
+		table.insert(parts, {p, r[1]})
+	end
+	if big then
+		local p = block(m, CFrame.new(base) * CFrame.new(0, 1, -.6), Vector3.new(1.6, 1.2, .15), ink.steel)
+		table.insert(parts, {p, CFrame.new(0, 1, -.6)})
+	end
+	table.insert(info.aim, {base = base, parts = parts})
+	info.top = parts[7][1]
+	banner(m, at(0, 1.1, -2.75), 1.6, 1.6, tint)
 end
+
 function builders.starfall(m, info, big, tint)
-	cyl(m, at(0, 4, 0), 6, 3.6, ink.stone)
-	cone(m, at(0, 7, 0), 3, 3.6, 4, tint)
-	local star = ball(m, at(0, 11, 0), if big then 2.3 else 1.8, ink.gold, {Material = Enum.Material.Neon})
+	local h = if big then 7.6 else 6.4
+	cyl(m, at(0, .4, 0), .8, 5.8, ink.stoneDark)
+	cyl(m, at(0, .8 + h / 2, 0), h, 4.8, ink.stone)
+	window(m, at(0, .8 + h * .55, -2.42), .7, 1.2, hex("C9D4FF"))
+	local top = .8 + h
+	cyl(m, at(0, top + .9, 0), 1.8, 5.4, ink.plaster)
+	cyl(m, at(0, top + 1.85, 0), .2, 5.6, ink.gold)
+	ball(m, at(0, top + 1.8, 0), 5.2, deep(tint), {Material = Enum.Material.Metal, Reflectance = .1})
+	local scope = cyl(m, at(0, top + 3.4, -1.4) * CFrame.Angles(math.rad(-35), 0, 0), 3.4, .7, ink.gold)
+	table.insert(info.aim, {base = Vector3.new(0, top + 3, 0), parts = {{scope, CFrame.new(0, .4, -1.4) * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.Angles(0, 0, math.rad(90))}}})
+	local star = ball(m, at(0, top + 6.4, 0), if big then 2 else 1.6, ink.gold, neon)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = ink.gold, 18, 1.5
+	light.Color, light.Range, light.Brightness = ink.gold, 16, 1.2
 	light.Parent = star
 	table.insert(info.bob, {part = star, cf = star.CFrame, amp = .4, speed = 1.6})
-	for i = 1, 2 do
-		local mote = ball(m, at(2.2, 9, 0), .6, tint, {Material = Enum.Material.Neon})
-		table.insert(info.orbit, {part = mote, center = Vector3.new(0, 9, 0), r = 2.2, speed = 2, phase = i * math.pi})
+	for i = 1, (if big then 3 else 2) do
+		local mote = ball(m, at(2.2, top + 6, 0), .5, tint, neon)
+		table.insert(info.orbit, {part = mote, center = Vector3.new(0, top + 6, 0), r = 2, speed = 2, phase = i * math.pi * 2 / 3})
 	end
 	info.top = star
 end
+
+function builders.hedge(m, info, big, tint)
+	local s = if big then 1.2 else 1
+	cyl(m, at(0, .45, 0), .9, 7 * s, ink.stoneDark)
+	cyl(m, at(0, .95, 0), .15, 7.2 * s, ink.gold)
+	local mounds = {{-1.7, 0, 3.6}, {1.7, .4, 3.4}, {0, -1.8, 3.2}, {.3, 1.8, 3.2}, {0, 0, 4.2}}
+	for i, b in ipairs(mounds) do
+		ball(m, at(b[1] * s, 1 + 1.5 * s + (if i == 5 then .6 else 0), b[2] * s), b[3] * s, if i % 2 == 0 then ink.leafDark else ink.leaf)
+	end
+	for i = 0, 11 do
+		local a = i * math.pi / 6
+		local dir = Vector3.new(math.cos(a), .4 + (i % 3) * .2, math.sin(a)).Unit
+		spike(m, Vector3.new(math.cos(a) * 2.1 * s, 1.4 + 1.2 * s, math.sin(a) * 2.1 * s), dir, 1.4 * s, .22, ink.thorn)
+	end
+	local roses = if big then {{0, 4.1}, {-1.6, 3.2}, {1.7, 3.3}, {.4, 3}, {-.6, 3.4}} else {{0, 4}, {-1.5, 3.1}, {1.6, 3.2}}
+	for i, r in ipairs(roses) do
+		local rose = ball(m, at(r[1] * s, 1 + r[2] * s, (if i % 2 == 0 then .8 else -.9) * s), 1 * s, tint:Lerp(ink.rose, .5))
+		ball(m, rose.CFrame * CFrame.new(0, .1, -.3 * s), .45 * s, deep(ink.rose))
+		table.insert(info.bob, {part = rose, cf = rose.CFrame, amp = .08, speed = 2 + i * .3})
+		if i == 1 then info.top = rose end
+	end
+end
+
+function builders.guard(m, info, big, tint)
+	block(m, at(0, .6, 0), Vector3.new(3.6, 1.2, 3.6), ink.stone)
+	block(m, at(0, 1.3, 0), Vector3.new(3.9, .2, 3.9), ink.gold)
+	local base = at(0, 1.4, 0)
+	local s = if big then 1.35 else 1.15
+	local parts = figure(m, base * CFrame.new(0, 0, 0), tint, "guard")
+	for _, pr in ipairs(parts) do
+		pr[1].Size *= s
+		pr[2] = CFrame.new(pr[2].Position * s) * pr[2].Rotation
+		pr[1].CFrame = base * pr[2]
+	end
+	local w = if big then 2.8 else 2.2
+	local shield = block(m, base * CFrame.new(0, 1.7 * s, -1.2), Vector3.new(w, w * 1.3, .3), tint, {Material = Enum.Material.Glass, Transparency = .15})
+	block(m, base * CFrame.new(0, 1.7 * s, -1.38), Vector3.new(w * .4, w * .4, .08), ink.white, neon)
+	block(m, base * CFrame.new(0, 1.7 * s, -1.1), Vector3.new(w + .25, w * 1.3 + .25, .2), ink.gold)
+	info.top = shield
+end
+
 function builders.bell(m, info, big, tint)
-	for _, p in ipairs({{-1.6, -1.6}, {1.6, -1.6}, {-1.6, 1.6}, {1.6, 1.6}}) do block(m, at(p[1], 4, p[2]), Vector3.new(.6, 6, .6), ink.stone) end
-	cone(m, at(0, 7, 0), 2.5, 5, 3, tint)
-	local bell = cyl(m, at(0, 5.3, 0), 1.6, if big then 2.4 else 2, ink.gold)
-	table.insert(info.bob, {part = bell, cf = bell.CFrame, amp = .25, speed = 3, roll = true})
+	local h = if big then 7 else 6
+	block(m, at(0, .4, 0), Vector3.new(4.4, .8, 4.4), ink.stoneDark)
+	block(m, at(0, .8 + h / 2, 0), Vector3.new(3.6, h, 3.6), ink.stone)
+	window(m, at(0, .8 + h * .5, -1.82), .6, 1.1)
+	local top = .8 + h
+	block(m, at(0, top + .15, 0), Vector3.new(4.2, .3, 4.2), ink.stoneDark)
+	for _, p in ipairs({{-1.7, -1.7}, {1.7, -1.7}, {-1.7, 1.7}, {1.7, 1.7}}) do block(m, at(p[1], top + 1.8, p[2]), Vector3.new(.6, 3.2, .6), ink.stone) end
+	block(m, at(0, top + 3.5, 0), Vector3.new(4.2, .4, 4.2), ink.stoneDark)
+	cone(m, at(0, top + 3.7, 0), 3.2, 5.4, 5, deep(tint), slate)
+	ball(m, at(0, top + 7.1, 0), .5, ink.gold)
+	local bell = cyl(m, at(0, top + 2.2, 0), 1.5, if big then 2.2 else 1.8, ink.gold)
+	table.insert(info.bob, {part = bell, cf = bell.CFrame, amp = .22, speed = 3, roll = true})
+	block(m, at(0, top + 3.1, 0), Vector3.new(.2, .6, .2), ink.wood)
 	info.top = bell
 end
+
 function builders.fountain(m, info, big, tint)
-	cyl(m, at(0, 1.6, 0), 1.2, 7, ink.stone)
-	cyl(m, at(0, 2.25, 0), .2, 6.2, tint, {Material = Enum.Material.Glass, Transparency = .2})
-	cyl(m, at(0, 3.2, 0), 2.2, 1.2, ink.stone)
-	cyl(m, at(0, 4.4, 0), .5, 3, ink.stone)
-	local spray = ball(m, at(0, 5.2, 0), if big then 1.7 else 1.3, tint, {Material = Enum.Material.Neon, Transparency = .2})
-	table.insert(info.bob, {part = spray, cf = spray.CFrame, amp = .3, speed = 2.5})
+	cyl(m, at(0, .5, 0), 1, 7.2, ink.stoneDark)
+	cyl(m, at(0, 1.05, 0), .15, 7.4, ink.gold)
+	cyl(m, at(0, .95, 0), .1, 6.4, tint:Lerp(ink.glass, .5), {Material = Enum.Material.Glass, Transparency = .25})
+	cyl(m, at(0, 2.2, 0), 2.4, 1.1, ink.plaster, {Material = Enum.Material.Marble})
+	cyl(m, at(0, 3.5, 0), .5, 3.4, ink.plaster, {Material = Enum.Material.Marble})
+	cyl(m, at(0, 3.7, 0), .1, 3, tint:Lerp(ink.glass, .5), {Material = Enum.Material.Glass, Transparency = .25})
+	cyl(m, at(0, 4.4, 0), 1.2, .5, ink.plaster, {Material = Enum.Material.Marble})
+	local spout = ball(m, at(0, 5.2, 0), if big then 1.2 else .9, tint, {Material = Enum.Material.Neon, Transparency = .2})
+	local spray = Instance.new("ParticleEmitter")
+	spray.Color = ColorSequence.new(tint:Lerp(ink.white, .5))
+	spray.LightEmission = .4
+	spray.Transparency = NumberSequence.new(.2, 1)
+	spray.Size = NumberSequence.new(.22, .08)
+	spray.Lifetime = NumberRange.new(.7, 1)
+	spray.Rate = 30
+	spray.Speed = NumberRange.new(5, 7)
+	spray.SpreadAngle = Vector2.new(18, 18)
+	spray.Acceleration = Vector3.new(0, -16, 0)
+	spray.EmissionDirection = Enum.NormalId.Top
+	spray.Parent = spout
+	table.insert(info.bob, {part = spout, cf = spout.CFrame, amp = .15, speed = 2.5})
 	for i = 1, (if big then 3 else 2) do
-		local fairy = ball(m, at(2.5, 4.5, 0), .45, ink.rose, {Material = Enum.Material.Neon})
-		table.insert(info.orbit, {part = fairy, center = Vector3.new(0, 4.5, 0), r = 2.5, speed = 1.5, phase = i * 2.1})
+		local fairy = ball(m, at(2.6, 4.2, 0), .4, ink.rose, neon)
+		table.insert(info.orbit, {part = fairy, center = Vector3.new(0, 4.2, 0), r = 2.6, speed = 1.5, phase = i * 2.1})
 	end
-	info.top = spray
+	info.top = spout
 end
+
 function builders.knight(m, info, big, tint)
-	block(m, at(0, 3, 0), Vector3.new(6, 4, 5), ink.stone)
-	block(m, at(0, 5.8, -1.1) * CFrame.Angles(math.rad(35), 0, 0), Vector3.new(6.6, .5, 3.4), tint)
-	block(m, at(0, 5.8, 1.1) * CFrame.Angles(math.rad(-35), 0, 0), Vector3.new(6.6, .5, 3.4), tint)
-	block(m, at(0, 2.2, -2.55), Vector3.new(1.6, 2.4, .2), ink.dark)
-	cyl(m, at(0, 4.1, -2.6) * CFrame.Angles(0, math.rad(90), 0), .2, 1.3, ink.gold)
-	cyl(m, at(2.6, 7.5, 0), 4, .25, ink.wood)
-	local flag = block(m, at(2.6, 8.6, .9), Vector3.new(.15, 1.3, 1.8), tint)
+	-- A timber-framed barracks hall with a slate roof, banners and a corner turret.
+	block(m, at(0, .3, 0), Vector3.new(7.4, .6, 5.8), ink.stoneDark)
+	block(m, at(0, 2.2, 0), Vector3.new(6.6, 3.2, 5), ink.stone)
+	block(m, at(0, 4.6, 0), Vector3.new(6.8, 1.8, 5.2), ink.plaster)
+	for _, x in ipairs({-3.3, -1.1, 1.1, 3.3}) do block(m, at(x, 4.6, -2.62), Vector3.new(.25, 1.8, .1), ink.wood) end
+	block(m, at(0, 5.45, -2.62), Vector3.new(6.8, .22, .1), ink.wood)
+	block(m, at(0, 3.75, -2.62), Vector3.new(6.8, .22, .1), ink.wood)
+	for _, x in ipairs({-2.2, 2.2}) do window(m, at(x, 4.6, -2.68), .55, .8) end
+	gable(m, 5.5, 7.4, 5.8, 2.4, deep(tint))
+	block(m, at(0, 1.6, -2.55), Vector3.new(1.8, 2.6, .2), ink.dark)
+	ball(m, at(0, 2.9, -2.55), Vector3.new(1.8, 1.8, .2), ink.dark)
+	block(m, at(0, 1.6, -2.6), Vector3.new(1.5, 2.5, .15), ink.wood)
+	ball(m, at(0, 3.55, -2.7), Vector3.new(1.1, 1.1, .15), tint)
+	ball(m, at(0, 3.55, -2.75), Vector3.new(.5, .5, .1), ink.gold)
+	for _, x in ipairs({-2.4, 2.4}) do
+		local cloth = banner(m, at(x, 2.4, -2.62), 1, 2, tint)
+		table.insert(info.bob, {part = cloth, cf = cloth.CFrame, amp = .04, speed = 2.6, roll = true})
+	end
+	cyl(m, at(3.2, 4, 2.2), 8, 2.2, ink.stone)
+	roof(m, at(3.2, 8, 2.2), 2.8, 2.6, deep(tint))
+	cyl(m, at(3.2, 12, 2.2), 2.4, .15, ink.gold)
+	local flag = block(m, at(3.2, 12.7, 1.4), Vector3.new(.1, .9, 1.5), tint, fabric)
 	table.insert(info.bob, {part = flag, cf = flag.CFrame, amp = .12, speed = 3, roll = true})
-	if big then block(m, at(0, 1.2, -2.6), Vector3.new(6, .3, .2), ink.gold, {Material = Enum.Material.Neon}) end
+	if big then
+		for _, x in ipairs({-3.3, 3.3}) do cyl(m, at(x, 7.3, -2.9), .5, .5, ink.gold) end
+		block(m, at(0, 6.4, -2.65), Vector3.new(1.6, .4, .1), ink.gold)
+	end
 	info.top = flag
 end
-function builders.stables(m, info, big, tint)
-	block(m, at(0, 2.6, .6), Vector3.new(7, 3.2, 3.8), ink.wood, {Material = Enum.Material.WoodPlanks})
-	info.top = block(m, at(0, 4.5, .6) * CFrame.Angles(math.rad(-10), 0, 0), Vector3.new(7.6, .5, 4.6), tint)
-	for _, y in ipairs({1.2, 1.8}) do block(m, at(0, y, -2.2), Vector3.new(7, .3, .3), ink.wood) end
-	ball(m, at(1.5, 3.2, -1.4), 1.2, if big then ink.white else hex("C9A27E"))
-	block(m, at(1.5, 3, -2.1), Vector3.new(.6, .6, .9), if big then ink.white else hex("C9A27E"))
-	if big then cyl(m, at(1.5, 4, -1.9) * CFrame.Angles(math.rad(-60), 0, 0), .9, .18, ink.gold, {Material = Enum.Material.Neon}) end
+
+-- A horse head looking out over a stall door (white with a gold horn for unicorns).
+local function horseHead(m, cf, coat, mane, horn)
+	block(m, cf * CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(-25), 0, 0), Vector3.new(.7, 1.3, .8), coat)
+	block(m, cf * CFrame.new(0, .45, -.55), Vector3.new(.62, .6, 1.1), coat)
+	block(m, cf * CFrame.new(0, .32, -1.15), Vector3.new(.5, .45, .3), coat:Lerp(ink.dark, .25))
+	for side = -1, 1, 2 do wedge(m, cf * CFrame.new(side * .2, .95, -.25), Vector3.new(.14, .35, .2), coat) end
+	block(m, cf * CFrame.new(0, .4, .3), Vector3.new(.18, 1.4, .5), mane, fabric)
+	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .32, .55, -.75), .14, ink.dark) end
+	if horn then spike(m, (cf * CFrame.new(0, .8, -.65)).Position, (cf.Rotation * Vector3.new(0, .7, -.7)).Unit, .9, .16, ink.gold, neon) end
 end
-function builders.griffin(m, info, big, tint)
-	cyl(m, at(0, 3, 0), 4, 3, ink.stone)
-	cyl(m, at(0, 5.3, 0), .8, 4, ink.wood)
-	for i = 1, (if big then 3 else 2) do
-		local g = ball(m, at(4, 8, 0), 1.6, tint)
-		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.Position, a1.Position = Vector3.new(-.8, 0, 0), Vector3.new(.8, 0, 0)
-		a0.Parent, a1.Parent = g, g
-		local trail = Instance.new("Trail")
-		trail.Attachment0, trail.Attachment1 = a0, a1
-		trail.Color = ColorSequence.new(tint)
-		trail.Transparency = NumberSequence.new(.3, 1)
-		trail.Lifetime = .4
-		trail.Parent = g
-		table.insert(info.orbit, {part = g, center = Vector3.new(0, 8, 0), r = 4, speed = 1.2, phase = i * 2.1, face = true})
-		if i == 1 then info.top = g end
+
+function builders.stables(m, info, big, tint)
+	block(m, at(0, .3, .4), Vector3.new(7.2, .6, 4.6), ink.stoneDark)
+	block(m, at(0, 2.2, .6), Vector3.new(6.6, 3.2, 4), ink.wood)
+	for _, x in ipairs({-3.2, -1.1, 1.1, 3.2}) do block(m, at(x, 2.2, -1.45), Vector3.new(.3, 3.2, .2), ink.wood:Lerp(ink.dark, .2)) end
+	gable(m, 3.8, 7.4, 5, 2, deep(tint))
+	for _, x in ipairs({-2.1, 0, 2.1}) do
+		block(m, at(x, 2.6, -1.42), Vector3.new(1.6, 2, .1), ink.dark)
+		block(m, at(x, 1.3, -1.5), Vector3.new(1.6, 1.4, .2), ink.wood)
+		block(m, at(x, 1.3, -1.62), Vector3.new(1.5, .14, .05), ink.wood:Lerp(ink.dark, .3))
 	end
+	horseHead(m, at(0, 2.9, -1.8), if big then ink.white else hex("B8875E"), if big then tint else hex("5A3A2A"), big)
+	horseHead(m, at(2.1, 2.9, -1.8), hex("8A5A3A"), hex("3A2418"), false)
+	block(m, at(-3.4, .9, -2.2), Vector3.new(1.4, .9, .9), ink.hay)
+	for _, x in ipairs({-3.6, 3.6}) do
+		block(m, at(x, 1, -2.6), Vector3.new(.25, 1.4, .25), ink.wood)
+	end
+	block(m, at(0, 1.4, -2.6), Vector3.new(7.4, .18, .14), ink.wood)
+	info.top = block(m, at(0, 6.1, 0), Vector3.new(.6, .6, .6), ink.gold)
+	local cloth = banner(m, at(-2.1, 4.4, -1.62), .9, 1.2, tint)
+	table.insert(info.bob, {part = cloth, cf = cloth.CFrame, amp = .05, speed = 2.6, roll = true})
+end
+
+-- A griffin (eagle front, lion back) built around cf, facing -Z, about 3 studs long.
+local function griffinParts(m, cf, tint)
+	local list = {}
+	local function put(rel, props)
+		local p = part(m, merge(props, {CFrame = cf * rel}))
+		table.insert(list, {p, rel})
+		return p
+	end
+	local fur, feather = hex("C99A5E"), hex("F4EEE4")
+	put(CFrame.new(0, 0, .3), {Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.1, 2.2), Color = fur})
+	put(CFrame.new(0, .4, -.8), {Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = feather})
+	put(CFrame.new(0, .4, -1.35), {Size = Vector3.new(.3, .3, .5), Color = ink.gold})
+	for side = -1, 1, 2 do
+		put(CFrame.new(side * .15, .6, -1.15), {Shape = Enum.PartType.Ball, Size = Vector3.one * .16, Color = ink.dark})
+		put(CFrame.new(side * 1.3, .45, 0) * CFrame.Angles(0, 0, math.rad(side * -15)), {Size = Vector3.new(2, .14, 1.2), Color = feather:Lerp(tint, .35), Material = Enum.Material.Fabric})
+		put(CFrame.new(side * 2.2, .25, .15) * CFrame.Angles(0, 0, math.rad(side * -30)), {Size = Vector3.new(.9, .12, .9), Color = tint, Material = Enum.Material.Fabric})
+		put(CFrame.new(side * .4, -.6, -.4), {Size = Vector3.new(.25, .6, .25), Color = ink.gold})
+		put(CFrame.new(side * .4, -.6, .9), {Size = Vector3.new(.3, .6, .3), Color = fur})
+	end
+	put(CFrame.new(0, .2, 1.6) * CFrame.Angles(math.rad(30), 0, 0), {Size = Vector3.new(.2, .2, 1), Color = fur})
+	put(CFrame.new(0, .45, 2.05), {Shape = Enum.PartType.Ball, Size = Vector3.one * .4, Color = hex("7A5432")})
+	return list
+end
+
+function builders.griffin(m, info, big, tint)
+	cyl(m, at(0, 1.5, 0), 3, 5.4, ink.rock)
+	cyl(m, at(.4, 4, .2), 2.8, 4.2, ink.rock)
+	cyl(m, at(-.2, 6.1, 0), 1.8, 3.4, ink.rock)
+	for _, p in ipairs({{2.4, 1.2, -1, 1.6}, {-2.3, 2.2, 1.1, 1.4}, {1.5, 4.6, 1.6, 1.2}}) do ball(m, at(p[1], p[2], p[3]), p[4], ink.rock, slate) end
+	cyl(m, at(-.2, 7.2, 0), .6, 3.8, ink.wood, {Material = Enum.Material.Wood})
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		spike(m, Vector3.new(math.cos(a) * 1.7 - .2, 7.3, math.sin(a) * 1.7), Vector3.new(-math.sin(a), .2, math.cos(a)).Unit, 1.6, .15, ink.wood)
+	end
+	local perch = griffinParts(m, at(-.2, 8.3, 0), tint)
+	info.top = perch[2][1]
+	for i = 1, (if big then 2 else 1) do
+		local list = griffinParts(m, at(4, 11, 0), tint)
+		table.insert(info.orbit, {group = list, center = Vector3.new(0, 11 + i, 0), r = 4.5, speed = 1.1, phase = i * math.pi})
+	end
+	banner(m, at(0, 3, -2.75), 1.2, 1.6, tint)
 end
 
 -- Returns model, info. info.top is where shots start; info.aim/bob/orbit animate.
@@ -243,12 +469,11 @@ function Models.tower(kind, tier)
 	local m = Instance.new("Model")
 	m.Name = "Tower_" .. kind
 	local info = {aim = {}, bob = {}, orbit = {}}
-	cyl(m, at(0, .5, 0), 1, 9, ink.stone)
-	cyl(m, at(0, .15, 0), .3, 9.8, tint)
 	builders[kind](m, info, tier >= 2, tint)
 	if tier >= 3 then
-		-- Tier 3 crest: a golden gem floating over the tower.
-		local crest = ball(m, at(0, info.top.Position.Y + 2.8, 0), 1, ink.gold, {Material = Enum.Material.Neon})
+		-- Tier 3 crest: a golden crown floating over the tower.
+		local y = info.top.Position.Y + 2.6
+		local crest = cyl(m, at(0, y, 0), .5, 1.2, ink.gold, neon)
 		table.insert(info.bob, {part = crest, cf = crest.CFrame, amp = .3, speed = 2})
 	end
 	m.WorldPivot = CFrame.identity
@@ -278,7 +503,7 @@ function Models.ghost(kind)
 			d.Material = Enum.Material.ForceField
 			d.CanQuery = false
 			d.CastShadow = false
-		elseif d:IsA("BillboardGui") or d:IsA("PointLight") then
+		elseif d:IsA("BillboardGui") or d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 			d:Destroy()
 		end
 	end
@@ -424,35 +649,69 @@ end
 
 -- Troops ---------------------------------------------------------------------------
 
--- A Rose Knight standing on the ground at the origin, facing -Z.
+-- An armoured knight's upper body (torso, tabard, arms, helmet and plume) on top of the
+-- point cf; returns the torso.
+local function knightTop(m, cf, tint)
+	local torso = block(m, cf * CFrame.new(0, .7, 0), Vector3.new(1.3, 1.4, .8), ink.steel)
+	block(m, cf * CFrame.new(0, .55, -.05), Vector3.new(1.1, 1.5, .86), tint, fabric)
+	block(m, cf * CFrame.new(0, .05, 0), Vector3.new(1.36, .2, .9), ink.wood)
+	ball(m, cf * CFrame.new(0, .75, -.5), Vector3.new(.45, .45, .08), ink.gold)
+	for side = -1, 1, 2 do ball(m, cf * CFrame.new(side * .78, 1.3, 0), .7, ink.steel) end
+	cyl(m, cf * CFrame.new(0, 1.95, 0), 1, .95, ink.steel)
+	ball(m, cf * CFrame.new(0, 2.45, 0), .95, ink.steel)
+	block(m, cf * CFrame.new(0, 1.95, -.47), Vector3.new(.7, .12, .05), ink.dark)
+	block(m, cf * CFrame.new(0, 2.95, .1) * CFrame.Angles(math.rad(-15), 0, 0), Vector3.new(.18, .7, 1.1), tint, fabric)
+	return torso
+end
+
+-- A Rose Knight (about 5 studs) standing on the ground at the origin, facing -Z, with a
+-- kite shield and a raised sword.
 function Models.knightUnit(tint)
 	local m = Instance.new("Model")
 	m.Name = "RoseKnight"
-	local metal = {Material = Enum.Material.Metal}
-	for side = -1, 1, 2 do block(m, at(side * .3, .55, 0), Vector3.new(.45, 1.1, .5), ink.stoneDark, metal) end
-	local body = block(m, at(0, 1.8, 0), Vector3.new(1.2, 1.5, .8), hex("D9DEEA"), metal)
-	ball(m, at(0, 2.95, 0), .85, ink.skin)
-	cyl(m, at(0, 3.2, 0), .6, 1, hex("D9DEEA"), metal)
-	block(m, at(0, 3.7, .1), Vector3.new(.2, .5, .7), tint)
-	block(m, at(-.75, 1.9, -.2), Vector3.new(.2, 1.3, 1), tint)
-	block(m, at(.75, 2.2, -.6), Vector3.new(.15, .15, 1.6), ink.white, metal)
+	for side = -1, 1, 2 do
+		block(m, at(side * .32, .75, 0), Vector3.new(.5, 1.4, .6), ink.steelDark)
+		block(m, at(side * .32, .15, -.1), Vector3.new(.55, .3, .8), ink.dark)
+	end
+	local torso = knightTop(m, at(0, 1.45, 0), tint)
+	-- Shield on the left arm.
+	block(m, at(-.95, 1.9, -.45), Vector3.new(.25, 1.6, 1.15), ink.gold)
+	block(m, at(-1.02, 1.9, -.45), Vector3.new(.2, 1.45, 1), tint)
+	wedge(m, at(-.99, .9, -.45) * CFrame.Angles(math.rad(180), 0, 0), Vector3.new(.22, .5, 1), tint)
+	ball(m, at(-1.12, 1.95, -.45), Vector3.new(.1, .5, .5), ink.gold)
+	-- Sword arm raised.
+	block(m, at(.85, 2.1, -.3) * CFrame.Angles(math.rad(40), 0, 0), Vector3.new(.38, 1.1, .42), ink.steel)
+	block(m, at(.85, 2.55, -.75), Vector3.new(.7, .14, .16), ink.gold)
+	block(m, at(.85, 3.5, -.95) * CFrame.Angles(math.rad(-12), 0, 0), Vector3.new(.14, 1.9, .3), ink.white, {Material = Enum.Material.Metal, Reflectance = .2})
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
 	m.WorldPivot = CFrame.identity
-	return m, body
+	return m, torso
 end
 
--- A mounted cavalry rider (unicorn when `horn`) at the origin, facing -Z.
+-- A mounted cavalry knight with a lance (on a unicorn when `horn`) at the origin, facing -Z.
 function Models.rider(tint, horn)
 	local m = Instance.new("Model")
 	m.Name = "Cavalry"
-	local coat = if horn then ink.white else hex("C9A27E")
-	local body = block(m, at(0, 2, 0), Vector3.new(1.4, 1.4, 3), coat)
-	for _, p in ipairs({{-.45, -1}, {.45, -1}, {-.45, 1}, {.45, 1}}) do block(m, at(p[1], .7, p[2]), Vector3.new(.35, 1.4, .35), coat:Lerp(ink.dark, .2)) end
-	block(m, at(0, 2.9, -1.7) * CFrame.Angles(math.rad(35), 0, 0), Vector3.new(.7, 1.4, .8), coat)
-	if horn then spike(m, Vector3.new(0, 3.6, -2.1), Vector3.new(0, .6, -1).Unit, .9, .18, ink.gold) end
-	block(m, at(0, 3.3, .2), Vector3.new(.9, 1.2, .7), tint)
-	ball(m, at(0, 4.2, .2), .7, hex("D9DEEA"), {Material = Enum.Material.Metal})
-	cyl(m, at(.6, 3.4, -1.4) * CFrame.Angles(math.rad(90), 0, 0), 3.4, .18, ink.gold)
+	local coat = if horn then ink.white else hex("A87450")
+	local mane = if horn then tint else hex("4A2E20")
+	local body = cyl(m, at(0, 2.3, .1) * CFrame.Angles(math.rad(90), 0, 0), 3, 1.6, coat)
+	ball(m, at(0, 2.35, -1.3), 1.65, coat)
+	ball(m, at(0, 2.4, 1.5), 1.6, coat)
+	for _, p in ipairs({{-.45, -1.2}, {.45, -1.2}, {-.45, 1.4}, {.45, 1.4}}) do
+		block(m, at(p[1], 1, p[2]), Vector3.new(.38, 1.7, .42), coat)
+		block(m, at(p[1], .15, p[2]), Vector3.new(.42, .3, .46), ink.dark)
+	end
+	horseHead(m, at(0, 3.3, -2), coat, mane, horn)
+	block(m, at(0, 2.5, 2.3) * CFrame.Angles(math.rad(-35), 0, 0), Vector3.new(.3, 1.4, .3), mane, fabric)
+	-- Saddle cloth with gold trim.
+	block(m, at(0, 2.75, .2), Vector3.new(1.75, 1.1, 1.8), tint, fabric)
+	block(m, at(0, 2.2, .2), Vector3.new(1.8, .14, 1.85), ink.gold)
+	knightTop(m, at(0, 3.2, .3), tint)
+	-- Lance couched forward with a pennant.
+	local lance = cyl(m, at(.75, 4, -1.2) * CFrame.Angles(math.rad(80), 0, 0), 5, .2, ink.wood)
+	cyl(m, at(.75, 4.4, -3.6) * CFrame.Angles(math.rad(80), 0, 0), .9, .26, ink.steel)
+	block(m, at(.75, 4.2, -2.6), Vector3.new(.06, .5, .9), tint, fabric)
+	cyl(m, at(.75, 3.8, .2) * CFrame.Angles(math.rad(80), 0, 0), .3, .5, ink.gold)
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
 	m.WorldPivot = CFrame.identity
 	return m, body
@@ -467,7 +726,14 @@ function Models.animate(info, root, t, aimAt)
 	for _, o in ipairs(info.orbit) do
 		local a = t * o.speed + (o.phase or 0)
 		local p = o.center + Vector3.new(math.cos(a) * o.r, 0, math.sin(a) * o.r)
-		o.part.CFrame = root * (if o.face then CFrame.lookAt(p, o.center) else CFrame.new(p))
+		if o.group then
+			-- A multi-part flyer: face along its path and bank a little.
+			local ahead = Vector3.new(-math.sin(a), 0, math.cos(a)) * (if o.speed >= 0 then 1 else -1)
+			local cf = root * CFrame.lookAt(p + Vector3.new(0, math.sin(t * 2 + a) * .4, 0), p + ahead) * CFrame.Angles(0, 0, math.rad(-18))
+			for _, pr in ipairs(o.group) do pr[1].CFrame = cf * pr[2] end
+		else
+			o.part.CFrame = root * (if o.face then CFrame.lookAt(p, o.center) else CFrame.new(p))
+		end
 	end
 	if aimAt then
 		for _, f in ipairs(info.aim) do
