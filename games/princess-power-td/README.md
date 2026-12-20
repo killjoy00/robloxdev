@@ -62,6 +62,6 @@ rojo build default.project.json --output /tmp/princess-power-td.rbxl
 
 The server owns enemies, build sites, budgets, inventory, unlocks, cooldowns, troops and rewards. Registered experiences use the unique `PrincessPowerTDProfiles_v1` DataStore namespace; Studio and zero-place-ID builds use in-session data only. Rewards settle a server-issued run sequence at most once. `auto_publish` is false.
 
-`default.project.json` sets Lighting to Future. The Studio-published test place needs the same setting in Lighting's properties, since scripts cannot set it.
+The world builder sets Lighting's `LightingStyle` to Realistic and turns on `PrioritizeLightingQuality` when the server starts. These replace the retired `Lighting.Technology` setting, so nothing needs setting by hand in Studio.
 
 Studio acceptance still to do: how the new hall, terrain, castle and gowns look in play (edit-mode screenshots from the Studio tools come back blank), the outfit on different avatar body types, all five victory poses on R15 avatars with AnimationConstraint joints, a full playtest of the Dressing Room stations, both crowns' runs through all 15 waves, troops and cavalry on the roads, the Witch warning and echo, Tier 3 paths, retreat rewards, Workshop and loadout flows, and mouse, keyboard/controller and simulated touch in portrait and landscape. Studio does not write DataStore; durable rejoin needs the private test experience. Luau tests and compilation do not replace this engine acceptance.

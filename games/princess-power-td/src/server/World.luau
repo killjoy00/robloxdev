@@ -821,6 +821,10 @@ function W.build(): Model
 	Lighting.EnvironmentSpecularScale = 1
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = .35
+	-- Realistic lighting (what the retired Lighting.Technology "Future" mode gave), with
+	-- quality kept ahead of view distance on devices that can afford it.
+	Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	Lighting.PrioritizeLightingQuality = true
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmo.Density = .28
 	atmo.Offset = .1
