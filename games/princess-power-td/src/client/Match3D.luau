@@ -433,7 +433,9 @@ end
 
 -- Highlights -----------------------------------------------------------------------
 
--- Glowing strip over the road covering lane progress [center - radius, center + radius].
+-- A soft wash over the road covering lane progress [center - radius, center + radius],
+-- with thin glowing lines along both road edges. Pieces meet end to end (never
+-- overlap), so the see-through wash stays even instead of banding.
 function Match3D:span(key, lane, center, radius, tint, alpha)
 	local sig = if lane then string.format("%d:%.3f:%.3f:%s:%.2f", lane, center, radius, tint:ToHex(), alpha) else nil
 	local old = self.spans[key]
@@ -448,11 +450,16 @@ function Match3D:span(key, lane, center, radius, tint, alpha)
 		local u, v = a + (b - a) * (i - 1) / steps, a + (b - a) * i / steps
 		local ax, az = L.point(lane, u)
 		local bx, bz = L.point(lane, v)
-		local pa, pb = Vector3.new(ax, Y + .42, az), Vector3.new(bx, Y + .42, bz)
+		local pa, pb = Vector3.new(ax, Y + .3, az), Vector3.new(bx, Y + .3, bz)
 		local len = (pb - pa).Magnitude
 		if len > .05 then
-			table.insert(parts, part(self.folder, {Name = "Span_" .. key, Size = Vector3.new(L.roadWidth - 1, .12, len + .6),
-				CFrame = CFrame.lookAt((pa + pb) / 2, pb), Color = tint, Material = Enum.Material.Neon, Transparency = alpha, CanQuery = false, CastShadow = false}))
+			local cf = CFrame.lookAt((pa + pb) / 2, pb)
+			table.insert(parts, part(self.folder, {Name = "Span_" .. key, Size = Vector3.new(L.roadWidth - 1.4, .06, len),
+				CFrame = cf, Color = tint, Material = Enum.Material.SmoothPlastic, Transparency = alpha, CanQuery = false, CastShadow = false}))
+			for side = -1, 1, 2 do
+				table.insert(parts, part(self.folder, {Name = "SpanEdge_" .. key, Size = Vector3.new(.35, .08, len),
+					CFrame = cf * CFrame.new(side * (L.roadWidth / 2 - .9), .02, 0), Color = tint, Material = Enum.Material.Neon, Transparency = math.max(.1, alpha - .55), CanQuery = false, CastShadow = false}))
+			end
 		end
 	end
 	self.spans[key] = {sig = sig, parts = parts}
@@ -477,7 +484,7 @@ function Match3D:refreshHighlights()
 	end
 	if rangePad then
 		local lane, pos = C.pad(rangePad)
-		self:span("range", lane, pos, rangeValue, rangeTint, .45)
+		self:span("range", lane, pos, rangeValue, rangeTint, .72)
 	else
 		self:span("range", nil)
 	end
@@ -500,9 +507,9 @@ function Match3D:refreshHighlights()
 	-- Tiara: bright when a cast just fired, faint while ready during a wave.
 	local lane, pos = C.pad(m.post)
 	if m.pulse then
-		self:span("tiara", lane, pos, m.radius, if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"), .2)
+		self:span("tiara", lane, pos, m.radius, if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"), .5)
 	elseif live and m.phase == "wave" and m.cast <= 0 and not m.away then
-		self:span("tiara", lane, pos, m.radius, hex("B59CF0"), .72)
+		self:span("tiara", lane, pos, m.radius, hex("B59CF0"), .86)
 	else
 		self:span("tiara", nil)
 	end
@@ -510,7 +517,7 @@ function Match3D:refreshHighlights()
 	for i, p in ipairs(self.pads) do
 		local taken = m.towers[tostring(i)] ~= nil
 		p.Color = if (self.preview == i or self.hover == i) and not taken and live then padHover elseif taken then padTaken else padColor
-		p.Transparency = if taken then .6 else .25
+		p.Transparency = 0
 	end
 	local px, pz = L.pad(m.post)
 	self.postRing.CFrame = upright(px, Y + .12, pz)
