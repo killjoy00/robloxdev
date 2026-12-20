@@ -22,12 +22,6 @@
           "$path": "src/client"
         }
       }
-    },
-    "Lighting": {
-      "$className": "Lighting",
-      "$properties": {
-        "Technology": "Future"
-      }
     }
   }
 }
