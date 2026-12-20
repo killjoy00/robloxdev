@@ -9,7 +9,7 @@ local P=require(S.Profile)
 local M=require(S.Match)
 local L=require(S.Layout)
 local Poses=require(S.Poses)
-require(script.Parent:WaitForChild("World")).build()
+local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
@@ -242,6 +242,39 @@ current.OnServerInvoke=function(player)
 	if not e then return nil end
 	return snapshot(e)
 end
+-- Start a run: the Mirror Portal's prompt, the panel button, or walking through the mirror.
+local function beginRun(player,e)
+	if e.match or e.busy or e.saving or not e.p then return end
+	e.busy=true
+	e.message="Preparing Moonrose Castle…"
+	sync(player,e)
+	local token=e.startToken or HTTP:GenerateGUID(false)
+	e.startToken=token
+	local ok,why=transact(player,e,function(p) return P.begin(p,token) end)
+	e.busy=false
+	e.message=why or ""
+	if ok then
+		e.seq=e.p.runs
+		e.startToken=nil
+		e.match=M.new(e.p,140)
+		e.rewarded=false
+		e.settleBlocked=false
+		e.lastReward=nil
+		e.rewardRetry=nil
+		e.away=true
+		e.posed=false
+		movePrincess(player,e,"castle")
+	end
+	sync(player,e)
+end
+local mirror=world:FindFirstChild("DressingRoom") and world.DressingRoom:FindFirstChild("PortalMirror")
+if mirror then
+	mirror.Touched:Connect(function(hit)
+		local player=Players:GetPlayerFromCharacter(hit.Parent)
+		local e=player and states[player]
+		if e and not e.match and not e.busy then task.spawn(beginRun,player,e) end
+	end)
+end
 local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
@@ -255,27 +288,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	if not e.p then if action=="load" then loadPlayer(player,e) end; return end
 	if type(id)=="string" and #id>32 or type(arg)=="string" and #arg>32 then return end
 	if action=="begin" then
-		if e.match then return end
-		e.busy=true
-		e.message="Preparing Moonrose Castle…"
-		sync(player,e)
-		local token=e.startToken or HTTP:GenerateGUID(false)
-		e.startToken=token
-		local ok,why=transact(player,e,function(p) return P.begin(p,token) end)
-		e.busy=false
-		e.message=why or ""
-		if ok then
-			e.seq=e.p.runs
-			e.startToken=nil
-			e.match=M.new(e.p,140)
-			e.rewarded=false
-			e.settleBlocked=false
-			e.lastReward=nil
-			e.rewardRetry=nil
-			e.away=true
-			e.posed=false
-			movePrincess(player,e,"castle")
-		end
+		beginRun(player,e)
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
 			e.match=nil
@@ -298,6 +311,9 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 			if not at or math.sqrt((at.X-px)^2+(at.Z-pz)^2)>L.castReach then ok,why=false,"Walk to a rose pad to cast your tiara there."
 			else ok,why=M.cast(m,id) end
 		elseif action=="wave" then ok,why=M.startWave(m)
+		elseif action=="speed" then ok,why=M.setSpeed(m,tonumber(id))
+		elseif action=="auto" then ok,why=M.setAuto(m,id=="on")
+		elseif action=="target" then ok,why=M.setTarget(m,id,arg)
 		elseif action=="retreat" and m.phase~="won" and m.phase~="lost" then m.phase="lost"; ok=true
 		else return end
 		e.message=if ok then "" else (why or "")
@@ -333,7 +349,7 @@ Run.Heartbeat:Connect(function(dt)
 				local post=if at then L.postAt(at.X,at.Z) else nil
 				e.away=post==nil
 				if post then M.arrive(m,post) end
-				M.tick(m,.1)
+				for _=1,(m.speed or 1) do M.tick(m,.1) end
 				if m.phase=="won" and not e.posed then
 					-- The gate holds: she strikes her victory pose until she leaves.
 					e.posed=true

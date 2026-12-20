@@ -18,7 +18,9 @@ for _,s in ipairs({a,b}) do
 	assert(not M.move(s,5))
 	assert(M.place(s,2,"archer") and s.phase=="wave" and s.wave==1 and s.crowns==78)
 	assert(not M.place(s,2,"archer"))
-	assert(s.crowns==78 and #s.queue==C.waves[1].n)
+	local expected=0
+	for _,row in ipairs(C.waveCounts(1)) do expected+=row[2] end
+	assert(s.crowns==78 and #s.queue==expected and expected>=C.waves[1].n*2)
 	M.tick(s,.1)
 	assert(s.enemies[1].lane==1)
 	assert(not M.cast(s,5))
@@ -111,12 +113,15 @@ for _=1,5100 do M.tick(failed,.1) end
 assert(failed.phase=="lost" and failed.gate==0 and failed.cleared<#C.waves)
 
 -- Helper for isolated wave fixtures with custom profile loadouts.
+-- Fixture foes start at fixed reference health (unless a case sets hp), so the damage
+-- maths below stays the same when the campaign's foe health is retuned.
+local referenceHp={foot=24,runner=19,armor=48,shade=44,moth=16}
 local function fixture(rawProfile, enemies)
 	local s=M.new(P.normalize(rawProfile),140)
 	s.phase="wave"; s.wave=1; s.queue={}; s.spawnIndex=1; s.waveStart=0
 	for i,e in ipairs(enemies or {}) do
 		local def=C.enemy[e.kind]
-		local hp=e.hp or def.hp
+		local hp=e.hp or referenceHp[e.kind] or def.hp
 		table.insert(s.enemies,{id=i,kind=e.kind,lane=e.lane or 1,pos=e.pos or .40,hp=hp,maxHp=hp,root=0,slow=0,frozen=0,flash=-1,copied=false})
 	end
 	s.nextId=#s.enemies
@@ -211,12 +216,13 @@ end
 -- Pocket Mirror bonus crowns (clean wave, L3 focus, L3 reach 1-breach tolerance) & M.startWave skip.
 do
 	local mirrorFocus=fixture({hero="Lumi",equip={charm="mirror"},gear={mirror={level=3,style="focus"}}},{{kind="foot",lane=1,pos=.40,hp=1}})
-	assert(not M.startWave(mirrorFocus))
+	-- Before the first tower there is no wave to start.
+	assert(not M.startWave(M.new(P.normalize({}),140)))
 	local startCrowns=mirrorFocus.crowns
 	assert(M.place(mirrorFocus,2,"archer")) -- costs 34
-	M.tick(mirrorFocus,.1) -- kills foot (+5 bounty), ends wave (+25 base + 22 mirror focus)
+	M.tick(mirrorFocus,.1) -- kills foot (its bounty), ends wave (+25 base + 22 mirror focus)
 	assert(mirrorFocus.phase=="build" and mirrorFocus.lastWaveBonus==22 and M.view(mirrorFocus).lastWaveBonus==22)
-	assert(mirrorFocus.crowns==startCrowns-34+5+25+22)
+	assert(mirrorFocus.crowns==startCrowns-34+C.enemy.foot.bounty+25+22)
 	assert(M.startWave(mirrorFocus) and mirrorFocus.phase=="wave" and mirrorFocus.wave==2 and mirrorFocus.lastWaveBonus==0)
 	local mirrorReach=fixture({hero="Lumi",equip={charm="mirror"},gear={mirror={level=3,style="reach"}}},{{kind="foot",lane=1,pos=.999}})
 	M.tick(mirrorReach,.1) -- 1 heart breach still qualifies for Reach (+15 crowns at L2+)
@@ -270,6 +276,63 @@ do
 	local vb=M.view(wb)
 	assert(vb.boss~=nil and vb.boss.maxHp==math.ceil(C.enemy.witch.hp*C.hpScale(6)) and vb.boss.lane==1 and vb.boss.copyIn and vb.boss.copyIn>0)
 	assert(vb.waveTotal==1 and vb.waveRemaining==1)
+end
+
+-- Hordes and wave controls: packs, early calls, game speed, auto-start, targeting.
+do
+	-- Packs: a pack foe's slot sends several, a short gap apart, on one lane.
+	local s=first("Briar")
+	assert(M.place(s,2,"archer"))
+	local q=s.queue
+	assert(q[1].kind=="foot" and q[2].kind=="foot" and q[1].lane==q[2].lane and math.abs((q[2].time-q[1].time)-C.packGap)<1e-6)
+	for i=2,#q do assert(q[i].time>=q[i-1].time) end
+	local counts=C.waveCounts(#C.waves)
+	local witches=0
+	for _,row in ipairs(counts) do if row[1]=="witch" then witches=row[2] end end
+	assert(witches==1)
+	-- Calling early: not before every foe of the wave is on the road; then +bonus and the next wave.
+	assert(not M.startWave(s))
+	for _=1,400 do M.tick(s,.1) if s.spawnIndex>#s.queue then break end end
+	assert(s.phase=="wave" and s.spawnIndex>#s.queue)
+	local before,left=s.crowns,#s.enemies
+	assert(M.view(s).canCall and M.view(s).callBonus==C.earlyCallBonus)
+	assert(M.startWave(s) and s.wave==2 and s.crowns==before+C.earlyCallBonus and #s.enemies==left)
+	-- Skipping a break pays a crown per second skipped.
+	local b=fixture({},{{kind="foot",lane=1,pos=.40,hp=1}})
+	assert(M.place(b,2,"archer"))
+	M.tick(b,.1)
+	assert(b.phase=="build")
+	local beforeSkip=b.crowns
+	local secs=math.ceil(b.buildUntil-b.now)
+	assert(M.startWave(b) and b.crowns==beforeSkip+secs and b.earlyCrowns==secs)
+	-- Speed and auto-start.
+	local v=first("Lumi")
+	assert(not M.setSpeed(v,5) and not M.setSpeed(v,"2") and M.setSpeed(v,3) and v.speed==3 and M.view(v).speed==3)
+	assert(not M.setAuto(v,"yes") and M.setAuto(v,true) and v.auto and M.view(v).auto)
+	local a=fixture({},{{kind="foot",lane=1,pos=.40,hp=1}})
+	assert(M.setAuto(a,true) and M.place(a,2,"archer"))
+	M.tick(a,.1)
+	assert(a.phase=="build" and math.abs((a.buildUntil-a.now)-C.autoBreak)<.11)
+	local late=fixture({},{{kind="foot",lane=1,pos=.40,hp=1}})
+	assert(M.place(late,2,"archer"))
+	M.tick(late,.1)
+	assert(late.buildUntil-late.now>10 and M.setAuto(late,true) and late.buildUntil-late.now<=C.autoBreak)
+	-- Targeting orders pick different foes in range.
+	-- Pad 2 sits at lane progress .40: foe 4 is furthest along, 1 is last, 2 has the most
+	-- health and 3 is closest to the tower.
+	assert(select(2,C.pad(2))==.40)
+	local function shotAt(mode)
+		local t=fixture({},{{kind="foot",lane=1,pos=.28,hp=50},{kind="foot",lane=1,pos=.33,hp=95},{kind="foot",lane=1,pos=.41,hp=40},{kind="foot",lane=1,pos=.50,hp=60}})
+		assert(M.place(t,2,"archer"))
+		if mode then assert(M.setTarget(t,2,mode)) end
+		M.tick(t,.1)
+		return t.towers[2].target, M.view(t).towers["2"].mode
+	end
+	local firstT,firstMode=shotAt(nil)
+	assert(firstT==4 and firstMode=="first")
+	assert(shotAt("last")==1 and shotAt("strong")==2 and shotAt("close")==3)
+	local bad=fixture({},{})
+	assert(M.place(bad,2,"archer") and not M.setTarget(bad,2,"random") and not M.setTarget(bad,3,"last"))
 end
 
 -- Phase 4: loadouts, limits, Tier 3 paths, troops, support towers and new foes.
@@ -331,7 +394,7 @@ do
 	assert(M.place(f,2,"archer") and M.place(f,10,"fountain"))
 	local before=f.crowns
 	M.tick(f,.1)
-	assert(f.phase=="build" and f.lastIncome==12 and f.crowns==before+5+25+12 and M.view(f).lastIncome==12)
+	assert(f.phase=="build" and f.lastIncome==12 and f.crowns==before+C.enemy.foot.bounty+25+12 and M.view(f).lastIncome==12)
 	-- Rose Steel: damage towers hit 10% harder.
 	local r=fixture({hero="Lumi",nodes={ballista=true,rosesteel=true}},{{kind="foot",lane=1,pos=.40}})
 	assert(M.place(r,2,"archer"))
@@ -388,4 +451,4 @@ do
 	assert(math.abs(L.studsPerPos(1)-L.studsPerPos(2))<1e-6)
 end
 
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads and 3D walking posts")
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting")

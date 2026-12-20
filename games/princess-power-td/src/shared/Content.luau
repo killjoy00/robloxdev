@@ -171,14 +171,17 @@ function C.sellRefund(id: string, tier: number?): number
 end
 -- `atk` is damage per second against knights; flying foes ignore knights, hedges and guards;
 -- `unblockable` foes float past knights but can still be slowed.
+-- Foes arrive in packs: each slot in a wave's mix sends `pack` of that foe, close
+-- together (bosses come alone). Pack foes are weaker one by one, so waves are hordes.
+C.packGap = .8 -- seconds between foes in one pack
 C.enemy = {
-	foot = {name="Thistle Foe", hp=24, speed=.034, bounty=5, color="#B683C5", atk=4},
-	runner = {name="Briar Runner", hp=19, speed=.07, bounty=5, color="#E9929D", atk=3},
-	armor = {name="Mirror Knight", hp=48, speed=.028, bounty=9, color="#9AAAC8", armored=true, atk=8},
-	shade = {name="Mirror Shade", hp=44, speed=.038, bounty=8, color="#A08EDB", concealed=true, atk=5},
+	foot = {name="Thistle Foe", hp=22, speed=.034, bounty=2, color="#B683C5", atk=3, pack=3},
+	runner = {name="Briar Runner", hp=17, speed=.07, bounty=2, color="#E9929D", atk=2, pack=3},
+	armor = {name="Mirror Knight", hp=56, speed=.028, bounty=5, color="#9AAAC8", armored=true, atk=6, pack=2},
+	shade = {name="Mirror Shade", hp=48, speed=.038, bounty=4, color="#A08EDB", concealed=true, atk=4, pack=2},
 	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF", unblockable=true},
 	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8", unblockable=true},
-	moth = {name="Moth Swarm", hp=16, speed=.05, bounty=4, color="#E6D7A8", flying=true},
+	moth = {name="Moth Swarm", hp=11, speed=.05, bounty=1, color="#E6D7A8", flying=true, pack=4},
 	ogre = {name="Thorn Ogre", hp=260, speed=.018, bounty=26, color="#8FA36B", atk=24, smash=true},
 	healer = {name="Mirror Healer", hp=60, speed=.03, bounty=12, color="#F2B5D4", atk=3, healer=true},
 }
@@ -192,23 +195,45 @@ C.chapters = {
 	{name="The Mirror Witch", first=11, last=15},
 }
 C.waves = {
-	{n=7, gap=4.3, mix={"foot"}, note="A small wave on both lanes."},
-	{n=8, gap=4.2, mix={"foot","runner","foot"}, note="Runners slip through gaps. Cover the other lane before starting."},
-	{n=10, gap=4.0, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Mage."},
-	{n=10, gap=3.8, mix={"armor","foot","shade","runner"}, note="Shades hide until close. A Little Lantern can reveal them sooner."},
-	{n=12, gap=3.4, mix={"moth","foot","moth","runner"}, note="Moth Swarms fly over knights and hedges. Archers and mages can hit them."},
-	{n=11, gap=3.6, mix={"shade","armor","runner","foot"}, note="Fast clusters arrive together. Place a Mage near a Hedge."},
-	{n=12, gap=3.4, mix={"foot","healer","armor","foot"}, note="Mirror Healers mend nearby foes. Pick them off from range."},
-	{n=8, gap=5.0, mix={"ogre","foot","foot"}, note="Thorn Ogres smash knights. Slow and stall them first."},
-	{n=14, gap=3.0, mix={"moth","runner","moth","armor","healer"}, note="Air and ground together. Balance your towers."},
-	{n=13, gap=3.2, mix={"armor","ogre","shade","healer","runner"}, note="Chapter finale: two roads of heavy foes."},
-	{n=26, gap=1.6, mix={"runner","runner","moth","runner","shade"}, note="Night falls: a runner rush. Knights hold the crowd that slips past slows."},
-	{n=14, gap=3.0, mix={"armor","healer","ogre","armor"}, note="An armored march with healers behind."},
-	{n=26, gap=1.6, mix={"runner","moth","runner","healer","runner"}, note="Wings above, runners below."},
-	{n=22, gap=2.0, mix={"ogre","runner","armor","runner","healer","runner"}, note="The last stand before the Witch."},
-	{n=24, gap=1.9, mix={"runner","armor","runner","shade","healer"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},
+	{n=7, gap=3.44, mix={"foot"}, note="A small wave on both lanes."},
+	{n=8, gap=3.36, mix={"foot","runner","foot"}, note="Runners slip through gaps. Cover the other lane before starting."},
+	{n=10, gap=3.2, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Mage."},
+	{n=10, gap=3.04, mix={"armor","foot","shade","runner"}, note="Shades hide until close. A Little Lantern can reveal them sooner."},
+	{n=12, gap=2.72, mix={"moth","foot","moth","runner"}, note="Moth Swarms fly over knights and hedges. Archers and mages can hit them."},
+	{n=11, gap=2.88, mix={"shade","armor","runner","foot"}, note="Fast clusters arrive together. Place a Mage near a Hedge."},
+	{n=12, gap=2.72, mix={"foot","healer","armor","foot"}, note="Mirror Healers mend nearby foes. Pick them off from range."},
+	{n=8, gap=4, mix={"ogre","foot","foot"}, note="Thorn Ogres smash knights. Slow and stall them first."},
+	{n=14, gap=2.4, mix={"moth","runner","moth","armor","healer"}, note="Air and ground together. Balance your towers."},
+	{n=13, gap=2.56, mix={"armor","ogre","shade","healer","runner"}, note="Chapter finale: two roads of heavy foes."},
+	{n=26, gap=1.28, mix={"runner","runner","moth","runner","shade"}, note="Night falls: a runner rush. Knights hold the crowd that slips past slows."},
+	{n=14, gap=2.4, mix={"armor","healer","ogre","armor"}, note="An armored march with healers behind."},
+	{n=26, gap=1.28, mix={"runner","moth","runner","healer","runner"}, note="Wings above, runners below."},
+	{n=22, gap=1.6, mix={"ogre","runner","armor","runner","healer","runner"}, note="The last stand before the Witch."},
+	{n=24, gap=1.52, mix={"runner","armor","runner","shade","healer"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},
 }
 -- Foes grow tougher each wave.
+-- Game speeds a player can pick, and the targeting orders an attacking tower can use.
+C.speeds = {1, 2, 3}
+C.targetModes = {"first", "last", "strong", "close"}
+C.targetNames = {first = "First", last = "Last", strong = "Strongest", close = "Closest"}
+C.earlyCallBonus = 15 -- crowns for calling the next wave while foes are still on the road
+C.autoBreak = 4 -- seconds between waves with auto-start on (16 otherwise)
+
+-- Foe counts in a wave: {kind, count} pairs in first-seen order, for the wave preview.
+function C.waveCounts(wave: number): {{any}}
+	local row = C.waves[wave]
+	local out, index = {}, {}
+	if not row then return out end
+	for i = 1, row.n do
+		local kind = row.mix[(i - 1) % #row.mix + 1]
+		if wave == #C.waves and i == 4 then kind = "witch" end
+		local n = if kind == "witch" then 1 else (C.enemy[kind].pack or 1)
+		if not index[kind] then table.insert(out, {kind, 0}); index[kind] = #out end
+		out[index[kind]][2] += n
+	end
+	return out
+end
+
 function C.hpScale(wave: number): number
 	return 1 + math.max(0, wave - 2) * .65
 end

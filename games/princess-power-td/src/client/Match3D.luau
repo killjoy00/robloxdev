@@ -105,18 +105,20 @@ function Match3D:buildHud()
 	self.gui = gui
 	self.scale = make("UIScale", gui, {})
 	-- Top status panel.
-	local top = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 6), Size = UDim2.fromOffset(560, 60),
+	local top = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 6), Size = UDim2.fromOffset(560, 80),
 		BackgroundColor3 = color.plate, BackgroundTransparency = .12, BorderSizePixel = 0}), 12)
 	stroke(top)
 	self.stat = text(top, {Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 4), TextColor3 = color.gold, TextSize = 18})
 	self.note = text(top, {Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 32), Font = Enum.Font.Gotham, TextSize = 13})
-	self.boss = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 72), Size = UDim2.fromOffset(360, 20),
+	-- Next wave preview: which foes, and how many.
+	self.previewText = text(top, {Size = UDim2.new(1, -16, 0, 18), Position = UDim2.fromOffset(8, 56), Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = color.muted})
+	self.boss = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 92), Size = UDim2.fromOffset(360, 20),
 		BackgroundColor3 = hex("322347"), BorderSizePixel = 0, Visible = false}), 6)
 	stroke(self.boss)
 	self.bossFill = corner(make("Frame", self.boss, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("F09EEF"), BorderSizePixel = 0}), 6)
 	self.bossText = text(self.boss, {Size = UDim2.fromScale(1, 1), TextSize = 12, TextColor3 = color.dark})
 	-- Wave and boss banner.
-	self.bannerFrame = corner(make("CanvasGroup", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 100), Size = UDim2.fromOffset(440, 74),
+	self.bannerFrame = corner(make("CanvasGroup", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 120), Size = UDim2.fromOffset(440, 74),
 		BackgroundColor3 = color.plate, BackgroundTransparency = .1, BorderSizePixel = 0, GroupTransparency = 1}), 14)
 	stroke(self.bannerFrame, color.pink, 1.5)
 	self.bannerTitle = text(self.bannerFrame, {Size = UDim2.new(1, -20, 0, 38), Position = UDim2.fromOffset(10, 6), TextSize = 28, Font = Enum.Font.GothamBlack, TextColor3 = color.pink})
@@ -131,6 +133,9 @@ function Match3D:buildHud()
 	end
 	self.royalButton = smallButton("Royal View", 6, function() self:toggleRoyal() end)
 	self.retreatButton = smallButton("Retreat", 48, function() self:retreat() end)
+	-- Wave controls: game speed and auto-start for the next wave.
+	self.speedButton = smallButton("Speed 1x", 96, function() self:cycleSpeed() end)
+	self.autoButton = smallButton("Auto waves: Off", 138, function() self:toggleAuto() end)
 	-- Bottom hotbar.
 	local bar = make("Frame", gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -10), Size = UDim2.fromOffset(7 * 104 + 6 * 6, 70), BackgroundTransparency = 1})
 	make("UIListLayout", bar, {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center})
@@ -175,6 +180,7 @@ function Match3D:buildHud()
 	self.upgradeButton = panelButton(12, 104, function() self:upgradeInspected("a") end)
 	self.pathButton = panelButton(124, 104, function() self:upgradeInspected("b") end)
 	self.sellButton = panelButton(124, 104, function() if self.inspect then self.send("sell", self.inspect) end end)
+	self.targetButton = panelButton(12, 216, function() self:cycleTarget() end)
 	local close = corner(make("TextButton", panel, {Position = UDim2.new(1, -36, 0, 8), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = color.card, BorderSizePixel = 0,
 		Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = color.text, Text = "X"}), 8)
 	close.Activated:Connect(function() self.inspect = nil; self:refresh() end)
@@ -224,6 +230,9 @@ function Match3D:bindInput()
 		{"Sell", {K.X}, function() if self.inspect then self.send("sell", self.inspect) end end},
 		{"NextWave", {K.Q, K.ButtonL2}, function() self:nextWave() end},
 		{"RoyalView", {K.R, K.ButtonL1}, function() self:toggleRoyal() end},
+		{"GameSpeed", {K.Z, K.ButtonR2}, function() self:cycleSpeed() end},
+		{"AutoWaves", {K.C}, function() self:toggleAuto() end},
+		{"Targeting", {K.T}, function() self:cycleTarget() end},
 		{"Close", {K.ButtonB, K.Backspace}, function() self.inspect = nil; self.preview = nil; self:refresh() end},
 	}
 	local function guarded(fn)
@@ -398,7 +407,25 @@ end
 
 function Match3D:nextWave()
 	local m = self.state and self.state.match
-	if m and m.phase == "build" then self.send("wave") end
+	if m and m.canCall then self.send("wave") end
+end
+function Match3D:cycleSpeed()
+	local m = self.state and self.state.match
+	if not m then return end
+	local at = table.find(C.speeds, m.speed or 1) or 1
+	self.send("speed", tostring(C.speeds[at % #C.speeds + 1]))
+end
+function Match3D:toggleAuto()
+	local m = self.state and self.state.match
+	if m then self.send("auto", if m.auto then "off" else "on") end
+end
+-- Cycle the inspected tower's targeting order: First, Last, Strongest, Closest.
+function Match3D:cycleTarget()
+	local m = self.state and self.state.match
+	local t = m and self.inspect and m.towers[tostring(self.inspect)]
+	if not t or not C.towerStats(t.kind, t.tier, t.path).damage then return end
+	local at = table.find(C.targetModes, t.mode or "first") or 1
+	self.send("target", self.inspect, C.targetModes[at % #C.targetModes + 1])
 end
 
 function Match3D:retreat()
@@ -546,8 +573,8 @@ function Match3D:banner(title, sub)
 	self.bannerToken = (self.bannerToken or 0) + 1
 	local token = self.bannerToken
 	b.GroupTransparency = 1
-	b.Position = UDim2.new(.5, 0, 0, 112)
-	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, 100)}):Play()
+	b.Position = UDim2.new(.5, 0, 0, 132)
+	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, 120)}):Play()
 	task.delay(2.8, function()
 		if self.bannerToken == token and b.Parent then TweenService:Create(b, TweenInfo.new(.5), {GroupTransparency = 1}):Play() end
 	end)
@@ -798,7 +825,9 @@ function Match3D:renderEnemies(m)
 			local model, info = Models.enemy(e.kind, e.hidden)
 			local fill = self:healthBar(info.body, info.top, e.kind, e.hidden)
 			model.Parent = self.folder
-			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6}
+			-- Each foe walks its own line across the road, so packs spread out sideways.
+			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6,
+				lateral = (math.random() - .5) * (L.roadWidth - 4.5)}
 			self.enemies[e.id] = v
 		end
 		v.target = e.pos
@@ -838,7 +867,7 @@ function Match3D:step(dt)
 		local info = v.info
 		local floats = info.lift > 0
 		local bob = if floats then math.sin(t * 2 + v.seed) * .6 else math.abs(math.sin(t * 8 + v.seed)) * .5
-		local at = Vector3.new(x, Y + .3 + info.ground + info.lift + bob, z)
+		local at = Vector3.new(x - dz * (v.lateral or 0), Y + .3 + info.ground + info.lift + bob, z + dx * (v.lateral or 0))
 		local wobble = if floats then 0 else math.sin(t * 8 + v.seed) * .1
 		local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)) * CFrame.Angles(math.rad(-info.lean), 0, wobble)
 		v.model:PivotTo(cf)
@@ -906,12 +935,29 @@ function Match3D:refresh()
 	local ready = tiara and tiara.power and m.cast <= 0 and m.phase == "wave" and not m.away
 	tc.button.BackgroundColor3 = if ready then hex("7E5AA3") else color.card
 	local wc = self.cards.wave
-	wc.title.Text = "Next wave"
-	wc.sub.Text = if m.phase == "build" then "Skip " .. m.breakTime .. "s break" elseif m.phase == "first" then "Build first" else "In progress"
+	wc.title.Text = if m.phase == "wave" then "Call early" else "Next wave"
+	wc.sub.Text = if m.canCall then "+" .. (m.callBonus or 0) .. " crowns" elseif m.phase == "first" then "Build first" elseif m.wave >= #C.waves then "Final wave" else "Wave arriving"
 	wc.hint.Text = if keys then "Q" elseif pad then "L2" else ""
-	wc.button.BackgroundColor3 = if m.phase == "build" then color.pink else color.card
-	wc.title.TextColor3 = if m.phase == "build" then color.dark else color.text
-	wc.sub.TextColor3 = if m.phase == "build" then color.dark else color.muted
+	wc.button.BackgroundColor3 = if m.canCall then color.pink else color.card
+	wc.title.TextColor3 = if m.canCall then color.dark else color.text
+	wc.sub.TextColor3 = if m.canCall then color.dark else color.muted
+	-- Wave controls and the next wave preview.
+	self.speedButton.Text = "Speed " .. (m.speed or 1) .. "x" .. (if keys then "  (Z)" else "")
+	self.speedButton.BackgroundColor3 = if (m.speed or 1) > 1 then color.pink else color.card
+	self.speedButton.TextColor3 = if (m.speed or 1) > 1 then color.dark else color.text
+	self.autoButton.Text = "Auto waves: " .. (if m.auto then "On" else "Off") .. (if keys then "  (C)" else "")
+	self.autoButton.BackgroundColor3 = if m.auto then color.pink else color.card
+	self.autoButton.TextColor3 = if m.auto then color.dark else color.text
+	if m.preview and #m.preview > 0 then
+		local parts = {}
+		for _, row in ipairs(m.preview) do
+			local foe = C.enemy[row[1]]
+			table.insert(parts, row[2] .. " " .. (if foe then foe.name else row[1]))
+		end
+		self.previewText.Text = "Next wave: " .. table.concat(parts, ", ")
+	else
+		self.previewText.Text = if m.wave >= #C.waves then "Final wave: defeat the Mirror Witch!" else ""
+	end
 	-- Hint line.
 	local def = C.towers[self.selected]
 	local verb = if pad then "Press X on a rose pad" elseif keys then "Click a rose pad, or stand on one and press E," else "Tap a rose pad twice"
@@ -948,7 +994,12 @@ function Match3D:refresh()
 			self.upgradeButton.Text = "Max tier"
 			afford(self.upgradeButton, nil)
 		end
-		self.panel.Size = UDim2.fromOffset(240, if tier == 2 then 222 else 168)
+		local shoots = C.towerStats(t.kind, tier, t.path).damage ~= nil
+		self.targetButton.Visible = shoots
+		self.targetButton.Position = UDim2.fromOffset(12, if tier == 2 then 216 else 164)
+		self.targetButton.Size = UDim2.fromOffset(216, 38)
+		self.targetButton.Text = "Target: " .. C.targetNames[t.mode or "first"] .. (if keys then "  (T)" else "")
+		self.panel.Size = UDim2.fromOffset(240, (if tier == 2 then 222 else 168) + (if shoots then 46 else 0))
 		self.sellButton.Position = if tier == 2 then UDim2.fromOffset(12, 162) else UDim2.fromOffset(124, 100)
 		self.sellButton.Size = if tier == 2 then UDim2.fromOffset(216, 48) else UDim2.fromOffset(104, 56)
 		self.sellButton.Text = "Sell\n+" .. C.sellRefund(t.kind, t.tier) .. " crowns"

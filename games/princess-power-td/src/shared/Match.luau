@@ -18,7 +18,7 @@ function M.new(profile, seed)
 	return {
 		profile=p, phase="first", wave=0, cleared=0, now=0,
 		rng=(seed or 140)%2147483646+1, nextId=0, enemies={}, towers={}, squads={}, charges={},
-		crowns=112, gate=maxGate, maxGate=maxGate, post=2, lastPost=2,
+		crowns=112, gate=maxGate, maxGate=maxGate, post=2, lastPost=2, speed=1, auto=false, earlyCrowns=0,
 		castReady=0, moveReady=0, enteredPost=0, waveLeak=0, lastWaveBonus=0, lastIncome=0,
 		prettyHits=0, clones=0, losses=0,
 	}
@@ -30,6 +30,7 @@ local function gear(s,slot)
 	return id,g.level,g.style
 end
 local function stats(t) return C.towerStats(t.kind,t.tier,t.path) end
+-- Each slot of the wave's mix sends a pack of that foe down one lane, close together.
 local function rollWave(s,row)
 	local out={}
 	local firstLane=pick(s,2)
@@ -40,8 +41,12 @@ local function rollWave(s,row)
 		local lane=if i%4==1 or i%4==2 then firstLane else 3-firstLane
 		if s.wave==1 and i==1 then lane=1 end
 		if s.wave==1 and i==2 then lane=2 end
-		table.insert(out,{lane=lane,kind=kind,time=(i-1)*row.gap})
+		local size=if kind=="witch" then 1 else (C.enemy[kind].pack or 1)
+		for j=1,size do
+			table.insert(out,{lane=lane,kind=kind,time=(i-1)*row.gap+(j-1)*C.packGap})
+		end
 	end
+	table.sort(out,function(a,b) return a.time<b.time end)
 	return out
 end
 local function launch(s)
@@ -55,9 +60,41 @@ local function launch(s)
 	s.lastWaveBonus=0
 	s.lastIncome=0
 end
+-- Start the next wave now. In the break, every second skipped pays a crown; during a
+-- wave, once all its foes are on the road, calling the next one early pays a bonus.
 function M.startWave(s)
-	if s.phase~="build" then return false,"The next wave is not ready." end
-	launch(s)
+	if s.phase=="build" then
+		local bonus=math.max(0,math.ceil(s.buildUntil-s.now))
+		s.crowns+=bonus
+		s.earlyCrowns=bonus
+		launch(s)
+		return true
+	end
+	if s.phase=="wave" and s.spawnIndex>#s.queue and s.wave<#C.waves then
+		s.crowns+=C.earlyCallBonus
+		s.earlyCrowns=C.earlyCallBonus
+		launch(s)
+		return true
+	end
+	return false,"The next wave is not ready."
+end
+function M.setSpeed(s,speed)
+	if not live(s) or not table.find(C.speeds,speed) then return false,"Choose a game speed." end
+	s.speed=speed
+	return true
+end
+function M.setAuto(s,on)
+	if not live(s) or type(on)~="boolean" then return false,"Choose auto-start on or off." end
+	s.auto=on
+	if on and s.phase=="build" then s.buildUntil=math.min(s.buildUntil,s.now+C.autoBreak) end
+	return true
+end
+function M.setTarget(s,pad,mode)
+	if not live(s) or not validPad(pad) then return false,"Choose a marked post." end
+	local t=s.towers[pad]
+	if not t then return false,"No tower at that post." end
+	if not table.find(C.targetModes,mode) then return false,"Choose a targeting order." end
+	t.mode=mode
 	return true
 end
 
@@ -101,7 +138,7 @@ function M.place(s,pad,id)
 	if count>=def.limit then return false,"You can place up to "..def.limit.." "..def.name.."s." end
 	if s.crowns<def.cost then return false,"Not enough crowns." end
 	s.crowns-=def.cost
-	s.towers[pad]={kind=id,tier=1,ready=s.now,flash=-1,target=0}
+	s.towers[pad]={kind=id,tier=1,ready=s.now,flash=-1,target=0,mode="first"}
 	if def.knights then makeSquad(s,pad) end
 	if def.charge then s.towers[pad].nextCharge=s.now+3 end
 	if s.phase=="first" then launch(s) end
@@ -237,13 +274,21 @@ local function attack(s,pad,t)
 	local lane,pos=C.pad(pad)
 	local best=nil
 	local candidates={}
+	-- Targeting order: First (furthest along), Last, Strongest (most health) or Closest.
+	local mode=t.mode or "first"
+	local function better(e,b)
+		if mode=="last" then return e.pos<b.pos
+		elseif mode=="strong" then return e.hp>b.hp or (e.hp==b.hp and e.pos>b.pos)
+		elseif mode=="close" then return math.abs(e.pos-pos)<math.abs(b.pos-pos)
+		else return e.pos>b.pos end
+	end
 	for _,e in ipairs(s.enemies) do
 		if e.hp>0 and e.lane==lane and math.abs(e.pos-pos)<=st.range and (def.reveal or revealed(s,e)) and canHit(def,e) then
 			table.insert(candidates,e)
 			local foe=C.enemy[e.kind]
 			local priority=def.airFirst and (foe.flying or foe.unblockable)
 			local bestPriority=best and def.airFirst and (C.enemy[best.kind].flying or C.enemy[best.kind].unblockable)
-			if not best or (priority and not bestPriority) or (priority==bestPriority and e.pos>best.pos) then best=e end
+			if not best or (priority and not bestPriority) or (priority==bestPriority and better(e,best)) then best=e end
 		end
 	end
 	if not best then return end
@@ -491,7 +536,7 @@ function M.tick(s,dt)
 			s.lastIncome=income
 			s.crowns+=25+bonus+income
 			s.phase="build"
-			s.buildUntil=s.now+16
+			s.buildUntil=s.now+(if s.auto then C.autoBreak else 16)
 		end
 	end
 end
@@ -512,7 +557,7 @@ function M.view(s)
 		end
 	end
 	-- String keys avoid sparse numeric-key table serialization.
-	for i,t in pairs(s.towers) do tview[tostring(i)]={kind=t.kind,tier=t.tier or 1,path=t.path,flash=t.flash>s.now,target=t.target} end
+	for i,t in pairs(s.towers) do tview[tostring(i)]={kind=t.kind,tier=t.tier or 1,path=t.path,flash=t.flash>s.now,target=t.target,mode=t.mode or "first"} end
 	for i,sq in pairs(s.squads) do
 		local knights={}
 		for k,kn in ipairs(sq.knights) do knights[k]=if kn.hp>0 then kn.hp/kn.maxHp else 0 end
@@ -534,7 +579,10 @@ function M.view(s)
 		pulsePost=if pulseActive then s.pulse.post else nil,
 		lingerPost=lingerPost,bootsSettled=bootsSettled,bootsReach=bootsSettled and shoeStyle=="reach",
 		lastWaveBonus=s.lastWaveBonus,lastIncome=s.lastIncome,waveRemaining=waveRemaining,waveTotal=waveTotal,
-		chapter=C.chapterOf(math.max(1,s.wave)),
+		chapter=C.chapterOf(math.max(1,s.wave)),speed=s.speed,auto=s.auto,earlyCrowns=s.earlyCrowns,
+		canCall=s.phase=="build" or (s.phase=="wave" and s.spawnIndex>#s.queue and s.wave<#C.waves),
+		callBonus=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else C.earlyCallBonus,
+		preview=if s.wave<#C.waves then C.waveCounts(s.wave+1) else nil,
 		breakTime=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else 0}
 end
 return M

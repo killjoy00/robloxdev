@@ -796,20 +796,9 @@ local function buildDressingRoom(world: Instance)
 	station(room, cf, "begin", "Mirror Portal", "Defend Moonrose Castle", rgb(201, 166, 242))
 end
 
-function W.build(): Model
-	local old = workspace:FindFirstChild("MoonroseCastle")
-	if old then old:Destroy() end
-	local world = Instance.new("Model")
-	world.Name = "MoonroseCastle"
-	buildTerrain(world)
-	buildRoads(world)
-	buildPads(world)
-	buildCastle(world)
-	buildScenery(world)
-	buildRoadLamps(world)
-	buildDressingRoom(world)
-	world.Parent = workspace
-	-- Twilight lighting; matches darken it wave by wave.
+-- Twilight lighting; matches darken it wave by wave. The place file carries the same
+-- settings (default.project.json), so players never see default daylight first.
+local function applyLighting()
 	Lighting.ClockTime = 17.4
 	Lighting.Brightness = 1.8
 	Lighting.ExposureCompensation = -.25
@@ -851,6 +840,22 @@ function W.build(): Model
 	effect("BloomEffect", {Intensity = .25, Size = 18, Threshold = 2.2})
 	effect("ColorCorrectionEffect", {Saturation = .22, Contrast = .16, Brightness = -.04, TintColor = rgb(255, 246, 250)})
 	effect("SunRaysEffect", {Intensity = .04, Spread = .5})
+end
+
+function W.build(): Model
+	applyLighting()
+	local old = workspace:FindFirstChild("MoonroseCastle")
+	if old then old:Destroy() end
+	local world = Instance.new("Model")
+	world.Name = "MoonroseCastle"
+	buildTerrain(world)
+	buildRoads(world)
+	buildPads(world)
+	buildCastle(world)
+	buildScenery(world)
+	buildRoadLamps(world)
+	buildDressingRoom(world)
+	world.Parent = workspace
 	return world
 end
 
