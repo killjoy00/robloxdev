@@ -16,27 +16,27 @@ local terrain = workspace.Terrain
 
 local function rgb(r: number, g: number, b: number): Color3 return Color3.fromRGB(r, g, b) end
 local palette = {
-	grass = rgb(150, 205, 122),
-	road = rgb(222, 196, 206),
-	stone = rgb(238, 226, 236),
-	stoneShade = rgb(212, 196, 218),
-	roof = rgb(222, 120, 170),
+	grass = rgb(118, 176, 100),
+	road = rgb(196, 172, 166),
+	stone = rgb(222, 204, 200),
+	stoneShade = rgb(184, 164, 178),
+	roof = rgb(196, 88, 146),
 	roofDeep = rgb(186, 92, 146),
 	door = rgb(150, 92, 120),
-	pad = rgb(246, 176, 214),
-	padRim = rgb(255, 228, 244),
+	pad = rgb(244, 196, 220),
+	padRim = rgb(236, 220, 226),
 	water = rgb(132, 178, 230),
 	trunk = rgb(122, 88, 96),
 	leaf = rgb(108, 168, 112),
 	blossom = rgb(246, 186, 214),
 	rose = rgb(236, 110, 160),
 	enemyGate = rgb(74, 56, 98),
-	dais = rgb(214, 192, 240),
-	gold = rgb(246, 208, 138),
-	marble = rgb(250, 242, 248),
-	marblePink = rgb(242, 212, 230),
-	velvet = rgb(138, 74, 140),
-	carpet = rgb(204, 96, 152),
+	dais = rgb(184, 156, 214),
+	gold = rgb(232, 186, 106),
+	marble = rgb(238, 226, 224),
+	marblePink = rgb(206, 140, 170),
+	velvet = rgb(118, 58, 124),
+	carpet = rgb(168, 52, 112),
 	glow = rgb(255, 222, 172),
 }
 local flowerColors = {rgb(246, 140, 186), rgb(255, 236, 150), rgb(196, 170, 246), rgb(255, 255, 255), rgb(255, 176, 140)}
@@ -172,15 +172,15 @@ local function buildTerrain()
 		local pts = l.points
 		for i = 2, #pts do
 			local a, b = Vector3.new(pts[i - 1][1], Y - 2, pts[i - 1][2]), Vector3.new(pts[i][1], Y - 2, pts[i][2])
-			terrain:FillBlock(CFrame.lookAt((a + b) / 2, b), Vector3.new(L.roadWidth, 4.3, (b - a).Magnitude), Enum.Material.Cobblestone)
+			terrain:FillBlock(CFrame.lookAt((a + b) / 2, b), Vector3.new(L.roadWidth + 2, 4, (b - a).Magnitude), Enum.Material.Ground)
 		end
 		for i = 1, #pts do
-			terrain:FillCylinder(CFrame.new(pts[i][1], Y - 2, pts[i][2]), 4.3, L.roadWidth / 2, Enum.Material.Cobblestone)
+			terrain:FillCylinder(CFrame.new(pts[i][1], Y - 2, pts[i][2]), 4, L.roadWidth / 2 + 1, Enum.Material.Ground)
 		end
 	end
 	for i = 1, C.padCount do
 		local x, z = L.pad(i)
-		terrain:FillCylinder(CFrame.new(x, Y - 2, z), 4.2, L.padRadius + 1.6, Enum.Material.Ground)
+		terrain:FillCylinder(CFrame.new(x, Y - 2, z), 4, L.padRadius + 2.6, Enum.Material.Ground)
 	end
 	terrain:FillCylinder(CFrame.new(L.spawn.x, Y - 2, L.spawn.z), 4.2, 11, Enum.Material.Pavement)
 	terrain:FillBlock(CFrame.new(L.gate.x + 44, Y - 2, 0), Vector3.new(96, 4.2, 124), Enum.Material.Pavement)
@@ -189,7 +189,7 @@ local function buildTerrain()
 	terrain:FillBlock(CFrame.new(-90, Y - 3.4, 94), Vector3.new(170, 5.4, 46), Enum.Material.Water)
 	terrain:SetMaterialColor(Enum.Material.Grass, palette.grass)
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, palette.road)
-	terrain:SetMaterialColor(Enum.Material.Ground, rgb(176, 140, 128))
+	terrain:SetMaterialColor(Enum.Material.Ground, rgb(146, 118, 104))
 	terrain:SetMaterialColor(Enum.Material.Pavement, rgb(226, 214, 230))
 	terrain:SetMaterialColor(Enum.Material.Sand, rgb(240, 222, 196))
 	terrain.WaterColor = palette.water
@@ -210,8 +210,14 @@ local function buildRoads(world: Instance)
 	roads.Name = "Roads"
 	roads.Parent = world
 	for lane, l in ipairs(L.lanes) do
-		-- Low stone curbs along both edges.
+		-- A flat paved road, with round joints at the bends and low stone curbs.
 		local pts = l.points
+		for i = 2, #pts do
+			slab(roads, pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2], L.roadWidth, .5, Y, palette.road, "Road" .. lane).Material = Enum.Material.Cobblestone
+		end
+		for i = 1, #pts do
+			disc(roads, pts[i][1], pts[i][2], L.roadWidth, .5, Y, palette.road, "RoadJoint").Material = Enum.Material.Cobblestone
+		end
 		for i = 2, #pts do
 			local ax, az, bx, bz = pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2]
 			local dx, dz = bx - ax, bz - az
@@ -251,22 +257,30 @@ local function buildRoads(world: Instance)
 	end
 end
 
+-- Build plots: a raised stone platform with a step, a marble top (the Pad part the client
+-- highlights), a glowing inlay ring, and rose shrubs on the step.
 local function buildPads(world: Instance)
 	local pads = Instance.new("Folder")
 	pads.Name = "Pads"
 	pads.Parent = world
+	local top = L.padTop
 	for i = 1, C.padCount do
 		local x, z = L.pad(i)
-		disc(pads, x, z, L.padRadius * 2 + 1.4, .4, Y + .2, palette.padRim, "Rim" .. i).Material = Enum.Material.Marble
-		local p = disc(pads, x, z, L.padRadius * 2, .6, Y + .3, palette.pad, "Pad" .. i)
-		p.Material = Enum.Material.Neon
-		p.Transparency = .25
+		disc(pads, x, z, L.padRadius * 2 + 4, top * .5, Y + top * .25, palette.stoneShade, "Step" .. i).Material = Enum.Material.Cobblestone
+		disc(pads, x, z, L.padRadius * 2 + 1.6, top - .2, Y + (top - .2) / 2, palette.stone, "Plinth" .. i).Material = Enum.Material.Brick
+		disc(pads, x, z, L.padRadius * 2 + 2, .25, Y + top - .2, palette.gold, "PlinthTrim" .. i).Material = Enum.Material.Metal
+		local glow = disc(pads, x, z, L.padRadius * 2 + .8, .14, Y + top - .02, palette.rose, "Inlay" .. i)
+		glow.Material = Enum.Material.Neon
+		glow.CanQuery = false
+		local p = disc(pads, x, z, L.padRadius * 2, .2, Y + top - .05, palette.pad, "Pad" .. i)
+		p.Material = Enum.Material.Marble
 		p:SetAttribute("Pad", i)
-		-- Four little rose posts around the rim.
+		-- Rose shrubs on the step, away from the road side.
 		for k = 0, 3 do
 			local a = k * math.pi / 2 + math.pi / 4
-			local rx, rz = x + math.cos(a) * (L.padRadius + .9), z + math.sin(a) * (L.padRadius + .9)
-			part(pads, {Name = "RimRose", Shape = Enum.PartType.Ball, Size = Vector3.one * .8, CFrame = CFrame.new(rx, Y + .6, rz), Color = palette.rose, CanCollide = false, CanQuery = false})
+			local rx, rz = x + math.cos(a) * (L.padRadius + 1.5), z + math.sin(a) * (L.padRadius + 1.5)
+			part(pads, {Name = "Shrub", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.2, 1.6), CFrame = CFrame.new(rx, Y + top * .5 + .45, rz), Color = palette.leaf, Material = Enum.Material.LeafyGrass, CanCollide = false, CanQuery = false})
+			part(pads, {Name = "ShrubRose", Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = CFrame.new(rx, Y + top * .5 + 1, rz), Color = palette.rose, CanCollide = false, CanQuery = false})
 		end
 	end
 end
@@ -526,7 +540,7 @@ local function chandelier(parent: Instance, x: number, z: number, y: number, siz
 		part(parent, {Name = "Crystal", Size = Vector3.new(.22, .6, .22), CFrame = CFrame.new(x + math.cos(a + .4) * 1.6 * size, y - 1, z + math.sin(a + .4) * 1.6 * size) * CFrame.Angles(0, math.rad(45), 0),
 			Color = rgb(236, 230, 255), Material = Enum.Material.Glass, Transparency = .2})
 	end
-	light(hub, "PointLight", rgb(255, 222, 190), 34, 1.4)
+	light(hub, "PointLight", rgb(255, 214, 176), 30, .8)
 end
 
 local function buildDressingRoom(world: Instance)
@@ -551,7 +565,7 @@ local function buildDressingRoom(world: Instance)
 		part(room, {Name = "Capital", Size = Vector3.new(2.8, .9, 2.8), CFrame = CFrame.new(x, floorY + 15.4, z), Color = gold, Material = Enum.Material.Metal})
 		local sconce = part(room, {Name = "Sconce", Shape = Enum.PartType.Ball, Size = Vector3.one * .9, CFrame = CFrame.new(x, floorY + 9, z + (if z < 0 then 1.3 elseif z > 0 then -1.3 else 0) + (if z == 0 then -1.3 else 0)),
 			Color = palette.glow, Material = Enum.Material.Neon})
-		light(sconce, "PointLight", palette.glow, 12, .7)
+		light(sconce, "PointLight", palette.glow, 12, .35)
 	end
 	local function garland(a: Vector3, b: Vector3)
 		for k = 0, 8 do
@@ -621,7 +635,7 @@ local function buildDressingRoom(world: Instance)
 	part(room, {Name = "GreatMirrorCrest", Shape = Enum.PartType.Ball, Size = Vector3.new(.8, 3, 3), CFrame = CFrame.new(143.4, floorY + 19, 0), Color = palette.roof, Material = Enum.Material.Metal})
 	for side = -1, 1, 2 do
 		local holder = part(room, {Name = "Spotlight", Size = Vector3.new(1, 1, 1.6), CFrame = CFrame.lookAt(Vector3.new(124, floorY + 15.6, side * 44), Vector3.new(132, floorY, 0)), Color = rgb(70, 56, 78), Material = Enum.Material.Metal})
-		local spot = light(holder, "SpotLight", rgb(255, 234, 246), 60, 2.4);
+		local spot = light(holder, "SpotLight", rgb(255, 234, 246), 60, 1.2);
 		(spot :: any).Angle = 26
 		-- Curtains framing the mirror.
 		part(room, {Name = "Curtain", Size = Vector3.new(.4, 17, 4), CFrame = CFrame.new(143, floorY + 8.6, side * 7.6), Color = palette.velvet, Material = Enum.Material.Fabric})
@@ -814,11 +828,12 @@ function W.build(): Model
 	world.Parent = workspace
 	-- Twilight lighting; matches darken it wave by wave.
 	Lighting.ClockTime = 17.4
-	Lighting.Brightness = 2.4
-	Lighting.OutdoorAmbient = rgb(160, 140, 170)
-	Lighting.Ambient = rgb(90, 74, 104)
-	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 1
+	Lighting.Brightness = 1.8
+	Lighting.ExposureCompensation = -.25
+	Lighting.OutdoorAmbient = rgb(140, 120, 150)
+	Lighting.Ambient = rgb(70, 58, 84)
+	Lighting.EnvironmentDiffuseScale = .5
+	Lighting.EnvironmentSpecularScale = .6
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = .35
 	-- Realistic lighting (what the retired Lighting.Technology "Future" mode gave), with
@@ -830,12 +845,12 @@ function W.build(): Model
 		Lighting.PrioritizeLightingQuality = true
 	end)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmo.Density = .28
-	atmo.Offset = .1
-	atmo.Color = rgb(244, 204, 224)
-	atmo.Decay = rgb(150, 118, 176)
-	atmo.Glare = .3
-	atmo.Haze = 1.2
+	atmo.Density = .3
+	atmo.Offset = .25
+	atmo.Color = rgb(226, 190, 210)
+	atmo.Decay = rgb(120, 96, 150)
+	atmo.Glare = 0
+	atmo.Haze = .3
 	atmo.Parent = Lighting
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
 	sky.SunAngularSize = 16
@@ -850,9 +865,9 @@ function W.build(): Model
 		for k, v in pairs(props) do (e :: any)[k] = v end
 		e.Parent = Lighting
 	end
-	effect("BloomEffect", {Intensity = .45, Size = 28, Threshold = 1.6})
-	effect("ColorCorrectionEffect", {Saturation = .16, Contrast = .08, Brightness = .02, TintColor = rgb(255, 244, 250)})
-	effect("SunRaysEffect", {Intensity = .08, Spread = .7})
+	effect("BloomEffect", {Intensity = .25, Size = 18, Threshold = 2.2})
+	effect("ColorCorrectionEffect", {Saturation = .22, Contrast = .16, Brightness = -.04, TintColor = rgb(255, 246, 250)})
+	effect("SunRaysEffect", {Intensity = .04, Spread = .5})
 	return world
 end
 

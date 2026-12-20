@@ -493,7 +493,7 @@ function Match3D:refreshHighlights()
 			local gl, gp = C.pad(ghostPad)
 			local rx, rz = L.point(gl, gp)
 			self.ghost = (Models.ghost(self.selected))
-			self.ghost:PivotTo(CFrame.lookAt(Vector3.new(gx, Y, gz), Vector3.new(rx, Y, rz)))
+			self.ghost:PivotTo(CFrame.lookAt(Vector3.new(gx, Y + L.padTop, gz), Vector3.new(rx, Y + L.padTop, rz)))
 			self.ghost.Parent = self.folder
 		end
 	end
@@ -522,12 +522,12 @@ end
 
 -- Twilight deepens each wave until the Witch arrives under the moon.
 local ambience = {
-	{ClockTime = 17.4, OutdoorAmbient = Color3.fromRGB(160, 140, 170), Brightness = 2.2},
-	{ClockTime = 17.8, OutdoorAmbient = Color3.fromRGB(165, 132, 168), Brightness = 2},
-	{ClockTime = 18.2, OutdoorAmbient = Color3.fromRGB(150, 120, 165), Brightness = 1.7},
-	{ClockTime = 18.6, OutdoorAmbient = Color3.fromRGB(130, 110, 165), Brightness = 1.3},
-	{ClockTime = 19.2, OutdoorAmbient = Color3.fromRGB(110, 100, 160), Brightness = 1},
-	{ClockTime = 20.4, OutdoorAmbient = Color3.fromRGB(95, 90, 150), Brightness = .8},
+	{ClockTime = 17.4, OutdoorAmbient = Color3.fromRGB(140, 120, 150), Brightness = 1.8},
+	{ClockTime = 17.8, OutdoorAmbient = Color3.fromRGB(140, 114, 150), Brightness = 1.6},
+	{ClockTime = 18.2, OutdoorAmbient = Color3.fromRGB(128, 106, 150), Brightness = 1.4},
+	{ClockTime = 18.6, OutdoorAmbient = Color3.fromRGB(114, 100, 152), Brightness = 1.15},
+	{ClockTime = 19.2, OutdoorAmbient = Color3.fromRGB(100, 94, 150), Brightness = .95},
+	{ClockTime = 20.4, OutdoorAmbient = Color3.fromRGB(90, 86, 144), Brightness = .8},
 }
 function Match3D:ambience(wave)
 	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), ambience[math.clamp(wave, 1, #ambience)]):Play()
@@ -670,7 +670,7 @@ function Match3D:renderTowers(m)
 			local x, z = L.pad(pad)
 			local lane, pos = C.pad(pad)
 			local rx, rz = L.point(lane, pos)
-			local root = CFrame.lookAt(Vector3.new(x, Y, z), Vector3.new(rx, Y, rz))
+			local root = CFrame.lookAt(Vector3.new(x, Y + L.padTop, z), Vector3.new(rx, Y + L.padTop, rz))
 			local model, info = Models.tower(t.kind, t.tier)
 			model:PivotTo(root)
 			model:SetAttribute("Pad", pad)
@@ -706,7 +706,7 @@ function Match3D:renderTroops(m)
 			local k = v.knights[i]
 			if not k then
 				local model, body = Models.knightUnit(hex(C.towers.knight.color))
-				k = {model = model, body = body, fill = self:healthBar(body, 2.2, "knight", false), spot = knightSpots[(i - 1) % #knightSpots + 1]}
+				k = {model = model, body = body, fill = self:healthBar(body, 3.4, "knight", false), spot = knightSpots[(i - 1) % #knightSpots + 1]}
 				v.knights[i] = k
 			end
 			k.alive = ratio > 0

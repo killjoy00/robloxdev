@@ -10,6 +10,7 @@ L.groundY = 1 -- top of the ground
 L.roadWidth = 12
 L.padInset = 14 -- road centre to pad centre, toward the middle of the map; clears the first bend
 L.padRadius = 5
+L.padTop = 1.4 -- height of a build plot's top above the ground; towers stand on it
 L.reach = 16 -- the princess stands at a post when within this of its pad centre
 L.castReach = 24 -- she may cast while within this of her post
 L.spawn = {x = -48, z = 0, fx = -1, fz = 0} -- royal dais, facing the roads
