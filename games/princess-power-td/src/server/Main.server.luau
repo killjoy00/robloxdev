@@ -12,6 +12,7 @@ local Poses=require(S.Poses)
 local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
+local Badges=require(script.Parent:WaitForChild("Badges"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
@@ -137,11 +138,12 @@ local function snapshot(e)
 	if match then match.away=e.away==true end
 	return {profile=if e.p then P.view(e.p) else nil,match=match,busy=e.busy or e.saving,
 		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
-		lastReward=e.lastReward,isStudio=not persistence,party=if e.match then nil else partySize()}
+		lastReward=e.lastReward,isStudio=not persistence,party=if e.match then nil else partySize(),daily=e.daily}
 end
 local function sync(player,e)
 	if player.Parent==Players then update:FireClient(player,snapshot(e)) end
 end
+local transact -- defined below; loadPlayer saves the daily reward with it
 local function loadPlayer(player,e)
 	if e.busy or e.p then return end
 	e.busy=true
@@ -157,8 +159,22 @@ local function loadPlayer(player,e)
 		e.message=if persistence then "" else "Studio test: progress isn't saved."
 	else e.message="Couldn't load your saved progress. Try again in a moment." end
 	sync(player,e)
+	if ok then
+		Badges.award(player,"welcome")
+		-- Today's daily reward (UTC day), saved before it's shown.
+		local today=math.floor(DateTime.now().UnixTimestamp/86400)
+		local claimed,_,reward=transact(player,e,function(p) return P.claimDaily(p,today) end)
+		if claimed and reward then
+			e.daily=reward
+			Analytics.earned(player,"Stitchstones",reward.stones,e.p.stones)
+			Analytics.earned(player,"Blueprints",reward.plans,e.p.plans)
+			Analytics.event(player,"DailyReward",reward.streak)
+			if reward.streak>=7 then Badges.award(player,"streak") end
+			sync(player,e)
+		end
+	end
 end
-local function transact(player,e,operation)
+function transact(player,e,operation)
 	local reason=nil
 	local meta=nil
 	if not store then
@@ -403,6 +419,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		e.message=if ok then "" else why
 		if ok then
 			if action=="level" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,id) end
+			if action=="hair" or action=="hairColor" then Badges.award(player,"stylist") end
 			if action=="buy" then Analytics.spent(player,"Blueprints",plans-e.p.plans,e.p.plans,id) end
 			redress(player,e)
 		end
@@ -442,6 +459,7 @@ Run.Heartbeat:Connect(function(dt)
 						if w==1 then Analytics.onboarding(p,4); Analytics.battle(p,e.runId,3)
 						elseif w==5 then Analytics.onboarding(p,5); Analytics.battle(p,e.runId,4)
 						elseif w==10 then Analytics.battle(p,e.runId,5) end
+						if w==8 then Badges.award(p,"halfway") end
 					end
 					e.loggedCleared=mine
 				end
@@ -449,6 +467,7 @@ Run.Heartbeat:Connect(function(dt)
 					e.loggedWin=true
 					Analytics.onboarding(p,6)
 					Analytics.battle(p,e.runId,6)
+					Badges.award(p,"victory")
 				end
 				if m.phase=="won" and not e.posed and pr and not pr.left then
 					-- The gate holds: she strikes her victory pose until she leaves.

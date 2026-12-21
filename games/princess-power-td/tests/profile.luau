@@ -103,6 +103,25 @@ assert(pink.hairColor=="candy" and pink.hair=="bun" and P.normalize(pink).hairCo
 assert(not P.action(fresh,"hairColor","plaid") and P.normalize({hairColor="plaid"}).hairColor=="chestnut")
 for _,id in ipairs(C.hairOrder) do assert(C.hairstyles[id] and C.hairstyles[id].best<=#C.waves) end
 for _,id in ipairs(C.hairColorOrder) do assert(C.hairColors[id]) end
+-- Daily rewards: once per UTC day, a streak on back-to-back days, day 1 again after a gap.
+local d0=P.normalize(nil)
+assert(d0.daily.day==0 and d0.daily.streak==0)
+local d1,_,r1=P.claimDaily(d0,20000)
+assert(d1 and r1.streak==1 and r1.stones==C.daily[1].stones and d1.stones==d0.stones+C.daily[1].stones)
+assert(P.claimDaily(d1,20000)==nil and P.claimDaily(d1,19999)==nil)
+local d=d1
+for day=20001,20007 do
+	local r
+	d,_,r=P.claimDaily(d,day)
+	assert(r.streak==day-19999 and r.stones==C.daily[math.min(r.streak,#C.daily)].stones)
+end
+assert(d.daily.streak==8 and d.plans>=1 and P.normalize(d).daily.streak==8 and P.view(d).daily.day==20007)
+local _,_,top=P.claimDaily(d,20008)
+assert(top.stones==C.daily[#C.daily].stones and top.plans==C.daily[#C.daily].plans)
+local gap,_,rg=P.claimDaily(d,20010)
+assert(rg.streak==1 and gap.daily.streak==1 and gap.daily.day==20010)
+assert(P.normalize({daily={day="x",streak=-3}}).daily.day==0 and P.normalize({daily={day="x",streak=-3}}).daily.streak==0)
+for _,key in ipairs(C.badgeOrder) do assert(C.badges[key] and type(C.badges[key].id)=="number") end
 -- Crowns beyond the first two unlock with the best run.
 do
 	local fresh=P.normalize(nil)
@@ -114,4 +133,4 @@ do
 	end
 	assert(P.normalize({best=3,hero="Sol"}).hero=="Sol" and P.normalize({best=2,hero="Sol"}).hero=="Briar")
 end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, crown unlocks")
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, crown unlocks")

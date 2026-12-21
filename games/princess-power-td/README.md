@@ -47,6 +47,10 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **First run.** Until a player has cleared a wave, a pink tip card under the status panel walks through the first battle (build a tower, cast the tiara, upgrade, stand near towers), and a pink gem bobs over the nearest free rose pad until the first tower is up.
 
+**Daily rewards.** The first visit each UTC day pays Stitchstones: 3, 3, 4, 4, 5, 5, then 6 and a Blueprint on day 7 and every day after it, for visits on back-to-back days; missing a day starts over at day 1. A card in the Dressing Room shows the reward and a row of seven gems for the streak. Saved in the profile (`daily = {day, streak}`) before it is shown; tests cover once-per-day, streaks and resets.
+
+**Badges** (`src/server/Badges.luau`, ids in `C.badges`): Welcome, Princess! (first visit), Royal Stylist (a new hairstyle or hair colour), Halfway Hero (8 waves in one battle), Castle Saved (all 15 waves) and Week of Wonder (a 7-day streak). A badge with id 0 has not been created yet and is never awarded.
+
 **Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
 
 **Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) and TowerBuilt (tower kind) events.

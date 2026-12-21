@@ -108,6 +108,19 @@ C.families = {
 }
 C.familyOrder = {"damage", "utility", "troops"}
 C.loadoutSize = 5
+-- Daily rewards: the first visit each UTC day. Visiting on back-to-back days builds a
+-- streak; day 7 and every day after it pay the top reward. Missing a day starts over at 1.
+C.daily = {{stones = 3}, {stones = 3}, {stones = 4}, {stones = 4}, {stones = 5}, {stones = 5}, {stones = 6, plans = 1}}
+-- Roblox badges. `id` is the badge's id once it's created on the experience; 0 means not
+-- created yet, and it's never awarded.
+C.badges = {
+	welcome = {id = 0, name = "Welcome, Princess!", text = "Visit Princess Power Tower Defense."},
+	stylist = {id = 0, name = "Royal Stylist", text = "Try a new hairstyle or hair color in the Royal Dressing Room."},
+	halfway = {id = 0, name = "Halfway Hero", text = "Clear 8 waves in one battle."},
+	victory = {id = 0, name = "Castle Saved", text = "Clear all 15 waves and defeat the Mirror Witch."},
+	streak = {id = 0, name = "Week of Wonder", text = "Visit 7 days in a row."},
+}
+C.badgeOrder = {"welcome", "stylist", "halfway", "victory", "streak"}
 -- Co-op: up to teamSize princesses share a battle. Foes gain teamHp of their health for
 -- each princess past the first; a princess who joins late starts with lateCrowns extra
 -- for every wave already cleared. starburst is the Starburst Tiara's damage per strike
