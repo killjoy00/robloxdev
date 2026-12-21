@@ -1084,7 +1084,9 @@ function Match3D:refresh()
 	-- Hint line.
 	local def = C.towers[self.selected]
 	local verb = if pad then "Press X on a rose pad" elseif keys then "Click a rose pad, or stand on one and press E," else "Tap a rose pad twice"
-	if self.inspect then self.hint.Text = if keys then "U upgrades, X sells, T changes targeting." else "Upgrade, sell or change targeting in the tower panel."
+	local inspected = self.inspect and m.towers[tostring(self.inspect)]
+	if self.inspect and inspected and inspected.mine == false then self.hint.Text = if keys then "T changes targeting." else "Change targeting in the tower panel."
+	elseif self.inspect then self.hint.Text = if keys then "U upgrades, X sells, T changes targeting." else "Upgrade, sell or change targeting in the tower panel."
 	elseif self.hover and m.towers[tostring(self.hover)] and m.towers[tostring(self.hover)].mine == false then
 		self.hint.Text = "Princess " .. (m.towers[tostring(self.hover)].owner or "") .. " built this tower. Only she can upgrade or sell it."
 	elseif self.hover and m.towers[tostring(self.hover)] then self.hint.Text = (if pad then "Press X" elseif keys then "Click" else "Tap") .. " this tower to upgrade it, sell it or change its targeting."

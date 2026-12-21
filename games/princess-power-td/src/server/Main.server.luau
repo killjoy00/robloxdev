@@ -39,7 +39,11 @@ end
 -- Princess.dress puts on her outfit; between runs she stays in the Royal Dressing Room.
 local function placePrincess(char,where)
 	local spot=if where=="castle" then L.spawn else L.lobby
-	local at=Vector3.new(spot.x,L.groundY+4,spot.z)
+	-- Co-op: princesses arrive side by side, not inside each other.
+	local player=Players:GetPlayerFromCharacter(char)
+	local slot=if player then (table.find(Players:GetPlayers(),player) or 1)-1 else 0
+	local side=({0,3.5,-3.5,7})[slot%4+1]
+	local at=Vector3.new(spot.x,L.groundY+4,spot.z)+Vector3.new(-spot.fz,0,spot.fx).Unit*side
 	char:PivotTo(CFrame.lookAt(at,at+Vector3.new(spot.fx,0,spot.fz)))
 end
 local spawnPrincess
@@ -330,6 +334,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		beginRun(player,e)
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
+			M.leave(e.match,e.key)
 			e.match=nil
 			e.key=nil
 			movePrincess(player,e,"lobby")
