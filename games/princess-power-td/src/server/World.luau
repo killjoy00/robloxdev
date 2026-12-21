@@ -513,6 +513,16 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 			part(m, {Name = "Icicle", Size = Vector3.new(.14, if mid then .9 else .55, .14), CFrame = at * CFrame.new(0, if mid then .45 else .28, 0) * CFrame.Angles(0, math.rad(45), 0), Color = color:Lerp(Color3.new(1, 1, 1), .3), Material = Enum.Material.Glass, Transparency = .1})
 		elseif id == "petal" then
 			part(m, {Name = "Bloom", Shape = Enum.PartType.Ball, Size = Vector3.one * (if mid then .46 else .34), CFrame = at * CFrame.new(0, .14, 0), Color = color})
+		elseif id == "starburst" then
+			part(m, {Name = "StarSpike", Size = Vector3.new(.1, if mid then .6 else .42, .1), CFrame = at * CFrame.new(0, if mid then .3 else .21, 0), Color = palette.gold, Material = Enum.Material.Metal})
+			part(m, {Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * (if mid then .32 else .24), CFrame = at * CFrame.new(0, if mid then .64 else .46, 0), Color = color, Material = Enum.Material.Neon})
+		elseif id == "butterfly" then
+			if i % 2 == 0 then
+				for side = -1, 1, 2 do
+					part(m, {Name = "Wing", Shape = Enum.PartType.Ball, Size = Vector3.new(.36, if mid then .55 else .42, .06),
+						CFrame = at * CFrame.new(side * .16, .27, 0) * CFrame.Angles(0, 0, math.rad(-side * 25)), Color = color, Transparency = .15})
+				end
+			end
 		else
 			part(m, {Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(.2, if mid then .6 else .42, .32), CFrame = at * CFrame.new(0, .24, 0), Color = color})
 		end
@@ -667,9 +677,12 @@ local function buildDressingRoom(world: Instance)
 		Color = rgb(210, 234, 248), Material = Enum.Material.Glass, Reflectance = .4})
 	part(room, {Name = "VanityFrame", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, 5.8, 5.8), CFrame = cf * CFrame.new(0, 7, 1.4) * CFrame.Angles(0, math.rad(90), 0), Color = gold, Material = Enum.Material.Metal})
 	standing(room, cf * CFrame.new(0, 1.1, -3.4), 2.2, 2.2, palette.roof, "Stool").Material = Enum.Material.SmoothPlastic
-	for i, g in ipairs(gear("tiara")) do
-		local at = cf * CFrame.new(-2.6 + (i - 1) * 2.6, 3.65, -.2)
-		part(room, {Name = "Cushion", Size = Vector3.new(1.9, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
+	-- Cushions spread evenly along the table, however many tiaras there are.
+	local tiaras = gear("tiara")
+	local step = math.min(2.6, 7.4 / #tiaras)
+	for i, g in ipairs(tiaras) do
+		local at = cf * CFrame.new((i - (#tiaras + 1) / 2) * step, 3.65, -.2)
+		part(room, {Name = "Cushion", Size = Vector3.new(step - .12, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 		miniTiara(room, at * CFrame.new(0, .4, 0), g.id, g.color)
 	end
 	station(room, cf, "tiara", "Tiara Vanity", "Try on tiaras", rgb(255, 214, 123))
@@ -679,8 +692,9 @@ local function buildDressingRoom(world: Instance)
 	for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 14.8, 5.5, 6.2), 11, .7, gold, "GalleryPost").Material = Enum.Material.Metal end
 	part(room, {Name = "GalleryDrape", Size = Vector3.new(29, 9.6, .3), CFrame = cf * CFrame.new(0, 6, 6.6), Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 	local gowns = gear("dress")
+	local gap = math.min(6.8, 28.6 / #gowns)
 	for i, g in ipairs(gowns) do
-		mannequin(room, cf * CFrame.new((i - (#gowns + 1) / 2) * 6.8, floorY - Y, 0), g.id, g.color)
+		mannequin(room, cf * CFrame.new((i - (#gowns + 1) / 2) * gap, floorY - Y, 0), g.id, g.color)
 	end
 	station(room, cf, "dress", "Gown Gallery", "Try on gowns", rgb(186, 162, 236))
 	-- Slipper Wall.
@@ -688,15 +702,18 @@ local function buildDressingRoom(world: Instance)
 	part(room, {Name = "ShoeCabinet", Size = Vector3.new(10, 8, 1), CFrame = cf * CFrame.new(0, 4.6, 1.2), Color = white, Material = Enum.Material.Marble})
 	part(room, {Name = "CabinetCrown", Size = Vector3.new(10.6, .6, 1.6), CFrame = cf * CFrame.new(0, 8.8, 1), Color = gold, Material = Enum.Material.Metal})
 	for s = 1, 2 do part(room, {Name = "Shelf", Size = Vector3.new(9.6, .3, 1.8), CFrame = cf * CFrame.new(0, s * 2.7 + .4, .2), Color = gold, Material = Enum.Material.Metal}) end
-	for i, g in ipairs(gear("shoes")) do
+	local shoes = gear("shoes")
+	local shoeStep = math.min(3.2, 9 / #shoes)
+	for i, g in ipairs(shoes) do
+		local x = (i - (#shoes + 1) / 2) * shoeStep
 		for s = 1, 2 do
 			local tall = g.id == "boots"
 			local glass = g.id == "glass"
 			for pair = -1, 1, 2 do
-				part(room, {Name = "Shoe", Size = Vector3.new(.55, if tall then 1.2 else .45, 1.1), CFrame = cf * CFrame.new(-3.2 + (i - 1) * 3.2 + pair * .35, s * 2.7 + .55 + (if tall then .6 else .22), .2),
+				part(room, {Name = "Shoe", Size = Vector3.new(.55, if tall then 1.2 else .45, 1.1), CFrame = cf * CFrame.new(x + pair * .35, s * 2.7 + .55 + (if tall then .6 else .22), .2),
 					Color = g.color, Material = if glass then Enum.Material.Glass else Enum.Material.SmoothPlastic, Transparency = if glass then .15 else 0})
 			end
-			part(room, {Name = "ShoeBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .3, .3), CFrame = cf * CFrame.new(-3.2 + (i - 1) * 3.2, s * 2.7 + .95, -.3), Color = g.color:Lerp(Color3.new(1, 1, 1), .4)})
+			part(room, {Name = "ShoeBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .3, .3), CFrame = cf * CFrame.new(x, s * 2.7 + .95, -.3), Color = g.color:Lerp(Color3.new(1, 1, 1), .4)})
 		end
 	end
 	standing(room, cf * CFrame.new(0, 1, -3.4), 2, 3.4, palette.velvet, "Ottoman").Material = Enum.Material.SmoothPlastic
@@ -706,8 +723,10 @@ local function buildDressingRoom(world: Instance)
 	part(room, {Name = "CasePedestal", Size = Vector3.new(8, 3, 3.4), CFrame = cf * CFrame.new(0, 1.5 + (floorY - Y), 0), Color = white, Material = Enum.Material.Marble})
 	part(room, {Name = "CaseTrim", Size = Vector3.new(8.2, .3, 3.6), CFrame = cf * CFrame.new(0, 3.1 + (floorY - Y), 0), Color = gold, Material = Enum.Material.Metal})
 	part(room, {Name = "CaseGlass", Size = Vector3.new(7.6, 2.8, 3), CFrame = cf * CFrame.new(0, 4.7 + (floorY - Y), 0), Color = rgb(226, 242, 252), Material = Enum.Material.Glass, Transparency = .65})
-	for i, g in ipairs(gear("charm")) do
-		local at = cf * CFrame.new(-2.7 + (i - 1) * 1.8, 4.3 + (floorY - Y), 0)
+	local charms = gear("charm")
+	local charmStep = math.min(1.8, 7 / #charms)
+	for i, g in ipairs(charms) do
+		local at = cf * CFrame.new((i - (#charms + 1) / 2) * charmStep, 4.3 + (floorY - Y), 0)
 		local m = display(room, "Charm_" .. g.id, 45)
 		local gem
 		if g.id == "lantern" then
@@ -716,6 +735,17 @@ local function buildDressingRoom(world: Instance)
 		elseif g.id == "mirror" then
 			part(m, {Name = "Frame", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.12, 1, 1), CFrame = at * CFrame.Angles(0, math.rad(90), 0), Color = gold, Material = Enum.Material.Metal})
 			gem = part(m, {Name = "Mirror", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.14, .78, .78), CFrame = at * CFrame.Angles(0, math.rad(90), 0), Color = g.color, Material = Enum.Material.Glass, Reflectance = .4})
+		elseif g.id == "wish" then
+			gem = part(m, {Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * .5, CFrame = at, Color = g.color, Material = Enum.Material.Neon})
+			for k = 0, 4 do
+				part(m, {Name = "StarPoint", Size = Vector3.new(.16, .42, .1), CFrame = at * CFrame.Angles(0, 0, k * math.pi * 2 / 5) * CFrame.new(0, .32, 0), Color = g.color, Material = Enum.Material.Neon})
+			end
+		elseif g.id == "locket" then
+			for side = -1, 1, 2 do
+				part(m, {Name = "Heart", Shape = Enum.PartType.Ball, Size = Vector3.new(.42, .42, .16), CFrame = at * CFrame.new(side * .15, .1, 0), Color = palette.gold, Material = Enum.Material.Metal})
+			end
+			gem = part(m, {Name = "HeartTip", Size = Vector3.new(.34, .34, .16), CFrame = at * CFrame.new(0, -.1, 0) * CFrame.Angles(0, 0, math.rad(45)), Color = palette.gold, Material = Enum.Material.Metal})
+			part(m, {Name = "LocketGem", Shape = Enum.PartType.Ball, Size = Vector3.one * .18, CFrame = at * CFrame.new(0, .04, -.1), Color = g.color, Material = Enum.Material.Neon})
 		else
 			gem = part(m, {Name = "Gem", Shape = Enum.PartType.Ball, Size = Vector3.one * .8, CFrame = at, Color = g.color, Material = if g.id == "brooch" then Enum.Material.Glass else Enum.Material.Neon})
 		end

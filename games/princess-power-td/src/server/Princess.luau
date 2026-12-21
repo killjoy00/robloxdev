@@ -41,6 +41,7 @@ local cuts = {
 	roseguard = function(t, a, b) return a + (b - a) * t ^ .7 end, -- petal gown
 	wanderweave = function(t, a, b) return a + (b - a) * (math.ceil(t * 3 - 1e-6) / 3) ^ .9 end, -- three tiers
 	moon = function(t, a, b) return a + (b - a) * .9 * t end, -- A-line
+	bluebell = function(t, a, b) return a + (b - a) * t ^ 1.6 end, -- bell flower
 }
 
 Princess.cuts = cuts
@@ -137,6 +138,37 @@ function Princess.gown(id, gown, f, add)
 		add({Name = "Pouch", Size = Vector3.new(.5, .55, .3), CFrame = f.at(topY - .2) * CFrame.Angles(0, math.rad(55), 0) * CFrame.new(0, 0, -waist - .2), Color = Color3.fromRGB(122, 86, 64), Material = Enum.Material.Leather}, "lower")
 		for _, arm in ipairs(f.arms) do
 			add({Name = "Sleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.45, arm.size.Y * .4, arm.size.Z * 1.45), CFrame = arm.cf, Color = trim, Material = Fabric}, arm.anchor)
+		end
+	elseif id == "bluebell" then
+		-- Bluebell: a bell-flower skirt, slim at the waist and flaring into a ring of
+		-- scalloped petals, a white petticoat peeking below, leafy cap sleeves and a sprig
+		-- of bluebells at the waist.
+		local hem = waist + h * .56
+		local prof = function(t) return waist + (hem - waist) * t ^ 1.6 end
+		skirt(prof, 8, function(t) return gown:Lerp(white, .04 + t * .14) end, 0, .86)
+		ring(groundY + h * .08, prof(.86) * .8, h * .16, white, {Name = "Petticoat", Material = Fabric})
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			add({Name = "BellPetal", Shape = Enum.PartType.Ball, Size = Vector3.new(prof(.86) * .82, h * .26, .3),
+				CFrame = onSkirt(.88, a, prof(.86) * .92) * CFrame.Angles(math.rad(14), 0, 0), Color = gown:Lerp(white, .1)}, "lower")
+			add({Name = "PetalVein", Shape = Enum.PartType.Ball, Size = Vector3.new(.12, h * .22, .1),
+				CFrame = onSkirt(.86, a, prof(.86) * .92, .14) * CFrame.Angles(math.rad(14), 0, 0), Color = deep}, "lower")
+		end
+		sash(deep)
+		add({Name = "Stem", Size = Vector3.new(.1, .9, .08), CFrame = f.at(topY - .3) * CFrame.Angles(0, math.rad(-38), 0) * CFrame.new(0, 0, -waist - .16) * CFrame.Angles(0, 0, math.rad(12)), Color = leaf}, "lower")
+		for k = 0, 2 do
+			add({Name = "Bell", Shape = Enum.PartType.Ball, Size = Vector3.new(.26, .32, .26),
+				CFrame = f.at(topY - .05 - k * .26) * CFrame.Angles(0, math.rad(-38 + k * 6), 0) * CFrame.new(.12 - k * .06, 0, -waist - .26), Color = gown:Lerp(black, .25)}, "lower")
+		end
+		for _, arm in ipairs(f.arms) do
+			add({Name = "Sleeve", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.55, arm.size.Y * .42, arm.size.Z * 1.55), CFrame = arm.cf, Color = gown:Lerp(white, .25), Material = Fabric}, arm.anchor)
+			for k = -1, 1, 2 do
+				add({Name = "LeafCap", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * .9, arm.size.Y * .24, arm.size.Z * .5),
+					CFrame = arm.cf * CFrame.new(0, arm.size.Y * .18, 0) * CFrame.Angles(0, k * .7, math.rad(k * 18)) * CFrame.new(0, 0, -arm.size.Z * .35), Color = leaf}, arm.anchor)
+			end
+		end
+		for side = -1, 1, 2 do
+			add({Name = "Scallop", Shape = Enum.PartType.Ball, Size = Vector3.new(f.chestW * .34, .26, .14), CFrame = f.chest * CFrame.new(side * f.chestW * .2, -.02, -.04), Color = white, Material = Fabric}, "upper")
 		end
 	elseif id == "moon" then
 		-- Moonlit mermaid: fitted to the knee, then a tulle fishtail; a sheer star cape,
@@ -286,6 +318,18 @@ function Princess.dress(char, p)
 		elseif tiaraId == "petal" then
 			wear(head, {Name = "Bloom", Shape = Enum.PartType.Ball, Size = Vector3.one * (if mid then .42 else .32), CFrame = place * CFrame.new(0, .12, 0), Color = tColor})
 			wear(head, {Name = "BloomHeart", Shape = Enum.PartType.Ball, Size = Vector3.one * .14, CFrame = place * CFrame.new(0, .14, -.16), Color = Color3.fromRGB(255, 236, 160), Material = Enum.Material.Neon})
+		elseif tiaraId == "starburst" then
+			-- Gold spikes, each tipped with a glowing star.
+			wear(head, {Name = "StarSpike", Size = Vector3.new(.1, if mid then .55 else .38, .1), CFrame = place * CFrame.new(0, if mid then .28 else .2, 0), Color = gold, Material = Enum.Material.Metal})
+			wear(head, {Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * (if mid then .3 else .22), CFrame = place * CFrame.new(0, if mid then .6 else .42, 0), Color = tColor, Material = Enum.Material.Neon})
+		elseif tiaraId == "butterfly" then
+			-- Pairs of sheer wings standing up from the band.
+			if i % 2 == 0 then
+				for side = -1, 1, 2 do
+					wear(head, {Name = "Wing", Shape = Enum.PartType.Ball, Size = Vector3.new(.34, if mid then .5 else .4, .06),
+						CFrame = place * CFrame.new(side * .15, .25, 0) * CFrame.Angles(0, 0, math.rad(-side * 25)), Color = tColor, Transparency = .15})
+				end
+			end
 		elseif tiaraId == "thorn" then
 			wear(head, {Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(.18, if mid then .55 else .4, .3), CFrame = place * CFrame.new(0, .22, 0), Color = tColor})
 		else
@@ -306,6 +350,19 @@ function Princess.dress(char, p)
 		if charmId == "lantern" then
 			wear(upper, {Name = "LanternCap", Size = Vector3.new(.34, .08, .34), CFrame = chest * CFrame.new(0, .24, 0), Color = gold, Material = Enum.Material.Metal})
 			piece = wear(upper, {Name = "Lantern", Size = Vector3.new(.28, .38, .28), CFrame = chest, Color = cColor, Material = Enum.Material.Neon})
+		elseif charmId == "wish" then
+			-- A glowing star with five points.
+			piece = wear(upper, {Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * .26, CFrame = chest, Color = cColor, Material = Enum.Material.Neon})
+			for k = 0, 4 do
+				wear(upper, {Name = "StarPoint", Size = Vector3.new(.09, .24, .06), CFrame = chest * CFrame.Angles(0, 0, k * math.pi * 2 / 5) * CFrame.new(0, .17, 0), Color = cColor, Material = Enum.Material.Neon})
+			end
+		elseif charmId == "locket" then
+			-- A gold heart on a fine chain.
+			for side = -1, 1, 2 do
+				wear(upper, {Name = "Heart", Shape = Enum.PartType.Ball, Size = Vector3.new(.22, .22, .1), CFrame = chest * CFrame.new(side * .08, .05, 0), Color = gold, Material = Enum.Material.Metal})
+			end
+			piece = wear(upper, {Name = "HeartTip", Size = Vector3.new(.18, .18, .1), CFrame = chest * CFrame.new(0, -.05, 0) * CFrame.Angles(0, 0, math.rad(45)), Color = gold, Material = Enum.Material.Metal})
+			wear(upper, {Name = "LocketGem", Shape = Enum.PartType.Ball, Size = Vector3.one * .1, CFrame = chest * CFrame.new(0, .02, -.06), Color = cColor, Material = Enum.Material.Neon})
 		elseif charmId == "mirror" then
 			wear(upper, {Name = "MirrorFrame", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.08, .5, .5), CFrame = chest * CFrame.Angles(0, math.rad(90), 0), Color = gold, Material = Enum.Material.Metal})
 			piece = wear(upper, {Name = "Mirror", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.06, .38, .38), CFrame = chest * CFrame.new(0, 0, -.03) * CFrame.Angles(0, math.rad(90), 0),
@@ -328,7 +385,8 @@ function Princess.dress(char, p)
 			local isFoot = name:find("Foot") ~= nil or r6
 			if shoes and (isFoot or shoesId == "boots") then
 				leg.Color = hex(shoes.color)
-				if shoesId == "glass" then leg.Material, leg.Reflectance = Enum.Material.Glass, .2 end
+				if shoesId == "glass" then leg.Material, leg.Reflectance = Enum.Material.Glass, .2
+				elseif shoesId == "ruby" then leg.Reflectance = .25 end
 			end
 		end
 	end
