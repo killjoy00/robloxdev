@@ -38,6 +38,9 @@ local function part(parent, props, class)
 	for k, v in pairs(props) do if k ~= "Shape" then p[k] = v end end
 	if shape then p.Shape = shape end
 	if props.Material == nil then p.Material = materialFor[p.Color:ToHex()] or Enum.Material.SmoothPlastic end
+	-- Small details (eyes, cheeks, whiskers, trim) cast no shadow: about 70% of all parts,
+	-- their shadows are barely visible, and shadows are costly on phones.
+	if props.CastShadow == nil then p.CastShadow = math.max(p.Size.X, p.Size.Y, p.Size.Z) >= 1.2 end
 	p.Parent = parent
 	return p
 end

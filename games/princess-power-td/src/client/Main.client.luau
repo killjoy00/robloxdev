@@ -439,6 +439,7 @@ end
 
 -- Matches play in the 3D castle; this script keeps the lobby menus.
 local Match3D=require(script.Parent:WaitForChild("Match3D"))
+local Sfx=require(script.Parent:WaitForChild("Sfx"))
 local match3d=nil
 local lastProfile=nil
 local function profileKey(p)
@@ -468,6 +469,7 @@ draw=function(data)
 	else
 		if match3d then match3d:destroy(); match3d=nil end
 		local inRoom=data.profile~=nil
+		if inRoom then Sfx.music("castle") end
 		root.Visible=not inRoom or station~=nil
 		hud.Visible=inRoom and station==nil
 		if data.profile then

@@ -11,6 +11,7 @@ local L=require(S.Layout)
 local Poses=require(S.Poses)
 local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
+local Analytics=require(script.Parent:WaitForChild("Analytics"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
@@ -151,6 +152,7 @@ local function loadPlayer(player,e)
 	e.busy=false
 	if ok then
 		e.p=P.normalize(raw)
+		Analytics.onboarding(player,1)
 		task.spawn(spawnPrincess,player,e)
 		e.message=if persistence then "" else "Studio test: progress isn't saved."
 	else e.message="Couldn't load your saved progress. Try again in a moment." end
@@ -234,6 +236,9 @@ local function settle(player,e)
 			local blueprints=if breakdown then breakdown.plans else 0
 			local milestones=if breakdown then breakdown.milestones else {}
 			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=cleared,won=won,gate=m.gate,maxGate=m.maxGate}
+			Analytics.earned(player,"Stitchstones",earned,e.p.stones)
+			Analytics.earned(player,"Blueprints",blueprints,e.p.plans)
+			Analytics.event(player,"RunEnded",cleared,if won then "Won" elseif pr.left then "Left" else "Lost",C.heroes[hero].name,"Team of "..#m.order)
 			e.message=string.format("Saved. You earned %d Stitchstone%s%s.",earned,if earned==1 then "" else "s",
 				if blueprints>0 then " and "..blueprints.." Blueprint"..(if blueprints==1 then "" else "s") else "")
 		elseif meta and meta.conflict then
@@ -300,6 +305,10 @@ local function beginRun(player,e)
 		end
 		e.match=battle
 		e.key=key
+		e.runId=tostring(player.UserId)..":"..tostring(e.seq)
+		e.built,e.loggedCleared,e.loggedWin=false,0,false
+		Analytics.onboarding(player,2)
+		Analytics.battle(player,e.runId,1)
 		e.rewarded=false
 		e.settleBlocked=false
 		e.lastReward=nil
@@ -347,7 +356,16 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		local ok,why
 		local key=e.key
 		local pr=m.princesses[key]
-		if action=="place" then ok,why=M.place(m,id,arg,key)
+		if action=="place" then
+			ok,why=M.place(m,id,arg,key)
+			if ok then
+				Analytics.event(player,"TowerBuilt",1,arg)
+				if not e.built then
+					e.built=true
+					Analytics.onboarding(player,3)
+					Analytics.battle(player,e.runId,2)
+				end
+			end
 		elseif action=="upgrade" then ok,why=M.upgrade(m,id,arg,key)
 		elseif action=="sell" then ok,why=M.sell(m,id,key)
 		elseif action=="move" then ok,why=M.move(m,id,key)
@@ -377,11 +395,16 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		if why then e.message=why; sync(player,e); return end
 		local op=HTTP:GenerateGUID(false)
 		e.busy=true
+		local stones,plans=e.p.stones,e.p.plans
 		local ok
 		ok,why=transact(player,e,function(p) return P.action(p,action,id,arg,op) end)
 		e.busy=false
 		e.message=if ok then "" else why
-		if ok then redress(player,e) end
+		if ok then
+			if action=="level" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,id) end
+			if action=="buy" then Analytics.spent(player,"Blueprints",plans-e.p.plans,e.p.plans,id) end
+			redress(player,e)
+		end
 	else return end
 	sync(player,e)
 end)
@@ -411,6 +434,21 @@ Run.Heartbeat:Connect(function(dt)
 			local m=e.match
 			if m then
 				local pr=m.princesses[e.key]
+				-- Analytics: how far this run got.
+				local mine=M.clearedBy(m,e.key)
+				if e.runId and pr and not pr.left and mine>(e.loggedCleared or 0) then
+					for w=(e.loggedCleared or 0)+1,mine do
+						if w==1 then Analytics.onboarding(p,4); Analytics.battle(p,e.runId,3)
+						elseif w==5 then Analytics.onboarding(p,5); Analytics.battle(p,e.runId,4)
+						elseif w==10 then Analytics.battle(p,e.runId,5) end
+					end
+					e.loggedCleared=mine
+				end
+				if e.runId and m.phase=="won" and pr and not pr.left and not e.loggedWin then
+					e.loggedWin=true
+					Analytics.onboarding(p,6)
+					Analytics.battle(p,e.runId,6)
+				end
 				if m.phase=="won" and not e.posed and pr and not pr.left then
 					-- The gate holds: she strikes her victory pose until she leaves.
 					e.posed=true

@@ -94,7 +94,7 @@ C.loadoutSize = 5
 -- for every wave already cleared. starburst is the Starburst Tiara's damage per strike
 -- (scaled like foe health).
 C.teamSize = 4
-C.teamHp = .6
+C.teamHp = .2 -- tuned with the co-op campaign bot (tests/match.luau): 2-4 princesses win about as solo does
 C.lateCrowns = 30
 C.starburst = 24
 C.towers = {

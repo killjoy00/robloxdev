@@ -6,6 +6,7 @@
 -- API is unavailable. Each sound has a short cooldown so hordes don't drown the mix.
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Sfx = {}
 
@@ -101,6 +102,52 @@ function Sfx.play(key, at)
 			Debris:AddItem(sound, 8)
 		end
 		sound:Play()
+	end
+end
+
+-- Background music: one looping track at a time, cross-faded over 1.5 seconds. Courtesy of
+-- APM Music.
+local tracks = {
+	castle = {id = 1838892274, volume = .3}, -- "Charming Music Box": the Royal Dressing Room
+	battle = {id = 9043509434, volume = .26}, -- "Playful Times (b)": chapters 1 and 2
+	witch = {id = 9043602056, volume = .28}, -- "Ghost Ship (a 60)": the Mirror Witch chapter
+}
+Sfx.tracks = tracks
+local current, currentKey = nil, nil
+function Sfx.music(key)
+	if key == currentKey then return end
+	currentKey = key
+	local old = current
+	current = nil
+	if old then
+		local fade = TweenService:Create(old, TweenInfo.new(1.5), {Volume = 0})
+		fade.Completed:Connect(function() old:Destroy() end)
+		fade:Play()
+	end
+	local def = tracks[key]
+	if not def then return end
+	local ok, node = pcall(function()
+		if audioApi then
+			local p = Instance.new("AudioPlayer")
+			p.Asset = "rbxassetid://" .. def.id
+			p.Looping = true
+			p.Volume = 0
+			p.Parent = holder
+			wire(p, output, p)
+			p:Play()
+			return p
+		end
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. def.id
+		s.Looped = true
+		s.Volume = 0
+		s.Parent = holder
+		s:Play()
+		return s
+	end)
+	if ok and node then
+		current = node
+		TweenService:Create(node, TweenInfo.new(1.5), {Volume = def.volume}):Play()
 	end
 end
 
