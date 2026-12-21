@@ -27,17 +27,17 @@
       "$className": "Lighting",
       "$properties": {
         "ClockTime": 14.6,
-        "Brightness": 2.6,
-        "ExposureCompensation": 0,
+        "Brightness": 2.3,
+        "ExposureCompensation": -0.15,
         "OutdoorAmbient": [
-          0.5882,
-          0.5412,
-          0.6275
+          0.5333,
+          0.4863,
+          0.5725
         ],
         "Ambient": [
-          0.3765,
           0.3373,
-          0.4235
+          0.302,
+          0.3843
         ],
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0.6,

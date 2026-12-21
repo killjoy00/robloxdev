@@ -593,13 +593,13 @@ end
 
 -- The afternoon sun sinks toward a golden sunset as the waves go by (C.sky), and the
 -- castle's own light always comes back when the battle ends.
-local function skyAt(f)
-	local a, b = C.sky.castle, C.sky.dusk
+local function lightFor(a, b, f)
 	local function rgb(x, y) return Color3.fromRGB(x[1] + (y[1] - x[1]) * f, x[2] + (y[2] - x[2]) * f, x[3] + (y[3] - x[3]) * f) end
 	return {ClockTime = a.ClockTime + (b.ClockTime - a.ClockTime) * f, Brightness = a.Brightness + (b.Brightness - a.Brightness) * f,
 		ExposureCompensation = a.ExposureCompensation + (b.ExposureCompensation - a.ExposureCompensation) * f,
 		OutdoorAmbient = rgb(a.OutdoorAmbient, b.OutdoorAmbient), Ambient = rgb(a.Ambient, b.Ambient)}
 end
+local function skyAt(f) return lightFor(C.sky.field, C.sky.dusk, f) end
 function Match3D:ambience(wave)
 	local f = math.clamp((wave - 1) / math.max(1, #C.waves - 1), 0, 1)
 	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), skyAt(f)):Play()
@@ -1173,7 +1173,7 @@ function Match3D:destroy()
 	if self.gui then self.gui:Destroy() end
 	if self.folder then self.folder:Destroy() end
 	if self.door then self.door.Color = self.doorColor end
-	TweenService:Create(Lighting, TweenInfo.new(1.5), skyAt(0)):Play()
+	TweenService:Create(Lighting, TweenInfo.new(1.5), lightFor(C.sky.hall, C.sky.hall, 0)):Play()
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Custom
 	if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then GuiService.SelectedObject = nil end

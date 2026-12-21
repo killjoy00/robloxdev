@@ -827,10 +827,11 @@ local function buildDressingRoom(world: Instance)
 	station(room, cf, "begin", "Mirror Portal", "Defend the castle", rgb(201, 166, 242))
 end
 
--- Afternoon light (C.sky.castle); battles warm it toward sunset wave by wave. The place
--- file carries the same settings (default.project.json), so nothing changes on load.
+-- The castle's afternoon light (C.sky.hall); battles brighten it and warm it toward sunset
+-- wave by wave. The place file carries the same settings (default.project.json), so
+-- nothing changes on load.
 local function applyLighting()
-	local sky = C.sky.castle
+	local sky = C.sky.hall
 	Lighting.ClockTime = sky.ClockTime
 	Lighting.Brightness = sky.Brightness
 	Lighting.ExposureCompensation = sky.ExposureCompensation

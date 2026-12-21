@@ -149,7 +149,7 @@ do
 	assert(math.abs((reachTest.enemies[1].frozen-reachTest.now)-7)<.001) -- 5 + 1 (Briar) + 1 (L2+)
 end
 
--- Rose Archer vs armored Mirror Knight vs Lantern Mage armor-piercing & Starlight Gown splash.
+-- Kitty Archer vs armored Mirror Knight vs Lantern Owl armor-piercing & Starlight Gown splash.
 do
 	local armorTest=fixture({hero="Lumi"},{{kind="armor",lane=1,pos=.40}})
 	assert(M.place(armorTest,2,"archer"))
