@@ -204,7 +204,8 @@ local function settle(player,e)
 			local blueprints=if breakdown then breakdown.plans else 0
 			local milestones=if breakdown then breakdown.milestones else {}
 			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=m.cleared,won=m.phase=="won",gate=m.gate,maxGate=m.maxGate}
-			e.message=string.format("Saved. You earned %d Stitchstones%s.",earned,if blueprints>0 then " and "..blueprints.." Blueprints" else "")
+			e.message=string.format("Saved. You earned %d Stitchstone%s%s.",earned,if earned==1 then "" else "s",
+				if blueprints>0 then " and "..blueprints.." Blueprint"..(if blueprints==1 then "" else "s") else "")
 		elseif meta and meta.conflict then
 			e.settleBlocked=true
 			e.rewarded=false

@@ -120,7 +120,7 @@ function Match3D:buildHud()
 	self.bossText = text(self.boss, {Size = UDim2.fromScale(1, 1), TextSize = 12, TextColor3 = color.dark})
 	-- Wave and boss banner.
 	self.bannerFrame = corner(make("CanvasGroup", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 120), Size = UDim2.fromOffset(440, 74),
-		BackgroundColor3 = color.plate, BackgroundTransparency = .1, BorderSizePixel = 0, GroupTransparency = 1}), 14)
+		BackgroundColor3 = color.plate, BackgroundTransparency = .1, BorderSizePixel = 0, GroupTransparency = 1, Visible = false}), 14)
 	stroke(self.bannerFrame, color.pink, 1.5)
 	self.bannerTitle = text(self.bannerFrame, {Size = UDim2.new(1, -20, 0, 38), Position = UDim2.fromOffset(10, 6), TextSize = 28, FontFace = Theme.display, TextColor3 = color.pink})
 	self.bannerSub = text(self.bannerFrame, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 44), TextSize = 13, FontFace = Theme.body})
@@ -158,10 +158,17 @@ function Match3D:buildHud()
 	self.addCard = card
 	card("tiara", 6, function() self:cast() end)
 	card("wave", 7, function() self:nextWave() end)
-	self.hint = text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -86), Size = UDim2.fromOffset(620, 20), TextSize = 13,
-		FontFace = Theme.semibold, TextStrokeTransparency = .35})
-	self.message = text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -108), Size = UDim2.fromOffset(620, 20), TextSize = 14,
-		TextColor3 = color.warn, TextStrokeTransparency = .3})
+	-- The hint and message lines sit on soft pills that fit their text, so they stay
+	-- readable over the bright field without a heavy text outline.
+	local function pill(y, size, props)
+		local l = corner(text(gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, y), Size = UDim2.fromOffset(0, size + 10), AutomaticSize = Enum.AutomaticSize.X,
+			TextSize = size, TextWrapped = false, BackgroundTransparency = .25, BackgroundColor3 = color.plate}), 8)
+		for k, v in pairs(props) do l[k] = v end
+		make("UIPadding", l, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)})
+		return l
+	end
+	self.hint = pill(-84, 13, {FontFace = Theme.semibold})
+	self.message = pill(-112, 14, {TextColor3 = color.warn})
 	-- Tower inspect panel.
 	local panel = corner(make("Frame", gui, {AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(260, 168),
 		BackgroundColor3 = color.plate, BorderSizePixel = 0, Visible = false}), 12)
@@ -604,11 +611,14 @@ function Match3D:banner(title, sub)
 	self.bannerToken = (self.bannerToken or 0) + 1
 	local token = self.bannerToken
 	b.GroupTransparency = 1
+	b.Visible = true
 	b.Position = UDim2.new(.5, 0, 0, 132)
 	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, 120)}):Play()
 	task.delay(2.8, function()
 		if self.bannerToken == token and b.Parent then TweenService:Create(b, TweenInfo.new(.5), {GroupTransparency = 1}):Play() end
 	end)
+	-- Its outline isn't part of the faded group, so hide the banner once it has faded.
+	task.delay(3.4, function() if self.bannerToken == token and b.Parent then b.Visible = false end end)
 end
 
 function Match3D:tiaraEffect(m)
@@ -1071,6 +1081,7 @@ function Match3D:refresh()
 	elseif m.away and m.phase ~= "first" then self.hint.Text = "Stand on a rose pad: towers near you attack faster, and your tiara casts there."
 	else self.hint.Text = verb .. " to build " .. def.name .. ". " .. def.text end
 	self.message.Text = self.localMessage or (state.message or "")
+	self.message.Visible = self.message.Text ~= ""
 	if state.message and state.message ~= "" then self.localMessage = nil end
 	-- Inspect panel.
 	local t = self.inspect and m.towers[tostring(self.inspect)]
@@ -1107,7 +1118,7 @@ function Match3D:refresh()
 			for _, pair in ipairs({{"a", self.upgradeButton}, {"b", self.pathButton}}) do
 				local p, b = spec.paths[pair[1]], pair[2]
 				local chosen = self.pendingPath == pair[1]
-				b.Text = string.format("<b>%s</b>\n<font size=\"11\">%s</font>\n<b>%s</b>", p.name, p.note,
+				b.Text = string.format("<font size=\"15\"><b>%s</b></font>\n<font size=\"13\">%s</font>\n<b>%s</b>", p.name, p.note,
 					if chosen then "Tap again to buy" else spec.upgrade[2] .. " crowns")
 				afford(b, spec.upgrade[2])
 				if chosen then b.BackgroundColor3 = color.pink end
@@ -1140,8 +1151,8 @@ function Match3D:refresh()
 		self.resultDetail.Text = string.format("You cleared %d of %d waves   •   Gate hearts left: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
 		local r = state.lastReward
 		if r then
-			local line = string.format("+%d Stitchstones", r.stones)
-			if r.plans > 0 then line ..= string.format("   •   +%d Blueprints", r.plans) end
+			local line = string.format("+%d Stitchstone%s", r.stones, if r.stones == 1 then "" else "s")
+			if r.plans > 0 then line ..= string.format("   •   +%d Blueprint%s", r.plans, if r.plans == 1 then "" else "s") end
 			if r.milestones and #r.milestones > 0 then line ..= "\n" .. table.concat(r.milestones, "  •  ") end
 			self.resultReward.Text = line
 		elseif state.settleBlocked then

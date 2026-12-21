@@ -121,7 +121,7 @@ local function tree(parent: Instance, x: number, z: number, s: number, blossom: 
 	local leaf = if blossom then palette.blossom else palette.leaf
 	for i, o in ipairs({{0, 8, 0, 7}, {2, 7, 1.5, 5}, {-2, 7.2, -1, 5.4}, {.5, 9.6, -.6, 4.6}}) do
 		part(parent, {Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * o[4] * s, CFrame = CFrame.new(x + o[1] * s, Y + o[2] * s, z + o[3] * s),
-			Color = leaf:Lerp(Color3.new(1, 1, 1), (i - 1) * .04), Material = Enum.Material.LeafyGrass})
+			Color = leaf:Lerp(Color3.new(1, 1, 1), (i - 1) * .04)}) -- smooth: LeafyGrass renders blossom pink as brown
 	end
 	for i = 1, 3 do
 		local a = i * 2.1
@@ -135,7 +135,7 @@ local function flowers(parent: Instance, x: number, z: number, n: number, seed: 
 		local a = seed + i * 2.39996
 		local r = 1 + (i % 4) * .9
 		local fx, fz = x + math.cos(a) * r, z + math.sin(a) * r
-		part(parent, {Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, .5, 1.1), CFrame = CFrame.new(fx, Y + .2, fz), Color = palette.leaf, Material = Enum.Material.LeafyGrass, CanCollide = false})
+		part(parent, {Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, .5, 1.1), CFrame = CFrame.new(fx, Y + .2, fz), Color = palette.leaf, Material = Enum.Material.SmoothPlastic, CanCollide = false})
 		part(parent, {Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * .65, CFrame = CFrame.new(fx, Y + .7, fz), Color = flowerColors[(i + seed) % #flowerColors + 1], CanCollide = false})
 	end
 end
@@ -181,13 +181,13 @@ local function buildTerrain(world: Instance)
 	pond.Parent = world
 	local centre = Vector3.new(-92, Y, 96)
 	local pools = {{0, 0, 30}, {-17, 7, 22}, {15, -5, 22}, {-6, -11, 17}, {26, 7, 15}, {-29, -2, 14}}
-	local water, moss = rgb(104, 168, 204), rgb(112, 142, 84)
+	local water, moss = rgb(84, 158, 210), rgb(112, 142, 84)
 	for i, p in ipairs(pools) do
 		local at = centre + Vector3.new(p[1], 0, p[2])
 		part(pond, {Name = "Moss", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.14, p[3] + 5, p[3] + 5), CFrame = CFrame.new(at + Vector3.new(0, .07, 0)) * upright,
 			Color = moss, Material = Enum.Material.Grass})
 		part(pond, {Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.2, p[3], p[3]), CFrame = CFrame.new(at + Vector3.new(0, .1 + i * .002, 0)) * upright,
-			Color = water, Material = Enum.Material.Glass, Transparency = .15, Reflectance = .2})
+			Color = water, Material = Enum.Material.Glass, Transparency = .05, Reflectance = .06})
 	end
 	-- Lily pads with pink blossoms.
 	for _, l in ipairs({{-4, 3}, {6, -2}, {-15, 9}, {18, -7}, {24, 5}, {-24, -1}, {2, -9}, {12, 4}}) do
@@ -296,7 +296,7 @@ local function buildPads(world: Instance)
 		for k = 0, 3 do
 			local a = k * math.pi / 2 + math.pi / 4
 			local rx, rz = x + math.cos(a) * (L.padRadius + 1.5), z + math.sin(a) * (L.padRadius + 1.5)
-			part(pads, {Name = "Shrub", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.2, 1.6), CFrame = CFrame.new(rx, Y + top * .5 + .45, rz), Color = palette.leaf, Material = Enum.Material.LeafyGrass, CanCollide = false, CanQuery = false})
+			part(pads, {Name = "Shrub", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.2, 1.6), CFrame = CFrame.new(rx, Y + top * .5 + .45, rz), Color = palette.leaf, Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false})
 			part(pads, {Name = "ShrubRose", Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = CFrame.new(rx, Y + top * .5 + 1, rz), Color = palette.rose, CanCollide = false, CanQuery = false})
 		end
 	end
@@ -359,7 +359,7 @@ local function buildCastle(world: Instance)
 	for side = -1, 1, 2 do
 		for k = 0, 3 do
 			local z = side * (18 + k * 9)
-			part(castle, {Name = "Hedge", Size = Vector3.new(3, 3, 8), CFrame = CFrame.new(front - 6, Y + 1.5, z), Color = palette.leaf, Material = Enum.Material.LeafyGrass})
+			part(castle, {Name = "Hedge", Size = Vector3.new(3, 3, 8), CFrame = CFrame.new(front - 6, Y + 1.5, z), Color = palette.leaf, Material = Enum.Material.SmoothPlastic})
 			part(castle, {Name = "HedgeRose", Shape = Enum.PartType.Ball, Size = Vector3.one * 1, CFrame = CFrame.new(front - 7.4, Y + 2.4, z + 1.5), Color = palette.rose})
 		end
 	end
@@ -587,7 +587,7 @@ local function buildDressingRoom(world: Instance)
 			local f = k / 8
 			local at = a:Lerp(b, f) - Vector3.new(0, math.sin(f * math.pi) * 2.6, 0)
 			part(room, {Name = "Garland", Shape = Enum.PartType.Ball, Size = Vector3.one * (if k % 2 == 0 then .9 else .7), CFrame = CFrame.new(at),
-				Color = if k % 2 == 0 then palette.rose else palette.leaf, Material = if k % 2 == 0 then Enum.Material.SmoothPlastic else Enum.Material.LeafyGrass, CanCollide = false})
+				Color = if k % 2 == 0 then palette.rose else palette.leaf, Material = if k % 2 == 0 then Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic, CanCollide = false})
 		end
 	end
 	local colX = {82, 94, 106, 118, 130, 142}

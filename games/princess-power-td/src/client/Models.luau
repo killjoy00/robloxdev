@@ -22,7 +22,7 @@ Models.ink = ink
 local materialFor = {
 	[ink.stone:ToHex()] = Enum.Material.Brick, [ink.stoneDark:ToHex()] = Enum.Material.Cobblestone,
 	[ink.gold:ToHex()] = Enum.Material.Metal, [ink.wood:ToHex()] = Enum.Material.WoodPlanks,
-	[ink.leaf:ToHex()] = Enum.Material.LeafyGrass, [ink.leafDark:ToHex()] = Enum.Material.LeafyGrass,
+	[ink.leaf:ToHex()] = Enum.Material.SmoothPlastic, [ink.leafDark:ToHex()] = Enum.Material.SmoothPlastic,
 	[ink.thorn:ToHex()] = Enum.Material.Wood, [ink.steel:ToHex()] = Enum.Material.Metal, [ink.steelDark:ToHex()] = Enum.Material.Metal,
 	[ink.plaster:ToHex()] = Enum.Material.Plaster, [ink.rock:ToHex()] = Enum.Material.Slate, [ink.hay:ToHex()] = Enum.Material.SmoothPlastic,
 }
@@ -487,7 +487,7 @@ function Models.tower(kind, tier, path)
 		local y = info.top.Position.Y + 2.6
 		local crest = cyl(m, at(0, y, 0), .5, 1.2, ink.gold, neon)
 		table.insert(info.bob, {part = crest, cf = crest.CFrame, amp = .3, speed = 2})
-		cyl(m, at(0, .08, 0), .12, 9.4, pathColor, {Material = Enum.Material.Neon, Transparency = .2})
+		cyl(m, at(0, .08, 0), .12, 9.4, pathColor, {Material = Enum.Material.Neon, Transparency = .65})
 		for side = -1, 1, 2 do
 			cyl(m, at(side * 3.6, 3.2, 3.2), 6.4, .18, ink.gold)
 			local flag = block(m, at(side * 3.6, 5.8, 2.5), Vector3.new(.08, 1, 1.4), pathColor, fabric)
