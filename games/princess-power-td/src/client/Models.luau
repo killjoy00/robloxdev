@@ -272,21 +272,43 @@ local function critter(m, base, kind, coat, opts)
 	return c, r
 end
 
--- A round owl wizard (about 3.3 studs with its hat) standing at base, facing -Z.
+-- A round owl wizard (about 3.3 studs with its hat) standing at base, facing -Z: a
+-- heart-shaped face disc, big amber eyes, ear tufts poking out under a small wizard hat,
+-- a gold beak, a speckled cream belly and gold toes.
 local function owl(m, base, coat, hat)
-	local c, r = (base * CFrame.new(0, 1.35, 0)).Position, .85
+	local light, dark = coat:Lerp(ink.white, .62), deep(coat)
 	ball(m, base * CFrame.new(0, 1.1, 0), Vector3.new(1.75, 2.1, 1.6), coat)
-	ball(m, base * CFrame.new(0, .8, -.45), Vector3.new(1.1, 1.1, .7), coat:Lerp(ink.white, .6))
-	for side = -1, 1, 2 do
-		ball(m, onHead(c, r, side * .36, .1, .9), Vector3.new(.78 * r, .78 * r, .2 * r), cream)
-		ball(m, base * CFrame.new(side * .9, 1.0, .1) * CFrame.Angles(0, 0, math.rad(side * 12)), Vector3.new(.35, 1.2, .9), deep(coat))
-		ball(m, base * CFrame.new(side * .32, .1, -.35), Vector3.new(.35, .2, .45), ink.gold)
+	ball(m, base * CFrame.new(0, .72, -.42), Vector3.new(1.15, 1.05, .75), light)
+	-- Belly speckles: little chevrons in two rows.
+	for _, s in ipairs({{-.28, .92}, {0, .95}, {.28, .92}, {-.14, .66}, {.14, .66}}) do
+		local dy = s[2] - .72
+		local z = -.42 - .375 * math.sqrt(math.max(0, 1 - (s[1] / .575) ^ 2 - (dy / .525) ^ 2)) + .03
+		for k = -1, 1, 2 do
+			block(m, base * CFrame.new(s[1] + k * .045, s[2], z) * CFrame.Angles(0, 0, math.rad(k * -35)), Vector3.new(.12, .04, .04), coat:Lerp(ink.white, .2))
+		end
 	end
-	face(m, c, r, {eye = .52, eyeY = .1, mouth = "none"})
-	ball(m, onHead(c, r, 0, -.14, 1), Vector3.new(.2, .24, .22), hex("F2A65A"))
-	cyl(m, base * CFrame.new(0, 2.15, .05), .1, 1.9, hat)
-	for i = 0, 2 do cyl(m, base * CFrame.new(0, 2.35 + i * .32, .05 + i * .08), .34, 1.15 - i * .35, hat) end
-	ball(m, base * CFrame.new(0, 2.45, -.55), .28, ink.gold, neon)
+	-- The heart-shaped face disc every owl has.
+	heart(m, base * CFrame.new(0, 1.5, -.78), 1.35, cream)
+	for side = -1, 1, 2 do
+		-- Big amber eyes with glossy pupils.
+		local e = base * CFrame.new(side * .33, 1.55, -.84)
+		ball(m, e, Vector3.new(.62, .62, .1), hex("FFC857"))
+		ball(m, e * CFrame.new(0, 0, -.04), Vector3.new(.44, .48, .1), pupil, {Reflectance = .1})
+		ball(m, e * CFrame.new(-side * .07, .1, -.09), .15, ink.white, neon)
+		ball(m, e * CFrame.new(side * .08, -.1, -.09), .07, ink.white, neon)
+		ball(m, base * CFrame.new(side * .6, 1.18, -.7), Vector3.new(.3, .17, .06), blush)
+		-- Pointy ear tufts.
+		cone(m, base * CFrame.new(side * .6, 1.95, -.1) * CFrame.Angles(0, 0, math.rad(-side * 32)), .75, .42, 4, dark)
+		-- Folded wings and gold toes.
+		ball(m, base * CFrame.new(side * .88, 1.0, .1) * CFrame.Angles(0, 0, math.rad(side * 12)), Vector3.new(.35, 1.25, .95), dark)
+		for k = -1, 1 do ball(m, base * CFrame.new(side * .32 + k * .12, .08, -.48), Vector3.new(.12, .12, .26), ink.gold) end
+	end
+	-- A little beak pointing down between the eyes.
+	cone(m, base * CFrame.new(0, 1.4, -.86) * CFrame.Angles(math.rad(165), 0, 0), .32, .24, 3, hex("F0A04B"))
+	-- A small wizard hat set back so the tufts show.
+	cyl(m, base * CFrame.new(0, 2.12, .1), .1, 1.35, hat)
+	for i = 0, 2 do cyl(m, base * CFrame.new(0, 2.3 + i * .3, .12 + i * .08), .32, .85 - i * .26, hat) end
+	ball(m, base * CFrame.new(0, 2.32, -.34), .22, ink.gold, neon)
 end
 
 -- A hedgehog (about 1.6 studs) at base, facing -Z, with soft spines down its back.
@@ -462,7 +484,7 @@ function builders.mage(m, info, big, tint)
 	local base = at(0, top + .5, 0)
 	local staffRel = CFrame.new(1.05, 1.7, -.45) * CFrame.Angles(0, 0, math.rad(90))
 	local parts = track(m, base, function()
-		owl(m, base, hex("CDA886"), ink.robe)
+		owl(m, base, hex("C2A08E"), ink.robe)
 		part(m, {Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, .2, .2), CFrame = base * staffRel, Color = ink.wood})
 	end)
 	table.insert(info.aim, {base = base.Position, parts = parts})
