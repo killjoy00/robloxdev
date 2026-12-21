@@ -327,7 +327,7 @@ if mirror then
 		if e and not e.match and not e.busy then task.spawn(beginRun,player,e) end
 	end)
 end
-local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true}
+local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -386,9 +386,10 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		e.message=if ok then "" else (why or "")
 		if finished(e) then settle(player,e) end
 	elseif action=="strike" then
-		-- Runway preview of the chosen victory pose.
-		local char=player.Character
-		if char and char:GetAttribute("Pose")==nil then strikePose(player,e.p.pose,1.6) end
+		-- Preview a pose in the Dressing Room: any unlocked pose (or the chosen victory
+		-- pose), starting over if she's already posing.
+		local pose=if type(id)=="string" and C.poses[id] and C.poses[id].best<=e.p.best then id else e.p.pose
+		strikePose(player,pose,1.6)
 		return
 	elseif profileActions[action] then
 		local _,why=P.action(e.p,action,id,arg)

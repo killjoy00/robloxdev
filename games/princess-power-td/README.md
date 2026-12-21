@@ -5,9 +5,10 @@ You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. 
 ## Play
 
 1. **Royal Dressing Room.** Between runs you walk a marble hall in the castle courtyard, with colonnades, rose garlands, chandeliers and drifting petals. Step onto a station's glowing ring and press its prompt; your princess turns to face the room and the camera frames her with the station behind. Close the panel with its Close button, Backspace or gamepad B, or just walk away:
-   - **Tiara Vanity, Gown Gallery, Slipper Wall, Charm Case** open that wardrobe slot. Equip affects gameplay; Wear as look changes appearance only. The Gown Gallery shows every gown on a dress form and offers eight gown colour palettes (appearance only).
-   - **Crown Pedestals** choose a crown, which sets your play style: **Rose** (towers near you attack faster), **Moon** (faster tiara and walking), and, unlocked by your best run, **Sun** (towers near you hit harder, 3 waves), **Pearl** (more crowns, 6 waves), **Thorn** (stronger knights, 9 waves) and **Star** (wider, faster tiara, 12 waves).
-   - **Royal Runway** at the mirror stage chooses your **victory pose** and lets you strike it.
+   - **Hair & Tiara Vanity, Gown Gallery, Slipper Wall, Charm Case** open the wardrobe at that section. The wardrobe works like a dress-up game: section pills (Gowns, Hair, Tiaras, Slippers, Charms) over a grid of tiles; tap a tile to put that piece on right away (appearance only), and the card above it shows what the piece does, with **Use its power in battle** and its upgrades. Gowns come in eight colour palettes. While the wardrobe is open, drag to turn the camera around her and scroll (or tap **Close-up**) to zoom; hair and tiaras open in close-up.
+   - **Hair:** six hairstyles built on her head (Long Waves, Royal Bun and High Ponytail from the start; Twin Tails, Curly Bob and Side Braid unlock at 3, 6 and 9 waves in one run) in ten colours, or **My Own Hair** to keep the avatar's. Ribbons and bows match the gown. Appearance only.
+   - **Crown Pedestals choose a crown, which sets your play style: **Rose** (towers near you attack faster), **Moon** (faster tiara and walking), and, unlocked by your best run, **Sun** (towers near you hit harder, 3 waves), **Pearl** (more crowns, 6 waves), **Thorn** (stronger knights, 9 waves) and **Star** (wider, faster tiara, 12 waves).
+   - **Royal Runway** at the mirror stage shows every victory pose as a tile: tap one and she strikes it, then **Make it my victory pose**.
    - **War Table** chooses the **loadout**: up to 5 towers you bring into a run. New unlocks join automatically while there is room.
    - **Royal Workshop** spends Blueprints on the tech tree.
    - **Mirror Portal** starts a run: walk through it, or press its prompt.

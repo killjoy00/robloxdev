@@ -75,7 +75,11 @@ local station=nil
 local state={}
 local mode=nil
 local openTab="hero"
-local selectedGear=nil
+-- Wardrobe section on show ("dress", "hair", "tiara", "shoes" or "charm"), the piece last
+-- tapped in each, and the pose last tried.
+local category="dress"
+local picked={}
+local pickedPose=nil
 local refreshLobby, draw
 local function send(action,id,arg)
 	if state.busy then return end
@@ -98,8 +102,21 @@ local function layoutRoot()
 end
 -- While a panel is open the princess turns to face back into the room and the camera
 -- frames her from the front, left of the panel, with the station's displays behind her
--- (so a gown rack or dress form never sits between the camera and her).
+-- (so a gown rack or dress form never sits between the camera and her). Drag to turn
+-- around her and scroll (or tap Close-up) to zoom; hair and tiaras open in close-up.
 local stationPos=nil
+local camAway,camYaw,camZoom,camGoal,camSettle=nil,0,1,1,0
+local function zoomFor()
+	camGoal=if openTab=="gear" and (category=="hair" or category=="tiara") then .1 else 1
+end
+local function cameraTarget(rootPart)
+	local away=CFrame.Angles(0,camYaw,0):VectorToWorldSpace(camAway)
+	local right=(-away):Cross(Vector3.yAxis)
+	local dist=4.6+6*camZoom
+	local eye=rootPart.Position+away*dist+Vector3.new(0,1.75+.05*camZoom,0)
+	local focus=rootPart.Position+Vector3.new(0,1.55-1.05*camZoom,0)+right*dist*.22
+	return CFrame.lookAt(eye,focus)
+end
 local function frameCamera(open)
 	local cam=workspace.CurrentCamera
 	local char=Players.LocalPlayer.Character
@@ -113,11 +130,11 @@ local function frameCamera(open)
 		end
 		away=if away.Magnitude>.01 then away.Unit else Vector3.new(1,0,0)
 		rootPart.CFrame=CFrame.lookAt(rootPart.Position,rootPart.Position+away)
-		local right=(-away):Cross(Vector3.yAxis)
-		local eye=rootPart.Position+away*10.5+Vector3.new(0,1.8,0)
-		local focus=rootPart.Position+Vector3.new(0,.5,0)+right*2.3
-		TweenService:Create(cam,TweenInfo.new(.5,Enum.EasingStyle.Sine),{CFrame=CFrame.lookAt(eye,focus)}):Play()
+		camAway,camYaw,camZoom=away,0,camGoal
+		camSettle=os.clock()+.5
+		TweenService:Create(cam,TweenInfo.new(.5,Enum.EasingStyle.Sine),{CFrame=cameraTarget(rootPart)}):Play()
 	else
+		camAway=nil
 		cam.CameraType=Enum.CameraType.Custom
 		local hum=char and char:FindFirstChildOfClass("Humanoid")
 		if hum then cam.CameraSubject=hum end
@@ -126,7 +143,9 @@ end
 local function openStation(key)
 	if key=="begin" then send("begin"); return end
 	station=key
-	if key=="hero" or key=="tree" or key=="towers" or key=="pose" then openTab=key; selectedGear=nil else openTab="gear"; selectedGear=key end
+	if key=="hero" or key=="tree" or key=="towers" or key=="pose" then openTab=key else openTab="gear"; category=key; picked={} end
+	pickedPose=nil
+	zoomFor()
 	layoutRoot()
 	refreshLobby()
 	root.Visible=true
@@ -152,13 +171,53 @@ end)
 local closeButton=rounded(make("TextButton",gui,{AnchorPoint=Vector2.new(1,0),Size=UDim2.fromOffset(112,44),BorderSizePixel=0,ZIndex=20,
 	Text="Close",FontFace=Theme.display,TextSize=18,TextColor3=color.dark,BackgroundColor3=color.pink,Visible=false}),12)
 closeButton.Activated:Connect(function() if station then closeStation() end end)
+-- Viewing her: a Close-up button and a hint, top left (the thumbstick sits bottom left).
+local viewBar=rounded(make("Frame",gui,{Size=UDim2.fromOffset(268,40),Position=UDim2.fromOffset(12,58),BackgroundColor3=color.plate,BackgroundTransparency=.15,BorderSizePixel=0,Visible=false}),12,true)
+local viewHint=label(viewBar,"Drag to turn around her",UDim2.fromOffset(150,40),UDim2.fromOffset(8,0),11,color.muted)
+viewHint.TextXAlignment=Enum.TextXAlignment.Left
+local zoomButton=rounded(make("TextButton",viewBar,{Size=UDim2.fromOffset(100,30),Position=UDim2.fromOffset(162,5),BorderSizePixel=0,Text="Close-up",
+	FontFace=Theme.bold,TextSize=14,TextColor3=color.dark,BackgroundColor3=color.pink,Selectable=true}),10)
+zoomButton.Activated:Connect(function() camGoal=if camGoal>.5 then .1 else 1 end)
+local dragging,dragX=nil,0
 UIS.InputBegan:Connect(function(input,processed)
 	if station and (input.KeyCode==Enum.KeyCode.Backspace or input.KeyCode==Enum.KeyCode.ButtonB) and not UIS:GetFocusedTextBox() then closeStation() end
+	if station and not processed and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
+		dragging,dragX=input,input.Position.X
+	end
+end)
+UIS.InputChanged:Connect(function(input,processed)
+	if not station then return end
+	if input.UserInputType==Enum.UserInputType.MouseWheel then
+		if not processed then camGoal=math.clamp(camGoal-input.Position.Z*.15,0,1) end
+	elseif dragging and (input==dragging or (dragging.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement)) then
+		camYaw-=(input.Position.X-dragX)*.012
+		dragX=input.Position.X
+	elseif input.KeyCode==Enum.KeyCode.Thumbstick2 and math.abs(input.Position.X)>.2 then
+		camYaw-=input.Position.X*.05
+	end
+end)
+UIS.InputEnded:Connect(function(input)
+	if dragging and (input==dragging or (input.UserInputType==Enum.UserInputType.MouseButton1 and dragging.UserInputType==Enum.UserInputType.MouseButton1)) then dragging=nil end
+end)
+game:GetService("RunService").RenderStepped:Connect(function(dt)
+	viewBar.Visible=station~=nil and root.Visible
+	if not (station and camAway) or os.clock()<camSettle then return end
+	local char=Players.LocalPlayer.Character
+	local rootPart=char and char:FindFirstChild("HumanoidRootPart")
+	if not rootPart then return end
+	camZoom+=(camGoal-camZoom)*math.min(1,dt*6)
+	zoomButton.Text=if camGoal>.5 then "Close-up" else "Full look"
+	local cam=workspace.CurrentCamera
+	cam.CFrame=cam.CFrame:Lerp(cameraTarget(rootPart),math.min(1,dt*10))
 end)
 game:GetService("RunService").Heartbeat:Connect(function()
 	closeButton.Visible=station~=nil and root.Visible
 	if station then
-		closeButton.Position=UDim2.new(1,-14,0,12)
+		-- On a short screen the panel has no header, so Close shrinks into the title row.
+		local small=root.AbsoluteSize.Y<460
+		closeButton.Size=if small then UDim2.fromOffset(84,26) else UDim2.fromOffset(112,44)
+		closeButton.TextSize=if small then 14 else 18
+		closeButton.Position=UDim2.new(1,-14,0,if small then 9 else 12)
 		local char=Players.LocalPlayer.Character
 		local rootPart=char and char:FindFirstChild("HumanoidRootPart")
 		if rootPart and stationPos and ((rootPart.Position-stationPos)*Vector3.new(1,0,1)).Magnitude>16 then closeStation() end
@@ -201,12 +260,59 @@ local function menuScroll(parent,y,bottom)
 	make("UIListLayout",scroll,{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)})
 	return scroll
 end
+-- Dress-up tiles: a grid of cards with a colour (or picture) circle, a name and a short
+-- status line. The piece she's wearing gets a gold outline.
+local function grid(list,cellH)
+	local w=body.AbsoluteSize.X-14
+	local cols=if w>=300 then 3 else 2
+	local g=make("Frame",list,{Size=UDim2.new(1,-8,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1})
+	make("UIGridLayout",g,{CellSize=UDim2.fromOffset(math.floor((w-(cols-1)*6)/cols),cellH),CellPadding=UDim2.fromOffset(6,6),SortOrder=Enum.SortOrder.LayoutOrder})
+	return g
+end
+local function tile(parent,order,name,sub,subInk,dotColor,worn,locked,onTap,image,glyph)
+	local b=rounded(make("TextButton",parent,{LayoutOrder=order,Text="",AutoButtonColor=not locked,BorderSizePixel=0,
+		BackgroundColor3=if worn then color.card:Lerp(color.pink,.2) else color.card,Selectable=true}),12)
+	make("UIStroke",b,{Color=if worn then color.gold else color.line,Thickness=if worn then 3 else 1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+	local dot=make(if image then "ImageLabel" else "Frame",b,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,8),Size=UDim2.fromOffset(38,38),
+		BackgroundColor3=dotColor,BackgroundTransparency=if locked then .6 else 0,BorderSizePixel=0})
+	if image then dot.Image=image; dot.ImageTransparency=if locked then .6 else 0 end
+	make("UICorner",dot,{CornerRadius=UDim.new(1,0)})
+	make("UIStroke",dot,{Color=Color3.new(1,1,1),Transparency=.4,Thickness=1.5})
+	if glyph then label(dot,glyph,UDim2.fromScale(1,1),UDim2.new(),16,color.dark,true) end
+	if locked then label(dot,"🔒",UDim2.fromScale(1,1),UDim2.new(),14,color.text,true) end
+	local n=label(b,name,UDim2.new(1,-8,0,32),UDim2.fromOffset(4,48),11,if locked then color.muted else color.text,true)
+	n.TextYAlignment=Enum.TextYAlignment.Top
+	label(b,sub,UDim2.new(1,-6,0,14),UDim2.new(0,3,1,-18),9,subInk or color.muted)
+	b.Activated:Connect(onTap)
+	return b
+end
+-- A row of colour circles; the chosen one has a gold ring.
+local function swatchRow(list,titleText,entries,current,onPick)
+	local w=body.AbsoluteSize.X-30
+	local per=math.max(1,math.floor((w+6)/38))
+	local lines=math.ceil(#entries/per)
+	local r=row(list,34+lines*38)
+	copy(r,titleText,20,5,color.pink,true)
+	local g=make("Frame",r,{Size=UDim2.new(1,-16,0,lines*38),Position=UDim2.fromOffset(8,30),BackgroundTransparency=1})
+	make("UIGridLayout",g,{CellSize=UDim2.fromOffset(32,32),CellPadding=UDim2.fromOffset(6,6),SortOrder=Enum.SortOrder.LayoutOrder})
+	for i,e in ipairs(entries) do
+		local on=e.id==current
+		local b=make("TextButton",g,{LayoutOrder=i,Text=e.text or "",BackgroundColor3=e.color,BorderSizePixel=0,TextSize=10,FontFace=Theme.bold,TextColor3=color.dark,Selectable=true})
+		make("UICorner",b,{CornerRadius=UDim.new(1,0)})
+		make("UIStroke",b,{Color=if on then color.gold else Color3.new(1,1,1),Thickness=if on then 3 else 1,Transparency=if on then 0 else .5,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+		b.Activated:Connect(function() if not on then onPick(e.id) end end)
+	end
+end
+local poseColors={"F5B3D6","F3CC89","BBA6F2","9FD8F0","F7A3B8"}
+local poseGlyphs={"♥","♪","★","✿","♡"} -- glyphs the UI font has
 local lobbyResize=nil
 local function isShort()
-	return root.AbsoluteSize.Y<400 and root.AbsoluteSize.X>440
+	return root.AbsoluteSize.Y<400 and root.AbsoluteSize.X>440 or (station~=nil and root.AbsoluteSize.Y<460)
 end
 local function applyChrome(short)
-	title.Size=UDim2.new(1,-28,0,if short then 25 else 42)
+	-- While a station panel is open the Close button sits top right: keep the title clear of it.
+	title.Size=UDim2.new(1,if station then -150 else -28,0,if short then 25 else 42)
+	title.TextXAlignment=if station then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 	title.TextSize=if short then 20 else 26
 	body.Position=UDim2.fromOffset(12,if short then 31 else 51)
 	body.Size=UDim2.new(1,-24,1,if short then -61 else -102)
@@ -216,6 +322,7 @@ end
 local function lobby()
 	local p=state.profile
 	local short=isShort()
+	local tileH=if short then 92 else 98
 	applyChrome(short)
 	if not p then
 		label(body,state.message or "Loading your wardrobe…",UDim2.new(1,-20,.35,0),UDim2.fromOffset(10,20),17,color.muted)
@@ -225,11 +332,15 @@ local function lobby()
 		end
 		return
 	end
-	title.Text="PRINCESS POWER TD"
-	local headH=if short then 58 else 82
+	title.Text=if station then "DRESSING ROOM" else "PRINCESS POWER TD"
+	-- A station panel on a short screen (a phone in landscape) drops the avatar header so
+	-- the tiles have room; the Level up buttons still say what they cost.
+	local tiny=station~=nil and root.AbsoluteSize.Y<460
+	local headH=if tiny then -5 elseif short then 58 else 82
 	local tabH=if short then 34 else 42
 	local playH=if short then 38 else 47
-	local header=rounded(frame(body,UDim2.new(1,0,0,headH),UDim2.new(),color.plate),12)
+	local header=rounded(frame(body,UDim2.new(1,0,0,math.max(headH,0)),UDim2.new(),color.plate),12)
+	header.Visible=not tiny
 	local face=rounded(make("ImageLabel",header,{Size=if short then UDim2.fromOffset(48,48) else UDim2.fromOffset(66,66),Position=UDim2.fromOffset(6,if short then 5 else 8),
 		BackgroundColor3=color.card,BorderSizePixel=0,Image=headshot}),40)
 	make("UIStroke",face,{Color=hex(C.heroes[p.hero].color):Lerp(color.gold,.5),Thickness=2})
@@ -242,13 +353,33 @@ local function lobby()
 	local defaultFocus
 	-- Tabs are sized in whole pixels so their text renders crisply.
 	local tabW=math.floor((body.AbsoluteSize.X-4-(#tabs-1)*5)/#tabs)
+	local tabText=if tabW<80 then 13 else 16
 	for i,entry in ipairs(tabs) do
 		local b=button(body,entry[2],UDim2.fromOffset(tabW,tabH),UDim2.fromOffset(2+(i-1)*(tabW+5),headH+5),function()
-			openTab=entry[1]; selectedGear=nil; refreshLobby()
+			openTab=entry[1]; pickedPose=nil; zoomFor(); refreshLobby()
 		end,entry[1]==openTab)
+		b.TextSize=tabText
 		if entry[1]==openTab then defaultFocus=b end
 	end
-	local list=menuScroll(body,headH+tabH+11,playH+8)
+	local listTop=headH+tabH+11
+	if openTab=="gear" then
+		-- Wardrobe sections, like a dress-up game's racks: tap one to see its pieces.
+		local cats={{"dress","Gowns"},{"hair","Hair"},{"tiara","Tiaras"},{"shoes","Slippers"},{"charm","Charms"}}
+		local pillH=if short then 28 else 32
+		local pillW=math.floor((body.AbsoluteSize.X-4-(#cats-1)*4)/#cats)
+		for i,entry in ipairs(cats) do
+			local on=entry[1]==category
+			local b=rounded(make("TextButton",body,{Size=UDim2.fromOffset(pillW,pillH),Position=UDim2.fromOffset(2+(i-1)*(pillW+4),listTop),BorderSizePixel=0,
+				Text=entry[2],FontFace=Theme.bold,TextSize=if short then 13 else 15,TextColor3=if on then color.dark else color.text,
+				BackgroundColor3=if on then color.gold else color.plate,Selectable=true}),pillH//2,not on)
+			b.Activated:Connect(function()
+				if category~=entry[1] then category=entry[1]; zoomFor(); refreshLobby() end
+			end)
+		end
+		listTop+=pillH+6
+	end
+	local list=menuScroll(body,listTop,playH+8)
+	list.Name=openTab..(if openTab=="gear" then category else "")
 	if openTab=="hero" then
 		local intro=row(list,44)
 		copy(intro,"Your crown changes how you play.",34,4,color.muted)
@@ -266,104 +397,116 @@ local function lobby()
 			end
 		end
 	elseif openTab=="pose" then
-		-- Victory poses: struck when the gate holds; try them on the Royal Runway.
-		local head=row(list,108)
-		copy(head,"Victory pose  •  "..C.poses[p.pose].name,22,4,color.pink,true)
-		copy(head,"You'll strike this pose when you win.",22,28,color.muted)
-		button(head,"Try it now",UDim2.new(1,-16,0,42),UDim2.fromOffset(8,58),function() send("strike") end,true)
-		for _,id in ipairs(C.poseOrder) do
-			local def=C.poses[id]
-			local open=def.best<=p.best
-			local r=row(list,100)
-			copy(r,def.name,22,4,if open then color.text else color.muted,true)
-			copy(r,def.text,22,28,color.muted)
-			if open then
-				button(r,if p.pose==id then "Chosen" else "Choose",UDim2.new(1,-16,0,38),UDim2.fromOffset(8,56),function()
-					if p.pose~=id then send("pose",id) end
-				end,p.pose==id)
-			else
-				copy(r,string.format("Unlocks when you clear %d waves in one run. Your best: %d.",def.best,p.best),36,58,color.gold,true)
-			end
+		-- Victory poses: tap one to see her strike it, then keep the one you like.
+		local pick=if pickedPose and C.poses[pickedPose] then pickedPose else p.pose
+		local def=C.poses[pick]
+		local open=def.best<=p.best
+		local head=row(list,106)
+		copy(head,def.name..(if pick==p.pose then "  •  Your victory pose" else ""),22,4,color.pink,true)
+		copy(head,def.text,22,28,color.muted)
+		if not open then
+			copy(head,string.format("Unlocks when you clear %d waves in one run. Your best: %d.",def.best,p.best),40,56,color.gold,true)
+		elseif pick==p.pose then
+			button(head,"Strike it again",UDim2.new(1,-16,0,42),UDim2.fromOffset(8,56),function() send("strike",pick) end,false)
+		else
+			button(head,"Make it my victory pose",UDim2.new(1,-16,0,42),UDim2.fromOffset(8,56),function() send("pose",pick) end,true)
+		end
+		local g=grid(list,tileH)
+		for i,id in ipairs(C.poseOrder) do
+			local d=C.poses[id]
+			local unlocked=d.best<=p.best
+			tile(g,i,d.name,if not unlocked then "Clear "..d.best.." waves" elseif id==p.pose then "Victory pose" else "Tap to try",
+				if id==p.pose then color.gold else nil,hex(poseColors[i] or "EEAAD8"),id==pick,not unlocked,function()
+					pickedPose=id
+					if unlocked then send("strike",id) end
+					refreshLobby()
+				end,nil,poseGlyphs[i])
 		end
 	elseif openTab=="gear" then
-		if not selectedGear then
-			local desc=row(list,50)
-			copy(desc,"Equip an item to use its power. Wear it as a look to change only how you look.",40,4,color.muted)
-			for _,slot in ipairs(C.slots) do
-				local r=row(list,58)
-				local id=p.equip[slot]
-				local spec=C.gear[id]
-				local item=p.gear[id]
-				local lookSpec=p.looks[slot] and C.gear[p.looks[slot]] or nil
-				local name=if spec then spec.name else "Empty"
-				if item then
-					local styleTag=if item.style then " • "..(if slot=="tiara" then (if item.style=="reach" then "Wider" else "Quick") else (if item.style=="reach" then "Reach" else "Focus")) else ""
-					name..=" (Level "..item.level..styleTag..")"
-				end
-				if lookSpec then name..="  |  Look: "..lookSpec.name end
-				button(r,slot:sub(1,1):upper()..slot:sub(2).."  •  "..name,UDim2.new(1,-12,0,48),UDim2.fromOffset(6,5),function()
-					selectedGear=slot; refreshLobby()
-				end,false)
+		if category=="hair" then
+			-- Hairstyles and hair colours: just for looks, tap to wear.
+			local g=grid(list,tileH)
+			local tint=hex(C.hairColors[p.hairColor].color)
+			for i,id in ipairs(C.hairOrder) do
+				local d=C.hairstyles[id]
+				local unlocked=d.best<=p.best
+				tile(g,i,d.name,if not unlocked then "Clear "..d.best.." waves" elseif id==p.hair then "Wearing" else "Tap to wear",
+					if id==p.hair then color.pink else nil,tint,id==p.hair,not unlocked,function()
+						if unlocked and id~=p.hair then send("hair",id) end
+					end,if id=="own" then headshot else nil)
 			end
+			local entries={}
+			for _,id in ipairs(C.hairColorOrder) do table.insert(entries,{id=id,color=hex(C.hairColors[id].color)}) end
+			swatchRow(list,"Hair color  •  "..C.hairColors[p.hairColor].name..(if p.hair=="own" then "  (pick a style to use it)" else ""),entries,p.hairColor,function(id) send("hairColor",id) end)
 		else
-			local slot=selectedGear
-			local bar=row(list,57)
-			button(bar,"Back",UDim2.new(.27,-8,0,45),UDim2.fromOffset(4,6),function() selectedGear=nil; refreshLobby() end,false)
-			button(bar,"Unequip",UDim2.new(.34,-8,0,45),UDim2.new(.27,4,0,6),function()
-				if p.equip[slot]~="none" then send("equip","none",slot) end
-			end,false)
-			button(bar,"Clear look",UDim2.new(.39,-8,0,45),UDim2.new(.61,4,0,6),function()
-				if p.looks[slot] then send("look","none",slot) end
-			end,false)
+			local slot=category
+			local pick=if picked[slot] and C.gear[picked[slot]] then picked[slot] else shownId(p,slot)
+			if pick=="none" or not C.gear[pick] then pick=nil end
 			if slot=="dress" then
 				-- Gown colour palettes: appearance only.
-				local pal=row(list,92)
-				copy(pal,"Gown color  •  "..(if p.tint then C.palettes[p.tint].name else "Original"),22,4,color.pink,true)
-				local n=#C.paletteOrder+1
-				for i=1,n do
-					local id=C.paletteOrder[i]
-					local palW=if pal.AbsoluteSize.X>10 then pal.AbsoluteSize.X else body.AbsoluteSize.X-14
-					local cell=math.floor((palW-6)/n)
-					local b=button(pal,if id then "" else "Original",UDim2.fromOffset(cell-6,40),UDim2.fromOffset(3+(i-1)*cell,38),function() send("tint",id or "none") end,false)
-					if id then b.BackgroundColor3=hex(C.palettes[id].color) end
-					local s=b:FindFirstChildOfClass("UIStroke")
-					if s and p.tint==id then s.Color=color.gold; s.Thickness=3 end
-				end
+				local dress=shown(p,"dress")
+				local entries={{id="none",color=if dress then hex(dress.color) else color.pink,text="Orig"}}
+				for _,id in ipairs(C.paletteOrder) do table.insert(entries,{id=id,color=hex(C.palettes[id].color)}) end
+				swatchRow(list,"Gown color  •  "..(if p.tint then C.palettes[p.tint].name else "Original"),entries,p.tint or "none",function(id) send("tint",id) end)
 			end
+			-- Every piece for this part of the outfit: tap one to put it on.
+			local g=grid(list,tileH)
+			local wearing=shownId(p,slot)
+			local order=0
 			for _,id in ipairs(C.gearOrder) do
 				local def=C.gear[id]
 				if def.slot==slot then
+					order+=1
 					local owned=unlock(p,id)
-					local item=p.gear[id]
-					local lv=item and item.level or 0
-					local canLevel=item and lv<3
-					local r=row(list,if item then 242 else (if owned then 125 else 99))
-					copy(r,def.name.."  •  "..(if def.power then "Power" else "Look only")..(if item then "  •  Level "..lv else ""),25,4,hex(def.color):Lerp(color.text,.32),true)
-					copy(r,def.text,39,32,color.muted)
-					if owned then
-						button(r,if p.equip[slot]==id then "Equipped" else "Equip",UDim2.new(.5,-12,0,44),UDim2.fromOffset(8,73),function()
-							if p.equip[slot]~=id then send("equip",id,slot) end
-						end,p.equip[slot]==id)
-						button(r,if p.looks[slot]==id then "Wearing as look" else "Wear as look",UDim2.new(.5,-12,0,44),UDim2.new(.5,4,0,73),function()
-							send("look",if p.looks[slot]==id then "none" else id,slot)
-						end,p.looks[slot]==id)
-						if item then
-							local nextText=if lv==1 then def.next else def.third
-							copy(r,nextText,56,122,color.muted)
-							if lv==1 then
-								button(r,"Level up  •  3 Stitchstones",UDim2.new(1,-16,0,45),UDim2.fromOffset(8,186),function() send("level",id) end,p.stones>=3)
-							else
-								for index,style in ipairs({"reach","focus"}) do
-									local text=if def.slot=="tiara" then (if style=="reach" then "Wider cast" else "Quick cast") else (if style=="reach" then "Reach" else "Focus")
-									button(r,text..(if canLevel then "  •  5 Stitchstones" else (if item.style==style then "  ✓" else "")),UDim2.new(.5,-12,0,45),UDim2.new((index-1)*.5,8,0,186),
-									function()
-										if canLevel then send("level",id,style)
-										elseif item.style~=style then send("style",id,style) end
-									end,(if canLevel then p.stones>=5 else item.style==style))
-								end
-							end
+					local sub,ink
+					if not owned then sub="Locked"
+					elseif p.equip[slot]==id then sub,ink="★ Your power",color.gold
+					elseif def.power then sub,ink="★ Power",color.gold:Lerp(color.muted,.4)
+					else sub="Just for looks" end
+					tile(g,order,def.name,sub,ink,hex(def.color),id==wearing,not owned,function()
+						picked[slot]=id
+						if owned and id~=wearing then
+							send("look",if id==p.equip[slot] then "none" else id,slot)
 						end
-					else copy(r,"Unlock it at the Royal Workshop.",22,74,color.gold,true) end
+						refreshLobby()
+					end)
+				end
+			end
+			-- Below the tiles, the piece you last tapped: what it does, and its power and upgrades.
+			if pick then
+				local def=C.gear[pick]
+				local owned=unlock(p,pick)
+				local item=p.gear[pick]
+				local lv=item and item.level or 0
+				local using=p.equip[slot]==pick
+				local power=def.power and owned
+				local h=if power then (if using and item then 212 else 150) else 98
+				local r=row(list,h)
+				copy(r,def.name..(if item then "  •  Level "..lv else ""),24,4,hex(def.color):Lerp(color.text,.32),true)
+				copy(r,def.text,40,30,color.muted)
+				local current=C.gear[p.equip[slot]]
+				local status=if not owned then "Unlock it at the Royal Workshop."
+					elseif not def.power then "Just for looks: wear it with any power."
+					elseif using then "★ Your "..slot.." power in battle"..(if item and item.style then "  •  "..(if slot=="tiara" then (if item.style=="reach" then "Wider cast" else "Quick cast") else (if item.style=="reach" then "Reach" else "Focus")) else "")
+					else "Its power is off. Your power now: "..(if current then current.name else "none").."."
+				copy(r,status,22,70,if using then color.gold else (if owned then color.muted else color.gold),using or not owned)
+				if power and not using then
+					button(r,"Use its power in battle",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,98),function() send("equip",pick,slot) end,true)
+				elseif power and item then
+					copy(r,if lv==1 then def.next else (def.third or ""),40,94,color.muted)
+					if lv==1 then
+						button(r,"Level up  •  3 Stitchstones",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,158),function() send("level",pick) end,p.stones>=3)
+					else
+						local canLevel=lv<3
+						for index,st in ipairs({"reach","focus"}) do
+							local text=if slot=="tiara" then (if st=="reach" then "Wider cast" else "Quick cast") else (if st=="reach" then "Reach" else "Focus")
+							button(r,text..(if canLevel then "  •  5 Stitchstones" else (if item.style==st then "  ✓" else "")),UDim2.new(.5,-12,0,44),UDim2.new((index-1)*.5,8,0,158),
+							function()
+								if canLevel then send("level",pick,st)
+								elseif item.style~=st then send("style",pick,st) end
+							end,(if canLevel then p.stones>=5 else item.style==st))
+						end
+					end
 				end
 			end
 		end
@@ -421,7 +564,7 @@ local function snapPixels()
 		if token~=snapToken then return end
 		for _,d in ipairs(body:GetDescendants()) do
 			local parent=d.Parent
-			if (d:IsA("TextButton") or d:IsA("TextLabel")) and parent and parent:IsA("GuiObject") and not parent:FindFirstChildOfClass("UIListLayout") then
+			if (d:IsA("TextButton") or d:IsA("TextLabel")) and parent and parent:IsA("GuiObject") and not parent:FindFirstChildWhichIsA("UIGridStyleLayout") then
 				local size=d.AbsoluteSize
 				local pos=d.AbsolutePosition-parent.AbsolutePosition
 				d.AnchorPoint=Vector2.zero
@@ -431,9 +574,22 @@ local function snapPixels()
 		end
 	end)
 end
+-- Rebuilding keeps each list's scroll position, so trying on a piece low in a list
+-- doesn't jump back to the top.
+local scrollMemory={}
 refreshLobby=function()
+	local old=body:FindFirstChildWhichIsA("ScrollingFrame")
+	if old then scrollMemory[old.Name]=old.CanvasPosition end
 	body:ClearAllChildren()
 	lobby()
+	local new=body:FindFirstChildWhichIsA("ScrollingFrame")
+	local at=new and scrollMemory[new.Name]
+	if at then
+		task.defer(function()
+			game:GetService("RunService").Heartbeat:Wait()
+			if new.Parent then new.CanvasPosition=at end
+		end)
+	end
 	snapPixels()
 end
 
@@ -451,7 +607,7 @@ local function profileKey(p)
 		if v then table.insert(a,id..v.level..(v.style or "")) end
 	end
 	for _,id in ipairs(C.nodeOrder) do if p.nodes[id] then table.insert(a,id) end end
-	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},",").."|"..(p.pose or ""))
+	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},",").."|"..(p.pose or "").."|"..(p.hair or "").."|"..(p.hairColor or ""))
 	return table.concat(a,"/")
 end
 draw=function(data)

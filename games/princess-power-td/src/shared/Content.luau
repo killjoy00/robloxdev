@@ -60,6 +60,25 @@ C.palettes = {
 	midnight={name="Midnight", color="#4B3F8F"}, berry={name="Berry", color="#B44B7E"},
 }
 C.paletteOrder = {"rose", "lilac", "moon", "mint", "sunrise", "pearl", "midnight", "berry"}
+-- Hairstyles: appearance only, built on her head (see Princess.hair). "own" keeps the
+-- avatar's own hair. `best` is the best run (waves cleared) needed to unlock the style.
+C.hairstyles = {
+	own = {name = "My Own Hair", best = 0, text = "Your avatar's own hair."},
+	waves = {name = "Long Waves", best = 0, text = "Long, soft waves down your back."},
+	bun = {name = "Royal Bun", best = 0, text = "A high bun with a ribbon and two side curls."},
+	pony = {name = "High Ponytail", best = 0, text = "A swishy ponytail tied with a bow."},
+	twintails = {name = "Twin Tails", best = 3, text = "Two long tails tied up high."},
+	bob = {name = "Curly Bob", best = 6, text = "Short, bouncy curls."},
+	braid = {name = "Side Braid", best = 9, text = "A long braid over one shoulder."},
+}
+C.hairOrder = {"own", "waves", "bun", "pony", "twintails", "bob", "braid"}
+C.hairColors = {
+	chestnut = {name = "Chestnut", color = "#7A4A2E"}, ebony = {name = "Ebony", color = "#2E2431"}, honey = {name = "Honey Blonde", color = "#EAC47E"},
+	strawberry = {name = "Strawberry", color = "#E79E78"}, auburn = {name = "Auburn", color = "#9C3F2B"}, silver = {name = "Silver", color = "#DADDE8"},
+	candy = {name = "Candy Pink", color = "#F59BCA"}, lavender = {name = "Lavender", color = "#B99CEA"}, sky = {name = "Sky Blue", color = "#8FC6F3"},
+	mint = {name = "Mint", color = "#9FE3C6"},
+}
+C.hairColorOrder = {"chestnut", "ebony", "honey", "strawberry", "auburn", "silver", "candy", "lavender", "sky", "mint"}
 C.tree = {
 	-- Outfit recipes.
 	frost = {name="Frost Forge", branch="Crowncraft", cost=2, text="Unlocks the Frost Tiara recipe."},

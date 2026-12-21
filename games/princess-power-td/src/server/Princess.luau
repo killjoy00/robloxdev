@@ -229,6 +229,116 @@ function Princess.gown(id, gown, f, add)
 	end
 end
 
+-- Hairstyles (see C.hairstyles), built onto the head from soft rounded pieces. `add(props)`
+-- makes one part welded to the head; `color` is the hair colour and `accent` the ribbon
+-- colour. Returns the height above the head's centre where a tiara should sit.
+-- Head space: x to her right, y up, z toward her back (her face looks along -z).
+function Princess.hair(id, headCf, headSize, color, accent, add)
+	local u = math.clamp(headSize.X, .9, 1.6)
+	local light, dark = color:Lerp(white, .16), color:Lerp(black, .16)
+	local function at(x, y, z) return headCf * CFrame.new(x * u, y * u, z * u) end
+	local function blob(name, sx, sy, sz, cf, c)
+		return add({Name = name, Shape = Enum.PartType.Ball, Size = Vector3.new(sx * u, sy * u, sz * u), CFrame = cf, Color = c or color, Reflectance = .03})
+	end
+	local function ribbon(cf, size)
+		for side = -1, 1, 2 do
+			blob("Bow", .42 * size, .28 * size, .14 * size, cf * CFrame.new(side * .2 * u * size, 0, 0) * CFrame.Angles(0, 0, math.rad(side * 20)), accent)
+		end
+		blob("BowKnot", .14 * size, .14 * size, .14 * size, cf, accent:Lerp(black, .15))
+	end
+	-- Every style: a cap over the crown and back of the head, locks framing the face,
+	-- and side-swept bangs.
+	local big = id == "bob"
+	blob("HairCap", if big then 1.22 else 1.14, if big then 1.04 else 1, if big then 1.22 else 1.16, at(0, .2, .16))
+	blob("HairBack", 1.1, 1, .9, at(0, -.04, .3), dark)
+	for side = -1, 1, 2 do
+		blob("FaceLock", .24, .86, .5, at(side * .52, -.04, -.02))
+	end
+	for k = -1, 1 do
+		blob("Bangs", .5, .3, .3, at(k * .27, .44 - math.abs(k) * .04, -.36) * CFrame.Angles(0, 0, math.rad(-22 + k * 6)), if k == 0 then light else color)
+	end
+	local top = .5
+	if id == "waves" then
+		-- Long waves down her back, and a lock over each shoulder.
+		for i = 0, 4 do
+			blob("Waves", 1.2 - i * .06, .78, .5, at((i % 2 * 2 - 1) * .07, -.5 - i * .52, .6 + i * .02), if i % 2 == 0 then color else light)
+		end
+		for side = -1, 1, 2 do
+			for k = 0, 2 do
+				blob("Lock", .3 - k * .03, .56, .3, at(side * (.62 + k % 2 * .05), -.45 - k * .45, -.36 - k * .04), if k == 1 then light else color)
+			end
+		end
+	elseif id == "bun" then
+		-- A high bun with a ribbon round its base, and a ringlet at each side.
+		blob("Bun", .78, .7, .78, at(0, .8, .3), light)
+		add({Name = "BunRibbon", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.14 * u, .74 * u, .74 * u), CFrame = at(0, .55, .3) * CFrame.Angles(0, 0, math.rad(90)), Color = accent})
+		ribbon(at(0, .62, .66), 1)
+		for side = -1, 1, 2 do
+			for k = 0, 3 do
+				blob("Ringlet", .26 - k * .02, .26, .26, at(side * (.56 + (k % 2) * .06), -.2 - k * .2, -.12), if k % 2 == 0 then color else light)
+			end
+		end
+		top = .48
+	elseif id == "pony" then
+		-- A high ponytail tied with a bow, falling to her shoulder blades.
+		blob("Tie", .3, .3, .3, at(0, .52, .58), accent)
+		ribbon(at(0, .66, .66), 1.1)
+		local tail = {{.42, .85, .52}, {.06, 1.02, .5}, {-.38, 1.06, .46}, {-.82, 1, .4}, {-1.22, .9, .3}}
+		for i, v in ipairs(tail) do
+			blob("Ponytail", v[3], .62, v[3], at(0, v[1], v[2]), if i % 2 == 0 then light else color)
+		end
+	elseif id == "twintails" then
+		-- Two long tails tied up high, swinging out and down.
+		for side = -1, 1, 2 do
+			blob("Tie", .26, .26, .26, at(side * .6, .36, .18), accent)
+			ribbon(at(side * .62, .5, .2) * CFrame.Angles(0, math.rad(side * 90), 0), .8)
+			local tail = {{.86, .22, .46}, {.98, -.24, .44}, {1, -.7, .4}, {.96, -1.14, .36}, {.9, -1.52, .28}}
+			for i, v in ipairs(tail) do
+				blob("Twintail", v[3], .58, v[3], at(side * v[1], v[2], .34), if i % 2 == 0 then light else color)
+			end
+		end
+	elseif id == "bob" then
+		-- A ring of bouncy curls at jaw length.
+		for row = 0, 1 do
+			for i = 0, 8 do
+				local a = math.rad(-112 + i * 28)
+				blob("Curl", .44, .44, .44, at(math.sin(a) * (.6 - row * .04), -.24 + row * .3, math.cos(a) * .52 + .1), if (i + row) % 2 == 0 then color else light)
+			end
+		end
+		top = .52
+	elseif id == "braid" then
+		-- A braid from behind her ear, over her shoulder and down the front.
+		local from, to = Vector3.new(.5, -.3, .26), Vector3.new(.66, -1.95, -.44)
+		for i = 0, 7 do
+			local t = i / 7
+			local v = from:Lerp(to, t)
+			blob("Braid", .36 - t * .1, .34, .3 - t * .06, at(v.X + (i % 2 * 2 - 1) * .05, v.Y, v.Z) * CFrame.Angles(0, 0, math.rad((i % 2 * 2 - 1) * 24)), if i % 2 == 0 then color else light)
+		end
+		blob("Tie", .2, .16, .2, at(to.X, to.Y - .2, to.Z), accent)
+		blob("Tuft", .22, .34, .2, at(to.X, to.Y - .42, to.Z))
+	end
+	return top * u
+end
+
+local function isHair(x)
+	return x:IsA("Accessory") and x.AccessoryType == Enum.AccessoryType.Hair
+end
+-- Hides (or shows again) an avatar hair accessory, remembering how see-through it was.
+local function hideHair(x, hide)
+	for _, d in ipairs(x:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local was = d:GetAttribute("PrincessShown")
+			if hide then
+				if was == nil then d:SetAttribute("PrincessShown", d.Transparency) end
+				d.Transparency = 1
+			elseif was ~= nil then
+				d.Transparency = was
+				d:SetAttribute("PrincessShown", nil)
+			end
+		end
+	end
+end
+
 function Princess.dress(char, p)
 	local old = char:FindFirstChild("PrincessOutfit")
 	if old then old:Destroy() end
@@ -261,12 +371,19 @@ function Princess.dress(char, p)
 	local tiaraId, charmId, shoesId = shownId(p, "tiara"), shownId(p, "charm"), shownId(p, "shoes")
 	local tiara, charm, shoes = shown(p, "tiara"), shown(p, "charm"), shown(p, "shoes")
 
-	-- Set aside clashing clothes now, and any that finish loading later.
-	for _, x in ipairs(char:GetChildren()) do if clashes(x) then x:Destroy() end end
+	-- Set aside clashing clothes now, and any that finish loading later. A princess
+	-- hairstyle hides her avatar's own hair, which comes back with "My Own Hair".
+	local style = if C.hairstyles[p.hair or "own"] then p.hair or "own" else "own"
+	char:SetAttribute("PrincessHair", style)
+	for _, x in ipairs(char:GetChildren()) do
+		if clashes(x) then x:Destroy()
+		elseif isHair(x) then hideHair(x, style ~= "own") end
+	end
 	if not char:GetAttribute("PrincessWatch") then
 		char:SetAttribute("PrincessWatch", true)
 		char.ChildAdded:Connect(function(x)
-			if clashes(x) then task.defer(function() if x.Parent then x:Destroy() end end) end
+			if clashes(x) then task.defer(function() if x.Parent then x:Destroy() end end)
+			elseif isHair(x) then task.defer(function() if x.Parent then hideHair(x, char:GetAttribute("PrincessHair") ~= "own") end end) end
 		end)
 	end
 	local colors = char:FindFirstChildOfClass("BodyColors")
@@ -295,12 +412,17 @@ function Princess.dress(char, p)
 	Princess.gown(dressId, gown, frame, function(props, anchor) return wear(anchors[anchor] or lower, props) end)
 	local upright = CFrame.Angles(0, 0, math.rad(90))
 
-	-- Tiara, raised above any hair.
+	-- Hair, then the tiara raised above it.
 	local crownY = head.Position.Y + head.Size.Y / 2 - .05
-	for _, x in ipairs(char:GetChildren()) do
-		local handle = x:IsA("Accessory") and x.AccessoryType == Enum.AccessoryType.Hair and x:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			crownY = math.max(crownY, math.min(handle.Position.Y + handle.Size.Y / 2 - .3, head.Position.Y + head.Size.Y / 2 + .7))
+	if style ~= "own" then
+		local hairColor = hex((C.hairColors[p.hairColor] or C.hairColors.chestnut).color)
+		crownY = head.Position.Y + Princess.hair(style, head.CFrame, head.Size, hairColor, gown:Lerp(white, .2), function(props) return wear(head, props) end)
+	else
+		for _, x in ipairs(char:GetChildren()) do
+			local handle = isHair(x) and x:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				crownY = math.max(crownY, math.min(handle.Position.Y + handle.Size.Y / 2 - .3, head.Position.Y + head.Size.Y / 2 + .7))
+			end
 		end
 	end
 	local crown = head.CFrame.Rotation + Vector3.new(head.Position.X, crownY, head.Position.Z)
