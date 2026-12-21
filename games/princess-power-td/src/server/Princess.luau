@@ -190,8 +190,10 @@ function Princess.gown(id, gown, f, add)
 			add({Name = "CapeStar", Shape = Enum.PartType.Ball, Size = Vector3.one * .16,
 				CFrame = f.back * CFrame.new(((i * 37) % 9 / 9 - .5) * f.chestW * 1.4, .2 - (i / 8) * cape, .32), Color = Color3.fromRGB(255, 250, 225), Material = Enum.Material.Neon}, "upper")
 		end
+		-- Straight straps over the shoulders: angled inward they met under the chin and
+		-- read as a beard.
 		for side = -1, 1, 2 do
-			add({Name = "Halter", Size = Vector3.new(.14, .7, .08), CFrame = f.chest * CFrame.new(side * f.chestW * .2, .3, -.02) * CFrame.Angles(0, 0, math.rad(side * 22)), Color = trim, Material = Fabric}, "upper")
+			add({Name = "Halter", Size = Vector3.new(.14, .42, .08), CFrame = f.chest * CFrame.new(side * f.chestW * .33, .16, -.02), Color = trim, Material = Fabric}, "upper")
 		end
 		sash(trim)
 		add({Name = "Moon", Shape = Enum.PartType.Ball, Size = Vector3.one * .55, CFrame = f.at(topY + .05) * CFrame.new(0, 0, -waist - .18), Color = Color3.fromRGB(255, 244, 200), Material = Enum.Material.Neon}, "lower")
@@ -251,8 +253,9 @@ function Princess.hair(id, headCf, headSize, color, accent, add)
 	local big = id == "bob"
 	blob("HairCap", if big then 1.22 else 1.14, if big then 1.04 else 1, if big then 1.22 else 1.16, at(0, .2, .16))
 	blob("HairBack", 1.1, 1, .9, at(0, -.04, .3), dark)
+	-- Locks framing the face end above the chin: hanging past the jaw they read as a beard.
 	for side = -1, 1, 2 do
-		blob("FaceLock", .24, .86, .5, at(side * .52, -.04, -.02))
+		blob("FaceLock", .22, .66, .44, at(side * .55, .1, .04))
 	end
 	for k = -1, 1 do
 		blob("Bangs", .5, .3, .3, at(k * .27, .44 - math.abs(k) * .04, -.36) * CFrame.Angles(0, 0, math.rad(-22 + k * 6)), if k == 0 then light else color)
@@ -275,7 +278,7 @@ function Princess.hair(id, headCf, headSize, color, accent, add)
 		ribbon(at(0, .62, .66), 1)
 		for side = -1, 1, 2 do
 			for k = 0, 3 do
-				blob("Ringlet", .26 - k * .02, .26, .26, at(side * (.56 + (k % 2) * .06), -.2 - k * .2, -.12), if k % 2 == 0 then color else light)
+				blob("Ringlet", .26 - k * .02, .26, .26, at(side * (.6 + (k % 2) * .06), .02 - k * .14, .08), if k % 2 == 0 then color else light)
 			end
 		end
 		top = .48
