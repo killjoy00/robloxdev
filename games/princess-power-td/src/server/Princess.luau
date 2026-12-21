@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
+local Theme = require(RS:WaitForChild("PrincessShared"):WaitForChild("Theme"))
 
 local Princess = {}
 local white = Color3.new(1, 1, 1)
@@ -55,7 +56,8 @@ Princess.cuts = cuts
 --   f.arms      {{anchor = "left", cf = top of the upper arm, size = arm size}, ...}
 local leaf = Color3.fromRGB(104, 160, 96)
 local up = CFrame.Angles(0, 0, math.rad(90))
-local Fabric = Enum.Material.Fabric
+-- Gowns are smooth: Roblox's Fabric material renders pastel colours as dark knit.
+local Fabric = Enum.Material.SmoothPlastic
 
 function Princess.gown(id, gown, f, add)
 	local trim = gown:Lerp(white, .5)
@@ -354,7 +356,7 @@ function Princess.dress(char, p)
 		label.Size = UDim2.new(1, 0, 0, size + 4)
 		label.Position = UDim2.fromOffset(0, y)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBold
+		label.FontFace = Theme.bold
 		label.TextSize = size
 		label.TextColor3 = ink
 		label.TextStrokeColor3 = gown:Lerp(black, .45)

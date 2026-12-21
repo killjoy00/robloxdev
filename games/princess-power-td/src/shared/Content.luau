@@ -4,12 +4,20 @@ local C = {}
 C.namespace = "PrincessPowerTDProfiles_v1"
 C.slots = {"tiara", "dress", "shoes", "charm"}
 -- You play as your own avatar, dressed as a princess. A crown sets your play style.
--- The IDs ("Briar", "Lumi") stay as they are so existing saves keep their choice.
+-- The first two IDs ("Briar", "Lumi") stay as they are so existing saves keep their choice.
+-- Fields: cast (extra tiara seconds), move (seconds between post changes), aura (attack
+-- interval near your post), recharge (seconds off the tiara's recharge), walk (walk
+-- speed), damage (damage near your post), startCrowns, waveCrowns (after each wave),
+-- troops (knight health and damage), reach (extra tiara reach), best (best run needed).
 C.heroes = {
-	Briar = {name = "Rose Crown", detail = "Hold a lane. Your tiara lasts 1 second longer, and towers near your post attack 12% faster.", cast = 1, move = 7, aura = .89, color = "#A24E72"},
-	Lumi = {name = "Moon Crown", detail = "Answer both lanes. Your tiara recharges 3 seconds faster, and you can change posts sooner.", cast = 0, move = 4, aura = 1, color = "#7465C7"},
+	Briar = {name = "Rose Crown", detail = "Hold one road. Your tiara lasts 1 second longer, and towers near you attack 12% faster.", cast = 1, move = 7, aura = .89, color = "#A24E72"},
+	Lumi = {name = "Moon Crown", detail = "Cover both roads. Your tiara recharges 3 seconds faster, and you walk faster.", cast = 0, move = 4, aura = 1, recharge = 3, walk = 19, color = "#7465C7"},
+	Sol = {name = "Sun Crown", detail = "Towers near you hit 15% harder.", cast = 0, move = 6, aura = 1, damage = 1.15, color = "#E8A33C", best = 3},
+	Pearl = {name = "Pearl Crown", detail = "Start with 40 extra crowns, and earn 8 more after every wave.", cast = 0, move = 6, aura = 1, startCrowns = 40, waveCrowns = 8, color = "#9FB8C8", best = 6},
+	Thorn = {name = "Thorn Crown", detail = "Your knights have 25% more health and hit 25% harder.", cast = 0, move = 6, aura = 1, troops = 1.25, color = "#5E8A55", best = 9},
+	Star = {name = "Star Crown", detail = "Your tiara covers more road and recharges 2 seconds faster.", cast = 0, move = 6, aura = 1, reach = .05, recharge = 2, color = "#6F86E0", best = 12},
 }
-C.heroOrder = {"Briar", "Lumi"}
+C.heroOrder = {"Briar", "Lumi", "Sol", "Pearl", "Thorn", "Star"}
 -- Victory poses: struck when the gate holds, and on the Dressing Room runway.
 -- `best` is the best run (waves cleared) needed to unlock the pose.
 C.poses = {
@@ -21,19 +29,19 @@ C.poses = {
 }
 C.poseOrder = {"curtsy", "cheer", "star", "twirl", "kiss"}
 C.gear = {
-	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near your post for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#BEE890"},
-	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near your post for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Wider cast: reach more of the lane. Quick cast: recharge 5 seconds faster.", color="#91E6FF", unlock="frost"},
-	starlight = {name="Starlight Gown", slot="dress", power=true, text="Nearby Lantern Mages splash a wider area.", next="Level 2: extend the splash bonus.", third="Reach: larger aura. Focus: greater splash.", color="#5967BB"},
-	roseguard = {name="Roseguard Dress", slot="dress", power=true, text="Hedges and Guards near your post stall longer.", next="Level 2: stalling lasts longer.", third="Reach: larger aura. Focus: longer stall.", color="#B3537F", unlock="roseguard"},
-	wanderweave = {name="Wanderweave Dress", slot="dress", power=true, text="Leave a lingering stall aura at the post you just left.", next="Level 2: add 2 seconds to the lingering aura.", third="Reach: larger aura. Focus: longer stall.", color="#7558A3", unlock="wanderweave"},
-	glass = {name="Glass Slippers", slot="shoes", power=true, text="Cut 2 seconds off post movement.", next="Level 2: cut an extra second.", third="Reach: quicker moves. Focus: casting clears move cooldown.", color="#9EE6EE"},
-	boots = {name="Briar Boots", slot="shoes", power=true, text="After 3 seconds at one post, the tower there attacks 20% faster.", next="Level 2: nearby tower attacks faster still.", third="Reach: affects adjacent post. Focus: settle sooner.", color="#783D60"},
-	lantern = {name="Little Lantern", slot="charm", power=true, text="Reveal disguised foes near your post.", next="Level 2: reveal over a longer stretch.", third="Reach: reveals farther. Focus: revealed foes take extra damage.", color="#FFD47B"},
-	mirror = {name="Pocket Mirror", slot="charm", power=true, text="Earn 10 extra crowns each wave the gate goes untouched.", next="Level 2: earn 5 more crowns.", third="Reach: one breach still qualifies. Focus: more crowns.", color="#F1ABDE"},
-	petal = {name="Petal Circlet", slot="tiara", power=false, text="A circlet of petals. No power when worn as gear.", color="#FFADD5"},
-	moon = {name="Moonlit Dress", slot="dress", power=false, text="Moonlit silk. No power when worn as gear.", color="#AD95DF"},
-	ribbon = {name="Ribbon Shoes", slot="shoes", power=false, text="Dancing ribbons. No power when worn as gear.", color="#F9A3B4"},
-	brooch = {name="Pearl Brooch", slot="charm", power=false, text="A bright pearl. No power when worn as gear.", color="#F5F2E4"},
+	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near you in place for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Wider cast: covers more of the road. Quick cast: recharges 5 seconds faster.", color="#BEE890"},
+	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near you for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Wider cast: covers more of the road. Quick cast: recharges 5 seconds faster.", color="#91E6FF", unlock="frost"},
+	starlight = {name="Starlight Gown", slot="dress", power=true, text="Nearby Lantern Owls splash a wider area.", next="Level 2: an even wider splash.", third="Reach: works farther from you. Focus: an even bigger splash.", color="#5967BB"},
+	roseguard = {name="Roseguard Dress", slot="dress", power=true, text="Thorn Hedges and Glass Guards near you hold foes longer.", next="Level 2: holds foes even longer.", third="Reach: works farther from you. Focus: holds foes longer.", color="#B3537F", unlock="roseguard"},
+	wanderweave = {name="Wanderweave Dress", slot="dress", power=true, text="When you move, the rose pad you left keeps slowing foes for a few seconds.", next="Level 2: the rose pad you leave slows foes for 2 more seconds.", third="Reach: works farther from you. Focus: holds foes longer.", color="#7558A3", unlock="wanderweave"},
+	glass = {name="Glass Slippers", slot="shoes", power=true, text="You walk faster and switch rose pads sooner.", next="Level 2: switch rose pads even sooner.", third="Reach: even quicker moves. Focus: casting your tiara lets you move again right away.", color="#9EE6EE"},
+	boots = {name="Briar Boots", slot="shoes", power=true, text="Stand on one rose pad for 3 seconds and the tower there attacks 20% faster.", next="Level 2: nearby tower attacks faster still.", third="Reach: also speeds up the next rose pad along. Focus: works after 1 second instead of 3.", color="#783D60"},
+	lantern = {name="Little Lantern", slot="charm", power=true, text="Reveals disguised foes near you.", next="Level 2: reveal over a longer stretch.", third="Reach: reveals farther. Focus: revealed foes take extra damage.", color="#FFD47B"},
+	mirror = {name="Pocket Mirror", slot="charm", power=true, text="Earn 10 extra crowns after every wave where the gate takes no hits.", next="Level 2: earn 5 more crowns.", third="Reach: still pays if the gate takes one hit. Focus: more crowns.", color="#F1ABDE"},
+	petal = {name="Petal Circlet", slot="tiara", power=false, text="A circlet of petals. Just for looks.", color="#FFADD5"},
+	moon = {name="Moonlit Dress", slot="dress", power=false, text="A moonlit mermaid gown. Just for looks.", color="#AD95DF"},
+	ribbon = {name="Ribbon Shoes", slot="shoes", power=false, text="Shoes tied with ribbons. Just for looks.", color="#F9A3B4"},
+	brooch = {name="Pearl Brooch", slot="charm", power=false, text="A bright pearl. Just for looks.", color="#F5F2E4"},
 }
 C.gearOrder = {"thorn", "frost", "petal", "starlight", "roseguard", "wanderweave", "moon", "glass", "boots", "ribbon", "lantern", "mirror", "brooch"}
 C.defaults = {tiara="thorn", dress="starlight", shoes="glass", charm="lantern"}
@@ -47,19 +55,19 @@ C.paletteOrder = {"rose", "lilac", "moon", "mint", "sunrise", "pearl", "midnight
 C.tree = {
 	-- Outfit recipes.
 	frost = {name="Frost Forge", branch="Crowncraft", cost=2, text="Unlocks the Frost Tiara recipe."},
-	watch = {name="Mirror Watch", branch="Crowncraft", cost=2, need="frost", text="Your scouts give 4 more seconds to react before the Witch copies. Works with any outfit."},
-	roseguard = {name="Roseguard Pattern", branch="Royal Tailoring", cost=2, text="Unlocks a stationary dress that extends stalls near your post."},
-	wanderweave = {name="Wanderweave", branch="Royal Tailoring", cost=2, need="roseguard", text="Unlocks a new dress that lets a stall aura linger after leaving a post."},
+	watch = {name="Mirror Watch", branch="Crowncraft", cost=2, need="frost", text="You get 4 more seconds of warning before the Mirror Witch copies herself."},
+	roseguard = {name="Roseguard Pattern", branch="Royal Tailoring", cost=2, text="Unlocks the Roseguard Dress: Thorn Hedges and Glass Guards near you hold foes longer."},
+	wanderweave = {name="Wanderweave", branch="Royal Tailoring", cost=2, need="roseguard", text="Unlocks the Wanderweave Dress: the rose pad you leave keeps slowing foes."},
 	-- Tower families: Arms (damage), Court (utility), Barracks (troops).
-	ballista = {name="Crossbow Works", branch="Arms", cost=2, text="Unlocks the Crossbow Ballista: very long range, bolts pierce a line of foes."},
+	ballista = {name="Crossbow Works", branch="Arms", cost=2, text="Unlocks the Puppy Ballista: very long range, bolts pierce a line of foes."},
 	rosesteel = {name="Rose Steel", branch="Arms", cost=3, need="ballista", text="Damage towers hit 10% harder."},
 	starfall = {name="Star Observatory", branch="Arms", cost=4, need="rosesteel", text="Unlocks the Starfall Spire: huge star strikes that also hit hidden Shades."},
-	guard = {name="Glassworks", branch="Court", cost=2, text="Unlocks Glass Guard, which stalls a single strong enemy."},
+	guard = {name="Glassworks", branch="Court", cost=2, text="Unlocks the Glass Guard: it stops a strong foe in its tracks."},
 	bell = {name="Bell Foundry", branch="Court", cost=2, need="guard", text="Unlocks the Bell Tower: nearby towers attack faster."},
 	fountain = {name="Fairy Spring", branch="Court", cost=3, need="bell", text="Unlocks the Fairy Fountain: extra crowns every wave, and it heals nearby troops."},
-	bastion = {name="Gate Bastion", branch="Court", cost=2, need="guard", text="Adds 3 gate hearts in every run, with any tower lineup."},
-	stables = {name="Royal Stables", branch="Barracks", cost=2, text="Unlocks the Royal Stables: a cavalry charge rides down the road."},
-	captains = {name="Knight Captains", branch="Barracks", cost=3, need="stables", text="Each Knight Hall fields one more knight."},
+	bastion = {name="Gate Bastion", branch="Court", cost=2, need="guard", text="Your gate gets 3 more hearts in every battle."},
+	stables = {name="Unicorn Stables", branch="Barracks", cost=2, text="Unlocks the Unicorn Stables: a unicorn charge rides down the road."},
+	captains = {name="Knight Captains", branch="Barracks", cost=3, need="stables", text="Each Knight Hall sends out one more knight."},
 	griffin = {name="Griffin Eyrie", branch="Barracks", cost=4, need="captains", text="Unlocks the Griffin Roost: flying riders that strike foes knights can't block."},
 }
 C.nodeOrder = {"ballista", "rosesteel", "starfall", "guard", "bell", "fountain", "bastion", "stables", "captains", "griffin", "frost", "watch", "roseguard", "wanderweave"}
@@ -74,69 +82,69 @@ C.families = {
 C.familyOrder = {"damage", "utility", "troops"}
 C.loadoutSize = 5
 C.towers = {
-	archer = {name="Rose Archer", family="damage", cost=34, upgrade={28, 45}, limit=6, air=true,
+	archer = {name="Kitty Archer", family="damage", cost=34, upgrade={28, 45}, limit=6, air=true,
 		range=.28, interval=1, damage=8, armorMult=.48,
-		tier2={range=.30, interval=.88, damage=12, armorMult=.62, note="T2: faster shots, +4 damage, pierces more armor."},
-		paths={a={name="Volley Archers", targets=3, note="Each volley hits 3 foes."},
-			b={name="Longbow Tower", range=.40, damage=24, armorMult=.9, note="Long range, heavy armor-piercing shots."}},
+		tier2={range=.30, interval=.88, damage=12, armorMult=.62, note="faster shots, +4 damage, pierces more armor."},
+		paths={a={name="Volley Kitties", targets=3, note="Each volley hits 3 foes."},
+			b={name="Longbow Kitty", range=.40, damage=24, armorMult=.9, note="Long range, heavy armor-piercing shots."}},
 		text="Steady shots that also hit flying foes. Armor cuts their damage.", color="#F79EBF"},
-	mage = {name="Lantern Mage", family="damage", cost=48, upgrade={38, 55}, limit=4, air=true,
+	mage = {name="Lantern Owl", family="damage", cost=48, upgrade={38, 55}, limit=4, air=true,
 		range=.26, interval=2.05, damage=10, splashBase=.11,
-		tier2={range=.28, interval=1.95, damage=15, splashBase=.14, note="T2: stronger +5 splash damage over a wider radius."},
-		paths={a={name="Nova Mage", damage=20, splashBase=.2, note="Huge blasts over a wide area."},
-			b={name="Frostfire Mage", damage=18, chill=2, note="Blasts also slow foes for 2 seconds."}},
-		text="Splash damages clustered enemies and pierces armor.", color="#F2C077"},
-	ballista = {name="Crossbow Ballista", family="damage", cost=60, upgrade={45, 70}, limit=3, unlock="ballista", air=true,
+		tier2={range=.28, interval=1.95, damage=15, splashBase=.14, note="stronger +5 splash damage over a wider radius."},
+		paths={a={name="Nova Owl", damage=20, splashBase=.2, note="Huge blasts over a wide area."},
+			b={name="Frostfire Owl", damage=18, chill=2, note="Blasts also slow foes for 2 seconds."}},
+		text="Blasts groups of foes and gets through armor.", color="#F2C077"},
+	ballista = {name="Puppy Ballista", family="damage", cost=60, upgrade={45, 70}, limit=3, unlock="ballista", air=true,
 		range=.45, interval=2.4, damage=26, pierce=.08,
-		tier2={range=.5, damage=36, note="T2: longer range, +10 damage."},
+		tier2={range=.5, damage=36, note="longer range, +10 damage."},
 		paths={a={name="Siege Ballista", damage=64, interval=2.6, note="Huge bolts that crack ogres."},
 			b={name="Repeater Ballista", interval=1.2, damage=30, note="Fires twice as fast."}},
-		text="Very long range; each bolt pierces a line of foes.", color="#E7A3C9"},
+		text="Very long range. Each bolt goes through a line of foes.", color="#E7A3C9"},
 	starfall = {name="Starfall Spire", family="damage", cost=90, upgrade={70, 100}, limit=2, unlock="starfall", air=true, reveal=true,
 		range=.6, interval=4.5, damage=40, splashBase=.16,
-		tier2={damage=60, note="T2: +20 damage per strike."},
+		tier2={damage=60, note="+20 damage per strike."},
 		paths={a={name="Comet Spire", damage=110, splashBase=.2, note="Rare, massive strikes."},
 			b={name="Meteor Shower", interval=2.6, damage=48, note="Strikes far more often."}},
 		text="Slow, huge star strikes that also hit hidden Shades.", color="#B9A6F2"},
 	hedge = {name="Thorn Hedge", family="utility", cost=25, upgrade={22, 35}, limit=4,
 		range=.22, interval=1.35, damage=2, slowFactor=.68, slowBase=1.5, targets=1,
-		tier2={range=.25, interval=1.25, damage=3, slowFactor=.56, slowBase=2.0, targets=2, note="T2: slows up to 2 foes deeper and longer."},
+		tier2={range=.25, interval=1.25, damage=3, slowFactor=.56, slowBase=2.0, targets=2, note="slows up to 2 foes deeper and longer."},
 		paths={a={name="Briar Wall", targets=3, slowFactor=.5, slowBase=2.4, damage=4, note="Slows 3 foes hard."},
 			b={name="Rootwall", rootHit=1, damage=4, note="Every hit also roots the leading foe for 1 second."}},
 		text="Slows the leading ground foe. Pair with an attacker.", color="#92DCAD"},
 	guard = {name="Glass Guard", family="utility", cost=42, upgrade={34, 50}, limit=3, unlock="guard",
 		range=.2, interval=2.6, damage=9, rootBase=1.3,
-		tier2={range=.24, interval=2.4, damage=14, rootBase=1.7, note="T2: longer stall, wider reach, +5 damage."},
+		tier2={range=.24, interval=2.4, damage=14, rootBase=1.7, note="holds foes longer, wider reach, +5 damage."},
 		paths={a={name="Crystal Fortress", rootBase=2.6, damage=16, note="Stalls one foe for much longer."},
 			b={name="Prism Guard", targets=2, damage=20, note="Stalls two foes at once."}},
-		text="Briefly stalls one leading ground foe. Pressure the other lane while it holds.", color="#A3DAF0"},
+		text="Stops the leading ground foe for a moment.", color="#A3DAF0"},
 	bell = {name="Bell Tower", family="utility", cost=55, upgrade={40, 55}, limit=2, unlock="bell",
 		range=.22, buff=.85,
-		tier2={range=.26, buff=.8, note="T2: nearby towers attack 20% faster over a wider area."},
+		tier2={range=.26, buff=.8, note="nearby towers attack 20% faster over a wider area."},
 		paths={a={name="Chime Tower", buff=.72, note="Nearby towers attack 28% faster."},
 			b={name="War Bell", buff=.8, might=1.2, note="Nearby towers also hit 20% harder."}},
 		text="Nearby towers on its road attack 15% faster.", color="#F3D98A"},
 	fountain = {name="Fairy Fountain", family="utility", cost=70, upgrade={45, 60}, limit=2, unlock="fountain",
 		range=.2, income=12, heal=3,
-		tier2={income=18, heal=5, note="T2: 18 crowns a wave, faster healing."},
+		tier2={income=18, heal=5, note="18 crowns a wave, faster healing."},
 		paths={a={name="Golden Spring", income=30, note="30 crowns every wave."},
 			b={name="Healing Spring", heal=12, range=.3, note="Heals troops fast over a wide area."}},
 		text="Extra crowns every wave; heals nearby troops.", color="#9FE0E8"},
 	knight = {name="Knight Hall", family="troops", cost=40, upgrade={35, 60}, limit=4,
 		range=.12, knights=3, knightHp=90, knightDamage=11, block=2, respawn=10,
-		tier2={knightHp=140, knightDamage=16, note="T2: tougher knights, +5 damage."},
+		tier2={knightHp=140, knightDamage=16, note="tougher knights, +5 damage."},
 		paths={a={name="Paladin Hall", knightHp=220, knightDamage=18, knightHeal=8, note="Tough knights who heal each other."},
 			b={name="Lancer Hall", knightHp=160, knightDamage=30, note="Knights hit far harder."}},
-		text="Three Rose Knights hold the road beside the hall and fight. Fliers pass over them.", color="#A9BDF5"},
-	stables = {name="Royal Stables", family="troops", cost=70, upgrade={50, 70}, limit=2, unlock="stables",
+		text="Three Bunny Knights hold the road beside the hall and fight. Fliers pass over them.", color="#A9BDF5"},
+	stables = {name="Unicorn Stables", family="troops", cost=70, upgrade={50, 70}, limit=2, unlock="stables",
 		range=.04, charge=20, chargeDamage=30, chargeHits=6,
-		tier2={charge=16, chargeDamage=45, chargeHits=8, note="T2: charges every 16 seconds, hits harder."},
-		paths={a={name="Knights Errant", charge=10, note="A charge every 10 seconds."},
-			b={name="Unicorn Lancers", chargeDamage=90, chargeHits=10, pierceArmor=true, note="Unicorns pierce armor and hit twice as hard."}},
-		text="A cavalry charge rides from the gate down its road every 20 seconds.", color="#C9B6F0"},
+		tier2={charge=16, chargeDamage=45, chargeHits=8, note="charges every 16 seconds, hits harder."},
+		paths={a={name="Winged Unicorns", charge=10, note="A charge every 10 seconds."},
+			b={name="Rainbow Lancers", chargeDamage=90, chargeHits=10, pierceArmor=true, note="Rainbow unicorns pierce armor and hit twice as hard."}},
+		text="A unicorn charge rides from the gate down its road every 20 seconds.", color="#C9B6F0"},
 	griffin = {name="Griffin Roost", family="troops", cost=85, upgrade={60, 80}, limit=2, unlock="griffin", air=true, airFirst=true,
 		range=.5, interval=1.6, damage=14,
-		tier2={damage=22, note="T2: +8 damage."},
+		tier2={damage=22, note="+8 damage."},
 		paths={a={name="Storm Griffins", interval=.9, damage=22, note="Riders dive almost twice as often."},
 			b={name="Royal Griffins", damage=50, note="Huge dives that crush bosses."}},
 		text="Flying riders dive on foes knights can't block, even the Witch.", color="#F2B98A"},
@@ -189,6 +197,17 @@ C.enemy = {
 -- (9-12 upper, 13-16 lower) at the same points along each road.
 C.padPositions = {.17, .40, .63, .83}
 C.padCount = #C.padPositions * 4
+-- Daylight, shared by the world build (server) and the battle view (client). The castle
+-- (hall) sits in afternoon sun, a touch softer than the battlefield so its pale marble
+-- doesn't wash out; a battle starts in bright afternoon (field), eases toward golden
+-- sunset by the final wave, and returns to the hall's light afterwards. Colours are
+-- 0-255 RGB.
+C.sky = {
+	hall = {ClockTime = 14.6, Brightness = 2.3, ExposureCompensation = -.15, OutdoorAmbient = {136, 124, 146}, Ambient = {86, 77, 98}},
+	field = {ClockTime = 14.6, Brightness = 2.6, ExposureCompensation = 0, OutdoorAmbient = {150, 138, 160}, Ambient = {96, 86, 108}},
+	dusk = {ClockTime = 17.2, Brightness = 2.2, ExposureCompensation = 0, OutdoorAmbient = {164, 130, 150}, Ambient = {100, 82, 104}},
+}
+
 C.chapters = {
 	{name="Thornwood Dusk", first=1, last=5},
 	{name="Moonlake Night", first=6, last=10},
@@ -197,7 +216,7 @@ C.chapters = {
 C.waves = {
 	{n=7, gap=3.44, mix={"foot"}, note="A small wave on both lanes."},
 	{n=8, gap=3.36, mix={"foot","runner","foot"}, note="Runners slip through gaps. Cover the other lane before starting."},
-	{n=10, gap=3.2, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Mage."},
+	{n=10, gap=3.2, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Owl."},
 	{n=10, gap=3.04, mix={"armor","foot","shade","runner"}, note="Shades hide until close. A Little Lantern can reveal them sooner."},
 	{n=12, gap=2.72, mix={"moth","foot","moth","runner"}, note="Moth Swarms fly over knights and hedges. Archers and mages can hit them."},
 	{n=11, gap=2.88, mix={"shade","armor","runner","foot"}, note="Fast clusters arrive together. Place a Mage near a Hedge."},

@@ -109,21 +109,21 @@ Phase 4 turns the six-wave demo into a real tower defense: three tower families,
 
 | Family | Tower | What it does | How you get it |
 | --- | --- | --- | --- |
-| Damage | Rose Archer | Steady shots; hits fliers | Starter |
-| Damage | Lantern Mage | Splash damage that pierces armour | Starter |
-| Damage | Crossbow Ballista | Very long range; each bolt pierces a line of foes | Arms branch |
+| Damage | Kitty Archer | Steady shots; hits fliers | Starter |
+| Damage | Lantern Owl | Splash damage that pierces armour | Starter |
+| Damage | Puppy Ballista | Very long range; each bolt pierces a line of foes | Arms branch |
 | Damage | Starfall Spire | Slow, huge star strikes that also hit hidden Shades | Arms branch |
 | Utility | Thorn Hedge | Slows the leading ground foes | Starter |
 | Utility | Glass Guard | Stalls one strong foe | Court branch |
 | Utility | Bell Tower | Nearby towers attack 15% faster | Court branch |
 | Utility | Fairy Fountain | Extra crowns every wave; heals nearby troops | Court branch |
-| Troops | Knight Hall | Three Rose Knights hold the road and fight | Starter |
-| Troops | Royal Stables | A cavalry charge rides down the road every 20 seconds | Barracks branch |
+| Troops | Knight Hall | Three Bunny Knights hold the road and fight | Starter |
+| Troops | Unicorn Stables | A unicorn charge rides down the road every 20 seconds | Barracks branch |
 | Troops | Griffin Roost | Flying riders that strike foes knights can't block | Barracks branch |
 
 **How troops work.**
 
-- **Rose Knights** stand at a rally point on the road beside their hall. Each knight holds up to two ground foes, who stop to fight her. Fallen knights return after 10 seconds. Rally points are automatic.
+- **Bunny Knights** stand at a rally point on the road beside their hall. Each knight holds up to two ground foes, who stop to fight her. Fallen knights return after 10 seconds. Rally points are automatic.
 - **Moonlit Cavalry** ride out from the castle gate toward the enemy gates, striking every ground foe they pass once, until their charge runs out.
 - **Griffin riders** circle their roost and dive on fliers and the floating Mirror Witch first.
 - Foes fight back: knights have health bars, and Thorn Ogres smash every knight holding them.
@@ -132,10 +132,10 @@ Phase 4 turns the six-wave demo into a real tower defense: three tower families,
 
 **Tech tree.** The Royal Workshop has three tower branches; each node needs the one above it and costs Blueprints:
 
-- **Arms (damage):** Crossbow Ballista → Rose Steel (damage towers hit 10% harder) → Starfall Spire.
+- **Arms (damage):** Puppy Ballista → Rose Steel (damage towers hit 10% harder) → Starfall Spire.
 - **Court (utility):** Glass Guard → Bell Tower → Fairy Fountain (Gate Bastion also hangs off Glass Guard).
-- **Barracks (troops):** Royal Stables → Knight Captains (one more knight per hall) → Griffin Roost.
-- **Starters, no unlock needed:** Rose Archer, Lantern Mage, Thorn Hedge, Knight Hall.
+- **Barracks (troops):** Unicorn Stables → Knight Captains (one more knight per hall) → Griffin Roost.
+- **Starters, no unlock needed:** Kitty Archer, Lantern Owl, Thorn Hedge, Knight Hall.
 
 **Roster and loadout.** A run brings a **loadout of 5 towers**, chosen at the War Table in the Dressing Room. Four starters cover all three families.
 

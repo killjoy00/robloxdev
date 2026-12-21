@@ -30,7 +30,7 @@ current.Parent=remotes
 Players.CharacterAutoLoads=false
 -- The princess walks Moonrose Castle during a run; the lobby has no character yet.
 local function walkSpeed(p)
-	local speed=if p.hero=="Lumi" then 19 else 16
+	local speed=C.heroes[p.hero].walk or 16
 	if p.equip.shoes=="glass" then speed+=2+(if p.gear.glass and p.gear.glass.level>1 then 1 else 0) end
 	return speed
 end
@@ -127,7 +127,7 @@ end
 local function loadPlayer(player,e)
 	if e.busy or e.p then return end
 	e.busy=true
-	e.message="Opening the wardrobe…"
+	e.message="Loading your wardrobe…"
 	sync(player,e)
 	local ok,raw=true,nil
 	if store then ok,raw=pcall(function() return store:GetAsync("p:"..player.UserId) end) end
@@ -135,8 +135,8 @@ local function loadPlayer(player,e)
 	if ok then
 		e.p=P.normalize(raw)
 		task.spawn(spawnPrincess,player,e)
-		e.message=if persistence then "" else "Studio practice. Progress lasts for this session."
-	else e.message="Couldn’t load the wardrobe. Try again without resetting your save." end
+		e.message=if persistence then "" else "Studio test: progress isn't saved."
+	else e.message="Couldn't load your saved progress. Try again in a moment." end
 	sync(player,e)
 end
 local function transact(player,e,operation)
@@ -149,7 +149,7 @@ local function transact(player,e,operation)
 		return false,why,extra
 	end
 	activeSaves+=1
-	local okFinal,whyFinal,metaFinal=false,"Couldn’t confirm the save. Try again shortly.",nil
+	local okFinal,whyFinal,metaFinal=false,"Couldn't save just now. Try again in a moment.",nil
 	for attempt=1,2 do
 		reason=nil
 		meta=nil
@@ -187,7 +187,7 @@ local function settle(player,e)
 	task.spawn(function()
 		local ok,why,meta=transact(player,e,function(p)
 			if p.runs~=seq then
-				return nil,"This run was replaced by a newer session.",{conflict=true,profile=p}
+				return nil,"You started a newer battle somewhere else, so this one wasn't saved.",{conflict=true,profile=p}
 			end
 			if p.settled>=seq then
 				return nil,nil,{alreadySettled=true,profile=p}
@@ -204,12 +204,13 @@ local function settle(player,e)
 			local blueprints=if breakdown then breakdown.plans else 0
 			local milestones=if breakdown then breakdown.milestones else {}
 			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=m.cleared,won=m.phase=="won",gate=m.gate,maxGate=m.maxGate}
-			e.message=string.format("Run saved. Earned %d Stitchstones%s.",earned,if blueprints>0 then " and "..blueprints.." Blueprints" else "")
+			e.message=string.format("Saved. You earned %d Stitchstone%s%s.",earned,if earned==1 then "" else "s",
+				if blueprints>0 then " and "..blueprints.." Blueprint"..(if blueprints==1 then "" else "s") else "")
 		elseif meta and meta.conflict then
 			e.settleBlocked=true
 			e.rewarded=false
 			e.lastReward=nil
-			e.message=why or "This run was replaced by a newer session."
+			e.message=why or "You started a newer battle somewhere else, so this one wasn't saved."
 		else
 			e.rewarded=false
 			e.message=why
@@ -246,7 +247,7 @@ end
 local function beginRun(player,e)
 	if e.match or e.busy or e.saving or not e.p then return end
 	e.busy=true
-	e.message="Preparing Moonrose Castle…"
+	e.message="Heading to the castle…"
 	sync(player,e)
 	local token=e.startToken or HTTP:GenerateGUID(false)
 	e.startToken=token
@@ -308,7 +309,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 			-- She must stand near her post to cast there.
 			local at=princessPosition(player)
 			local px,pz=L.pad(m.post)
-			if not at or math.sqrt((at.X-px)^2+(at.Z-pz)^2)>L.castReach then ok,why=false,"Walk to a rose pad to cast your tiara there."
+			if not at or math.sqrt((at.X-px)^2+(at.Z-pz)^2)>L.castReach then ok,why=false,"Stand on a rose pad to cast your tiara there."
 			else ok,why=M.cast(m,id) end
 		elseif action=="wave" then ok,why=M.startWave(m)
 		elseif action=="speed" then ok,why=M.setSpeed(m,tonumber(id))

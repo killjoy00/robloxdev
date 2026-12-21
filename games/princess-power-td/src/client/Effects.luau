@@ -3,6 +3,7 @@
 -- Uses Roblox's built-in particle texture only (no uploaded assets).
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
+local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("PrincessShared"):WaitForChild("Theme"))
 
 local Effects = {}
 Effects.__index = Effects
@@ -133,7 +134,7 @@ function Effects:float(pos, text, color)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Theme.display
 	label.TextSize = 18
 	label.TextColor3 = color
 	label.TextStrokeTransparency = .2
