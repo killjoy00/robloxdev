@@ -23,6 +23,10 @@ local player = Players.LocalPlayer
 local Y = L.groundY
 
 local function hex(s) return Color3.fromHex((s:gsub("#", ""))) end
+-- Tiara casts glow in the tiara's colour: frost blue, starburst gold, thorn green.
+local function pulseColor(kind)
+	return if kind == "frost" then hex("91E6FF") elseif kind == "starburst" then hex("FFD95C") else hex("A1D888")
+end
 local color = {bg = hex("161629"), plate = hex("25233D"), card = hex("302B47"), line = hex("504163"), text = hex("FFEDF8"),
 	muted = hex("D3C2E0"), pink = hex("EEAAD8"), gold = hex("F3CC89"), green = hex("A0E2C0"), warn = hex("FAC2A6"), dark = hex("25172D")}
 local padColor, padHover, padTaken = hex("F6B0D6"), hex("F3CC89"), hex("C9B6D8")
@@ -571,7 +575,7 @@ function Match3D:refreshHighlights()
 	-- Tiara: bright when a cast just fired, faint while ready during a wave.
 	local lane, pos = C.pad(m.post)
 	if m.pulse then
-		self:span("tiara", lane, pos, m.radius, if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"), .5)
+		self:span("tiara", lane, pos, m.radius, pulseColor(m.pulse), .5)
 	elseif live and m.phase == "wave" and m.cast <= 0 and not m.away then
 		self:span("tiara", lane, pos, m.radius, hex("B59CF0"), .86)
 	else
@@ -629,7 +633,7 @@ function Match3D:tiaraEffect(m)
 		table.insert(pts, Vector3.new(x, Y + 1.2, z))
 	end
 	local px, pz = L.pad(m.post)
-	self.effects:tiara(pts, Vector3.new(px, Y + .6, pz), if m.pulse == "frost" then hex("91E6FF") else hex("A1D888"))
+	self.effects:tiara(pts, Vector3.new(px, Y + .6, pz), pulseColor(m.pulse))
 	Sfx.play("tiara", Vector3.new(px, Y + 3, pz))
 end
 
@@ -1002,11 +1006,15 @@ function Match3D:refresh()
 	local pad = input == "Gamepad"
 	-- Status line and wave note.
 	local left = if m.phase == "wave" and m.waveRemaining and m.waveRemaining > 0 then string.format(" (%d left)", m.waveRemaining) else ""
-	self.stat.Text = string.format("Wave %d of %d%s   •   Gate hearts %d of %d   •   %d crowns", math.max(1, m.wave), #C.waves, left, m.gate, m.maxGate, m.crowns)
+	-- Co-op: name the princesses defending with her.
+	local others = {}
+	for _, other in ipairs(m.team or {}) do if not other.me then table.insert(others, other.name) end end
+	local with = if #others > 0 then "   •   With " .. table.concat(others, ", ") else ""
+	self.stat.Text = string.format("Wave %d of %d%s   •   Gate hearts %d of %d   •   %d crowns%s", math.max(1, m.wave), #C.waves, left, m.gate, m.maxGate, m.crowns, with)
 	if m.phase == "first" then self.note.Text = "Build a tower on a rose pad to start wave one."
 	elseif m.alarm then self.note.Text = "Mirror copy coming down " .. L.names[m.alarm.lane] .. " in " .. m.alarm.seconds .. "s"
 	elseif m.phase == "build" then
-		local bonus = if m.lastWaveBonus and m.lastWaveBonus > 0 then "   •   Mirror +" .. m.lastWaveBonus .. " crowns" else ""
+		local bonus = if m.lastWaveBonus and m.lastWaveBonus > 0 then "   •   Charm +" .. m.lastWaveBonus .. " crowns" else ""
 		self.note.Text = C.waves[m.wave + 1].note .. "   Next wave in " .. m.breakTime .. "s" .. bonus
 	elseif C.waves[m.wave] then self.note.Text = C.waves[m.wave].note
 	else self.note.Text = "" end
@@ -1071,12 +1079,14 @@ function Match3D:refresh()
 	for key, have in pairs(self.towers) do
 		local tw = m.towers[key]
 		local cost = tw and (tw.tier or 1) < 3 and C.towers[tw.kind].upgrade[tw.tier or 1]
-		if have.badge then have.badge.Enabled = live and cost ~= nil and cost ~= false and m.crowns >= cost and self.inspect ~= tonumber(key) end
+		if have.badge then have.badge.Enabled = live and cost ~= nil and cost ~= false and tw.mine ~= false and m.crowns >= cost and self.inspect ~= tonumber(key) end
 	end
 	-- Hint line.
 	local def = C.towers[self.selected]
 	local verb = if pad then "Press X on a rose pad" elseif keys then "Click a rose pad, or stand on one and press E," else "Tap a rose pad twice"
 	if self.inspect then self.hint.Text = if keys then "U upgrades, X sells, T changes targeting." else "Upgrade, sell or change targeting in the tower panel."
+	elseif self.hover and m.towers[tostring(self.hover)] and m.towers[tostring(self.hover)].mine == false then
+		self.hint.Text = "Princess " .. (m.towers[tostring(self.hover)].owner or "") .. " built this tower. Only she can upgrade or sell it."
 	elseif self.hover and m.towers[tostring(self.hover)] then self.hint.Text = (if pad then "Press X" elseif keys then "Click" else "Tap") .. " this tower to upgrade it, sell it or change its targeting."
 	elseif m.away and m.phase ~= "first" then self.hint.Text = "Stand on a rose pad: towers near you attack faster, and your tiara casts there."
 	else self.hint.Text = verb .. " to build " .. def.name .. ". " .. def.text end
@@ -1095,10 +1105,14 @@ function Match3D:refresh()
 			b.TextColor3 = if can then color.dark else color.muted
 		end
 		self.panelTitle.Text = (if tier >= 3 and t.path then spec.paths[t.path].name else spec.name) .. "  \u{2022}  Level " .. tier
+		-- A teammate's tower: she alone upgrades or sells it; anyone can change its targeting.
+		local theirs = t.mine == false
+		self.upgradeButton.Visible = not theirs
+		self.sellButton.Visible = not theirs
 		local both = if C.coversBoth(self.inspect) and C.towerStats(t.kind, tier, t.path).damage then "Covers both roads. " else ""
 		local busy = os.clock() < (self.upgradeLock or 0)
 		if self.pendingFor ~= self.inspect then self.pendingFor, self.pendingPath = self.inspect, nil end
-		self.pathButton.Visible = tier == 2
+		self.pathButton.Visible = tier == 2 and not theirs
 		self.upgradeButton.Size = UDim2.fromOffset(114, if tier == 2 then 104 else 56)
 		self.pathButton.Size = UDim2.fromOffset(114, 104)
 		self.upgradeButton.Position = UDim2.fromOffset(12, if tier == 2 then 88 else 100)
@@ -1128,12 +1142,13 @@ function Match3D:refresh()
 			self.upgradeButton.Text = "Fully upgraded"
 			afford(self.upgradeButton, nil)
 		end
+		if theirs then self.panelNote.Text = "Princess " .. (t.owner or "") .. " built this tower. Only she can upgrade or sell it." end
 		local shoots = C.towerStats(t.kind, tier, t.path).damage ~= nil
 		self.targetButton.Visible = shoots
-		self.targetButton.Position = UDim2.fromOffset(12, if tier == 2 then 256 else 164)
+		self.targetButton.Position = UDim2.fromOffset(12, if theirs then 96 elseif tier == 2 then 256 else 164)
 		self.targetButton.Size = UDim2.fromOffset(236, 38)
 		self.targetButton.Text = "Target: " .. C.targetNames[t.mode or "first"] .. (if keys then "  (T)" else "")
-		self.panel.Size = UDim2.fromOffset(260, (if tier == 2 then 256 else 168) + (if shoots then 46 else 0))
+		self.panel.Size = UDim2.fromOffset(260, (if theirs then 92 elseif tier == 2 then 256 else 168) + (if shoots then 46 else 0))
 		self.sellButton.Position = if tier == 2 then UDim2.fromOffset(12, 200) else UDim2.fromOffset(134, 100)
 		self.sellButton.Size = if tier == 2 then UDim2.fromOffset(236, 48) else UDim2.fromOffset(114, 56)
 		self.sellButton.Text = "Sell\n+" .. C.sellRefund(t.kind, t.tier) .. " crowns"
@@ -1147,8 +1162,9 @@ function Match3D:refresh()
 	-- Result.
 	self.result.Visible = not live and os.clock() >= (self.resultAt or 0)
 	if not live then
-		self.resultTitle.Text = if m.phase == "won" then "You won!" else "The gate fell"
-		self.resultDetail.Text = string.format("You cleared %d of %d waves   •   Gate hearts left: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
+		self.resultTitle.Text = if m.left then "You left the battle" elseif m.phase == "won" then "You won!" else "The gate fell"
+		self.resultDetail.Text = if m.left then string.format("Your team has cleared %d of %d waves so far   •   Gate hearts: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
+			else string.format("You cleared %d of %d waves   •   Gate hearts left: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
 		local r = state.lastReward
 		if r then
 			local line = string.format("+%d Stitchstone%s", r.stones, if r.stones == 1 then "" else "s")

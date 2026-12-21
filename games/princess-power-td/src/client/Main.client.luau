@@ -69,7 +69,8 @@ centreHud()
 hud.BackgroundTransparency=.12
 hud.Visible=false
 local hudTitle=label(hud,"",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,4),16,color.pink,true)
-label(hud,"Step on a glowing ring to try things on. Walk through the Mirror Portal to defend the castle.",UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
+local lobbyHint="Step on a glowing ring to try things on. Walk through the Mirror Portal to defend the castle."
+local hudHint=label(hud,lobbyHint,UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
 local station=nil
 local state={}
 local mode=nil
@@ -471,6 +472,10 @@ draw=function(data)
 		hud.Visible=inRoom and station==nil
 		if data.profile then
 			local p=data.profile
+			-- Co-op: a battle others are fighting can be joined through the Mirror Portal.
+			local party=data.party or 0
+			hudHint.Text=if party>0 then string.format("%d princess%s defending the castle. Walk through the Mirror Portal to join %s.",party,if party==1 then " is" else "es are",if party==1 then "her" else "them") else lobbyHint
+			hudHint.TextColor3=if party>0 then color.pink else color.muted
 			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   Best run: %d of %d waves",displayName,C.heroes[p.hero].name,p.stones,p.plans,p.best,#C.waves)
 		end
 		local key=profileKey(data.profile)..tostring(data.busy)

@@ -15,6 +15,8 @@ local Princess=require(script.Parent:WaitForChild("Princess"))
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
 local states={}
+-- Battles running on the field. Up to C.teamSize princesses share one (see Match).
+local battles={}
 local remotes=Instance.new("Folder")
 remotes.Name="PrincessRemotes"
 remotes.Parent=RS
@@ -114,12 +116,23 @@ local function princessPosition(player)
 	return if root then root.Position else nil
 end
 local activeSaves=0
+-- A battle a princess walking through the Mirror Portal would join, if any.
+local function openBattle()
+	for _,b in ipairs(battles) do
+		if M.isLive(b) and M.count(b)<C.teamSize then return b end
+	end
+	return nil
+end
+local function partySize()
+	local b=openBattle()
+	return if b then M.count(b) else 0
+end
 local function snapshot(e)
-	local match=if e.match then M.view(e.match) else nil
+	local match=if e.match then M.view(e.match,e.key) else nil
 	if match then match.away=e.away==true end
 	return {profile=if e.p then P.view(e.p) else nil,match=match,busy=e.busy or e.saving,
 		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
-		lastReward=e.lastReward,isStudio=not persistence}
+		lastReward=e.lastReward,isStudio=not persistence,party=if e.match then nil else partySize()}
 end
 local function sync(player,e)
 	if player.Parent==Players then update:FireClient(player,snapshot(e)) end
@@ -179,11 +192,24 @@ local function transact(player,e,operation)
 	activeSaves-=1
 	return okFinal,whyFinal,metaFinal
 end
+-- Her battle is over for her: it ended, or she left it.
+local function finished(e)
+	local m=e.match
+	if not m then return false end
+	local pr=m.princesses[e.key]
+	return m.phase=="won" or m.phase=="lost" or (pr~=nil and pr.left==true)
+end
 local function settle(player,e)
-	if e.saving or not e.match or e.rewarded or e.settleBlocked or (e.match.phase~="won" and e.match.phase~="lost") then return end
+	if e.saving or not e.match or e.rewarded or e.settleBlocked or not finished(e) then return end
 	e.saving=true
 	local m=e.match
 	local seq=e.seq
+	-- Rewards count the waves cleared while she was there.
+	local pr=m.princesses[e.key]
+	local won=m.phase=="won" and not pr.left
+	local cleared=M.clearedBy(m,e.key)
+	local perfect=won and m.gate==m.maxGate
+	local hero=pr.profile.hero
 	task.spawn(function()
 		local ok,why,meta=transact(player,e,function(p)
 			if p.runs~=seq then
@@ -192,7 +218,7 @@ local function settle(player,e)
 			if p.settled>=seq then
 				return nil,nil,{alreadySettled=true,profile=p}
 			end
-			local next,_,breakdown=P.reward(p,seq,m.cleared,m.gate==m.maxGate,m.profile.hero)
+			local next,_,breakdown=P.reward(p,seq,cleared,perfect,hero)
 			return next,nil,{breakdown=breakdown}
 		end)
 		e.saving=false
@@ -200,10 +226,10 @@ local function settle(player,e)
 			e.rewarded=true
 			e.settleBlocked=false
 			local breakdown=meta and meta.breakdown
-			local earned=if breakdown then breakdown.stones else m.cleared+(if m.phase=="won" then 2 else 0)
+			local earned=if breakdown then breakdown.stones else cleared+(if won then 2 else 0)
 			local blueprints=if breakdown then breakdown.plans else 0
 			local milestones=if breakdown then breakdown.milestones else {}
-			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=m.cleared,won=m.phase=="won",gate=m.gate,maxGate=m.maxGate}
+			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=cleared,won=won,gate=m.gate,maxGate=m.maxGate}
 			e.message=string.format("Saved. You earned %d Stitchstone%s%s.",earned,if earned==1 then "" else "s",
 				if blueprints>0 then " and "..blueprints.." Blueprint"..(if blueprints==1 then "" else "s") else "")
 		elseif meta and meta.conflict then
@@ -228,12 +254,12 @@ end
 Players.PlayerAdded:Connect(playerAdded)
 Players.PlayerRemoving:Connect(function(player)
 	local e=states[player]
-	if e and e.match and not e.rewarded and not e.settleBlocked and not e.saving then
+	if e and e.match then
+		-- She leaves her battle; the others fight on. Waves she helped clear still count.
 		local m=e.match
-		if m.phase=="won" or m.phase=="lost" or m.cleared>0 then
-			if m.phase~="won" then m.phase="lost" end
-			settle(player,e)
-		end
+		local over=finished(e)
+		if not over then M.leave(m,e.key) end
+		if not e.rewarded and not e.settleBlocked and not e.saving and (over or M.clearedBy(m,e.key)>0) then settle(player,e) end
 	end
 	states[player]=nil
 end)
@@ -257,7 +283,19 @@ local function beginRun(player,e)
 	if ok then
 		e.seq=e.p.runs
 		e.startToken=nil
-		e.match=M.new(e.p,140)
+		-- Join the battle other princesses are fighting, or start a new one.
+		local key=tostring(player.UserId)
+		local battle=openBattle()
+		if battle and M.join(battle,e.p,key,player.DisplayName) then
+			local names={}
+			for _,other in ipairs(M.view(battle,key).team) do if not other.me then table.insert(names,other.name) end end
+			e.message="You joined "..table.concat(names," and ").." to defend the castle."
+		else
+			battle=M.new(e.p,140,key,player.DisplayName)
+			table.insert(battles,battle)
+		end
+		e.match=battle
+		e.key=key
 		e.rewarded=false
 		e.settleBlocked=false
 		e.lastReward=nil
@@ -293,6 +331,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
 			e.match=nil
+			e.key=nil
 			movePrincess(player,e,"lobby")
 			e.settleBlocked=false
 			e.lastReward=nil
@@ -301,24 +340,28 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	elseif e.match then
 		local m=e.match
 		local ok,why
-		if action=="place" then ok,why=M.place(m,id,arg)
-		elseif action=="upgrade" then ok,why=M.upgrade(m,id,arg)
-		elseif action=="sell" then ok,why=M.sell(m,id)
-		elseif action=="move" then ok,why=M.move(m,id)
+		local key=e.key
+		local pr=m.princesses[key]
+		if action=="place" then ok,why=M.place(m,id,arg,key)
+		elseif action=="upgrade" then ok,why=M.upgrade(m,id,arg,key)
+		elseif action=="sell" then ok,why=M.sell(m,id,key)
+		elseif action=="move" then ok,why=M.move(m,id,key)
 		elseif action=="cast" then
 			-- She must stand near her post to cast there.
 			local at=princessPosition(player)
-			local px,pz=L.pad(m.post)
+			local px,pz=L.pad(pr.post)
 			if not at or math.sqrt((at.X-px)^2+(at.Z-pz)^2)>L.castReach then ok,why=false,"Stand on a rose pad to cast your tiara there."
-			else ok,why=M.cast(m,id) end
+			else ok,why=M.cast(m,id,key) end
 		elseif action=="wave" then ok,why=M.startWave(m)
 		elseif action=="speed" then ok,why=M.setSpeed(m,tonumber(id))
 		elseif action=="auto" then ok,why=M.setAuto(m,id=="on")
 		elseif action=="target" then ok,why=M.setTarget(m,id,arg)
-		elseif action=="retreat" and m.phase~="won" and m.phase~="lost" then m.phase="lost"; ok=true
+		elseif action=="retreat" and not finished(e) then
+			-- Retreating leaves the battle; the others fight on without her.
+			ok,why=M.leave(m,key)
 		else return end
 		e.message=if ok then "" else (why or "")
-		if m.phase=="won" or m.phase=="lost" then settle(player,e) end
+		if finished(e) then settle(player,e) end
 	elseif action=="strike" then
 		-- Runway preview of the chosen victory pose.
 		local char=player.Character
@@ -337,21 +380,33 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	else return end
 	sync(player,e)
 end)
-local elapsed,publish=0,0
+local elapsed,publish,lobbyCheck=0,0,0
 Run.Heartbeat:Connect(function(dt)
 	elapsed=math.min(.5,elapsed+dt)
 	publish+=dt
+	lobbyCheck+=dt
 	while elapsed>=.1 do
 		elapsed-=.1
+		-- Standing on a rose pad makes it her post.
 		for p,e in pairs(states) do
 			local m=e.match
 			if m then
 				local at=princessPosition(p)
 				local post=if at then L.postAt(at.X,at.Z) else nil
 				e.away=post==nil
-				if post then M.arrive(m,post) end
-				for _=1,(m.speed or 1) do M.tick(m,.1) end
-				if m.phase=="won" and not e.posed then
+				local pr=m.princesses[e.key]
+				if post and pr and not pr.left then M.arrive(m,post,e.key) end
+			end
+		end
+		-- Each battle runs once per step, however many princesses share it.
+		for _,b in ipairs(battles) do
+			for _=1,(b.speed or 1) do M.tick(b,.1) end
+		end
+		for p,e in pairs(states) do
+			local m=e.match
+			if m then
+				local pr=m.princesses[e.key]
+				if m.phase=="won" and not e.posed and pr and not pr.left then
 					-- The gate holds: she strikes her victory pose until she leaves.
 					e.posed=true
 					strikePose(p,e.p.pose,600)
@@ -359,10 +414,27 @@ Run.Heartbeat:Connect(function(dt)
 				if not e.rewarded and not e.settleBlocked and (not e.rewardRetry or e.rewardRetry<=os.clock()) then settle(p,e) end
 			end
 		end
+		-- Drop battles no princess is in any more.
+		for i=#battles,1,-1 do
+			local used=false
+			for _,e in pairs(states) do if e.match==battles[i] then used=true; break end end
+			if not used then table.remove(battles,i) end
+		end
 	end
 	if publish>=.18 then
 		publish=0
 		for p,e in pairs(states) do if e.match then sync(p,e) end end
+	end
+	-- Princesses in the Dressing Room hear when a battle they could join starts or fills.
+	if lobbyCheck>=1 then
+		lobbyCheck=0
+		local party=partySize()
+		for p,e in pairs(states) do
+			if not e.match and e.p and e.party~=party then
+				e.party=party
+				sync(p,e)
+			end
+		end
 	end
 end)
 game:BindToClose(function()

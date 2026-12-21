@@ -473,4 +473,88 @@ do
 	assert(math.abs(L.studsPerPos(1)-L.studsPerPos(2))<1e-6)
 end
 
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads")
+-- Co-op: up to four princesses share one battle, each with her own crowns, post and towers.
+do
+	local function as(hero) return P.normalize({hero=hero,best=#C.waves}) end
+	local s=M.new(as("Briar"),140,"a","Ana")
+	assert(M.join(s,as("Lumi"),"b","Bea") and M.count(s)==2)
+	assert(not M.join(s,as("Lumi"),"b","Bea"))
+	assert(M.join(s,as("Sol"),"c","Cy") and M.join(s,as("Pearl"),"d","Di"))
+	assert(not M.join(s,as("Star"),"e","Eve") and M.count(s)==4)
+	assert(s.princesses.d.crowns==112+C.heroes.Pearl.startCrowns)
+	-- Her own purse pays for her towers; only she upgrades or sells them.
+	assert(M.place(s,2,"archer","a") and s.phase=="wave")
+	assert(s.princesses.a.crowns==78 and s.princesses.b.crowns==112 and s.towers[2].owner=="a")
+	assert(not M.upgrade(s,2,nil,"b"))
+	local sold,why=M.sell(s,2,"b")
+	assert(not sold and why:find("Ana"))
+	assert(M.setTarget(s,2,"last"))
+	local va,vb=M.view(s,"a"),M.view(s,"b")
+	assert(va.crowns==78 and vb.crowns==112 and va.towers["2"].mine and not vb.towers["2"].mine and vb.towers["2"].owner=="Ana")
+	assert(#va.team==4 and va.team[1].me and not vb.team[1].me)
+	-- Foes are tougher with more princesses; every princess earns each bounty.
+	M.tick(s,.1)
+	local foot=s.enemies[1]
+	assert(foot.maxHp==math.ceil(C.enemy.foot.hp*C.hpScale(1)*(1+C.teamHp*3)))
+	local before={}
+	for k,pr in pairs(s.princesses) do before[k]=pr.crowns end
+	foot.hp=0
+	M.tick(s,.1)
+	for k,pr in pairs(s.princesses) do assert(pr.crowns==before[k]+C.enemy.foot.bounty) end
+	-- Each princess has her own post.
+	assert(M.arrive(s,5,"b") and s.princesses.b.post==5 and s.princesses.a.post==2)
+	-- Leaving: her towers stay for anyone to manage; the battle goes on until the last one leaves.
+	assert(M.leave(s,"a") and M.count(s)==3 and M.isLive(s))
+	assert(M.view(s,"a").phase=="lost" and M.view(s,"a").left)
+	assert(M.view(s,"b").towers["2"].mine and M.sell(s,2,"b"))
+	assert(not M.place(s,3,"archer","a"))
+	assert(M.leave(s,"b") and M.leave(s,"c") and M.isLive(s))
+	assert(M.leave(s,"d") and s.phase=="lost")
+end
+do
+	-- A princess who joins late catches up with crowns; her rewards count from her arrival.
+	local s=M.new(P.normalize({}),140,"a","Ana")
+	s.cleared=4
+	assert(M.join(s,P.normalize({}),"b","Bea") and s.princesses.b.crowns==112+4*C.lateCrowns)
+	s.cleared=10
+	assert(M.clearedBy(s,"a")==10 and M.clearedBy(s,"b")==6)
+	-- Outfit powers help every tower near the wearer, whoever built it: Bea's Starlight
+	-- Gown widens the splash of Ana's Lantern Owl.
+	local t=M.new(P.normalize({hero="Lumi",equip={dress="moon"}}),140,"a","Ana")
+	assert(M.join(t,P.normalize({hero="Lumi",equip={dress="starlight"},gear={starlight={level=3,style="focus"}}}),"b","Bea"))
+	t.phase="wave"; t.wave=1; t.queue={}; t.spawnIndex=1; t.waveStart=0
+	t.enemies={{id=1,kind="armor",lane=1,pos=.40,hp=48,maxHp=48,root=0,slow=0,frozen=0,flash=-1,copied=false},
+		{id=2,kind="foot",lane=1,pos=.22,hp=24,maxHp=24,root=0,slow=0,frozen=0,flash=-1,copied=false}}
+	t.nextId=2
+	assert(M.arrive(t,5,"a") and M.place(t,2,"mage","a"))
+	M.tick(t,.1)
+	assert(t.enemies[1].hp==38 and t.enemies[2].hp==14)
+end
+
+-- New wardrobe powers: Starburst Tiara, Cloud Slippers, Wishing Star, Bluebell Gown.
+do
+	local sb=fixture({hero="Lumi",equip={tiara="starburst"}},{{kind="foot",lane=1,pos=.40,hp=100},{kind="foot",lane=1,pos=.45,hp=100}})
+	assert(M.cast(sb,2))
+	assert(math.abs(sb.enemies[1].hp-(100-C.starburst*C.hpScale(1)))<.01 and sb.enemies[2].hp<100 and sb.enemies[1].root==0)
+	assert(M.view(sb).pulse=="starburst")
+	local cl=fixture({hero="Briar",equip={shoes="cloud"}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.cast(cl,2) and math.abs((cl.castReady-cl.now)-17)<.001)
+	local w=fixture({hero="Lumi",equip={charm="wish"}},{{kind="foot",lane=1,pos=.40,hp=1}})
+	local before=w.crowns
+	assert(M.place(w,2,"archer"))
+	M.tick(w,.1)
+	assert(w.phase=="build" and w.crowns==before-34+C.enemy.foot.bounty+1+25)
+	local function knightHit(dress)
+		local k=fixture({hero="Lumi",equip={dress=dress}},{{kind="foot",lane=1,pos=.39,hp=500}})
+		assert(M.place(k,2,"knight"))
+		for _=1,5 do M.tick(k,.1) end
+		return 500-k.enemies[1].hp
+	end
+	local plain,blue=knightHit("moon"),knightHit("bluebell")
+	assert(plain>0 and blue>plain*1.2 and blue<plain*1.3)
+	for _,id in ipairs({"starburst","butterfly","bluebell","cloud","ruby","wish","locket"}) do
+		assert(C.gear[id] and table.find(C.gearOrder,id) and P.owns(P.normalize({}),id))
+	end
+end
+
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles, new wardrobe powers")

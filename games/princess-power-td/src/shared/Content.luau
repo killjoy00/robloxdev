@@ -42,8 +42,16 @@ C.gear = {
 	moon = {name="Moonlit Dress", slot="dress", power=false, text="A moonlit mermaid gown. Just for looks.", color="#AD95DF"},
 	ribbon = {name="Ribbon Shoes", slot="shoes", power=false, text="Shoes tied with ribbons. Just for looks.", color="#F9A3B4"},
 	brooch = {name="Pearl Brooch", slot="charm", power=false, text="A bright pearl. Just for looks.", color="#F5F2E4"},
+	starburst = {name="Starburst Tiara", slot="tiara", power=true, text="Rains stars on foes near you, striking each one hard.", next="Level 2: stars strike 40% harder.", third="Wider cast: covers more of the road. Quick cast: recharges 5 seconds faster.", color="#FFD95C"},
+	butterfly = {name="Butterfly Tiara", slot="tiara", power=false, text="Fluttering butterfly wings. Just for looks.", color="#B9A3FF"},
+	bluebell = {name="Bluebell Gown", slot="dress", power=true, text="Bunny Knights from Knight Halls near you hit 25% harder and heal over time.", next="Level 2: they hit 40% harder.", third="Reach: works farther from you. Focus: they heal much faster.", color="#8FB2F2"},
+	cloud = {name="Cloud Slippers", slot="shoes", power=true, text="Your tiara recharges 3 seconds faster.", next="Level 2: 2 seconds faster still.", third="Reach: your tiara covers more road. Focus: recharges 2 more seconds faster.", color="#DDE7FF"},
+	ruby = {name="Ruby Heels", slot="shoes", power=false, text="Sparkling ruby heels. Just for looks.", color="#E2526E"},
+	wish = {name="Wishing Star", slot="charm", power=true, text="Earn 1 extra crown for every foe defeated.", next="Level 2: 2 extra crowns per foe.", third="Reach: also 10 crowns after every wave. Focus: 3 extra crowns per foe.", color="#FFE48A"},
+	locket = {name="Heart Locket", slot="charm", power=false, text="A golden heart locket. Just for looks.", color="#FF8DB5"},
 }
-C.gearOrder = {"thorn", "frost", "petal", "starlight", "roseguard", "wanderweave", "moon", "glass", "boots", "ribbon", "lantern", "mirror", "brooch"}
+C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "starlight", "roseguard", "wanderweave", "bluebell", "moon",
+	"glass", "boots", "cloud", "ribbon", "ruby", "lantern", "mirror", "wish", "brooch", "locket"}
 C.defaults = {tiara="thorn", dress="starlight", shoes="glass", charm="lantern"}
 -- Gown colour palettes: appearance only, never power.
 C.palettes = {
@@ -81,6 +89,14 @@ C.families = {
 }
 C.familyOrder = {"damage", "utility", "troops"}
 C.loadoutSize = 5
+-- Co-op: up to teamSize princesses share a battle. Foes gain teamHp of their health for
+-- each princess past the first; a princess who joins late starts with lateCrowns extra
+-- for every wave already cleared. starburst is the Starburst Tiara's damage per strike
+-- (scaled like foe health).
+C.teamSize = 4
+C.teamHp = .6
+C.lateCrowns = 30
+C.starburst = 24
 C.towers = {
 	archer = {name="Kitty Archer", family="damage", cost=34, upgrade={28, 45}, limit=6, air=true,
 		range=.28, interval=1, damage=8, armorMult=.48,
