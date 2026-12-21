@@ -12,7 +12,7 @@ What changes from the first playable:
 | --- | --- |
 | Flat UI board, lanes drawn as bars | A walkable castle map with two 3D roads, bridges and a gate |
 | Princess is a small portrait icon | Princess is your character, seen in third person, moving with WASD, thumbstick or tap-to-move |
-| Towers are labelled squares | Towers are animated 3D builds (rose archers on a turret, thorn hedges that grow out of the ground) |
+| Towers are labelled squares | Towers are animated 3D builds (kitty archers on a cat-eared turret, a hedgehog in the thorn hedge, unicorns in the stables) |
 | Enemies are coloured dots | Enemies are readable 3D creatures with health bars and death effects |
 | Wardrobe is a list of text buttons | A dressing room with mirrors, a turntable preview and clothes worn in battle |
 
@@ -124,7 +124,7 @@ Phase 4 turns the six-wave demo into a real tower defense: three tower families,
 **How troops work.**
 
 - **Bunny Knights** stand at a rally point on the road beside their hall. Each knight holds up to two ground foes, who stop to fight her. Fallen knights return after 10 seconds. Rally points are automatic.
-- **Moonlit Cavalry** ride out from the castle gate toward the enemy gates, striking every ground foe they pass once, until their charge runs out.
+- **Unicorn cavalry** ride out from the castle gate toward the enemy gates, striking every ground foe they pass once, until their charge runs out.
 - **Griffin riders** circle their roost and dive on fliers and the floating Mirror Witch first.
 - Foes fight back: knights have health bars, and Thorn Ogres smash every knight holding them.
 
