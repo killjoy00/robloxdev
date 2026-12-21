@@ -531,6 +531,52 @@ do
 	assert(t.enemies[1].hp==38 and t.enemies[2].hp==14)
 end
 
+-- Co-op campaign: 2 and 4 princesses share the mixed plan (whoever has the most crowns
+-- builds; a tower's owner upgrades it) and each defends her own post. Co-op should win
+-- about as solo does: foes' extra health per princess (C.teamHp) balances the extra crowns.
+do
+	local function coop(n)
+		local function prof() return P.normalize({hero="Briar",best=#C.waves}) end
+		local s=M.new(prof(),140,"p1","P1")
+		for i=2,n do assert(M.join(s,prof(),"p"..i,"P"..i)) end
+		local at=1
+		local posts={{2,6},{6,2},{3,7},{7,3}}
+		for _=1,30000 do
+			if s.phase=="won" or s.phase=="lost" then break end
+			local progressed=true
+			while progressed and mixed[at] do
+				progressed=false
+				local step=mixed[at]
+				if step[2]=="up" then
+					local t=s.towers[step[1]]
+					local pr=t and s.princesses[t.owner]
+					if t and pr and pr.crowns>=C.towers[t.kind].upgrade[t.tier] then assert(M.upgrade(s,step[1],step[3],t.owner)); at+=1; progressed=true end
+				else
+					local best
+					for i=1,n do local pr=s.princesses["p"..i]; if not best or pr.crowns>best.crowns then best=pr end end
+					if best.crowns>=C.towers[step[2]].cost then assert(M.place(s,step[1],step[2],best.key)); at+=1; progressed=true end
+				end
+			end
+			if s.phase=="wave" then
+				local count={0,0}
+				for _,e in ipairs(s.enemies) do count[e.lane]+=1 end
+				for i=1,n do
+					local want=if count[1]>=count[2] then posts[i][1] else posts[i][2]
+					if s.princesses["p"..i].post~=want then M.arrive(s,want,"p"..i) end
+					M.cast(s,s.princesses["p"..i].post,"p"..i)
+				end
+			end
+			M.tick(s,.1)
+		end
+		return s
+	end
+	for _,n in ipairs({2,4}) do
+		local s=coop(n)
+		print(string.format("PTD_COOP_RUN princesses=%d result=%s waves=%d hearts=%d",n,s.phase,s.cleared,s.gate))
+		assert(s.phase=="won" and s.gate>=6,"co-op stays winnable")
+	end
+end
+
 -- New wardrobe powers: Starburst Tiara, Cloud Slippers, Wishing Star, Bluebell Gown.
 do
 	local sb=fixture({hero="Lumi",equip={tiara="starburst"}},{{kind="foot",lane=1,pos=.40,hp=100},{kind="foot",lane=1,pos=.45,hp=100}})
@@ -557,4 +603,4 @@ do
 	end
 end
 
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles, new wardrobe powers")
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers")

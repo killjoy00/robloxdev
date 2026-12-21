@@ -122,6 +122,10 @@ function Match3D:buildHud()
 	stroke(self.boss)
 	self.bossFill = corner(make("Frame", self.boss, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("F09EEF"), BorderSizePixel = 0}), 6)
 	self.bossText = text(self.boss, {Size = UDim2.fromScale(1, 1), TextSize = 12, TextColor3 = color.dark})
+	-- First-run guide: a pink tip card for players who haven't cleared a wave yet.
+	self.tip = corner(text(gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 92), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X,
+		TextWrapped = false, TextSize = 14, TextColor3 = color.dark, BackgroundColor3 = color.pink, BackgroundTransparency = 0, Visible = false}), 10)
+	make("UIPadding", self.tip, {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)})
 	-- Wave and boss banner.
 	self.bannerFrame = corner(make("CanvasGroup", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 120), Size = UDim2.fromOffset(440, 74),
 		BackgroundColor3 = color.plate, BackgroundTransparency = .1, BorderSizePixel = 0, GroupTransparency = 1, Visible = false}), 14)
@@ -143,7 +147,8 @@ function Match3D:buildHud()
 	self.autoButton = smallButton("Auto waves: Off", 138, function() self:toggleAuto() end)
 	-- Bottom hotbar.
 	local bar = make("Frame", gui, {AnchorPoint = Vector2.new(.5, 1), Position = UDim2.new(.5, 0, 1, -10), Size = UDim2.fromOffset(7 * 104 + 6 * 6, 70), BackgroundTransparency = 1})
-	make("UIListLayout", bar, {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center})
+	self.barLayout = make("UIGridLayout", bar, {CellSize = UDim2.fromOffset(104, 70), CellPadding = UDim2.fromOffset(6, 6), FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom})
 	self.bar = bar
 	self.cards = {}
 	local function card(key, order, fn)
@@ -212,8 +217,17 @@ function Match3D:buildHud()
 		if s and (s.rewarded or s.settleBlocked) then self.send("return") end
 	end)
 	local function fit()
-		local w = workspace.CurrentCamera.ViewportSize.X
-		self.scale.Scale = math.clamp((w - 16) / 780, .55, 1)
+		-- Phones in landscape are short: scale by height too, and fold the hotbar into two
+		-- rows in the middle so the lower corners stay free for the thumbstick and jump button.
+		local v = workspace.CurrentCamera.ViewportSize
+		local compact = v.Y < 520
+		self.scale.Scale = math.clamp(math.min((v.X - 16) / 780, v.Y / (if compact then 560 else 640)), .5, 1)
+		local perRow = if compact then 4 else 7
+		self.barLayout.FillDirectionMaxCells = perRow
+		self.bar.Size = UDim2.fromOffset(perRow * 104 + (perRow - 1) * 6, if compact then 146 else 70)
+		local above = if compact then 164 else 84
+		self.hint.Position = UDim2.new(.5, 0, 1, -above)
+		self.message.Position = UDim2.new(.5, 0, 1, -above - 28)
 	end
 	table.insert(self.conns, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit))
 	fit()
@@ -697,6 +711,8 @@ function Match3D:render(state)
 	if self.preview and m.towers[tostring(self.preview)] then self.preview = nil end
 	local wave = math.max(1, m.wave)
 	if wave ~= self.litWave then self.litWave = wave; self:ambience(wave) end
+	-- Battle music: playful for chapters 1 and 2, spooky-fun for the Mirror Witch chapter.
+	Sfx.music(if C.chapterOf(math.max(1, m.wave)) >= #C.chapters then "witch" else "battle")
 	if m.phase == "wave" and m.wave ~= self.bannerWave then
 		self.bannerWave = m.wave
 		Sfx.play("wave")
@@ -952,6 +968,10 @@ end
 
 function Match3D:step(dt)
 	local t = os.clock()
+	-- Far-off foes wiggle their limbs every third frame instead of every frame (their walk
+	-- along the road stays smooth): big waves move a lot of parts, and phones feel it.
+	self.frame = (self.frame or 0) + 1
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, v in pairs(self.enemies) do
 		v.shown += ((v.target or v.shown) - v.shown) * math.min(1, dt * 9)
 		local x, z, dx, dz = L.point(v.lane, v.shown)
@@ -962,7 +982,7 @@ function Match3D:step(dt)
 		local wobble = if floats then 0 else math.sin(t * 8 + v.seed) * .1
 		local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)) * CFrame.Angles(math.rad(-info.lean), 0, wobble)
 		v.model:PivotTo(cf)
-		Models.animate(info, cf, t)
+		if (at - eye).Magnitude < 110 or (self.frame + math.floor(v.seed * 10)) % 3 == 0 then Models.animate(info, cf, t) end
 	end
 	local now = os.clock()
 	for _, tw in pairs(self.towers) do
@@ -990,6 +1010,17 @@ function Match3D:step(dt)
 	self:stepTroops(dt, t)
 	self:stepVictory()
 	local pulse = (math.sin(t * 3) + 1) / 2
+	-- First-run guide marker: a bobbing pink gem over the nearest free rose pad.
+	if self.guidePad then
+		if not self.guideMark then
+			self.guideMark = part(self.folder, {Name = "GuideMark", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, Color = color.pink, Material = Enum.Material.Neon, CanQuery = false, CastShadow = false})
+		end
+		local gx, gz = L.pad(self.guidePad)
+		self.guideMark.CFrame = CFrame.new(gx, Y + L.padTop + 7 + math.sin(t * 3) * .8, gz)
+		self.guideMark.Transparency = 0
+	elseif self.guideMark then
+		self.guideMark.Transparency = 1
+	end
 	if self.postRing then self.postRing.Size = Vector3.new(.3, L.padRadius * 2 + 4 + pulse * 1.5, L.padRadius * 2 + 4 + pulse * 1.5) end
 end
 
@@ -1092,6 +1123,42 @@ function Match3D:refresh()
 	elseif self.hover and m.towers[tostring(self.hover)] then self.hint.Text = (if pad then "Press X" elseif keys then "Click" else "Tap") .. " this tower to upgrade it, sell it or change its targeting."
 	elseif m.away and m.phase ~= "first" then self.hint.Text = "Stand on a rose pad: towers near you attack faster, and your tiara casts there."
 	else self.hint.Text = verb .. " to build " .. def.name .. ". " .. def.text end
+	-- First-run guide for a princess who hasn't cleared a wave yet: one step at a time,
+	-- plus a marker over the nearest free rose pad until her first tower is up.
+	local tip = nil
+	self.guidePad = nil
+	if p and (p.best or 0) == 0 and live and not m.left then
+		local tap = if pad then "press X" elseif keys then "click it" else "tap it"
+		if m.phase == "first" then
+			tip = if pad then "Walk onto a glowing rose pad, then press X to build your first tower."
+				elseif keys then "Walk onto a glowing rose pad, then press E to build your first tower."
+				else "Tap a glowing rose pad twice to build your first tower."
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if root then
+				local best, bestD = nil, math.huge
+				for i = 1, C.padCount do
+					if not m.towers[tostring(i)] then
+						local x, z = L.pad(i)
+						local d = (Vector3.new(x, root.Position.Y, z) - root.Position).Magnitude
+						if d < bestD then best, bestD = i, d end
+					end
+				end
+				self.guidePad = best
+			end
+		elseif m.phase == "wave" and m.wave == 1 then
+			local tiaraDef = C.gear[p.equip.tiara]
+			tip = if tiaraDef and tiaraDef.power and m.cast <= 0 and not m.away
+				then "Foes are coming! " .. (if pad then "Press Y" elseif keys then "Press F" else "Tap the tiara card") .. " to cast your tiara on the road beside you."
+				else "Foes walk to the castle gate. Your towers shoot them when they come close."
+		elseif m.phase == "build" and m.wave == 1 then
+			tip = "Wave cleared! To upgrade a tower, " .. tap .. ". Or build another before the next wave."
+		elseif m.phase == "wave" and m.wave == 2 then
+			tip = "Stand near your towers: they attack faster, and your outfit powers them up."
+		end
+	end
+	self.tip.Text = tip or ""
+	self.tip.Visible = tip ~= nil and not self.boss.Visible
 	self.message.Text = self.localMessage or (state.message or "")
 	self.message.Visible = self.message.Text ~= ""
 	if state.message and state.message ~= "" then self.localMessage = nil end
