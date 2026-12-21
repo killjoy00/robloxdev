@@ -92,6 +92,17 @@ assert(cheer.pose=="cheer" and P.normalize(cheer).pose=="cheer")
 assert(P.normalize({best=#C.waves,pose="kiss"}).pose=="kiss")
 assert(P.normalize({best=4,pose="star"}).pose=="curtsy")
 for _,id in ipairs(C.poseOrder) do assert(C.poses[id] and C.poses[id].best<=#C.waves) end
+-- Hairstyles and hair colours: appearance only, styles unlock with the best run.
+assert(fresh.hair=="own" and fresh.hairColor=="chestnut")
+local bun=assert(P.action(fresh,"hair","bun"))
+assert(bun.hair=="bun" and P.normalize(bun).hair=="bun" and P.view(bun).hair=="bun")
+assert(not P.action(fresh,"hair","braid") and not P.action(fresh,"hair","mohawk"))
+assert(P.normalize({best=#C.waves,hair="braid"}).hair=="braid" and P.normalize({best=2,hair="twintails"}).hair=="own")
+local pink=assert(P.action(bun,"hairColor","candy"))
+assert(pink.hairColor=="candy" and pink.hair=="bun" and P.normalize(pink).hairColor=="candy")
+assert(not P.action(fresh,"hairColor","plaid") and P.normalize({hairColor="plaid"}).hairColor=="chestnut")
+for _,id in ipairs(C.hairOrder) do assert(C.hairstyles[id] and C.hairstyles[id].best<=#C.waves) end
+for _,id in ipairs(C.hairColorOrder) do assert(C.hairColors[id]) end
 -- Crowns beyond the first two unlock with the best run.
 do
 	local fresh=P.normalize(nil)
@@ -103,4 +114,4 @@ do
 	end
 	assert(P.normalize({best=3,hero="Sol"}).hero=="Sol" and P.normalize({best=2,hero="Sol"}).hero=="Briar")
 end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, crown unlocks")
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, crown unlocks")

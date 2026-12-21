@@ -22,6 +22,8 @@ function P.normalize(raw)
 		startToken=if type(raw.startToken) == "string" and #raw.startToken <= 64 then raw.startToken else nil}
 	p.settled = math.min(p.settled,p.runs)
 	p.pose = if type(raw.pose)=="string" and C.poses[raw.pose] and C.poses[raw.pose].best<=p.best then raw.pose else "curtsy"
+	p.hair = if type(raw.hair)=="string" and C.hairstyles[raw.hair] and C.hairstyles[raw.hair].best<=p.best then raw.hair else "own"
+	p.hairColor = if type(raw.hairColor)=="string" and C.hairColors[raw.hairColor] then raw.hairColor else "chestnut"
 	for _,id in ipairs(C.nodeOrder) do
 		local node=C.tree[id]
 		if dict(raw.nodes)[id] == true and (not node.need or p.nodes[node.need]) then p.nodes[id]=true end
@@ -115,6 +117,14 @@ function P.action(raw, action, id, arg, op)
 		if not pose then return nil,"Pick a victory pose." end
 		if pose.best>p.best then return nil,"Clear "..pose.best.." waves in one run to unlock "..pose.name.."." end
 		p.pose=id
+	elseif action=="hair" then
+		local style=C.hairstyles[id]
+		if not style then return nil,"Pick a hairstyle." end
+		if style.best>p.best then return nil,"Clear "..style.best.." waves in one run to unlock "..style.name.."." end
+		p.hair=id
+	elseif action=="hairColor" then
+		if not C.hairColors[id] then return nil,"Pick a hair color." end
+		p.hairColor=id
 	elseif action=="tint" then
 		if id~="none" and not C.palettes[id] then return nil,"Pick a gown color." end
 		p.tint=if id=="none" then nil else id

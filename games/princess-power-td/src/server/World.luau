@@ -685,7 +685,7 @@ local function buildDressingRoom(world: Instance)
 		part(room, {Name = "Cushion", Size = Vector3.new(step - .12, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 		miniTiara(room, at * CFrame.new(0, .4, 0), g.id, g.color)
 	end
-	station(room, cf, "tiara", "Tiara Vanity", "Try on tiaras", rgb(255, 214, 123))
+	station(room, cf, "hair", "Hair & Tiara Vanity", "Do your hair", rgb(255, 214, 123))
 	-- Gown Gallery: a dress form for every gown.
 	cf = face(119, -38, 0, 1)
 	part(room, {Name = "GalleryArch", Size = Vector3.new(30, 1, 1.2), CFrame = cf * CFrame.new(0, 11, 6.2), Color = gold, Material = Enum.Material.Metal})
