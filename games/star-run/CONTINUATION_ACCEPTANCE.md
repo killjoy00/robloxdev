@@ -2,6 +2,8 @@
 
 ## 1,152-run paired pacing experiment
 
+**Superseded for solo campaign (December 22):** slower drafts now ship together with retuned sectors. See [DIFFICULTY.md](DIFFICULTY.md). The results below used the original sectors.
+
 CI 48860869479 / Star/Run job 150251217930, head 1b164a2f26cf6e3465b7d88ad711baae33abe277. All five build/planning jobs passed. 32 paired seeds, three policies, four progress populations, three input strategies. Veteran and Convoy ship rotation covers all seven chassis; fresh/starter use Vanguard. Convoy uses the actual standardized Hangar ranks.
 
 | Reactive population | Legacy wins / drafts | Balanced wins / drafts | Early/late wins / drafts |

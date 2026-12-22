@@ -2,7 +2,7 @@
 
 The Convoy shortcut opens the local server roster. First-time players may train or skip. Invite friends after joining the queue. Invitations only open the panel. Both pilots must be eligible and join the same server, and only the captain can launch. Invite acceptance never grants a seat or moves a profile.
 
-Under Lounge → Settings & Social → Auto upgrades, opt into basic stat picks and routine repairs. The default is off. Only ordinary solo campaign hands generated after level four qualify, and every card in the hand must be a basic stat or repair. In practice that is a late-run convenience: Studio simulation (December 22, four seeds per profile) found no automatic picks for fresh or one-third Hangar profiles through level 103, and a first pick around levels 121-127 with a maxed Hangar. Keep the existing cost, reward, score and draft logic. Multiple queued choices stop at the first protected hand or eight automatic choices. Manual rerolls and removes always surface their replacement hand.
+Under Lounge → Settings & Social → Auto upgrades, opt into basic stat picks and routine repairs. The default is off. Only ordinary solo campaign hands generated after level four qualify, and every card in the hand must be a basic stat or repair. Since the solo difficulty curve (DIFFICULTY.md) spaced drafts out, it almost never triggers: simulated campaigns found no automatic picks in 1,062 hands. Keep the existing cost, reward, score and draft logic. Multiple queued choices stop at the first protected hand or eight automatic choices. Manual rerolls and removes always surface their replacement hand.
 
 ## Measurement
 

@@ -54,3 +54,10 @@ for b=2,#band do assert(depth[b]>depth[b-1] and depth[b]-depth[b-1]<1.2,"difficu
 assert(reached>=careers*.5,"first run should usually reach the first boss")
 assert(wins[1]<=.1 and wins[3]<.35 and wins[5]>.35 and wins[5]<.98,"wins should arrive gradually")
 assert(progress>=total*.95,"every run should earn an upgrade or a new best")
+-- A newcomer who never presses an ability should still see most of sector 1.
+local cast=Run.cast;Run.cast=function() return false end
+local times={}
+for i=1,24 do table.insert(times,Sim.play(solo(i*7919+3),.15,i).seconds) end
+Run.cast=cast;table.sort(times)
+print(string.format("CURVE hands-off pilot lasts %.0f / %.0f / %.0f s",times[3],times[12],times[22]))
+assert(times[12]>=44,"sector 1 overwhelms a pilot who never presses an ability")
