@@ -301,7 +301,7 @@ local function hurtFlagship(s,d,kind,status,bossShot,source)
     local trackedBeam=kind=="beam" and source~="raid" and s.lastBeam=="fired" and s.beamEvent>0
     if s.guard>0 or (kind=="chaff" and active(s,"barrier")) then
         s.lastHit="blocked"; s.prevented+=d; s.results.blocked+=d
-        if trackedBeam then s.beamOutcome="blocked";s.beamOutcomeEvent=s.beamEvent end
+        if trackedBeam then s.blockedBeamDamage=d;s.beamOutcome="blocked";s.beamOutcomeEvent=s.beamEvent end
         return
     end
     if status or kind=="void" then d*=Passives.statusDamage(s) end
@@ -1819,6 +1819,6 @@ function Run.snapshot(s)
         escortCount=math.max(active(s,"wing_drones") and s.escortCount or 0,(s.artifactId=="drone_armada" and 3 or Campaign.escortCount(s,Build.sources(s,Catalog)))),guardCount=active(s,"guard_drones") and s.guardCount or 0,salvageCores=s.salvageCores,
         shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,
         destroyId=s.destroyId,lastDestroy=s.lastDestroy,destroyEvents=table.clone(s.destroyEvents),shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
-        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
+        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,blockedBeamDamage=s.blockedBeamDamage,autoCount=s.autoCount,autoLast=s.autoLast,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run

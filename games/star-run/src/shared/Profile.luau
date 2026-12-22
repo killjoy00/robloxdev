@@ -1,5 +1,6 @@
 -- Server-side persistent profile operations; intentionally free of Roblox services.
 local Profile={}
+local Metrics=if script then require(script.Parent.FlightMetrics) else require("./FlightMetrics")
 local Run=if script then require(script.Parent.Run) else require("./Run")
 local Campaign=Run.Campaign
 local Meta=Run.Meta
@@ -12,7 +13,7 @@ local function bounded(v,max)
     return type(v)=="number" and v==v and v>=0 and v<=max and v%1==0
 end
 function Profile.clean(v)
-    local p={cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false,legacyCustodian=false}
+    local p={metrics=Metrics.clean(type(v)=="table" and v.metrics),cores=0,hangar=Meta.defaults(),receipts={},stats={},purchasedShips={},purchasedPilots={},firstFlightSeen=false,firstFlightRewarded=false,legacyCustodian=false}
     for id in pairs(limits) do p.stats[id]=0 end
     for id in pairs(cumulative) do p.stats[id]=0 end
     Rival.cleanProfile(p,v)

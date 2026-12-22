@@ -6,6 +6,7 @@ local HttpService=game:GetService("HttpService")
 local MarketplaceService=game:GetService("MarketplaceService")
 local shared=RS:WaitForChild("Shared")
 local Run=require(shared:WaitForChild("Run"))
+local Assist=require(shared:WaitForChild("FlightAssist"))
 local Profile=require(shared:WaitForChild("Profile"))
 local Checkpoint=require(shared:WaitForChild("Checkpoint"))
 local FlightStore=require(shared:WaitForChild("FlightStore"))
@@ -78,7 +79,7 @@ local function send(player,s,sharedSnapshot)
         end
     end
     Telemetry.observe(player,s)
-    channel:FireClient(player,{profile=profile,squad={count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=RunService:IsStudio() and 0 or Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{invited=s.invited,profile=profile,squad={roster=not s.run and table.clone(queue) or nil,count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false},premium=s.premium==true,passId=RunService:IsStudio() and 0 or Product.passId,selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading,practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight,dailyDay=s.suspended.dailyDay,difficulty=s.suspended.difficulty} or nil,pendingPurchase=s.pendingPurchase~=nil,run=snapshot})
 end
 local function notifyQueue()
@@ -129,12 +130,17 @@ local function launchGroup(player,s)
     for p,q in pairs(members) do
         q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Personal weapon drafts / raid counters / rescue."
     end
+    for p,q in pairs(members) do Telemetry.start(p,q) end
     notifyQueue();sendGroup(g);return true
 end
 local function write(player,s,transform)
     local reason
+    local t=s.telemetry
+    local revision=t and t.revision
+    local facts=t and table.clone(t.metrics)
     local function change(old)
         local next,why=transform(old);reason=why
+        if next and facts then next.metrics=facts end
         return next
     end
     if s.practice then local next=change(s.profile);return next~=nil,next,reason,true end
@@ -144,6 +150,7 @@ local function write(player,s,transform)
         if ok then break end
         if attempt<3 then task.wait(attempt) end
     end
+    if ok and result and t then t.saved=revision end
     return ok and result~=nil,result,ok and reason or nil,ok
 end
 local function failed(s,reason)
@@ -168,6 +175,9 @@ end
 local function load(player)
     if sessions[player] then return end
     local s={loading=true,profile=clean(nil),owner=HttpService:GenerateGUID(false),ready=false,busy=false,practice=false,last=0,lastSave=0,sequence=0,message="",settled=false,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard"}
+    -- LaunchData is untrusted. It can only open the local panel, never join or launch.
+    local okJoin,join=pcall(function() return player:GetJoinData() end)
+    s.invited=okJoin and join and join.LaunchData=="star-run-convoy-v1"
     sessions[player]=s
     Port.sync(player,false,false)
     if RunService:IsStudio() then
@@ -226,6 +236,7 @@ local function checkpoint(player,s,kind,synchronous)
         s.busy=false
         if ok then
             s.profile=clean(result);s.sequence=sequence;s.unsavedStart=false
+            if kind=="start" then Telemetry.start(player,s) end
             if kind=="suspend" then
                 s.suspended=s.run;s.run=nil;s.message="Flight suspended. Safe to leave."
             elseif kind=="start" then s.message=s.practice and "Practice flight; no persistent save." or ""
@@ -253,6 +264,7 @@ local function transact(player,s,operation,id,value,synchronous)
         s.busy=false
         if ok and result then
             s.profile=clean(result)
+            Telemetry.confirmed(player,s,operation)
             if not s.practice then Achievements.sync(player,s.profile) end
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
             if operation=="reward" or operation=="dailyReward" or operation=="coopReward" or operation=="firstFlight" then
@@ -266,7 +278,7 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="coopReward" then s.message="Convoy settlement saved. Team records and Cores credited." end
                 if not s.practice then Boards.sync(player.UserId,s.profile,s.run and s.run.dailyDay) end
                 if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
-            elseif operation=="firstFlightSkip" then Telemetry.event(player,"FirstFlightSkipped");s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
+            elseif operation=="firstFlightSkip" then s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
             else
                 s.pendingPurchase=nil
                 if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end
@@ -309,6 +321,18 @@ local function settle(player,s,synchronous)
         end
     end
 end
+-- Reuse the existing profile lease. Only write on exit if no later gameplay
+-- save has already carried the latest facts. Never replace another owner's data.
+local function flushMetrics(player,s)
+    Telemetry.disconnect(player,s)
+    local t=s.telemetry
+    if t and t.saved<t.revision and not s.blocked and not s.practice and not s.busy then
+        write(player,s,function(old)
+            if old and old.flightOwner==s.owner then return old end
+            return nil,"stale"
+        end)
+    end
+end
 local function flush(player,s)
     if s.closing then
         local deadline=os.clock()+10
@@ -320,6 +344,7 @@ local function flush(player,s)
     while (s.busy or s.loading) and os.clock()<deadline do task.wait(.1) end
     if s.coop then
         if not s.busy and not s.settled and s.run.phase=="ended" then settle(player,s,true) end
+        flushMetrics(player,s)
         s.flushed=true;return
     end
     if not s.simulator and not s.practice and not s.busy and not s.loading and not s.blocked and s.run and not s.settled then
@@ -330,6 +355,7 @@ local function flush(player,s)
             if not s.blocked then settle(player,s,true) end
         else checkpoint(player,s,"exit",true) end
     end
+    flushMetrics(player,s)
     s.flushed=true
 end
 Players.PlayerRemoving:Connect(function(player)
@@ -368,7 +394,11 @@ channel.OnServerEvent:Connect(function(player,action,value)
         return
     end
     if action=="coopJoin" then
-        if eligible(s) and Convoy.join(queue,player.UserId) then s.message="Joined convoy queue.";notifyQueue() end
+        if eligible(s) and Convoy.join(queue,player.UserId) then s.message="Joined convoy queue.";notifyQueue()
+        elseif not s.run then
+            s.message=#queue>=4 and "Convoy full. Wait for the next launch." or "Finish or skip training and resolve pending saves first."
+            send(player,s)
+        end
         return
     elseif action=="coopLeave" then unqueue(player);return
     elseif action=="coopLaunch" then launchGroup(player,s);return end
@@ -382,7 +412,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
             if Convoy.draft(s.run,player.UserId,value) then Telemetry.event(player,"PersonalDraft");sendGroup(s.coop) end;return
         end
         if action=="cast" and not Convoy.captain(s.run.convoy,player.UserId) then
-            if Run.convoyCast(s.run,player.UserId,value) then sendGroup(s.coop) end;return
+            if Run.convoyCast(s.run,player.UserId,value) then Telemetry.cast(player,s);sendGroup(s.coop) end;return
         end
         if not Convoy.captain(s.run.convoy,player.UserId) then return end
         if not table.find({"cast","choose","resolveSwap","resolveFusion","evolve","prototype","skipPrototype","merchantPreview","merchant","mutate","skipMutation","reroll","banish","skip","destination","advance","retreat"},action) then return end
@@ -394,6 +424,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         if not Run.DraftFlow.request(s.run,value) then send(player,s);return end
         value=value.id
     end
+    local priorHand=s.run and s.run.draftSerial
     local prior=s.run and s.run.phase
     if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice and not s.simulator then checkpoint(player,s,"suspend");return
     elseif action=="retryPurchase" and not s.run and s.pendingPurchase then
@@ -430,7 +461,9 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="firstFlight" and not s.run and not s.pendingPurchase then
         local seed=Random.new():NextInteger(1,2147483645)
         start(player,s,Run.newFirstFlight(seed,not s.profile.firstFlightRewarded))
-    elseif action=="guide" and s.run and type(value)=="string" then Run.guide(s.run,value); settle(player,s)
+    elseif action=="guide" and s.run and type(value)=="string" then
+        if Run.guide(s.run,value) and value=="aegis" then Telemetry.cast(player,s) end
+        settle(player,s)
     elseif action=="simulate" and not s.run and not s.pendingPurchase and type(value)=="string" and Campaign.Ships[value] then
         -- Explicit nonpersistent flight: no ownership grants, rival mutations, checkpoint or payout.
         local seed=Random.new():NextInteger(1,2147483645)
@@ -458,7 +491,8 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="destination" and s.run then Run.chooseDestination(s.run,value)
     elseif action=="skipMutation" and s.run then Run.skipMutation(s.run)
     elseif action=="cast" and s.run and type(value)=="string" and #value<=32 then
-        Run.cast(s.run,value); settle(player,s)
+        if Run.cast(s.run,value) then Telemetry.cast(player,s) end
+        settle(player,s)
     elseif action=="choose" and s.run and type(value)=="string" then
         Run.choose(s.run,value); settle(player,s)
     elseif action=="resolveSwap" and s.run and type(value)=="string" then Run.resolveSwap(s.run,value); settle(player,s)
@@ -478,6 +512,10 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="settle" then settle(player,s)
     elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then s.run=nil;s.simulator=false; s.message=""
     else return end
+    if s.run and not s.coop and not s.simulator and s.run.phase=="draft" and
+        action~="reroll" and action~="banish" and (prior~="draft" or s.run.draftSerial~=priorHand) then
+        Assist.apply(s.run,s.profile.settings.autoRoutine)
+    end
     if s.run and not s.coop and not s.simulator and not s.busy and not s.settled and not s.unsavedStart and (s.run.phase~=prior or checkpointActions[action]) and s.run.phase~="ended" and action~="pause" and action~="speed" then
         checkpoint(player,s,"transition")
     end
@@ -554,6 +592,7 @@ RunService.Heartbeat:Connect(function(dt)
                 if s.run.phase~="combat" and s.run.phase~="ejection" then break end
                 Run.step(s.run,.1)
             end
+            if not s.simulator and s.run.phase=="draft" then Assist.apply(s.run,s.profile.settings.autoRoutine) end
             settle(player,s)
             if not s.simulator and not s.busy and s.run.phase~="ended" and (s.run.phase~=prior or os.clock()-s.lastSave>=30) then checkpoint(player,s,"auto") end
             send(player,s)

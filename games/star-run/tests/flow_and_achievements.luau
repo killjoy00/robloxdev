@@ -140,4 +140,54 @@ assert(receiptRestored.draftSerial==receipt.draftSerial and Flow.request(receipt
 print("Draft queue: unchanged release progression, exact pending choices, stale hand rejection, reroll and checkpoint compatibility passed")
 print("Combat coach: equipped counters, interrupt timing, block versus hit, card payoffs and legacy restore passed")
 print("Combat flow: saved cadence, banked experience, daily/training compatibility, 5 badge predicates and visual effect priorities passed")
+
+do
+    local M=require("../src/shared/FlightMetrics")
+    local m=M.clean(nil)
+    assert(M.visit(m,20000)=="ObservationStarted" and not M.visit(m,20000))
+    assert(M.visit(m,20001)=="ReturnedD1" and not M.visit(m,20001))
+    assert(not M.visit(m,20006) and M.visit(m,20007)=="ReturnedD7")
+    assert(not M.visit(m,20008) and not M.visit(m,19999))
+    assert(M.outcome(m,"firstFlightSkip")=="FirstFlightSkipped" and not m.FirstFlightCompleted)
+    assert(not M.outcome(m,"firstFlight",{guideBeat="beam"}))
+    assert(M.outcome(m,"firstFlight",{guideBeat="ejection"})=="FirstFlightCompleted")
+    assert(not M.start(m,true) and M.start(m,false)=="FirstRunStarted")
+    assert(M.mark(m,"FirstAbilityActivated") and not M.mark(m,"FirstAbilityActivated"))
+    assert(M.outcome(m,"purchase")=="FirstPermanentUpgrade")
+    local saved=Profile.clean({metrics=m})
+    assert(not M.outcome(saved.metrics,"purchase"))
+    assert(M.start(saved.metrics,false)=="SecondRunStarted" and not M.start(saved.metrics,false))
+    assert(not M.visit(saved.metrics,20007) and saved.metrics.FirstFlightCompleted)
+    local Assist=require("../src/shared/FlightAssist")
+    assert(saved.settings.autoRoutine==false)
+    assert(not Profile.apply(saved,"preference","wrong",{key="autoRoutine",value=1}))
+    saved=assert(Profile.apply(saved,"preference","toggle",{key="autoRoutine",value=true}))
+    assert(Profile.clean(saved).settings.autoRoutine)
+    local r=Run.new(12,{},"vanguard","rookie",nil,"standard",true)
+    r.level=7;r.phase="draft";r.offers={"armor","hull","coolant"}
+    assert(not Assist.pick(r,false) and Assist.pick(r,true)=="armor")
+    for _,key in ipairs({"firstFlight","dailyDay","convoy","curatedOffer"}) do
+        r[key]=true;assert(not Assist.pick(r,true));r[key]=nil
+    end
+    for _,id in ipairs({"nova","arc","emp","pulse","boss_hunter","unknown"}) do
+        r.offers[3]=id;assert(not Assist.pick(r,true))
+    end
+    r.offers[3]="coolant";r.ranks.coolant=3
+    assert(not Assist.pick(r,true),"protect rank 5")
+    r.ranks.coolant=6;assert(not Assist.pick(r,true),"protect rank 10")
+    r.ranks.coolant=0
+    local manual=Checkpoint.restore(Checkpoint.pack("manual",1,r,0))
+    assert(Assist.apply(r,true)==1 and r.autoLast=="armor" and Run.choose(manual,"armor"))
+    assert(manual.rng==r.rng and manual.ranks.armor==r.ranks.armor and r.phase==manual.phase)
+    assert(Assist.apply(r,true)==0)
+    local lesson=Run.newFirstFlight(15,true)
+    assert(Run.guide(lesson,"continue") and Assist.lesson(Run.snapshot(lesson)))
+    while lesson.phase=="combat" and lesson.t<18 do Run.step(lesson,.1) end
+    assert(Run.guide(lesson,"aegis"))
+    for _=1,26 do Run.step(lesson,.1) end
+    local view=Run.snapshot(lesson)
+    assert(view.beamOutcome=="blocked" and view.blockedBeamDamage>0)
+    assert(string.find(Look.successText(view),"damage prevented"))
+    print("Training block, protected auto picks, saved settings, milestones and UTC returns passed")
+end
 return true
