@@ -90,6 +90,7 @@ C.tree = {
 	rosesteel = {name="Rose Steel", branch="Arms", cost=3, need="ballista", text="Damage towers hit 10% harder."},
 	starfall = {name="Star Observatory", branch="Arms", cost=4, need="rosesteel", text="Unlocks the Starfall Spire: huge star strikes that also hit hidden Shades."},
 	guard = {name="Glassworks", branch="Court", cost=2, text="Unlocks the Glass Guard: it stops a strong foe in its tracks."},
+	sloth = {name="Sloth Sanctuary", branch="Court", cost=2, need="guard", text="Unlocks the Sleepy Sloth: a lullaby that slows foes, then puts them to sleep."},
 	bell = {name="Bell Foundry", branch="Court", cost=2, need="guard", text="Unlocks the Bell Tower: nearby towers attack faster."},
 	fountain = {name="Fairy Spring", branch="Court", cost=3, need="bell", text="Unlocks the Fairy Fountain: extra crowns every wave, and it heals nearby troops."},
 	bastion = {name="Gate Bastion", branch="Court", cost=2, need="guard", text="Your gate gets 3 more hearts in every battle."},
@@ -97,7 +98,7 @@ C.tree = {
 	captains = {name="Knight Captains", branch="Barracks", cost=3, need="stables", text="Each Knight Hall sends out one more knight."},
 	griffin = {name="Griffin Eyrie", branch="Barracks", cost=4, need="captains", text="Unlocks the Griffin Roost: flying riders that strike foes knights can't block."},
 }
-C.nodeOrder = {"ballista", "rosesteel", "starfall", "guard", "bell", "fountain", "bastion", "stables", "captains", "griffin", "frost", "watch", "roseguard", "wanderweave"}
+C.nodeOrder = {"ballista", "rosesteel", "starfall", "guard", "sloth", "bell", "fountain", "bastion", "stables", "captains", "griffin", "frost", "watch", "roseguard", "wanderweave"}
 
 -- Towers come in three families. Every tower upgrades to Tier 2, then picks one of two
 -- Tier 3 paths ("a" or "b"). `limit` caps copies of one tower in a run.
@@ -108,6 +109,26 @@ C.families = {
 }
 C.familyOrder = {"damage", "utility", "troops"}
 C.loadoutSize = 5
+-- Pets: a companion who follows the princess everywhere and adds a small power from her
+-- post. Pets are earned by playing, never bought: `best` is the best run (waves cleared)
+-- that unlocks one, `streak` the daily-visit streak that does. Level 2 costs Stitchstones.
+C.pets = {
+	bunny = {name = "Hoppy", kind = "Bunny", text = "You walk faster.", next = "Level 2: faster still.", color = "#FFF0F6"},
+	puppy = {name = "Biscuit", kind = "Puppy", best = 3, text = "Your knights and unicorns are 10% stronger.", next = "Level 2: 18% stronger.", color = "#E8C29A"},
+	kitten = {name = "Mittens", kind = "Kitten", best = 6, text = "Towers near you reach 8% farther.", next = "Level 2: 12% farther.", color = "#F4B98C"},
+	sloth = {name = "Snooze", kind = "Sloth", streak = 3, text = "Foes on the road beside you get drowsy and slow down.", next = "Level 2: they get drowsier.", color = "#B89270"},
+	fox = {name = "Pip", kind = "Fox", streak = 7, text = "Your tiara recharges 2 seconds faster, and you spot hidden foes near you.", next = "Level 2: 3 seconds faster.", color = "#F2A16B"},
+	dragon = {name = "Ember", kind = "Baby Dragon", best = 15, text = "Towers near you set foes alight: they burn for 3 seconds.", next = "Level 2: a hotter burn.", color = "#9ADFB0"},
+}
+C.petOrder = {"bunny", "puppy", "kitten", "sloth", "fox", "dragon"}
+C.petLevelCost = 4
+-- How a pet is earned, in words.
+function C.petUnlock(id: string): string
+	local def = C.pets[id]
+	if def.best then return if def.best >= #C.waves then "Win the campaign" else "Clear " .. def.best .. " waves in one run" end
+	if def.streak then return "Visit " .. def.streak .. " days in a row" end
+	return "Free"
+end
 -- Daily rewards: the first visit each UTC day. Visiting on back-to-back days builds a
 -- streak; day 7 and every day after it pay the top reward. Missing a day starts over at 1.
 C.daily = {{stones = 3}, {stones = 3}, {stones = 4}, {stones = 4}, {stones = 5}, {stones = 5}, {stones = 6, plans = 1}}
@@ -166,6 +187,12 @@ C.towers = {
 		paths={a={name="Crystal Fortress", rootBase=2.6, damage=16, note="Stalls one foe for much longer."},
 			b={name="Prism Guard", targets=2, damage=20, note="Stalls two foes at once."}},
 		text="Stops the leading ground foe for a moment.", color="#A3DAF0"},
+	sloth = {name="Sleepy Sloth", family="utility", cost=50, upgrade={40, 55}, limit=2, unlock="sloth",
+		range=.2, lull=.3, sleep=1.5,
+		tier2={range=.23, lull=.38, sleep=1.8, note="a wider, faster lullaby, and foes sleep longer."},
+		paths={a={name="Dream Weaver", sleep=2, dream=1.25, note="Sleeping foes take 25% more damage from everything."},
+			b={name="Hammock Sloth", range=.32, lullAir=true, note="A much wider lullaby that also reaches flying foes."}},
+		text="Sings a lullaby: foes nearby get drowsy and slow down, then fall asleep for a moment.", color="#C9A27E"},
 	bell = {name="Bell Tower", family="utility", cost=55, upgrade={40, 55}, limit=2, unlock="bell",
 		range=.22, buff=.85,
 		tier2={range=.26, buff=.8, note="nearby towers attack 20% faster over a wider area."},
@@ -197,10 +224,10 @@ C.towers = {
 			b={name="Royal Griffins", damage=50, note="Huge dives that crush bosses."}},
 		text="Flying riders dive on foes knights can't block, even the Witch.", color="#F2B98A"},
 }
-C.towerOrder = {"archer", "mage", "ballista", "starfall", "hedge", "guard", "bell", "fountain", "knight", "stables", "griffin"}
+C.towerOrder = {"archer", "mage", "ballista", "starfall", "hedge", "guard", "sloth", "bell", "fountain", "knight", "stables", "griffin"}
 local statKeys = {"range", "interval", "damage", "armorMult", "slowFactor", "slowBase", "targets", "splashBase", "rootBase", "pierce",
 	"buff", "might", "income", "heal", "knights", "knightHp", "knightDamage", "block", "respawn", "knightHeal",
-	"charge", "chargeDamage", "chargeHits", "pierceArmor", "chill", "rootHit"}
+	"charge", "chargeDamage", "chargeHits", "pierceArmor", "chill", "rootHit", "lull", "sleep", "dream", "lullAir"}
 local statDefaults = {armorMult=1, slowFactor=.68, slowBase=1.5, targets=1, splashBase=.11, rootBase=1.3}
 function C.towerStats(id: string, tier: number?, path: string?)
 	local def = C.towers[id]
@@ -235,11 +262,14 @@ C.enemy = {
 	runner = {name="Briar Runner", hp=17, speed=.07, bounty=2, color="#E9929D", atk=2, pack=3},
 	armor = {name="Mirror Knight", hp=56, speed=.028, bounty=5, color="#9AAAC8", armored=true, atk=6, pack=2},
 	shade = {name="Mirror Shade", hp=48, speed=.038, bounty=4, color="#A08EDB", concealed=true, atk=4, pack=2},
-	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF", unblockable=true},
-	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8", unblockable=true},
+	witch = {name="Mirror Witch", hp=180, speed=.017, bounty=30, color="#F09EEF", unblockable=true, sleepless=true},
+	echo = {name="Witch Echo", hp=65, speed=.03, bounty=15, color="#E4B3F8", unblockable=true, sleepless=true},
 	moth = {name="Moth Swarm", hp=11, speed=.05, bounty=1, color="#E6D7A8", flying=true, pack=4},
 	ogre = {name="Thorn Ogre", hp=260, speed=.018, bounty=26, color="#8FA36B", atk=24, smash=true},
 	healer = {name="Mirror Healer", hp=60, speed=.03, bounty=12, color="#F2B5D4", atk=3, healer=true},
+	-- A big wobbly gumdrop who pops into three Gumdrop Babies when defeated.
+	gumdrop = {name="Gumdrop Mama", hp=64, speed=.03, bounty=3, color="#FF9EC9", atk=4, split={kind="gumbaby", n=3}},
+	gumbaby = {name="Gumdrop Baby", hp=12, speed=.044, bounty=1, color="#FFC9E2", atk=1},
 }
 -- Pads 1-8 sit between the roads (1-4 upper, 5-8 lower); 9-16 sit on the outer side
 -- (9-12 upper, 13-16 lower) at the same points along each road.
@@ -267,13 +297,13 @@ C.waves = {
 	{n=10, gap=3.2, mix={"foot","armor","foot","runner"}, note="Mirror Knights shrug off arrows. Try a Lantern Owl."},
 	{n=10, gap=3.04, mix={"armor","foot","shade","runner"}, note="Shades hide until close. A Little Lantern can reveal them sooner."},
 	{n=12, gap=2.72, mix={"moth","foot","moth","runner"}, note="Moth Swarms fly over knights and hedges. Archers and mages can hit them."},
-	{n=11, gap=2.88, mix={"shade","armor","runner","foot"}, note="Fast clusters arrive together. Place a Mage near a Hedge."},
+	{n=11, gap=2.88, mix={"shade","armor","runner","gumdrop"}, note="Gumdrop Mamas pop into three Gumdrop Babies. Splash towers love a crowd."},
 	{n=12, gap=2.72, mix={"foot","healer","armor","foot"}, note="Mirror Healers mend nearby foes. Pick them off from range."},
 	{n=8, gap=4, mix={"ogre","foot","foot"}, note="Thorn Ogres smash knights. Slow and stall them first."},
 	{n=14, gap=2.4, mix={"moth","runner","moth","armor","healer"}, note="Air and ground together. Balance your towers."},
 	{n=13, gap=2.56, mix={"armor","ogre","shade","healer","runner"}, note="Chapter finale: two roads of heavy foes."},
 	{n=26, gap=1.28, mix={"runner","runner","moth","runner","shade"}, note="Night falls: a runner rush. Knights hold the crowd that slips past slows."},
-	{n=14, gap=2.4, mix={"armor","healer","ogre","armor"}, note="An armored march with healers behind."},
+	{n=14, gap=2.4, mix={"armor","healer","ogre","gumdrop"}, note="An armored march, with healers and gumdrops behind."},
 	{n=26, gap=1.28, mix={"runner","moth","runner","healer","runner"}, note="Wings above, runners below."},
 	{n=22, gap=1.6, mix={"ogre","runner","armor","runner","healer","runner"}, note="The last stand before the Witch."},
 	{n=24, gap=1.52, mix={"runner","armor","runner","shade","healer"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},

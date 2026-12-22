@@ -603,4 +603,106 @@ do
 	end
 end
 
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers")
+-- Sleepy Sloth: drowsiness builds and slows, then sleep stops a foe; it wakes and stays
+-- awake for a moment; bosses never sleep; only the Hammock Sloth reaches fliers; Dream
+-- Weaver's sleepers take extra damage.
+do
+	local slothy={hero="Lumi",nodes={guard=true,sloth=true},loadout={"sloth","archer","hedge"}}
+	local s=fixture(slothy,{{kind="foot",lane=1,pos=.40,hp=500}})
+	assert(M.place(s,2,"sloth"))
+	local e=s.enemies[1]
+	local start=e.pos
+	for _=1,10 do M.tick(s,.1) end -- ticks are capped at 0.2 s
+	assert(e.drowsy and e.drowsy>.25 and e.drowsy<.35 and M.view(s).enemies[1].status=="drowsy")
+	local p1=e.pos
+	for _=1,25 do M.tick(s,.1) end
+	assert(e.asleep and e.asleep>s.now and M.view(s).enemies[1].status=="sleep" and s.naps==1)
+	local p2=e.pos
+	M.tick(s,.5)
+	assert(e.pos==p2)                       -- asleep: not moving
+	for _=1,15 do M.tick(s,.1) end          -- wakes after 1.5 s, then stays awake
+	assert(e.asleep<=s.now and e.pos>p2 and (e.drowsy or 0)==0 and e.wakeful>s.now)
+	assert(p1>start and p1-start<C.enemy.foot.speed*1) -- drowsy: slower than full speed
+	-- The witch gets drowsy but never sleeps.
+	local w=fixture(slothy,{{kind="witch",lane=1,pos=.40,hp=5000}})
+	assert(M.place(w,2,"sloth"))
+	for _=1,60 do M.tick(w,.1) end
+	assert(not w.enemies[1].asleep and w.enemies[1].drowsy<=.7 and w.enemies[1].drowsy>.6)
+	-- Fliers: only a Hammock Sloth.
+	local function flier(path)
+		local f=fixture(slothy,{{kind="moth",lane=1,pos=.40,hp=5000}})
+		f.crowns=1000
+		assert(M.place(f,2,"sloth"))
+		if path then assert(M.upgrade(f,2) and M.upgrade(f,2,path)) end
+		for _=1,10 do M.tick(f,.1) end
+		return f.enemies[1].drowsy or 0
+	end
+	assert(flier(nil)==0 and flier("a")==0 and flier("b")>.3)
+	-- Dream Weaver: archers hit a sleeping foe 25% harder.
+	local function sleeperDamage(path)
+		local d=fixture(slothy,{{kind="foot",lane=1,pos=.40,hp=5000}})
+		d.crowns=1000
+		assert(M.place(d,2,"sloth") and M.upgrade(d,2) and M.upgrade(d,2,path))
+		local foe=d.enemies[1]
+		foe.asleep=d.now+10; foe.dream=C.towerStats("sloth",3,path).dream
+		assert(M.place(d,3,"archer"))
+		local before=foe.hp
+		M.tick(d,.05)
+		return before-foe.hp
+	end
+	local dreamHit,plainHit=sleeperDamage("a"),sleeperDamage("b")
+	assert(plainHit>0 and math.abs(dreamHit/plainHit-1.25)<.01)
+end
+-- Gumdrop Mama: pops into three Gumdrop Babies where she was defeated; both pay bounties.
+do
+	local g=fixture({hero="Lumi"},{{kind="gumdrop",lane=1,pos=.40,hp=1}})
+	local before=g.crowns
+	assert(M.place(g,2,"archer"))
+	M.tick(g,.1)
+	local babies=0
+	for _,e in ipairs(g.enemies) do
+		if e.kind=="gumbaby" then babies+=1; assert(e.lane==1 and e.pos<=.4005 and e.pos>=.37) end
+	end
+	assert(babies==3 and g.crowns==before-34+C.enemy.gumdrop.bounty)
+	for _,row in ipairs(C.waves) do for _,k in ipairs(row.mix) do assert(C.enemy[k]) end end
+end
+-- Pets: Mittens reaches farther, Ember burns, Snooze makes foes drowsy (never asleep),
+-- Biscuit's knights are tougher, Pip spots Shades and quickens the tiara.
+do
+	local function reachTest(pet)
+		local k=fixture({hero="Lumi",best=15,pet=pet},{{kind="foot",lane=1,pos=.40+.28*1.05,hp=500}})
+		assert(M.place(k,2,"archer"))
+		M.tick(k,.05)
+		return 500-k.enemies[1].hp
+	end
+	assert(reachTest("bunny")==0 and reachTest("kitten")>0)
+	local b=fixture({hero="Lumi",best=15,pet="dragon"},{{kind="foot",lane=1,pos=.42,hp=500}})
+	assert(M.place(b,2,"archer"))
+	M.tick(b,.05)
+	local foe=b.enemies[1]
+	assert(foe.burnUntil and foe.burnUntil>b.now and M.view(b).enemies[1].status=="burn")
+	local hp=foe.hp
+	b.towers[2]=nil
+	for _=1,10 do M.tick(b,.1) end
+	assert(hp-foe.hp>3.5 and hp-foe.hp<4.5)
+	local z=fixture({hero="Lumi",pet="sloth",pets={sloth=1}},{{kind="foot",lane=1,pos=.40,hp=500}})
+	z.post=2
+	for _=1,80 do M.tick(z,.1) end
+	assert(not z.enemies[1].asleep and (z.enemies[1].drowsy or 0)<=.5)
+	local function knightHp(pet)
+		local kh=fixture({hero="Lumi",best=15,pet=pet},{})
+		assert(M.place(kh,2,"knight"))
+		return kh.squads[2].knights[1].maxHp
+	end
+	assert(math.abs(knightHp("puppy")/knightHp("bunny")-1.1)<.001)
+	local f=fixture({hero="Lumi",pet="fox",pets={fox=1},equip={charm="mirror"}},{{kind="shade",lane=1,pos=.38}})
+	f.post=2
+	assert(M.view(f).enemies[1].hidden==false)
+	local n=fixture({hero="Lumi",equip={charm="mirror"}},{{kind="shade",lane=1,pos=.38}})
+	n.post=2
+	assert(M.view(n).enemies[1].hidden==true)
+	local c=fixture({hero="Briar",pet="fox",pets={fox=1}},{{kind="foot",lane=1,pos=.40}})
+	assert(M.cast(c,2) and math.abs((c.castReady-c.now)-18)<.001)
+end
+
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers, Sleepy Sloth, Gumdrops, pets")

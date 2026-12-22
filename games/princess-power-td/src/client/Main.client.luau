@@ -6,6 +6,7 @@ local UIS=game:GetService("UserInputService")
 local C=require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
 local Theme=require(RS:WaitForChild("PrincessShared"):WaitForChild("Theme"))
 require(script.Parent:WaitForChild("PoseDriver"))
+require(script.Parent:WaitForChild("PetDriver"))
 local remotes=RS:WaitForChild("PrincessRemotes")
 local req=remotes:WaitForChild("Request")
 local event=remotes:WaitForChild("Update")
@@ -92,7 +93,12 @@ local function showDaily(d)
 			BackgroundColor3=if on then (if i==n then color.gold else color.pink) else color.card,BorderSizePixel=0,Rotation=45,ZIndex=31})
 		make("UICorner",gem,{CornerRadius=UDim.new(0,5)})
 	end
-	line(if d.streak>=n then "Top reward! Keep your streak going." else "Come back tomorrow for Day "..(d.streak+1).."!",96,11,color.muted)
+	local newPet=d.pet and C.pets[d.pet]
+	if newPet then
+		line("New pet: "..newPet.name.." the "..newPet.kind.."! Find it under Pets in the wardrobe.",96,11,color.pink,true)
+	else
+		line(if d.streak>=n then "Top reward! Keep your streak going." else "Come back tomorrow for Day "..(d.streak+1).."!",96,11,color.muted)
+	end
 	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,72)}):Play()
 	local gone=false
 	local function close()
@@ -398,13 +404,13 @@ local function lobby()
 	local listTop=headH+tabH+11
 	if openTab=="gear" then
 		-- Wardrobe sections, like a dress-up game's racks: tap one to see its pieces.
-		local cats={{"dress","Gowns"},{"hair","Hair"},{"tiara","Tiaras"},{"shoes","Slippers"},{"charm","Charms"}}
+		local cats={{"dress","Gowns"},{"hair","Hair"},{"tiara","Tiaras"},{"shoes","Slippers"},{"charm","Charms"},{"pet","Pets"}}
 		local pillH=if short then 28 else 32
 		local pillW=math.floor((body.AbsoluteSize.X-4-(#cats-1)*4)/#cats)
 		for i,entry in ipairs(cats) do
 			local on=entry[1]==category
 			local b=rounded(make("TextButton",body,{Size=UDim2.fromOffset(pillW,pillH),Position=UDim2.fromOffset(2+(i-1)*(pillW+4),listTop),BorderSizePixel=0,
-				Text=entry[2],FontFace=Theme.bold,TextSize=if short then 13 else 15,TextColor3=if on then color.dark else color.text,
+				Text=entry[2],FontFace=Theme.bold,TextSize=if pillW<62 then 11 elseif short then 13 else 15,TextColor3=if on then color.dark else color.text,
 				BackgroundColor3=if on then color.gold else color.plate,Selectable=true}),pillH//2,not on)
 			b.Activated:Connect(function()
 				if category~=entry[1] then category=entry[1]; zoomFor(); refreshLobby() end
@@ -457,7 +463,38 @@ local function lobby()
 				end,nil,poseGlyphs[i])
 		end
 	elseif openTab=="gear" then
-		if category=="hair" then
+		if category=="pet" then
+			-- Pets: tap one you've met to bring it along; the card below levels it up.
+			local function howToMeet(def)
+				if def.best then return if def.best>=#C.waves then "Win the campaign" else "Clear "..def.best.." waves" end
+				return def.streak.."-day streak"
+			end
+			local g=grid(list,tileH)
+			for i,id in ipairs(C.petOrder) do
+				local def=C.pets[id]
+				local level=p.pets[id]
+				tile(g,i,def.name.." the "..def.kind,if not level then howToMeet(def) elseif p.pet==id then "Your pet" else "Tap to bring",
+					if p.pet==id then color.gold else nil,hex(def.color),p.pet==id,not level,function()
+						picked.pet=id
+						if level and p.pet~=id then send("pet",id) end
+						refreshLobby()
+					end)
+			end
+			local pick=if picked.pet and C.pets[picked.pet] then picked.pet else p.pet
+			local def=C.pets[pick]
+			local level=p.pets[pick]
+			local r=row(list,if level==1 then 162 else 98)
+			copy(r,def.name.." the "..def.kind..(if level then "  •  Level "..level else ""),24,4,hex(def.color):Lerp(color.text,.4),true)
+			copy(r,def.text,40,30,color.muted)
+			if not level then
+				copy(r,C.petUnlock(pick).." to meet "..def.name..".",22,70,color.gold,true)
+			elseif level==1 then
+				copy(r,def.next,22,70,color.muted)
+				button(r,"Level up  •  "..C.petLevelCost.." Stitchstones",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,106),function() send("petLevel",pick) end,p.stones>=C.petLevelCost)
+			else
+				copy(r,if p.pet==pick then "Top level. "..def.name.." is following you." else "Top level.",22,70,color.gold,true)
+			end
+		elseif category=="hair" then
 			-- Hairstyles and hair colours: just for looks, tap to wear.
 			local g=grid(list,tileH)
 			local tint=hex(C.hairColors[p.hairColor].color)
@@ -641,7 +678,8 @@ local function profileKey(p)
 		if v then table.insert(a,id..v.level..(v.style or "")) end
 	end
 	for _,id in ipairs(C.nodeOrder) do if p.nodes[id] then table.insert(a,id) end end
-	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},",").."|"..(p.pose or "").."|"..(p.hair or "").."|"..(p.hairColor or ""))
+	table.insert(a,(p.tint or "").."|"..table.concat(p.loadout or {},",").."|"..(p.pose or "").."|"..(p.hair or "").."|"..(p.hairColor or "").."|"..(p.pet or ""))
+	for _,id in ipairs(C.petOrder) do table.insert(a,id..tostring(p.pets and p.pets[id] or 0)) end
 	return table.concat(a,"/")
 end
 draw=function(data)
