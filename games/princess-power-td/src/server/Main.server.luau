@@ -13,6 +13,7 @@ local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
 local Badges=require(script.Parent:WaitForChild("Badges"))
+require(script.Parent:WaitForChild("PetMeshes"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil

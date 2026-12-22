@@ -112,13 +112,16 @@ C.loadoutSize = 5
 -- Pets: a companion who follows the princess everywhere and adds a small power from her
 -- post. Pets are earned by playing, never bought: `best` is the best run (waves cleared)
 -- that unlocks one, `streak` the daily-visit streak that does. Level 2 costs Stitchstones.
+-- `mesh` is the pet's plush model (a Model asset made with Studio's mesh generator, owned by
+-- the game's creator; the server loads it, see PetMeshes), `height` its size in studs and
+-- `fly` how far above her hips a floating pet hovers.
 C.pets = {
-	bunny = {name = "Hoppy", kind = "Bunny", text = "You walk faster.", next = "Level 2: faster still.", color = "#FFF0F6"},
-	puppy = {name = "Biscuit", kind = "Puppy", best = 3, text = "Your knights and unicorns are 10% stronger.", next = "Level 2: 18% stronger.", color = "#E8C29A"},
-	kitten = {name = "Mittens", kind = "Kitten", best = 6, text = "Towers near you reach 8% farther.", next = "Level 2: 12% farther.", color = "#F4B98C"},
-	sloth = {name = "Snooze", kind = "Sloth", streak = 3, text = "Foes on the road beside you get drowsy and slow down.", next = "Level 2: they get drowsier.", color = "#B89270"},
-	fox = {name = "Pip", kind = "Fox", streak = 7, text = "Your tiara recharges 2 seconds faster, and you spot hidden foes near you.", next = "Level 2: 3 seconds faster.", color = "#F2A16B"},
-	dragon = {name = "Ember", kind = "Baby Dragon", best = 15, text = "Towers near you set foes alight: they burn for 3 seconds.", next = "Level 2: a hotter burn.", color = "#9ADFB0"},
+	bunny = {name = "Hoppy", kind = "Bunny", text = "You walk faster.", next = "Level 2: faster still.", color = "#FFF0F6", mesh = 94823925701006, height = 2.2},
+	puppy = {name = "Biscuit", kind = "Puppy", best = 3, text = "Your knights and unicorns are 10% stronger.", next = "Level 2: 18% stronger.", color = "#E8C29A", mesh = 139554403043556, height = 2.1},
+	kitten = {name = "Mittens", kind = "Kitten", best = 6, text = "Towers near you reach 8% farther.", next = "Level 2: 12% farther.", color = "#F4B98C", mesh = 124605933037802, height = 2.1},
+	sloth = {name = "Snooze", kind = "Sloth", streak = 3, text = "Foes on the road beside you get drowsy and slow down.", next = "Level 2: they get drowsier.", color = "#8E7A6B", mesh = 92952028317025, height = 2, fly = .7},
+	fox = {name = "Pip", kind = "Fox", streak = 7, text = "Your tiara recharges 2 seconds faster, and you spot hidden foes near you.", next = "Level 2: 3 seconds faster.", color = "#F2A16B", mesh = 96832046200762, height = 2.1},
+	dragon = {name = "Ember", kind = "Baby Dragon", best = 15, text = "Towers near you set foes alight: they burn for 3 seconds.", next = "Level 2: a hotter burn.", color = "#9ADFB0", mesh = 74855404742029, height = 2.3, fly = 1.1},
 }
 C.petOrder = {"bunny", "puppy", "kitten", "sloth", "fox", "dragon"}
 C.petLevelCost = 4
