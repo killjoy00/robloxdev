@@ -822,10 +822,31 @@ local function slothHead(m, c, r, coat)
 	end
 end
 
+-- A copy of a pet's plush mesh (once the server has loaded it), height studs tall, its
+-- parts moved into m with its bottom centre at cf; nil until then. Each part gently
+-- breathes (info.bob).
+local function plushPet(m, info, id, cf, height)
+	local meshes = RS:FindFirstChild("PetMeshes")
+	local mesh = meshes and meshes:FindFirstChild(id)
+	if not mesh then return nil end
+	local copy = mesh:Clone()
+	copy:ScaleTo(copy:GetScale() * height / copy:GetExtentsSize().Y)
+	copy:PivotTo(cf)
+	for _, d in ipairs(copy:GetChildren()) do
+		if d:IsA("BasePart") then
+			d.Parent = m
+			table.insert(info.bob, {part = d, cf = d.CFrame, amp = .08, speed = 1.3})
+		end
+	end
+	copy:Destroy()
+	return true
+end
+
 function builders.sloth(m, info, big, tint, tier, path)
-	-- A flowering tree with a sleepy sloth hanging from its branch, humming a lullaby.
-	-- Tier 2: a nightcap. Dream Weaver: dream stars and a crescent moon. Hammock Sloth: she
-	-- naps in a striped hammock instead.
+	-- A flowering tree with a sleepy sloth on its branch, humming a lullaby: Snooze's plush
+	-- napping on her cloud once it has loaded, else a sloth hanging by her arms. Tier 2: a
+	-- bigger sloth (and on the stand-in, a nightcap). Dream Weaver: dream stars and a
+	-- crescent moon. Hammock Sloth: she naps in a striped hammock instead.
 	local coat = hex("8E7A6B")
 	cyl(m, at(0, .45, 0), .9, 7, cream)
 	cyl(m, at(0, .95, 0), .15, 7.2, ink.gold)
@@ -839,7 +860,7 @@ function builders.sloth(m, info, big, tint, tier, path)
 		ball(m, CFrame.new(trunk + Vector3.new(p[1], p[2], p[3])), .55, pink)
 	end
 	local s = if big then 1.15 else 1
-	local headC
+	local headC, plush
 	if path == "b" then
 		-- The hammock, slung from the trunk to a little post, and her in it.
 		local post = Vector3.new(-2.6, 1, -.6)
@@ -852,17 +873,33 @@ function builders.sloth(m, info, big, tint, tier, path)
 		end
 		spike(m, a, ((mid + Vector3.new(0, .3, 0)) - a).Unit, ((mid - a).Magnitude), .1, hex("FFF4EA"))
 		spike(m, b, ((mid + Vector3.new(0, .3, 0)) - b).Unit, ((mid - b).Magnitude), .1, hex("FFF4EA"))
+		plush = plushPet(m, info, "sloth", CFrame.new(mid), 2.6 * s)
+		headC = mid + Vector3.new(0, 2.1 * s, 0)
+	end
+	if path == "b" and not plush then
+		local post = Vector3.new(-2.6, 1, -.6)
+		local a, b = trunk + Vector3.new(0, 3.4, 0), post + Vector3.new(0, 3.4, 0)
+		local mid = (a + b) / 2 - Vector3.new(0, 1.1, 0)
 		ball(m, CFrame.new(mid + Vector3.new(0, .55, 0)), Vector3.new(1.5, 1.1, 2) * s, coat)
 		headC = mid + Vector3.new(0, 1.2 * s, -.9 * s)
 		slothHead(m, headC, .72 * s, coat)
 		for side = -1, 1, 2 do
 			ball(m, CFrame.new(mid + Vector3.new(side * .75, .7, -.4)) * CFrame.Angles(math.rad(60), 0, 0), Vector3.new(.35, .9, .35) * s, coat)
 		end
-	else
-		-- Hanging from the branch by both arms.
+	end
+	if path ~= "b" then
+		-- The branch, and her napping on it.
 		local branchFrom = trunk + Vector3.new(0, 5.6, 0)
 		local dir = Vector3.new(-1, .06, -.3).Unit
 		spike(m, branchFrom, dir, 3.6, .55, ink.wood)
+		local seat = branchFrom + dir * 3.3 - Vector3.new(0, .8, 0)
+		plush = plushPet(m, info, "sloth", CFrame.new(seat), 3 * s)
+		headC = seat + Vector3.new(0, 2.4 * s, 0)
+	end
+	if path ~= "b" and not plush then
+		-- Hanging from the branch by both arms.
+		local branchFrom = trunk + Vector3.new(0, 5.6, 0)
+		local dir = Vector3.new(-1, .06, -.3).Unit
 		local grip = branchFrom + dir * 2.6
 		local body = grip + Vector3.new(0, -2.1 * s, 0)
 		ball(m, CFrame.new(body), Vector3.new(1.6, 2, 1.4) * s, coat)
@@ -875,7 +912,7 @@ function builders.sloth(m, info, big, tint, tier, path)
 		headC = body + Vector3.new(0, .3 * s, -1 * s)
 		slothHead(m, headC, .72 * s, coat)
 	end
-	if tier and tier >= 2 then
+	if tier and tier >= 2 and not plush then
 		-- A nightcap with a pom-pom.
 		local capBase = CFrame.new(headC + Vector3.new(0, .55 * s, .1)) * CFrame.Angles(0, 0, math.rad(-20))
 		cone(m, capBase, 1.2 * s, 1.35 * s, 4, tint:Lerp(hex("A7C7FF"), .5))
