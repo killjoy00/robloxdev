@@ -45,7 +45,7 @@ local function report(root,gui)
             end
         end
     end
-    local names={"ExperienceText","WorldProgress","ExperienceBar","LoadoutSummary","PauseButton","AbilitySlot1","AbilitySlot2","AbilitySlot3","AbilitySlot4"}
+    local names={"ExperienceText","WorldProgress","ExperienceBar","FlightStatus","PauseButton","AbilitySlot1","AbilitySlot2","AbilitySlot3","AbilitySlot4"}
     for i,name in ipairs(names) do
         local a=root:FindFirstChild(name)
         if a and visible(a) then

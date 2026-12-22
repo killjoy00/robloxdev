@@ -77,7 +77,18 @@ local function action(name,arg)
 end
 local gui=new("ScreenGui",player:WaitForChild("PlayerGui"),{Name="StarRun",ResetOnSpawn=false,DisplayOrder=10,IgnoreGuiInset=false})
 local root=box(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
-root.Name="FlightRoot"
+root.Name="FlightRoot";root.ZIndex=0
+-- In flight the battle fills the whole screen behind the controls, including the
+-- strips beside the notch and under Roblox's top bar.
+local arenaGui=new("ScreenGui",player.PlayerGui,{Name="StarRunArena",ResetOnSpawn=false,DisplayOrder=6,ScreenInsets=Enum.ScreenInsets.None})
+local arenaHost=new("Frame",arenaGui,{Name="Arena",Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,Visible=root.Visible})
+root:GetPropertyChangedSignal("Visible"):Connect(function() arenaHost.Visible=root.Visible end)
+local function plate(name)
+    local o=box(root,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.bg)
+    o.Name=name;o.BackgroundTransparency=.32;o.Visible=false;new("UICorner",o,{CornerRadius=UDim.new(0,8)})
+    return o
+end
+local infoPlate,healthPlate=plate("FlightInfo"),plate("FlightHealth")
 local function place(o,r) o.Position=UDim2.fromOffset(r.x,r.y);o.Size=UDim2.fromOffset(r.w,r.h) end
 -- Keep the native ScreenGui text on solid, dark panels.
 local header=text(root,UDim2.fromScale(.045,.015),UDim2.fromScale(.69,.065),"STAR / RUN",30,C.cyan)
@@ -100,9 +111,9 @@ for _,b in ipairs({musicButton,fxButton}) do Typography.fixed(b,14) end
 local function meter(y,color)
     local track=box(root,UDim2.fromScale(.045,y),UDim2.fromScale(.91,.025),C.line)
     local fill=box(track,UDim2.fromScale(0,0),UDim2.fromScale(1,1),color)
-    local label=text(track,UDim2.fromScale(.18,0),UDim2.fromScale(.64,1),"",12,C.white)
+    local label=text(track,UDim2.fromScale(0,0),UDim2.fromScale(1,1),"",12,C.white)
     -- Dim the plate for contrast, but keep the remaining fill readable behind it.
-    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.45
+    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.55
     label.TextXAlignment=Enum.TextXAlignment.Center
     label.ZIndex=3
     return track,fill,label
@@ -110,15 +121,25 @@ end
 local hullTrack,hullFill,hullLabel=meter(.136,C.green)
 local shieldTrack,shieldFill,shieldLabel=meter(.17,C.cyan)
 local viewport=new("ViewportFrame",root,{Position=UDim2.fromScale(.045,.211),Size=UDim2.fromScale(.91,.579),BackgroundColor3=Color3.fromRGB(8,17,36),
-    BorderSizePixel=0,Ambient=Color3.fromRGB(116,142,188),LightColor=Color3.fromRGB(235,243,255),LightDirection=Vector3.new(-1,-2,-1)})
+    BorderSizePixel=0,ZIndex=0,Ambient=Color3.fromRGB(116,142,188),LightColor=Color3.fromRGB(235,243,255),LightDirection=Vector3.new(-1,-2,-1)})
 outline(viewport)
 local world=new("WorldModel",viewport,{})
 local shockwaves=FX.new(world)
 local camera=new("Camera",viewport,{})
 viewport.CurrentCamera=camera
 local cameraBase=CFrame.new()
-local arenaEdge=viewport:FindFirstChildOfClass("UIStroke")
+local arenaFrame,arenaCorner=viewport:FindFirstChildOfClass("UIStroke"),viewport:FindFirstChildOfClass("UICorner")
+-- Damage flashes the edge of the screen; menus dim the battle behind them.
+local arenaEdge=new("UIStroke",new("Frame",arenaHost,{Name="DamageEdge",Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-12),BackgroundTransparency=1,ZIndex=2}),{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=C.red,Thickness=6,Transparency=1})
+local scrim=new("Frame",arenaHost,{Name="MenuDim",Size=UDim2.fromScale(1,1),BackgroundColor3=C.bg,BackgroundTransparency=.35,BorderSizePixel=0,ZIndex=3,Visible=false})
+local flightView=nil
 local function updateCamera()
+    if flightView then
+        local v=FlightLayout.camera(flightView)
+        camera.FieldOfView=math.clamp(math.deg(2*math.atan(v.span/144)),12,100)
+        cameraBase=CFrame.lookAt(Vector3.new(v.x,72,v.z),Vector3.new(v.x,0,v.z),Vector3.new(0,0,-1));camera.CFrame=cameraBase
+        return
+    end
     local size=viewport.AbsoluteSize
     local aspect=math.max(.2,size.X/math.max(1,size.Y))
     local span=math.max(47,28/aspect)
@@ -202,9 +223,9 @@ cue.ZIndex=4;cue.BackgroundColor3=C.bg
 local xp=text(root,UDim2.fromScale(.045,.797),UDim2.fromScale(.70,.022),"",14,C.muted)
 local worldText=text(root,UDim2.fromScale(.40,.797),UDim2.fromScale(.30,.022),"",15,C.white)
 worldText.TextXAlignment=Enum.TextXAlignment.Right;worldText.Name="WorldProgress";xp.Name="ExperienceText"
-local buildText=text(root,UDim2.fromScale(.045,.820),UDim2.fromScale(.70,.024),"",12,C.cyan)
-buildText.Name="LoadoutSummary"
 local linkText=text(root,UDim2.fromScale(.045,.197),UDim2.fromScale(.91,.014),"",10,C.green)
+linkText.Name="FlightStatus";linkText.BackgroundColor3=C.bg;linkText.TextXAlignment=Enum.TextXAlignment.Center
+new("UICorner",linkText,{CornerRadius=UDim.new(0,6)})
 local latest=nil
 local draw
 local hangarTab="fleet"
@@ -284,26 +305,46 @@ end
 local function layoutFlight()
     local h,w=root.AbsoluteSize.Y,root.AbsoluteSize.X
     if h<=0 or w<=0 then return end
-    local l=FlightLayout.screen(w,h,latest and latest.run~=nil)
+    local run=latest and latest.run
+    -- The Studio preview shrinks root to imitate other screens; it gets no bleed.
+    local bleed
+    if run and root.Size.X.Scale==1 and root.Size.Y.Scale==1 then
+        local a,b=root.AbsolutePosition-arenaGui.AbsolutePosition,arenaGui.AbsoluteSize
+        bleed={left=math.max(0,a.X),top=math.max(0,a.Y),right=math.max(0,b.X-a.X-w),bottom=math.max(0,b.Y-a.Y-h)}
+        local free=game:GetService("GuiService").TopbarInset
+        bleed.freeLeft=free.Min.X;bleed.freeRight=free.Max.X -- measured from the safe area
+    end
+    local l=FlightLayout.screen(w,h,run~=nil,bleed,run~=nil and run.coop==true)
     local compact,narrow=l.compact,l.narrow
+    flightView=run and l or nil
+    if run then
+        local o=root.AbsolutePosition-arenaGui.AbsolutePosition
+        viewport.Parent=arenaHost
+        place(viewport,{x=o.X-l.bleed.left,y=o.Y-l.bleed.top,w=l.w+l.bleed.left+l.bleed.right,h=l.h+l.bleed.top+l.bleed.bottom})
+        place(infoPlate,l.info);place(healthPlate,l.health)
+    else viewport.Parent=root;place(viewport,l.viewport) end
+    root.BackgroundTransparency=run and 1 or 0
+    arenaFrame.Enabled=run==nil;arenaCorner.CornerRadius=UDim.new(0,run and 0 or 8)
+    updateCamera()
     local function fixed(label,size,single)
         Typography.fixed(label,size)
         if single then label.TextWrapped=false;label.TextTruncate=Enum.TextTruncate.AtEnd end
     end
-    for _,pair in ipairs({{header,l.header},{core,l.core},{detail,l.detail},{musicButton,l.music},{fxButton,l.effects},{hullTrack,l.hull},{shieldTrack,l.shield},{linkText,l.status},{viewport,l.viewport},{xp,l.xp},{worldText,l.world},{ux.xp,l.rail},{buildText,l.loadout},{ux.pause,l.pause}}) do place(pair[1],pair[2]) end
-    fixed(header,compact and 20 or 27,true);fixed(core,compact and 16 or 21,true)
+    for _,pair in ipairs({{header,l.header},{core,l.core},{detail,l.detail},{musicButton,l.music},{fxButton,l.effects},{hullTrack,l.hull},{shieldTrack,l.shield},{linkText,l.status},{xp,l.xp},{worldText,l.world},{ux.xp,l.rail},{ux.pause,l.pause}}) do place(pair[1],pair[2]) end
+    fixed(header,run and (compact and 18 or 21) or compact and 20 or 27,true);fixed(core,compact and 16 or 21,true)
     fixed(detail,compact and 14 or 17,true)
     fixed(musicButton,compact and 14 or 16,true);fixed(fxButton,compact and 14 or 16,true)
     fixed(hullLabel,compact and 13 or 16,true);fixed(shieldLabel,compact and 13 or 16,true)
     fixed(linkText,compact and 13 or 16,true)
-    fixed(xp,compact and 15 or 18,true);fixed(worldText,compact and 15 or 18,true)
-    fixed(buildText,compact and 14 or 17,true);Typography.fixed(ux.pause,compact and 18 or 21)
-    local arena=FlightLayout.arena(l,latest and latest.run and latest.run.coop==true)
+    fixed(xp,compact and 14 or 16,true);fixed(worldText,compact and 14 or 16,true)
+    Typography.fixed(ux.pause,18)
+    local arena=FlightLayout.arena(l,run~=nil and run.coop==true)
     for _,pair in ipairs({{warning,arena.warning},{ux.charge,arena.charge},{bossTrack,arena.boss},{convoyHUD.root,arena.convoy},{convoyHUD.notice,arena.notice},{convoyHUD.raid,arena.raid},{convoyHUD.controls,arena.wing},{cue,arena.cue}}) do place(pair[1],pair[2]) end
     local goalY=l.viewport.y+3
     place(ux.goal,{x=l.margin,y=goalY,w=math.floor(l.usable*.72),h=compact and 38 or 48})
     place(ux.guide,{x=l.margin+math.floor(l.usable*.72)+4,y=goalY,w=l.usable-math.floor(l.usable*.72)-4,h=compact and 38 or 48})
     fixed(warning,compact and 16 or 22,true);fixed(cue,compact and 14 or 17,true)
+    for _,b in ipairs({musicButton,fxButton}) do b.ZIndex=1 end
     for i,b in ipairs(activeButtons) do
         place(b,l.ability[i])
         local name,state=abilityNames[i],abilityStates[i]
@@ -314,6 +355,7 @@ local function layoutFlight()
         fixed(state,compact and 13 or 14,true)
     end
     for i,b in ipairs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab}) do place(b,l.nav[i]);Typography.fixed(b,narrow and 14 or 16) end
+    return l,arena
 end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
     layoutFlight()
@@ -594,9 +636,8 @@ draw=function(s)
     UX.combat(ux,r)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
     -- Responsive arena overlays and flight sidebars are reapplied on phase changes.
-    layoutFlight()
-    local foot=FlightLayout.screen(root.AbsoluteSize.X,root.AbsoluteSize.Y,r~=nil)
-    local arena=FlightLayout.arena(foot,r and r.coop==true)
+    local foot,arena=layoutFlight()
+    if not foot then foot=FlightLayout.screen(640,480,r~=nil);arena=FlightLayout.arena(foot,false) end
     convoyHUD.notice.Visible=convoyHUD.notice.Visible and arena.roomForNotice
     convoyHUD.raid.Visible=convoyHUD.raid.Visible and arena.roomForRaid
     ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
@@ -669,29 +710,24 @@ draw=function(s)
     core.Text=string.format("CORES %d",s.profile.cores)
     UX.tabs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab},hangarTab,C)
     overlay.BackgroundColor3=C.panel:Lerp(C.bg,.62)
-    header.Text=r and r.firstFlight and "FIRST FLIGHT / DEBRIS BELT" or r and (stage.name..(r.mode=="campaign" and (" / "..string.format("%02d",r.world)) or "")) or "STAR / RUN"
+    header.Text="STAR / RUN"
     header.TextColor3=r and Color3.fromRGB(stage.color[1],stage.color[2],stage.color[3]) or C.cyan
-    if r and s.simulator then header.Text="SIMULATOR / "..stage.name;header.TextColor3=C.purple
-    elseif r and r.dailyDay then header.Text="DAILY / "..stage.name;header.TextColor3=C.amber
-    elseif r and r.coop then header.Text="CONVOY / "..stage.name;header.TextColor3=C.green
-    elseif r and r.difficulty~="normal" then header.Text=string.upper(r.difficulty).." / "..stage.name end
-    detail.Text=r and string.format("%s  /  LV %d  /  %02d:%02d  /  %d KILLS",string.upper(Campaign.Ships[r.shipId].name).."/"..Meta.Pilots[r.pilotId].name:match("^[^ ]+"),r.level,math.floor(r.worldT/60),math.floor(r.worldT%60),r.kills)
-        or (s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name))
-    if r and r.coop then detail.Text=string.upper(r.coopRole).." / "..string.upper(Campaign.Ships[r.personalShipId or r.shipId].name).." / LV "..r.level
-    elseif r and r.dailyDay then detail.Text=r.dailyDay.." UTC / "..r.dailyScore.." PTS / LV "..r.level end
-    if r and root.AbsoluteSize.Y<440 and root.AbsoluteSize.X>=560 then
-        if r.firstFlight then header.Text="FIRST FLIGHT"
-        elseif r.dailyDay then header.Text="DAILY / "..r.world
-        elseif r.coop then header.Text="CONVOY / "..r.world
+    detail.Text=s.practice and "TEMPORARY PRACTICE  /  SAVES OFF" or ("BEST: WORLD "..(s.profile.stats.maxWorld or 0).."/4  /  "..Meta.Pilots[s.selectedPilot or "rookie"].name)
+    if r then
+        -- One short title for every screen size; the plate is narrow by design.
+        if s.simulator then header.Text="SIMULATOR";header.TextColor3=C.purple
+        elseif r.firstFlight then header.Text="FIRST FLIGHT"
+        elseif r.dailyDay then header.Text="DAILY / "..r.world;header.TextColor3=C.amber
+        elseif r.coop then header.Text="CONVOY / "..r.world;header.TextColor3=C.green
         elseif r.mode=="archive" then header.Text="SILENT ARCHIVE"
         elseif r.mode=="endless" then header.Text="ENDLESS / "..r.endlessDepth
-        else header.Text=stage.name end
-        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..r.kills.." K"
+        elseif r.difficulty~="normal" then header.Text=string.upper(r.difficulty).." / "..r.world
+        else header.Text=stage.name..(foot.compact and "" or " / "..string.format("%02d",r.world)) end
+        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..(r.dailyDay and r.dailyScore.." PTS" or r.kills.." kills")
     end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
     xp.Visible=r~=nil and r.phase=="combat";worldText.Visible=xp.Visible
-    buildText.Visible=xp.Visible
     ux.xp.Visible=xp.Visible
     linkText.Visible=r~=nil
     overlay.Visible=s.blocked or s.unsavedStart or not r or (r.phase~="combat" and r.phase~="ejection")
@@ -727,36 +763,13 @@ draw=function(s)
         xp.Text=r.mode=="archive" and "No XP" or (r.draftFlow and r.xp>=r.need and "Draft queued" or string.format("XP %d/%d",r.xp,r.need))
         worldText.Text=r.mode=="archive" and "Archive" or r.boss and "Boss" or r.mode=="endless" and ("Endless "..r.endlessDepth) or ("World "..r.world.."/4")
         if r.firstFlight then xp.Text="Training";worldText.Text=math.min(7,r.guideStage or 0).."/7" end
-        local weapons,synergyNames,linkNames={},{},{}
-        for _,id in ipairs(Build.WeaponOrder) do
-            if r.weaponRanks[id] then
-                local evo=r.evolutions[id] and Arsenal.evolution(id,r.evolutions[id])
-                table.insert(weapons,(evo and string.upper(evo.name) or string.upper(id)).." "..r.weaponRanks[id])
-            end
-        end
-        for _,spec in ipairs(Build.Synergies) do if r.synergies[spec.id] then table.insert(synergyNames,spec.name) end end
-        for _,spec in ipairs(Build.Links) do if r.links[spec.id] then table.insert(linkNames,spec.name) end end
-        if r.artifactId=="drone_armada" then table.insert(weapons,"DRONE ARMADA") end
-        if foot.narrow then
-            buildText.Text=(weapons[1] or "No weapon")..(#weapons>1 and (" +"..(#weapons-1)) or "")..(#synergyNames>0 and (" · "..#synergyNames.." links") or "")
-        else buildText.Text=table.concat(weapons," · ")..(#synergyNames>0 and (" · "..#synergyNames.." synergies") or "") end
-        if r.mutation then linkText.Text=Arsenal.Mutations[r.mutation].name end
         local statuses={}
         for _,id in ipairs({"ion","corrosion","disrupt","heat","gravity"}) do
             if (r.statuses[id] or 0)>0 then table.insert(statuses,string.upper(id).." "..math.ceil(r.statuses[id]).."s") end
         end
         local pilotStatus=r.engineerTurret>0 and "TURRET ACTIVE" or (r.hunterMarkTime>0 and "HUNTER MARK" or "")
-        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or (pilotStatus~="" and pilotStatus or (r.mutation and ("MUTATION: "..string.upper(Arsenal.Mutations[r.mutation].name)) or table.concat(linkNames,"   •   ")))
-        local engineNames={}
-        for _,id in ipairs(Engines.Order) do
-            local tier=r.engineTiers[id] or 0
-            if tier>0 then table.insert(engineNames,Engines.Specs[id].name.." T"..tier) end
-        end
-        if #statuses==0 and #engineNames>0 then
-            linkText.Text=visualTime<engineCueUntil and engineCue or table.concat(engineNames," / ")
-            if #r.allies>0 then linkText.Text..=" / FLEET "..#r.allies end
-        end
-        if #statuses==0 and #engineNames==0 and r.artifactId~="standard" then linkText.Text=Choices.Artifacts[r.artifactId].name end
+        -- Only news belongs over the battle; the full build is on the pause screen.
+        linkText.Text=#statuses>0 and table.concat(statuses,"  /  ") or visualTime<engineCueUntil and engineCue or pilotStatus
         linkText.TextColor3=#statuses>0 and C.red or C.green
         for i,b in ipairs(activeButtons) do
             local id=r.slots[i]
@@ -783,7 +796,7 @@ draw=function(s)
                 end
                 b.Active=cd<=0
             else
-                if r.coop and not r.coopCaptain then b.Visible=false end
+                if foot.side or (r.coop and not r.coopCaptain) then b.Visible=false end
                 abilityNames[i].Text="Empty";abilityNames[i].TextColor3=C.muted
                 abilityStates[i].Text="Draft ability";abilityStates[i].TextColor3=C.muted;b.BackgroundColor3=C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=C.line
@@ -1431,8 +1444,26 @@ draw=function(s)
         if key~=cardKey then choiceScroll.CanvasPosition=Vector2.new(0,0);cardKey=key end
     else cardKey=nil end
     if r and (r.phase=="paused" or r.phase=="draft") then presentation:clear();ux.warp.left=0;ux.warp.panel.Visible=false end
-    warning.BackgroundTransparency=warning.Text=="" and 1 or .08
-    cue.BackgroundTransparency=cue.Text=="" and 1 or .08
+    warning.BackgroundTransparency=warning.Text=="" and 1 or .28
+    cue.BackgroundTransparency=cue.Text=="" and 1 or .28
+    linkText.BackgroundTransparency=linkText.Text=="" and 1 or .28
+    -- Flight readouts step aside for menus. Sound controls live on the pause
+    -- screen, or beside the readouts in flights that cannot be paused.
+    local live=r~=nil and not overlay.Visible
+    core.Visible=r==nil;scrim.Visible=r~=nil and overlay.Visible
+    infoPlate.Visible=live;healthPlate.Visible=live
+    if r then
+        header.Visible=live;detail.Visible=live;hullTrack.Visible=live;shieldTrack.Visible=live;linkText.Visible=live
+        local pausedNow=r.phase=="paused" and overlay.Visible and not s.blocked and not s.unsavedStart
+        local shown=pausedNow or (live and r.phase=="combat" and (r.coop or r.firstFlight)==true)
+        musicButton.Visible=shown;fxButton.Visible=shown
+        if pausedNow then
+            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"pause")
+            for i,b in ipairs({musicButton,fxButton}) do
+                local t=m.tools[i+2];place(b,{x=m.panel.x+t.x,y=m.panel.y+t.y,w=t.w,h=t.h});b.ZIndex=8
+            end
+        end
+    else header.Visible=true;detail.Visible=true;musicButton.Visible=true;fxButton.Visible=true end
     presentation:focus(r,choices,primary,activeButtons)
     oldRun=r
     if starport then starport:update(s) end
@@ -1573,7 +1604,7 @@ RunService.RenderStepped:Connect(function(dt)
     FX.tick(shockwaves,dt)
     if shockwaves.waiting and not FX.finishing(shockwaves) then shockwaves.waiting=nil;presentation.focusPhase=nil;if latest then draw(latest) end;r=latest and latest.run end
     camera.CFrame=cameraBase+FX.offset(shockwaves)
-    arenaEdge.Color=C.line:Lerp(C.red,shockwaves.pulse);arenaEdge.Thickness=1+4*shockwaves.pulse
+    arenaEdge.Transparency=1-.85*math.clamp(shockwaves.pulse,0,1)
     UX.tickWarp(ux,dt)
     local combat=r and r.phase=="combat"
     if combat and not presentation.low then
