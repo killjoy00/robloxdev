@@ -7,6 +7,7 @@ local Career=require(shared:WaitForChild("Career"))
 local Identity=Career.Identity
 local Modes=require(shared:WaitForChild("FlightModes"))
 local Campaign=require(shared:WaitForChild("Campaign"))
+local Curve=require(shared:WaitForChild("Curve"))
 local Meta=require(shared:WaitForChild("Meta"))
 local Catalog=require(shared:WaitForChild("Abilities"))
 local Build=require(shared:WaitForChild("Build"))
@@ -26,7 +27,7 @@ for id,e in pairs(Campaign.Enemies) do
     end
 end
 table.sort(entries.enemies,function(a,b)return a.name<b.name end)
-for _,world in ipairs(Campaign.Worlds) do table.insert(entries.bosses,{id="enemy:"..world.boss,name=world.bossName,description=world.name.."\n"..world.description.."\nBase hull: "..world.bossHp..(world.modules and ("\nObjectives: "..table.concat(world.modules,", ")) or "\nWatch the heavy beam warning.")}) end
+for i,world in ipairs(Campaign.Worlds) do table.insert(entries.bosses,{id="enemy:"..world.boss,name=world.bossName,description=world.name.."\n"..world.description.."\nBase hull: "..Curve.Sectors[i].bossHp..(world.modules and ("\nObjectives: "..table.concat(world.modules,", ")) or "\nWatch the heavy beam warning.")}) end
 table.insert(entries.bosses,{id="enemy:boss_warden",name="The Last Custodian",description="SILENT ARCHIVE\nInterrupt locks with a ready ability. Expose the core and defeat all three phases."})
 for _,id in ipairs(Catalog.Order) do local a=Catalog.ById[id];table.insert(entries.abilities,{id="ability:"..id,name=a.name,description=a.description.."\nBase cooldown: "..string.format("%.1fs",Catalog.cooldown(id,1))}) end
 for _,id in ipairs(Catalog.FusionOrder) do local a=Catalog.Fusions[id];local parts={};for _,key in ipairs(a.parts) do table.insert(parts,Catalog.ById[key] and Catalog.ById[key].name or key) end;table.insert(entries.fusions,{id="ability:"..id,name=a.name,description=a.description.."\nComponents: "..table.concat(parts," + ")}) end
@@ -108,7 +109,7 @@ function Panels.render(client,kind)
         table.insert(options,opt("RETURN TO MISSION CONTROL",function() open("mission") end))
     elseif kind=="difficulty" then
         title="CAMPAIGN DIFFICULTY"
-        body="Selected: "..string.upper(p.settings.difficulty).."\n\nNormal: original campaign / 1x payout\nHard: tougher hulls, more damage and faster fire / 1.25x payout\nInsane: much tougher enemies and bosses / 1.6x payout\n\nBest worlds: "..p.difficultyBest.normal.." / "..p.difficultyBest.hard.." / "..p.difficultyBest.insane
+        body="Selected: "..string.upper(p.settings.difficulty).."\n\nNormal: standard campaign / 1x payout\nHard: tougher hulls, more damage and faster fire / 1.25x payout\nInsane: much tougher enemies and bosses / 1.6x payout\n\nBest worlds: "..p.difficultyBest.normal.." / "..p.difficultyBest.hard.." / "..p.difficultyBest.insane
         options={}
         for _,id in ipairs(Modes.Order) do local key=id;table.insert(options,opt((p.settings.difficulty==key and "SELECTED / " or "SELECT / ")..Modes.Difficulties[key].name,function() if can and not s.suspended then pref("difficulty",key) end end)) end
     elseif kind=="history" or kind=="historyDetail" then
@@ -199,7 +200,7 @@ function Panels.render(client,kind)
         options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
     elseif kind=="assist" then
         title="AUTO UPGRADES"
-        body="For long solo campaign runs. When every card is a simple stat upgrade or repair, one is taken for you. This mostly happens late, once your build is complete. Any hand with a weapon, ability or milestone waits for you."
+        body="For long solo campaign runs. When every card is a simple stat upgrade or repair, one is taken for you. Upgrades are spaced out now, so this is rare. Any hand with a weapon, ability or milestone waits for you."
         options={opt("AUTO UPGRADES · "..(p.settings.autoRoutine and "ON" or "OFF"),function()
             if can and not s.suspended then pref("autoRoutine",not p.settings.autoRoutine) end
         end),opt("BACK",function() open("social") end)}

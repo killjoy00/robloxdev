@@ -24,7 +24,8 @@
         "tests/flow_and_achievements.luau",
         "tests/player_experience.luau",
         "tests/starport.luau",
-        "tests/typography.luau"
+        "tests/typography.luau",
+        "tests/curve.luau"
       ],
       "universe_id": "10780526228",
       "publish_mode": "assets"
