@@ -7,8 +7,8 @@ local function emit(player,fn)
     if game:GetService("RunService"):IsStudio() or player.Parent~=Players then return end
     task.defer(function() pcall(fn) end)
 end
-function T.event(player,name,value)
-    emit(player,function() Analytics:LogCustomEvent(player,name,value or 1) end)
+function T.event(player,name,value,fields)
+    emit(player,function() Analytics:LogCustomEvent(player,name,value or 1,fields) end)
 end
 local function report(player,t,event)
     if event then
@@ -49,6 +49,8 @@ function T.observe(player,s)
     if t.runId~=s.runId then
         t.runId=s.runId;t.mode=r.firstFlight and "Training" or s.coop and "Convoy" or r.dailyDay and "Daily" or "Solo"
         t.finished=false;t.stage=0;t.started=os.clock()
+        -- Read before settlement adds this flight to the total.
+        t.runNumber=(s.profile.stats.finishedRuns or 0)+1
         T.event(player,t.mode.."Started")
         local startedId=t.runId
         emit(player,function() Analytics:LogFunnelStepEvent(player,"Flight",startedId,1,"Started") end)
@@ -63,6 +65,17 @@ function T.observe(player,s)
         t.finished=true;T.event(player,t.mode.."Finished")
         T.event(player,"FlightDurationSeconds",math.max(0,math.floor(r.t)))
         if r.win then T.event(player,t.mode.."Won") end
+        if t.mode=="Solo" then
+            local keys=Enum.AnalyticsCustomFieldKeys
+            local fields={
+                [keys.CustomField01.Name]="Run - "..Metrics.runBand(t.runNumber),
+                [keys.CustomField02.Name]="Difficulty - "..tostring(r.difficulty),
+                [keys.CustomField03.Name]="Ship - "..tostring(r.shipId),
+            }
+            -- Averages read directly as sectors cleared and win rate.
+            T.event(player,"SoloRunSectors",math.min(4,r.stageClears),fields)
+            T.event(player,"SoloRunWinRate",r.win and 1 or 0,fields)
+        end
     end
 end
 function T.disconnect(player,s)

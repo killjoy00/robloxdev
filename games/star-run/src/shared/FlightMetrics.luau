@@ -35,4 +35,10 @@ function M.outcome(m,operation,run,alreadySeen)
     if operation=="purchase" then return M.mark(m,"FirstPermanentUpgrade") end
     return nil
 end
+-- Matches the run bands in DIFFICULTY.md, so live flights and simulated careers compare directly.
+local bands={{1,"01"},{2,"02"},{3,"03"},{5,"04-05"},{8,"06-08"},{12,"09-12"},{16,"13-16"},{20,"17-20"},{30,"21-30"},{40,"31-40"}}
+function M.runBand(number)
+    for _,band in ipairs(bands) do if number<=band[1] then return band[2] end end
+    return "41+"
+end
 return M

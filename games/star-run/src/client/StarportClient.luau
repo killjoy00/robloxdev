@@ -321,7 +321,7 @@ function Client:openCustom(kind)
     elseif kind=="lounge" then
         self:content("LOUNGE","Take a break between flights. Gravity Hop and the observation lift are behind the concourse.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & SOCIAL",function() self:openCustom("social") end}})
     elseif kind=="social" then
-        self:content("SETTINGS & SOCIAL","Adjust audio, graphics and accessibility, or use your equipped pilot emote.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end},{"AUTO UPGRADES",function() self:openCustom("assist") end}})
+        self:content("SETTINGS & SOCIAL","Adjust audio, graphics and accessibility, or use your equipped pilot emote.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end}})
     elseif kind=="mission" then
         local lines={}
         for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i.." · "..w.name.." — "..w.bossName) end
