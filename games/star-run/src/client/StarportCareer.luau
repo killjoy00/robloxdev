@@ -14,7 +14,7 @@ local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Achievements=require(shared:WaitForChild("Achievements"))
 local Panels={}
-Panels.Kinds={achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
+Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY CHALLENGE",campaign="CAMPAIGN SCORE",endless="ENDLESS DEPTH",hop="GRAVITY HOP",coop="COOPERATIVE EXPEDITION"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -197,16 +197,60 @@ function Panels.render(client,kind)
         local q=p.settings.quality or "auto"
         body="Detail: "..string.upper(q).."\nReduced motion / effects: "..(p.settings.reduced and "ON" or "OFF").."\nHigh contrast warnings: "..(p.settings.highContrast and "ON" or "OFF").."\n\nAuto reduces decorative effects on slower devices. No gameplay changes."
         options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
+    elseif kind=="assist" then
+        title="AUTO UPGRADES"
+        body="For long solo campaign runs. When every card is a simple stat upgrade or repair, one is taken for you. This mostly happens late, once your build is complete. Any hand with a weapon, ability or milestone waits for you."
+        options={opt("AUTO UPGRADES · "..(p.settings.autoRoutine and "ON" or "OFF"),function()
+            if can and not s.suspended then pref("autoRoutine",not p.settings.autoRoutine) end
+        end),opt("BACK",function() open("social") end)}
     elseif kind=="coop" then
-        title="COOPERATIVE EXPEDITION"
         local q=s.squad or {count=0}
-        body="2–4 pilots in this server fly one shared expedition. The captain flies the command ship and selects shared drafts; wing pilots fire support weapons and cast their own support abilities. Independent hulls and shields. Rescue disabled teammates with one charge per pilot. Wing training points unlock complementary weapons, hull or support upgrades.\n\n"..q.count.."/4 pilots waiting"..(q.joined and "\nYou are in the departure queue." or "").."\nNo suspend/resume. Separate career records."
+        title="CONVOY  ·  "..q.count.."/4"
+        local names={}
+        for i,id in ipairs(q.roster or {}) do
+            local pilot=Players:GetPlayerByUserId(id)
+            table.insert(names,(pilot and pilot.DisplayName or "Pilot")..(i==1 and " (captain)" or ""))
+        end
+        local roster=#names>0 and table.concat(names,", ") or "Start a crew or invite a friend."
+        body=roster.."\n2–4 pilots here. The captain launches and picks shared upgrades. No suspend."
         options={}
-        if q.joined then
-            if q.captain and q.count>=2 then table.insert(options,opt("LAUNCH CONVOY",function() send("coopLaunch") end)) end
-            table.insert(options,opt("LEAVE QUEUE",function() send("coopLeave") end))
-        elseif can and not s.suspended and p.firstFlightSeen and not s.practice then table.insert(options,opt("JOIN CONVOY QUEUE",function() send("coopJoin") end)) end
-        table.insert(options,opt("RETURN",function() client:close() end))
+        if s.practice then body="Convoys need a saved profile in a live server."
+        elseif s.suspended or s.pendingPurchase then body="Finish your saved flight or pending purchase first."
+        elseif not p.firstFlightSeen then
+            body="Finish First Flight or skip it to join your crew. You can replay training later."
+            options={opt("FIRST FLIGHT",function() if can then client:depart("firstFlight") end end),
+                opt("SKIP TRAINING",function() if can then send("skipFirstFlight") end end)}
+        else
+            if q.joined and q.captain and q.count>=2 then
+                table.insert(options,opt("LAUNCH CONVOY",function() if can then send("coopLaunch") end end))
+            elseif not q.joined and q.count<4 then
+                table.insert(options,opt(q.count==0 and "START A CREW" or "JOIN CREW",function() if can then send("coopJoin") end end))
+            elseif not q.joined then body="Crew full. Wait for the next launch.\n"..roster
+            elseif not q.captain then body="Waiting for the captain to launch.\n"..roster end
+            if q.joined and q.count<4 then
+                table.insert(options,opt(c.inviting and "CHECKING…" or "INVITE FRIENDS",function()
+                    if c.inviting then return end
+                    c.inviting=true
+                    task.spawn(function()
+                        local social=game:GetService("SocialService")
+                        local ok,allowed=pcall(function() return social:CanSendGameInviteAsync(Players.LocalPlayer) end)
+                        local current=client.state.squad
+                        c.inviting=false
+                        if client.custom~="coop" or not current or not current.joined or current.count>=4 then return end
+                        local opened=ok and allowed and pcall(function()
+                            local invite=Instance.new("ExperienceInviteOptions")
+                            invite.PromptMessage="Join my Star/Run convoy!"
+                            invite.LaunchData="star-run-convoy-v1"
+                            social:PromptGameInvite(Players.LocalPlayer,invite)
+                        end)
+                        c.inviteNote=not opened and "Invites unavailable. Ask friends to join your server from Roblox." or nil
+                        if client.custom=="coop" then Panels.render(client,"coop") end
+                    end)
+                end))
+                if c.inviteNote then body=c.inviteNote.."\n"..body end
+            end
+            if q.joined then table.insert(options,opt("LEAVE QUEUE",function() send("coopLeave") end)) end
+        end
     elseif kind=="observatory" then
         title="OBSERVATION LOUNGE";body="Look down on the flight deck and watch departing ships. The live traffic board is linked to this server's pilots. Browse global records or read the recovered transmission."
         options={opt("GLOBAL LEADERBOARDS",function() open("boards") end),opt("ARCHIVE TRANSMISSION",function() open("secret") end),opt("STATION MAP",function() open("map") end)}

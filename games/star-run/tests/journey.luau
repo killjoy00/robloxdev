@@ -54,11 +54,13 @@ local function cast(s,reactive)
         end
     end
 end
-local function play(s,reactive,budget,buildPolicy)
+local Assist=require("../src/shared/FlightAssist")
+local function play(s,reactive,budget,buildPolicy,automatic)
     local wall,decisions=0,0
     local firstDraft,firstBoss,firstSector=nil,nil,nil
     local draftCount=0;local lastDraft=nil;local tight=0
     while wall<budget and s.phase~="ended" do
+        if automatic and s.phase=="draft" and Assist.apply(s,true)>0 then continue end
         local phase=s.phase
         if phase=="combat" or phase=="ejection" then
             if phase=="combat" then cast(s,reactive) end
@@ -157,6 +159,21 @@ for _,seed in ipairs(seeds) do
     assert(Run.configureConvoy(group,{{id=1,shipId="vanguard",pilotId="rookie"},{id=2,shipId="kestrel",pilotId="ace"},{id=3,shipId="bulwark",pilotId="engineer"},{id=4,shipId="haven",pilotId="rookie"}}))
     table.insert(coop,play(group,true,1800))
 end
+-- Run the same veteran seeds with opt-in server choices, preserving
+-- manual execution of strategic hands. Do not change baseline matrix runs.
+local automatic,manual,wins=0,0,0
+for _,seed in ipairs(seeds) do
+    local ranks={};for _,u in ipairs(Meta.Hangar) do ranks[u.id]=u.max end
+    local assisted=Run.new(seed,ranks,"vanguard","rookie",nil,"standard",true)
+    Run.enableExpeditions(assisted)
+    local row=play(assisted,true,1800,nil,true)
+    assert(row.ended and row.drafts>0)
+    wins+=row.win and 1 or 0
+    manual+=row.drafts
+    automatic+=assisted.autoCount or 0
+end
+assert(automatic>0)
+print("ASSIST veteran",#seeds,"manual",manual,"auto",automatic,"wins",wins)
 local soloCompleted,coopCompleted=0,0
 for _,r in ipairs(veteran) do if r.ended and r.win and r.worlds==4 then soloCompleted+=1 end end
 for _,r in ipairs(coop) do if r.ended and r.win and r.worlds==4 then coopCompleted+=1 end end

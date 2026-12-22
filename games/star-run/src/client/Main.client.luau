@@ -20,6 +20,7 @@ local Drafts=Run.Drafts
 local Results=Run.Results
 local Art=require(script.Parent:WaitForChild("Art"))
 local FX=require(script.Parent:WaitForChild("Effects"))
+local Assist=require(RS.Shared:WaitForChild("FlightAssist"))
 local Look=require(RS.Shared:WaitForChild("CombatLook"))
 local UX=require(script.Parent:WaitForChild("UX"))
 local Progression=require(RS:WaitForChild("Shared"):WaitForChild("Progression"))
@@ -100,7 +101,8 @@ local function meter(y,color)
     local track=box(root,UDim2.fromScale(.045,y),UDim2.fromScale(.91,.025),C.line)
     local fill=box(track,UDim2.fromScale(0,0),UDim2.fromScale(1,1),color)
     local label=text(track,UDim2.fromScale(.18,0),UDim2.fromScale(.64,1),"",12,C.white)
-    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.05
+    -- Dim the plate for contrast, but keep the remaining fill readable behind it.
+    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.45
     label.TextXAlignment=Enum.TextXAlignment.Center
     label.ZIndex=3
     return track,fill,label
@@ -420,6 +422,7 @@ local function showResults(r,page,profile,settled,practice)
         if settled then
             local goal=Progression.next(profile,Campaign,Meta)
             local detail=goal.description..(goal.cost and (" · "..goal.cost.." Cores") or "")
+            if not string.match(detail,"[%.!]$") then detail..="." end
             if goal.tab=="upgrades" then detail..=" Tap Upgrades after returning to the station." end
             resultNote("Next flight · "..goal.title,detail,C.green)
         end
@@ -655,7 +658,7 @@ end
 local function setChoice(i,label,fn,info)
     local b=choices[i]
     b.Visible=label~=nil
-    b.BackgroundColor3=C.panel;b.Text=label or ""
+    b.BackgroundColor3=C.panel;b.TextColor3=C.white;b.Text=label or ""
     UX.card(b,label,scrollCards,info)
     callbacks[i]=fn
     b.Active=fn~=nil; b.AutoButtonColor=fn~=nil
@@ -667,6 +670,7 @@ local function setPrimary(label,fn)
     primary.TextWrapped=not introSkip
     Typography.set(primary,introSkip and 16 or 18,14)
     primary.BackgroundColor3=C.panel;primary.TextColor3=introSkip and C.muted or C.cyan
+    primary:FindFirstChildOfClass("UIStroke").Color=introSkip and C.line or C.cyan
     primary.Active=fn~=nil; primary.AutoButtonColor=fn~=nil
     callbacks[5]=fn
 end
@@ -862,6 +866,14 @@ draw=function(s)
                 b.TextColor3=cd<=0 and color or C.muted
                 b.BackgroundColor3=cd<=0 and C.panel:Lerp(color,.13) or C.panel
                 b:FindFirstChildOfClass("UIStroke").Color=cd<=0 and color or C.line
+                if cd<=0 and r.beam>0 and r.guideBeat~="harvester" and not (r.coop and not r.coopCaptain) then
+                    local counter,verb=Look.beamCounter(r)
+                    if id==counter and verb~="wait" then
+                        abilityStates[i].Text=i..(verb=="block" and " · BLOCK NOW" or " · STOP BEAM")
+                        b.BackgroundColor3=C.panel:Lerp(C.green,.4)
+                        b:FindFirstChildOfClass("UIStroke").Color=C.green
+                    end
+                end
                 b.Active=cd<=0
             else
                 if r.coop and not r.coopCaptain then b.Visible=false end
@@ -876,9 +888,13 @@ draw=function(s)
         if r.beamEvent~=beamEvent then
             beamEvent=r.beamEvent
             if r.lastBeam=="fired" then beamFade=.30 else burst(0,-14,C.cyan,true) end
-            if oldRun and not r.coop and not r.firstFlight and r.mode~="archive" then
+            if oldRun and (not r.coop or r.coopCaptain or r.lastBeam=="cancelled") then
                 local outcome,success=Look.counterOutcome(r)
-                counterCue=outcome or "";counterSuccess=success;counterCueUntil=visualTime+2.4
+                counterCue=outcome or "";counterSuccess=success;counterCueUntil=visualTime+2.6
+                if success then
+                    counterCue=Look.successText(r)
+                    Audio.play(audio,{key="card",group="ui",gain=.38,pitch=1.35,priority=5})
+                end
             end
         end
         beam.Transparency=r.beam>0 and .80 or (beamFade>0 and .28 or 1)
@@ -888,10 +904,10 @@ draw=function(s)
                 warning.Text=r.beam>0 and string.format("LOCK / CAST ANY ABILITY  %.1fs",r.beam) or (r.archiveExposed and "CORE EXPOSED / ATTACK" or "CORE SEALED")
                 cue.Text="PHASE "..r.bossPhase.." / "..(r.beam>0 and Run.Continuation.Attacks[r.bossPhase] or (r.archiveExposed and "ATTACK WINDOW" or ("NEXT LOCK "..string.format("%.1fs",r.archiveNext))))
                 cue.TextColor3=r.archiveExposed and C.green or C.amber
-            elseif r.firstFlight and r.guideBeat=="harvester" then cue.Text="Evacuation alert · overload cannot be blocked";cue.TextColor3=C.amber
+            elseif r.firstFlight and r.guideBeat=="harvester" then cue.Text="Training complete · automatic ejection";cue.TextColor3=C.amber
             elseif r.beam>0 then
                 if r.firstFlight and table.find(r.slots,"aegis") then
-                    cue.Text=(r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
+                    cue.Text=r.guard>r.beam and "Guard is up · hold steady" or (r.cooldowns.aegis or 0)<=0 and "Beam incoming · tap Aegis now" or "Beam incoming · Aegis cooling down"
                 else
                     local id,kind=Look.beamCounter(r)
                     local spec=id and Catalog.ById[id]
@@ -904,6 +920,7 @@ draw=function(s)
             elseif r.firstFlight and r.guideDefenseAt and r.t-r.guideDefenseAt<3.2 then
                 cue.Text=r.guideDefense=="blocked" and "Beam blocked! Save Aegis for heavy attacks." or "Beam hit. Time Aegis before the next shot."
                 cue.TextColor3=r.guideDefense=="blocked" and C.green or C.amber
+            elseif Assist.lesson(r) then cue.Text=Assist.lesson(r)
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and (string.upper(route.name).." / "..route.tag) or (stage.subtitle.." / "..stage.description)
             elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then
@@ -945,7 +962,7 @@ draw=function(s)
                 if Campaign.isBoss(enemy.kind) or enemy.rival then
                     if enemy.rival and not r.boss then
                         warning.Text=r.beam>0 and string.format("RIVAL BEAM %.1fs",r.beam) or string.upper(r.rival.name)
-                        if r.beam<=0 then cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
+                        if r.beam<=0 and visualTime>=counterCueUntil then cue.Text=r.rivalCue~="" and r.rivalCue or Rival.Traits[r.rival.trait].name end
                     end
                     bossTrack.Visible=true
                     bossFill.BackgroundColor3=enemy.protected and C.amber or C.red
@@ -953,6 +970,16 @@ draw=function(s)
                     break
                 end
             end
+        end
+        if r.phase=="combat" and r.beam<=0 and visualTime<counterCueUntil and counterSuccess then
+            cue.Text=counterCue;cue.TextColor3=C.green
+        end
+        if oldRun and (r.autoCount or 0)>(oldRun.autoCount or 0) and r.autoLast then
+            ux.autoUntil=visualTime+2
+            ux.autoText="Auto +"..((r.autoCount or 0)-(oldRun.autoCount or 0)).." · "..string.gsub(r.autoLast,"_"," ")
+        elseif not oldRun then ux.autoUntil=nil end
+        if r.phase=="combat" and r.beam<=0 and cue.Text=="" and ux.autoUntil and visualTime<ux.autoUntil then
+            cue.Text=ux.autoText
         end
         if r.castId~=castId then
             castId=r.castId
@@ -1107,14 +1134,16 @@ draw=function(s)
             if guideLayout.choices[2] then place(choices[2],guideLayout.choices[2]) end
             place(primary,guideLayout.skip)
             if r.guideBeat=="aegis" then
-                desc.Text="A sniper is charging a beam. Aegis protects your ship briefly. Activate it now to block this shot; then try it yourself on the next warning."
+                desc.Text="Block the red beam with Aegis now. On the next warning, tap the lit Aegis button yourself."
                 setChoice(1,"Activate Aegis",function() action("guide","aegis") end)
                 setChoice(2,"Continue without Aegis",function() action("guide","continue") end)
             else
-                desc.Text="Your ship fires automatically. Learn to block a heavy beam and choose two weapon upgrades. Survive until extraction, then spend earned Cores on your next ship build."
+                desc.Text="Your ship flies and fires. You time the shield and pick upgrades. Block the red beam, then escape with your Cores."
                 setChoice(1,"Begin training",function() action("guide","continue") end)
                 setChoice(2,nil,nil)
             end
+            -- Training is the main path. Skip stays available but quiet.
+            choices[1].BackgroundColor3=C.cyan;choices[1].TextColor3=C.bg
             setChoice(3,nil,nil);setChoice(4,nil,nil)
             setPrimary("Skip intro",function() action("skipFirstFlight") end)
         elseif r.phase=="merchant" then

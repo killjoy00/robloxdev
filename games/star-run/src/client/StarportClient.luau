@@ -47,6 +47,9 @@ local function ready(s)
 end
 function Client.new(root,openExisting,send,settings,cue)
     local self=setmetatable({root=root,openExisting=openExisting,send=send,settings=settings,cue=cue,panel=false,clock=0,animations={},traffic={},simIndex=1,best=0,courseBest=nil,courseLast=nil},Client)
+    -- Cover the station behind the top bar and notch insets during a flight.
+    self.backdrop=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarRunBackdrop",ResetOnSpawn=false,DisplayOrder=5,ScreenInsets=Enum.ScreenInsets.None,Enabled=false})
+    new("Frame",self.backdrop,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(7,13,28),BorderSizePixel=0})
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
@@ -67,6 +70,7 @@ function Client.new(root,openExisting,send,settings,cue)
     local function header()
         local w=self.hud.AbsoluteSize.X
         if w<=0 then return end
+        if self.convoy then self.convoy.Position=UDim2.new(.5,math.clamp(w*.48,168,328)/2-54,1,-18) end
         local rects=Layout.hudHeader(w)
         for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
             local r=rects[key]
@@ -77,6 +81,11 @@ function Client.new(root,openExisting,send,settings,cue)
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
     self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
+    self.convoy=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.fromOffset(116,60),"Convoy",function()
+        self:openCustom("coop")
+    end,mint)
+    self.convoy.AnchorPoint=Vector2.new(0,1)
+    Typography.set(self.convoy,17,13)
     self.tip=text(self.hud,UDim2.new(.5,0,1,-86),UDim2.new(.76,0,0,42),"",white,16,Enum.Font.SourceSans)
     self.tip.AnchorPoint=Vector2.new(.5,1);self.tip.BackgroundColor3=dark;self.tip.BackgroundTransparency=.05;self.tip.Visible=false
     new("UISizeConstraint",self.tip,{MaxSize=Vector2.new(510,42)});rounded(self.tip,Color3.fromRGB(86,116,140))
@@ -144,6 +153,7 @@ function Client:visibility()
     local cinema=self.transition~=nil
     self.root.Visible=(not cinema) and (loading or flight or (inPort and self.panel))
     self.gui.Enabled=cinema or inPort
+    self.backdrop.Enabled=self.root.Visible and flight==true
     self.hud.Visible=inPort and not self.panel and not self.custom and not cinema
     self.back.Visible=inPort and self.panel and not cinema
     self.modal.Visible=inPort and self.custom~=nil and self.custom~="map" and not cinema
@@ -196,10 +206,15 @@ function Client:content(title,body,options)
     if self.modalTitle.Text~=title then self.bodyScroll.CanvasPosition=Vector2.zero end
     self.modalTitle.Text=title;self.body.Text=body;self.handlers={};self.arcadeArea.Visible=false
     local count=math.min(#(options or {}),3)
-    self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+count*56))
+    -- Short phone panels pair the secondary buttons so the text stays visible.
+    local paired=count==3 and self.modal.AbsoluteSize.Y<360
+    local rows=paired and 2 or count
+    self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+rows*56))
     for i,b in ipairs(self.buttons) do
         local o=options and options[i];b.Visible=o~=nil;b.Text=o and o[1] or "";self.handlers[i]=o and o[2]
-        b.Position=UDim2.new(0,18,1,-(count-i+1)*56-10)
+        local half=paired and i>1
+        b.Size=half and UDim2.new(.5,-21,0,48) or UDim2.new(1,-36,0,48)
+        b.Position=UDim2.new(half and i==3 and .5 or 0,half and i==3 and 3 or 18,1,-(half and 1 or rows-i+1)*56-10)
         b.BackgroundColor3=i==1 and cyan or Color3.fromRGB(31,49,69);b.TextColor3=i==1 and Color3.fromRGB(9,31,43) or white
     end
 end
@@ -306,7 +321,7 @@ function Client:openCustom(kind)
     elseif kind=="lounge" then
         self:content("LOUNGE","Take a break between flights. Gravity Hop and the observation lift are behind the concourse.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & SOCIAL",function() self:openCustom("social") end}})
     elseif kind=="social" then
-        self:content("SETTINGS & SOCIAL","Adjust audio, graphics and accessibility, or use your equipped pilot emote.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end},{"BACK TO LOUNGE",function() self:openCustom("lounge") end}})
+        self:content("SETTINGS & SOCIAL","Adjust audio, graphics and accessibility, or use your equipped pilot emote.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end},{"AUTO UPGRADES",function() self:openCustom("assist") end}})
     elseif kind=="mission" then
         local lines={}
         for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i.." · "..w.name.." — "..w.bossName) end
@@ -538,6 +553,15 @@ function Client:update(s)
         self.cores.Text="CORES  "..s.profile.cores
         local intent,buttonLabel=Layout.launchIntent(s)
         self.quick.Text=buttonLabel or "Preparing..."
+        local squad=s.squad or {count=0}
+        self.convoy.Visible=not s.suspended and not s.loading and not s.blocked
+        self.convoy.Text=(squad.joined and "Queued " or "Convoy ")..squad.count.."/4"
+        self.quick.Position=UDim2.new(.5,self.convoy.Visible and -61 or 0,1,-18)
+        self.convoy.Position=UDim2.new(.5,math.clamp(self.hud.AbsoluteSize.X*.48,168,328)/2-54,1,-18)
+        if s.invited and self.convoy.Visible and not self.inviteHandled and not self.transition then
+            self.inviteHandled=true
+            self:openCustom("coop")
+        end
         local starter=Progression.starter(s.profile,Meta)
         self.nextStep.Visible=Layout.available(s) and s.profile.firstFlightSeen==true
         self.nextStep.Text=starter and ((starter.id=="hull" and "Hull" or starter.id=="damage" and "Weapons" or "Shield").." · "..starter.cost.." Cores") or "Upgrades"

@@ -60,6 +60,16 @@ function L.beamCounter(r)
     end
     return nil,"No counter ready / destroy emitter"
 end
+function L.successText(r)
+    if r.lastBeam=="cancelled" then
+        if r.mode=="archive" then return "Lock broken · core exposed" end
+        return "Beam interrupted · shot cancelled"
+    end
+    if r.blockedBeamDamage then
+        return string.format("Beam blocked · %.1f damage prevented",r.blockedBeamDamage)
+    end
+    return "Beam blocked · no beam damage"
+end
 function L.counterOutcome(r)
     if r.lastBeam=="cancelled" then return "Beam interrupted",true end
     if r.beamOutcome=="blocked" then return "Beam blocked",true end
