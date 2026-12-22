@@ -28,7 +28,7 @@ You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. 
 | Family | Towers (unlock) | Job |
 | --- | --- | --- |
 | Damage | Kitty Archer, Lantern Owl (starters); Puppy Ballista, Starfall Spire (Arms branch) | Kill things. Archer, Mage, Ballista and Starfall also hit flying foes. |
-| Utility | Thorn Hedge (starter); Glass Guard, Bell Tower, Fairy Fountain (Court branch) | Slow, stall, speed up nearby towers, earn crowns and heal troops. |
+| Utility | Thorn Hedge (starter); Glass Guard, Sleepy Sloth, Bell Tower, Fairy Fountain (Court branch) | Slow, stall, lull foes to sleep, speed up nearby towers, earn crowns and heal troops. |
 | Troops | Knight Hall (starter); Unicorn Stables, Griffin Roost (Barracks branch) | Bunny Knights hold up to two ground foes each at a rally point and fight; unicorn riders charge from the gate; griffins dive on fliers and the Witch. |
 
 **The look.** Everything on the field is storybook-cute: pastel towers with chibi animal crews (kitty archers on a cat-eared turret, an owl wizard, a puppy at the ballista, a smiling star over the observatory, a hedgehog in the hedge, a teddy bear Glass Guard, a chick on the bell tower, a frog prince on the fountain, a carrot sign and bunny-eared turret on the Knight Hall, unicorns under a rainbow at the stables, baby griffins). Foes are round, big-eyed troublemakers; the Thorn Ogre wears a flower crown and swings a giant lollipop.
@@ -46,6 +46,12 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 **Phones.** The battle screen scales to the screen's height as well as its width. On short screens (phones in landscape) the hotbar folds into two rows in the middle, leaving the lower corners free for the thumbstick and jump button.
 
 **First run.** Until a player has cleared a wave, a pink tip card under the status panel walks through the first battle (build a tower, cast the tiara, upgrade, stand near towers), and a pink gem bobs over the nearest free rose pad until the first tower is up.
+
+**Sleepy Sloth** (Court branch, needs Glass Guard). Her lullaby makes foes in range drowsy, slowing them up to 60%; once drowsiness fills they fall asleep for 1.5 s, then stay wakeful for 3 s. Bosses (the Witch and the Echo Queen) never fall asleep, and fliers only feel it with Hammock Sloth. Dream Weaver: longer naps, and sleeping foes take 25% more damage. Hammock Sloth: a wider lullaby that also reaches fliers. The tower shows Snooze's plush napping on her cloud.
+
+**Gumdrops.** The Gumdrop Mama (waves 6 and 12) is a wobbly jelly drop carrying a baby on her head; when she pops she splits into three Gumdrop Babies.
+
+**Pets.** A pet follows her everywhere and adds a small power from her post: Hoppy the Bunny (everyone starts with him: she walks faster), Biscuit the Puppy (clear 3 waves: stronger knights and unicorns), Mittens the Kitten (clear 6: towers near her reach farther), Snooze the Sloth (3-day streak: foes beside her get drowsy), Pip the Fox (7-day streak: faster tiara and she spots hidden foes) and Ember the Baby Dragon (win the campaign: towers near her set foes alight). Level 2 costs 4 Stitchstones. Pets are earned, never sold. Each pet is a plush mesh made with Studio's mesh generator (a Model asset owned by the game's creator, id in `C.pets[id].mesh`); `src/server/PetMeshes.luau` loads them into ReplicatedStorage and clients clone them, with a part-built stand-in until one arrives. The Pets tab in the wardrobe shows each pet in 3D (silhouettes for pets not met yet).
 
 **Daily rewards.** The first visit each UTC day pays Stitchstones: 3, 3, 4, 4, 5, 5, then 6 and a Blueprint on day 7 and every day after it, for visits on back-to-back days; missing a day starts over at day 1. A card in the Dressing Room shows the reward and a row of seven gems for the streak. Saved in the profile (`daily = {day, streak}`) before it is shown; tests cover once-per-day, streaks and resets.
 
@@ -66,6 +72,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
 | `src/server/World.luau` | Builds the terrain, castle, roads, pads, Dressing Room hall and lighting from code |
 | `src/server/Princess.luau` | Dresses the player's own avatar in her outfit |
+| `src/server/PetMeshes.luau` | Loads the pets' plush meshes into ReplicatedStorage |
+| `src/client/PetDriver.luau` | Draws every princess's pet and makes it follow her |
 | `src/client/PoseDriver.luau` | Plays poses on every princess from character attributes, over the joints' animation |
 | `src/client/Match3D.luau` | 3D match view, HUD and controls |
 | `src/client/Models.luau`, `Effects.luau` | Part-built tower, foe and troop models; shot and burst effects |
