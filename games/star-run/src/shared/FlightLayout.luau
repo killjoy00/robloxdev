@@ -147,6 +147,10 @@ function L.screen(width,height,flight,bleed,convoy)
     }
     for i=1,4 do s.ability[i]=rect(margin+(i-1)*(abilityW+gap),abilityY,abilityW,abilityHeight) end
     for i=1,5 do s.nav[i]=rect(margin+(i-1)*(navW+gap),meterY,navW,compact and 32 or 40) end
+    -- Starport menus put Back where the title goes, clear of every menu button.
+    local backW=narrow and 96 or 146
+    s.back=rect(margin,headerY,backW,headerH+detailH-2)
+    s.menuDetail=rect(margin+backW+10,detailY,s.detail.w-backW-10,detailH)
     if flight then return flightScreen(s,bleed,convoy) end
     return s
 end

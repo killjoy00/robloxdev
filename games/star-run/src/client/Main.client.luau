@@ -192,17 +192,23 @@ for i=1,14 do
     body.Transparency=.48; trail.Transparency=.83
     table.insert(backgroundBattle,{body=body,wing=wing,trail=trail,flash=flash,side=side,offset=i*1.7,speed=1.0+i%3*.23})
 end
-local sceneFolder,sceneItems=Art.scene(world,1)
-Art.applyPalette(viewport,1)
+local sceneFolder,sceneItems
 local function environment(index,destination)
-    if displayedWorld==index and displayedDestination==destination then return end
+    if sceneFolder and displayedWorld==index and displayedDestination==destination then return end
     displayedWorld=index;displayedDestination=destination
-    sceneFolder:Destroy()
+    if sceneFolder then sceneFolder:Destroy() end
     sceneFolder,sceneItems=Art.scene(world,index,destination)
     local p=Art.applyPalette(viewport,index,destination)
-    for i,v in ipairs(stars) do v.part.Color=Color3.fromRGB(p.star[1],p.star[2],p.star[3]):Lerp(C.white,(i%3)*.18) end
-    for _,v in ipairs(debris) do v.part.Color=Color3.fromRGB(p.debris[1],p.debris[2],p.debris[3]) end
+    for i,v in ipairs(stars) do
+        v.part.Color=Color3.fromRGB(p.star[1],p.star[2],p.star[3]):Lerp(C.white,(i%3)*.18)
+        v.clear=v.clear or v.part.Transparency
+        v.part.Transparency=(i*37)%100<(p.stars or 1)*100 and v.clear or 1
+    end
+    for _,v in ipairs(debris) do
+        v.part.Color=Color3.fromRGB(p.debris[1],p.debris[2],p.debris[3]);v.part.Transparency=p.rocks==false and 1 or 0
+    end
 end
+environment(1)
 local own=ship("player")
 own:PivotTo(CFrame.new(0,0,12))
 local hiddenPose=CFrame.new(1000,-100,0)
@@ -301,6 +307,17 @@ for i=1,4 do
     local fill=box(rail,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.cyan)
     cooldownBars[i]=fill
 end
+-- Inside a Starport menu, Back takes the title's place.
+local function layoutBack(l)
+    if not starport or latest and latest.run then return end
+    l=l or FlightLayout.screen(root.AbsoluteSize.X,root.AbsoluteSize.Y,false)
+    local shown=starport.back.Visible
+    header.Visible=not shown
+    place(detail,shown and l.menuDetail or l.detail)
+    local o=root.AbsolutePosition-starport.gui.AbsolutePosition
+    place(starport.back,{x=l.back.x+o.X,y=l.back.y+o.Y,w=l.back.w,h=l.back.h})
+    starport.back.Text=l.narrow and "BACK" or "BACK TO PORT"
+end
 -- One safe-area layout owns all critical flight UI rectangles.
 local function layoutFlight()
     local h,w=root.AbsoluteSize.Y,root.AbsoluteSize.X
@@ -356,6 +373,7 @@ local function layoutFlight()
         fixed(state,compact and 13 or 14,true)
     end
     for i,b in ipairs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab}) do place(b,l.nav[i]);Typography.fixed(b,narrow and 14 or 16) end
+    layoutBack(l)
     return l,arena
 end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -1463,7 +1481,7 @@ draw=function(s)
                 local t=m.tools[i+2];place(b,{x=m.panel.x+t.x,y=m.panel.y+t.y,w=t.w,h=t.h});b.ZIndex=8
             end
         end
-    else header.Visible=true;detail.Visible=true;musicButton.Visible=true;fxButton.Visible=true end
+    else detail.Visible=true;musicButton.Visible=true;fxButton.Visible=true;layoutBack() end
     presentation:focus(r,choices,primary,activeButtons)
     oldRun=r
     if starport then starport:update(s) end
@@ -1481,6 +1499,7 @@ end,function(name,arg) if not qaActive then remote:FireServer(name,arg) end end,
     if cycle then Audio.cycle(audio,group);musicButton.Text=audioCaption("music");fxButton.Text=audioCaption("effects") end
     return Audio.label(audio,group)
 end,function(key,gain,pitch) Audio.play(audio,{key=key,group="ui",gain=gain,pitch=pitch,priority=3}) end)
+starport.menuChanged=function() layoutBack() end
 for i=1,4 do setChoice(i,nil,nil) end
 setPrimary("LOADING...",nil)
 remote.OnClientEvent:Connect(function(s)
@@ -1609,9 +1628,11 @@ RunService.RenderStepped:Connect(function(dt)
     local combat=r and r.phase=="combat"
     if combat and not presentation.low then
         for _,v in ipairs(stars) do
-            v.z+=v.speed*dt
-            if v.z>30 then v.z=-43 end
-            v.part.Position=Vector3.new(v.x,v.y,v.z)
+            if v.part.Transparency<1 then
+                v.z+=v.speed*dt
+                if v.z>30 then v.z=-43 end
+                v.part.Position=Vector3.new(v.x,v.y,v.z)
+            end
         end
         for _,v in ipairs(debris) do
             v.z+=v.speed*dt; v.angle+=v.spin*dt

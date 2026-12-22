@@ -165,6 +165,7 @@ function Client:visibility()
     self.backdrop.Enabled=self.root.Visible and flight==true
     self.hud.Visible=inPort and not self.panel and not self.custom and not cinema
     self.back.Visible=inPort and self.panel and not cinema
+    if self.menuChanged then self.menuChanged(self.back.Visible) end
     self.modal.Visible=inPort and self.custom~=nil and self.custom~="map" and not cinema
     self.nav:visible(inPort and self.custom=="map" and not cinema,self.hud.Visible)
     self.cinema.Visible=cinema
