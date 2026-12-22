@@ -8,7 +8,7 @@ end
 local function disjoint(list)
     for i,a in ipairs(list) do for j=i+1,#list do assert(not L.overlaps(a,list[j]),"overlap "..i.."/"..j) end end
 end
-local cases={{320,568},{360,740},{390,844},{430,932},{600,360},{740,320},{844,390},{960,240},{768,900},{1024,768},{1280,720},{1920,1080},{2560,1440}}
+local cases={{320,568},{360,740},{390,844},{430,932},{568,300},{600,360},{666,316},{740,320},{844,390},{960,240},{768,900},{1024,768},{1280,720},{1920,1080},{2560,1440}}
 for _,size in ipairs(cases) do
     local w,h=size[1],size[2]
     -- With and without the strips a notch and Roblox's top bar take away.
@@ -35,9 +35,18 @@ for _,size in ipairs(cases) do
             for _,r in ipairs({a.warning,a.charge,a.boss,a.cue}) do
                 assert(r.x>=f.viewport.x and r.y>=f.viewport.y-(f.lift or 0) and r.x+r.w<=f.viewport.x+f.viewport.w and r.y+r.h<=f.viewport.y+f.viewport.h)
             end
+            -- Convoy on phones keeps the team, news and draft button out of the fight.
+            if h<440 and h>=292 then assert((f.crew~=nil)==convoy,"phone Convoy layout") end
+            if f.crew then
+                local crew={f.crew.roster,f.crew.notice,f.crew.draft}
+                assert(f.crew.draft.h>=44 and f.crew.roster.h>=88 and f.crew.roster.w>=144,"Convoy touch targets")
+                assert(f.crew.notice.h>=18)
+                for _,r in ipairs(crew) do inside(r,w,h);table.insert(controls,r) end
+                disjoint(controls)
+            end
             assert((f.lift or 0)<bleed.top or not f.lift,"messages leave the screen")
             -- A boss reaches seven studs above its z=-14 station.
-            if f.lift and not convoy and h>=300 then assert(a.boss.y+a.boss.h<=sy(-20),"boss bar covers the boss at "..w.."x"..h) end
+            if f.lift and (not convoy or f.crew) and h>=300 then assert(a.boss.y+a.boss.h<=sy(-20),"boss bar covers the boss at "..w.."x"..h) end
         end
     end
     local f=L.screen(w,h,true,nil,true)
@@ -57,7 +66,7 @@ for _,size in ipairs(cases) do
     local a=L.arena(f,true)
     for _,r in ipairs({a.convoy,a.warning,a.charge,a.boss,a.wing,a.cue}) do
         inside(r,w,h)
-        assert(r.x>=f.viewport.x and r.y>=f.viewport.y and r.x+r.w<=f.viewport.x+f.viewport.w and r.y+r.h<=f.viewport.y+f.viewport.h)
+        assert(f.crew or r.x>=f.viewport.x and r.y>=f.viewport.y and r.x+r.w<=f.viewport.x+f.viewport.w and r.y+r.h<=f.viewport.y+f.viewport.h)
     end
     disjoint({a.convoy,a.warning,a.charge,a.boss,a.wing,a.cue})
     for _,kind in ipairs({"pause","draft","hangar","results"}) do
@@ -115,5 +124,5 @@ for _,name in ipairs(F.Screens) do
     if name=="Combat" then assert(s.run.phase=="combat" and #s.run.slots==4) end
     if name=="Paused build" or name=="Damage dealt" or name=="Damage taken" then assert(s.run.phase=="paused" and s.run.results) end
 end
-print("Player experience: 13 safe-area device layouts, four modal types, 26 touch-sized training layouts, continuous cinematic routes, 16 Studio fixture screens passed")
+print("Player experience: 15 safe-area device layouts, four modal types, 30 touch-sized training layouts, continuous cinematic routes, 16 Studio fixture screens passed")
 return true

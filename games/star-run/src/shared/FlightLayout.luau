@@ -46,6 +46,16 @@ local function flightScreen(s,bleed,convoy)
         for i=1,4 do s.ability[i]=rect(right+((i-1)%2)*(half+6),h-m-ah-(i>2 and ah+6 or 0),half,ah) end
         s.viewport=rect(m+col+6,4,w-(m+col+6)*2,h-8)
         s.fit={top=-s.bleed.top,bottom=h}
+        if convoy and phone and h>=292 then
+            -- Convoy on a phone: the team sits under the pause button, news and the
+            -- personal draft under the sound buttons. The middle is only the fight.
+            local top=138;local bottom=s.status.y-4
+            s.crew={
+                roster=rect(right,54,col,math.min(112,s.ability[3].y-6-54)),
+                notice=rect(m,top,col,math.min(44,bottom-44-4-top)),
+                draft=rect(m,bottom-44,col,44),
+            }
+        end
         -- Boss messages use the empty middle of Roblox's top bar, clear of the boss.
         local x,width=L.messages(s)
         if s.bleed.top>=50 and x>=(s.bleed.freeLeft or 0)+4 and x+width<=(s.bleed.freeRight or w)-4 then s.lift=44 end
@@ -66,7 +76,7 @@ local function flightScreen(s,bleed,convoy)
         s.fit={top=84,bottom=s.viewport.y+s.viewport.h+4}
     end
     -- Keep the pilot's ship above the cue line, and above the Convoy draft button.
-    local rows=(convoy and 28 or 0)+30
+    local rows=(convoy and not s.crew and 28 or 0)+30
     local gap=math.max(L.Field.h/(s.fit.bottom-s.fit.top),L.Field.w/s.viewport.w)
     s.fit.bottom-=math.max(0,(rows-3.8/gap)/.9)
     s.viewportTop=s.viewport.y;s.viewportBottom=s.viewport.y+s.viewport.h;s.viewportHeight=s.viewport.h
@@ -144,16 +154,19 @@ end
 function L.arena(s,convoy)
     local v=s.viewport;local lift=s.lift or 0
     local x,w=L.messages(s);local y,h=v.y-lift,v.h+lift
+    local crew=convoy and s.crew or nil
+    if crew then convoy=false end
     local rosterH=convoy and math.min(45,math.floor(h*.24)) or 0
     local warningY=y+2+rosterH+(convoy and 3 or 0)
     return {
-        convoy=rect(x+3,y+2,w-6,math.max(1,rosterH)),
+        grid=crew~=nil,
+        convoy=crew and crew.roster or rect(x+3,y+2,w-6,math.max(1,rosterH)),
         warning=rect(x+4,warningY,w-8,24),
         charge=rect(x+12,warningY+25,w-24,4),
         boss=rect(x+12,warningY+31,w-24,5),
-        notice=rect(x+4,warningY+38,w-8,18),
-        raid=rect(x+4,warningY+58,w-8,18),
-        wing=rect(x+4,y+h-28,w-8,26),
+        notice=crew and crew.notice or rect(x+4,warningY+38,w-8,18),
+        raid=rect(x+4,warningY+(crew and 38 or 58),w-8,18),
+        wing=crew and crew.draft or rect(x+4,y+h-28,w-8,26),
         cue=rect(x+4,y+h-(convoy and 54 or 26),w-8,24),
         roomForNotice=warningY+56<=y+h-(convoy and 54 or 26)-2,roomForRaid=warningY+76<=y+h-(convoy and 54 or 26)-2,
     }

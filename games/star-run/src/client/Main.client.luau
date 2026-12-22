@@ -340,6 +340,7 @@ local function layoutFlight()
     Typography.fixed(ux.pause,18)
     local arena=FlightLayout.arena(l,run~=nil and run.coop==true)
     for _,pair in ipairs({{warning,arena.warning},{ux.charge,arena.charge},{bossTrack,arena.boss},{convoyHUD.root,arena.convoy},{convoyHUD.notice,arena.notice},{convoyHUD.raid,arena.raid},{convoyHUD.controls,arena.wing},{cue,arena.cue}}) do place(pair[1],pair[2]) end
+    require(script.Parent.ConvoyHUD).arrange(convoyHUD,arena.grid,arena.convoy.h)
     local goalY=l.viewport.y+3
     place(ux.goal,{x=l.margin,y=goalY,w=math.floor(l.usable*.72),h=compact and 38 or 48})
     place(ux.guide,{x=l.margin+math.floor(l.usable*.72)+4,y=goalY,w=l.usable-math.floor(l.usable*.72)-4,h=compact and 38 or 48})

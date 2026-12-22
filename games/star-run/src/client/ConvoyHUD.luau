@@ -50,6 +50,30 @@ function H.new(root,action,C)
     end
     return self
 end
+-- Phones show the team as a two-by-two grid of cards beside the fight. A disabled
+-- ally's whole card becomes the Rescue button. Other screens use one row on top.
+-- Call after the panel is placed: it shrinks to fit the pilots who are flying.
+function H.arrange(self,grid,height)
+    if grid then
+        local cellH=math.floor(height/2)
+        self.root.Size=UDim2.fromOffset(self.root.Size.X.Offset,cellH*math.ceil((self.count or 4)/2))
+        for i,row in ipairs(self.rows) do
+            row.cell.Position=UDim2.new((i-1)%2*.5,4,0,math.floor((i-1)/2)*cellH+3)
+            row.cell.Size=UDim2.new(.5,-8,0,cellH-6)
+        end
+    end
+    if self.grid==grid then return end
+    self.grid=grid
+    for i,row in ipairs(self.rows) do
+        if grid then
+            row.rescue.Position=UDim2.fromScale(0,0);row.rescue.Size=UDim2.fromScale(1,1)
+        else
+            row.cell.Position=UDim2.fromScale((i-1)*.25+.006,.03);row.cell.Size=UDim2.fromScale(.238,.94)
+            row.rescue.Position=UDim2.fromScale(.03,.43);row.rescue.Size=UDim2.fromScale(.94,.54)
+        end
+    end
+    self.notice.TextWrapped=grid;self.notice.BackgroundColor3=self.C.bg;self.notice.BackgroundTransparency=grid and .32 or 1
+end
 function H.draw(self,r,blocked)
     local live=r and r.coop and r.phase=="combat" and not blocked
     self.root.Visible=live==true
@@ -58,6 +82,7 @@ function H.draw(self,r,blocked)
     local me
     for _,m in ipairs(r.convoy or {}) do if m.id==r.coopMember then me=m;break end end
     if not me then return end
+    self.count=#r.convoy
     for i,row in ipairs(self.rows) do
         local m=r.convoy[i];row.cell.Visible=m~=nil and m.active
         if m then
@@ -68,7 +93,7 @@ function H.draw(self,r,blocked)
             row.shield.Size=UDim2.fromScale(.96*math.clamp(m.shield/math.max(1,m.maxShield),0,1),.055)
             row.status.Text=m.downed and "DISABLED" or m.name
             row.rescue.Visible=m.downed and m.active and not me.downed and me.rescues>0 and me.id~=m.id
-            row.rescue.Text="Rescue"
+            row.rescue.Text=self.grid and "RESCUE\n"..m.name or "Rescue"
         end
     end
     self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE" or ("RESCUES "..me.rescues.."  /  "..(r.coopMessage or ""))
