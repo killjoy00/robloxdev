@@ -40,6 +40,10 @@ assert(Run.cast(m,"ion_mine"));for _=1,10 do Run.step(m,.1) end
 eq(m.results.dealt.ion_mine,50)
 local weapon=fixture();weapon.weaponRanks={pulse=1};weapon.fire=0;weapon.enemies={enemy(1,100)}
 Run.step(weapon,.1);eq(weapon.results.dealt.pulse,12)
+-- Players see names, never internal ids.
+local Names=require("../src/shared/Campaign")
+assert(R.enemyName("boss",Names)=="Harvester" and R.enemyName("missile_bomber",Names)=="Missile bomber" and R.enemyName("rival",Names)=="Your rival")
+for id in pairs(Names.Enemies) do assert(not string.find(R.enemyName(id,Names),"_",1,true)) end
 local sorted=R.rows({b=5,a=5,c=9,empty=0});assert(#sorted==3 and sorted[1].id=="c" and sorted[2].id=="a")
 -- No result accounting changes the reward formula or save data.
 assert(Run.reward(g).cores==g.cores and Run.reward(g).results==nil)

@@ -44,7 +44,7 @@ function B.reset(s)
 end
 function B.moduleDestroyed(s,e)
     if s.director.enabled and s.boss and s.world==3 and e.kind=="module" then
-        s.bossCoolingUntil=s.t+2.5; s.bossCue="VENT DESTROYED / COOLING WINDOW"
+        s.bossCoolingUntil=s.t+2.5; s.bossCue="Vent down! It can't attack for a moment"
     end
 end
 function B.advance(s,spawnPart)
@@ -57,7 +57,7 @@ function B.advance(s,spawnPart)
     if s.bossPhase==2 then
         spawnPart(c,-5.8,1); spawnPart(c,5.8,2)
     elseif s.world==3 then spawnPart(c,0,3) end
-    s.bossCue=s.bossPhase==3 and (s.world==4 and "FINAL ONSLAUGHT" or "FINAL COOLING VENT") or "RECONFIGURED COMPONENTS"
+    s.bossCue=s.bossPhase==3 and (s.world==4 and "It attacks faster now" or "One last vent to break") or "It has new parts to break"
     s.bossSurge=true
     return true
 end
@@ -81,7 +81,7 @@ function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel,reflect)
     local status=s.world==2 and "ion" or (s.world==3 and "heat" or (s.world==4 and "gravity" or nil))
     if s.beam>0 then
         local d=B.beamDamage(s)
-        if d<=0 then cancel(s); s.bossCue="EMITTER DESTROYED / BEAM CANCELLED"
+        if d<=0 then cancel(s); s.bossCue="You broke the beam!"
         else
             s.beam-=dt*slow
             if s.beam<=0 then
@@ -108,7 +108,7 @@ function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel,reflect)
                     if fighter then fighter.noReward=true; fighter.fire=2.6 end
                 end
             end
-            s.bossCue="FIGHTER LAUNCH / DESTROY BAYS"
+            s.bossCue="Fighters launched. Break the launch bays"
         end
     end
     if jammed or (c.jammedUntil or 0)>s.t or (s.world==3 and s.bossCoolingUntil>s.t) then return end
@@ -125,22 +125,22 @@ function B.step(s,dt,slow,jammed,stage,emit,spawn,hurt,cancel,reflect)
         else table.insert(s.bossEmitters,c.id) end
         s.bossBeamDamage=37*stage.damage*heat
         s.beam=1.8; s.bossAttackIn+=1.2
-        s.bossCue="BEAM CHARGING / INTERRUPT"
+        s.bossCue="Beam charging"
     elseif s.world==1 and index==0 or s.world==2 and index==0 or s.world==4 and index==2 then
         local count=s.world==2 and (1+#parts) or (s.world==4 and 3 or 2)
         fan(c,"ordnance",status,count,12*stage.damage,emit)
-        s.bossCue="MISSILE BARRAGE / FLAK"
+        s.bossCue="Missiles incoming"
     elseif s.world==3 then
         fan(c,index==0 and "slag" or "chaff","heat",index==0 and 3 or 7,(index==0 and 12 or 5)*stage.damage*heat,emit)
-        s.bossCue=index==0 and "SLAG BARRAGE / FLAK" or "HEAT SURGE / BREAK VENTS"
+        s.bossCue=index==0 and "Slag bombs incoming" or "Heat shots incoming"
     elseif s.world==4 then
         local gravity=index==0
         if #parts==1 then gravity=parts[1].offset<0 end
         fan(c,gravity and "chaff" or "void",gravity and "gravity" or nil,s.bossPhase==3 and 15 or (#parts==1 and 11 or 13),5*stage.damage,emit)
-        s.bossCue=gravity and "GRAVITY BARRAGE" or "VOID BARRAGE / SHIELD BYPASS"
+        s.bossCue=gravity and "Gravity shots incoming" or "Void shots cut through shields"
     else
         fan(c,"chaff",status,s.world==1 and 11 or 7,5*stage.damage,emit)
-        s.bossCue=s.world==1 and "GUNFIRE / BARRIER" or "ION VOLLEY / SHIELD SUPPRESSION"
+        s.bossCue=s.world==1 and "Gunfire incoming" or "Ion shots stop your shield recharging"
     end
 end
 return B

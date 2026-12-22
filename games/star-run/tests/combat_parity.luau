@@ -70,10 +70,10 @@ for _,world in ipairs({3,4}) do
 end
 local h,c=bossFixture(1)
 h.bossAttackIn=0; Run.step(h,.1)
-assert(h.bossCue:find("MISSILE") and #h.bullets==2)
+assert(h.bossCue:find("Missiles",1,true) and #h.bullets==2)
 assert(h.bullets[1].laneShot and h.bullets[1].vx~=h.bullets[2].vx)
 h.bullets={};h.bossAttackIn=0;Run.step(h,.1)
-assert(h.bossCue:find("GUNFIRE") and #h.bullets==11)
+assert(h.bossCue:find("Gunfire",1,true) and #h.bullets==11)
 h.bullets={};h.bossAttackIn=0;Run.step(h,.1)
 assert(h.beam>0 and #h.bossEmitters==1)
 h.slots={"emp"};h.abilityRanks={emp=1};h.cooldowns={emp=0}

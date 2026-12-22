@@ -10,7 +10,7 @@ function P.recommendUpgrade(profile,Meta)
             if not bestScore or score>bestScore then best,bestScore=u,score end
         end
     end
-    if best then return {title="Upgrade "..best.name,description=best.description.." / "..Meta.price(best.id,profile.hangar[best.id] or 0).." Cores",progress=1,tab="upgrades",group=best.group,id=best.id} end
+    if best then return {title="Upgrade "..best.name,description=best.description.." Costs "..Meta.price(best.id,profile.hangar[best.id] or 0).." Cores",progress=1,tab="upgrades",group=best.group,id=best.id} end
     return nil
 end
 -- A short starter route spends the recovery grant on tangible offense and defense.
@@ -36,7 +36,7 @@ function P.upgradeLocation(Meta,id)
     return 1,1
 end
 function P.next(profile,Campaign,Meta)
-    if not profile.firstFlightSeen then return {title="First Flight",description="Learn to defend and draft in a real combat run.",progress=0} end
+    if not profile.firstFlightSeen then return {title="First Flight",description="Learn the basics in one short run.",progress=0} end
     local starter=P.starter(profile,Meta);if starter then return starter end
     local best=nil
     local function consider(spec,kind,owned)
@@ -44,12 +44,12 @@ function P.next(profile,Campaign,Meta)
         local progress
         if spec.stat and spec.target then progress=math.clamp((profile.stats[spec.stat] or 0)/spec.target,0,1)
         elseif spec.cost then progress=math.clamp(profile.cores/spec.cost,0,1) end
-        if progress and (not best or progress>best.progress) then best={title="Unlock "..spec.name,description=spec.unlock or ("Purchase for "..spec.cost.." Cores"),progress=progress,tab=kind,id=spec.id} end
+        if progress and (not best or progress>best.progress) then best={title="Unlock "..spec.name,description=spec.unlock or ("Costs "..spec.cost.." Cores"),progress=progress,tab=kind,id=spec.id} end
     end
     for _,id in ipairs(Campaign.ShipOrder) do consider(Campaign.Ships[id],"fleet",Campaign.owned(profile,id)) end
     for _,id in ipairs(Meta.PilotOrder) do consider(Meta.Pilots[id],"pilots",Meta.pilotOwned(profile,id)) end
     if best and best.progress>=.8 then return best end
-    return P.recommendUpgrade(profile,Meta) or best or {title="Refine your fleet",description="Try a new ship, signature ability or artifact.",progress=1,tab="fleet"}
+    return P.recommendUpgrade(profile,Meta) or best or {title="Try something new",description="Fly a different ship or equip a different artifact.",progress=1,tab="fleet"}
 end
 function P.unlocks(before,after,Campaign,Meta)
     local out={}
@@ -58,7 +58,7 @@ function P.unlocks(before,after,Campaign,Meta)
     if not before.firstFlightRewarded and after.firstFlightRewarded then table.insert(out,{kind="RECOVERY",name="First Flight complete",id="firstFlight"}) end
     for _,u in ipairs(Meta.Hangar) do
         local rank=after.hangar[u.id] or 0
-        if rank>(before.hangar[u.id] or 0) then table.insert(out,{kind="HANGAR",name=u.name.." R"..rank,id=u.id}) end
+        if rank>(before.hangar[u.id] or 0) then table.insert(out,{kind="HANGAR",name=u.name.." rank "..rank,id=u.id}) end
     end
     return out
 end

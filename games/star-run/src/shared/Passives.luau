@@ -84,8 +84,8 @@ function P.cardText(s,spec)
     if not s.parityProgression or not native then return spec.description,nil end
     local before=P.rank(s,spec.id); local after=P.nextRank(s,spec)
     local milestone=nil
-    if P.crossed(before,after,5) then milestone="R5: "..native.rank5 end
-    if P.crossed(before,after,10) then milestone=(milestone and milestone.." / " or "").."R10: "..native.rank10 end
+    if P.crossed(before,after,5) then milestone="Rank 5: "..native.rank5 end
+    if P.crossed(before,after,10) then milestone=(milestone and milestone.." · " or "").."Rank 10: "..native.rank10 end
     return native.description,milestone
 end
 return P

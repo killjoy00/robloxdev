@@ -43,7 +43,7 @@ function Nav.new(parent,hud,track,close)
     new("UISizeConstraint",map,{MaxSize=Vector2.new(720,650)});corner(map,cyan);self.map=map
     label(map,UDim2.fromOffset(16,7),UDim2.new(1,-78,0,33),"STARPORT DIRECTORY",cream,21,Enum.TextXAlignment.Left)
     button(map,UDim2.new(1,-54,0,8),UDim2.fromOffset(42,38),"X",muted,close)
-    self.subtitle=label(map,UDim2.fromOffset(16,42),UDim2.new(1,-32,0,32),"Tap a destination to follow a route.",cream,15,Enum.TextXAlignment.Left)
+    self.subtitle=label(map,UDim2.fromOffset(16,42),UDim2.new(1,-32,0,32),"Tap a place to get directions.",cream,15,Enum.TextXAlignment.Left)
     local floor=new("Frame",map,{Position=UDim2.fromOffset(14,78),Size=UDim2.new(1,-28,1,-140),BackgroundColor3=Color3.fromRGB(39,56,77),BorderSizePixel=0,ClipsDescendants=true})
     corner(floor,muted)
     local function area(x,z,w,h,c)
@@ -93,9 +93,9 @@ end
 function Nav:select(id)
     self.dest=id and Layout.destination(id,Campaign) or nil
     if self.beacon then self.beacon:Destroy();self.beacon=nil end
-    if not self.dest then self.hud.Visible=false;self.subtitle.Text="Select a destination to highlight a walking route.";return end
+    if not self.dest then self.hud.Visible=false;self.subtitle.Text="Tap a place to get directions.";return end
     local d=self.dest;local c=Color3.fromRGB(table.unpack(d.color))
-    self.subtitle.Text="Route selected: "..d.name
+    self.subtitle.Text="Showing the way to "..d.name
     self.title.Text=d.name;self.title.TextColor3=c
     local marker=new("Part",workspace,{Name="LocalStarportWaypoint",Size=Vector3.new(.4,.4,.4),Anchored=true,CanCollide=false,CanTouch=false,CanQuery=false,Transparency=1,Position=Vector3.new(d.x,2.5,d.z)})
     self.beacon=marker
@@ -119,7 +119,7 @@ function Nav:update(dt,showHud)
     local distance=Layout.distance(x,z,d)
     local step=Layout.route(x,z,d)
     if distance<7 then
-        self.distance.Text=d.id=="course" and "ARRIVED / STAND ON START PAD" or "ARRIVED / INTERACT WITH TERMINAL"
+        self.distance.Text=d.id=="course" and "Stand on pad 1" or "You're here"
         if self.worldText then self.worldText.Text="▼\n"..d.name end
         if self.beacon then self.beacon.Position=Vector3.new(d.x,2.5,d.z) end
     else
@@ -133,7 +133,7 @@ function Nav:update(dt,showHud)
             if math.abs(side)>math.abs(front) then arrow=side>0 and "→" or "←" else arrow=front>=0 and "↑" or "↓" end
         end
         self.distance.Text=string.format("%s   %d studs",arrow,math.floor(distance+.5))
-        if self.worldText then self.worldText.Text="▼\n"..(step.x==d.x and step.z==d.z and d.name or "CROSS AISLE") end
+        if self.worldText then self.worldText.Text="▼\n"..(step.x==d.x and step.z==d.z and d.name or "THIS WAY") end
         if self.beacon then self.beacon.Position=Vector3.new(step.x,2.5,step.z) end
     end
 end

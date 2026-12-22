@@ -12,11 +12,11 @@ C.Prototypes={
 }
 C.PrototypeOrder={"bastion_lattice","volatile_core","null_harmonics","salvage_charter","breach_optics","mirror_cell","echo_coil","emergency_safeguard"}
 C.Artifacts={
-    standard={id="standard",name="Standard",description="The normal four-world run."},
+    standard={id="standard",name="Standard",description="No changes. Just a normal run."},
     glass_fleet={id="glass_fleet",name="Glass Fleet",description="Half hull, +25% shield and +50% gun damage."},
     arsenal_roulette={id="arsenal_roulette",name="Arsenal Shift",description="Each time you warp, your gun ranks move to the next gun (Pulse, Seeker, Arc, Lance)."},
     drone_armada={id="drone_armada",name="Drone Armada",description="No guns and no gun upgrades. Three drones fight for you and get stronger as you level up."},
-    custodian_core={id="custodian_core",name="Custodian Core",description="Using an active ability restores 8% of your maximum shield. Guns and Haven’s Hive drones fire 10% slower.",requires_archive=true},
+    custodian_core={id="custodian_core",name="Custodian Core",description="Using an ability restores 8% of your max shield. Guns and Haven's drones fire 10% slower.",requires_archive=true},
 }
 C.ArtifactOrder={"standard","glass_fleet","arsenal_roulette","drone_armada","custodian_core"}
 function C.owned(profile,id)
@@ -65,7 +65,7 @@ function C.merchantOffers(s,Arsenal,Catalog,Campaign)
         local m=Arsenal.Mutations[id]
         table.insert(list,{id="mutation:"..id,name=m.name,description=m.description,cost=m.market_cost,tag="EXOTIC"})
     end
-    if not s.merchantPact then table.insert(list,{id="pact",name="Hot Reactor",description="+35% automatic weapon damage",cost="Lose 22% max shield this run",tag="PACT"}) end
+    if not s.merchantPact then table.insert(list,{id="pact",name="Hot Reactor",description="+35% gun damage",cost="Lose 22% max shield this run",tag="PACT"}) end
     local old,new=nil,nil
     for _,id in ipairs(s.slots) do
         if id~=Campaign.Ships[s.shipId].signature and not Catalog.Fusions[id] then old=id; break end
@@ -74,12 +74,12 @@ function C.merchantOffers(s,Arsenal,Catalog,Campaign)
         if not s.abilityRanks[id] and not s.consumed[id] then new=id; break end
     end
     if old and new then
-        table.insert(list,{id="exchange:"..old..":"..new,name="Ability Exchange",description="Replace "..Catalog.ById[old].name.." with "..Catalog.ById[new].name.." R1",cost="Lose every rank invested in the old ability",tag="SWAP",old=old,new=new})
+        table.insert(list,{id="exchange:"..old..":"..new,name="Ability Exchange",description="Replace "..Catalog.ById[old].name.." with "..Catalog.ById[new].name.." at rank 1",cost="The old ability and all its ranks",tag="SWAP",old=old,new=new})
     end
     if s.hull<s.maxHull*.90 or s.shield<s.maxShield*.75 then
-        table.insert(list,{id="repair",name="Field Salvage",description="Repair 40% hull and 30% shield",cost="8 already earned Cores",tag="REPAIR"})
+        table.insert(list,{id="repair",name="Field Salvage",description="Repair 40% hull and 30% shield",cost="8 Cores from this run",tag="REPAIR"})
     end
-    table.insert(list,{id="sell_hull",name="Wreckage Contract",description="+16 Cores to final payout",cost="Lose 18% max hull this run",tag="SALVAGE"})
+    table.insert(list,{id="sell_hull",name="Wreckage Contract",description="+16 Cores when the run ends",cost="Lose 18% max hull this run",tag="SALVAGE"})
     return list
 end
 function C.canAfford(s,offer,Arsenal,Catalog,Campaign)

@@ -1,7 +1,7 @@
 -- Cosmetic identity: curated labels only (no unfiltered player text), no power.
 local I={}
 I.Order={"callsign","title","uniform","helmet","badge","emote","decal","departure","pod","celebration"}
-I.Names={callsign="Callsign",title="Flight title",uniform="Flight suit",helmet="Helmet",badge="Flight insignia",emote="Emote",decal="Hull decal",departure="Departure effect",pod="Recovery capsule",celebration="Victory effect"}
+I.Names={callsign="Callsign",title="Title",uniform="Flight suit",helmet="Helmet",badge="Insignia",emote="Emote",decal="Hull decal",departure="Departure effect",pod="Recovery capsule",celebration="Victory effect"}
 I.Catalog={
     callsign={{id="none",name="Roblox name"},{id="comet",name="Comet"},{id="echo",name="Echo"},{id="sparrow",name="Sparrow"},{id="nova",name="Nova",stat="maxWorld",target=2},{id="ghost",name="Ghost",stat="maxWorld",target=4}},
     title={{id="cadet",name="Starport Cadet"},{id="pilot",name="Flight Pilot",stat="finishedRuns",target=1},{id="pathfinder",name="Pathfinder",stat="maxWorld",target=2},{id="citadel",name="Citadel Veteran",stat="maxWorld",target=4},{id="stargazer",name="Stargazer",daily=3},{id="convoy",name="Convoy Specialist",coop=true}},
@@ -51,11 +51,11 @@ function I.effective(p,premium)
     return result
 end
 function I.requirement(spec)
-    if spec.premium then return "Starport Paint Collection game pass" end
-    if spec.daily then return "Complete "..spec.daily.." distinct Daily challenges" end
-    if spec.coop then return "Finish a cooperative expedition" end
-    if spec.stat=="maxWorld" then return "Clear world "..spec.target end
-    if spec.stat=="finishedRuns" then return "Complete "..spec.target.." campaign flights" end
+    if spec.premium then return "Comes with the Starport Paint Collection game pass. It only changes how things look." end
+    if spec.daily then return "Finish the Daily on "..spec.daily.." different days" end
+    if spec.coop then return "Finish a Convoy run" end
+    if spec.stat=="maxWorld" then return "Clear World "..spec.target end
+    if spec.stat=="finishedRuns" then return "Finish "..spec.target.." runs" end
     return "Available"
 end
 return I

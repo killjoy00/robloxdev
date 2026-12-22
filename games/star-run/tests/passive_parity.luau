@@ -78,6 +78,6 @@ local amp=fixture();amp.ranks.amplifier=10;amp.slots={"nova"};amp.abilityRanks={
 assert(Run.cast(amp,"nova"));eq(amp.enemies[1].hp,930)
 local preview=fixture();preview.ranks.hull=3
 local snap=Run.snapshot(preview);local text,milestone=P.cardText(snap,P.Specs.hull)
-assert(milestone:find("R5:") and P.nextRank(snap,P.Specs.hull)==6 and text==P.Specs.hull.description)
+assert(milestone:find("Rank 5:") and P.nextRank(snap,P.Specs.hull)==6 and text==P.Specs.hull.description)
 print("Passive parity: all 21 native systems, six new cards, world gates, 3/6/10 ranks, capacity milestones, critical hits, all passive effects and exact card previews passed")
 return true

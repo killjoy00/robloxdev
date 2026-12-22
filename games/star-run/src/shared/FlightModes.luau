@@ -23,6 +23,13 @@ end
 function F.day(timestamp)
     return os.date("!%Y-%m-%d",timestamp or os.time())
 end
+local months={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"}
+-- "2026-12-22" reads as "Dec 22" on every player-facing screen.
+function F.dayLabel(day)
+    if not F.validDay(day) then return "" end
+    local m,d=string.match(day,"^%d+%-(%d+)%-(%d+)$")
+    return months[tonumber(m)].." "..tonumber(d)
+end
 function F.seed(day)
     assert(F.validDay(day),"invalid UTC day")
     return tonumber((string.gsub(day,"-","")))*31+1741

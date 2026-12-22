@@ -2,22 +2,22 @@
 local Build={}
 Build.WeaponOrder={"pulse","seeker","arc","lance"}
 Build.Weapons={
-    pulse={id="pulse",name="Pulse cannon",description="Rapid automatic pulse fire. Extra barrels at ranks 5 and 10.",weapon=true,max=10},
-    seeker={id="seeker",name="Seeker pods",description="Homing missiles prioritize a charging boss. Extra missiles at ranks 5 and 10.",weapon=true,max=10},
-    arc={id="arc",name="Arc coil",description="Chain lightning jumps between nearby enemies; extra jumps at milestones.",weapon=true,max=10},
-    lance={id="lance",name="Prism lance",description="Piercing beam through enemies lined up with the toughest target.",weapon=true,max=10},
+    pulse={id="pulse",name="Pulse cannon",description="Fast, steady shots. Extra barrels at ranks 5 and 10.",weapon=true,max=10},
+    seeker={id="seeker",name="Seeker pods",description="Homing missiles that go for a charging boss first. Extra missiles at ranks 5 and 10.",weapon=true,max=10},
+    arc={id="arc",name="Arc coil",description="Lightning that jumps between nearby enemies. It jumps more as it ranks up.",weapon=true,max=10},
+    lance={id="lance",name="Prism lance",description="A beam that hits every enemy in line with the toughest one.",weapon=true,max=10},
 }
 Build.SystemOrder={"armor","regen","targeting","munitions","coolant","amplifier","repair_bots","harvester","autoloader"}
 Build.Systems={
-    armor={id="armor",name="Armor",description="Reduce damage from small shots."},
-    regen={id="regen",name="Shield regeneration",description="Recharge shields faster."},
-    targeting={id="targeting",name="Targeting",description="Improve automatic weapon damage."},
-    munitions={id="munitions",name="Munitions",description="Increase homing missile damage."},
-    coolant={id="coolant",name="Coolant",description="Reduce active ability cooldowns."},
-    amplifier={id="amplifier",name="Amplifier",description="Increase ability power."},
-    repair_bots={id="repair_bots",name="Repair bots",description="Regenerate hull slowly during combat."},
-    harvester={id="harvester",name="Harvester system",description="Earn more experience from kills."},
-    autoloader={id="autoloader",name="Autoloader",description="Fire automatic weapons faster."},
+    armor={id="armor",name="Armor",description="Take less damage from small shots."},
+    regen={id="regen",name="Shield regeneration",description="Your shield recharges faster."},
+    targeting={id="targeting",name="Targeting",description="Your guns hit harder."},
+    munitions={id="munitions",name="Munitions",description="Your missiles hit harder."},
+    coolant={id="coolant",name="Coolant",description="Abilities recharge faster."},
+    amplifier={id="amplifier",name="Amplifier",description="Abilities are stronger."},
+    repair_bots={id="repair_bots",name="Repair bots",description="Slowly repairs your hull."},
+    harvester={id="harvester",name="Harvester system",description="Get more XP from kills."},
+    autoloader={id="autoloader",name="Autoloader",description="Your guns fire faster."},
 }
 Build.Synergies={
     {id="fortress",name="FORTRESS",first={"aegis"},second={"capacitor","barrier","deflector","mend"},description="Shield recharges 60% faster and you take 15% less hull damage. Guns do 18% less damage."},

@@ -110,7 +110,7 @@ assert(Run.cast(ability,"nova"))
 eq(ability.hull,53); eq(ability.shield,15); eq(ability.enemies[1].hp,500-35*1.16)
 eq(ability.cooldowns.nova,Run.Abilities.cooldown("nova",1)*.77*.7)
 incoming(ability,1)
-assert(ability.counterUsed and ability.lastPilotProc=="TACTICIAN COUNTER")
+assert(ability.counterUsed and ability.lastPilotProc=="TACTICIAN BONUS")
 assert(ability.enemies[1].hp<500-35*1.16)
 ability.cooldowns.nova=0
 assert(Run.cast(ability,"nova")); eq(ability.cooldowns.nova,Run.Abilities.cooldown("nova",1)*.77)

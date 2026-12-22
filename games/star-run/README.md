@@ -2,6 +2,8 @@
 
 A Roblox-native interpretation of [Star/Run](https://github.com/killjoy00/StarRun), not a port of its Godot executable. The first slice is Debris Belt: an automatic space shooter with real enemy waves, telegraphed attacks, active skills, random upgrade drafts, a boss, Core payouts and permanent Hangar purchases.
 
+Writing or changing any text players see? Follow [WRITING-GUIDELINES.md](WRITING-GUIDELINES.md).
+
 ## Play
 The opening 24 seconds use scripted scout, fighter and gunship formations, short contextual ability tips, and distinct shield, hull and blocked-hit feedback. The remainder of combat uses seeded procedural waves.
 Launch from the Hangar. Weapons target and fire automatically. Start with Aegis and Nova; draft new active abilities into two open slots, or improve equipped abilities to ranks 4, 7 and 10. Choose one of three upgrades at each level. Four active slots, 23 base abilities and the original cooldown schedule are implemented. Defeat the Harvester or return to the Hangar after destruction. Cores purchase permanent weapon, hull and shield upgrades. Touch controls and keyboard 1–4 are supported. There is no steering. Runs are solo instances of the combat simulation within a shared Roblox server; cooperative play is not implemented.

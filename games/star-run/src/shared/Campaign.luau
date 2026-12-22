@@ -4,23 +4,23 @@
 local Campaign={}
 Campaign.ShipOrder={"vanguard","kestrel","bulwark","wraith","arcwing","haven","lancer"}
 Campaign.Ships={
-    vanguard={id="vanguard",name="Vanguard",role="Balanced cruiser",hull=108,shield=52,fireRate=1,weapons={pulse=1,seeker=1},signature="aegis",description="Pulse + Seeker. Grows stronger after each world.",unlock="Available from the start",color={77,218,255}},
-    kestrel={id="kestrel",name="Kestrel",role="Interceptor",hull=85,shield=40,fireRate=1.25,weapons={pulse=2},signature="overdrive",description="25% faster guns; light interceptor hull.",unlock="Defeat the Harvester in World 1",stat="maxWorld",target=1,color={111,245,187}},
-    bulwark={id="bulwark",name="Bulwark",role="Fortress",hull=160,shield=80,fireRate=1,weapons={pulse=1},signature="deflector",description="Heavy armor, beam and missile resistance, strong boss damage.",unlock="Prevent 500 damage in one run",stat="maxPrevented",target=500,color={241,190,92}},
-    wraith={id="wraith",name="Wraith",role="Missile boat",hull=85,shield=40,fireRate=1.2,weapons={seeker=2},signature="barrage",description="Extra missile in every volley, each seeking its own target. 20% faster guns.",unlock="Reach Seeker rank 10 in a run",stat="maxSeeker",target=10,color={255,106,115}},
-    arcwing={id="arcwing",name="Arcwing",role="Chain fighter",hull=88,shield=50,fireRate=1.05,weapons={pulse=1,arc=1},signature="nova",description="Chain lightning is 30% stronger. Spare jumps strike the same target again.",unlock="Reach Arc rank 10 in a run",stat="maxArc",target=10,color={169,147,255}},
-    haven={id="haven",name="Haven",role="Hive carrier",hull=125,shield=65,fireRate=.95,weapons={},signature="wing_drones",description="Two permanent combat drones, growing with level and drone abilities.",unlock="Activate SWARM in a run",stat="swarm",target=1,color={93,232,150}},
-    lancer={id="lancer",name="Lancer",role="Beam frigate",hull=100,shield=50,fireRate=1,weapons={lance=1},signature="prism",description="Prism Lance hits twice as hard and fires twice as often.",unlock="Purchase for 120 Cores",cost=120,color={247,130,228}},
+    vanguard={id="vanguard",name="Vanguard",role="Balanced cruiser",hull=108,shield=52,fireRate=1,weapons={pulse=1,seeker=1},signature="aegis",description="Gets stronger after each world.",unlock="Available from the start",color={77,218,255}},
+    kestrel={id="kestrel",name="Kestrel",role="Interceptor",hull=85,shield=40,fireRate=1.25,weapons={pulse=2},signature="overdrive",description="Guns fire 25% faster.",unlock="Defeat the Harvester in World 1",stat="maxWorld",target=1,color={111,245,187}},
+    bulwark={id="bulwark",name="Bulwark",role="Fortress",hull=160,shield=80,fireRate=1,weapons={pulse=1},signature="deflector",description="Takes half damage from beams and missiles. Hits bosses harder.",unlock="Prevent 500 damage in one run",stat="maxPrevented",target=500,color={241,190,92}},
+    wraith={id="wraith",name="Wraith",role="Missile boat",hull=85,shield=40,fireRate=1.2,weapons={seeker=2},signature="barrage",description="One extra missile every time, and each picks its own target. Guns fire 20% faster.",unlock="Reach Seeker rank 10 in a run",stat="maxSeeker",target=10,color={255,106,115}},
+    arcwing={id="arcwing",name="Arcwing",role="Chain fighter",hull=88,shield=50,fireRate=1.05,weapons={pulse=1,arc=1},signature="nova",description="Lightning is 30% stronger. If there's nobody left to jump to, it hits the same enemy again.",unlock="Reach Arc rank 10 in a run",stat="maxArc",target=10,color={169,147,255}},
+    haven={id="haven",name="Haven",role="Hive carrier",hull=125,shield=65,fireRate=.95,weapons={},signature="wing_drones",description="Two drones always fight with you. They get stronger as you level up and take drone abilities.",unlock="Have two drone abilities in one run",stat="swarm",target=1,color={93,232,150}},
+    lancer={id="lancer",name="Lancer",role="Beam frigate",hull=100,shield=50,fireRate=1,weapons={lance=1},signature="prism",description="Prism Lance hits twice as hard and fires twice as often.",unlock="Costs 120 Cores",cost=120,color={247,130,228}},
 }
 Campaign.Worlds={
     {id="debris_belt",name="DEBRIS BELT",subtitle="The outer wrecks",boss="boss",bossName="Harvester",bossAt=55,timeout=150,bossHp=360,damage=1,spawn=1,
         description="Scrap, gunships and charging beams.",enemies={"drone","gunship","sniper","interceptor","rusher","missile_bomber","carrier","shieldguard","minelayer","boulder","station"},color={72,166,225}},
     {id="ion_storm",name="ION STORM",subtitle="The electric frontier",boss="boss2",bossName="Storm Carrier",bossAt=60,timeout=155,bossHp=760,damage=1.35,spawn=1.12,
-        description="Ion weapons suppress shields; corrosion damages hull.",enemies={"ion_frigate","corroder","disruptor","arc_spire","storm_weaver"},modules={"Port launch bay","Starboard launch bay"},moduleHp=125,color={124,152,255}},
+        description="Ion shots stop your shield recharging. Corrosion eats your hull.",enemies={"ion_frigate","corroder","disruptor","arc_spire","storm_weaver"},modules={"Left launch bay","Right launch bay"},moduleHp=125,color={124,152,255}},
     {id="solar_foundry",name="SOLAR FOUNDRY",subtitle="The burning machine",boss="boss3",bossName="Crucible Engine",bossAt=65,timeout=160,bossHp=1350,damage=1.65,spawn=1.23,
-        description="Heat slows weapons; slag bombs and splitting enemies.",enemies={"forge_turret","slag_bomber","ember_hunter","splitter"},modules={"Port cooling vent","Starboard cooling vent"},moduleHp=210,color={255,147,72}},
+        description="Heat slows your guns. Watch for slag bombs and enemies that split.",enemies={"forge_turret","slag_bomber","ember_hunter","splitter"},modules={"Left cooling vent","Right cooling vent"},moduleHp=210,color={255,147,72}},
     {id="void_citadel",name="VOID CITADEL",subtitle="The last stronghold",boss="boss4",bossName="Void Regent",bossAt=70,timeout=170,bossHp=2200,damage=1.95,spawn=1.38,
-        description="Blinking stalkers, gravity fields, shield pylons and heavy beams.",enemies={"phase_stalker","void_lancer","gravity_sentinel","echo_carrier"},modules={"Left shield pylon","Right shield pylon"},moduleHp=330,color={187,103,255}},
+        description="Stalkers that blink around, gravity fields and big beams.",enemies={"phase_stalker","void_lancer","gravity_sentinel","echo_carrier"},modules={"Left shield pylon","Right shield pylon"},moduleHp=330,color={187,103,255}},
 }
 -- hp, damage, firing interval, speed, projectile type, status, XP.
 Campaign.Enemies={

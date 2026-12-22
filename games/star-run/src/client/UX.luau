@@ -22,7 +22,7 @@ function UX.new(root,C,button,box,text,outline,onGoal,onGuide)
 end
 function UX.goal(u,goal,visible,seen)
     u.goal.Visible=visible;u.guide.Visible=visible
-    u.goal.Text="NEXT OBJECTIVE  /  "..goal.title.."\n"..goal.description
+    u.goal.Text=goal.title.."\n"..goal.description
     u.goalFill.Size=UDim2.fromScale(goal.progress or 0,1)
     u.guide.Text=seen and "Replay intro" or "Skip intro"
 end
@@ -39,7 +39,7 @@ function UX.combat(u,r)
 end
 function UX.queueUnlocks(u,unlocks)
     for _,entry in ipairs(unlocks) do
-        if #u.queue<8 then table.insert(u.queue,(entry.kind=="HANGAR" and "UPGRADE INSTALLED" or entry.kind.." UNLOCKED").."  •  "..entry.name) end
+        if #u.queue<8 then table.insert(u.queue,(entry.kind=="HANGAR" and "Upgraded: " or entry.kind=="RECOVERY" and "" or "Unlocked: ")..entry.name) end
     end
 end
 function UX.tick(u,dt,blocked)
@@ -73,7 +73,7 @@ function UX.warpBanner(root,C,box,text,outline)
     return {panel=panel,label=label,left=0}
 end
 function UX.beginWarp(u,name)
-    u.warp.left=1.7;u.warp.panel.Visible=true;u.warp.label.Text="HYPERSPACE EXIT / "..string.upper(name)
+    u.warp.left=1.7;u.warp.panel.Visible=true;u.warp.label.Text=string.upper(name)
 end
 function UX.tickWarp(u,dt)
     if not u.warp or u.warp.left<=0 then return end

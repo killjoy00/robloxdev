@@ -3,9 +3,9 @@ local Campaign=if script then require(script.Parent.Campaign) else require("./Ca
 local Modes=if script then require(script.Parent.FlightModes) else require("./FlightModes")
 local Curve=if script then require(script.Parent.Curve) else require("./Curve")
 local C={}
-C.Archive={id="silent_archive",name="SILENT ARCHIVE",subtitle="The station beyond the Citadel",description="Interrupt locks with any ready ability. Destroy relay patrols.",boss="boss_warden",bossName="The Last Custodian",bossAt=65,timeout=250,bossHp=7600,damage=2.3,spawn=1.55,enemies={"archive_relay","archive_shard"},color={242,212,155}}
+C.Archive={id="silent_archive",name="SILENT ARCHIVE",subtitle="The station beyond the Citadel",description="Destroy the guard ships first",boss="boss_warden",bossName="The Last Custodian",bossAt=65,timeout=250,bossHp=7600,damage=2.3,spawn=1.55,enemies={"archive_relay","archive_shard"},color={242,212,155}}
 C.SignalNames={"WRECK TRANSMISSION","UNLISTED DISTRESS CALL","RETURNING ECHO"}
-C.Attacks={"LOCK","LATTICE","COLLAPSE"}
+
 C.Floors={.68,.34,0}
 function C.stage(s)
     if s.mode=="archive" then return Modes.stage(C.Archive,s.difficulty,s.coopSize) end
@@ -16,7 +16,7 @@ function C.stage(s)
     local d=math.min(depth,24)
     local v=table.clone(base)
     local last=s.curve and Curve.stage(Campaign.Worlds[4],4) or Campaign.Worlds[4]
-    v.id="endless_"..depth;v.name="ENDLESS "..depth.." / "..base.name;v.subtitle="ESCALATION SECTOR";v.bossName=base.bossName.." Ascendant"
+    v.id="endless_"..depth;v.name="ENDLESS "..depth.." · "..base.name;v.bossName=base.bossName.." Ascendant"
     v.bossHp=last.bossHp*1.55^d;v.damage=last.damage*1.35^d;v.spawn=math.min(4,last.spawn*1.08^d);v.moduleHp=last.moduleHp*1.48^d
     -- Normalize each themed roster toward Citadel durability before scaling.
     v.enemyHealth=({4,2.3,1.5,1})[s.world]*1.35^d

@@ -90,7 +90,7 @@ function D.shell(root,o,L)
     K.disc(o,"Airlock door",6.6,.6,lock,C.steel,MET);K.disc(o,"Airlock hub",2.2,.9,lock,C.hull)
     K.ring(o,"Airlock frame",lock,3.6,.9,1.2,16,C.hull,nil);K.ring(o,"Airlock light",lock*CF(0,-.5,0),3.05,.16,.3,16,C.mint,N,.7)
     for i=0,2 do K.part(o,"Airlock spoke",V(6,.5,.45),lock*CF(0,-.25,0)*CFrame.Angles(0,i*pi/3+.3,0),C.coal,MET) end
-    K.sign(root,"Station marque",25,3.0,0,9.1,69,"STARPORT ONE","ORBITAL TERMINAL",C.cream,Enum.NormalId.Front);K.bezel(o,25,3.0,0,9.1,69,C.steel,1)
+    K.sign(root,"Station marque",25,3.0,0,9.1,69,"STARPORT ONE","",C.cream,Enum.NormalId.Front);K.bezel(o,25,3.0,0,9.1,69,C.steel,1)
     -- Concourse lights hang in two long rows, clear of the launch sight line.
     each(function(s) for _,z in ipairs({-23,13,49}) do
         K.oct(o,"Pendant housing",V(s*43,20.4,z),15,4.4,.6,1.2,C.hull)
@@ -99,7 +99,7 @@ function D.shell(root,o,L)
         K.lamp(o,V(s*43,16.5,z),C.lamp,.8,44)
     end end)
     for _,z in ipairs({14,38}) do K.lamp(o,V(0,17,z),C.cool,.6,42) end
-    local board=K.sign(root,"TrafficBoard",17,2.8,18,20.6,67.5,"STARPORT TRAFFIC","0 docked  /  0 in flight",C.mint,Enum.NormalId.Front)
+    local board=K.sign(root,"TrafficBoard",17,2.8,18,20.6,67.5,"STARPORT TRAFFIC","0 docked · 0 flying",C.mint,Enum.NormalId.Front)
     board:SetAttribute("TrafficBoard",true);K.bezel(o,17,2.8,18,20.6,67.5,C.steel,1)
 end
 local function runway(o,L)
@@ -356,7 +356,7 @@ function D.course(root,o,L)
         K.disc(o,"Gravity suspension",1.1,math.max(.25,pt.top-.5),V(pt.x,math.max(.125,(pt.top-.5)/2),pt.z),C.silver,MET)
         if i==1 or i==#L.Course then
             local first=i==1
-            K.sign(root,"Course checkpoint "..i,6.7,2.1,pt.x,pt.top+4.6,pt.z+(first and -3.2 or 3.2),first and "START" or "FINISH",first and "JUMP 1–9" or "TIME RECORDED",c,first and Enum.NormalId.Back or Enum.NormalId.Front)
+            K.sign(root,"Course checkpoint "..i,6.7,2.1,pt.x,pt.top+4.6,pt.z+(first and -3.2 or 3.2),first and "START" or "FINISH",first and "JUMP 1 TO 9" or "",c,first and Enum.NormalId.Back or Enum.NormalId.Front)
             each(function(s) K.beam(o,"Checkpoint arch",V(pt.x+s*3.6,0,pt.z+(first and -3.2 or 3.2)),V(pt.x+s*3.2,pt.top+5.8,pt.z+(first and -3.2 or 3.2)),.4,.4,c:Lerp(C.steel,.5),MET) end)
         end
     end
@@ -403,12 +403,12 @@ function D.upper(root,o,L)
     local secret=K.ball(root,"Uncharted beacon",1.2,V(-24,y+2.6,65),C.pink,N);secret:SetAttribute("PortAnimation","gem")
     K.oct(o,"Beacon housing",V(-24,y+1.2,65),2.8,2.8,1.2,.7,C.ink,MET,true);K.ring(o,"Beacon collar",V(-24,y+1.85,65),1,.2,.14,12,C.pink,N)
     local keys={"daily","campaign","endless","hop"}
-    local names={"DAILY CHALLENGE","CAMPAIGN SCORE","ENDLESS DEPTH","GRAVITY HOP"}
+    local names={"TODAY'S DAILY","CAMPAIGN","ENDLESS","GRAVITY HOP"}
     local colors={C.amber,C.cyan,C.purple,C.mint}
     for i,key in ipairs(keys) do
         local x=-21+(i-1)*14.8
         -- Solid boards keep the follow camera on the readable side.
-        K.sign(root,"Ranking_"..key,13.4,4.3,x,y+4.9,67.5,names[i],"Awaiting global records",colors[i],Enum.NormalId.Front).CanCollide=true;K.bezel(o,13.4,4.3,x,y+4.9,67.5,C.steel,1)
+        K.sign(root,"Ranking_"..key,13.4,4.3,x,y+4.9,67.5,names[i],"Loading scores...",colors[i],Enum.NormalId.Front).CanCollide=true;K.bezel(o,13.4,4.3,x,y+4.9,67.5,C.steel,1)
     end
 end
 function D.bench(o,f,length)

@@ -88,10 +88,10 @@ end
 -- Sector-specific raid mechanics are deterministic, bounded and fail open.
 -- An absent role never makes the encounter unwinnable.
 C.RaidSpecs={
-    {name="HARVESTER / OVERLOAD",role="defense",hint="Use a defensive ability",penalty=12},
-    {name="STORM CARRIER / ION SCREEN",role="attack",hint="Use an attack ability",penalty=15},
-    {name="CRUCIBLE / THERMAL LOCK",role="support",hint="Use a support ability",penalty=18},
-    {name="VOID REGENT / GRAVITY WELL",role="control",hint="Use control or defense",penalty=21},
+    {name="HARVESTER OVERLOAD",role="defense",hint="Use a defensive ability",penalty=12},
+    {name="ION SCREEN",role="attack",hint="Use an attack ability",penalty=15},
+    {name="HEAT LOCK",role="support",hint="Use a support ability",penalty=18},
+    {name="GRAVITY WELL",role="control",hint="Use a control or defensive ability",penalty=21},
 }
 function C.raidTick(s,dt)
     if not s.coopSize or not s.boss or s.phase~="combat" or not C.RaidSpecs[s.world] then s.raid=nil;return 0 end
@@ -158,7 +158,7 @@ function C.promote(s)
         if m.active and not m.downed then
             m.captain=true;m.role="Captain";m.ability=nil;m.x=0;m.z=12
             s.hull=m.hull;s.maxHull=m.maxHull;s.shield=m.shield;s.maxShield=m.maxShield;s.regen=m.regen
-            s.guard=m.guard;s.effects={};s.statuses=table.clone(m.statuses);s.paint=m.paint;s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." has command."
+            s.guard=m.guard;s.effects={};s.statuses=table.clone(m.statuses);s.paint=m.paint;s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." is the captain now."
             return true
         end
     end
@@ -168,7 +168,7 @@ function C.downCommand(s)
     local m=C.command(s);if not m then return false end
     C.sync(s);m.hull=0;m.shield=0;m.downed=true;m.captain=false;m.role=m.originalRole=="Captain" and "Navigator" or m.originalRole
     m.ability=m.originalAbility;m.maxCooldown=m.originalCooldown;m.x=m.homeX==0 and -8.2 or m.homeX;m.z=m.homeZ==12 and 17.5 or m.homeZ
-    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled."
+    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." is down!"
     return C.promote(s)
 end
 function C.leaveFlight(s,id)
@@ -189,7 +189,7 @@ function C.rejoin(s,id)
             m.role=m.originalRole=="Captain" and "Navigator" or m.originalRole
             m.ability=m.originalAbility;m.maxCooldown=m.originalCooldown
             m.x=m.homeX==0 and -8.2 or m.homeX;m.z=m.homeZ==12 and 17.5 or m.homeZ
-            s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." rejoined the convoy."
+            s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." is back."
             return true
         end
     end
@@ -211,7 +211,7 @@ function C.hit(s,m,d,kind,status)
     if s.world>1 and status then m.statuses[status]=math.max(m.statuses[status] or 0,status=="corrosion" and 5 or 4) end
     if m.hull<=0 then
         m.hull=0;m.shield=0;m.downed=true;m.lastHit="disabled"
-        s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled. Rescue available."
+        s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." is down!"
     end
     return lost,absorbed
 end
@@ -220,7 +220,7 @@ function C.rescue(s,id,target)
     local m=C.member(s.convoy,id);local ally=C.member(s.convoy,target)
     if not m or m.downed or m.rescues<=0 or not ally or not ally.downed or m==ally then return false end
     m.rescues-=1;m.rescued+=1;ally.downed=false;ally.hull=ally.maxHull*.35;ally.shield=ally.maxShield*.15;ally.guard=2;ally.regen=3;ally.statuses={}
-    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=ally.name.." rescued by "..m.name.."."
+    s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." rescued "..ally.name.."."
     return true
 end
 function C.upgrade(s,id,perk)
@@ -244,7 +244,7 @@ function C.tick(s,dt)
             for key,v in pairs(m.statuses) do m.statuses[key]=math.max(0,v-dt) end
             if (m.statuses.corrosion or 0)>0 and m.guard<=0 then
                 local lost=math.min(m.hull,dt*2.8);m.hull-=lost;corrosion+=lost
-                if m.hull<=0 then m.hull=0;m.shield=0;m.downed=true;m.hitId+=1;m.lastHit="disabled";s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." disabled by corrosion. Rescue available." end
+                if m.hull<=0 then m.hull=0;m.shield=0;m.downed=true;m.hitId+=1;m.lastHit="disabled";s.coopEvent=(s.coopEvent or 0)+1;s.coopMessage=m.name.." is down!" end
             end
             if not m.downed then
                 if m.regen<=0 and (m.statuses.ion or 0)<=0 then m.shield=math.min(m.maxShield,m.shield+dt*(3+.6*m.perks.shield)) end
