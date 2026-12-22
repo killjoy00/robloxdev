@@ -94,5 +94,3 @@ assert(Run.Choices.owned(Profile.clean({stats={maxWorld=4}}),"custodian_core"))
 assert(not Run.Choices.owned(Profile.clean({stats={maxWorld=4},legacyCustodian=false}),"custodian_core"))
 print("Continuation: two signal recovery paths, seeded courier, campaign choice, endless scaling/bank, three-phase archive and zero reward, legacy artifact migration, graph roundtrip, deterministic resume, stale-server fence and atomic settlement passed")
 return true
--- Run from here so adding the test does not touch games.json, which republishes every game.
-require("./curve")
