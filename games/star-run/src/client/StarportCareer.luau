@@ -199,7 +199,7 @@ function Panels.render(client,kind)
         options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
     elseif kind=="assist" then
         title="AUTO UPGRADES"
-        body="Solo campaign only. After level 4, automatically take simple stat upgrades and routine repairs. You choose weapons, abilities, milestones and build changes. Training, Daily and Convoy stay manual."
+        body="For long solo campaign runs. When every card is a simple stat upgrade or repair, one is taken for you. This mostly happens late, once your build is complete. Any hand with a weapon, ability or milestone waits for you."
         options={opt("AUTO UPGRADES · "..(p.settings.autoRoutine and "ON" or "OFF"),function()
             if can and not s.suspended then pref("autoRoutine",not p.settings.autoRoutine) end
         end),opt("BACK",function() open("social") end)}

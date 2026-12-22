@@ -47,6 +47,9 @@ local function ready(s)
 end
 function Client.new(root,openExisting,send,settings,cue)
     local self=setmetatable({root=root,openExisting=openExisting,send=send,settings=settings,cue=cue,panel=false,clock=0,animations={},traffic={},simIndex=1,best=0,courseBest=nil,courseLast=nil},Client)
+    -- Cover the station behind the top bar and notch insets during a flight.
+    self.backdrop=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarRunBackdrop",ResetOnSpawn=false,DisplayOrder=5,ScreenInsets=Enum.ScreenInsets.None,Enabled=false})
+    new("Frame",self.backdrop,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(7,13,28),BorderSizePixel=0})
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
     self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
@@ -150,6 +153,7 @@ function Client:visibility()
     local cinema=self.transition~=nil
     self.root.Visible=(not cinema) and (loading or flight or (inPort and self.panel))
     self.gui.Enabled=cinema or inPort
+    self.backdrop.Enabled=self.root.Visible and flight==true
     self.hud.Visible=inPort and not self.panel and not self.custom and not cinema
     self.back.Visible=inPort and self.panel and not cinema
     self.modal.Visible=inPort and self.custom~=nil and self.custom~="map" and not cinema
@@ -202,10 +206,15 @@ function Client:content(title,body,options)
     if self.modalTitle.Text~=title then self.bodyScroll.CanvasPosition=Vector2.zero end
     self.modalTitle.Text=title;self.body.Text=body;self.handlers={};self.arcadeArea.Visible=false
     local count=math.min(#(options or {}),3)
-    self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+count*56))
+    -- Short phone panels pair the secondary buttons so the text stays visible.
+    local paired=count==3 and self.modal.AbsoluteSize.Y<360
+    local rows=paired and 2 or count
+    self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+rows*56))
     for i,b in ipairs(self.buttons) do
         local o=options and options[i];b.Visible=o~=nil;b.Text=o and o[1] or "";self.handlers[i]=o and o[2]
-        b.Position=UDim2.new(0,18,1,-(count-i+1)*56-10)
+        local half=paired and i>1
+        b.Size=half and UDim2.new(.5,-21,0,48) or UDim2.new(1,-36,0,48)
+        b.Position=UDim2.new(half and i==3 and .5 or 0,half and i==3 and 3 or 18,1,-(half and 1 or rows-i+1)*56-10)
         b.BackgroundColor3=i==1 and cyan or Color3.fromRGB(31,49,69);b.TextColor3=i==1 and Color3.fromRGB(9,31,43) or white
     end
 end

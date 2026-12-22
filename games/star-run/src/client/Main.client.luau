@@ -101,7 +101,8 @@ local function meter(y,color)
     local track=box(root,UDim2.fromScale(.045,y),UDim2.fromScale(.91,.025),C.line)
     local fill=box(track,UDim2.fromScale(0,0),UDim2.fromScale(1,1),color)
     local label=text(track,UDim2.fromScale(.18,0),UDim2.fromScale(.64,1),"",12,C.white)
-    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.05
+    -- Dim the plate for contrast, but keep the remaining fill readable behind it.
+    label.BackgroundColor3=C.bg;label.BackgroundTransparency=.45
     label.TextXAlignment=Enum.TextXAlignment.Center
     label.ZIndex=3
     return track,fill,label
@@ -421,6 +422,7 @@ local function showResults(r,page,profile,settled,practice)
         if settled then
             local goal=Progression.next(profile,Campaign,Meta)
             local detail=goal.description..(goal.cost and (" · "..goal.cost.." Cores") or "")
+            if not string.match(detail,"[%.!]$") then detail..="." end
             if goal.tab=="upgrades" then detail..=" Tap Upgrades after returning to the station." end
             resultNote("Next flight · "..goal.title,detail,C.green)
         end
@@ -656,7 +658,7 @@ end
 local function setChoice(i,label,fn,info)
     local b=choices[i]
     b.Visible=label~=nil
-    b.BackgroundColor3=C.panel;b.Text=label or ""
+    b.BackgroundColor3=C.panel;b.TextColor3=C.white;b.Text=label or ""
     UX.card(b,label,scrollCards,info)
     callbacks[i]=fn
     b.Active=fn~=nil; b.AutoButtonColor=fn~=nil
@@ -668,6 +670,7 @@ local function setPrimary(label,fn)
     primary.TextWrapped=not introSkip
     Typography.set(primary,introSkip and 16 or 18,14)
     primary.BackgroundColor3=C.panel;primary.TextColor3=introSkip and C.muted or C.cyan
+    primary:FindFirstChildOfClass("UIStroke").Color=introSkip and C.line or C.cyan
     primary.Active=fn~=nil; primary.AutoButtonColor=fn~=nil
     callbacks[5]=fn
 end
@@ -1139,6 +1142,8 @@ draw=function(s)
                 setChoice(1,"Begin training",function() action("guide","continue") end)
                 setChoice(2,nil,nil)
             end
+            -- Training is the main path. Skip stays available but quiet.
+            choices[1].BackgroundColor3=C.cyan;choices[1].TextColor3=C.bg
             setChoice(3,nil,nil);setChoice(4,nil,nil)
             setPrimary("Skip intro",function() action("skipFirstFlight") end)
         elseif r.phase=="merchant" then
