@@ -470,7 +470,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         unqueue(player)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
-        assert(Run.configureReleaseFlow(s.run))
+        assert(Run.configureCurve(s.run))
         s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
     elseif (action=="launch" or action=="launchShip") then
         local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
@@ -479,7 +479,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         local run
         if not s.profile.firstFlightSeen then run=Run.newFirstFlight(seed,not s.profile.firstFlightRewarded)
-        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run);assert(Run.configureReleaseFlow(run)) end
+        else run=Run.new(seed,s.profile.hangar,s.selectedShip,s.selectedPilot,Rival.launch(s.profile,seed),Run.Choices.owned(s.profile,s.selectedArtifact) and s.selectedArtifact or "standard",true);Run.setDifficulty(run,s.profile.settings.difficulty);Run.enableExpeditions(run);assert(Run.configureCurve(run)) end
         start(player,s,run)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}

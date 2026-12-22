@@ -817,7 +817,7 @@ draw=function(s)
         shieldFill.Size=UDim2.fromScale(math.clamp(r.shield/r.maxShield,0,1),1)
         hullLabel.Text=string.format("HULL  %d / %d",math.ceil(r.hull),r.maxHull)
         shieldLabel.Text=string.format("SHIELD  %d / %d",math.ceil(r.shield),r.maxShield)
-        xp.Text=r.mode=="archive" and "No XP" or (r.draftFlow and r.xp>=r.need and "Upgrade queued" or string.format("XP %d/%d",r.xp,r.need))
+        xp.Text=r.mode=="archive" and "No XP" or (r.draftFlow and r.xp>=r.need and "Draft queued" or string.format("XP %d/%d",r.xp,r.need))
         worldText.Text=r.mode=="archive" and "Archive" or r.boss and "Boss" or r.mode=="endless" and ("Endless "..r.endlessDepth) or ("World "..r.world.."/4")
         if r.firstFlight then xp.Text="Training";worldText.Text=math.min(7,r.guideStage or 0).."/7" end
         local weapons,synergyNames,linkNames={},{},{}
