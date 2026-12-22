@@ -71,6 +71,40 @@ hud.Visible=false
 local hudTitle=label(hud,"",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,4),16,color.pink,true)
 local lobbyHint="Step on a glowing ring to try things on. Walk through the Mirror Portal to defend the castle."
 local hudHint=label(hud,lobbyHint,UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
+-- Daily reward card: drops in under the top panel when today's reward is claimed, with a
+-- row of seven gems for the streak. Tap it or wait to dismiss it.
+local dailyShown=nil
+local function showDaily(d)
+	local card=rounded(make("TextButton",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,-140),Size=UDim2.fromOffset(380,124),
+		BackgroundColor3=color.plate,BorderSizePixel=0,Text="",AutoButtonColor=false,ZIndex=30}),16)
+	make("UIStroke",card,{Color=color.gold,Thickness=3,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+	local function line(text,y,size,ink,bold)
+		local t=label(card,text,UDim2.new(1,-20,0,size+8),UDim2.fromOffset(10,y),size,ink,bold)
+		t.ZIndex=31
+		return t
+	end
+	line("Daily reward  •  Day "..d.streak..(if d.streak>=2 then " in a row!" else ""),8,16,color.gold,true)
+	line("+"..d.stones.." Stitchstones"..(if (d.plans or 0)>0 then "  +"..d.plans.." Blueprint" else ""),34,18,color.text,true)
+	local n=#C.daily
+	for i=1,n do
+		local on=i<=math.min(d.streak,n)
+		local gem=make("Frame",card,{Size=UDim2.fromOffset(22,22),Position=UDim2.new(.5,(i-(n+1)/2)*30-11,0,70),
+			BackgroundColor3=if on then (if i==n then color.gold else color.pink) else color.card,BorderSizePixel=0,Rotation=45,ZIndex=31})
+		make("UICorner",gem,{CornerRadius=UDim.new(0,5)})
+	end
+	line(if d.streak>=n then "Top reward! Keep your streak going." else "Come back tomorrow for Day "..(d.streak+1).."!",96,11,color.muted)
+	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,72)}):Play()
+	local gone=false
+	local function close()
+		if gone then return end
+		gone=true
+		local t=TweenService:Create(card,TweenInfo.new(.3),{Position=UDim2.new(.5,0,0,-140)})
+		t.Completed:Connect(function() card:Destroy() end)
+		t:Play()
+	end
+	card.Activated:Connect(close)
+	task.delay(7,close)
+end
 local station=nil
 local state={}
 local mode=nil
@@ -626,6 +660,10 @@ draw=function(data)
 		if match3d then match3d:destroy(); match3d=nil end
 		local inRoom=data.profile~=nil
 		if inRoom then Sfx.music("castle") end
+		if inRoom and data.daily and data.daily.day~=dailyShown then
+			dailyShown=data.daily.day
+			showDaily(data.daily)
+		end
 		root.Visible=not inRoom or station~=nil
 		hud.Visible=inRoom and station==nil
 		if data.profile then

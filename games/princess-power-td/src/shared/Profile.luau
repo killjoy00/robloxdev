@@ -24,6 +24,8 @@ function P.normalize(raw)
 	p.pose = if type(raw.pose)=="string" and C.poses[raw.pose] and C.poses[raw.pose].best<=p.best then raw.pose else "curtsy"
 	p.hair = if type(raw.hair)=="string" and C.hairstyles[raw.hair] and C.hairstyles[raw.hair].best<=p.best then raw.hair else "own"
 	p.hairColor = if type(raw.hairColor)=="string" and C.hairColors[raw.hairColor] then raw.hairColor else "chestnut"
+	local daily = dict(raw.daily)
+	p.daily = {day=int(daily.day,0,10000000), streak=int(daily.streak,0,100000)}
 	for _,id in ipairs(C.nodeOrder) do
 		local node=C.tree[id]
 		if dict(raw.nodes)[id] == true and (not node.need or p.nodes[node.need]) then p.nodes[id]=true end
@@ -131,6 +133,19 @@ function P.action(raw, action, id, arg, op)
 	else return nil,"That didn't work. Try again." end
 	p.lastEdit=op
 	return P.normalize(p)
+end
+-- The daily reward for UTC day `today` (whole days since 1970). Returns the new profile,
+-- nil and {stones, plans, streak, day}; or nil and a reason when today is already claimed.
+function P.claimDaily(raw, today)
+	local p=P.normalize(raw)
+	if type(today)~="number" or today~=today or math.floor(today)<=p.daily.day then return nil,"Today's reward is already claimed." end
+	today=math.floor(today)
+	local streak=if today==p.daily.day+1 then p.daily.streak+1 else 1
+	local reward=C.daily[math.min(streak,#C.daily)]
+	p.stones=math.min(1000000,p.stones+(reward.stones or 0))
+	p.plans=math.min(1000000,p.plans+(reward.plans or 0))
+	p.daily={day=today,streak=streak}
+	return P.normalize(p),nil,{stones=reward.stones or 0,plans=reward.plans or 0,streak=streak,day=today}
 end
 function P.begin(raw, token)
 	local p=P.normalize(raw)
