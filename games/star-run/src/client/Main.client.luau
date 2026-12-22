@@ -134,14 +134,15 @@ local displayedShip="vanguard"
 local displayedWorld=1
 local displayedDestination=nil
 local function ship(kind)
-    return Art.ship(world,kind,kind=="player" and displayedShip or nil,displayedWorld)
+    return Art.ship(world,kind,kind=="player" and displayedShip or nil,displayedWorld,presentation.low)
 end
 local rng=Random.new(193)
 local stars={}
-for i=1,134 do
+for i=1,194 do
     local depth=i%3
     local size=rng:NextNumber(.045,.15)*(depth==2 and 1.3 or 1)
-    local x,z=rng:NextNumber(-40,40),rng:NextNumber(-42,27)
+    -- The last sixty fill the sides of wide desktop views.
+    local x,z=i<=134 and rng:NextNumber(-40,40) or (i%2==0 and 1 or -1)*rng:NextNumber(40,72),rng:NextNumber(-42,27)
     local tint=depth==0 and Color3.fromRGB(74,98,166) or (depth==1 and Color3.fromRGB(121,179,238) or Color3.fromRGB(218,233,255))
     local star=part(world,Vector3.new(size,size,size*(depth+1)),tint,CFrame.new(x,-7-depth,z),Enum.Material.Neon)
     star.Transparency=rng:NextNumber(.18,.62)
@@ -974,13 +975,6 @@ draw=function(s)
         if r.phase=="combat" and r.beam<=0 and visualTime<counterCueUntil and counterSuccess then
             cue.Text=counterCue;cue.TextColor3=C.green
         end
-        if oldRun and (r.autoCount or 0)>(oldRun.autoCount or 0) and r.autoLast then
-            ux.autoUntil=visualTime+2
-            ux.autoText="Auto +"..((r.autoCount or 0)-(oldRun.autoCount or 0)).." · "..string.gsub(r.autoLast,"_"," ")
-        elseif not oldRun then ux.autoUntil=nil end
-        if r.phase=="combat" and r.beam<=0 and cue.Text=="" and ux.autoUntil and visualTime<ux.autoUntil then
-            cue.Text=ux.autoText
-        end
         if r.castId~=castId then
             castId=r.castId
             local spec=Catalog.ById[r.lastCast]
@@ -1761,14 +1755,14 @@ RunService.RenderStepped:Connect(function(dt)
         if isBoss and r then Art.pose(o.instance,r.bossPhase,r.beam,visualTime) end
         local glow=o.instance:FindFirstChild("ArrivalGlow")
         if o.incoming and not glow then
-            glow=part(o.instance,Vector3.new(.10,3.1,3.1),C.cyan,CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Shape=Enum.PartType.Cylinder;glow.Transparency=.74
+            glow=part(o.instance,Vector3.new(.10,3.1,3.1),C.cyan,CFrame.new(o.x,-.8,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon); glow.Name="ArrivalGlow"; glow.Shape=Enum.PartType.Cylinder;glow.Transparency=.88
         elseif glow and not o.incoming then glow:Destroy() end
-        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,.28,o.z)*CFrame.Angles(0,reduced and 0 or visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=reduced and .74 or .71+.10*math.sin(visualTime*8) end
+        if glow and o.incoming then glow.CFrame=CFrame.new(o.x,-.8,o.z)*CFrame.Angles(0,reduced and 0 or visualTime*3,0)*CFrame.Angles(0,0,math.pi/2); glow.Transparency=reduced and .88 or .87+.05*math.sin(visualTime*8) end
         local field=o.instance:FindFirstChild("ProtectiveField")
         if o.protected and not field then
-            field=part(o.instance,Vector3.new(.12,5.3,5.3),C.cyan,CFrame.new(o.x,.65,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon);field.Name="ProtectiveField";field.Shape=Enum.PartType.Cylinder;field.Transparency=.83
+            field=part(o.instance,Vector3.new(.12,5.3,5.3),C.cyan,CFrame.new(o.x,-.9,o.z)*CFrame.Angles(0,0,math.pi/2),Enum.Material.Neon);field.Name="ProtectiveField";field.Shape=Enum.PartType.Cylinder;field.Transparency=.83
         elseif field and not o.protected then field:Destroy();field=nil end
-        if field then field.CFrame=CFrame.new(o.x,.36,o.z)*CFrame.Angles(0,0,math.pi/2);field.Transparency=.82+.07*math.sin(visualTime*10) end
+        if field then field.CFrame=CFrame.new(o.x,-.9,o.z)*CFrame.Angles(0,0,math.pi/2);field.Transparency=.82+.07*math.sin(visualTime*10) end
     end
     for id,o in pairs(capturedShips) do
         o.x+=(o.targetX-o.x)*alpha; o.z+=(o.targetZ-o.z)*alpha

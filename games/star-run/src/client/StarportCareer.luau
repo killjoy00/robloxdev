@@ -198,12 +198,6 @@ function Panels.render(client,kind)
         local q=p.settings.quality or "auto"
         body="Detail: "..string.upper(q).."\nReduced motion / effects: "..(p.settings.reduced and "ON" or "OFF").."\nHigh contrast warnings: "..(p.settings.highContrast and "ON" or "OFF").."\n\nAuto reduces decorative effects on slower devices. No gameplay changes."
         options={opt("CHANGE DETAIL",function() if can and not s.suspended then pref("quality",q=="auto" and "high" or q=="high" and "low" or "auto") end end),opt("TOGGLE REDUCED EFFECTS",function() if can and not s.suspended then pref("reduced",not p.settings.reduced) end end),opt("TOGGLE HIGH CONTRAST",function() if can and not s.suspended then pref("highContrast",not p.settings.highContrast) end end)}
-    elseif kind=="assist" then
-        title="AUTO UPGRADES"
-        body="For long solo campaign runs. When every card is a simple stat upgrade or repair, one is taken for you. Upgrades are spaced out now, so this is rare. Any hand with a weapon, ability or milestone waits for you."
-        options={opt("AUTO UPGRADES · "..(p.settings.autoRoutine and "ON" or "OFF"),function()
-            if can and not s.suspended then pref("autoRoutine",not p.settings.autoRoutine) end
-        end),opt("BACK",function() open("social") end)}
     elseif kind=="coop" then
         local q=s.squad or {count=0}
         title="CONVOY  ·  "..q.count.."/4"

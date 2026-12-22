@@ -160,27 +160,9 @@ do
     assert(M.start(saved.metrics,false)=="SecondRunStarted" and not M.start(saved.metrics,false))
     assert(not M.visit(saved.metrics,20007) and saved.metrics.FirstFlightCompleted)
     local Assist=require("../src/shared/FlightAssist")
-    assert(saved.settings.autoRoutine==false)
-    assert(not Profile.apply(saved,"preference","wrong",{key="autoRoutine",value=1}))
-    saved=assert(Profile.apply(saved,"preference","toggle",{key="autoRoutine",value=true}))
-    assert(Profile.clean(saved).settings.autoRoutine)
-    local r=Run.new(12,{},"vanguard","rookie",nil,"standard",true)
-    r.level=7;r.phase="draft";r.offers={"armor","hull","coolant"}
-    assert(not Assist.pick(r,false) and Assist.pick(r,true)=="armor")
-    for _,key in ipairs({"firstFlight","dailyDay","convoy","curatedOffer"}) do
-        r[key]=true;assert(not Assist.pick(r,true));r[key]=nil
-    end
-    for _,id in ipairs({"nova","arc","emp","pulse","boss_hunter","unknown"}) do
-        r.offers[3]=id;assert(not Assist.pick(r,true))
-    end
-    r.offers[3]="coolant";r.ranks.coolant=3
-    assert(not Assist.pick(r,true),"protect rank 5")
-    r.ranks.coolant=6;assert(not Assist.pick(r,true),"protect rank 10")
-    r.ranks.coolant=0
-    local manual=Checkpoint.restore(Checkpoint.pack("manual",1,r,0))
-    assert(Assist.apply(r,true)==1 and r.autoLast=="armor" and Run.choose(manual,"armor"))
-    assert(manual.rng==r.rng and manual.ranks.armor==r.ranks.armor and r.phase==manual.phase)
-    assert(Assist.apply(r,true)==0)
+    -- The retired auto-upgrade setting is dropped from old saves and refused from clients.
+    assert(Profile.clean({settings={autoRoutine=true}}).settings.autoRoutine==nil)
+    assert(not Profile.apply(saved,"preference","retired",{key="autoRoutine",value=true}))
     local lesson=Run.newFirstFlight(15,true)
     assert(Run.guide(lesson,"continue") and Assist.lesson(Run.snapshot(lesson)))
     while lesson.phase=="combat" and lesson.t<18 do Run.step(lesson,.1) end
@@ -189,6 +171,6 @@ do
     local view=Run.snapshot(lesson)
     assert(view.beamOutcome=="blocked" and view.blockedBeamDamage>0)
     assert(string.find(Look.successText(view),"damage prevented"))
-    print("Training block, protected auto picks, saved settings, milestones and UTC returns passed")
+    print("Training block, retired auto upgrades, milestones and UTC returns passed")
 end
 return true

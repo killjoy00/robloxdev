@@ -1299,6 +1299,10 @@ local function fireWeapon(s,id,rank)
                 local dist=(e.x-x)^2+(e.z-z)^2
                 if targetable(s,e) and not hit[e.id] and dist<=best then nextTarget,best=e,dist end
             end
+            if not nextTarget and s.shipId=="arcwing" and target.hp>0 and targetable(s,target) then
+                -- Arcwing never wastes a jump: a fresh bolt from the ship strikes the last target again.
+                nextTarget=target;x,z=0,11
+            end
             target=nextTarget
         end
         s.weaponTimers.arc=1.55
@@ -1828,6 +1832,6 @@ function Run.snapshot(s)
         escortCount=math.max(active(s,"wing_drones") and s.escortCount or 0,(s.artifactId=="drone_armada" and 3 or Campaign.escortCount(s,Build.sources(s,Catalog)))),guardCount=active(s,"guard_drones") and s.guardCount or 0,salvageCores=s.salvageCores,
         shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,
         destroyId=s.destroyId,lastDestroy=s.lastDestroy,destroyEvents=table.clone(s.destroyEvents),shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
-        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,blockedBeamDamage=s.blockedBeamDamage,autoCount=s.autoCount,autoLast=s.autoLast,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
+        hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,blockedBeamDamage=s.blockedBeamDamage,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
 end
 return Run

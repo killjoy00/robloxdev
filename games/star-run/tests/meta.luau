@@ -62,7 +62,7 @@ local function equip(s,id)
     s.slots={id}; s.abilityRanks={[id]=1}; s.cooldowns={[id]=0}
 end
 local starters=Run.new(7,{hull=3,shield=2,pulse_start=1,seeker_start=1,arc_start=1,lance_start=1,signature_rank=2,rerolls=2,banishes=2,skips=2},"arcwing","engineer")
-assert(starters.hull==116 and starters.shield==85 and starters.weaponRanks.pulse==2 and starters.weaponRanks.seeker==2 and starters.weaponRanks.arc==2 and starters.weaponRanks.lance==1)
+assert(starters.hull==124 and starters.shield==90 and starters.weaponRanks.pulse==2 and starters.weaponRanks.seeker==2 and starters.weaponRanks.arc==2 and starters.weaponRanks.lance==1)
 assert(starters.abilityRanks.nova==3 and starters.rerolls==2 and starters.banishes==2 and starters.skips==2)
 local control=fixture({extra_card=1,rerolls=2,banishes=2,skips=2,skip_patch=2,reroll_focus=1,banish_relay=2,warp_repairs=3},"tactician")
 assert(control.rerolls==3)

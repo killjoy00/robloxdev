@@ -146,3 +146,4 @@ require("./results_parity")
 require("./experience")
 -- Chained here because editing games.json republishes every auto-publish game.
 require("./curve")
+require("./hulls")

@@ -6,7 +6,6 @@ local HttpService=game:GetService("HttpService")
 local MarketplaceService=game:GetService("MarketplaceService")
 local shared=RS:WaitForChild("Shared")
 local Run=require(shared:WaitForChild("Run"))
-local Assist=require(shared:WaitForChild("FlightAssist"))
 local Profile=require(shared:WaitForChild("Profile"))
 local Checkpoint=require(shared:WaitForChild("Checkpoint"))
 local FlightStore=require(shared:WaitForChild("FlightStore"))
@@ -425,7 +424,6 @@ channel.OnServerEvent:Connect(function(player,action,value)
         if not Run.DraftFlow.request(s.run,value) then send(player,s);return end
         value=value.id
     end
-    local priorHand=s.run and s.run.draftSerial
     local prior=s.run and s.run.phase
     if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice and not s.simulator then checkpoint(player,s,"suspend");return
     elseif action=="retryPurchase" and not s.run and s.pendingPurchase then
@@ -513,10 +511,6 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="settle" then settle(player,s)
     elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then s.run=nil;s.simulator=false; s.message=""
     else return end
-    if s.run and not s.coop and not s.simulator and s.run.phase=="draft" and
-        action~="reroll" and action~="banish" and (prior~="draft" or s.run.draftSerial~=priorHand) then
-        Assist.apply(s.run,s.profile.settings.autoRoutine)
-    end
     if s.run and not s.coop and not s.simulator and not s.busy and not s.settled and not s.unsavedStart and (s.run.phase~=prior or checkpointActions[action]) and s.run.phase~="ended" and action~="pause" and action~="speed" then
         checkpoint(player,s,"transition")
     end
@@ -593,7 +587,6 @@ RunService.Heartbeat:Connect(function(dt)
                 if s.run.phase~="combat" and s.run.phase~="ejection" then break end
                 Run.step(s.run,.1)
             end
-            if not s.simulator and s.run.phase=="draft" then Assist.apply(s.run,s.profile.settings.autoRoutine) end
             settle(player,s)
             if not s.simulator and not s.busy and s.run.phase~="ended" and (s.run.phase~=prior or os.clock()-s.lastSave>=30) then checkpoint(player,s,"auto") end
             send(player,s)
