@@ -378,6 +378,8 @@ function Princess.dress(char, p)
 	-- hairstyle hides her avatar's own hair, which comes back with "My Own Hair".
 	local style = if C.hairstyles[p.hair or "own"] then p.hair or "own" else "own"
 	char:SetAttribute("PrincessHair", style)
+	-- Her pet follows her; every client draws it (see PetDriver).
+	char:SetAttribute("Pet", if C.pets[p.pet or ""] then p.pet else "bunny")
 	for _, x in ipairs(char:GetChildren()) do
 		if clashes(x) then x:Destroy()
 		elseif isHair(x) then hideHair(x, style ~= "own") end

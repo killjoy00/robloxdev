@@ -13,6 +13,7 @@ local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
 local Badges=require(script.Parent:WaitForChild("Badges"))
+require(script.Parent:WaitForChild("PetMeshes"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
@@ -36,6 +37,7 @@ Players.CharacterAutoLoads=false
 local function walkSpeed(p)
 	local speed=C.heroes[p.hero].walk or 16
 	if p.equip.shoes=="glass" then speed+=2+(if p.gear.glass and p.gear.glass.level>1 then 1 else 0) end
+	if p.pet=="bunny" then speed+=if (p.pets.bunny or 1)>1 then 3 else 2 end -- Hoppy
 	return speed
 end
 -- Princess.dress puts on her outfit; between runs she stays in the Royal Dressing Room.
@@ -343,7 +345,7 @@ if mirror then
 		if e and not e.match and not e.busy then task.spawn(beginRun,player,e) end
 	end)
 end
-local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true}
+local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true,pet=true,petLevel=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -420,6 +422,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		if ok then
 			if action=="level" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,id) end
 			if action=="hair" or action=="hairColor" then Badges.award(player,"stylist") end
+			if action=="petLevel" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,"pet:"..id) end
 			if action=="buy" then Analytics.spent(player,"Blueprints",plans-e.p.plans,e.p.plans,id) end
 			redress(player,e)
 		end

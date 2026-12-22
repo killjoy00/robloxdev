@@ -122,6 +122,28 @@ local gap,_,rg=P.claimDaily(d,20010)
 assert(rg.streak==1 and gap.daily.streak==1 and gap.daily.day==20010)
 assert(P.normalize({daily={day="x",streak=-3}}).daily.day==0 and P.normalize({daily={day="x",streak=-3}}).daily.streak==0)
 for _,key in ipairs(C.badgeOrder) do assert(C.badges[key] and type(C.badges[key].id)=="number") end
+-- Pets: Hoppy from the start; best-run pets follow the best run; streak pets join on the
+-- streak day and stay; level 2 costs Stitchstones; only owned pets can follow her.
+local pz=P.normalize(nil)
+assert(pz.pet=="bunny" and pz.pets.bunny==1 and not pz.pets.puppy and not pz.pets.sloth)
+assert(select(2,P.action(pz,"pet","puppy"))~=nil and select(2,P.action(pz,"pet","unicorn"))~=nil)
+local p3=P.normalize({best=3})
+assert(p3.pets.puppy==1 and not p3.pets.kitten and assert(P.action(p3,"pet","puppy")).pet=="puppy")
+assert(P.normalize({best=#C.waves}).pets.dragon==1 and P.normalize({best=14,pet="dragon"}).pet=="bunny")
+local s1=P.normalize({daily={day=500,streak=2}})
+local s2,_,rs=P.claimDaily(s1,501)
+assert(rs.streak==3 and rs.pet=="sloth" and s2.pets.sloth==1 and not s2.pets.fox)
+local s3=P.claimDaily(s2,505) -- the streak breaks; Snooze stays
+assert(s3.daily.streak==1 and s3.pets.sloth==1 and P.normalize(s3).pets.sloth==1 and assert(P.action(s3,"pet","sloth")).pet=="sloth")
+local _,_,again=P.claimDaily(P.normalize({daily={day=600,streak=6},pets={sloth=1}}),601)
+assert(again.pet=="fox")
+local rich=P.normalize({stones=10})
+local lv=assert(P.action(rich,"petLevel","bunny"))
+assert(lv.pets.bunny==2 and lv.stones==10-C.petLevelCost and P.normalize(lv).pets.bunny==2)
+assert(select(2,P.action(lv,"petLevel","bunny"))~=nil and select(2,P.action(P.normalize(nil),"petLevel","bunny"))~=nil)
+assert(select(2,P.action(rich,"petLevel","puppy"))~=nil)
+assert(P.normalize({pets={sloth="x",bunny=9}}).pets.bunny==2 and not P.normalize({pets={sloth="x"}}).pets.sloth)
+for _,id in ipairs(C.petOrder) do assert(C.pets[id] and C.petUnlock(id)~="") end
 -- Crowns beyond the first two unlock with the best run.
 do
 	local fresh=P.normalize(nil)
@@ -133,4 +155,4 @@ do
 	end
 	assert(P.normalize({best=3,hero="Sol"}).hero=="Sol" and P.normalize({best=2,hero="Sol"}).hero=="Briar")
 end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, crown unlocks")
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks")

@@ -30,7 +30,7 @@ end
 local color = {bg = hex("161629"), plate = hex("25233D"), card = hex("302B47"), line = hex("504163"), text = hex("FFEDF8"),
 	muted = hex("D3C2E0"), pink = hex("EEAAD8"), gold = hex("F3CC89"), green = hex("A0E2C0"), warn = hex("FAC2A6"), dark = hex("25172D")}
 local padColor, padHover, padTaken = hex("F6B0D6"), hex("F3CC89"), hex("C9B6D8")
-local statusColor = {root = hex("A1E591"), frost = hex("8FE4ED"), slow = hex("B7E5D0")}
+local statusColor = {root = hex("A1E591"), frost = hex("8FE4ED"), slow = hex("B7E5D0"), sleep = hex("C9B8FF"), drowsy = hex("DCD2FF"), burn = hex("FFB27A")}
 local enemyGlyph = {runner = "Runner", armor = "Knight", shade = "Shade", witch = "WITCH", echo = "Echo", moth = "Moths", ogre = "OGRE", healer = "Healer"}
 
 local function make(klass, parent, props)
@@ -940,7 +940,34 @@ function Match3D:renderEnemies(m)
 		v.fill.Size = UDim2.fromScale(math.clamp(e.hp, 0, 1), 1)
 		v.fill.BackgroundColor3 = if e.hp > .5 then color.green elseif e.hp > .25 then color.gold else color.warn
 		local tint = if e.status then statusColor[e.status] else nil
-		v.body.Color = if e.flash then Color3.new(1, 1, 1) elseif tint then v.base:Lerp(tint, .6) else v.base
+		v.body.Color = if e.flash then Color3.new(1, 1, 1) elseif tint then v.base:Lerp(tint, if e.status == "drowsy" then .35 else .6) else v.base
+		-- Sleepy foes: a drifting "Zz" (small while drowsy, big asleep).
+		local sleepy = e.status == "sleep" or e.status == "drowsy"
+		if sleepy and not v.zz then
+			v.zz = Instance.new("BillboardGui")
+			v.zz.Size = UDim2.fromOffset(60, 40)
+			v.zz.StudsOffset = Vector3.new(1.2, 2.6, 0)
+			v.zz.MaxDistance = 90
+			v.zz.AlwaysOnTop = false
+			local z = Instance.new("TextLabel")
+			z.Name = "Z"
+			z.Size = UDim2.fromScale(1, 1)
+			z.BackgroundTransparency = 1
+			z.FontFace = Theme.bold
+			z.TextColor3 = hex("D9CCFF")
+			z.TextStrokeColor3 = hex("4B3B7A")
+			z.TextStrokeTransparency = .2
+			z.Parent = v.zz
+			v.zz.Parent = v.body
+		end
+		if v.zz then
+			v.zz.Enabled = sleepy
+			if sleepy then
+				local z = v.zz:FindFirstChild("Z")
+				z.Text = if e.status == "sleep" then "Zz" else "z"
+				z.TextSize = if e.status == "sleep" then 26 else 16
+			end
+		end
 	end
 	for id, v in pairs(self.enemies) do
 		if not alive[id] then

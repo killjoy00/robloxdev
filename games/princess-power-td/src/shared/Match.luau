@@ -44,9 +44,16 @@ local function nodes(s,t)
 	local pr=owner(s,t)
 	return if pr then pr.profile.nodes else {}
 end
+-- Her pet and its level (see C.pets).
+local function petOf(pr)
+	local id=pr.profile.pet or "bunny"
+	return id,(pr.profile.pets and pr.profile.pets[id]) or 1
+end
 local function troopPower(s,t)
 	local pr=owner(s,t)
-	return if pr then crown(pr).troops or 1 else 1
+	if not pr then return 1 end
+	local pet,level=petOf(pr)
+	return (crown(pr).troops or 1)*(if pet=="puppy" then (if level>1 then 1.18 else 1.1) else 1)
 end
 local function canManage(s,t,key)
 	local pr=owner(s,t)
@@ -336,7 +343,9 @@ function M.cast(s,pad,key)
 	if #targets==0 then return false,"No foes are close enough yet. Wait until they reach the glowing stretch of road." end
 	local shoe,shoeLevel,shoeStyle=gear(pr,"shoes")
 	local cloud=if shoe=="cloud" then 3+(if shoeLevel>1 then 2 else 0)+(if shoeStyle=="focus" then 2 else 0) else 0
-	pr.castReady=s.now+20-(crown(pr).recharge or 0)-(if style=="focus" then 5 else 0)-cloud
+	local pet,petLevel=petOf(pr)
+	local fox=if pet=="fox" then (if petLevel>1 then 3 else 2) else 0
+	pr.castReady=s.now+20-(crown(pr).recharge or 0)-(if style=="focus" then 5 else 0)-cloud-fox
 	local duration=(if id=="frost" then 5 else 3)+crown(pr).cast+(if level>1 then (if id=="frost" then 1 else .6) else 0)
 	for _,e in ipairs(targets) do
 		if id=="starburst" then
@@ -365,7 +374,12 @@ end
 local function lights(pr,e)
 	local charm,level,style=gear(pr,"charm")
 	local lane,pos=C.pad(pr.post)
+	if petOf(pr)=="fox" and e.lane==lane and math.abs(e.pos-pos)<=.2 then return true end
 	return charm=="lantern" and e.lane==lane and math.abs(e.pos-pos)<=(if style=="reach" then .43 elseif level>1 then .34 else .26)
+end
+-- Dream Weaver: a sleeping foe it put to sleep takes extra damage from everything.
+local function dreamy(s,e)
+	return if e.dream and (e.asleep or 0)>s.now then e.dream else 1
 end
 local function revealed(s,e)
 	local def=C.enemy[e.kind]
@@ -418,7 +432,7 @@ end
 -- strongest help counts.
 local function princessHelp(s,pad,t)
 	local lane,pos=C.pad(pad)
-	local help={interval=1,power=1,splash=0,stall=0}
+	local help={interval=1,power=1,splash=0,stall=0,range=1,burn=0}
 	for _,pr in ipairs(present(s)) do
 		local pl,pp=C.pad(pr.post)
 		local nearPost=lane==pl and math.abs(pos-pp)<=.13
@@ -429,6 +443,9 @@ local function princessHelp(s,pad,t)
 		end
 		help.interval=math.min(help.interval,mult)
 		if nearPost then help.power=math.max(help.power,crown(pr).damage or 1) end
+		local pet,petLevel=petOf(pr)
+		if nearPost and pet=="kitten" then help.range=math.max(help.range,if petLevel>1 then 1.12 else 1.08) end
+		if nearPost and pet=="dragon" then help.burn=math.max(help.burn,if petLevel>1 then 7 else 4) end
 		local dress,level,style=gear(pr,"dress")
 		if postAura(s,pr,pad,dress,level,style) then
 			if t.kind=="mage" and dress=="starlight" then help.splash=math.max(help.splash,.035+(if level>1 then .018 else 0)+(if style=="focus" then .03 else 0)) end
@@ -448,6 +465,8 @@ local function attack(s,pad,t)
 	-- Towers on the back plots where the roads meet cover both roads.
 	local mode=t.mode or "first"
 	local both=C.coversBoth(pad)
+	local help=princessHelp(s,pad,t)
+	local reach=st.range*help.range
 	local function better(e,b)
 		if mode=="last" then return e.pos<b.pos
 		elseif mode=="strong" then return e.hp>b.hp or (e.hp==b.hp and e.pos>b.pos)
@@ -455,7 +474,7 @@ local function attack(s,pad,t)
 		else return e.pos>b.pos end
 	end
 	for _,e in ipairs(s.enemies) do
-		if e.hp>0 and (e.lane==lane or both) and math.abs(e.pos-pos)<=st.range and (def.reveal or revealed(s,e)) and canHit(def,e) then
+		if e.hp>0 and (e.lane==lane or both) and math.abs(e.pos-pos)<=reach and (def.reveal or revealed(s,e)) and canHit(def,e) then
 			table.insert(candidates,e)
 			local foe=C.enemy[e.kind]
 			local priority=def.airFirst and (foe.flying or foe.unblockable)
@@ -464,7 +483,6 @@ local function attack(s,pad,t)
 		end
 	end
 	if not best then return end
-	local help=princessHelp(s,pad,t)
 	local speed,might=bellBoost(s,pad)
 	local interval=st.interval*speed*help.interval
 	local power=might*(if def.family=="damage" and nodes(s,t).rosesteel then 1.1 else 1)*help.power
@@ -473,7 +491,13 @@ local function attack(s,pad,t)
 	t.target=best.id
 	local function damage(e,amount)
 		if exposed(s,e) then amount*=1.25 end
-		e.hp-=amount*power
+		e.hp-=amount*power*dreamy(s,e)
+		if help.burn>0 then
+			-- Ember: a hit sets the foe alight for 3 seconds (the hottest burn counts).
+			if (e.burnUntil or 0)<=s.now then e.burnDps=0 end
+			e.burnUntil=s.now+3
+			e.burnDps=math.max(e.burnDps or 0,help.burn)
+		end
 		e.flash=s.now+.22
 		s.prettyHits+=1
 	end
@@ -588,7 +612,7 @@ local function squads(s,dt)
 			-- Knights strike the frontmost foe they hold.
 			table.sort(held,function(a,b) return a.pos>b.pos end)
 			local front=held[1]
-			front.hp-=#alive*st.knightDamage*troopPower(s,t)*might*dt
+			front.hp-=#alive*st.knightDamage*troopPower(s,t)*might*dt*dreamy(s,front)
 			front.flash=s.now+.15
 			-- Held foes strike back; ogres smash every knight.
 			for _,e in ipairs(held) do
@@ -630,12 +654,63 @@ local function charges(s,dt)
 			if c.hits>0 and e.hp>0 and e.lane==c.lane and not c.struck[e.id] and not C.enemy[e.kind].flying and math.abs(e.pos-c.pos)<=.02 then
 				c.struck[e.id]=true
 				c.hits-=1
-				e.hp-=c.damage*(if C.enemy[e.kind].armored and not c.pierce then .6 else 1)
+				e.hp-=c.damage*(if C.enemy[e.kind].armored and not c.pierce then .6 else 1)*dreamy(s,e)
 				e.flash=s.now+.22
 				s.prettyHits+=1
 			end
 		end
 		if c.hits<=0 or c.pos<=0 then table.remove(s.charges,i) end
+	end
+end
+
+-- Lullabies: Sleepy Sloths (and Snooze, the sloth pet) make foes drowsy. Drowsiness builds
+-- while a foe is in range and slows it by up to 60%; at full drowsiness a sloth puts it to
+-- sleep for a moment, then it stays awake for 3 seconds. Out of range it wears off.
+-- Bosses get drowsy but never fall asleep. Only a Hammock Sloth reaches flying foes.
+local function lullabies(s,dt)
+	local songs={}
+	for pad,t in pairs(s.towers) do
+		if t.kind=="sloth" then
+			local st=stats(t)
+			local lane,pos=C.pad(pad)
+			table.insert(songs,{lane=lane,pos=pos,range=st.range,rate=st.lull,sleep=st.sleep,dream=st.dream,air=st.lullAir,cap=1,both=C.coversBoth(pad)})
+		end
+	end
+	for _,pr in ipairs(present(s)) do
+		local pet,level=petOf(pr)
+		if pet=="sloth" then
+			local lane,pos=C.pad(pr.post)
+			table.insert(songs,{lane=lane,pos=pos,range=.13,rate=if level>1 then .16 else .1,sleep=0,cap=.5})
+		end
+	end
+	if #songs==0 then return end
+	for _,e in ipairs(s.enemies) do
+		if e.hp>0 then
+			local foe=C.enemy[e.kind]
+			local rate,sleep,dream,cap=0,0,nil,0
+			for _,song in ipairs(songs) do
+				if (e.lane==song.lane or song.both) and math.abs(e.pos-song.pos)<=song.range and (not foe.flying or song.air) then
+					rate=math.max(rate,song.rate)
+					cap=math.max(cap,song.cap)
+					if song.sleep>sleep then sleep=song.sleep end
+					dream=dream or song.dream
+				end
+			end
+			if foe.sleepless then cap=math.min(cap,.7) end
+			local awake=(e.asleep or 0)<=s.now
+			if rate>0 and awake and (e.wakeful or 0)<=s.now then
+				e.drowsy=math.min(cap,(e.drowsy or 0)+rate*dt)
+				if e.drowsy>=1 and sleep>0 then
+					e.asleep=s.now+sleep
+					e.wakeful=e.asleep+3
+					e.drowsy=0
+					e.dream=dream
+					s.naps=(s.naps or 0)+1
+				end
+			elseif rate==0 or not awake then
+				e.drowsy=math.max(0,(e.drowsy or 0)-.35*dt)
+			end
+		end
 	end
 end
 
@@ -682,21 +757,30 @@ function M.tick(s,dt)
 	end
 	squads(s,dt)
 	charges(s,dt)
+	lullabies(s,dt)
+	-- Ember's burn.
+	for _,e in ipairs(s.enemies) do
+		if (e.burnUntil or 0)>s.now and e.hp>0 then e.hp-=(e.burnDps or 0)*dt end
+	end
 	-- Mirror Healers mend nearby foes.
 	for _,h in ipairs(s.enemies) do
-		if h.hp>0 and C.enemy[h.kind].healer then
+		if h.hp>0 and C.enemy[h.kind].healer and (h.asleep or 0)<=s.now then
 			for _,e in ipairs(s.enemies) do
 				if e~=h and e.hp>0 and e.lane==h.lane and math.abs(e.pos-h.pos)<=.07 then e.hp=math.min(e.maxHp,e.hp+6*dt) end
 			end
 		end
 	end
 	local copies={}
+	local splits={}
 	local team=present(s)
 	for i=#s.enemies,1,-1 do
 		local e=s.enemies[i]
 		if e.hp<=0 then
 			-- Every princess earns the bounty.
 			for _,pr in ipairs(team) do pr.crowns+=C.enemy[e.kind].bounty+wish(pr) end
+			-- A Gumdrop Mama pops into Gumdrop Babies where she stood.
+			local split=C.enemy[e.kind].split
+			if split then table.insert(splits,{kind=split.kind,n=split.n,lane=e.lane,pos=e.pos}) end
 			table.remove(s.enemies,i)
 		else
 			if e.kind=="witch" and not e.copied and (e.copyAt or e.pos>=.30) then
@@ -711,6 +795,7 @@ function M.tick(s,dt)
 			local modifier=if e.blockedBy then 0
 				elseif flying then 1
 				elseif e.root>s.now then 0 elseif e.frozen>s.now then .44 elseif (e.deepSlow or 0)>s.now then .56 elseif e.slow>s.now then .68 else 1
+			if (e.asleep or 0)>s.now then modifier=0 else modifier*=1-.6*(e.drowsy or 0) end
 			e.pos+=C.enemy[e.kind].speed*dt*modifier
 			if e.pos>=1 then
 				local loss=if e.kind=="witch" then 5 elseif e.kind=="echo" or e.kind=="ogre" then 2 else 1
@@ -722,6 +807,9 @@ function M.tick(s,dt)
 		end
 	end
 	for _,x in ipairs(copies) do spawn(s,"echo",x.lane,x.pos) end
+	for _,x in ipairs(splits) do
+		for k=1,x.n do spawn(s,x.kind,x.lane,math.max(0,x.pos-(k-1)*.012)) end
+	end
 	if s.gate==0 then s.phase="lost"; return end
 	if s.spawnIndex>#s.queue and #s.enemies==0 then
 		s.cleared=s.wave
@@ -745,7 +833,8 @@ function M.view(s,key)
 	local boss=nil
 	for _,e in ipairs(s.enemies) do
 		local show=revealed(s,e)
-		local status=if e.root>s.now then "root" elseif e.frozen>s.now then "frost" elseif e.slow>s.now then "slow" else nil
+		local status=if (e.asleep or 0)>s.now then "sleep" elseif e.root>s.now then "root" elseif e.frozen>s.now then "frost"
+			elseif (e.burnUntil or 0)>s.now then "burn" elseif e.slow>s.now then "slow" elseif (e.drowsy or 0)>=.2 then "drowsy" else nil
 		table.insert(eview,{id=e.id,kind=if show then e.kind else "foot",lane=e.lane,pos=e.pos,
 			hp=if show then e.hp/e.maxHp else 1,hidden=not show,flash=e.flash>s.now,
 			slow=status~=nil,status=status,held=e.blockedBy~=nil})

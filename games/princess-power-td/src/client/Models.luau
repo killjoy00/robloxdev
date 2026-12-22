@@ -793,6 +793,148 @@ function builders.griffin(m, info, big, tint, tier, path)
 	banner(m, at(0, 3, -2.75), 1.2, 1.6, tint)
 end
 
+-- Sleepy eyes: two closed, smiling arcs on a round head facing -Z.
+local function sleepyEyes(m, c, r, spread, y, color, inset)
+	for side = -1, 1, 2 do
+		local cf = onHead(c, r, side * (spread or .34), y or .05, inset or 1.01)
+		for k = -1, 1, 2 do
+			block(m, cf * CFrame.new(k * r * .1, -math.abs(k) * r * .025, 0) * CFrame.Angles(0, 0, math.rad(k * 24)), Vector3.new(r * .22, r * .07, r * .06), color or pupil)
+		end
+	end
+end
+-- A chibi sloth's head at c (radius r), facing -Z: a pale face mask with dark stripes
+-- running down from the eyes (a sloth's "smile mask"), sleepy cream eyes on the stripes,
+-- rosy cheeks, a button nose and a happy smile.
+local function slothHead(m, c, r, coat)
+	ball(m, CFrame.new(c), 2 * r, coat)
+	-- The face plate sits on the front of the head (its rim stays in front of the head's
+	-- curve), and the stripes, eyes, nose and mouth sit on the plate.
+	ball(m, onHead(c, r, 0, -.08, .96), Vector3.new(1.56 * r, 1.24 * r, .3 * r), cream)
+	for side = -1, 1, 2 do
+		ball(m, onHead(c, r, side * .3, -.02, 1.15) * CFrame.Angles(0, 0, math.rad(side * -28)), Vector3.new(.66 * r, .34 * r, .08 * r), hex("4E3A2E"))
+		ball(m, onHead(c, r, side * .6, -.34, 1.16), Vector3.new(.28 * r, .16 * r, .06 * r), blush)
+	end
+	sleepyEyes(m, c, r, .3, 0, cream, 1.2)
+	ball(m, onHead(c, r, 0, -.18, 1.16), Vector3.new(.24 * r, .17 * r, .1 * r), pupil)
+	local mc = onHead(c, r, 0, -.4, 1.2)
+	for side = -1, 1, 2 do
+		block(m, mc * CFrame.new(side * r * .08, 0, 0) * CFrame.Angles(0, 0, math.rad(side * 25)), Vector3.new(r * .18, r * .045, r * .05), mouthColor)
+	end
+end
+
+-- A copy of a pet's plush mesh (once the server has loaded it), height studs tall, its
+-- parts moved into m with its bottom centre at cf; nil until then. Each part gently
+-- breathes (info.bob).
+local function plushPet(m, info, id, cf, height)
+	local meshes = RS:FindFirstChild("PetMeshes")
+	local mesh = meshes and meshes:FindFirstChild(id)
+	if not mesh then return nil end
+	local copy = mesh:Clone()
+	copy:ScaleTo(copy:GetScale() * height / copy:GetExtentsSize().Y)
+	copy:PivotTo(cf)
+	for _, d in ipairs(copy:GetChildren()) do
+		if d:IsA("BasePart") then
+			d.Parent = m
+			table.insert(info.bob, {part = d, cf = d.CFrame, amp = .08, speed = 1.3})
+		end
+	end
+	copy:Destroy()
+	return true
+end
+
+function builders.sloth(m, info, big, tint, tier, path)
+	-- A flowering tree with a sleepy sloth on its branch, humming a lullaby: Snooze's plush
+	-- napping on her cloud once it has loaded, else a sloth hanging by her arms. Tier 2: a
+	-- bigger sloth (and on the stand-in, a nightcap). Dream Weaver: dream stars and a
+	-- crescent moon. Hammock Sloth: she naps in a striped hammock instead.
+	local coat = hex("8E7A6B")
+	cyl(m, at(0, .45, 0), .9, 7, cream)
+	cyl(m, at(0, .95, 0), .15, 7.2, ink.gold)
+	for i = 0, 5 do flower(m, at(math.cos(i) * 2.9, 1.08, math.sin(i) * 2.9) * CFrame.Angles(math.rad(-90), 0, 0), .9, if i % 2 == 0 then pink else hex("FFE7A0")) end
+	local trunk = Vector3.new(2, 1, 1.4)
+	cyl(m, CFrame.new(trunk + Vector3.new(0, 3.4, 0)), 6.8, 1.2, ink.wood)
+	for _, b in ipairs({{0, 7.4, 0, 3.6}, {-1.3, 6.7, -.4, 2.6}, {1.2, 6.9, .4, 2.6}, {0, 8.4, .2, 2.4}}) do
+		ball(m, CFrame.new(trunk + Vector3.new(b[1], b[2], b[3])), b[4], if b[4] > 3 then ink.leaf else ink.leafDark)
+	end
+	for _, p in ipairs({{-1.2, 7.6, -1.2}, {1.1, 7.9, -1}, {.2, 8.9, -.8}, {-.4, 6.6, -1.6}}) do
+		ball(m, CFrame.new(trunk + Vector3.new(p[1], p[2], p[3])), .55, pink)
+	end
+	local s = if big then 1.15 else 1
+	local headC, plush
+	if path == "b" then
+		-- The hammock, slung from the trunk to a little post, and her in it.
+		local post = Vector3.new(-2.6, 1, -.6)
+		cyl(m, CFrame.new(post + Vector3.new(0, 2, 0)), 4, .45, ink.wood)
+		local a, b = trunk + Vector3.new(0, 3.4, 0), post + Vector3.new(0, 3.4, 0)
+		local mid = (a + b) / 2 - Vector3.new(0, 1.1, 0)
+		local look = CFrame.lookAt(mid, b)
+		for k = -1, 1 do
+			ball(m, look * CFrame.new(k * .5, 0, k * .2), Vector3.new(.9, .35, 3.4), if k == 0 then hex("FFF4EA") else tint:Lerp(pink, .3))
+		end
+		spike(m, a, ((mid + Vector3.new(0, .3, 0)) - a).Unit, ((mid - a).Magnitude), .1, hex("FFF4EA"))
+		spike(m, b, ((mid + Vector3.new(0, .3, 0)) - b).Unit, ((mid - b).Magnitude), .1, hex("FFF4EA"))
+		plush = plushPet(m, info, "sloth", CFrame.new(mid), 2.6 * s)
+		headC = mid + Vector3.new(0, 2.1 * s, 0)
+	end
+	if path == "b" and not plush then
+		local post = Vector3.new(-2.6, 1, -.6)
+		local a, b = trunk + Vector3.new(0, 3.4, 0), post + Vector3.new(0, 3.4, 0)
+		local mid = (a + b) / 2 - Vector3.new(0, 1.1, 0)
+		ball(m, CFrame.new(mid + Vector3.new(0, .55, 0)), Vector3.new(1.5, 1.1, 2) * s, coat)
+		headC = mid + Vector3.new(0, 1.2 * s, -.9 * s)
+		slothHead(m, headC, .72 * s, coat)
+		for side = -1, 1, 2 do
+			ball(m, CFrame.new(mid + Vector3.new(side * .75, .7, -.4)) * CFrame.Angles(math.rad(60), 0, 0), Vector3.new(.35, .9, .35) * s, coat)
+		end
+	end
+	if path ~= "b" then
+		-- The branch, and her napping on it.
+		local branchFrom = trunk + Vector3.new(0, 5.6, 0)
+		local dir = Vector3.new(-1, .06, -.3).Unit
+		spike(m, branchFrom, dir, 3.6, .55, ink.wood)
+		local seat = branchFrom + dir * 3.3 - Vector3.new(0, .8, 0)
+		plush = plushPet(m, info, "sloth", CFrame.new(seat), 3 * s)
+		headC = seat + Vector3.new(0, 2.4 * s, 0)
+	end
+	if path ~= "b" and not plush then
+		-- Hanging from the branch by both arms.
+		local branchFrom = trunk + Vector3.new(0, 5.6, 0)
+		local dir = Vector3.new(-1, .06, -.3).Unit
+		local grip = branchFrom + dir * 2.6
+		local body = grip + Vector3.new(0, -2.1 * s, 0)
+		ball(m, CFrame.new(body), Vector3.new(1.6, 2, 1.4) * s, coat)
+		ball(m, CFrame.new(body + Vector3.new(0, -.1, -.5 * s)), Vector3.new(1, 1.3, .6) * s, coat:Lerp(cream, .45))
+		for side = -1, 1, 2 do
+			spike(m, body + Vector3.new(side * .55 * s, .7 * s, 0), ((grip + Vector3.new(side * .35, 0, 0)) - (body + Vector3.new(side * .55 * s, .7 * s, 0))).Unit, 1.7 * s, .38 * s, coat)
+			for k = -1, 1 do ball(m, CFrame.new(grip + Vector3.new(side * .35 + k * .1, .15, -.12)), .14, cream) end
+			ball(m, CFrame.new(body + Vector3.new(side * .5 * s, -1 * s, -.1)), Vector3.new(.45, .7, .45) * s, coat)
+		end
+		headC = body + Vector3.new(0, .3 * s, -1 * s)
+		slothHead(m, headC, .72 * s, coat)
+	end
+	if tier and tier >= 2 and not plush then
+		-- A nightcap with a pom-pom.
+		local capBase = CFrame.new(headC + Vector3.new(0, .55 * s, .1)) * CFrame.Angles(0, 0, math.rad(-20))
+		cone(m, capBase, 1.2 * s, 1.35 * s, 4, tint:Lerp(hex("A7C7FF"), .5))
+		ball(m, capBase * CFrame.new(0, 1.25 * s, 0), .4 * s, ink.white)
+	end
+	-- Zz bubbles drifting up from her.
+	for i = 1, 3 do
+		local z = ball(m, CFrame.new(headC + Vector3.new(.6 + i * .35, .6 + i * .55, -.2)), .22 + i * .1, hex("D9CCFF"), {Material = Enum.Material.Neon, Transparency = .2})
+		table.insert(info.bob, {part = z, cf = z.CFrame, amp = .25, speed = 1.6, phase = i})
+	end
+	if path == "a" then
+		for i = 1, (if big then 3 else 2) do
+			local star = ball(m, at(2.2, 6, 0), .45, hex("C9B8FF"), neon)
+			table.insert(info.orbit, {part = star, center = Vector3.new(0, 6.2, 0), r = 2.8, speed = .8, phase = i * 2.1})
+		end
+		local moonC = trunk + Vector3.new(0, 9.6, 0)
+		ball(m, CFrame.new(moonC), Vector3.new(1.3, 1.3, .35), hex("FFF1B8"), neon)
+		ball(m, CFrame.new(moonC + Vector3.new(.38, .2, -.05)), Vector3.new(1.05, 1.05, .45), ink.leaf)
+	end
+	info.top = ball(m, CFrame.new(trunk + Vector3.new(0, 9, 0)), .4, hex("FFD9EC"), {Transparency = .2})
+end
+
 -- Returns model, info. info.top is where shots start; info.aim/bob/orbit animate.
 function Models.tower(kind, tier, path)
 	local def = C.towers[kind]
@@ -1082,6 +1224,39 @@ function enemyBuilders.healer(m, info, base)
 	light.Parent = heart
 	info.lift, info.ground, info.top = .4, 2.6, 2.8
 end
+-- Gumdrops: wobbly, sugar-dusted jelly drops with big eyes, a bow and little feet. The
+-- Mama carries a baby on her head and pops into three Gumdrop Babies.
+local function gumdrop(m, info, base, s, mama)
+	local jelly = {Material = Enum.Material.SmoothPlastic, Reflectance = .12}
+	info.body = ball(m, CFrame.identity, Vector3.new(2.8, 2.4, 2.8) * s, base, jelly)
+	ball(m, at(0, .85 * s, 0), Vector3.new(1.9, 1.5, 1.9) * s, base:Lerp(ink.white, .12), jelly)
+	ball(m, at(-.45 * s, .75 * s, -.85 * s), Vector3.new(.55, .35, .2) * s, ink.white, {Material = Enum.Material.Neon, Transparency = .35})
+	for i = 0, 13 do
+		local a, h = i * 2.39996, ((i * 37) % 10) / 10
+		local dir = Vector3.new(math.cos(a), .2 + h * .9, math.sin(a)).Unit
+		ball(m, CFrame.new(dir * Vector3.new(1.35, 1.15, 1.35) * s), .16 * s, if i % 3 == 0 then hex("FFF6B0") else ink.white, neon)
+	end
+	face(m, Vector3.new(0, .05 * s, 0), 1.25 * s, {mouth = if mama then "smile" else "o", lashes = mama})
+	local bowC = at(.75 * s, 1.15 * s, -.2 * s)
+	for side = -1, 1, 2 do
+		ball(m, bowC * CFrame.new(side * .3 * s, 0, 0) * CFrame.Angles(0, 0, math.rad(side * 25)), Vector3.new(.55, .38, .2) * s, if mama then hex("FFF1A8") else hex("A8E6FF"))
+	end
+	ball(m, bowC, .2 * s, ink.white)
+	for side = -1, 1, 2 do
+		local foot = ball(m, at(side * .6 * s, -1.05 * s, -.2 * s), Vector3.new(.6, .35, .75) * s, base:Lerp(ink.dark, .12), jelly)
+		table.insert(info.bob, {part = foot, cf = foot.CFrame, amp = .25, speed = (if mama then 7 else 12), phase = if side > 0 then 0 else math.pi})
+	end
+	if mama then
+		-- A baby riding on top.
+		local babyC = Vector3.new(-.2, 1.9 * s, .2)
+		local baby = ball(m, CFrame.new(babyC), Vector3.new(1, .85, 1), hex("FFC9E2"), jelly)
+		face(m, babyC + Vector3.new(0, 0, 0), .46, {mouth = "o", eye = .6})
+		table.insert(info.bob, {part = baby, cf = baby.CFrame, amp = .12, speed = 6})
+	end
+	info.ground, info.top = 1.25 * s, (if mama then 2.9 else 1.6) * s
+end
+function enemyBuilders.gumdrop(m, info, base) gumdrop(m, info, base, 1, true) end
+function enemyBuilders.gumbaby(m, info, base) gumdrop(m, info, base, .55, false) end
 function enemyBuilders.hidden(m, info, base)
 	-- A disguised foe: a misty bubble with faint eyes peeking out.
 	info.body = ball(m, CFrame.identity, 3, base, {Material = Enum.Material.Glass, Transparency = .55})
@@ -1257,6 +1432,236 @@ function Models.animate(info, root, t, aimAt)
 			for _, pr in ipairs(f.parts) do pr[1].CFrame = cf * pr[2] end
 		end
 	end
+end
+
+-- Pets ------------------------------------------------------------------------------
+-- Each pet sits about 2.2 studs tall at the origin, facing -Z, in a chibi sitting pose: a
+-- big head with glossy sparkly eyes, a round body, paws with toe pads, a tail or wings that
+-- move, and its own accessory. info.fly: it hovers beside her shoulder instead of trotting
+-- at her heels.
+local function bow(m, cf, s, color)
+	for side = -1, 1, 2 do
+		ball(m, cf * CFrame.new(side * .16 * s, 0, 0) * CFrame.Angles(0, 0, math.rad(side * 28)), Vector3.new(.3, .2, .12) * s, color)
+		ball(m, cf * CFrame.new(side * .1 * s, -.14 * s, 0) * CFrame.Angles(0, 0, math.rad(side * -20)), Vector3.new(.08, .2, .06) * s, color)
+	end
+	ball(m, cf, .11 * s, color:Lerp(ink.white, .35))
+end
+local function toeBeans(m, cf, s)
+	ball(m, cf, Vector3.new(.13, .09, .04) * s, pink)
+	for k = -1, 1 do ball(m, cf * CFrame.new(k * .07 * s, .07 * s, 0), Vector3.new(.05, .05, .03) * s, pink) end
+end
+local function collar(m, y, z, d, color, charm)
+	cyl(m, at(0, y, z), .13, d, color)
+	if charm == "bell" then
+		ball(m, at(0, y - .1, z - d * .48), .17, ink.gold, {Material = Enum.Material.Metal})
+	elseif charm == "heart" then
+		heart(m, at(0, y - .1, z - d * .5), .22, ink.gold, {Material = Enum.Material.Metal})
+	end
+end
+
+local petBuilders = {}
+function petBuilders.bunny(m, info, coat)
+	local light, inner = coat:Lerp(ink.white, .6), pink
+	ball(m, at(0, .6, .12), Vector3.new(1.15, 1.08, 1.25), coat)
+	ball(m, at(0, .55, -.3), Vector3.new(.68, .72, .42), light)
+	for side = -1, 1, 2 do
+		ball(m, at(side * .42, .14, -.2), Vector3.new(.42, .26, .8), coat)
+		toeBeans(m, at(side * .42, .14, -.61) * CFrame.Angles(math.rad(-80), 0, 0), 1)
+		ball(m, at(side * .22, .38, -.47), Vector3.new(.24, .32, .24), coat)
+	end
+	local tail = ball(m, at(0, .5, .78), .48, ink.white)
+	table.insert(info.bob, {part = tail, cf = tail.CFrame, amp = .05, speed = 7})
+	local c, r = Vector3.new(0, 1.42, -.12), .62
+	ball(m, CFrame.new(c), 2 * r, coat)
+	for side = -1, 1, 2 do ball(m, CFrame.new(c + Vector3.new(side * .33, -.24, -.3)), Vector3.new(.5, .38, .4), coat) end
+	-- One ear up, one flopped over.
+	local up = CFrame.new(c + Vector3.new(-.24, .78, .04)) * CFrame.Angles(math.rad(-6), 0, math.rad(8))
+	local flop = CFrame.new(c + Vector3.new(.3, .52, .06)) * CFrame.Angles(0, 0, math.rad(-62)) * CFrame.new(0, .42, 0)
+	for i, cf in ipairs({up, flop}) do
+		local ear = ball(m, cf, Vector3.new(.34, 1.1, .22), coat)
+		ball(m, cf * CFrame.new(0, -.02, -.07), Vector3.new(.17, .8, .1), inner)
+		if i == 1 then table.insert(info.bob, {part = ear, cf = ear.CFrame, amp = .05, speed = 2.2, roll = true}) end
+	end
+	bow(m, CFrame.new(c + Vector3.new(-.26, .58, -.2)), 1.1, hex("FF8FB8"))
+	face(m, c, r, {eye = .62, spread = .36, eyeY = .1, nose = pink, mouth = "smile", lashes = true})
+	for side = -1, 1, 2 do block(m, onHead(c, r, side * .045, -.5, .96), Vector3.new(.08, .1, .04), ink.white) end
+end
+function petBuilders.puppy(m, info, coat)
+	local light, dark = coat:Lerp(ink.white, .6), coat:Lerp(ink.dark, .3)
+	ball(m, at(0, .6, .14), Vector3.new(1.15, 1.05, 1.15), coat)
+	ball(m, at(0, .62, -.28), Vector3.new(.72, .8, .42), light)
+	for side = -1, 1, 2 do
+		ball(m, at(side * .42, .2, .06), Vector3.new(.45, .36, .62), coat)
+		ball(m, at(side * .23, .3, -.38), Vector3.new(.26, .55, .26), coat)
+		ball(m, at(side * .23, .07, -.46), Vector3.new(.3, .17, .36), light)
+		toeBeans(m, at(side * .23, .1, -.64) * CFrame.Angles(math.rad(-60), 0, 0), .9)
+	end
+	local tail = ball(m, at(0, .95, .72) * CFrame.Angles(math.rad(35), 0, 0), Vector3.new(.2, .62, .2), coat)
+	table.insert(info.bob, {part = tail, cf = tail.CFrame, amp = .45, speed = 10, flap = true})
+	collar(m, 1.02, -.02, .98, hex("E9576F"), "heart")
+	local c, r = Vector3.new(0, 1.5, -.18), .64
+	ball(m, CFrame.new(c), 2 * r, coat)
+	ball(m, onHead(c, r, .36, .12, .9), Vector3.new(.5 * r, .48 * r, .25 * r), dark)
+	for side = -1, 1, 2 do
+		local ear = ball(m, CFrame.new(c + Vector3.new(side * .64, -.08, .08)) * CFrame.Angles(0, 0, math.rad(side * 22)), Vector3.new(.3, .82, .55), dark)
+		table.insert(info.bob, {part = ear, cf = ear.CFrame, amp = .08, speed = 3, flap = true, phase = side})
+	end
+	muzzle(m, c, r, coat)
+	ball(m, onHead(c, r, 0, -.62, .78), Vector3.new(.2 * r, .2 * r, .1 * r), hex("FF7FA8"))
+	face(m, c, r, {eye = .6, eyeY = .16, mouth = "none"})
+end
+function petBuilders.kitten(m, info, coat)
+	local white, stripe = hex("FFF8F2"), coat:Lerp(hex("A8562E"), .5)
+	ball(m, at(0, .58, .1), Vector3.new(1.05, 1, 1.05), coat)
+	ball(m, at(0, .6, -.26), Vector3.new(.62, .76, .4), white)
+	for side = -1, 1, 2 do
+		ball(m, at(side * .4, .22, .08), Vector3.new(.45, .4, .55), coat)
+		ball(m, at(side * .21, .3, -.36), Vector3.new(.24, .52, .24), coat)
+		ball(m, at(side * .21, .07, -.43), Vector3.new(.29, .16, .34), white)
+		for k = 0, 1 do block(m, at(side * .21, .32 + k * .14, -.47), Vector3.new(.22, .04, .04), stripe) end
+	end
+	-- A tail curling up behind her, with a white tip.
+	local tail = {}
+	for i = 0, 5 do
+		local a = i / 5
+		table.insert(tail, ball(m, at(math.sin(a * 2.4) * .3, .25 + a * 1.05, .62 + math.sin(a * 3) * .2), .26 - a * .02, if i == 5 then white else (if i % 2 == 0 then coat else stripe)))
+	end
+	for i, p in ipairs(tail) do table.insert(info.bob, {part = p, cf = p.CFrame, amp = .03 * i, speed = 3, phase = -i * .6}) end
+	collar(m, .98, -.02, .9, hex("7FB8FF"), "bell")
+	local c, r = Vector3.new(0, 1.44, -.15), .64
+	ball(m, CFrame.new(c), 2 * r, coat)
+	for side = -1, 1, 2 do catEar(m, c, r, side, coat) end
+	for k = -1, 1 do block(m, onHead(c, r, k * .14, .55, 1) * CFrame.Angles(0, 0, math.rad(k * 12)), Vector3.new(.06, .26, .06), stripe) end
+	ball(m, onHead(c, r, 0, -.34, .84), Vector3.new(.7 * r, .42 * r, .4 * r), white)
+	for side = -1, 1, 2 do
+		for k = -1, 1, 2 do
+			block(m, onHead(c, r, side * .5, -.26 + k * .05, 1) * CFrame.new(side * .26 * r, 0, 0) * CFrame.Angles(0, 0, math.rad(side * k * 12)), Vector3.new(.5 * r, .03, .03), pupil)
+		end
+	end
+	face(m, c, r, {eye = .64, spread = .37, eyeY = .1, nose = pink, mouth = "smile", lashes = true})
+end
+function petBuilders.fox(m, info, coat)
+	local white, sock = hex("FFF8F2"), hex("5A3B34")
+	ball(m, at(0, .6, .14), Vector3.new(1.05, .98, 1.2), coat)
+	ball(m, at(0, .62, -.28), Vector3.new(.62, .72, .4), white)
+	for side = -1, 1, 2 do
+		ball(m, at(side * .4, .22, .12), Vector3.new(.42, .38, .58), coat)
+		ball(m, at(side * .4, .06, -.08), Vector3.new(.26, .14, .32), sock)
+		ball(m, at(side * .21, .28, -.36), Vector3.new(.22, .5, .22), sock)
+		ball(m, at(side * .21, .06, -.43), Vector3.new(.26, .14, .3), sock)
+	end
+	-- A huge fluffy tail with a white tip.
+	local parts = {}
+	for i, t in ipairs({{0, .45, .72, .62}, {.12, .78, .98, .78}, {.18, 1.12, 1.08, .74}}) do
+		table.insert(parts, ball(m, at(t[1], t[2], t[3]), Vector3.new(t[4] * .9, t[4], t[4] * 1.1), coat))
+	end
+	table.insert(parts, ball(m, at(.2, 1.42, 1.05), .58, white))
+	for i, p in ipairs(parts) do table.insert(info.bob, {part = p, cf = p.CFrame, amp = .04 * i, speed = 2.4, phase = -i * .7}) end
+	-- A green bandana.
+	cyl(m, at(0, .98, -.04), .14, .92, hex("7FCB8E"))
+	wedge(m, at(0, .82, -.46) * CFrame.Angles(math.rad(180), 0, 0), Vector3.new(.42, .3, .1), hex("7FCB8E"))
+	local c, r = Vector3.new(0, 1.4, -.2), .6
+	ball(m, CFrame.new(c), 2 * r, coat)
+	for side = -1, 1, 2 do
+		local ear = CFrame.new(c + Vector3.new(side * .36, .48, .05)) * CFrame.Angles(0, 0, math.rad(-side * 14))
+		cone(m, ear, .8, .5, 5, coat)
+		cone(m, ear * CFrame.new(0, .05, -.1), .5, .28, 3, white)
+		ball(m, ear * CFrame.new(0, .72, 0), .16, sock)
+		ball(m, CFrame.new(c + Vector3.new(side * .44, -.3, -.12)), Vector3.new(.46, .36, .36), white)
+	end
+	local snout = onHead(c, r, 0, -.32, .82)
+	ball(m, snout, Vector3.new(.5, .36, .62), white)
+	ball(m, snout * CFrame.new(0, .04, -.3), Vector3.new(.16, .12, .12), pupil)
+	face(m, c, r, {eye = .6, spread = .36, eyeY = .12, mouth = "none", lashes = true})
+end
+function petBuilders.sloth(m, info, coat)
+	-- Snooze hugs a star pillow on a little pastel cloud, in her nightcap.
+	for i, p in ipairs({{0, 0, 0, 1.7}, {-.75, -.05, .1, 1.15}, {.75, -.05, .1, 1.15}, {0, -.1, .62, 1.05}, {0, -.1, -.55, 1.05}, {-.5, .05, -.4, .8}, {.5, .05, .45, .8}}) do
+		local puff = ball(m, at(p[1], p[2], p[3]), Vector3.new(p[4], p[4] * .58, p[4]), if i % 3 == 0 then hex("F1E6FF") else ink.white)
+		if i == 1 then table.insert(info.bob, {part = puff, cf = puff.CFrame, amp = .04, speed = 2}) end
+	end
+	local belly = coat:Lerp(cream, .5)
+	ball(m, at(0, .58, .15), Vector3.new(1.05, .85, 1.1), coat)
+	ball(m, at(0, .56, -.2), Vector3.new(.62, .6, .4), belly)
+	-- The star pillow, hugged by long arms with cream claws.
+	local star = at(0, .62, -.5)
+	ball(m, star, Vector3.new(.5, .5, .26), hex("FFE27A"))
+	for k = 0, 4 do ball(m, star * CFrame.Angles(0, 0, math.rad(k * 72)) * CFrame.new(0, .3, 0), Vector3.new(.22, .3, .2), hex("FFE27A")) end
+	for side = -1, 1, 2 do
+		ball(m, at(side * .38, .74, -.32) * CFrame.Angles(0, math.rad(-side * 35), 0), Vector3.new(.26, .26, .7), coat)
+		for k = -1, 1 do ball(m, at(side * .16 + k * .05, .78, -.62), Vector3.new(.05, .05, .14), cream) end
+		ball(m, at(side * .36, .22, -.3), Vector3.new(.26, .22, .4), coat)
+	end
+	local c, r = Vector3.new(0, 1.22, -.22), .52
+	slothHead(m, c, r, coat)
+	-- Nightcap with a pom-pom.
+	local cap = CFrame.new(c + Vector3.new(.05, .4, .05)) * CFrame.Angles(0, 0, math.rad(-24))
+	cyl(m, cap, .14, 1.02 * r * 2 * .9, hex("FFF4EA"))
+	cone(m, cap, .95, .92, 5, hex("A7C7FF"))
+	local pom = ball(m, cap * CFrame.new(0, 1, 0), .26, ink.white)
+	table.insert(info.bob, {part = pom, cf = pom.CFrame, amp = .05, speed = 2})
+	for i = 1, 2 do
+		local z = ball(m, CFrame.new(c + Vector3.new(.5 + i * .25, .35 + i * .3, -.1)), .14 + i * .05, hex("D9CCFF"), {Material = Enum.Material.Neon, Transparency = .2})
+		table.insert(info.bob, {part = z, cf = z.CFrame, amp = .15, speed = 1.4, phase = i})
+	end
+	info.fly = 1.4
+end
+function petBuilders.dragon(m, info, coat)
+	local belly, frill = cream:Lerp(coat, .2), hex("FFB6CF")
+	ball(m, at(0, .45, .1), Vector3.new(1, .95, 1.1), coat)
+	for k = 0, 2 do ball(m, at(0, .25 + k * .18, -.42 + k * .02), Vector3.new(.55 - k * .06, .17, .14), belly) end
+	for side = -1, 1, 2 do
+		ball(m, at(side * .34, .08, .04), Vector3.new(.32, .3, .42), coat)
+		ball(m, at(side * .3, .45, -.36), Vector3.new(.2, .3, .2), coat)
+		-- Bat-like wings: three little bones and a soft membrane.
+		local root = at(side * .45, .72, .2)
+		local wing = track(m, root, function()
+			ball(m, root * CFrame.new(side * .45, .12, .05) * CFrame.Angles(0, 0, math.rad(side * -20)), Vector3.new(.95, .06, .62), frill)
+			for k = -1, 1 do spike(m, root.Position, Vector3.new(side, .5 - k * .35, .15 + k * .2).Unit, .7, .07, coat) end
+		end)
+		for _, pr in ipairs(wing) do table.insert(info.bob, {part = pr[1], cf = pr[1].CFrame, amp = .45 * side, speed = 9, flap = true}) end
+	end
+	for k = 1, 4 do cone(m, at(0, .85 - k * .14, .12 + k * .14), .22, .16, 3, frill) end
+	for k = 1, 3 do ball(m, at(0, .2 - k * .03, .55 + k * .22), Vector3.one * (.32 - k * .06), coat) end
+	heart(m, at(0, .14, 1.32) * CFrame.Angles(0, math.rad(90), 0), .3, frill)
+	local c, r = Vector3.new(0, 1.08, -.26), .52
+	ball(m, CFrame.new(c), 2 * r, coat)
+	local snout = onHead(c, r, 0, -.28, .78)
+	ball(m, snout, Vector3.new(.6, .42, .55), coat:Lerp(ink.white, .25))
+	for side = -1, 1, 2 do
+		ball(m, snout * CFrame.new(side * .1, .08, -.27), .06, pupil)
+		local horn = CFrame.new(c + Vector3.new(side * .24, .42, .12)) * CFrame.Angles(math.rad(-25), 0, math.rad(-side * 18))
+		cone(m, horn, .42, .2, 4, hex("FFF1C4"))
+		ball(m, CFrame.new(c + Vector3.new(side * .52, .05, .1)) * CFrame.Angles(0, 0, math.rad(side * 30)), Vector3.new(.12, .34, .24), frill)
+	end
+	face(m, c, r, {eye = .66, spread = .38, eyeY = .14, mouth = "none"})
+	for side = -1, 1, 2 do
+		block(m, snout * CFrame.new(side * .07, -.1, -.27) * CFrame.Angles(0, 0, math.rad(side * 28)), Vector3.new(.13, .035, .04), mouthColor)
+	end
+	local spark = ball(m, snout * CFrame.new(0, .25, -.4), .12, hex("FFB067"), neon)
+	table.insert(info.bob, {part = spark, cf = spark.CFrame, amp = .08, speed = 6})
+	info.fly = 2
+end
+
+-- Prefers the pet's plush mesh (loaded by the server into ReplicatedStorage.PetMeshes,
+-- pivot at its bottom centre, facing -Z); until it arrives, the primitive pet above.
+-- info.mesh says which one you got.
+function Models.pet(id)
+	local def = C.pets[id] or C.pets.bunny
+	local meshes = RS:FindFirstChild("PetMeshes")
+	local mesh = meshes and meshes:FindFirstChild(id)
+	if mesh then
+		local m = mesh:Clone()
+		m.Name = "Pet_" .. id
+		return m, {bob = {}, orbit = {}, aim = {}, mesh = true, fly = def.fly}
+	end
+	local m = Instance.new("Model")
+	m.Name = "Pet_" .. id
+	local info = {bob = {}, orbit = {}, aim = {}}
+	;(petBuilders[id] or petBuilders.bunny)(m, info, hex(def.color))
+	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false; d.CastShadow = false end end
+	m.WorldPivot = CFrame.identity
+	return m, info
 end
 
 return Models

@@ -26,6 +26,17 @@ function P.normalize(raw)
 	p.hairColor = if type(raw.hairColor)=="string" and C.hairColors[raw.hairColor] then raw.hairColor else "chestnut"
 	local daily = dict(raw.daily)
 	p.daily = {day=int(daily.day,0,10000000), streak=int(daily.streak,0,100000)}
+	-- Pets: level per owned pet. Best-run pets follow the best run; streak pets stay once
+	-- earned (saved with a level of at least 1).
+	p.pets = {}
+	local savedPets = dict(raw.pets)
+	for _,id in ipairs(C.petOrder) do
+		local def=C.pets[id]
+		local level=int(savedPets[id],0,2)
+		local earned=if def.best then p.best>=def.best elseif def.streak then level>0 else true
+		if earned then p.pets[id]=math.max(1,level) end
+	end
+	p.pet = if type(raw.pet)=="string" and p.pets[raw.pet] then raw.pet else "bunny"
 	for _,id in ipairs(C.nodeOrder) do
 		local node=C.tree[id]
 		if dict(raw.nodes)[id] == true and (not node.need or p.nodes[node.need]) then p.nodes[id]=true end
@@ -127,6 +138,16 @@ function P.action(raw, action, id, arg, op)
 	elseif action=="hairColor" then
 		if not C.hairColors[id] then return nil,"Pick a hair color." end
 		p.hairColor=id
+	elseif action=="pet" then
+		if not C.pets[id] then return nil,"Pick a pet." end
+		if not p.pets[id] then return nil,C.petUnlock(id).." to meet "..C.pets[id].name.."." end
+		p.pet=id
+	elseif action=="petLevel" then
+		if not p.pets[id] then return nil,"Meet that pet first." end
+		if p.pets[id]>=2 then return nil,C.pets[id].name.." is already at the top level." end
+		if p.stones<C.petLevelCost then return nil,"You need more Stitchstones. You earn them by clearing waves." end
+		p.stones-=C.petLevelCost
+		p.pets[id]=2
 	elseif action=="tint" then
 		if id~="none" and not C.palettes[id] then return nil,"Pick a gown color." end
 		p.tint=if id=="none" then nil else id
@@ -145,7 +166,13 @@ function P.claimDaily(raw, today)
 	p.stones=math.min(1000000,p.stones+(reward.stones or 0))
 	p.plans=math.min(1000000,p.plans+(reward.plans or 0))
 	p.daily={day=today,streak=streak}
-	return P.normalize(p),nil,{stones=reward.stones or 0,plans=reward.plans or 0,streak=streak,day=today}
+	-- Streak pets join on the day the streak reaches them.
+	local newPet=nil
+	for _,id in ipairs(C.petOrder) do
+		local def=C.pets[id]
+		if def.streak and streak>=def.streak and not p.pets[id] then p.pets[id]=1; newPet=id end
+	end
+	return P.normalize(p),nil,{stones=reward.stones or 0,plans=reward.plans or 0,streak=streak,day=today,pet=newPet}
 end
 function P.begin(raw, token)
 	local p=P.normalize(raw)
