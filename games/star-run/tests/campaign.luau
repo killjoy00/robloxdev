@@ -25,7 +25,7 @@ local function actionFixture(id)
 end
 local w=actionFixture("wraith")
 Run.step(w,.1)
-assert(not has(w,"pulse") and #w.weaponEvents==0 and #w.friendly==1 and w.friendly[1].kind=="seeker")
+assert(not has(w,"pulse") and #w.weaponEvents==0 and #w.friendly==2 and w.friendly[1].kind=="seeker" and w.friendly[2].kind=="seeker")
 local haven=actionFixture("haven")
 Run.step(haven,.1); Run.step(haven,.1)
 assert(not has(haven,"pulse") and not has(haven,"seeker") and #haven.friendly>=2 and Run.snapshot(haven).escortCount==2)

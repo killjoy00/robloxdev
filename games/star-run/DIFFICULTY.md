@@ -42,7 +42,7 @@ Hard and Insane still matter later: a typical pilot with 30% of the Hangar wins 
 
 - Simulated pilots are a model of human mistakes, not players. SoloRunSectors and SoloRunWinRate report live flights in the same run bands (see FIRST_SESSION.md).
 - Winning campaign scores are about 9% lower than before at 40% Hangar (fewer levels), so existing campaign records are harder to beat.
-- Wraith is the weakest starting ship (about 35% wins at 10% Hangar against 44-60% for the others). Arcwing was weaker still until its spare chain jumps began striking the same target again: 44% at 10% Hangar and 72% at 30%, level with Vanguard (48% and 71%, 240 flights each).
+- Starting ships are close at 10% Hangar (44-60% wins). Wraith was at 33% until its volleys gained an extra missile that seeks a second target and its guns became 20% faster: now 48% at 10% Hangar and 76% at 30%. Vanguard is at 48% and 71%. Arcwing is at 44% and 72%, since its spare chain jumps strike the same target again. (240 flights each.)
 - The December 11 pacing study declined slower drafts because sector difficulty was not retuned with them. This version changes both together.
 - A pilot who never presses an ability usually dies about 47 seconds in, just before the first boss. Abilities are meant to matter, and First Flight teaches them.
 
