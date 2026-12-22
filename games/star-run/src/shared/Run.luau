@@ -227,7 +227,7 @@ local function gunPower(s,id)
     if (s.effects.focus or 0)>0 then p*=1.8 end
     if s.shipId=="vanguard" then p*=1+.10*s.stageClears end
     if s.shipId=="bulwark" then p*=1.15 end
-    if s.shipId=="wraith" and id=="seeker" then p*=1.35 end
+
     if s.shipId=="arcwing" and id=="arc" then p*=1.30 end
     if s.shipId=="lancer" and id=="lance" then p*=2 end
     if id~="pulse" then p*=1+.10*s.hangarDamage end
@@ -586,7 +586,7 @@ local function hitRivalMine(s,index,n)
     if b.hp<=0 then
         s.prevented+=b.damage; s.rivalMinesDestroyed+=1
         s.destroyId+=1; s.lastDestroy="light"
-        table.insert(s.destroyEvents,{id=s.destroyId,x=b.x,z=b.z,heavy=false})
+        table.insert(s.destroyEvents,{id=s.destroyId,x=b.x,z=b.z,heavy=false,kind="mine",target=b.id})
         if #s.destroyEvents>24 then table.remove(s.destroyEvents,1) end
         table.remove(s.bullets,index)
     end
@@ -695,7 +695,7 @@ local function collect(s)
             if not e.captured then
                 s.destroyId+=1
                 s.lastDestroy=(Campaign.isBoss(e.kind) or e.kind=="module" or e.rival) and "heavy" or "light"
-                table.insert(s.destroyEvents,{id=s.destroyId,x=e.x,z=e.z,heavy=s.lastDestroy=="heavy"})
+                table.insert(s.destroyEvents,{id=s.destroyId,x=e.x,z=e.z,heavy=s.lastDestroy=="heavy",kind=e.kind,target=e.id})
                 if #s.destroyEvents>24 then table.remove(s.destroyEvents,1) end
             end
             Bosses.moduleDestroyed(s,e)
@@ -1282,7 +1282,11 @@ local function fireWeapon(s,id,rank)
     if id=="seeker" then
         local target=s.beam>0 and toughest(s) or nearest(s,0,12)
         local count=1+(rank>=5 and 1 or 0)+(rank>=10 and 1 or 0)
-        for i=1,count do friendly(s,"seeker",(i-(count+1)/2)*1.1,11,target,12*p) end
+        -- Wraith carries one more missile, and its volley splits between targets.
+        local wraith=s.shipId=="wraith"
+        local others=wraith and target and nearby(s,target,60,count) or {}
+        if wraith then count+=1 end
+        for i=1,count do friendly(s,"seeker",(i-(count+1)/2)*1.1,11,i>1 and others[i-1] or target,12*p) end
         s.weaponTimers.seeker=(s.shipId=="wraith" and 1.05 or 1.45)*(s.pilotId=="hunter" and .88 or 1)
     elseif id=="arc" then
         local target=nearest(s,0,12)

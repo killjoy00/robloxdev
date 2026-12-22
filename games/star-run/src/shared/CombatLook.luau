@@ -23,13 +23,16 @@ function L.projectile(kind,affiliation,condition,contrast)
     return {size=missile and {.36,.30,1.46} or {.24,.22,.95},color=ally and {100,255,185} or special and {153,186,255} or missile and {122,226,255} or {76,226,255},shape=missile and "solid" or "round",heavy=missile}
 end
 L.Styles={
-    light={priority=1,life=.38,radius=3.6,core=1.65,segments=8,fragments=0},
-    impact={priority=1,life=.26,radius=2.0,core=.9,segments=6,fragments=0},
-    blocked={priority=2,life=.44,radius=3.5,core=.75,segments=8,fragments=0},
-    shield={priority=3,life=.68,radius=5.5,core=1.1,segments=12,fragments=6},
-    arrival={priority=3,life=.78,radius=7.8,core=1.5,segments=12,fragments=0},
-    phase={priority=4,life=.83,radius=10,core=2.7,segments=12,fragments=6},
-    boss={priority=5,life=1.25,radius=13.2,core=5.0,segments=12,fragments=6},
+    -- band is the ring thickness; glow is the faint disc inside it.
+    light={priority=1,life=.34,radius=3.2,band=.16,glow=0},
+    impact={priority=1,life=.26,radius=2.2,band=.20,glow=0},
+    cast={priority=1,life=.34,radius=5.2,band=.24,glow=.05},
+    blocked={priority=2,life=.44,radius=4.0,band=.34,glow=.10},
+    shield={priority=3,life=.68,radius=5.5,band=.40,glow=.10},
+    arrival={priority=3,life=.78,radius=7.8,band=.40,glow=.08},
+    nova={priority=3,life=.62,radius=25,band=.80,glow=.03},
+    phase={priority=4,life=.83,radius=10,band=.50,glow=.02},
+    boss={priority=5,life=.90,radius=10,band=.36,glow=0},
 }
 function L.slot(slots,style)
     local spec=assert(L.Styles[style]);local pick

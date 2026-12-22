@@ -151,6 +151,12 @@ function Client:visibility()
     local flight=s and s.run~=nil
     local inPort=not loading and not flight
     local cinema=self.transition~=nil
+    -- The flight screen covers the station, so its scenery is not drawn then.
+    -- The deck itself stays in place for the returning avatar.
+    local port=workspace:FindFirstChild("StarportOne")
+    self.scenery=self.scenery or port and port:FindFirstChild("Structure")
+    local home=not flight and port or nil
+    if self.scenery and self.scenery.Parent~=home then self.scenery.Parent=home end
     self.root.Visible=(not cinema) and (loading or flight or (inPort and self.panel))
     self.gui.Enabled=cinema or inPort
     self.backdrop.Enabled=self.root.Visible and flight==true

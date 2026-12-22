@@ -75,4 +75,17 @@ end
 local bolts,repeats=strikes("arcwing",1);assert(bolts==2 and repeats==1,"Arcwing should strike a lone target twice")
 bolts,repeats=strikes("arcwing",3);assert(bolts==2 and repeats==0,"Arcwing should still chain when it can")
 bolts=strikes("vanguard",1);assert(bolts==1,"only Arcwing repeats")
+-- Wraith fires one extra missile and splits its volley between targets.
+local function volley(ship,count)
+    local s=Run.new(78,{},ship,"rookie",nil,"standard",true)
+    s.weaponRanks={seeker=1};s.weaponTimers={seeker=0,arc=99,lance=99};s.fire=999;s.spawnIn=999;s.enemies={}
+    for i=1,count do table.insert(s.enemies,{id=9100+i,kind="fighter",x=i*6-6,z=-8,hp=9000,maxHp=9000,damage=10,interval=5,speed=.001,fire=999}) end
+    Run.step(s,.1)
+    local missiles,left,right=0,false,false
+    for _,b in ipairs(s.friendly) do if b.kind=="seeker" then missiles+=1;if b.target==9101 then left=true elseif b.target==9102 then right=true end end end
+    return missiles,left and right
+end
+local missiles,split=volley("wraith",2);assert(missiles==2 and split,"Wraith volley should split between two targets")
+missiles=volley("wraith",1);assert(missiles==2,"Wraith should send both missiles at a lone target")
+missiles=volley("vanguard",2);assert(missiles==1,"only Wraith carries the extra missile")
 return true
