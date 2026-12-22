@@ -116,7 +116,18 @@ function L.launchIntent(s)
 end
 -- Center the lobby's compact utility strip away from Roblox's upper-right
 -- player list. The compass starts at y=94, below this row.
-function L.hudHeader(width)
+-- Phones held sideways show the START RUN sign at the top center, so there the
+-- controls move to the top corners. Both columns end above the compass too.
+function L.hudHeader(width,height)
+    if height and height>0 and height<=400 and width/2-height*.4>=138 then
+        local right=width-134
+        return {
+            directory={x=14,y=12,w=120,h=42},
+            cores={x=14,y=58,w=120,h=30},
+            upgrades={x=right,y=12,w=120,h=42},
+            status={x=width-164,y=58,w=150,h=30},
+        }
+    end
     local w=math.max(0,math.min(388,width-28))
     local x=(width-w)/2
     local status=math.min(210,w)

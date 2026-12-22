@@ -112,6 +112,18 @@ for _,w in ipairs({280,320,360,390,480,568,720,900,1280,1594,1920}) do
         assert(h.directory.x+h.directory.w<w-170,"Directory enters desktop player-list region")
     end
 end
+for _,s in ipairs({{568,262},{667,317},{750,323},{844,332},{932,372},{1000,400}}) do
+    local w,height=s[1],s[2];local h=L.hudHeader(w,height)
+    for name,r in pairs(h) do
+        assert(r.x>=14 and r.x+r.w<=w-14 and r.y+r.h<94,name.." leaves the screen or meets the compass")
+        -- The sign spans about 37% of the screen height either side of center.
+        assert(r.x+r.w<w/2-height*.38 or r.x>w/2+height*.38,name.." covers the START RUN sign")
+    end
+    assert(h.directory.y+h.directory.h<h.cores.y and h.upgrades.y+h.upgrades.h<h.status.y)
+    assert(h.directory.h>=42 and h.upgrades.h>=42,"touch targets")
+end
+assert(L.hudHeader(1024,710).directory.x==L.hudHeader(1024).directory.x,"tall screens keep the centered row")
+print("Starport: phone header leaves the START RUN sign clear at 6 sizes")
 print("Starport: centered utility row clears the route compass and remains in bounds at 11 widths")
 print("Starport: one launch bay, five public zones, seven chassis, fifteen routed features, first-flight/normal/resume intent, ownership guards, course and lift passed")
 return true

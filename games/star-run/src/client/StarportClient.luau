@@ -61,6 +61,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
     rounded(self.status,Color3.fromRGB(86,116,140))
     self.cores=text(self.hud,UDim2.new(.5,-194,0,44),UDim2.fromOffset(120,42),"CORES 0",white,16)
+    self.cores.BackgroundColor3=dark;new("UICorner",self.cores,{CornerRadius=UDim.new(0,8)})
     self.mapButton=button(self.hud,UDim2.new(.5,-66,0,44),UDim2.fromOffset(132,42),"Directory",function() self:openCustom("map") end,white);Typography.set(self.mapButton,16)
     self.nextStep=button(self.hud,UDim2.new(.5,74,0,44),UDim2.fromOffset(120,42),"Upgrades",function()
         if not Layout.available(self.state) then return end
@@ -71,11 +72,13 @@ function Client.new(root,openExisting,send,settings,cue)
         local w=self.hud.AbsoluteSize.X
         if w<=0 then return end
         if self.convoy then self.convoy.Position=UDim2.new(.5,math.clamp(w*.48,168,328)/2-54,1,-18) end
-        local rects=Layout.hudHeader(w)
+        local rects=Layout.hudHeader(w,self.hud.AbsoluteSize.Y)
         for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
             local r=rects[key]
             control.Position=UDim2.fromOffset(r.x,r.y);control.Size=UDim2.fromOffset(r.w,r.h)
         end
+        -- In the corner layout the count sits over bright ceiling lamps.
+        self.cores.BackgroundTransparency=rects.cores.y>rects.directory.y and .2 or 1
     end
     self.hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(header);header()
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
@@ -603,9 +606,18 @@ function Client:tick(dt)
         local hrp=char and char:FindFirstChild("HumanoidRootPart")
         local camera=workspace.CurrentCamera
         if char then local wardrobe=char:FindFirstChild("StarportWardrobe");local ownSign=wardrobe and wardrobe:FindFirstChild("StarportIdentity");if ownSign and ownSign:IsA("BillboardGui") then ownSign.Enabled=false end end
-        if hrp and camera and char~=self.arrivalCharacter and hrp.Position.Z>4 and hrp.Position.Z<29 and math.abs(hrp.Position.X)<20 then
-            self.arrivalCharacter=char
-            camera.CFrame=CFrame.lookAt(hrp.Position+Vector3.new(0,7,14),Vector3.new(0,6,Layout.Bay.z))
+        if hrp and camera and not self.transition and char~=self.arrivalCharacter and hrp.Position.Z>4 and hrp.Position.Z<29 and math.abs(hrp.Position.X)<20 then
+            self.arrivalCharacter=char;self.arrivalUntil=self.clock+1
+        end
+        -- Roblox's camera can reset its angle just after the character loads, which
+        -- hid the START RUN sign behind the header. Hold the view until it settles.
+        if self.arrivalUntil then
+            local hum=char and char:FindFirstChildOfClass("Humanoid")
+            if self.clock>self.arrivalUntil or self.transition or char~=self.arrivalCharacter or not hrp or not hum or hum.MoveDirection.Magnitude>.05 then
+                self.arrivalUntil=nil
+            else
+                camera.CFrame=CFrame.lookAt(hrp.Position+Vector3.new(0,7,14),Vector3.new(0,6,Layout.Bay.z))
+            end
         end
     end
     if self.arcadeEnd then
