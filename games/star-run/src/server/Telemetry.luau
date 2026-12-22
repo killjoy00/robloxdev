@@ -21,10 +21,10 @@ function T.cast(player,s)
     if not t or s.simulator or s.practice then return end
     report(player,t,Metrics.mark(t.metrics,"FirstAbilityActivated"))
 end
-function T.confirmed(player,s,operation)
+function T.confirmed(player,s,operation,alreadySeen)
     local t=s.telemetry
     if not t or s.practice or s.simulator then return end
-    report(player,t,Metrics.outcome(t.metrics,operation,s.run))
+    report(player,t,Metrics.outcome(t.metrics,operation,s.run,alreadySeen))
 end
 function T.start(player,s)
     local t=s.telemetry

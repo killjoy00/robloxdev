@@ -263,8 +263,9 @@ local function transact(player,s,operation,id,value,synchronous)
         end)
         s.busy=false
         if ok and result then
+            local alreadySeen=s.profile.firstFlightSeen
             s.profile=clean(result)
-            Telemetry.confirmed(player,s,operation)
+            Telemetry.confirmed(player,s,operation,alreadySeen)
             if not s.practice then Achievements.sync(player,s.profile) end
             s.message=s.practice and "Practice balance only; not saved." or "Saved."
             if operation=="reward" or operation=="dailyReward" or operation=="coopReward" or operation=="firstFlight" then

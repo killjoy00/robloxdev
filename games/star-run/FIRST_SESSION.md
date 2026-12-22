@@ -8,7 +8,7 @@ Under Lounge → Settings & Social → Auto upgrades, opt into basic stat picks 
 
 Inspect Creator Dashboard custom events for the published experience. ObservationStarted marks first observation after this update, including existing accounts. Compare ReturnedD1 and ReturnedD7 with that day's denominator one or seven UTC days earlier, using completed days. These are first observed sessions, separate from Roblox's native new-user retention. SessionSeconds counts elapsed time from profile readiness to departure. Delivery is best effort.
 
-- FirstFlightCompleted requires a saved ejection. FirstFlightSkipped requires a saved skip. Each can happen once, including later completion after skipping. TrainingFinished alone includes early losses.
+- FirstFlightCompleted requires a saved ejection. FirstFlightSkipped requires a saved onboarding skip. Exiting an optional replay never counts as a skip. Each can happen once, including later completion after skipping. TrainingFinished alone includes early losses.
 - FirstAbilityActivated requires a successful server cast, including guided defense or a wing cast.
 - FirstBossReached and FirstBossDefeated refer to the real sector one boss. Training is excluded.
 - FirstPermanentUpgrade requires a confirmed Hangar purchase. FirstRunStarted and SecondRunStarted count new committed launches across solo, Daily and Convoy. Session restores and reconnects do not advance them.

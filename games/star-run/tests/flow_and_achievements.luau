@@ -148,6 +148,7 @@ do
     assert(M.visit(m,20001)=="ReturnedD1" and not M.visit(m,20001))
     assert(not M.visit(m,20006) and M.visit(m,20007)=="ReturnedD7")
     assert(not M.visit(m,20008) and not M.visit(m,19999))
+    assert(not M.outcome(m,"firstFlightSkip",{},true) and not m.FirstFlightSkipped)
     assert(M.outcome(m,"firstFlightSkip")=="FirstFlightSkipped" and not m.FirstFlightCompleted)
     assert(not M.outcome(m,"firstFlight",{guideBeat="beam"}))
     assert(M.outcome(m,"firstFlight",{guideBeat="ejection"})=="FirstFlightCompleted")

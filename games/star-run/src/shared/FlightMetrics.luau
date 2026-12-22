@@ -26,8 +26,9 @@ function M.start(m,training)
     m.runs+=1
     return m.runs==2 and "SecondRunStarted" or "FirstRunStarted"
 end
-function M.outcome(m,operation,run)
-    if operation=="firstFlightSkip" then return M.mark(m,"FirstFlightSkipped") end
+function M.outcome(m,operation,run,alreadySeen)
+    -- Leaving an optional replay is not an onboarding skip.
+    if operation=="firstFlightSkip" and not alreadySeen then return M.mark(m,"FirstFlightSkipped") end
     if operation=="firstFlight" and run and run.guideBeat=="ejection" then
         return M.mark(m,"FirstFlightCompleted")
     end
