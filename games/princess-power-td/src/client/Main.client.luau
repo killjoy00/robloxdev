@@ -12,6 +12,9 @@ local remotes=RS:WaitForChild("PrincessRemotes")
 local req=remotes:WaitForChild("Request")
 local event=remotes:WaitForChild("Update")
 local requestCurrent=remotes:WaitForChild("Current")
+local requestBoard=remotes:WaitForChild("Board")
+local MarketplaceService=game:GetService("MarketplaceService")
+local SocialService=game:GetService("SocialService")
 local gui=Instance.new("ScreenGui")
 gui.Name="PrincessPowerTD"
 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -114,6 +117,19 @@ local function showDaily(d)
 end
 local station=nil
 local state={}
+local fashion=require(script.Parent:WaitForChild("Fashion"))
+-- Invite friends to this server with Roblox's own prompt; hidden when she can't invite.
+local canInvite=false
+local function invite()
+	if not canInvite then return end
+	local options=Instance.new("ExperienceInviteOptions")
+	options.PromptMessage="Come defend Moonrose Castle with me!"
+	pcall(function() SocialService:PromptGameInvite(Players.LocalPlayer,options) end)
+end
+-- Shortcuts under the top panel, so nothing needs a walk across the hall.
+local quick=make("Frame",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,70),Size=UDim2.fromOffset(520,36),BackgroundTransparency=1,Visible=false})
+make("UIListLayout",quick,{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Center,Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+local shortcut={}
 local mode=nil
 local openTab="hero"
 -- Wardrobe section on show ("dress", "hair", "tiara", "shoes" or "charm"), the piece last
@@ -181,10 +197,23 @@ local function frameCamera(open)
 		if hum then cam.CameraSubject=hum end
 	end
 end
+-- The leaderboard's lists, fetched when its panel opens.
+local board,boardAt=nil,0
+local function loadBoard()
+	if board and os.clock()-boardAt<20 then return end
+	boardAt=os.clock()
+	task.spawn(function()
+		local ok,rows=pcall(function() return requestBoard:InvokeServer() end)
+		board=if ok and rows then rows else (board or {failed=true})
+		if station=="board" then refreshLobby() end
+	end)
+end
 local function openStation(key)
 	if key=="begin" then send("begin"); return end
+	if key=="show" then req:FireServer("showJoin"); return end
+	if key=="board" then loadBoard() end
 	station=key
-	if key=="hero" or key=="tree" or key=="towers" or key=="pose" then openTab=key else openTab="gear"; category=key; picked={} end
+	if key=="hero" or key=="tree" or key=="towers" or key=="pose" or key=="board" or key=="shop" then openTab=key else openTab="gear"; category=key; picked={} end
 	pickedPose=nil
 	zoomFor()
 	layoutRoot()
@@ -195,11 +224,28 @@ local function openStation(key)
 end
 local function closeStation()
 	station=nil
+	-- Try-ons go back on the rack when she leaves the mirror.
+	if state.trying then send("try","none") end
 	layoutRoot()
 	root.Visible=false
 	hud.Visible=true
 	frameCamera(false)
 end
+for i,entry in ipairs({{"invite","Invite friends"},{"show","Fashion Show"},{"board","Leaderboard"},{"shop","Boutique"}}) do
+	local b=rounded(make("TextButton",quick,{LayoutOrder=i,Size=UDim2.fromOffset(122,36),BorderSizePixel=0,Text=entry[2],FontFace=Theme.display,TextSize=16,
+		TextColor3=if i==1 then color.dark else color.text,BackgroundColor3=if i==1 then color.pink else color.plate,Selectable=true}),10,true)
+	b.Activated:Connect(function()
+		if entry[1]=="invite" then invite()
+		else stationPos=nil; openStation(entry[1]) end
+	end)
+	shortcut[entry[1]]=b
+end
+shortcut.invite.Visible=false
+task.spawn(function()
+	local ok,can=pcall(function() return SocialService:CanSendGameInviteAsync(Players.LocalPlayer) end)
+	canInvite=ok and can==true
+	shortcut.invite.Visible=canInvite
+end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local key=prompt:GetAttribute("Station")
 	if type(key)=="string" and mode=="lobby" and state.profile then
@@ -253,6 +299,8 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
 end)
 game:GetService("RunService").Heartbeat:Connect(function()
 	closeButton.Visible=station~=nil and root.Visible
+	-- The show's card takes the shortcuts' place while a show is on.
+	quick.Visible=hud.Visible and fashion.phase~=nil and fashion.phase()=="idle"
 	if station then
 		-- On a short screen the panel has no header, so Close shrinks into the title row.
 		local small=root.AbsoluteSize.Y<460
@@ -266,9 +314,39 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 local function unlock(p,id)
 	local spec=C.gear[id]
+	if spec.pass then return (state.passes or {})[spec.pass]==true end
+	if spec.endless then return (p.endless or 0)>=spec.endless end
 	return not spec.unlock or p.nodes[spec.unlock]==true
 end
+-- Boutique passes that exist on the experience. In Studio, the rest show as "coming soon"
+-- so they can be tried on.
+local function forSale(key)
+	return C.passes[key].id>0 or state.isStudio==true
+end
+-- Roblox's own price for each pass, looked up once ("149 Robux").
+local prices={}
+local function price(key)
+	local pass=C.passes[key]
+	if pass.id<=0 then return "Coming soon" end
+	if prices[key]==nil then
+		prices[key]=false
+		task.spawn(function()
+			local ok,info=pcall(function() return MarketplaceService:GetProductInfoAsync(pass.id,Enum.InfoType.GamePass) end)
+			if ok and info then
+				prices[key]=if info.IsForSale and info.PriceInRobux then info.PriceInRobux.." Robux" else "Not on sale"
+				if mode=="lobby" and state.profile then refreshLobby() end
+			else task.delay(10,function() prices[key]=nil end) end
+		end)
+	end
+	return prices[key] or "See price"
+end
+local function buy(key)
+	local pass=C.passes[key]
+	if pass.id>0 then MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer,pass.id) end
+end
 local function shownId(p,slot)
+	local try=state.trying and C.gear[state.trying]
+	if try and try.slot==slot then return state.trying end
 	return p.looks[slot] or p.equip[slot]
 end
 local function shown(p,slot)
@@ -336,7 +414,7 @@ game:GetService("RunService").RenderStepped:Connect(function()
 		if m.Parent then m:PivotTo(CFrame.Angles(0,math.sin(t*.8)*.7,0)) else spinning[m]=nil end
 	end
 end)
-local function petView(parent,id,size,position,spin,shadow)
+local function petView(parent,id,size,position,spin,shadow,outfit)
 	local vf=make("ViewportFrame",parent,{Size=size,Position=position,BackgroundTransparency=1,ZIndex=0,
 		Ambient=Color3.fromRGB(200,188,205),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-.4,-1,.6),
 		ImageColor3=if shadow then Color3.fromRGB(70,55,85) else Color3.new(1,1,1)})
@@ -344,6 +422,10 @@ local function petView(parent,id,size,position,spin,shadow)
 	m:PivotTo(CFrame.identity)
 	m.Parent=vf
 	local box,ext=m:GetBoundingBox()
+	if outfit and outfit~="none" then
+		Models.petOutfit(m,id,outfit)
+		ext*=1.3
+	end
 	local cam=make("Camera",vf,{FieldOfView=30})
 	vf.CurrentCamera=cam
 	local dist=math.max(ext.X,ext.Y,ext.Z)*.5/math.tan(math.rad(15))*1.1
@@ -412,7 +494,8 @@ local function lobby()
 	local hX=if short then 62 else 80
 	local h=label(header,displayName.."  •  "..C.heroes[p.hero].name,UDim2.new(1,-hX-8,0,if short then 22 else 32),UDim2.fromOffset(hX,if short then 3 else 4),if short then 15 else 17,color.pink,true)
 	h.TextXAlignment=Enum.TextXAlignment.Left
-	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints%sBest run: %d of %d waves",p.stones,p.plans,if short then "   |   " else "\n",p.best,#C.waves),UDim2.new(1,-hX-8,0,if short then 28 else 39),UDim2.fromOffset(hX,if short then 26 else 35),if short then 12 else 13,color.muted)
+	local bestText=if (p.endless or 0)>0 then "Best: Endless wave "..p.endless else string.format("Best run: %d of %d waves",p.best,#C.waves)
+	local stats=label(header,string.format("%d Stitchstones   |   %d Blueprints%s%s",p.stones,p.plans,if short then "   |   " else "\n",bestText),UDim2.new(1,-hX-8,0,if short then 28 else 39),UDim2.fromOffset(hX,if short then 26 else 35),if short then 12 else 13,color.muted)
 	stats.TextXAlignment=Enum.TextXAlignment.Left
 	local tabs={{"hero","Crown"},{"gear","Wardrobe"},{"pose","Poses"},{"towers","Towers"},{"tree","Workshop"}}
 	local defaultFocus
@@ -513,7 +596,7 @@ local function lobby()
 			local def=C.pets[pick]
 			local level=p.pets[pick]
 			local r=row(list,if level==1 then 162 else 98)
-			petView(r,pick,UDim2.fromOffset(88,88),UDim2.new(1,-94,0,5),true,not level)
+			petView(r,pick,UDim2.fromOffset(88,88),UDim2.new(1,-94,0,5),true,not level,if level then (if state.trying and C.petOutfits[state.trying] then state.trying else p.petOutfit) else nil)
 			local function short(t,lines) t.Size=UDim2.new(1,-112,0,lines) end
 			short(copy(r,def.name.." the "..def.kind..(if level then "  •  Level "..level else ""),24,4,hex(def.color):Lerp(color.text,.4),true),24)
 			short(copy(r,def.text,40,30,color.muted),40)
@@ -524,6 +607,26 @@ local function lobby()
 				button(r,"Level up  •  "..C.petLevelCost.." Stitchstones",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,106),function() send("petLevel",pick) end,p.stones>=C.petLevelCost)
 			else
 				short(copy(r,if p.pet==pick then "Top level. "..def.name.." is following you." else "Top level.",22,70,color.gold,true),22)
+			end
+			-- Outfits for whichever pet is with her: just for looks.
+			local head=row(list,30)
+			copy(head,"Pet outfits",22,4,color.pink,true)
+			local og=grid(list,tileH)
+			local wearing=if state.trying and C.petOutfits[state.trying] then state.trying else p.petOutfit
+			for i,id in ipairs(C.petOutfitOrder) do
+				local def=C.petOutfits[id]
+				if not def.pass or forSale(def.pass) then
+					local owned=not def.pass or (state.passes or {})[def.pass]==true
+					tile(og,i,def.name,if id==wearing then (if owned then "Wearing" else "Trying on") elseif owned then "Tap to wear" else "Boutique: try it",if id==wearing then color.gold else nil,
+						hex(def.color),id==wearing,false,function()
+							if id==wearing then return end
+							send(if owned then "petOutfit" else "try",id)
+						end)
+				end
+			end
+			if not (state.passes or {}).petoutfits and forSale("petoutfits") then
+				local r=row(list,60)
+				button(r,"See outfits in the Royal Boutique",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,8),function() openTab="shop"; zoomFor(); refreshLobby() end)
 			end
 		elseif category=="hair" then
 			-- Hairstyles and hair colours: just for looks, tap to wear.
@@ -557,17 +660,21 @@ local function lobby()
 			local order=0
 			for _,id in ipairs(C.gearOrder) do
 				local def=C.gear[id]
-				if def.slot==slot then
+				if def.slot==slot and (not def.pass or forSale(def.pass)) then
 					order+=1
 					local owned=unlock(p,id)
 					local sub,ink
-					if not owned then sub="Locked"
+					if def.pass and not owned then sub=if id==wearing then "Trying on" else "Boutique: try it"
+					elseif def.endless and not owned then sub="Endless wave "..def.endless
+					elseif not owned then sub="Locked"
 					elseif p.equip[slot]==id then sub,ink="★ Your power",color.gold
 					elseif def.power then sub,ink="★ Power",color.gold:Lerp(color.muted,.4)
 					else sub="Just for looks" end
-					tile(g,order,def.name,sub,ink,hex(def.color),id==wearing,not owned,function()
+					tile(g,order,def.name,sub,ink,hex(def.color),id==wearing,not owned and not def.pass,function()
 						picked[slot]=id
-						if owned and id~=wearing then
+						if def.pass and not owned then
+							if id~=wearing then send("try",id) end
+						elseif owned and id~=wearing then
 							send("look",if id==p.equip[slot] then "none" else id,slot)
 						end
 						refreshLobby()
@@ -582,17 +689,22 @@ local function lobby()
 				local lv=item and item.level or 0
 				local using=p.equip[slot]==pick
 				local power=def.power and owned
-				local h=if power then (if using and item then 212 else 150) else 98
+				local sale=def.pass and not owned
+				local h=if power then (if using and item then 212 else 150) elseif sale then 150 else 98
 				local r=row(list,h)
 				copy(r,def.name..(if item then "  •  Level "..lv else ""),24,4,hex(def.color):Lerp(color.text,.32),true)
 				copy(r,def.text,40,30,color.muted)
 				local current=C.gear[p.equip[slot]]
-				local status=if not owned then "Unlock it at the Royal Workshop."
+				local status=if sale then "A Royal Boutique gown: "..price(def.pass).."."
+					elseif not owned and def.endless then "Clear wave "..def.endless.." in Endless Night. Your best: "..(if (p.endless or 0)>0 then p.endless else p.best).."."
+					elseif not owned then "Unlock it at the Royal Workshop."
 					elseif not def.power then "Just for looks: wear it with any power."
 					elseif using then "★ Your "..slot.." power in battle"..(if item and item.style then "  •  "..(if slot=="tiara" then (if item.style=="reach" then "Wider cast" else "Quick cast") else (if item.style=="reach" then "Reach" else "Focus")) else "")
 					else "Its power is off. Your power now: "..(if current then current.name else "none").."."
 				copy(r,status,22,70,if using then color.gold else (if owned then color.muted else color.gold),using or not owned)
-				if power and not using then
+				if sale then
+					button(r,if C.passes[def.pass].id>0 then "Get it  •  "..price(def.pass) else "Coming soon",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,98),function() buy(def.pass) end,C.passes[def.pass].id>0)
+				elseif power and not using then
 					button(r,"Use its power in battle",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,98),function() send("equip",pick,slot) end,true)
 				elseif power and item then
 					copy(r,if lv==1 then def.next else (def.third or ""),40,94,color.muted)
@@ -612,6 +724,81 @@ local function lobby()
 				end
 			end
 		end
+	elseif openTab=="shop" then
+		-- Royal Boutique: looks only. Try everything on first; Roblox shows the price and asks
+		-- before anything is bought.
+		local intro=row(list,52)
+		copy(intro,"Royal Boutique",22,4,color.pink,true)
+		copy(intro,"Just for looks, never power. Try anything on for free.",20,27,color.muted)
+		local passes=state.passes or {}
+		for _,key in ipairs(C.passOrder) do
+			if forSale(key) then
+				local pass=C.passes[key]
+				local owned=passes[key]==true
+				local r=row(list,if pass.outfits then 176 else 128)
+				copy(r,pass.name,23,5,color.text,true)
+				copy(r,pass.text,40,29,color.muted)
+				local function pair(y,left,onLeft,leftOn,right,onRight,rightOn)
+					button(r,left,UDim2.new(.5,-12,0,44),UDim2.new(0,8,0,y),onLeft,leftOn)
+					button(r,right,UDim2.new(.5,-12,0,44),UDim2.new(.5,4,0,y),onRight,rightOn)
+				end
+				if pass.gear then
+					local slot=C.gear[pass.gear].slot
+					local on=shownId(p,slot)==pass.gear
+					if owned then
+						button(r,if on then "Wearing  •  Take it off" else "Wear it",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,76),function() send("look",if on then "none" else pass.gear,slot) end,not on)
+					else
+						pair(76,if on then "Take it off" else "Try it on",function() send("try",if on then "none" else pass.gear) end,not on and pass.id<=0,
+							price(key),function() buy(key) end,pass.id>0)
+					end
+				else
+					local wearing=if state.trying and C.petOutfits[state.trying] then state.trying else p.petOutfit
+					for i,id in ipairs(pass.outfits) do
+						local on=wearing==id
+						local b=button(r,C.petOutfits[id].name..(if on then "  ✓" else ""),UDim2.new(1/3,-8,0,40),UDim2.new((i-1)/3,if i==1 then 8 elseif i==2 then 5 else 2,0,74),function()
+							if owned then send("petOutfit",if on then "none" else id) else send("try",if on then "none" else id) end
+						end,on)
+						b.TextSize=13
+					end
+					if owned then copy(r,"Yours! Tap one to put it on your pet.",22,128,color.gold,true)
+					else button(r,price(key),UDim2.new(1,-16,0,44),UDim2.fromOffset(8,122),function() buy(key) end,pass.id>0) end
+				end
+			end
+		end
+	elseif openTab=="board" then
+		-- Hall of Nights: the best waves among her friends and worldwide.
+		local intro=row(list,52)
+		copy(intro,"Hall of Nights",22,4,color.pink,true)
+		copy(intro,"The highest wave each princess has cleared.",20,27,color.muted)
+		local function section(name,rows,empty)
+			local n=if rows and #rows>0 then #rows else 1
+			local r=row(list,34+n*26)
+			copy(r,name,22,5,color.gold,true)
+			if not rows or #rows==0 then copy(r,if rows then empty elseif board then "Couldn't load this list. Try again in a minute." else "Loading…",24,31,color.muted); return end
+			for i,e in ipairs(rows) do
+				local mine=e.id==Players.LocalPlayer.UserId
+				local ink=if mine then color.pink elseif i==1 then color.gold else color.text
+				local t=copy(r,i..".  "..e.name,24,31+(i-1)*26,ink,true)
+				t.Size=UDim2.new(1,-110,0,24)
+				t.TextWrapped=false
+				t.TextTruncate=Enum.TextTruncate.AtEnd
+				local s=copy(r,"Wave "..e.score,24,31+(i-1)*26,ink,true)
+				s.Size=UDim2.new(1,-24,0,24)
+				s.TextXAlignment=Enum.TextXAlignment.Right
+			end
+		end
+		local lists=board or {}
+		if board and board.live==false then
+			local r=row(list,44)
+			copy(r,"Studio test: only princesses in this server are listed.",34,5,color.warn)
+		end
+		section("Friends",lists.friends,"Win a wave to start the list, then invite your friends!")
+		section("Worldwide",lists.global,"Be the first princess on the board!")
+		local r=row(list,60)
+		button(r,"Invite friends",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,8),function() invite() end,true)
+		local head=row(list,96)
+		copy(head,"Endless Night looks",22,4,color.pink,true)
+		copy(head,"Win the campaign, then keep going. Clear wave 20 for the Night Star Tiara, 25 for the Nightfall Gown and 30 for the Aurora Gown.",60,28,color.muted)
 	elseif openTab=="towers" then
 		-- Tower loadout: the towers the princess brings into the next run.
 		local head=row(list,58)
@@ -702,7 +889,8 @@ local match3d=nil
 local lastProfile=nil
 local function profileKey(p)
 	if not p then return "loading" end
-	local a={p.hero,tostring(p.stones),tostring(p.plans),tostring(p.best)}
+	local a={p.hero,tostring(p.stones),tostring(p.plans),tostring(p.best),tostring(p.endless),p.petOutfit or "",state.trying or ""}
+	for _,key in ipairs(C.passOrder) do table.insert(a,tostring((state.passes or {})[key]==true)) end
 	for _,slot in ipairs(C.slots) do table.insert(a,p.equip[slot]..":"..(p.looks[slot] or "")) end
 	for _,id in ipairs(C.gearOrder) do
 		local v=p.gear[id]
@@ -741,7 +929,11 @@ draw=function(data)
 			local party=data.party or 0
 			hudHint.Text=if party>0 then string.format("%d princess%s defending the castle. Walk through the Mirror Portal to join %s.",party,if party==1 then " is" else "es are",if party==1 then "her" else "them") else lobbyHint
 			hudHint.TextColor3=if party>0 then color.pink else color.muted
-			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   Best run: %d of %d waves",displayName,C.heroes[p.hero].name,p.stones,p.plans,p.best,#C.waves)
+			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   %s",displayName,C.heroes[p.hero].name,p.stones,p.plans,
+				if (p.endless or 0)>0 then "Best: Endless wave "..p.endless else string.format("Best run: %d of %d waves",p.best,#C.waves))
+			local sale=false
+			for _,key in ipairs(C.passOrder) do if forSale(key) then sale=true end end
+			shortcut.shop.Visible=sale
 		end
 		local key=profileKey(data.profile)..tostring(data.busy)
 		if mode~="lobby" or key~=lastProfile then
@@ -800,6 +992,9 @@ task.spawn(function()
 		for _,r in ipairs(rings) do r.Transparency=glow end
 	end)
 end)
+fashion.start({gui=gui,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
+	inLobby=function() return mode=="lobby" and state.profile~=nil end,station=function() return station end,closeStation=closeStation,
+	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})
 local receivedEvent=false
 event.OnClientEvent:Connect(function(data)
 	receivedEvent=true

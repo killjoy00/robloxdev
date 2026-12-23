@@ -14,6 +14,9 @@ local Princess=require(script.Parent:WaitForChild("Princess"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
 local Badges=require(script.Parent:WaitForChild("Badges"))
 require(script.Parent:WaitForChild("PetMeshes"))
+local Board=require(script.Parent:WaitForChild("Board"))
+local Passes=require(script.Parent:WaitForChild("Passes"))
+local FashionShow=require(script.Parent:WaitForChild("FashionShow"))
 -- Studio and unregistered local copies are intentionally isolated from persistent data.
 local persistence=not Run:IsStudio() and game.PlaceId>0
 local store=if persistence then game:GetService("DataStoreService"):GetDataStore(C.namespace) else nil
@@ -32,6 +35,9 @@ update.Parent=remotes
 local current=Instance.new("RemoteFunction")
 current.Name="Current"
 current.Parent=remotes
+local boardView=Instance.new("RemoteFunction")
+boardView.Name="Board"
+boardView.Parent=remotes
 Players.CharacterAutoLoads=false
 -- The princess walks Moonrose Castle during a run; the lobby has no character yet.
 local function walkSpeed(p)
@@ -50,6 +56,9 @@ local function placePrincess(char,where)
 	local at=Vector3.new(spot.x,L.groundY+4,spot.z)+Vector3.new(-spot.fz,0,spot.fx).Unit*side
 	char:PivotTo(CFrame.lookAt(at,at+Vector3.new(spot.fx,0,spot.fz)))
 end
+-- What she is seen wearing: her save, with boutique looks only while she holds the pass or
+-- is trying one on.
+local function worn(e) return P.worn(e.p,e.passes,e.trying) end
 local spawnPrincess
 spawnPrincess=function(player,e)
 	if not e.p or player.Parent~=Players then return end
@@ -61,7 +70,7 @@ spawnPrincess=function(player,e)
 	if not hum or not root then return end
 	placePrincess(char,if e.match then "castle" else "lobby")
 	hum.WalkSpeed=walkSpeed(e.p)
-	Princess.dress(char,e.p)
+	Princess.dress(char,worn(e))
 	hum.Died:Connect(function()
 		task.delay(2,function() if player.Character==char then spawnPrincess(player,e) end end)
 	end)
@@ -109,7 +118,7 @@ local function redress(player,e)
 	local hum=char and char:FindFirstChildOfClass("Humanoid")
 	if hum and e.p then
 		hum.WalkSpeed=walkSpeed(e.p)
-		Princess.dress(char,e.p)
+		Princess.dress(char,worn(e))
 	end
 end
 local function movePrincess(player,e,where)
@@ -127,7 +136,7 @@ local activeSaves=0
 -- A battle a princess walking through the Mirror Portal would join, if any.
 local function openBattle()
 	for _,b in ipairs(battles) do
-		if M.isLive(b) and M.count(b)<C.teamSize then return b end
+		if M.isLive(b) and not b.endless and M.count(b)<C.teamSize then return b end
 	end
 	return nil
 end
@@ -138,7 +147,7 @@ end
 local function snapshot(e)
 	local match=if e.match then M.view(e.match,e.key) else nil
 	if match then match.away=e.away==true end
-	return {profile=if e.p then P.view(e.p) else nil,match=match,busy=e.busy or e.saving,
+	return {profile=if e.p then P.view(P.worn(e.p,e.passes)) else nil,passes=e.passes,trying=e.trying,match=match,busy=e.busy or e.saving,
 		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
 		lastReward=e.lastReward,isStudio=not persistence,party=if e.match then nil else partySize(),daily=e.daily}
 end
@@ -156,7 +165,10 @@ local function loadPlayer(player,e)
 	e.busy=false
 	if ok then
 		e.p=P.normalize(raw)
+		e.passes=Passes.owned(player)
 		Analytics.onboarding(player,1)
+		Board.record(player,P.score(e.p))
+		FashionShow.tell(player)
 		task.spawn(spawnPrincess,player,e)
 		e.message=if persistence then "" else "Studio test: progress isn't saved."
 	else e.message="Couldn't load your saved progress. Try again in a moment." end
@@ -234,13 +246,20 @@ local function settle(player,e)
 	local cleared=M.clearedBy(m,e.key)
 	local perfect=won and m.gate==m.maxGate
 	local hero=pr.profile.hero
+	-- Endless Night is paid separately, on top of the campaign win saved before it began.
+	local endless=e.endless==true
+	local reached=M.reached(m,e.key)
 	task.spawn(function()
 		local ok,why,meta=transact(player,e,function(p)
 			if p.runs~=seq then
 				return nil,"You started a newer battle somewhere else, so this one wasn't saved.",{conflict=true,profile=p}
 			end
-			if p.settled>=seq then
+			if (if endless then p.endlessSettled else p.settled)>=seq then
 				return nil,nil,{alreadySettled=true,profile=p}
+			end
+			if endless then
+				local next,_,breakdown=P.rewardEndless(p,seq,reached)
+				return next,nil,{breakdown=breakdown}
 			end
 			local next,_,breakdown=P.reward(p,seq,cleared,perfect,hero)
 			return next,nil,{breakdown=breakdown}
@@ -250,13 +269,16 @@ local function settle(player,e)
 			e.rewarded=true
 			e.settleBlocked=false
 			local breakdown=meta and meta.breakdown
-			local earned=if breakdown then breakdown.stones else cleared+(if won then 2 else 0)
+			local earned=if breakdown then breakdown.stones elseif endless then 0 else cleared+(if won then 2 else 0)
 			local blueprints=if breakdown then breakdown.plans else 0
 			local milestones=if breakdown then breakdown.milestones else {}
-			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=cleared,won=won,gate=m.gate,maxGate=m.maxGate}
+			e.lastReward={stones=earned,plans=blueprints,milestones=milestones,cleared=cleared,won=won,gate=m.gate,maxGate=m.maxGate,
+				endless=endless,wave=reached,record=breakdown~=nil and breakdown.record==true}
+			Board.record(player,P.score(e.p))
 			Analytics.earned(player,"Stitchstones",earned,e.p.stones)
 			Analytics.earned(player,"Blueprints",blueprints,e.p.plans)
-			Analytics.event(player,"RunEnded",cleared,if won then "Won" elseif pr.left then "Left" else "Lost",C.heroes[hero].name,"Team of "..#m.order)
+			if endless then Analytics.event(player,"EndlessEnded",reached,C.heroes[hero].name,"Team of "..#m.order)
+			else Analytics.event(player,"RunEnded",cleared,if won then "Won" elseif pr.left then "Left" else "Lost",C.heroes[hero].name,"Team of "..#m.order) end
 			e.message=string.format("Saved. You earned %d Stitchstone%s%s.",earned,if earned==1 then "" else "s",
 				if blueprints>0 then " and "..blueprints.." Blueprint"..(if blueprints==1 then "" else "s") else "")
 		elseif meta and meta.conflict then
@@ -281,6 +303,7 @@ end
 Players.PlayerAdded:Connect(playerAdded)
 Players.PlayerRemoving:Connect(function(player)
 	local e=states[player]
+	FashionShow.leave(player)
 	if e and e.match then
 		-- She leaves her battle; the others fight on. Waves she helped clear still count.
 		local m=e.match
@@ -289,6 +312,7 @@ Players.PlayerRemoving:Connect(function(player)
 		if not e.rewarded and not e.settleBlocked and not e.saving and (over or M.clearedBy(m,e.key)>0) then settle(player,e) end
 	end
 	states[player]=nil
+	Board.forget(player)
 end)
 for _,player in ipairs(Players:GetPlayers()) do playerAdded(player) end
 current.OnServerInvoke=function(player)
@@ -308,6 +332,9 @@ local function beginRun(player,e)
 	e.busy=false
 	e.message=why or ""
 	if ok then
+		FashionShow.leave(player)
+		if e.trying then e.trying=nil; redress(player,e) end
+		e.endless=false
 		e.seq=e.p.runs
 		e.startToken=nil
 		-- Join the battle other princesses are fighting, or start a new one.
@@ -345,7 +372,76 @@ if mirror then
 		if e and not e.match and not e.busy then task.spawn(beginRun,player,e) end
 	end)
 end
-local profileActions={hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true,pet=true,petLevel=true}
+-- Royal Fashion Show: on the runway in the hall, for anyone in the Dressing Room.
+FashionShow.start(remotes,{
+	outfit=function(player)
+		local e=states[player]
+		if not e or not e.p or e.match then return nil end
+		-- Try-ons go back on the rack before she's judged.
+		if e.trying then e.trying=nil; sync(player,e) end
+		endPose(player)
+		redress(player,e)
+		local char=player.Character
+		local hum=char and char:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed=8.4 end
+		return worn(e)
+	end,
+	pose=function(player,hold)
+		local e=states[player]
+		local char=player.Character
+		local hum=char and char:FindFirstChildOfClass("Humanoid")
+		if not e or not e.p or not hum then return end
+		hum.WalkSpeed=walkSpeed(e.p)
+		strikePose(player,e.p.pose,math.max(.5,hold-Poses.length(e.p.pose)))
+	end,
+	stop=function(player)
+		local e=states[player]
+		local char=player.Character
+		local hum=char and char:FindFirstChildOfClass("Humanoid")
+		endPose(player)
+		if e and e.p and hum then hum.WalkSpeed=walkSpeed(e.p) end
+	end,
+	finish=function(player,crown,entrants,theme)
+		local e=states[player]
+		local cutoff=os.clock()+8
+		while e and (e.busy or e.saving) and os.clock()<cutoff do task.wait(.2) end
+		if not e or not e.p or states[player]~=e or e.busy or e.saving then return nil end
+		e.busy=true
+		local today=math.floor(DateTime.now().UnixTimestamp/86400)
+		local ok,_,pay=transact(player,e,function(p) return P.finishShow(p,today,crown) end)
+		e.busy=false
+		Analytics.event(player,"FashionShow",entrants,theme,if crown then "Crown" else "No crown")
+		if ok and pay then Analytics.earned(player,"Stitchstones",pay.stones,e.p.stones) end
+		sync(player,e)
+		return if ok and pay then pay.stones else nil
+	end,
+})
+local showActions={showJoin=FashionShow.join,showReady=FashionShow.ready,showLeave=FashionShow.leave,showVote=FashionShow.vote}
+-- A boutique purchase goes straight on (looks only), once Roblox confirms the pass.
+Passes.onBought(function(player,key)
+	local e=states[player]
+	if not e then return end
+	e.passes=Passes.owned(player)
+	if not e.p or not e.passes[key] then sync(player,e); return end
+	e.trying=nil
+	local pass=C.passes[key]
+	local cutoff=os.clock()+8
+	while (e.busy or e.saving) and os.clock()<cutoff do task.wait(.2) end
+	if states[player]~=e or e.busy or e.saving then return end
+	e.busy=true
+	transact(player,e,function(p)
+		if pass.gear then return P.action(p,"look",pass.gear,C.gear[pass.gear].slot) end
+		return P.action(p,"petOutfit",pass.outfits[1])
+	end)
+	e.busy=false
+	e.message="Thank you! "..pass.name.." is yours."
+	if not FashionShow.onStage(player) then redress(player,e) end
+	sync(player,e)
+end)
+boardView.OnServerInvoke=function(player) return Board.view(player) end
+local boardRows=world.DressingRoom:FindFirstChild("BoardRows",true)
+if boardRows then Board.show(boardRows) end
+local profileActions={petOutfit=true,hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true,pet=true,petLevel=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -354,6 +450,12 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	e.last=now
 	if e.tokens<1 then return end
 	e.tokens-=1
+	if showActions[action] then
+		if not e.p or e.match then return end
+		local ok,why=showActions[action](player,id)
+		if ok==false or why then e.message=why or ""; sync(player,e) end
+		return
+	end
 	if e.busy or e.saving then return end
 	if not e.p then if action=="load" then loadPlayer(player,e) end; return end
 	if type(id)=="string" and #id>32 or type(arg)=="string" and #arg>32 then return end
@@ -361,6 +463,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		beginRun(player,e)
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
+			e.endless=false
 			M.leave(e.match,e.key)
 			e.match=nil
 			e.key=nil
@@ -397,19 +500,58 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		elseif action=="speed" then ok,why=M.setSpeed(m,tonumber(id))
 		elseif action=="auto" then ok,why=M.setAuto(m,id=="on")
 		elseif action=="target" then ok,why=M.setTarget(m,id,arg)
+		elseif action=="endless" then
+			-- Everyone still there goes on together, once each win has been saved.
+			local team={}
+			for other,o in pairs(states) do
+				local opr=o.match==m and m.princesses[o.key]
+				if opr and not opr.left then table.insert(team,{player=other,e=o}) end
+			end
+			for _,t in ipairs(team) do
+				if t.e.saving or not (t.e.rewarded or t.e.settleBlocked) then ok,why=false,"Saving your win first. Try again in a moment." end
+			end
+			if ok==nil then ok,why=M.goEndless(m,key) end
+			if ok then
+				for _,t in ipairs(team) do
+					t.e.endless=true
+					t.e.rewarded=false
+					t.e.lastReward=nil
+					t.e.rewardRetry=nil
+					t.e.message=if t.e==e then "" else player.DisplayName.." started Endless Night!"
+					endPose(t.player)
+				end
+				Analytics.event(player,"EndlessStarted",#team)
+			end
 		elseif action=="retreat" and not finished(e) then
 			-- Retreating leaves the battle; the others fight on without her.
 			ok,why=M.leave(m,key)
 		else return end
 		e.message=if ok then "" else (why or "")
 		if finished(e) then settle(player,e) end
+	elseif action=="try" then
+		-- Try a boutique look on in the Dressing Room, without buying or saving it.
+		if FashionShow.onStage(player) then return end
+		local piece=type(id)=="string" and (C.gear[id] or C.petOutfits[id])
+		e.trying=if piece and piece.pass and (C.passes[piece.pass].id>0 or not persistence) then id else nil
+		e.message=""
+		redress(player,e)
 	elseif action=="strike" then
+		if FashionShow.onStage(player) then return end
 		-- Preview a pose in the Dressing Room: any unlocked pose (or the chosen victory
 		-- pose), starting over if she's already posing.
 		local pose=if type(id)=="string" and C.poses[id] and C.poses[id].best<=e.p.best then id else e.p.pose
 		strikePose(player,pose,1.6)
 		return
 	elseif profileActions[action] then
+		if FashionShow.onStage(player) then e.message="Finish your walk first!"; sync(player,e); return end
+		local piece=if action=="look" then C.gear[id] elseif action=="petOutfit" then C.petOutfits[id] else nil
+		if piece and piece.pass then
+			e.busy=true
+			e.passes=Passes.owned(player)
+			e.busy=false
+			if not e.passes[piece.pass] then e.message=piece.name.." is in the Royal Boutique."; sync(player,e); return end
+		end
+		if action=="look" or action=="petOutfit" then e.trying=nil end
 		local _,why=P.action(e.p,action,id,arg)
 		if why then e.message=why; sync(player,e); return end
 		local op=HTTP:GenerateGUID(false)
@@ -421,6 +563,7 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		e.message=if ok then "" else why
 		if ok then
 			if action=="level" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,id) end
+			if action=="petOutfit" and id~="none" then Analytics.event(player,"PetOutfit",1,id) end
 			if action=="hair" or action=="hairColor" then Badges.award(player,"stylist") end
 			if action=="petLevel" then Analytics.spent(player,"Stitchstones",stones-e.p.stones,e.p.stones,"pet:"..id) end
 			if action=="buy" then Analytics.spent(player,"Blueprints",plans-e.p.plans,e.p.plans,id) end
@@ -487,6 +630,7 @@ Run.Heartbeat:Connect(function(dt)
 			if not used then table.remove(battles,i) end
 		end
 	end
+	FashionShow.step()
 	if publish>=.18 then
 		publish=0
 		for p,e in pairs(states) do if e.match then sync(p,e) end end
