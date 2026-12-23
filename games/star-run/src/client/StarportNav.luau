@@ -4,6 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
 local Typography=require(shared:WaitForChild("Typography"))
+local Fit=require(shared:WaitForChild("ScreenFit"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Progression=require(shared:WaitForChild("Progression"))
 local Meta=require(shared:WaitForChild("Meta"))
@@ -100,7 +101,7 @@ function Nav:select(id)
     local marker=new("Part",workspace,{Name="LocalStarportWaypoint",Size=Vector3.new(.4,.4,.4),Anchored=true,CanCollide=false,CanTouch=false,CanQuery=false,Transparency=1,Position=Vector3.new(d.x,2.5,d.z)})
     self.beacon=marker
     local gui=new("BillboardGui",marker,{Name="Guide",Size=UDim2.fromOffset(184,58),StudsOffset=Vector3.new(0,4.0,0),AlwaysOnTop=true,MaxDistance=150,LightInfluence=0})
-    local bg=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=ink,BackgroundTransparency=.08,BorderSizePixel=0});corner(bg,c)
+    local bg=new("Frame",Fit.sign(gui,self.hud),{Size=UDim2.fromScale(1,1),BackgroundColor3=ink,BackgroundTransparency=.08,BorderSizePixel=0});corner(bg,c)
     self.worldText=label(bg,UDim2.fromScale(.02,.05),UDim2.fromScale(.96,.90),"▼\n"..d.name,c,18)
     self.hud.Visible=true
 end

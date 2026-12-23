@@ -1,4 +1,5 @@
--- Native text rendering, with bounded integer font sizes. No TextScaled or UIScale.
+-- Native text rendering, with bounded integer font sizes. No TextScaled. Sizes are
+-- design pixels: ScreenFit enlarges the whole canvas on big screens.
 -- Pure sizing policy is also executable by the Luau CLI.
 local T={}
 function T.choose(preferred,minimum,width,height,measure)
@@ -12,6 +13,7 @@ function T.choose(preferred,minimum,width,height,measure)
     return lo
 end
 local service=if script then game:GetService("TextService") else nil
+local Fit=if script then require(script.Parent:WaitForChild("ScreenFit")) else nil
 local records=setmetatable({},{__mode="k"})
 local function schedule(o,r)
     if r.pending then return end
@@ -19,7 +21,8 @@ local function schedule(o,r)
     task.defer(function()
         r.pending=false
         if not o.Parent or r.dead then return end
-        local sz=o.AbsoluteSize
+        local k=Fit.of(o)
+        local sz=o.AbsoluteSize/k
         if sz.X<1 or sz.Y<1 then return end
         if o.Text=="" or r.minimum==r.preferred then
             r.lastText=nil
@@ -34,10 +37,10 @@ local function schedule(o,r)
         if w<=0 or h<=0 then return end
         local value=o.Text
         local font=o.Font
-        if r.lastText==value and r.lastWidth==w and r.lastHeight==h and r.lastFont==font and r.lastWrapped==wrapped and r.lastPreferred==r.preferred and r.lastMinimum==r.minimum then return end
-        r.lastText=value;r.lastWidth=w;r.lastHeight=h;r.lastFont=font;r.lastWrapped=wrapped;r.lastPreferred=r.preferred;r.lastMinimum=r.minimum
+        if r.lastText==value and r.lastScale==k and r.lastWidth==w and r.lastHeight==h and r.lastFont==font and r.lastWrapped==wrapped and r.lastPreferred==r.preferred and r.lastMinimum==r.minimum then return end
+        r.lastText=value;r.lastScale=k;r.lastWidth=w;r.lastHeight=h;r.lastFont=font;r.lastWrapped=wrapped;r.lastPreferred=r.preferred;r.lastMinimum=r.minimum
         o.TextSize=T.choose(r.preferred,r.minimum,w,h,function(size,width)
-            local bounds=service:GetTextSize(value,size,font,Vector2.new(wrapped and width or 100000,100000))
+            local bounds=Fit.measure(service,value,size,font,wrapped and width or 100000,k)
             return bounds.X,bounds.Y
         end)
     end)

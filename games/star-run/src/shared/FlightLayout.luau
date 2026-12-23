@@ -188,7 +188,7 @@ function L.modal(width,height,kind,count)
     local mh=math.max(1,h-top-8)
     if kind=="draft" then
         -- Cards rarely need a whole monitor. Keep them together in the middle.
-        local cap=mw>=820 and (count==0 and 324 or 374) or mw>=560 and 420 or 660
+        local cap=mw>=820 and (count==0 and 282 or 332) or mw>=560 and 420 or 660
         if mh>cap then top+=math.floor((mh-cap)/2);mh=cap end
     end
     local x=math.floor((w-mw)/2)
@@ -258,6 +258,12 @@ function L.modal(width,height,kind,count)
         out.list=rect(inner,y,iw,math.max(1,endY-(tools>0 and controlH+6 or 0)-y))
     end
     return out
+end
+-- Choices shown as upgrade cards: level-ups, evolutions and the picks after a boss.
+function L.cards(r)
+    if r.phase=="draft" or r.phase=="evolution" then return true end
+    if r.phase~="intermission" then return false end
+    return #r.prototypeOffers>0 or #r.mutationOffers>0 or (r.expeditions and not r.pendingDestination)==true
 end
 -- How many cards fit side by side, and how wide each one is. `oneRow` cards are
 -- compared with each other, so they share one row or stack; others wrap.

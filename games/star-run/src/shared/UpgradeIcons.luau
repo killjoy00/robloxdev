@@ -137,6 +137,10 @@ I.For={
     lance_start="lance",lance_tuning="lance",boss_damage="boss_hunter",module_breaker="breaker",ability_cooldown="coolant",ability_power="amplifier",
     reserve_shield="capacitor",cast_repair="field_medic",opening_charge="hot_start",signature_rank="pilot",extra_card="cards",cores="salvage",stipend="contract",
     second_wind="last_stand",
+    bastion_lattice="regen",volatile_core="damage",null_harmonics="coolant",salvage_charter="salvage",
+    breach_optics="breaker",mirror_cell="shield",echo_coil="amplifier",emergency_safeguard="emergency",
+    shipyard="repair_bots",research="cards",blockade="boss_hunter",rift="overload",
+    pirates="bounty",graveyard="module_salvage",smugglers="contract",uncharted="xp",
 }
 -- A fusion shows the two abilities it is made from.
 function I.fusion(parts)

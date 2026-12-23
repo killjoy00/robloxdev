@@ -2,7 +2,7 @@
 local Run=if script then require(script.Parent.Run) else require("./Run")
 local Profile=if script then require(script.Parent.Profile) else require("./Profile")
 local F={}
-F.Screens={"First Flight","Training beam","Training draft","Training debrief","Combat","Upgrade draft","Hangar upgrades","Paused build","Damage dealt","Damage taken","Run results","Departure","Recovery","Ship docking","Gravity Hop","Station map"}
+F.Screens={"First Flight","Training beam","Training draft","Training debrief","Combat","Upgrade draft","Prototype lab","Mutation lab","Route choice","Hangar upgrades","Paused build","Damage dealt","Damage taken","Run results","Departure","Recovery","Ship docking","Gravity Hop","Station map"}
 local catalog=Run.Abilities
 function F.build(screen)
     local p=Profile.clean({cores=25,firstFlightSeen=true,firstFlightRewarded=true,hangar={hull=2,shield=1,rerolls=1,banishes=1,skips=1}})
@@ -46,6 +46,12 @@ function F.build(screen)
         run.phase="combat"
     elseif screen=="Upgrade draft" then
         run.phase="draft";run.offers={"arc","nova","repair","wing_drones"};run.curatedOffer="arc"
+    elseif screen=="Prototype lab" then
+        run.phase="intermission";run.prototypeOffers={"emergency_safeguard","breach_optics","mirror_cell"}
+    elseif screen=="Mutation lab" then
+        run.phase="intermission";run.mutationOffers={"piercing_pulse","breach_seeker","grounding_arc"}
+    elseif screen=="Route choice" then
+        run.expeditions=true;run.phase="intermission";run.routeOffers={"shipyard","blockade","smugglers"}
     elseif screen=="Paused build" or screen=="Damage dealt" or screen=="Damage taken" then
         run.phase="paused"
     elseif screen=="Run results" or screen=="Recovery" then

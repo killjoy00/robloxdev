@@ -6,6 +6,7 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("StarRunChannel")
 local Run=require(RS:WaitForChild("Shared"):WaitForChild("Run"))
 local Typography=require(RS:WaitForChild("Shared"):WaitForChild("Typography"))
+local Fit=require(RS:WaitForChild("Shared"):WaitForChild("ScreenFit"))
 local FlightLayout=require(RS:WaitForChild("Shared"):WaitForChild("FlightLayout"))
 local Catalog=Run.Abilities
 local Build=Run.Build
@@ -77,7 +78,7 @@ local function action(name,arg)
     else remote:FireServer(name,arg) end
 end
 local gui=new("ScreenGui",player:WaitForChild("PlayerGui"),{Name="StarRun",ResetOnSpawn=false,DisplayOrder=10,IgnoreGuiInset=false})
-local root=box(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
+local root=box(Fit.attach(gui),UDim2.fromScale(0,0),UDim2.fromScale(1,1),C.bg)
 root.Name="FlightRoot";root.ZIndex=0
 -- In flight the battle fills the whole screen behind the controls, including the
 -- strips beside the notch and under Roblox's top bar.
@@ -313,34 +314,34 @@ end
 -- Inside a Starport menu, Back takes the title's place.
 local function layoutBack(l)
     if not starport or latest and latest.run then return end
-    l=l or FlightLayout.screen(root.AbsoluteSize.X,root.AbsoluteSize.Y,false)
+    l=l or FlightLayout.screen(Fit.width(root),Fit.height(root),false)
     local shown=starport.back.Visible
     header.Visible=not shown
     place(detail,shown and l.menuDetail or l.detail)
-    local o=root.AbsolutePosition-starport.gui.AbsolutePosition
+    local o=(root.AbsolutePosition-starport.gui.AbsolutePosition)/Fit.of(root)
     place(starport.back,{x=l.back.x+o.X,y=l.back.y+o.Y,w=l.back.w,h=l.back.h})
     starport.back.Text=l.narrow and "BACK" or "BACK TO PORT"
 end
 -- One safe-area layout owns all critical flight UI rectangles.
 local function layoutFlight()
-    local h,w=root.AbsoluteSize.Y,root.AbsoluteSize.X
+    local h,w,k=Fit.height(root),Fit.width(root),Fit.of(root)
     if h<=0 or w<=0 then return end
     local run=latest and latest.run
     -- The Studio preview shrinks root to imitate other screens; it gets no bleed.
     local bleed
     if run and root.Size.X.Scale==1 and root.Size.Y.Scale==1 then
-        local a,b=root.AbsolutePosition-arenaGui.AbsolutePosition,arenaGui.AbsoluteSize
+        local a,b=(root.AbsolutePosition-arenaGui.AbsolutePosition)/k,arenaGui.AbsoluteSize/k
         bleed={left=math.max(0,a.X),top=math.max(0,a.Y),right=math.max(0,b.X-a.X-w),bottom=math.max(0,b.Y-a.Y-h)}
         local free=game:GetService("GuiService").TopbarInset
-        bleed.freeLeft=free.Min.X;bleed.freeRight=free.Max.X -- measured from the safe area
+        bleed.freeLeft=free.Min.X/k;bleed.freeRight=free.Max.X/k -- measured from the safe area
     end
     local l=FlightLayout.screen(w,h,run~=nil,bleed,run~=nil and run.coop==true)
     local compact,narrow=l.compact,l.narrow
     flightView=run and l or nil
     if run then
         local o=root.AbsolutePosition-arenaGui.AbsolutePosition
-        viewport.Parent=arenaHost
-        place(viewport,{x=o.X-l.bleed.left,y=o.Y-l.bleed.top,w=l.w+l.bleed.left+l.bleed.right,h=l.h+l.bleed.top+l.bleed.bottom})
+        viewport.Parent=arenaHost -- real pixels: the arena is not on the scaled canvas
+        place(viewport,{x=o.X-l.bleed.left*k,y=o.Y-l.bleed.top*k,w=(l.w+l.bleed.left+l.bleed.right)*k,h=(l.h+l.bleed.top+l.bleed.bottom)*k})
         place(infoPlate,l.info);place(healthPlate,l.health)
     else viewport.Parent=root;place(viewport,l.viewport) end
     root.BackgroundTransparency=run and 1 or 0
@@ -379,7 +380,7 @@ local function layoutFlight()
     layoutBack(l)
     return l,arena
 end
-root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+Fit.changed(root,function()
     layoutFlight()
     if latest and draw then task.defer(function() if latest then draw(latest) end end) end
 end)
@@ -399,9 +400,9 @@ desc:GetPropertyChangedSignal("Text"):Connect(function()
     if desc.Text~=previousDescription then descBox.CanvasPosition=Vector2.new(0,0);previousDescription=desc.Text end
 end)
 local function descriptionLayout()
-    Typography.fixed(desc,root.AbsoluteSize.Y<500 and 14 or 16)
+    Typography.fixed(desc,Fit.height(root)<500 and 14 or 16)
 end
-root:GetPropertyChangedSignal("AbsoluteSize"):Connect(descriptionLayout);descriptionLayout()
+Fit.changed(root,descriptionLayout);descriptionLayout()
 local resultScroll=new("ScrollingFrame",overlay,{Position=UDim2.fromScale(.05,.29),Size=UDim2.fromScale(.90,.43),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,ScrollBarImageColor3=C.muted,ZIndex=7,Visible=false})
 local resultContent=new("Frame",resultScroll,{Position=UDim2.fromOffset(2,2),Size=UDim2.new(1,-12,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,ZIndex=7})
 local resultLayout=new("UIListLayout",resultContent,{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder})
@@ -702,13 +703,13 @@ draw=function(s)
                 model:SetAttribute("Disabled",m.downed==true)
                 if not m.downed then Art.style(model,m.paint or "standard");Art.decal(model,(m.identity or {}).decal or "none") end;convoyModels[m.id]=model
                 local g=new("BillboardGui",model.PrimaryPart,{Size=UDim2.fromOffset(90,21),StudsOffset=Vector3.new(0,1.7,0),AlwaysOnTop=true})
-                local l=text(g,UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center;l.BackgroundColor3=C.bg;l.BackgroundTransparency=.08;l.TextWrapped=false;l.TextTruncate=Enum.TextTruncate.AtEnd
+                local l=text(Fit.sign(g,root),UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center;l.BackgroundColor3=C.bg;l.BackgroundTransparency=.08;l.TextWrapped=false;l.TextTruncate=Enum.TextTruncate.AtEnd
             end
             autopilot.wings[model]=Vector3.new(m.x,.15,m.z-12)
         end
     end
     for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
-    scrollCards=not s.blocked and not s.unsavedStart and ((r and (r.phase=="draft" or r.phase=="evolution") and not (r.coop and not r.coopCaptain)) or (not r and not s.suspended and hangarTab=="upgrades"))==true
+    scrollCards=not s.blocked and not s.unsavedStart and ((r and FlightLayout.cards(r) and not (r.coop and not r.coopCaptain)) or (not r and not s.suspended and hangarTab=="upgrades"))==true
     choiceScroll.Visible=scrollCards
     local previewing=not r and not s.suspended and not s.blocked and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
@@ -977,7 +978,7 @@ draw=function(s)
             local beacon=part(m,Vector3.new(.38,.22,1.5),C.green,CFrame.new(0,1.3,0),Enum.Material.Neon)
             beacon.Name="CapturedBeacon"
             local indicator=new("BillboardGui",beacon,{Size=UDim2.fromOffset(45,7),StudsOffset=Vector3.new(0,1,0),AlwaysOnTop=true})
-            local rail=new("Frame",indicator,{Size=UDim2.fromScale(1,1),BackgroundColor3=C.bg,BorderSizePixel=0})
+            local rail=new("Frame",Fit.sign(indicator,root),{Size=UDim2.fromScale(1,1),BackgroundColor3=C.bg,BorderSizePixel=0})
             new("Frame",rail,{Name="AllyHealth",Size=UDim2.fromScale(1,1),BackgroundColor3=C.green,BorderSizePixel=0})
             return m
         end,function(o) FX.explode(shockwaves,o.x,o.z,1.1,C.green) end)
@@ -1048,7 +1049,7 @@ draw=function(s)
             title.Text="Paused";title.TextColor3=C.cyan
             local saveNote=s.message and s.message:find("failed",1,true) and "\n"..s.message or ""
             desc.Text=string.format("%s · Level %d · %s%s",stage.name,r.level,Campaign.Ships[r.shipId].name,saveNote)
-            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"pause")
+            local m=FlightLayout.modal(Fit.width(root),Fit.height(root),"pause")
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list)
             resultScroll.Visible=true;showResults(r,resultPage=="overview" and "build" or resultPage,s.profile,false,s.practice or s.simulator)
             for i=1,4 do setChoice(i,nil,nil) end
@@ -1066,7 +1067,7 @@ draw=function(s)
             primary.BackgroundColor3=s.busy and C.panel or C.cyan;primary.TextColor3=s.busy and C.white or C.bg
         elseif r.phase=="guide" then
             title.Text=r.guideBeat=="aegis" and "Incoming beam" or "First Flight"; title.TextColor3=C.cyan
-            local guideLayout=FlightLayout.guide(root.AbsoluteSize.X,root.AbsoluteSize.Y,r.guideBeat=="aegis")
+            local guideLayout=FlightLayout.guide(Fit.width(root),Fit.height(root),r.guideBeat=="aegis")
             place(overlay,guideLayout.panel);place(title,guideLayout.title);place(descBox,guideLayout.context)
             place(choices[1],guideLayout.choices[1])
             if guideLayout.choices[2] then place(choices[2],guideLayout.choices[2]) end
@@ -1221,25 +1222,19 @@ draw=function(s)
             desc.Text="Pick one for this run, or take 10 Cores."
             for i=1,3 do
                 local id=r.prototypeOffers[i]; local spec=id and Choices.Prototypes[id]
-                choices[i].Position=UDim2.fromScale(.05,.31+(i-1)*.14); choices[i].Size=UDim2.fromScale(.90,.13)
-                setChoice(i,spec and (spec.name.."\n"..spec.benefit.." · "..spec.cost) or nil,spec and function() action("prototype",id) end or nil)
-                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.purple
+                setChoice(i,spec and spec.name,spec and function() action("prototype",id) end or nil,spec and {title=spec.name,body=spec.description,icon=UpgradeIcons.get(id),color=C.purple})
             end
             setPrimary("TAKE 10 CORES",function() action("skipPrototype") end)
         elseif r.phase=="intermission" and #r.mutationOffers>0 then
             local nextStage=Campaign.Worlds[r.world+1]
             title.Text="MUTATION LAB"; title.TextColor3=C.amber
-            desc.Text="You can mutate one weapon per run. It costs you hull or shield until the run ends."
+            desc.Text="One per run. Each costs hull or shield."
             for i=1,3 do
                 local id=r.mutationOffers[i]
                 local spec=id and Arsenal.Mutations[id]
-                choices[i].Position=UDim2.fromScale(.05,.33+(i-1)*.13); choices[i].Size=UDim2.fromScale(.90,.12)
-                setChoice(i,spec and (spec.name.." · "..spec.market_cost.."\n"..spec.description) or nil,spec and function() action("mutate",id) end or nil)
-                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.amber
+                setChoice(i,spec and spec.name,spec and function() action("mutate",id) end or nil,spec and {title=spec.name,meta=Build.Weapons[spec.requires].name,body=spec.description,hint=spec.market_cost,icon=UpgradeIcons.get(spec.requires),color=FX.colors[spec.requires] or C.amber})
             end
             setTool(1,"LEAVE WITH CORES",function() action("retreat") end)
-            tools[1].Position=UDim2.fromScale(.05,.73); tools[1].Size=UDim2.fromScale(.90,.08)
-            primary.Position=UDim2.fromScale(.05,.84); primary.Size=UDim2.fromScale(.90,.12)
             setPrimary(r.expeditions and "SKIP" or ("SKIP TO "..nextStage.name),function() action(r.expeditions and "skipMutation" or "advance") end)
         elseif r.phase=="intermission" and r.expeditions then
             local nextStage=Campaign.Worlds[r.world+1]
@@ -1249,9 +1244,8 @@ draw=function(s)
             desc.Text=chosen and (chosen.benefit.."\n"..chosen.cost) or ("Your route only changes "..nextStage.name..".")
             for i=1,3 do
                 local id=r.routeOffers[i];local spec=Run.Expeditions.Specs[id]
-                choices[i].Position=UDim2.fromScale(.05,.29+(i-1)*.16);choices[i].Size=UDim2.fromScale(.90,.15)
-                setChoice(i,not chosen and spec and (spec.name.."\n"..spec.benefit.." "..spec.cost) or nil,not chosen and spec and function() action("destination",id) end or nil)
-                if spec then local tint=Color3.fromRGB(table.unpack(spec.color));choices[i].TextColor3=C.white;choices[i]:FindFirstChildOfClass("UIStroke").Color=tint end
+                if chosen then spec=nil end
+                setChoice(i,spec and spec.name,spec and function() action("destination",id) end or nil,spec and {title=spec.name,body=spec.benefit,hint=spec.cost,icon=UpgradeIcons.get(id),color=Color3.fromRGB(table.unpack(spec.color))})
             end
             setTool(1,"LEAVE WITH CORES",function() action("retreat") end);tools[1].Position=UDim2.fromScale(.05,.79);tools[1].Size=UDim2.fromScale(.34,.15)
             primary.Position=UDim2.fromScale(.42,.79);primary.Size=UDim2.fromScale(.53,.15)
@@ -1272,7 +1266,7 @@ draw=function(s)
             elseif r.dailyDay then title.Text="DAILY · "..r.dailyScore.." POINTS";title.TextColor3=C.amber
             elseif r.coop then title.Text="CONVOY "..(r.win and "VICTORY" or "RUN OVER");title.TextColor3=C.green end
             local again=s.settled and not s.busy and not r.coop and not r.firstFlight
-            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"results",again and 2 or 1)
+            local m=FlightLayout.modal(Fit.width(root),Fit.height(root),"results",again and 2 or 1)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
             desc.Text=r.reason.." · "..(r.firstFlight and "" or (r.mode=="endless" and (r.endlessCleared.." Endless sectors · ") or (r.stageClears.."/4 worlds · ")))..r.kills.." kills · +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
@@ -1281,7 +1275,7 @@ draw=function(s)
             for i,v in ipairs(tabs) do
                 local key,label=v[1],v[2]
                 place(choices[i],m.tabs[i])
-                setChoice(i,label,function() resultPage=key; draw(latest) end);Typography.fixed(choices[i],root.AbsoluteSize.X<480 and 15 or 18)
+                setChoice(i,label,function() resultPage=key; draw(latest) end);Typography.fixed(choices[i],Fit.width(root)<480 and 15 or 18)
                 choices[i].TextColor3=resultPage==key and C.bg or C.white
                 choices[i].BackgroundColor3=resultPage==key and C.cyan or C.panel
                 choices[i]:FindFirstChildOfClass("UIStroke").Color=resultPage==key and C.cyan or C.line
@@ -1447,15 +1441,22 @@ draw=function(s)
         end
         local count=0
         for _,b in ipairs(tools) do if b.Visible then count+=1 end end
-        local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,r and "draft" or "hangar",count)
+        local between=r and r.phase=="intermission"
+        if between then count=1 end
+        local m=FlightLayout.modal(Fit.width(root),Fit.height(root),r and "draft" or "hangar",count)
         place(overlay,m.panel);place(title,m.title);place(choiceScroll,m.list)
         for i=1,count do place(tools[i],m.tools[i]) end
+        if between and tools[1].Visible then
+            -- Leaving ends the run, so it stays small and away from the main button.
+            local t=m.tools[1];local side=math.floor(t.w*.34)
+            place(tools[1],{x=t.x,y=t.y,w=side,h=t.h});place(primary,{x=t.x+side+8,y=t.y,w=t.w-side-8,h=t.h})
+        elseif between then place(primary,m.tools[1]) end
         local key
         if r then
             place(descBox,m.context)
-            key=r.phase..":"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
+            key=r.phase..":"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")..title.Text
         else
-            for i,b in ipairs(groupButtons) do place(b,m.groups[i]);Typography.fixed(b,root.AbsoluteSize.X<480 and 14 or 16) end
+            for i,b in ipairs(groupButtons) do place(b,m.groups[i]);Typography.fixed(b,Fit.width(root)<480 and 14 or 16) end
             key="hangar:"..groupIndex
         end
         local starts=UX.arrange(choiceScroll,r and choices or shop,m.list.w,m.list.h,r and 130 or 220,r~=nil)
@@ -1472,7 +1473,7 @@ draw=function(s)
     -- Flight readouts step aside for menus. Sound controls live on the pause
     -- screen, or beside the readouts in flights that cannot be paused.
     local live=r~=nil and not overlay.Visible
-    local covered=r==nil and scrollCards and FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"hangar",0).covers
+    local covered=r==nil and scrollCards and FlightLayout.modal(Fit.width(root),Fit.height(root),"hangar",0).covers
     core.Visible=r==nil and not covered;scrim.Visible=r~=nil and overlay.Visible
     infoPlate.Visible=live;healthPlate.Visible=live
     if r then
@@ -1481,7 +1482,7 @@ draw=function(s)
         local shown=pausedNow or (live and r.phase=="combat" and (r.coop or r.firstFlight)==true)
         musicButton.Visible=shown;fxButton.Visible=shown
         if pausedNow then
-            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"pause")
+            local m=FlightLayout.modal(Fit.width(root),Fit.height(root),"pause")
             for i,b in ipairs({musicButton,fxButton}) do
                 local t=m.tools[i+2];place(b,{x=m.panel.x+t.x,y=m.panel.y+t.y,w=t.w,h=t.h});b.ZIndex=8
             end
@@ -1589,7 +1590,7 @@ if RunService:IsStudio() then
             if not qaActive then return "Choose a preview first." end
             if starport.transition or not root.Visible then return "Use Studio device emulation for station scenes." end
             if w then
-                local parentSize=gui.AbsoluteSize
+                local parentSize=gui.AbsoluteSize/Fit.of(gui)
                 if parentSize.X<w or parentSize.Y<h then return "Viewport too small; use Studio device emulation." end
                 root.Position=UDim2.new(.5,-math.floor(w/2),.5,-math.floor(h/2));root.Size=UDim2.fromOffset(w,h)
             else root.Position=UDim2.fromScale(0,0);root.Size=UDim2.fromScale(1,1) end
