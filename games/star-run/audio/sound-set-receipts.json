@@ -1,0 +1,152 @@
+{
+  "universe_id": "10780526228",
+  "place_id": "94083437446941",
+  "source": [
+    "audio/synth.py",
+    "audio/music.py"
+  ],
+  "uploaded": "2026-12-23",
+  "assets": {
+    "pulse": {
+      "id": "85541633001628",
+      "sha256": "73722da2f0be8577a531bc1109bae5c2b15c8b4eda42d4ae63163a939eab4784",
+      "initial_moderation": "Reviewing"
+    },
+    "cruise": {
+      "id": "117854272405039",
+      "sha256": "8392d10068c3ba02eef331ffcb5ef42d8d26f913f616836a375527af385ce94c",
+      "initial_moderation": "Reviewing"
+    },
+    "boss": {
+      "id": "130594837701362",
+      "sha256": "0c52ac1a39bb655cd1235855cd1edc9ca4cbd8653636666349bc315fc09c2f5d",
+      "initial_moderation": "Reviewing"
+    },
+    "ion": {
+      "id": "98463233082901",
+      "sha256": "e6e49ab8713b186471208fc4bdb5d0d9ea4cae5f88bfb3427afce063f697335e",
+      "initial_moderation": "Reviewing"
+    },
+    "foundry": {
+      "id": "105297319356843",
+      "sha256": "0c0237580d32a79f8aeddad5a441f448472ec796001160c599f031cff6aa7334",
+      "initial_moderation": "Reviewing"
+    },
+    "citadel": {
+      "id": "110176126078658",
+      "sha256": "ab01d3842e6284e073acef0f108bbbfa3b517ca5d8b054dd4bf5eb421c7d1a2d",
+      "initial_moderation": "Reviewing"
+    },
+    "archive": {
+      "id": "120001434562265",
+      "sha256": "961cc24d0dd511f2bf0178a15959589b25560379933fd71e2af6d334e6f1cc58",
+      "initial_moderation": "Reviewing"
+    },
+    "starport": {
+      "id": "140085244173834",
+      "sha256": "cd93c83ef04af3918a239c08ac461f6a2e267eba14f394ea4552ef40a7db0fc1",
+      "initial_moderation": "Reviewing"
+    },
+    "arc": {
+      "id": "110394373182697",
+      "sha256": "81bdece5b9533c0031d99cd541ceb7fd7ed2ebcfbf291fa1c121dcb11966561c",
+      "initial_moderation": "Reviewing"
+    },
+    "seeker": {
+      "id": "79771004994035",
+      "sha256": "5408497772619b40a61612961085c0a62bc8cb0733628ce27be6f5bd6941afa5",
+      "initial_moderation": "Reviewing"
+    },
+    "explosion": {
+      "id": "112385212484784",
+      "sha256": "1667e5c05cf8e6bfce46530c17a9486a8116c35f077519f146ba1917ccfa0ed7",
+      "initial_moderation": "Reviewing"
+    },
+    "bossexplosion": {
+      "id": "133761604153628",
+      "sha256": "9a4de3b2f66a9006c24f2d3e82a276e5a8b1de2b40d89c3ff1fadbed1fde481e",
+      "initial_moderation": "Reviewing"
+    },
+    "hit": {
+      "id": "80460597622582",
+      "sha256": "8e100cf8169fa2785fdf22b6d79c09c7e4fc5910da47edeab372ccec2bb7adf4",
+      "initial_moderation": "Reviewing"
+    },
+    "shield": {
+      "id": "83394639395284",
+      "sha256": "75ceaab5ae44217193e49d9e3438b1caf1f808de87c55914c63aa44d3f165d46",
+      "initial_moderation": "Reviewing"
+    },
+    "impact": {
+      "id": "70942763872466",
+      "sha256": "3fe58d050426a66ec3bf6875f8b0f04e3978c8ddc9d391bf978e9ca1ccc0a691",
+      "initial_moderation": "Reviewing"
+    },
+    "nova": {
+      "id": "129334340479621",
+      "sha256": "462260e553417965929a5e883cdf4956028842d24ec5af32070c7af420fc760a",
+      "initial_moderation": "Reviewing"
+    },
+    "warning": {
+      "id": "106435980298289",
+      "sha256": "d872fd327acb6b42dd7e33b9a68f74c6e9c4e923affb6391c6e7d5551d3f79b2",
+      "initial_moderation": "Reviewing"
+    },
+    "beamfire": {
+      "id": "94567681369094",
+      "sha256": "0b3f8cede81583404ec142552d8d539a0290f71b517e0c480cfbef7770820503",
+      "initial_moderation": "Reviewing"
+    },
+    "card": {
+      "id": "99950307406374",
+      "sha256": "bc2dde892701b3f4537c637a9885e0fccdf8d58620991588835c1a27875b745f",
+      "initial_moderation": "Reviewing"
+    },
+    "ready": {
+      "id": "114659728677399",
+      "sha256": "18416629fd5432db3f2c61361a593348a2067aa2992f8844dd0aed4eeaac8e5b",
+      "initial_moderation": "Reviewing"
+    },
+    "lowhull": {
+      "id": "109850580416673",
+      "sha256": "e20df5a5bf4ee194936c625cbfb1f9e28796d7bfd967c1c03e5abecb7b3e8448",
+      "initial_moderation": "Reviewing"
+    },
+    "start": {
+      "id": "97099677678400",
+      "sha256": "33459fa7b7ee7a2762783ea79a9b4bbd98feff100b9991845dac1860495301c3",
+      "initial_moderation": "Reviewing"
+    },
+    "victory": {
+      "id": "71606659295030",
+      "sha256": "21f150712742a4fc08135d663a35e47b4c5d187533a9042a1546091d77fa1c08",
+      "initial_moderation": "Reviewing"
+    },
+    "defeat": {
+      "id": "93020647752601",
+      "sha256": "4a8a758b994b046acc8307d7fbc94d41f0a3f9f3a88732cf8943915c16619759",
+      "initial_moderation": "Reviewing"
+    },
+    "barrage": {
+      "id": "98834149242399",
+      "sha256": "a9d21e0af432dbe1b3014f3b09e9387aa7dafaddf5e992d992460916ce8b905a",
+      "initial_moderation": "Reviewing"
+    },
+    "overdrive": {
+      "id": "90383858545983",
+      "sha256": "e890db634ada993baef985c49abfc4179d668f5200379356fe1b25e641929392",
+      "initial_moderation": "Reviewing"
+    },
+    "chrono": {
+      "id": "107580826753194",
+      "sha256": "7a22d2cf052fcdddb089c72fb488a9e0615eda87283443264ff27b4ff5215463",
+      "initial_moderation": "Reviewing"
+    },
+    "mend": {
+      "id": "135597069058638",
+      "sha256": "28cd548940d31b2e10f34e32047d87f78afe602e860744b0300c49ea4f2f86ec",
+      "initial_moderation": "Reviewing"
+    }
+  },
+  "note": "Uploaded by the place owner. Upload acceptance is not a listening test."
+}

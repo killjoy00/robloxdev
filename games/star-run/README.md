@@ -66,7 +66,7 @@ The autopilot flies the ship along a seeded path (`src/shared/Course.luau`), por
 
 ## Sound set
 
-`audio/synth.py` (effects) and `audio/music.py` (seven loops) generate every new sound from code, with no samples. Run `python audio/synth.py OUT` and `python audio/music.py OUT`. World 1 and boss music share a tempo and length, so switching keeps the beat. `arc`, `beamfire` and `ready` use the sounds in `AudioPlan.Fallback` until they have asset IDs.
+`audio/synth.py` (effects) and `audio/music.py` (seven loops) generate every new sound from code, with no samples. Run `python audio/synth.py OUT` and `python audio/music.py OUT`. World 1 and boss music share a tempo and length, so switching keeps the beat. The 28 uploaded sounds and their file hashes are in `audio/sound-set-receipts.json`; only the engine hum is from the first import. If `arc`, `beamfire` or `ready` ever lose their IDs, the game uses the sounds in `AudioPlan.Fallback`.
 
 ## Primary Roblox parity program
 See [tracking issue #14](https://github.com/killjoy00/robloxdev/issues/14). Focus: boss battles; 60 authored formations; swarm packs and background action; six missing passives and rank milestones; curated drafts and explicit active replacement; rival captains; results breakdowns; graphics and audio. Explicit exclusions: Hangar refunds/resets, achievements, start-world selection. Other modes are secondary, not excluded.
