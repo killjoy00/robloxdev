@@ -99,7 +99,9 @@ function Audio.play(self,event)
     -- The preload of one instance warms the same underlying asset for the pool.
     if not slot.sound.IsLoaded and not pool[1].sound.IsLoaded then return end
     local sound=slot.sound
-    sound:Stop(); sound.TimePosition=0; sound.PlaybackSpeed=math.clamp(event.pitch,.5,2)
+    -- Small pitch changes keep repeated shots and explosions from droning.
+    local vary=(event.group=="weapon" or event.group=="destruction") and .94+math.random()*.12 or 1
+    sound:Stop(); sound.TimePosition=0; sound.PlaybackSpeed=math.clamp(event.pitch*vary,.5,2)
     local gain=event.gain
     if event.group=="weapon" and self.clock<(self.duckUntil or 0) then gain*=.52 end
     if event.priority>=4 then self.duckUntil=math.max(self.duckUntil or 0,self.clock+(event.priority>=5 and .8 or .42)) end
@@ -108,6 +110,11 @@ function Audio.play(self,event)
     sound:Play()
 end
 function Audio.observe(self,r)
+    -- The charge-up cuts off the moment the beam fires or is stopped.
+    local old=self.run
+    if old and (old.beam or 0)>0 and not (r and (r.beam or 0)>0) then
+        for _,v in ipairs(self.pools.warning or {}) do v.sound:Stop() end
+    end
     self.run=r
     for _,event in ipairs(Plan.events(self.state,r,self.clock)) do Audio.play(self,event) end
 end
@@ -128,12 +135,13 @@ function Audio.tick(self,dt)
     if not self.music[key] or not self.music[key].IsLoaded then key="cruise" end
     local target={[key]=cruise,boss=boss}
     -- Only current and fading tracks play. Never synchronize unrelated scores.
-    -- Original cruise/boss stems still share phase when switching between them.
+    -- Cruise and boss have the same tempo and length, so switching keeps the beat.
     for id,sound in pairs(self.music) do
         local want=self.musicLevel>0 and (target[id] or 0) or 0
         if want>0 and sound.IsLoaded and not sound.IsPlaying then
             local other=(id=="cruise" or id=="boss") and self.music[id=="cruise" and "boss" or "cruise"]
-            if other and other.IsPlaying and sound.TimeLength>0 then sound.TimePosition=other.TimePosition%sound.TimeLength end
+            if other and other.IsPlaying and sound.TimeLength>0 then sound.TimePosition=other.TimePosition%sound.TimeLength
+            elseif id=="boss" then sound.TimePosition=0 end
             sound:Play()
         end
         sound.Volume+=(want-sound.Volume)*(1-math.exp(-dt*2.4))

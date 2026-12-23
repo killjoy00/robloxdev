@@ -212,6 +212,8 @@ end
 environment(1)
 local own=ship("player")
 own:PivotTo(CFrame.new(0,0,12))
+local Autopilot=require(script.Parent:WaitForChild("Autopilot"))
+local autopilot=Autopilot.new(world,C.cyan)
 local hiddenPose=CFrame.new(1000,-100,0)
 local decoyShip=ship("escort")
 decoyShip:PivotTo(hiddenPose)
@@ -665,6 +667,7 @@ draw=function(s)
     end
     reduced=s.profile.settings and s.profile.settings.reduced==true or false
     presentation:observe(s,oldRun)
+    Autopilot.observe(autopilot,r)
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
     UX.combat(ux,r)
     require(script.Parent.ConvoyHUD).draw(convoyHUD,r,s.blocked or s.unsavedStart)
@@ -701,7 +704,7 @@ draw=function(s)
                 local g=new("BillboardGui",model.PrimaryPart,{Size=UDim2.fromOffset(90,21),StudsOffset=Vector3.new(0,1.7,0),AlwaysOnTop=true})
                 local l=text(g,UDim2.fromScale(0,0),UDim2.fromScale(1,1),string.upper(m.role),12,C.green);l.TextXAlignment=Enum.TextXAlignment.Center;l.BackgroundColor3=C.bg;l.BackgroundTransparency=.08;l.TextWrapped=false;l.TextTruncate=Enum.TextTruncate.AtEnd
             end
-            model:PivotTo(presentation.formation and hiddenPose or CFrame.new(m.x,.15,m.z))
+            autopilot.wings[model]=Vector3.new(m.x,.15,m.z-12)
         end
     end
     for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
@@ -770,8 +773,8 @@ draw=function(s)
     cue.Text="";cue.TextColor3=C.cyan
     bossTrack.Visible=false
     if r then
-        if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then FX.cast(shockwaves,0,12,C.purple) end
-        if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then FX.cast(shockwaves,0,12,C.amber) end
+        if r.phase=="combat" and r.pilotProc>0 and (not oldRun or oldRun.pilotProc~=r.pilotProc) then FX.cast(shockwaves,autopilot.x,autopilot.z,C.purple) end
+        if r.phase=="combat" and r.arsenalProc>0 and (not oldRun or oldRun.arsenalProc~=r.arsenalProc) then FX.cast(shockwaves,autopilot.x,autopilot.z,C.amber) end
         if not oldRun then lastDestroyEvent=0; lastShieldBreak=0; FX.clear(shockwaves); engineCueUntil=0; engineCue=""; castId=0; hitId=0; beamEvent=0; counterCueUntil=0; counterCue=""; bossIntro=0; lastWeaponEvent=0 end
 
         if r.engineSerial>0 and (not oldRun or oldRun.engineSerial~=r.engineSerial) then
@@ -779,7 +782,7 @@ draw=function(s)
             if spec then
                 engineCue=string.upper(spec.name)..(r.engineOnline and (" TIER "..r.engineTiers[r.lastEngine]) or "")
                 engineCueUntil=visualTime+2
-                FX.cast(shockwaves,0,12,C.green,"support")
+                FX.cast(shockwaves,autopilot.x,autopilot.z,C.green,"support")
             end
         end
         if r.boss and not (oldRun and oldRun.boss and oldRun.world==r.world) then
@@ -895,15 +898,15 @@ draw=function(s)
         if r.phase=="ejection" then
             warning.Text="EJECTING";warning.TextColor3=C.amber;cue.Text="Heading back to the Starport"
             if not oldRun or oldRun.phase~="ejection" then
-                ux.ejectProgress=0;FX.explode(shockwaves,0,12,2.4,C.amber,own:Clone(),"boss")
+                ux.ejectProgress=0;FX.explode(shockwaves,autopilot.x,autopilot.z,2.4,C.amber,own:Clone(),"boss")
             end
         end
         if r.shieldBreakId>lastShieldBreak then
-            lastShieldBreak=r.shieldBreakId; FX.shieldBreak(shockwaves,0,12)
+            lastShieldBreak=r.shieldBreakId; FX.shieldBreak(shockwaves,autopilot.x,autopilot.z)
         end
         if r.hitId~=hitId then
             hitId=r.hitId
-            if oldRun then FX.hit(shockwaves,r.lastHit,0,12) end
+            if oldRun then FX.hit(shockwaves,r.lastHit,autopilot.x,autopilot.z) end
         end
         if r.phase=="combat" and (r.boss or r.rival) then
             for _,enemy in ipairs(r.enemies) do
@@ -928,9 +931,9 @@ draw=function(s)
             local color=spec and (spec.fusion and C.purple or roleColors[spec.role]) or C.cyan
             local wide=r.lastCast=="nova" or r.lastCast=="overload" or r.lastCast=="emp" or (spec and spec.fusion~=nil and spec.fusion~=false)
             if oldRun then
-                FX.cast(shockwaves,0,12,color,spec and spec.role,wide)
+                FX.cast(shockwaves,autopilot.x,autopilot.z,color,spec and spec.role,wide)
                 if r.lastCast=="strike" or r.lastCast=="siphon" or r.lastCast=="railstorm" or r.lastCast=="scrap_converter" then
-                    FX.ray(shockwaves,Vector3.new(0,.8,11),Vector3.new(r.castX,.8,r.castZ),.42,color,.36)
+                    FX.ray(shockwaves,Vector3.new(autopilot.x,.8,autopilot.z-1),Vector3.new(r.castX,.8,r.castZ),.42,color,.36)
                     FX.sparks(shockwaves,r.castX,r.castZ,color,16,16)
                 end
             end
@@ -1001,11 +1004,15 @@ draw=function(s)
             end
         end
         FX.release(shockwaves)
-        if oldRun and oldRun.phase~="ended" and r.phase=="ended" and not r.win and r.hull<=0 then FX.lost(shockwaves,0,12,C.amber,own:Clone()) end
+        if oldRun and oldRun.phase~="ended" and r.phase=="ended" and not r.win and r.hull<=0 then FX.lost(shockwaves,autopilot.x,autopilot.z,C.amber,own:Clone()) end
         -- Let the last explosion play before the next menu covers the arena.
         if FX.finishing(shockwaves) and not s.blocked and not s.unsavedStart then overlay.Visible=false;shockwaves.waiting=true end
         for _,event in ipairs(r.weaponEvents) do
             if event.id>lastWeaponEvent then
+                if event.own then
+                    local dx,dz=Autopilot.shift(autopilot,r)
+                    event.x+=dx;event.z+=dz
+                end
                 FX.weapon(shockwaves,event,r.weaponRanks[event.kind] or (event.kind=="execution" and r.weaponRanks.pulse) or 5)
                 lastWeaponEvent=event.id
             end
@@ -1628,18 +1635,20 @@ RunService.RenderStepped:Connect(function(dt)
     arenaEdge.Transparency=1-.85*math.clamp(shockwaves.pulse,0,1)
     UX.tickWarp(ux,dt)
     local combat=r and r.phase=="combat"
+    Autopilot.tick(autopilot,dt,combat==true,r~=nil and r.beam>0,reduced)
     if combat and not presentation.low then
-        for _,v in ipairs(stars) do
+        -- Near stars and rocks slide past a little faster when the ship turns.
+        for i,v in ipairs(stars) do
             if v.part.Transparency<1 then
                 v.z+=v.speed*dt
                 if v.z>30 then v.z=-43 end
-                v.part.Position=Vector3.new(v.x,v.y,v.z)
+                v.part.Position=Vector3.new(v.x-autopilot.x*(.05+.05*(i%3)),v.y,v.z)
             end
         end
         for _,v in ipairs(debris) do
             v.z+=v.speed*dt; v.angle+=v.spin*dt
             if v.z>32 then v.z=-44 end
-            v.part.CFrame=CFrame.new(v.x,-4,v.z)*CFrame.Angles(v.angle*.3,v.angle,v.angle*.4)
+            v.part.CFrame=CFrame.new(v.x-autopilot.x*.22,-4,v.z)*CFrame.Angles(v.angle*.3,v.angle,v.angle*.4)
         end
     end
     Art.animate(sceneItems,dt,visualTime,combat==true and not presentation.low)
@@ -1665,10 +1674,14 @@ RunService.RenderStepped:Connect(function(dt)
         own:PivotTo(hiddenPose)
         local target=math.clamp(1-(r.ejectionRemaining or 0)/2.4,0,1)
         ux.ejectProgress=(ux.ejectProgress or 0)+(target-(ux.ejectProgress or 0))*(1-math.exp(-dt*12))
-        local f=ux.ejectProgress;ux.pod:PivotTo(CFrame.new(13*f,.5+f*1.4,12+5*f)*CFrame.Angles(0,-1.2,-.25*f))
+        local f=ux.ejectProgress;ux.pod:PivotTo(CFrame.new(autopilot.x+13*f,.5+f*1.4,autopilot.z+5*f)*CFrame.Angles(0,-1.2,-.25*f))
     else
         ux.pod:PivotTo(hiddenPose)
-        own:PivotTo((presentation.formation or (r and r.phase=="ended" and (r.firstFlight or r.hull<=0))) and hiddenPose or (previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(0,math.sin(visualTime*3)*.1,12)*CFrame.Angles(0,0,math.sin(visualTime*1.8)*.035)))
+        own:PivotTo((presentation.formation or (r and r.phase=="ended" and (r.firstFlight or r.hull<=0))) and hiddenPose or (previewing and CFrame.new(0,.3,-13.8)*CFrame.Angles(0,visualTime*.34,0) or CFrame.new(autopilot.x,math.sin(visualTime*3)*.1,autopilot.z)*CFrame.Angles(0,autopilot.heading,autopilot.bank+math.sin(visualTime*1.8)*.035)))
+    end
+    for model,place in pairs(autopilot.wings) do
+        if not model.Parent then autopilot.wings[model]=nil
+        else model:PivotTo(presentation.formation and hiddenPose or CFrame.new(place.X+autopilot.x,place.Y,place.Z+autopilot.z)*CFrame.Angles(0,autopilot.heading,autopilot.bank)) end
     end
     local function animateEngines(model,offset)
         if presentation.low then return end
@@ -1731,17 +1744,17 @@ RunService.RenderStepped:Connect(function(dt)
     local guards=r and r.phase~="ended" and r.guardCount or 0
     for i=1,4 do
         local x=(i-(escorts+1)/2)*2.4
-        wingModels[i]:PivotTo(i<=escorts and CFrame.new(x,.1,12+math.sin(visualTime*4+i)*.7) or hiddenPose)
+        wingModels[i]:PivotTo(i<=escorts and CFrame.new(autopilot.x+x,.1,autopilot.z+math.sin(visualTime*4+i)*.7) or hiddenPose)
         local angle=visualTime*2+i*math.pi*.5
-        guardModels[i]:PivotTo(i<=guards and CFrame.new(math.sin(angle)*3.8,.15,12+math.cos(angle)*2.6)*CFrame.Angles(0,angle,0) or hiddenPose)
+        guardModels[i]:PivotTo(i<=guards and CFrame.new(autopilot.x+math.sin(angle)*3.8,.15,autopilot.z+math.cos(angle)*2.6)*CFrame.Angles(0,angle,0) or hiddenPose)
     end
-    decoyShip:PivotTo((effect.decoy or 0)>0 and CFrame.new(8,.1,12) or hiddenPose)
+    decoyShip:PivotTo((effect.decoy or 0)>0 and CFrame.new(r.decoyX or 8,.1,r.decoyZ or 12) or hiddenPose)
     if combat and bossIntro>0 then
         bossIntro=math.max(0,bossIntro-dt)
         if r.beam<=0 and r.mode~="archive" then warning.Text=string.upper(Run.stage(r).bossName); warning.TextColor3=C.amber end
     else warning.TextColor3=presentation.highContrast and C.amber or C.red end
-    FX.shield(shockwaves,r and r.phase~="ended" and (r.guard>0 and "guard" or (r.effects.barrier or 0)>0 and "barrier") or nil,0,12,dt)
-    if combat and r.hull<r.maxHull*.35 then FX.distress(shockwaves,0,12,dt) end
+    FX.shield(shockwaves,r and r.phase~="ended" and (r.guard>0 and "guard" or (r.effects.barrier or 0)>0 and "barrier") or nil,autopilot.x,autopilot.z,dt)
+    if combat and r.hull<r.maxHull*.35 then FX.distress(shockwaves,autopilot.x,autopilot.z,dt) end
     if combat and r.beam>0 then
         beamPeak=math.max(beamPeak,r.beam);beamTint=presentation.highContrast and Color3.fromRGB(255,230,40) or C.red
         local progress=math.clamp(1-r.beam/math.max(.5,beamPeak),0,1);local lanes={}
@@ -1756,7 +1769,7 @@ RunService.RenderStepped:Connect(function(dt)
             if #lanes==0 then table.insert(lanes,{0,-26,0}) end
         end
         for i,v in ipairs(lanes) do
-            FX.telegraph(shockwaves,i,Vector3.new(v[1],-.6,v[2]),Vector3.new(v[3],-.6,12),progress,beamTint)
+            FX.telegraph(shockwaves,i,Vector3.new(v[1],-.6,v[2]),Vector3.new((r.beamX or 0)+v[3],-.6,r.beamZ or 12),progress,beamTint)
             if i==1 then FX.charge(shockwaves,v[1],v[2],progress,beamTint,dt) end
         end
     else beamPeak=0 end

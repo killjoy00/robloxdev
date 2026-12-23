@@ -1,25 +1,24 @@
 -- Pure, deterministic audio event routing. Presentation only.
 local A={}
-A.Keys={"cruise","boss","pulse","seeker","explosion","shield","nova","impact","warning","card","bossexplosion","hit","lowhull","barrage","chrono","mend","overdrive","victory","defeat","start","readyaegis","readybarrage","readychrono","readymend","readynova","readyoverdrive","engine"}
+A.Keys={"cruise","boss","pulse","seeker","explosion","shield","nova","impact","warning","card","bossexplosion","hit","lowhull","barrage","chrono","mend","overdrive","victory","defeat","start","arc","beamfire","ready","engine"}
 A.SectorKeys={"starport","ion","foundry","citadel","archive"}
 function A.musicKey(r)
     if not r then return "starport" end
     if r.mode=="archive" then return "archive" end
     return ({[1]="cruise",[2]="ion",[3]="foundry",[4]="citadel"})[r.world] or "cruise"
 end
-A.Fallback={bossexplosion="explosion",hit="impact",lowhull="warning",barrage="seeker",chrono="shield",mend="shield",overdrive="seeker",victory="card",defeat="nova",start="card",readyaegis="shield",readybarrage="shield",readychrono="shield",readymend="shield",readynova="shield",readyoverdrive="shield"}
-A.Ready={aegis="readyaegis",barrage="readybarrage",chrono="readychrono",mend="readymend",nova="readynova",overdrive="readyoverdrive"}
+A.Fallback={bossexplosion="explosion",hit="impact",lowhull="warning",barrage="seeker",chrono="shield",mend="shield",overdrive="seeker",victory="card",defeat="nova",start="card",arc="pulse",beamfire="nova",ready="shield"}
 A.VoiceCap=16
 A.Priority={weapon=1,destruction=2,ui=3,cast=4,alert=5,result=6}
 local casts={
     aegis={"shield",1},deflector={"shield",.82},barrier={"shield",.70},capacitor={"shield",1.35},mend={"mend",1},
-    nova={"nova",1},overload={"nova",1.3},emp={"nova",1.5},jammer={"pulse",.64},chrono={"chrono",1},
-    barrage={"barrage",1},strike={"nova",1.2},prism={"pulse",1.65},focus={"shield",1.16},siphon={"nova",1.65},
+    nova={"nova",1},overload={"nova",1.3},emp={"nova",1.5},jammer={"arc",.64},chrono={"chrono",1},
+    barrage={"barrage",1},strike={"nova",1.2},prism={"beamfire",1.6},focus={"shield",1.16},siphon={"nova",1.65},
     overdrive={"overdrive",1},reboot={"card",1.1},salvage={"card",.88},flak={"explosion",1.55},
-    wing_drones={"seeker",1.65},guard_drones={"shield",1.28},decoy={"pulse",.84},ion_mine={"explosion",.75},
+    wing_drones={"seeker",1.65},guard_drones={"shield",1.28},decoy={"arc",.84},ion_mine={"explosion",.75},
     nova_aegis={"nova",.85},shieldstorm={"shield",.72},railstorm={"overdrive",.90},stasis_lock={"chrono",.82},
-    repair_matrix={"mend",.86},missile_grid={"barrage",.82},scrap_converter={"card",.78},prism_focus={"pulse",1.5},
-    reflective_wall={"shield",.92},ghost_signal={"pulse",.55},reactor_surge={"nova",.72},storm_carrier={"barrage",.72},
+    repair_matrix={"mend",.86},missile_grid={"barrage",.82},scrap_converter={"card",.78},prism_focus={"beamfire",1.4},
+    reflective_wall={"shield",.92},ghost_signal={"arc",.55},reactor_surge={"nova",.72},storm_carrier={"barrage",.72},
 }
 function A.new()
     return {last=nil,weapon=0,ready={},clock=0,lastLow=-100}
@@ -32,7 +31,7 @@ function A.mix(r)
     if not rival and r.rival and not r.rivalOutcome then for _,enemy in ipairs(r.enemies or {}) do if enemy.rival then rival=true;break end end end
     local intense=r.boss or rival
     local gain=r.phase=="combat" and .58 or .27
-    if urgent then gain*=.42 end
+    if urgent then gain*=.70 end
     if r.boss then return 0,gain end
     if rival then return gain*.15,gain*.85 end
     return gain,0
@@ -63,7 +62,7 @@ function A.events(state,r,now)
     if r.coopEvent and r.coopEvent~=old.coopEvent and r.coopEvent>0 then
         local msg=string.lower(r.coopMessage or "")
         if string.find(msg,"rescued",1,true) then cue("mend","alert",.74,1.15)
-        elseif string.find(msg,"disabled",1,true) then cue("warning","alert",.78,.75)
+        elseif string.find(msg,"disabled",1,true) then cue("lowhull","alert",.78,.75)
         else cue("card","alert",.65,1.12) end
     end
     local priorPhase=old.phase
@@ -87,10 +86,10 @@ function A.events(state,r,now)
     if r.boss and old.boss and r.world==old.world and r.bossPhase and old.bossPhase and r.bossPhase~=old.bossPhase then
         cue("bossexplosion","alert",.70,.84+.08*r.bossPhase)
     end
-    if (r.beam or 0)>0 and (old.beam or 0)<=0 then cue("warning","alert",.96,1.08) end
+    if (r.beam or 0)>0 and (old.beam or 0)<=0 then cue("warning","alert",.96,r.rivalBeam and .75 or 1) end
     if r.beamEvent~=old.beamEvent then
         local counter=r.lastBeam~="fired" or r.beamOutcome=="blocked"
-        cue(counter and "shield" or "nova","alert",counter and .74 or .92,counter and 1.28 or .65)
+        cue(counter and "shield" or "beamfire","alert",counter and .74 or .92,counter and 1.28 or 1)
     end
     if (r.shieldBreakId or 0)>(old.shieldBreakId or 0) then
         cue("impact","alert",.88,.96)
@@ -118,8 +117,8 @@ function A.events(state,r,now)
             if not heard[key] then
                 heard[key]=true
                 if key=="pulse" then cue("pulse","weapon",.31,1)
-                elseif key=="arc" then cue("pulse","weapon",.32,1.55)
-                elseif key=="lance" or key=="prism_engine" then cue("seeker","weapon",.45,.75)
+                elseif key=="arc" then cue("arc","weapon",.32,1)
+                elseif key=="lance" or key=="prism_engine" then cue("beamfire","weapon",.30,1.9)
                 elseif key=="execution" or key=="fortress" then cue("nova","weapon",.40,1.45) end
             end
             state.weapon=math.max(state.weapon,e.id)
@@ -132,7 +131,7 @@ function A.events(state,r,now)
     if r.phase=="combat" then
         for _,id in ipairs(r.slots or {}) do
             if old.cooldowns and old.cooldowns[id] and old.cooldowns[id]>.05 and (r.cooldowns[id] or 0)<=0 then
-                cue(A.Ready[id] or "shield","ui",.35,A.Ready[id] and 1 or 1.7); break
+                cue("ready","ui",.35,1); break
             end
         end
         if r.maxHull and r.hull/r.maxHull<.3 and now-state.lastLow>=4 then

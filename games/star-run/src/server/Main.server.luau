@@ -120,6 +120,7 @@ local function launchGroup(player,s)
     local hangar=Meta.defaults();hangar.hull=4;hangar.shield=4;hangar.damage=4;hangar.fire_rate=3;hangar.ability_power=3;hangar.rerolls=2
     local run=Run.new(Random.new():NextInteger(1,2147483645),hangar,s.selectedShip,s.selectedPilot,nil,"standard",true)
     if not Run.configureConvoy(run,roster) then return false end
+    Run.enableCourse(run)
     assert(Run.configureReleaseFlow(run))
     run.paint=roster[1].paint
     local g={id=HttpService:GenerateGUID(false),run=run,members=members,disconnected={},startAt=os.clock()+3.8}
@@ -268,6 +269,7 @@ local function checkpoint(player,s,kind,synchronous)
 end
 local function start(player,s,run)
     unqueue(player)
+    Run.enableCourse(run)
     s.simulator=false;s.run=run;s.runId=HttpService:GenerateGUID(false);s.sequence=0;s.tickRemainder=0;s.settled=false;s.unsavedStart=true;s.message=""
     checkpoint(player,s,"start")
 end
@@ -498,7 +500,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         local seed=Random.new():NextInteger(1,2147483645)
         unqueue(player)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
-        assert(Run.configureCurve(s.run))
+        assert(Run.configureCurve(s.run));Run.enableCourse(s.run)
         s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message=""
     elseif (action=="launch" or action=="launchShip") then
         local ship=Layout.launchSelection(s,action,value,Campaign,Meta)

@@ -64,6 +64,13 @@ function C.decode(data)
         local Curve=if script then require(script.Parent.Curve) else require("./Curve")
         assert(s.curve==Curve.Version and s.draftFlow==Curve.Draft and not s.dailyDay and not s.firstFlight and not s.coopSize,"invalid curve checkpoint")
     end
+    -- Flights saved before the autopilot course finish from the old fixed spot.
+    s.px,s.pz,s.decoyX,s.decoyZ=s.px or 0,s.pz or 12,s.decoyX or 8,s.decoyZ or 12
+    assert(finite(s.px) and finite(s.pz) and finite(s.decoyX) and finite(s.decoyZ),"invalid ship position")
+    if s.course~=nil then
+        local Course=if script then require(script.Parent.Course) else require("./Course")
+        assert(s.course==Course.Version and Course.Movement[s.courseShip] and type(s.courseWing)=="boolean","invalid flight course")
+    end
     assert(s.draftSerial==nil or integer(s.draftSerial,0,10000000),"invalid draft receipt")
     s.seenEnemies=s.seenEnemies or {}
     assert(type(s.shipId)=="string" and type(s.pilotId)=="string" and finite(s.hull) and finite(s.maxHull) and s.maxHull>0 and finite(s.shield) and finite(s.maxShield) and s.maxShield>0,"invalid flight loadout")
