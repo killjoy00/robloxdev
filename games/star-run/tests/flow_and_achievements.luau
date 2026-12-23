@@ -104,7 +104,7 @@ local outcome,success=Look.counterOutcome({lastBeam="fired",beamOutcome="blocked
 outcome,success=Look.counterOutcome({lastBeam="cancelled"});assert(outcome=="Beam stopped" and success)
 outcome,success=Look.counterOutcome({lastBeam="fired",beamOutcome="hull"});assert(outcome=="The beam hit your hull" and not success)
 assert(Look.cardPayoff("flak",guide,Run.Abilities):find("not beams",1,true))
-assert(Look.cardPayoff("pulse",{weaponRanks={pulse=2}},Run.Abilities):find("unlocks an evolution",1,true))
+assert(Look.cardPayoff("pulse",{weaponRanks={pulse=2}},Run.Abilities):find("Unlocks an evolution",1,true))
 local beamRun=Run.new(41,{},"vanguard","rookie",nil,"standard",true)
 beamRun.beam=1;beamRun.slots={"nova"};beamRun.abilityRanks.nova=1;beamRun.cooldowns.nova=0
 assert(Run.cast(beamRun,"nova"));assert(Run.snapshot(beamRun).beamOutcome=="cancelled")

@@ -28,12 +28,8 @@ function P.starter(profile,Meta)
     return nil
 end
 function P.upgradeLocation(Meta,id)
-    local u=Meta.ById[id];if not u then return 1,1 end
-    local index=0
-    for _,item in ipairs(Meta.Hangar) do
-        if item.group==u.group then index+=1;if item.id==id then return table.find(Meta.Groups,u.group) or 1,math.ceil(index/3) end end
-    end
-    return 1,1
+    local u=Meta.ById[id]
+    return u and table.find(Meta.Groups,u.group) or 1
 end
 function P.next(profile,Campaign,Meta)
     if not profile.firstFlightSeen then return {title="First Flight",description="Learn the basics in one short run.",progress=0} end

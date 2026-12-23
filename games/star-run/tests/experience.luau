@@ -21,9 +21,8 @@ local starter=assert(Profile.apply(completed,"purchase","starter-hull",first.id)
 local second=assert(Progression.starter(starter,M));assert(second.id=="damage" and second.cost==7)
 local upgraded=assert(Profile.apply(starter,"purchase","starter-weapon",second.id));assert(upgraded.cores==1 and upgraded.hangar.damage==1 and not Progression.starter(upgraded,M))
 for _,u in ipairs(M.Hangar) do
-    local group,page=Progression.upgradeLocation(M,u.id)
-    local items={};for _,v in ipairs(M.Hangar) do if v.group==M.Groups[group] then table.insert(items,v.id) end end
-    local index=assert(table.find(items,u.id));assert(math.ceil(index/3)==page)
+    local group=Progression.upgradeLocation(M,u.id)
+    assert(M.Groups[group]==u.group)
 end
 assert(not Progression.starter(legacy,M))
 assert(#Progression.unlocks(skipped,completed,C,M)==1)

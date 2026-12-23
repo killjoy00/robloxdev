@@ -81,6 +81,37 @@ for _,size in ipairs(cases) do
         assert(m.list.h>=25,"modal list too short")
     end
 end
+-- Upgrade cards: every tool count and both results buttons fit, and three
+-- choices sit side by side on a phone held sideways.
+for _,size in ipairs({{375,667},{667,375},{320,568},{568,320},{844,390},{1024,768},{1920,1080}}) do
+    local w,h=size[1],size[2]
+    for count=0,3 do
+        for _,kind in ipairs({"draft","hangar"}) do
+            local m=L.modal(w,h,kind,count)
+            assert(#m.tools==count);inside(m.panel,w,h);inside(m.list,m.panel.w,m.panel.h)
+            local parts={m.title,m.list};for _,r in ipairs(m.tools) do inside(r,m.panel.w,m.panel.h);assert(r.w>=70 and r.h>=34);table.insert(parts,r) end
+            disjoint(parts)
+            if kind=="hangar" then
+                local back=L.screen(w,h).back
+                assert(not L.overlaps(back,{x=m.panel.x+m.title.x,y=m.panel.y+m.title.y,w=m.title.w,h=m.title.h}),"title is under Back to port")
+                assert(m.title.w>=120)
+            end
+        end
+    end
+    local m=L.modal(w,h,"results",2);disjoint({m.leave,m.resume,m.list});inside(m.leave,m.panel.w,m.panel.h);assert(m.leave.w>=130)
+    for count=1,4 do
+        local list=L.modal(w,h,"draft",0).list
+        local columns,width=L.columns(list.w,count,130,true)
+        assert(columns==1 or columns==count);assert(width*columns+L.CardGap*(columns-1)<=list.w and width>=130)
+        if w>=568 and count==3 or w>=667 then assert(columns==count,"choices share one row") end
+    end
+end
+local Icons=require("../src/shared/UpgradeIcons")
+local Upgrades=require("../src/shared/Run")
+for _,u in ipairs(Upgrades.Upgrades) do assert(Icons.get(u.id,u.ability and Upgrades.Abilities.ById[u.id]),"no icon: "..u.id) end
+local groups={}
+for _,u in ipairs(Upgrades.Meta.Hangar) do assert(Icons.get(u.id),"no icon: "..u.id);groups[u.group]=(groups[u.group] or 0)+1 end
+for group,count in pairs(groups) do assert(count<=14,"the Hangar page holds 14 cards: "..group) end
 for _,kind in ipairs({"depart","recovery","returnShip"}) do
     local duration=S.Durations[kind]
     local crossed=false

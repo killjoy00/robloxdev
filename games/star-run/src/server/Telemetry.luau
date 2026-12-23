@@ -82,6 +82,7 @@ function T.disconnect(player,s)
     local t=s.telemetry
     if not t or t.closed then return end
     t.closed=true
+    if game:GetService("RunService"):IsStudio() then return end
     pcall(function() Analytics:LogCustomEvent(player,"SessionSeconds",math.max(0,math.floor(os.clock()-t.joined))) end)
     if s.run and s.run.phase~="ended" and not s.suspended and not s.simulator then
         pcall(function() Analytics:LogCustomEvent(player,t.mode and t.mode.."Disconnected" or "FlightDisconnected",1) end)
