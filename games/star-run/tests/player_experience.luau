@@ -109,6 +109,14 @@ end
 local Icons=require("../src/shared/UpgradeIcons")
 local Upgrades=require("../src/shared/Run")
 for _,u in ipairs(Upgrades.Upgrades) do assert(Icons.get(u.id,u.ability and Upgrades.Abilities.ById[u.id]),"no icon: "..u.id) end
+for id in pairs(Upgrades.Choices.Prototypes) do assert(Icons.get(id),"no icon: "..id) end
+for id in pairs(Upgrades.Expeditions.Specs) do assert(Icons.get(id),"no icon: "..id) end
+-- Every choice made during a run uses the card layout, except once a route is picked.
+local Fixtures=require("../src/shared/VisualFixtures")
+for screen,cards in pairs({["Upgrade draft"]=true,["Prototype lab"]=true,["Mutation lab"]=true,["Route choice"]=true,Combat=false,["Paused build"]=false,["Run results"]=false}) do
+    assert(L.cards(Fixtures.build(screen).run)==cards,screen)
+end
+local picked=Fixtures.build("Route choice").run;picked.pendingDestination="shipyard";assert(not L.cards(picked))
 local groups={}
 for _,u in ipairs(Upgrades.Meta.Hangar) do assert(Icons.get(u.id),"no icon: "..u.id);groups[u.group]=(groups[u.group] or 0)+1 end
 for group,count in pairs(groups) do assert(count<=14,"the Hangar page holds 14 cards: "..group) end

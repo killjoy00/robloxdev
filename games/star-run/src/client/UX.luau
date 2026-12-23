@@ -86,6 +86,7 @@ end
 -- Upgrade cards: an icon, a name, a rank line, what it does and a footer. Text
 -- is measured and the card grows to fit it, so nothing is cut or squeezed.
 local TextService=game:GetService("TextService")
+local Fit=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ScreenFit"))
 local Icons=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UpgradeIcons"))
 local cards=setmetatable({},{__mode="k"})
 local white=Color3.fromRGB(245,249,255)
@@ -128,7 +129,8 @@ end
 local function fitCard(b,c,width,tall)
     local d=c.data
     local slim=width<230
-    local signature=table.concat({width,tostring(tall),d.title,d.meta,d.body,d.hint},"\n")
+    local k=Fit.of(b)
+    local signature=table.concat({width,k,tostring(tall),d.title,d.meta,d.body,d.hint},"\n")
     if c.rendered==signature then return c.height end
     c.rendered=signature
     local pad=slim and 9 or 12
@@ -141,7 +143,7 @@ local function fitCard(b,c,width,tall)
         if not l.Visible then return end
         l.TextSize=size
         local w=width-x-pad
-        local h=math.ceil(TextService:GetTextSize(value,size,l.Font,Vector2.new(w,100000)).Y)+2
+        local h=math.ceil(Fit.measure(TextService,value,size,l.Font,w,k).Y)+2
         l.Position=UDim2.fromOffset(x,y);l.Size=UDim2.fromOffset(w,h);y+=h+2
     end
     if tall and width<170 then
@@ -172,7 +174,7 @@ function UX.arrange(scroll,buttons,width,height,minimum,oneRow)
         local last=math.min(#shown,first+count-1)
         local rowHeight=0
         for i=first,last do rowHeight=math.max(rowHeight,fitCard(shown[i],cards[shown[i]],columnWidth,tall)) end
-        if oneRow and tall then rowHeight=math.max(rowHeight,math.min(height-4,210)) end
+        if oneRow and tall then rowHeight=math.max(rowHeight,math.min(height-4,184)) end
         for i=first,last do
             local b=shown[i]
             b.Position=UDim2.fromOffset(2+(i-first)*(columnWidth+Layout.CardGap),y)

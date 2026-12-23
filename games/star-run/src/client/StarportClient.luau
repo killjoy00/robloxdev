@@ -10,6 +10,7 @@ local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
 local Typography=require(shared:WaitForChild("Typography"))
+local Fit=require(shared:WaitForChild("ScreenFit"))
 local Cinematics=require(shared:WaitForChild("StationCinematics"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Meta=require(shared:WaitForChild("Meta"))
@@ -52,7 +53,8 @@ function Client.new(root,openExisting,send,settings,cue)
     new("Frame",self.backdrop,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(7,13,28),BorderSizePixel=0})
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
-    self.hud=frame(gui,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
+    local canvas=Fit.attach(gui)
+    self.hud=frame(canvas,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
     -- The station's physical signage and launch action already provide context.
     -- Only show a small status chip when an exceptional state needs attention.
     self.status=text(self.hud,UDim2.fromOffset(0,12),UDim2.fromOffset(210,30),"Connecting...",white,14,Enum.Font.SourceSans)
@@ -69,10 +71,10 @@ function Client.new(root,openExisting,send,settings,cue)
         self:catalog("upgrades",goal and goal.id)
     end,amber);Typography.set(self.nextStep,16,12);self.nextStep.Visible=false
     local function header()
-        local w=self.hud.AbsoluteSize.X
+        local w=Fit.width(self.hud)
         if w<=0 then return end
         if self.convoy then self.convoy.Position=UDim2.new(.5,math.clamp(w*.48,168,328)/2-54,1,-18) end
-        local rects=Layout.hudHeader(w,self.hud.AbsoluteSize.Y)
+        local rects=Layout.hudHeader(w,Fit.height(self.hud))
         for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
             local r=rects[key]
             control.Position=UDim2.fromOffset(r.x,r.y);control.Size=UDim2.fromOffset(r.w,r.h)
@@ -80,7 +82,7 @@ function Client.new(root,openExisting,send,settings,cue)
         -- In the corner layout the count sits over bright ceiling lamps.
         self.cores.BackgroundTransparency=rects.cores.y>rects.directory.y and .2 or 1
     end
-    self.hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(header);header()
+    Fit.changed(self.hud,header);header()
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
     self.quick.AnchorPoint=Vector2.new(.5,1);self.quick.BackgroundColor3=cyan;Typography.set(self.quick,19,15);self.quick.TextWrapped=false;self.quick.TextTruncate=Enum.TextTruncate.AtEnd
     new("UISizeConstraint",self.quick,{MinSize=Vector2.new(168,60),MaxSize=Vector2.new(328,60)})
@@ -96,11 +98,11 @@ function Client.new(root,openExisting,send,settings,cue)
     new("UISizeConstraint",self.courseHud,{MaxSize=Vector2.new(420,70)});rounded(self.courseHud,Color3.fromRGB(180,149,255))
     self.courseTitle=text(self.courseHud,UDim2.fromScale(.03,.03),UDim2.fromScale(.94,.45),"GRAVITY HOP",Color3.fromRGB(180,149,255),19)
     self.courseStatus=text(self.courseHud,UDim2.fromScale(.03,.51),UDim2.fromScale(.94,.42),"",white,15)
-    self.nav=Nav.new(gui,self.hud,function(id) self:track(id) end,function() self:close() end)
+    self.nav=Nav.new(canvas,self.hud,function(id) self:track(id) end,function() self:close() end)
     Panels.attach(self)
-    self.back=button(gui,UDim2.new(0,14,1,-62),UDim2.fromOffset(146,48),"BACK TO PORT",function() self:close() end,white)
+    self.back=button(canvas,UDim2.new(0,14,1,-62),UDim2.fromOffset(146,48),"BACK TO PORT",function() self:close() end,white)
     self.back.Visible=false
-    self.modal=new("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.50),Size=UDim2.fromScale(.94,.90),BackgroundColor3=dark,BorderSizePixel=0,Visible=false})
+    self.modal=new("Frame",canvas,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.50),Size=UDim2.fromScale(.94,.90),BackgroundColor3=dark,BorderSizePixel=0,Visible=false})
     new("UISizeConstraint",self.modal,{MaxSize=Vector2.new(660,630)});rounded(self.modal,Color3.fromRGB(111,150,170))
     self.modalTitle=text(self.modal,UDim2.fromOffset(18,10),UDim2.new(1,-88,0,54),"",white,22);self.modalTitle.TextXAlignment=Enum.TextXAlignment.Left
     button(self.modal,UDim2.new(1,-60,0,12),UDim2.fromOffset(44,44),"X",function() self:close() end,white)
@@ -115,7 +117,7 @@ function Client.new(root,openExisting,send,settings,cue)
     end
     self.arcadeArea=new("Frame",self.modal,{Position=UDim2.fromOffset(18,124),Size=UDim2.new(1,-36,1,-144),BackgroundColor3=Color3.fromRGB(9,20,37),Visible=false,ClipsDescendants=true,BorderSizePixel=0});rounded(self.arcadeArea,cyan)
     self.target=button(self.arcadeArea,UDim2.fromScale(.2,.2),UDim2.fromScale(.22,.27),"TAP",function() self:hit() end,mint)
-    self.cinema=new("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
+    self.cinema=new("Frame",canvas,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(5,10,21),BackgroundTransparency=1,Visible=false,BorderSizePixel=0})
     self.cinemaTitle=text(self.cinema,UDim2.new(.06,0,0,10),UDim2.new(.88,0,0,32),"",cyan,23)
     self.cinemaTitle.TextXAlignment=Enum.TextXAlignment.Left;Typography.fixed(self.cinemaTitle,21)
     self.cinemaCaption=text(self.cinema,UDim2.new(.06,0,1,-63),UDim2.new(.70,-20,0,38),"",white,17)
@@ -217,7 +219,7 @@ function Client:content(title,body,options)
     self.modalTitle.Text=title;self.body.Text=body;self.handlers={};self.arcadeArea.Visible=false
     local count=math.min(#(options or {}),3)
     -- Short phone panels pair the secondary buttons so the text stays visible.
-    local paired=count==3 and self.modal.AbsoluteSize.Y<360
+    local paired=count==3 and Fit.height(self.modal)<360
     local rows=paired and 2 or count
     self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+rows*56))
     for i,b in ipairs(self.buttons) do
@@ -567,7 +569,7 @@ function Client:update(s)
         self.convoy.Visible=not s.suspended and not s.loading and not s.blocked
         self.convoy.Text=(squad.joined and "Joined " or "Convoy ")..squad.count.."/4"
         self.quick.Position=UDim2.new(.5,self.convoy.Visible and -61 or 0,1,-18)
-        self.convoy.Position=UDim2.new(.5,math.clamp(self.hud.AbsoluteSize.X*.48,168,328)/2-54,1,-18)
+        self.convoy.Position=UDim2.new(.5,math.clamp(Fit.width(self.hud)*.48,168,328)/2-54,1,-18)
         if s.invited and self.convoy.Visible and not self.inviteHandled and not self.transition then
             self.inviteHandled=true
             self:openCustom("coop")
