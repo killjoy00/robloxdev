@@ -105,7 +105,9 @@ rojo build default.project.json --output /tmp/princess-power-td.rbxl
 
 The server owns enemies, build sites, budgets, inventory, unlocks, cooldowns, troops and rewards. Registered experiences use the unique `PrincessPowerTDProfiles_v1` DataStore namespace; Studio and zero-place-ID builds use in-session data only. Rewards settle a server-issued run sequence at most once. `auto_publish` is false.
 
-`Lighting.Technology` is retired. Its replacements, `LightingStyle` (Realistic) and `PrioritizeLightingQuality`, can only be set in Studio or by plugins: the world builder tries to set them and carries on if it is refused, so set them in Lighting's properties in Studio for the look you want.
+**Lighting and colour.** `default.project.json` sets the lighting style (Realistic, with quality priority) and a `ColorGradingEffect` with the Default tone mapper, because scripts cannot set `LightingStyle` while the game runs. Keep all of them, and keep `Technology` at 4: without them Studio converts the place to Soft lighting with Retro tone mapping, which bleaches pale marble, gold and Neon to white. Neon shows much brighter than its colour value, so glowing parts use dim colours (about 160 per channel at most). Battle light for day, dusk and night is `C.sky` in `src/shared/Content.luau`.
+
+The castle graphics pass was checked in Studio on a local build with a test fixture (not in this repo) that skips waves: the hall, day field, late waves and Endless Night on desktop, a simulated phone in landscape, and the hall and castle front at graphics quality 2. Not verified: a real phone, portrait, tablet and the published place.
 
 Co-op was tested in Studio with a local server and two players: the Dressing Room banner shows a battle to join, the second princess joins mid-wave with her own purse and "With Player1" in her status line, both earn bounties, and a teammate's tower panel offers only targeting while the server refuses "That's Player1's tower." Not yet tested: three or four players, and co-op over the internet on the published place.
 

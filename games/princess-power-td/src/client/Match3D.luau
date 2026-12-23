@@ -1078,7 +1078,7 @@ function Match3D:step(dt)
 	-- First-run guide marker: a bobbing pink gem over the nearest free rose pad.
 	if self.guidePad then
 		if not self.guideMark then
-			self.guideMark = part(self.folder, {Name = "GuideMark", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, Color = color.pink, Material = Enum.Material.Neon, CanQuery = false, CastShadow = false})
+			self.guideMark = part(self.folder, {Name = "GuideMark", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, Color = Color3.fromRGB(160, 84, 128), Material = Enum.Material.Neon, CanQuery = false, CastShadow = false})
 		end
 		local gx, gz = L.pad(self.guidePad)
 		self.guideMark.CFrame = CFrame.new(gx, Y + L.padTop + 7 + math.sin(t * 3) * .8, gz)

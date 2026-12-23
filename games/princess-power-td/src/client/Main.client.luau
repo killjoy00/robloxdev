@@ -1003,7 +1003,9 @@ task.spawn(function()
 						if p:IsA("BasePart") then table.insert(parts,p); table.insert(rel,CFrame.new(center):ToObjectSpace(p.CFrame)) end
 					end
 					table.insert(spinners,{center=center,parts=parts,rel=rel,speed=math.rad(d:GetAttribute("Spin")),seed=#spinners})
-				elseif d:IsA("BasePart") and d:GetAttribute("Pulse") then table.insert(rings,d) end
+				elseif d:IsA("BasePart") and d:GetAttribute("Pulse") then
+					for _,edge in ipairs(d:GetDescendants()) do if edge:IsA("UIStroke") then table.insert(rings,edge) end end
+				end
 			end
 		end
 		local t=os.clock()
@@ -1013,7 +1015,7 @@ task.spawn(function()
 			for i,r in ipairs(s.rel) do cfs[i]=turn*r end
 			workspace:BulkMoveTo(s.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		local glow=.35+(math.sin(t*2.4)+1)*.15
+		local glow=(math.sin(t*2.4)+1)*.2
 		for _,r in ipairs(rings) do r.Transparency=glow end
 	end)
 end)

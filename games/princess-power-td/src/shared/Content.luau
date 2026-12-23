@@ -315,9 +315,9 @@ C.padCount = #C.padPositions * 4
 C.sky = {
 	hall = {ClockTime = 14.6, Brightness = 2.3, ExposureCompensation = -.15, OutdoorAmbient = {136, 124, 146}, Ambient = {86, 77, 98}},
 	field = {ClockTime = 14.6, Brightness = 2.6, ExposureCompensation = 0, OutdoorAmbient = {150, 138, 160}, Ambient = {96, 86, 108}},
-	dusk = {ClockTime = 17.2, Brightness = 2.2, ExposureCompensation = 0, OutdoorAmbient = {164, 130, 150}, Ambient = {100, 82, 104}},
+	dusk = {ClockTime = 17.2, Brightness = 2.2, ExposureCompensation = .1, OutdoorAmbient = {164, 130, 150}, Ambient = {100, 82, 104}},
 	-- Endless Night: a moonlit sky, still bright enough to read every foe.
-	night = {ClockTime = 20.5, Brightness = 2, ExposureCompensation = .25, OutdoorAmbient = {132, 122, 186}, Ambient = {98, 90, 142}},
+	night = {ClockTime = 20.5, Brightness = 2.6, ExposureCompensation = .55, OutdoorAmbient = {168, 158, 214}, Ambient = {128, 120, 172}},
 }
 
 C.chapters = {
