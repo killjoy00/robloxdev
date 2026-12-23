@@ -178,22 +178,34 @@ end
 function L.footer(height) return L.screen(640,height) end
 -- A large, clear primary Resume button and separate tabs. Hangar leaves the
 -- navigation and station Back affordance accessible.
-function L.modal(width,height,kind)
+-- `count` is how many tool buttons a card list needs, or how many buttons sit
+-- under the results.
+function L.modal(width,height,kind,count)
     local s=L.screen(width,height);local w,h=s.w,s.h
     local margin=s.narrow and 8 or 18
     local mw=math.min(w-margin*2,860)
     local top=kind=="hangar" and h>=340 and (s.nav[1].y+s.nav[1].h+6) or 8
-    local bottom=kind=="hangar" and 64 or 8
-    local mh=math.max(1,h-top-bottom)
+    local mh=math.max(1,h-top-8)
+    if kind=="draft" then
+        -- Cards rarely need a whole monitor. Keep them together in the middle.
+        local cap=mw>=560 and 420 or 660
+        if mh>cap then top+=math.floor((mh-cap)/2);mh=cap end
+    end
     local x=math.floor((w-mw)/2)
     local inner=math.clamp(math.floor(mw*.035),8,20)
     local iw=mw-inner*2
     local tiny=mh<280
     local headingH=tiny and 28 or 36
-    local contextH=tiny and 24 or 42
+    local contextH=(tiny or kind=="draft") and 24 or 42
     local controlH=tiny and 34 or 44
     local y=6
-    local out={panel=rect(x,top,mw,mh),title=rect(inner,y,iw,headingH),compact=tiny}
+    -- `covers`: too short to show the port buttons above the panel.
+    local out={panel=rect(x,top,mw,mh),title=rect(inner,y,iw,headingH),compact=tiny,covers=kind=="hangar" and top==8}
+    if out.covers then
+        -- Short screens: "Back to port" takes the corner, so the title moves over.
+        local from=s.back.x+s.back.w+10-x
+        out.title=rect(from,y,mw-inner-from,headingH)
+    end
     y=y+headingH+3
     if kind=="hangar" then
         out.context=rect(inner,y,iw,1) -- hidden: category buttons give context.
@@ -212,6 +224,11 @@ function L.modal(width,height,kind)
         for i=1,4 do out.tabs[i]=rect(inner+(i-1)*(bw+4),y,bw,controlH) end
         y=y+controlH+5
         out.resume=rect(inner,endY-resumeH,iw,resumeH)
+        if count==2 then
+            local half=math.floor((iw-6)/2)
+            out.leave=rect(inner,endY-resumeH,half,resumeH)
+            out.resume=rect(inner+half+6,endY-resumeH,iw-half-6,resumeH)
+        end
         out.list=rect(inner,y,iw,math.max(1,out.resume.y-y-6))
     elseif kind=="pause" then
         local resumeH=tiny and 36 or 48
@@ -234,12 +251,22 @@ function L.modal(width,height,kind)
         y=tabsY+controlH+5
         out.list=rect(inner,y,iw,math.max(1,out.tools[1].y-y-6))
     else
-        local bw=math.floor((iw-8)/3)
+        local tools=count or 3
+        local bw=math.floor((iw-4*(tools-1))/math.max(1,tools))
         out.tools={}
-        for i=1,3 do out.tools[i]=rect(inner+(i-1)*(bw+4),endY-controlH,bw,controlH) end
-        out.list=rect(inner,y,iw,math.max(1,endY-controlH-y-6))
+        for i=1,tools do out.tools[i]=rect(inner+(i-1)*(bw+4),endY-controlH,bw,controlH) end
+        out.list=rect(inner,y,iw,math.max(1,endY-(tools>0 and controlH+6 or 0)-y))
     end
     return out
+end
+-- How many cards fit side by side, and how wide each one is. `oneRow` cards are
+-- compared with each other, so they share one row or stack; others wrap.
+L.CardGap=8
+function L.columns(width,count,minimum,oneRow)
+    local usable=width-12 -- the scroll bar and the card outlines
+    local fit=math.max(1,math.floor((usable+L.CardGap)/(minimum+L.CardGap)))
+    local columns=oneRow and (fit>=count and math.max(1,count) or 1) or fit
+    return columns,math.floor((usable-L.CardGap*(columns-1))/columns)
 end
 -- First Flight is the highest-value touch path. A compact dialog with
 -- fixed-height actions is safer than proportional buttons in landscape.

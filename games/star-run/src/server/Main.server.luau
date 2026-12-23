@@ -214,8 +214,21 @@ local function load(player)
 end
 Players.PlayerAdded:Connect(load)
 for _,player in ipairs(Players:GetPlayers()) do load(player) end
+-- "auto" and "transition" saves run behind the fight, one at a time. Anything
+-- that needs the stored result waits here first, with input already held.
+local function saved(s)
+    while s.saving do task.wait() end
+    return not s.blocked
+end
 local function checkpoint(player,s,kind,synchronous)
     if not Layout.persistent(s) or s.busy or s.loading or s.blocked or not s.run or s.settled then return end
+    local background=kind=="auto" or kind=="transition"
+    if s.saving then
+        if background then s.saveAgain=true;return end
+        s.busy=true
+        local ready=saved(s);s.busy=false
+        if not ready then return end
+    end
     local sequence=s.sequence+1
     local encoded,record=pcall(function()
         local data=Checkpoint.pack(s.runId,sequence,s.run,s.tickRemainder)
@@ -227,12 +240,13 @@ local function checkpoint(player,s,kind,synchronous)
         if kind=="start" then s.unsavedStart=true end
         send(player,s);return
     end
-    s.busy=true;s.lastSave=os.clock()
+    s.lastSave=os.clock()
+    if background then s.saving=true;s.saveAgain=nil else s.busy=true end
     if kind=="start" then s.unsavedStart=true end
     if kind=="suspend" or kind=="start" then s.message="Saving...";send(player,s) end
     local function perform()
         local ok,result,why=write(player,s,function(old) return FlightStore.save(old,s.owner,record,kind=="start",kind=="start" and not s.run.dailyDay and not s.run.firstFlight and {ship=s.selectedShip,pilot=s.selectedPilot,artifact=s.selectedArtifact} or nil) end)
-        s.busy=false
+        if background then s.saving=nil else s.busy=false end
         if ok then
             s.profile=clean(result);s.sequence=sequence;s.unsavedStart=false
             if kind=="start" then Telemetry.start(player,s) end
@@ -240,8 +254,15 @@ local function checkpoint(player,s,kind,synchronous)
                 s.suspended=s.run;s.run=nil;s.message="Run saved. You can leave now."
             elseif kind=="start" then s.message=s.practice and "Practice: this run won't be saved." or ""
             elseif s.message:find("Save failed",1,true) then s.message="Saved." end
-        else failed(s,why) end
+        else
+            failed(s,why)
+            if background and not s.blocked then s.message="Save failed. We'll keep trying." end
+        end
         send(player,s)
+        if background and s.saveAgain then
+            s.saveAgain=nil
+            if s.run and s.run.phase~="ended" and not s.closing then checkpoint(player,s,"transition") end
+        end
     end
     if synchronous then perform() else task.spawn(perform) end
 end
@@ -255,6 +276,7 @@ local function transact(player,s,operation,id,value,synchronous)
     s.busy=true;s.message="Saving..."
     send(player,s)
     local function perform()
+        if not saved(s) then s.busy=false;send(player,s);return end
         local ok,result,why,transportOK=write(player,s,function(old)
             if operation=="reward" or operation=="dailyReward" or operation=="firstFlight" then return FlightStore.settle(old,s.owner,operation,id,value)
             elseif operation=="firstFlightSkip" and s.run then return FlightStore.clearTraining(old,s.owner,s.runId,not s.profile.firstFlightSeen)
@@ -326,7 +348,7 @@ end
 local function flushMetrics(player,s)
     Telemetry.disconnect(player,s)
     local t=s.telemetry
-    if t and t.saved<t.revision and not s.blocked and not s.practice and not s.busy then
+    if t and t.saved<t.revision and not s.blocked and not s.practice and not s.busy and not s.saving then
         write(player,s,function(old)
             if old and old.flightOwner==s.owner then return old end
             return nil,"stale"
@@ -341,13 +363,13 @@ local function flush(player,s)
     end
     s.closing=true
     local deadline=os.clock()+10
-    while (s.busy or s.loading) and os.clock()<deadline do task.wait(.1) end
+    while (s.busy or s.saving or s.loading) and os.clock()<deadline do task.wait(.1) end
     if s.coop then
         if not s.busy and not s.settled and s.run.phase=="ended" then settle(player,s,true) end
         flushMetrics(player,s)
         s.flushed=true;return
     end
-    if not s.simulator and not s.practice and not s.busy and not s.loading and not s.blocked and s.run and not s.settled then
+    if not s.simulator and not s.practice and not s.busy and not s.saving and not s.loading and not s.blocked and s.run and not s.settled then
         if s.unsavedStart then checkpoint(player,s,"start",true)
         elseif s.run.phase=="ended" then
             -- Persist ended state first, then settle; a reconnect can recover an unconfirmed result.
@@ -423,6 +445,14 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if (action=="choose" or action=="reroll" or action=="banish" or action=="skip") and type(value)=="table" then
         if not Run.DraftFlow.request(s.run,value) then send(player,s);return end
         value=value.id
+    end
+    if action=="again" then
+        -- Straight from the results into another run of the same kind.
+        local last=s.run
+        if not last or last.phase~="ended" or not s.settled or s.coop or last.firstFlight then return end
+        s.run=nil
+        if s.simulator then action="simulate";value=last.shipId elseif last.dailyDay then action="daily" else action="launch" end
+        s.simulator=false;s.settled=false
     end
     local prior=s.run and s.run.phase
     if action=="suspend" and s.run and s.run.phase=="paused" and not s.practice and not s.simulator then checkpoint(player,s,"suspend");return

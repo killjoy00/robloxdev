@@ -86,8 +86,8 @@ function L.cardPayoff(id,r,catalog)
     if id=="flak" then return "Stops missiles and slag, not beams" end
     if id=="barrier" or id=="deflector" or id=="guard_drones" then return "Stops small shots, not beams" end
     local rank=(r.weaponRanks or {})[id]
-    if rank and rank<5 and math.min(10,rank+3)>=5 then return "This pick unlocks an evolution" end
-    if rank and rank<10 and math.min(10,rank+3)>=10 then return "This pick maxes it out" end
+    if rank and rank<5 and math.min(10,rank+3)>=5 then return "Unlocks an evolution" end
+    if rank and rank<10 and math.min(10,rank+3)>=10 then return "Reaches the top rank" end
 
     return nil
 end

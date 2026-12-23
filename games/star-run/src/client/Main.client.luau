@@ -23,6 +23,7 @@ local FX=require(script.Parent:WaitForChild("Effects"))
 local Assist=require(RS.Shared:WaitForChild("FlightAssist"))
 local Look=require(RS.Shared:WaitForChild("CombatLook"))
 local UX=require(script.Parent:WaitForChild("UX"))
+local UpgradeIcons=require(RS.Shared:WaitForChild("UpgradeIcons"))
 local Progression=require(RS:WaitForChild("Shared"):WaitForChild("Progression"))
 local Audio=require(script.Parent:WaitForChild("Audio"))
 local audio=Audio.new()
@@ -242,7 +243,7 @@ local rivalHistory=false
 local artifactIndex=1
 local merchantPage=1
 local groupIndex=1
-local upgradePage=1
+local focusUpgrade=nil
 local removeMode=false
 local resultPage="overview"
 local resultKey=nil
@@ -255,7 +256,7 @@ local ux=UX.new(root,C,button,box,text,outline,function()
     if goal.tab=="fleet" and goal.id then fleetIndex=table.find(Campaign.ShipOrder,goal.id) or fleetIndex end
     if goal.tab=="pilots" and goal.id then pilotIndex=table.find(Meta.PilotOrder,goal.id) or pilotIndex end
     if goal.tab=="upgrades" then
-        groupIndex,upgradePage=Progression.upgradeLocation(Meta,goal.id)
+        groupIndex=Progression.upgradeLocation(Meta,goal.id);focusUpgrade=goal.id
     end
     draw(latest)
 end,function()
@@ -400,7 +401,7 @@ local function descriptionLayout()
 end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(descriptionLayout);descriptionLayout()
 local resultScroll=new("ScrollingFrame",overlay,{Position=UDim2.fromScale(.05,.29),Size=UDim2.fromScale(.90,.43),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,ScrollBarImageColor3=C.muted,ZIndex=7,Visible=false})
-local resultContent=new("Frame",resultScroll,{Size=UDim2.new(1,-9,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,ZIndex=7})
+local resultContent=new("Frame",resultScroll,{Position=UDim2.fromOffset(2,2),Size=UDim2.new(1,-12,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,ZIndex=7})
 local resultLayout=new("UIListLayout",resultContent,{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder})
 local function resultRow(label,value,ratio,color)
     local row=new("Frame",resultContent,{Size=UDim2.new(1,0,0,38),BackgroundColor3=C.panel,BorderSizePixel=0,LayoutOrder=#resultContent:GetChildren(),ZIndex=7})
@@ -506,8 +507,7 @@ local choices={}
 local callbacks={}
 local scrollCards=false
 local cardKey=nil
-local choiceScroll=new("ScrollingFrame",overlay,{Position=UDim2.new(.05,0,0,96),Size=UDim2.new(.90,0,1,-150),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=6,ScrollBarImageColor3=C.muted,ClipsDescendants=true,Visible=false,ZIndex=6})
-new("UIListLayout",choiceScroll,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+local choiceScroll=new("ScrollingFrame",overlay,{Position=UDim2.new(.05,0,0,96),Size=UDim2.new(.90,0,1,-150),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=6,ScrollBarImageColor3=C.muted,ClipsDescendants=true,Visible=false,ZIndex=6})
 for i=1,4 do
     local n=i
     local b=button(overlay,UDim2.fromScale(.05,.33+(i-1)*.155),UDim2.fromScale(.90,.13),"",function() if callbacks[n] then callbacks[n]() end end)
@@ -521,10 +521,17 @@ for i=1,3 do
     local b=button(overlay,UDim2.fromScale(.05+(i-1)*.305,.80),UDim2.fromScale(.29,.105),"",function() if callbacks[5+index] then callbacks[5+index]() end end,C.cyan)
     b.ZIndex=7; b.Visible=false; tools[i]=b
 end
+-- Every upgrade in a Hangar group is on one page.
+local shop={}
+for i=1,14 do
+    local index="shop"..i
+    local b=button(choiceScroll,UDim2.new(),UDim2.fromOffset(200,80),"",function() if callbacks[index] then callbacks[index]() end end)
+    b.ZIndex=6;b.Visible=false;shop[i]=b
+end
 local groupButtons={}
 for i,name in ipairs(Meta.Groups) do
     local index=i
-    local b=button(overlay,UDim2.fromScale(.035+(i-1)*.187,.18),UDim2.fromScale(.18,.09),string.upper(name),function() groupIndex=index; upgradePage=1; if latest then draw(latest) end end,C.amber)
+    local b=button(overlay,UDim2.fromScale(.035+(i-1)*.187,.18),UDim2.fromScale(.18,.09),string.upper(name),function() groupIndex=index; if latest then draw(latest) end end,C.amber)
     b.ZIndex=7; b.Visible=false; groupButtons[i]=b
     Typography.set(b,13)
 end
@@ -624,14 +631,15 @@ end
 local function clearObjects(objects)
     for id,obj in pairs(objects) do obj.instance:Destroy(); objects[id]=nil end
 end
-local function setChoice(i,label,fn,info)
-    local b=choices[i]
+local function setCard(b,i,label,fn,info)
     b.Visible=label~=nil
     b.BackgroundColor3=C.panel;b.TextColor3=C.white;b.Text=label or ""
     UX.card(b,label,scrollCards,info)
     callbacks[i]=fn
     b.Active=fn~=nil; b.AutoButtonColor=fn~=nil
+    if info then b:FindFirstChildOfClass("UIStroke").Color=info.locked and C.line or info.color end
 end
+local function setChoice(i,label,fn,info) setCard(choices[i],i,label,fn,info) end
 local function setPrimary(label,fn)
     primary.Visible=label~=nil
     primary.Text=label or ""
@@ -650,6 +658,11 @@ end
 draw=function(s)
     latest=s
     local r=s.run
+    if r and r.phase~="ended" and oldRun and oldRun.phase=="ended" then
+        -- "Play again" goes straight from the results into a new fight.
+        oldRun=nil;presentation:clear();FX.clear(shockwaves)
+        clearObjects(enemies);clearObjects(bullets);clearObjects(friendlyShots);clearObjects(mines);clearObjects(capturedShips)
+    end
     reduced=s.profile.settings and s.profile.settings.reduced==true or false
     presentation:observe(s,oldRun)
     UX.goal(ux,Progression.next(s.profile,Campaign,Meta),not r and not s.suspended and not s.blocked and hangarTab=="fleet" and not s.loading,s.profile.firstFlightSeen)
@@ -692,7 +705,7 @@ draw=function(s)
         end
     end
     for id,model in pairs(convoyModels) do if not visibleWings[id] then model:Destroy();convoyModels[id]=nil end end
-    scrollCards=not s.blocked and not s.unsavedStart and ((r and r.phase=="draft" and not (r.coop and not r.coopCaptain)) or (not r and not s.suspended and hangarTab=="upgrades"))==true
+    scrollCards=not s.blocked and not s.unsavedStart and ((r and (r.phase=="draft" or r.phase=="evolution") and not (r.coop and not r.coopCaptain)) or (not r and not s.suspended and hangarTab=="upgrades"))==true
     choiceScroll.Visible=scrollCards
     local previewing=not r and not s.suspended and not s.blocked and hangarTab=="fleet"
     local desiredScale=previewing and 1.65 or 1
@@ -702,6 +715,7 @@ draw=function(s)
     artifactTab.TextColor3=hangarTab=="artifacts" and C.green or C.muted
     rivalTab.TextColor3=hangarTab=="rivals" and C.red or C.muted
     portrait.Visible=false
+    viewport.Visible=r~=nil or hangarTab=="fleet" -- the ship viewer
     pilotTab.TextColor3=hangarTab=="pilots" and C.purple or C.muted
     fleetTab.TextColor3=hangarTab=="fleet" and C.cyan or C.muted
     upgradeTab.TextColor3=hangarTab=="upgrades" and C.amber or C.muted
@@ -718,10 +732,11 @@ draw=function(s)
     if not r or (r.phase~="ended" and r.phase~="paused") then resultPage="overview";resultKey=nil end
     for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.80); b.Size=UDim2.fromScale(.29,.105); setTool(i,nil,nil) end
     setChoice(4,nil,nil)
+    for i,b in ipairs(shop) do if b.Visible then setCard(b,"shop"..i,nil,nil) end end
     if not r or r.phase~="draft" or not oldRun or oldRun.phase~="draft" or oldRun.level~=r.level or oldRun.banishes~=r.banishes then removeMode=false end
     for i,b in ipairs(choices) do
         if scrollCards then
-            if b.Parent~=choiceScroll then b.Parent=choiceScroll;b.Size=UDim2.new(1,-10,0,68) end
+            if b.Parent~=choiceScroll then b.Parent=choiceScroll end
         else
             if b.Parent~=overlay then b.Parent=overlay end
             b.Position=UDim2.fromScale(.05,.33+(i-1)*.155);b.Size=UDim2.fromScale(.90,.13)
@@ -1138,64 +1153,60 @@ draw=function(s)
                 desc.Text=r.guideBeat=="weapon" and "It fires by itself." or "Make a weapon stronger or add a new one."
             end
             for i=1,4 do
-                if not scrollCards then choices[i].Position=UDim2.fromScale(.05,.27+(i-1)*.125);choices[i].Size=UDim2.fromScale(.90,.113) end
                 local id=r.offers[i]
                 local found=nil
                 for _,u in ipairs(Run.Upgrades) do if u.id==id then found=u; break end end
-                local label=nil;local cardInfo=nil
+                local info=nil
                 if found then
+                    info={title=found.name,body=found.description,icon=UpgradeIcons.get(id,found.ability and Catalog.ById[id])}
                     if found.ability then
                         local rank=r.abilityRanks[id]
-                        label=found.name.."  /  "..(rank and ("Rank "..rank.." → "..math.min(10,rank+3)) or (found.fusion and "FUSION" or "NEW ABILITY")).."\n"..found.description
+                        info.meta=rank and ("Rank "..rank.." → "..math.min(10,rank+3)) or found.fusion and "Fusion" or "New ability"
+                        info.color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
                     elseif found.weapon then
                         local rank=r.weaponRanks[id]
-                        label=found.name.."  /  "..(rank and ("Rank "..rank.." → "..math.min(10,rank+3)) or "NEW WEAPON").."\n"..found.description
+                        info.meta=rank and ("Rank "..rank.." → "..math.min(10,rank+3)) or "New weapon"
+                        info.color=FX.colors[id] or C.amber
                     else
                         local native=Passives.Specs[id]
                         local detail,milestone=Passives.cardText(r,found)
-                        local name=r.parityProgression and native and native.name or found.name
-                        label=id=="repair" and (name.."\n"..detail) or (name.."  /  Rank "..(r.systemRanks[id] or 0).." → "..Passives.nextRank(r,found).."\n"..detail..(milestone and ("\n"..milestone) or ""))
+                        local before,after=r.systemRanks[id] or 0,Passives.nextRank(r,found)
+                        if r.parityProgression and native then info.title=native.name end
+                        info.meta=id=="repair" and "Use now" or ("Rank "..before.." → "..after)
+                        info.body=detail;info.hint=milestone
+                        info.color=native and (Passives.crossed(before,after,5) or Passives.crossed(before,after,10)) and C.amber or C.steel
                     end
                     local _,hint=Drafts.relevance(r,id,Build,Catalog,Passives,Engines)
-                    if not hint then hint=Engines.hint(r,id) end
-                    if #Drafts.swapTargets(r,id,Catalog)>0 then label=found.name.."  /  SWAP\n"..found.description end
-                    local head,body=label:match("^([^\n]*)\n(.*)$")
-                    local name,meta=(head or label):match("^(.-)%s+/%s+(.+)$")
-                    cardInfo={title=name or head or label,meta=meta or (found.ability and "Ability" or found.weapon and "Weapon" or "Upgrade"),body=body or "",hint=hint or ""}
-                    if r.firstFlight then
-                        local roleHint=({arc="Good against groups",seeker="Good against tough ships",lance="Good against ships in a line",pulse="Fast, steady fire"})[id]
-                        if roleHint then cardInfo.hint=roleHint end
-                    end
-                    if not r.firstFlight then
+                    if #Drafts.swapTargets(r,id,Catalog)>0 then info.meta="Swap";info.body=found.description end
+                    if r.firstFlight then hint=({arc="Good against groups",seeker="Good against tough ships",lance="Good against ships in a line",pulse="Fast, steady fire"})[id] or hint
+                    else
                         local payoff=Look.cardPayoff(id,r,Catalog)
-                        if payoff then cardInfo.hint=payoff..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
+                        if r.abilityRanks[id] then hint=hint or payoff else hint=payoff or hint end
+                        hint=hint or Engines.hint(r,id)
                     end
-                    if r.curatedOffer==id then cardInfo.hint=(r.firstFlight and "Recommended" or "Fits your build")..(cardInfo.hint~="" and (" · "..cardInfo.hint) or "") end
-                    if hint then label..="\n"..(r.curatedOffer==id and "FITS YOUR BUILD: " or "")..hint end
-                    if r.firstFlight and r.curatedOffer==id then label="RECOMMENDED  •  "..label end
+                    -- One line at the bottom: the most useful thing to know.
+                    info.hint=info.hint or hint
+                    if r.curatedOffer==id then info.hint=(r.firstFlight and "Recommended" or "Fits your build")..(info.hint and (" · "..info.hint) or "") end
                 end
-                setChoice(i,label,found and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",{id=id,serial=r.draftSerial or 0}) end or nil,cardInfo)
-                if found and found.ability then choices[i]:FindFirstChildOfClass("UIStroke").Color=found.fusion and C.purple or roleColors[Catalog.ById[id].role]
-                elseif found and found.weapon then choices[i]:FindFirstChildOfClass("UIStroke").Color=FX.colors[id] or C.amber
-                else
-                    local before=found and (r.systemRanks[found.id] or 0) or 0
-                    local after=found and Passives.nextRank(r,found) or 0
-                    choices[i]:FindFirstChildOfClass("UIStroke").Color=found and Passives.Specs[found.id] and (Passives.crossed(before,after,5) or Passives.crossed(before,after,10)) and C.amber or C.line
-                end
+                setChoice(i,info and info.title,info and not (removeMode and id=="repair" and r.parityProgression) and function() action(removeMode and "banish" or "choose",{id=id,serial=r.draftSerial or 0}) end or nil,info)
             end
             setPrimary(nil,nil)
-            setTool(1,"REROLL "..r.rerolls,r.rerolls>0 and function() removeMode=false; action("reroll",{serial=r.draftSerial or 0}) end or nil)
-            setTool(2,(removeMode and "CANCEL" or "REMOVE "..r.banishes),r.banishes>0 and function() removeMode=not removeMode; draw(latest) end or nil)
-            setTool(3,"SKIP "..r.skips,r.skips>0 and function() removeMode=false; action("skip",{serial=r.draftSerial or 0}) end or nil)
+            -- Tools you have none of stay out of the way.
+            local list={}
+            if removeMode then list={{"Cancel",function() removeMode=false; draw(latest) end}}
+            else
+                if r.rerolls>0 then table.insert(list,{"Reroll · "..r.rerolls,function() action("reroll",{serial=r.draftSerial or 0}) end}) end
+                if r.banishes>0 then table.insert(list,{"Remove one · "..r.banishes,function() removeMode=true; draw(latest) end}) end
+                if r.skips>0 then table.insert(list,{"Skip · "..r.skips,function() action("skip",{serial=r.draftSerial or 0}) end}) end
+            end
+            for i,v in ipairs(list) do setTool(i,v[1],v[2]) end
         elseif r.phase=="evolution" then
             local weapon=r.evolutionWeapon
             title.Text="WEAPON EVOLUTION"; title.TextColor3=C.purple
             desc.Text="Pick how your "..Build.Weapons[weapon].name.." evolves for this run."
             for i,spec in ipairs(Arsenal.Evolutions[weapon]) do
                 local id=spec.id
-                choices[i].Position=UDim2.fromScale(.05,.35+(i-1)*.21); choices[i].Size=UDim2.fromScale(.90,.19)
-                setChoice(i,spec.name.." · "..spec.role.."\n"..spec.description,function() action("evolve",id) end)
-                choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.purple
+                setChoice(i,spec.name,function() action("evolve",id) end,{title=spec.name,meta=spec.role,body=spec.description,icon=UpgradeIcons.get(weapon),color=C.purple})
             end
             setChoice(3,nil,nil); setChoice(4,nil,nil); setPrimary(nil,nil)
         elseif r.phase=="intermission" and #r.prototypeOffers>0 then
@@ -1253,7 +1264,8 @@ draw=function(s)
             if s.simulator then title.Text="SIMULATOR RUN OVER";title.TextColor3=C.purple
             elseif r.dailyDay then title.Text="DAILY · "..r.dailyScore.." POINTS";title.TextColor3=C.amber
             elseif r.coop then title.Text="CONVOY "..(r.win and "VICTORY" or "RUN OVER");title.TextColor3=C.green end
-            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"results")
+            local again=s.settled and not s.busy and not r.coop and not r.firstFlight
+            local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"results",again and 2 or 1)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
             desc.Text=r.reason.." · "..(r.firstFlight and "" or (r.mode=="endless" and (r.endlessCleared.." Endless sectors · ") or (r.stageClears.."/4 worlds · ")))..r.kills.." kills · +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
@@ -1268,6 +1280,9 @@ draw=function(s)
                 choices[i]:FindFirstChildOfClass("UIStroke").Color=resultPage==key and C.cyan or C.line
             end
             if s.busy then setPrimary("SAVING...",nil)
+            elseif again then
+                setPrimary("Play again",function() action("again") end)
+                setTool(1,"Return to Starport",function() action("hangar") end);place(tools[1],m.leave)
             elseif s.settled then setPrimary("Return to Starport",function() action("hangar") end)
             else setPrimary("Try saving again",function() action("settle") end) end
             Typography.fixed(primary,20);if s.settled then primary.BackgroundColor3=C.cyan;primary.TextColor3=C.bg end
@@ -1387,44 +1402,21 @@ draw=function(s)
             local group=Meta.Groups[groupIndex]
             local entries={}
             for _,u in ipairs(Meta.Hangar) do if u.group==group then table.insert(entries,u) end end
-            local pages=math.max(1,math.ceil(#entries/3))
-            upgradePage=math.clamp(upgradePage,1,pages)
-            title.Text=string.upper(group).." UPGRADES"; title.TextColor3=C.amber
             for i,b in ipairs(groupButtons) do b.Visible=true; b.TextColor3=i==groupIndex and C.amber or C.muted end
-            descBox.Position=UDim2.fromScale(.05,.275); descBox.Size=UDim2.fromScale(.9,.075)
-            desc.Text=s.loading and "Loading..." or "You keep these for every run."
-            for i=1,3 do
-                local u=entries[(upgradePage-1)*3+i]
-                if not scrollCards then choices[i].Position=UDim2.fromScale(.05,.36+(i-1)*.125);choices[i].Size=UDim2.fromScale(.90,.115) end
-                if u then
-                    local rank=s.profile.hangar[u.id] or 0
-                    local price=Meta.price(u.id,rank)
-                    local can=not s.loading and not s.busy and not s.pendingPurchase and price and s.profile.cores>=price
-                    local id=u.id
-                    local label=u.name.."  "..rank.."/"..u.max.." · "..(price and price.." Cores" or "MAX").."\n"..u.description
-                    local metadata=price and string.format("Rank %d → %d of %d · %d Cores",rank,rank+1,u.max,price) or "Maxed"
-                    local goal=Progression.starter(s.profile,Meta)
-                    local hint=price and not can and ((s.busy or s.pendingPurchase) and "Saving..." or "Not enough Cores") or ""
-                    if goal and goal.id==id and can then hint="Good first upgrade" end
-                    setChoice(i,label,can and function() action("buy",id) end or nil,{title=u.name,meta=metadata,body=u.description,hint=hint,locked=not can})
-                    choices[i].TextColor3=can and C.white or C.muted
-                    choices[i]:FindFirstChildOfClass("UIStroke").Color=can and C.amber or C.line
-                else setChoice(i,nil,nil) end
+            for i=1,4 do setChoice(i,nil,nil) end
+            local goal=Progression.starter(s.profile,Meta)
+            for i,u in ipairs(entries) do
+                local id=u.id
+                local rank=s.profile.hangar[id] or 0
+                local price=Meta.price(id,rank)
+                local can=not s.loading and not s.busy and not s.pendingPurchase and price~=nil and s.profile.cores>=price
+                local footer=not price and "Maxed" or s.profile.cores<price and ("Costs "..price.." Cores · "..(price-s.profile.cores).." more to go") or (goal and goal.id==id and "Good first upgrade · " or "")..price.." Cores"
+                setCard(shop[i],"shop"..i,u.name,can and function() action("buy",id) end or nil,{title=u.name,meta="Rank "..rank.." of "..u.max,body=u.description,hint=footer,icon=UpgradeIcons.get(id),color=C.amber,locked=not can})
+                shop[i]:SetAttribute("Upgrade",id)
             end
-            for i,b in ipairs(tools) do b.Position=UDim2.fromScale(.05+(i-1)*.305,.745); b.Size=UDim2.fromScale(.29,.10) end
-            setTool(1,"< PAGE",upgradePage>1 and function() upgradePage-=1; draw(latest) end or nil)
-            setTool(2,"PAGE "..upgradePage.."/"..pages,nil)
-            setTool(3,"PAGE >",upgradePage<pages and function() upgradePage+=1; draw(latest) end or nil)
-            primary.Position=UDim2.fromScale(.05,.86); primary.Size=UDim2.fromScale(.90,.10)
-            if s.loading or s.busy then setPrimary("LOADING...",nil)
-            elseif s.pendingPurchase then setPrimary("TRY SAVING AGAIN",function() action("retryPurchase") end)
-            else setPrimary("LAUNCH "..string.upper(Campaign.Ships[s.selectedShip or "vanguard"].name),function() action("launch") end) end
         end
     end
-    if r and r.phase=="draft" then
-        title.TextColor3=C.cyan
-        for _,b in ipairs(choices) do b.TextColor3=C.white end
-    end
+    if r and r.phase=="draft" then title.TextColor3=C.cyan end
     if r and r.coop and not r.coopCaptain and r.phase~="combat" and r.phase~="ended" then
         title.Text="CAPTAIN IS PICKING";title.TextColor3=C.green
         desc.Text="Hang tight while the captain picks an upgrade or a route."
@@ -1441,25 +1433,30 @@ draw=function(s)
         setPrimary("LEAVE CONVOY",function() action("coopExit") end)
     end
     if scrollCards then
-        local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,r and "draft" or "hangar")
+        if not r then
+            title.Text=Meta.Groups[groupIndex].." upgrades · "..s.profile.cores.." Cores"
+            descBox.Visible=false;setPrimary(nil,nil) -- Return to the port to fly.
+            if s.pendingPurchase then setTool(1,s.busy and "Saving..." or "Try saving again",not s.busy and function() action("retryPurchase") end or nil) end
+        end
+        local count=0
+        for _,b in ipairs(tools) do if b.Visible then count+=1 end end
+        local m=FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,r and "draft" or "hangar",count)
         place(overlay,m.panel);place(title,m.title);place(choiceScroll,m.list)
+        for i=1,count do place(tools[i],m.tools[i]) end
         local key
         if r then
             place(descBox,m.context)
-            for i,b in ipairs(tools) do place(b,m.tools[i]) end
-            key="draft:"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
+            key=r.phase..":"..r.level..":"..(r.draftSerial or 0)..":"..tostring(removeMode)..":"..table.concat(r.offers or {},",")
         else
-            title.Text=Meta.Groups[groupIndex].." upgrades · "..s.profile.cores.." Cores"
-            descBox.Visible=false
             for i,b in ipairs(groupButtons) do place(b,m.groups[i]);Typography.fixed(b,root.AbsoluteSize.X<480 and 14 or 16) end
-            for i,b in ipairs(tools) do place(b,m.tools[i]) end
-            setPrimary(nil,nil) -- Return to the port to fly.
-            if s.pendingPurchase then
-                setTool(1,nil,nil);setTool(2,s.busy and "Saving..." or "Try saving again",not s.busy and function() action("retryPurchase") end or nil);setTool(3,nil,nil)
-            end
-            key="hangar:"..groupIndex..":"..upgradePage
+            key="hangar:"..groupIndex
         end
+        local starts=UX.arrange(choiceScroll,r and choices or shop,m.list.w,m.list.h,r and 130 or 220,r~=nil)
         if key~=cardKey then choiceScroll.CanvasPosition=Vector2.new(0,0);cardKey=key end
+        if focusUpgrade and not r then
+            for b,y in pairs(starts) do if b:GetAttribute("Upgrade")==focusUpgrade then choiceScroll.CanvasPosition=Vector2.new(0,math.max(0,y-2)) end end
+            focusUpgrade=nil
+        end
     else cardKey=nil end
     if r and (r.phase=="paused" or r.phase=="draft") then presentation:clear();ux.warp.left=0;ux.warp.panel.Visible=false end
     warning.BackgroundTransparency=warning.Text=="" and 1 or .28
@@ -1468,7 +1465,8 @@ draw=function(s)
     -- Flight readouts step aside for menus. Sound controls live on the pause
     -- screen, or beside the readouts in flights that cannot be paused.
     local live=r~=nil and not overlay.Visible
-    core.Visible=r==nil;scrim.Visible=r~=nil and overlay.Visible
+    local covered=r==nil and scrollCards and FlightLayout.modal(root.AbsoluteSize.X,root.AbsoluteSize.Y,"hangar",0).covers
+    core.Visible=r==nil and not covered;scrim.Visible=r~=nil and overlay.Visible
     infoPlate.Visible=live;healthPlate.Visible=live
     if r then
         header.Visible=live;detail.Visible=live;hullTrack.Visible=live;shieldTrack.Visible=live;linkText.Visible=live
@@ -1481,7 +1479,11 @@ draw=function(s)
                 local t=m.tools[i+2];place(b,{x=m.panel.x+t.x,y=m.panel.y+t.y,w=t.w,h=t.h});b.ZIndex=8
             end
         end
-    else detail.Visible=true;musicButton.Visible=true;fxButton.Visible=true;layoutBack() end
+    else
+        detail.Visible=not covered;musicButton.Visible=not covered;fxButton.Visible=not covered
+        if covered then for _,b in ipairs({fleetTab,pilotTab,upgradeTab,rivalTab,artifactTab}) do b.Visible=false end end
+        layoutBack()
+    end
     presentation:focus(r,choices,primary,activeButtons)
     oldRun=r
     if starport then starport:update(s) end
@@ -1491,7 +1493,7 @@ starport=StarportClient.new(root,function(tab,key)
     if tab=="fleet" then fleetIndex=table.find(Campaign.ShipOrder,key or latest.selectedShip) or 1
     elseif tab=="pilots" and key then pilotIndex=table.find(Meta.PilotOrder,key) or 1
     elseif tab=="artifacts" and key then artifactIndex=table.find(Choices.ArtifactOrder,key) or 1
-    elseif tab=="upgrades" and key then groupIndex,upgradePage=Progression.upgradeLocation(Meta,key)
+    elseif tab=="upgrades" and key then groupIndex=Progression.upgradeLocation(Meta,key);focusUpgrade=key
     elseif tab=="rivals" then rivalIndex=1
     elseif tab=="recovery" then tab="fleet" end
     hangarTab=tab;draw(latest)
@@ -1549,7 +1551,7 @@ if RunService:IsStudio() then
         resetPreview()
         local s,previous=Fixtures.build(name)
         hangarTab=name=="Hangar upgrades" and "upgrades" or "fleet"
-        groupIndex=1;upgradePage=1;resultKey=nil
+        groupIndex=1;resultKey=nil
         resultPage=name=="Damage dealt" and "dealt" or name=="Damage taken" and "taken" or "overview"
         starport.panel=name=="Hangar upgrades"
         draw(s)
