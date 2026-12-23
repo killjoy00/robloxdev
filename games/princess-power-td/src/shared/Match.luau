@@ -87,6 +87,7 @@ function M.join(s,profile,key,name)
 	local old=s.princesses[key]
 	if old and not old.left then return false,"You're already in this battle." end
 	if not live(s) then return false,"This battle is over." end
+	if s.endless then return false,"This battle has gone on into Endless Night." end
 	if #present(s)>=C.teamSize then return false,"This battle already has "..C.teamSize.." princesses." end
 	local p=P.normalize(profile)
 	local hero=C.heroes[p.hero]
@@ -108,6 +109,7 @@ function M.leave(s,key)
 	local pr=me(s,key)
 	if not pr then return false,"You're not in this battle." end
 	pr.left=true
+	pr.leftAt=s.cleared
 	if live(s) and #present(s)==0 then s.phase="lost" end
 	return true
 end
@@ -116,7 +118,12 @@ function M.isLive(s) return live(s) end
 -- Waves cleared while she was in the battle: what her rewards count.
 function M.clearedBy(s,key)
 	local pr=s.princesses[key or s.host]
-	return if pr then math.max(0,s.cleared-pr.joinedAt) else 0
+	return if pr then math.max(0,(pr.leftAt or s.cleared)-pr.joinedAt) else 0
+end
+-- The last wave cleared before she left: how far she got into Endless Night.
+function M.reached(s,key)
+	local pr=s.princesses[key or s.host]
+	return if pr then pr.leftAt or s.cleared else 0
 end
 
 function M.new(profile, seed, key, name)
@@ -145,7 +152,7 @@ local function rollWave(s,row)
 	for i=1,row.n do
 		local kind=row.mix[(i-1)%#row.mix+1]
 		if s.wave>=3 and i>2 and i<row.n and pick(s,5)==1 then kind=row.mix[pick(s,#row.mix)] end
-		if s.wave==#C.waves and i==4 then kind="witch" end
+		if C.isWitch(s.wave,i) then kind="witch" end
 		local lane=if i%4==1 or i%4==2 then firstLane else 3-firstLane
 		if s.wave==1 and i==1 then lane=1 end
 		if s.wave==1 and i==2 then lane=2 end
@@ -159,7 +166,7 @@ local function rollWave(s,row)
 end
 local function launch(s)
 	s.wave+=1
-	local row=C.waves[s.wave]
+	local row=C.waveRow(s.wave)
 	s.phase="wave"
 	s.queue=rollWave(s,row)
 	s.spawnIndex=1
@@ -181,7 +188,7 @@ function M.startWave(s)
 		launch(s)
 		return true
 	end
-	if s.phase=="wave" and s.spawnIndex>#s.queue and s.wave<#C.waves then
+	if s.phase=="wave" and s.spawnIndex>#s.queue and (s.endless or s.wave<#C.waves) then
 		for _,pr in ipairs(present(s)) do pr.crowns+=C.earlyCallBonus end
 		s.earlyCrowns=C.earlyCallBonus
 		launch(s)
@@ -736,6 +743,20 @@ local function payWave(s,pr)
 	pr.crowns+=25+bonus+income+(crown(pr).waveCrowns or 0)
 end
 
+-- Endless Night: carry on after winning the campaign, with the gate repaired. Any princess
+-- still in the battle can start it; it ends when the gate falls or the last one leaves.
+function M.goEndless(s,key)
+	if s.phase~="won" or not me(s,key) then return false,"Win the battle first to start Endless Night." end
+	s.endless=true
+	s.gate=s.maxGate
+	s.enemies={}
+	s.charges={}
+	s.phase="build"
+	s.buildUntil=s.now+16
+	for _,pr in ipairs(present(s)) do payWave(s,pr) end
+	return true
+end
+
 function M.tick(s,dt)
 	-- A bounded fixed-step server tick; timestamps are never client-provided.
 	if s.phase=="won" or s.phase=="lost" then return end
@@ -814,7 +835,7 @@ function M.tick(s,dt)
 	if s.spawnIndex>#s.queue and #s.enemies==0 then
 		s.cleared=s.wave
 		s.charges={}
-		if s.wave==#C.waves then
+		if s.wave==#C.waves and not s.endless then
 			s.phase="won"
 		else
 			for _,pr in ipairs(team) do payWave(s,pr) end
@@ -870,7 +891,7 @@ function M.view(s,key)
 	local waveRemaining=if s.phase=="wave" and s.queue then math.max(0,waveTotal-s.spawnIndex+1)+#s.enemies else 0
 	-- A princess who left sees her battle as over.
 	local phase=if pr.left and live(s) then "lost" else s.phase
-	return {phase=phase,left=pr.left==true,wave=s.wave,cleared=s.cleared,gate=s.gate,maxGate=s.maxGate,crowns=pr.crowns,post=pr.post,
+	return {phase=phase,endless=s.endless==true,left=pr.left==true,wave=s.wave,cleared=s.cleared,gate=s.gate,maxGate=s.maxGate,crowns=pr.crowns,post=pr.post,
 		team=team,alarm=alarm,boss=boss,enemies=eview,towers=tview,squads=sview,charges=cview,move=math.max(0,pr.moveReady-s.now),
 		cast=math.max(0,pr.castReady-s.now),radius=castRadius(pr),
 		pulse=if pulseActive then pr.pulse.kind else nil,
@@ -878,9 +899,9 @@ function M.view(s,key)
 		lingerPost=lingerPost,bootsSettled=bootsSettled,bootsReach=bootsSettled and shoeStyle=="reach",
 		lastWaveBonus=pr.lastWaveBonus,lastIncome=pr.lastIncome,waveRemaining=waveRemaining,waveTotal=waveTotal,
 		chapter=C.chapterOf(math.max(1,s.wave)),speed=s.speed,auto=s.auto,earlyCrowns=s.earlyCrowns,
-		canCall=s.phase=="build" or (s.phase=="wave" and s.spawnIndex>#s.queue and s.wave<#C.waves),
+		canCall=s.phase=="build" or (s.phase=="wave" and s.spawnIndex>#s.queue and (s.endless==true or s.wave<#C.waves)),
 		callBonus=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else C.earlyCallBonus,
-		preview=if s.wave<#C.waves then C.waveCounts(s.wave+1) else nil,
+		preview=if s.endless or s.wave<#C.waves then C.waveCounts(s.wave+1) else nil,
 		breakTime=if s.phase=="build" then math.max(0,math.ceil(s.buildUntil-s.now)) else 0}
 end
 return M

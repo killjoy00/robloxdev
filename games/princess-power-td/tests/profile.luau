@@ -155,4 +155,42 @@ do
 	end
 	assert(P.normalize({best=3,hero="Sol"}).hero=="Sol" and P.normalize({best=2,hero="Sol"}).hero=="Briar")
 end
+-- Endless Night: pays once per run, only after that run's campaign reward; looks unlock by wave.
+do
+	local e=P.normalize({best=#C.waves,runs=4,settled=3})
+	local same,paid=P.rewardEndless(e,4,21)
+	assert(not paid and same.endless==0,"the campaign reward settles first")
+	e=P.reward(e,4,#C.waves,false,"Briar")
+	local stones,plans=e.stones,e.plans
+	local info
+	e,paid,info=P.rewardEndless(e,4,21)
+	assert(paid and e.endless==21 and e.best==#C.waves and info.stones==7 and info.plans==2 and info.record)
+	assert(e.stones==stones+7 and e.plans==plans+2 and #info.milestones==1)
+	assert(select(2,P.rewardEndless(e,4,30))==false and P.score(e)==21 and P.score(P.normalize({best=9}))==9)
+	assert(P.owns(e,"nightstar") and not P.owns(e,"nightfall") and assert(P.action(e,"look","nightstar","tiara")).looks.tiara=="nightstar")
+	assert(not P.action(e,"look","nightfall","dress") and P.normalize({looks={dress="aurora"}}).looks.dress==nil)
+	e=P.begin(e,"again")
+	e=P.reward(e,5,#C.waves,false,"Briar")
+	e,paid,info=P.rewardEndless(e,5,#C.waves)
+	assert(paid and info.stones==0 and not info.record and e.endless==21)
+	assert(P.normalize({endless=1e9}).endless==C.endlessCap and P.normalize({endless=0/0}).endless==0 and P.normalize({endless=9}).endless==0)
+	assert(P.view(e).endlessSettled==nil and P.view(e).endless==21)
+end
+-- Royal Boutique: looks only, seen only while the pass is held; never equipped for power.
+do
+	for key,pass in pairs(C.passes) do
+		assert(table.find(C.passOrder,key) and pass.price>0 and pass.id>=0)
+		if pass.gear then assert(C.gear[pass.gear].pass==key and C.gear[pass.gear].power==false) end
+		for _,id in ipairs(pass.outfits or {}) do assert(C.petOutfits[id].pass==key) end
+	end
+	assert(not P.owns(P.normalize({best=#C.waves}),"swan") and not P.action(nil,"equip","swan","dress"))
+	assert(P.normalize({equip={dress="swan"}}).equip.dress==C.defaults.dress)
+	local w=assert(P.action(nil,"look","swan","dress"))
+	assert(P.worn(w,{swan=true}).looks.dress=="swan" and P.worn(w,{}).looks.dress==nil and P.worn(w,nil).equip.dress=="starlight")
+	assert(P.worn(P.normalize(nil),{},"blossom").looks.dress=="blossom" and P.worn(P.normalize(nil),{},"crown").petOutfit=="crown")
+	local o=assert(P.action(nil,"petOutfit","wings"))
+	assert(P.worn(o,{petoutfits=true}).petOutfit=="wings" and P.worn(o,{}).petOutfit=="none")
+	assert(P.worn(assert(P.action(nil,"petOutfit","bow")),{}).petOutfit=="bow" and not P.action(nil,"petOutfit","tuxedo"))
+	assert(P.normalize({petOutfit=7}).petOutfit=="none")
+end
 print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks")

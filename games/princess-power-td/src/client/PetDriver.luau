@@ -31,14 +31,16 @@ RunService.RenderStepped:Connect(function(dt)
 		if root and hum and type(id) == "string" and char.Parent then
 			seen[char] = true
 			local p = pets[char]
-			if p and p.id ~= id then drop(char); p = nil end
+			local outfit = char:GetAttribute("PetOutfit") or "none"
+			if p and (p.id ~= id or p.outfit ~= outfit) then drop(char); p = nil end
 			-- Swap the stand-in for the plush mesh once the server has loaded it.
 			local meshes = RS:FindFirstChild("PetMeshes")
 			if p and not p.info.mesh and meshes and meshes:FindFirstChild(id) then drop(char); p = nil end
 			if not p then
 				local model, info = Models.pet(id)
+				Models.petOutfit(model, id, outfit)
 				model.Parent = folder
-				p = {id = id, model = model, info = info, cf = nil}
+				p = {id = id, outfit = outfit, model = model, info = info, cf = nil}
 				pets[char] = p
 			end
 			local feet = root.Position.Y - root.Size.Y / 2 - hum.HipHeight

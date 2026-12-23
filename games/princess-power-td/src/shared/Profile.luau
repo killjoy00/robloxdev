@@ -8,7 +8,9 @@ end
 local function dict(value) return if type(value) == "table" then value else {} end
 function P.owns(p, id)
 	local item = C.gear[id]
-	return item ~= nil and (item.unlock == nil or p.nodes[item.unlock] == true)
+	-- Boutique looks are never owned by the save: the server checks the game pass each time.
+	return item ~= nil and item.pass == nil and (item.unlock == nil or p.nodes[item.unlock] == true)
+		and (item.endless == nil or (p.endless or 0) >= item.endless)
 end
 function P.normalize(raw)
 	raw = dict(raw)
@@ -21,6 +23,14 @@ function P.normalize(raw)
 		rewards={}, lastEdit=if type(raw.lastEdit)=="string" and #raw.lastEdit<=64 then raw.lastEdit else nil,
 		startToken=if type(raw.startToken) == "string" and #raw.startToken <= 64 then raw.startToken else nil}
 	p.settled = math.min(p.settled,p.runs)
+	-- Endless Night: the highest wave cleared past the campaign, and the last run whose
+	-- endless waves have been paid.
+	p.endless = int(raw.endless,0,C.endlessCap)
+	if p.endless<=#C.waves then p.endless=0 end
+	p.endlessSettled = math.min(int(raw.endlessSettled,0,9007199254740991),p.settled)
+	p.petOutfit = if type(raw.petOutfit)=="string" and C.petOutfits[raw.petOutfit] then raw.petOutfit else "none"
+	local show = dict(raw.show)
+	p.show = {day=int(show.day,0,10000000), count=int(show.count,0,1000), wins=int(show.wins,0,1000000)}
 	p.pose = if type(raw.pose)=="string" and C.poses[raw.pose] and C.poses[raw.pose].best<=p.best then raw.pose else "curtsy"
 	p.hair = if type(raw.hair)=="string" and C.hairstyles[raw.hair] and C.hairstyles[raw.hair].best<=p.best then raw.hair else "own"
 	p.hairColor = if type(raw.hairColor)=="string" and C.hairColors[raw.hairColor] then raw.hairColor else "chestnut"
@@ -52,7 +62,7 @@ function P.normalize(raw)
 		local item = dict(raw.equip)[slot]
 		local look = dict(raw.looks)[slot]
 		p.equip[slot] = if item == "none" or (type(item) == "string" and P.owns(p,item) and C.gear[item].slot == slot) then item else C.defaults[slot]
-		if type(look) == "string" and P.owns(p,look) and C.gear[look].slot == slot then p.looks[slot]=look end
+		if type(look) == "string" and C.gear[look] and (P.owns(p,look) or C.gear[look].pass) and C.gear[look].slot == slot then p.looks[slot]=look end
 	end
 	-- Tower loadout: up to C.loadoutSize owned towers; defaults to the first owned in order.
 	local owned={}
@@ -98,7 +108,8 @@ function P.action(raw, action, id, arg, op)
 		end
 	elseif action=="equip" or action=="look" then
 		if not table.find(C.slots,arg) then return nil,"Pick a tiara, dress, shoes or charm slot." end
-		if id ~= "none" and (not P.owns(p,id) or C.gear[id].slot~=arg) then return nil,"That item doesn't go there, or it's still locked." end
+		local shop = action=="look" and C.gear[id] and C.gear[id].pass -- the server has checked her pass
+		if id ~= "none" and (not (P.owns(p,id) or shop) or C.gear[id].slot~=arg) then return nil,"That item doesn't go there, or it's still locked." end
 		if action=="equip" then p.equip[arg]=id else p.looks[arg]=if id=="none" then nil else id end
 	elseif action=="level" then
 		local g=p.gear[id]
@@ -142,6 +153,9 @@ function P.action(raw, action, id, arg, op)
 		if not C.pets[id] then return nil,"Pick a pet." end
 		if not p.pets[id] then return nil,C.petUnlock(id).." to meet "..C.pets[id].name.."." end
 		p.pet=id
+	elseif action=="petOutfit" then
+		if not C.petOutfits[id] then return nil,"Pick a pet outfit." end
+		p.petOutfit=id
 	elseif action=="petLevel" then
 		if not p.pets[id] then return nil,"Meet that pet first." end
 		if p.pets[id]>=2 then return nil,C.pets[id].name.." is already at the top level." end
@@ -215,8 +229,66 @@ function P.reward(raw, sequence, cleared, goodGate, entryHero)
 	end
 	return p,true,{stones=earnedStones,plans=earnedPlans,milestones=milestones}
 end
+-- Endless Night pay for run `sequence`, on top of the campaign's: a Stitchstone for every
+-- wave past the last campaign wave (one more on Mirror Witch waves) and a Blueprint for
+-- every three. `wave` is the last wave cleared. Pays once per run.
+function P.rewardEndless(raw, sequence, wave)
+	local p=P.normalize(raw)
+	if type(sequence)~="number" or sequence~=p.runs or sequence~=p.settled or sequence<=p.endlessSettled then return p,false,nil end
+	p.endlessSettled=sequence
+	wave=int(wave,0,C.endlessCap)
+	local past=math.max(0,wave-#C.waves)
+	local before=p.endless
+	if past>0 then p.endless=math.max(p.endless,wave) end
+	local stones=past+past//#C.endlessNights
+	local plans=past//3
+	p.stones=math.min(1000000,p.stones+stones)
+	p.plans=math.min(1000000,p.plans+plans)
+	local unlocked={}
+	for _,id in ipairs(C.gearOrder) do
+		local need=C.gear[id].endless
+		if need and before<need and p.endless>=need then table.insert(unlocked,"New look: "..C.gear[id].name) end
+	end
+	return p,true,{stones=stones,plans=plans,milestones=unlocked,record=p.endless>before}
+end
+-- The number on the leaderboard: the highest wave she has cleared.
+function P.score(p)
+	return math.max(p.best or 0,p.endless or 0)
+end
+-- A Royal Fashion Show finished on UTC day `today`: the first C.showsPerDay shows each day
+-- pay Stitchstones, with extra for the crown. Every show counts a win.
+function P.finishShow(raw, today, won)
+	local p=P.normalize(raw)
+	today=int(today,0,10000000)
+	if today>p.show.day then p.show.day=today; p.show.count=0 end
+	local stones=0
+	if today==p.show.day and p.show.count<C.showsPerDay then
+		p.show.count+=1
+		stones=C.showStones+(if won then C.showCrownStones else 0)
+		p.stones=math.min(1000000,p.stones+stones)
+	end
+	if won then p.show.wins=math.min(1000000,p.show.wins+1) end
+	return p,nil,{stones=stones,left=C.showsPerDay-p.show.count}
+end
+-- What she is seen wearing. Boutique looks show only while she holds the pass (`passes`:
+-- pass key -> true) or is trying one on in the Dressing Room (`trying`: a gear or pet
+-- outfit ID). Appearance only: battles read equip, never this.
+function P.worn(raw, passes, trying)
+	local p=P.normalize(raw)
+	passes=passes or {}
+	for slot,id in pairs(p.looks) do
+		local pass=C.gear[id].pass
+		if pass and not passes[pass] then p.looks[slot]=nil end
+	end
+	local outfit=C.petOutfits[p.petOutfit]
+	if outfit.pass and not passes[outfit.pass] then p.petOutfit="none" end
+	if trying and C.gear[trying] then p.looks[C.gear[trying].slot]=trying
+	elseif trying and C.petOutfits[trying] then p.petOutfit=trying end
+	return p
+end
 function P.view(p)
 	p=P.normalize(p)
+	p.endlessSettled=nil
 	p.runs=nil
 	p.settled=nil
 	p.startToken=nil

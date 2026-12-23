@@ -216,6 +216,14 @@ function Match3D:buildHud()
 		local s = self.state
 		if s and (s.rewarded or s.settleBlocked) then self.send("return") end
 	end)
+	-- After a win: keep going into Endless Night.
+	self.endlessButton = corner(make("TextButton", result, {Position = UDim2.new(0, 14, 1, -112), Size = UDim2.new(1, -28, 0, 46), BackgroundColor3 = hex("5B4FA8"), BorderSizePixel = 0,
+		FontFace = Theme.bold, TextSize = 15, TextColor3 = color.text, Text = "Keep going: Endless Night", Visible = false}), 10)
+	stroke(self.endlessButton, hex("BFC8FF"), 1.5)
+	self.endlessButton.Activated:Connect(function()
+		local s = self.state
+		if s and s.rewarded then self.send("endless") end
+	end)
 	local function fit()
 		-- Phones in landscape are short: scale by height too, and fold the hotbar into two
 		-- rows in the middle so the lower corners stay free for the thumbstick and jump button.
@@ -619,6 +627,17 @@ local function lightFor(a, b, f)
 end
 local function skyAt(f) return lightFor(C.sky.field, C.sky.dusk, f) end
 function Match3D:ambience(wave)
+	-- Endless Night falls: moonlight, but bright enough to read every foe.
+	if self.nightFell then
+		TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), lightFor(C.sky.night, C.sky.night, 0)):Play()
+		-- The haze at the horizon darkens too, or it would stay daytime blue.
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		if atmo then
+			self.dayHaze = self.dayHaze or {Color = atmo.Color, Decay = atmo.Decay}
+			TweenService:Create(atmo, TweenInfo.new(4, Enum.EasingStyle.Sine), {Color = Color3.fromRGB(58, 52, 104), Decay = Color3.fromRGB(34, 30, 72)}):Play()
+		end
+		return
+	end
 	local f = math.clamp((wave - 1) / math.max(1, #C.waves - 1), 0, 1)
 	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), skyAt(f)):Play()
 end
@@ -662,7 +681,7 @@ function Match3D:victory()
 	self.resultAt = os.clock() + 3.6
 	if self.royal then self.royal = false end
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
-	self.result.Position = UDim2.new(.5, 0, 1, -118)
+	self.result.Position = UDim2.new(.5, 0, 1, -146)
 	task.delay(3.7, function() if self.gui and self.gui.Parent then self:refresh() end end)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -679,6 +698,21 @@ function Match3D:victory()
 			self.effects:shockwave(sky, c, 18, .7)
 		end)
 	end
+end
+
+-- Endless Night begins: put the result card away and hand the camera back.
+function Match3D:beginNight()
+	self.nightFell = true
+	self.victoryAt, self.resultAt, self.resultFocused = nil, nil, nil
+	self.result.Position = UDim2.fromScale(.5, .45)
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Custom
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then cam.CameraSubject = hum end
+	self.litWave = nil
+	self.bannerWave = nil
+	self:banner("Endless Night", "The gate is repaired. How many waves can you hold?")
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.gui) then GuiService.SelectedObject = nil end
 end
 
 function Match3D:stepVictory()
@@ -709,6 +743,7 @@ function Match3D:render(state)
 	if not m then return end
 	if self.inspect and not m.towers[tostring(self.inspect)] then self.inspect = nil end
 	if self.preview and m.towers[tostring(self.preview)] then self.preview = nil end
+	if m.endless and not self.nightFell and m.phase ~= "won" then self:beginNight() end
 	local wave = math.max(1, m.wave)
 	if wave ~= self.litWave then self.litWave = wave; self:ambience(wave) end
 	-- Battle music: playful for chapters 1 and 2, spooky-fun for the Mirror Witch chapter.
@@ -717,12 +752,15 @@ function Match3D:render(state)
 		self.bannerWave = m.wave
 		Sfx.play("wave")
 		local chapter = C.chapterOf(m.wave)
-		if C.chapters[chapter].first == m.wave then
+		if m.endless then
+			self:banner("Endless Night: Wave " .. m.wave, C.waveRow(m.wave).note)
+		elseif C.chapters[chapter].first == m.wave then
 			self:banner("Chapter " .. chapter .. ": " .. C.chapters[chapter].name, "Wave " .. m.wave .. " of " .. #C.waves .. ". " .. C.waves[m.wave].note)
 		else
 			self:banner("Wave " .. m.wave .. " of " .. #C.waves, C.waves[m.wave].note)
 		end
 	end
+	if not m.boss and m.phase ~= "wave" then self.bossShown = false end
 	if m.boss and not self.bossShown then
 		self.bossShown = true
 		self:banner("The Mirror Witch!", "She sends a copy of herself down the other road. Guard both.")
@@ -1068,13 +1106,14 @@ function Match3D:refresh()
 	local others = {}
 	for _, other in ipairs(m.team or {}) do if not other.me then table.insert(others, other.name) end end
 	local with = if #others > 0 then "   •   With " .. table.concat(others, ", ") else ""
-	self.stat.Text = string.format("Wave %d of %d%s   •   Gate hearts %d of %d   •   %d crowns%s", math.max(1, m.wave), #C.waves, left, m.gate, m.maxGate, m.crowns, with)
+	local waveText = if m.endless then "Endless Night, wave " .. m.wave else string.format("Wave %d of %d", math.max(1, m.wave), #C.waves)
+	self.stat.Text = string.format("%s%s   •   Gate hearts %d of %d   •   %d crowns%s", waveText, left, m.gate, m.maxGate, m.crowns, with)
 	if m.phase == "first" then self.note.Text = "Build a tower on a rose pad to start wave one."
 	elseif m.alarm then self.note.Text = "Mirror copy coming down " .. L.names[m.alarm.lane] .. " in " .. m.alarm.seconds .. "s"
 	elseif m.phase == "build" then
 		local bonus = if m.lastWaveBonus and m.lastWaveBonus > 0 then "   •   Charm +" .. m.lastWaveBonus .. " crowns" else ""
-		self.note.Text = C.waves[m.wave + 1].note .. "   Next wave in " .. m.breakTime .. "s" .. bonus
-	elseif C.waves[m.wave] then self.note.Text = C.waves[m.wave].note
+		self.note.Text = C.waveRow(m.wave + 1).note .. "   Next wave in " .. m.breakTime .. "s" .. bonus
+	elseif m.wave >= 1 then self.note.Text = C.waveRow(m.wave).note
 	else self.note.Text = "" end
 	self.note.TextColor3 = if m.alarm then color.warn else color.text
 	if m.boss and m.phase == "wave" then
@@ -1111,7 +1150,7 @@ function Match3D:refresh()
 	tc.button.BackgroundColor3 = if ready then hex("7E5AA3") else color.card
 	local wc = self.cards.wave
 	wc.title.Text = if m.phase == "wave" then "Call early" else "Next wave"
-	wc.sub.Text = if m.canCall then "+" .. (m.callBonus or 0) .. " crowns" elseif m.phase == "first" then "Build a tower first" elseif m.wave >= #C.waves then "Final wave" else "Wave on its way"
+	wc.sub.Text = if m.canCall then "+" .. (m.callBonus or 0) .. " crowns" elseif m.phase == "first" then "Build a tower first" elseif m.wave >= #C.waves and not m.endless then "Final wave" else "Wave on its way"
 	wc.hint.Text = if keys then "Q" elseif pad then "L2" else ""
 	wc.button.BackgroundColor3 = if m.canCall then color.pink else color.card
 	wc.title.TextColor3 = if m.canCall then color.dark else color.text
@@ -1131,7 +1170,7 @@ function Match3D:refresh()
 		end
 		self.previewText.Text = "Next wave: " .. table.concat(parts, ", ")
 	else
-		self.previewText.Text = if m.wave >= #C.waves then "Final wave: defeat the Mirror Witch!" else ""
+		self.previewText.Text = if m.wave >= #C.waves and not m.endless then "Final wave: defeat the Mirror Witch!" else ""
 	end
 	-- Upgrade badges over towers whose next upgrade is affordable.
 	for key, have in pairs(self.towers) do
@@ -1258,8 +1297,14 @@ function Match3D:refresh()
 	-- Result.
 	self.result.Visible = not live and os.clock() >= (self.resultAt or 0)
 	if not live then
-		self.resultTitle.Text = if m.left then "You left the battle" elseif m.phase == "won" then "You won!" else "The gate fell"
-		self.resultDetail.Text = if m.left then string.format("Your team has cleared %d of %d waves so far   •   Gate hearts: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
+		local canGoOn = m.phase == "won" and not m.left and not state.settleBlocked
+		self.endlessButton.Visible = canGoOn
+		self.endlessButton.Text = if state.rewarded then "Keep going: Endless Night" else "Saving your win…"
+		self.result.Size = UDim2.fromOffset(380, if canGoOn then 242 else 190)
+		self.resultTitle.Text = if m.endless then "Endless Night: you reached wave " .. math.max(m.wave, #C.waves) elseif m.left then "You left the battle" elseif m.phase == "won" then "You won!" else "The gate fell"
+		local last = state.lastReward
+		self.resultDetail.Text = if m.endless then (if last and last.record then "New record! " else "") .. string.format("Waves cleared: %d   •   Your best: %d", if last then last.wave else m.cleared, if p then math.max(p.best, p.endless) else m.cleared)
+			elseif m.left then string.format("Your team has cleared %d of %d waves so far   •   Gate hearts: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
 			else string.format("You cleared %d of %d waves   •   Gate hearts left: %d of %d", m.cleared, #C.waves, m.gate, m.maxGate)
 		local r = state.lastReward
 		if r then
@@ -1286,7 +1331,11 @@ function Match3D:destroy()
 	if self.folder then self.folder:Destroy() end
 	if self.door then self.door.Color = self.doorColor end
 	TweenService:Create(Lighting, TweenInfo.new(1.5), lightFor(C.sky.hall, C.sky.hall, 0)):Play()
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo and self.dayHaze then TweenService:Create(atmo, TweenInfo.new(1.5), self.dayHaze):Play() end
 	local cam = workspace.CurrentCamera
+	-- Look into the castle from behind her, even if she left from the overhead Royal View.
+	cam.CFrame = CFrame.lookAt(cam.CFrame.Position, cam.CFrame.Position + Vector3.new(1, -.3, 0))
 	cam.CameraType = Enum.CameraType.Custom
 	if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then GuiService.SelectedObject = nil end
 end

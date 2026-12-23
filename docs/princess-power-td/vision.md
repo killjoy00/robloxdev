@@ -36,7 +36,7 @@ What we take from them:
 - **Short matches, deep collection.** A run fits in 10 to 20 minutes, but towers, upgrades and cosmetics keep players coming back for weeks.
 - **Co-op is the glue.** Sessions run from 4 to 24 players across the genre. Playing with a friend is the main reason people return.
 - **Readable enemies.** Each enemy type has a distinct silhouette, colour and health bar.
-- **What we skip:** anime licences and paid random summons. Our hook is fashion and princess fantasy, and the repo's first-playable rules rule out purchases.
+- **What we skip:** anime licences and paid random summons. Our hook is fashion and princess fantasy. Anything sold is a look at a fixed price, never power and never a random draw.
 
 ## Lessons from Roblox dress-up games
 
@@ -164,10 +164,19 @@ The lobby is a walk-in marble hall in the castle courtyard, and it replaces the 
 | War Table | Choose the 5-tower loadout |
 | Royal Workshop | Spend Blueprints on recipes and the tech tree |
 | Mirror Portal | Start a run |
+| Fashion Show Bell | Start or join a Royal Fashion Show |
+| Hall of Nights | See the best waves and the Endless Night looks |
+| Royal Boutique | Try on looks-only gowns and pet outfits |
 
 Each station opens its wardrobe page as a side panel while the camera frames the princess, so changes show on her at once. Every gown has its own cut: Starlight is a full ball gown, Roseguard has a petal hem, Wanderweave has three tiers and Moonlit is an A-line.
 
 **Victory poses.** When the gate holds, she strikes her chosen pose while the camera circles her, with confetti and fireworks over the castle. Royal Curtsy and Crown Cheer are open from the start; Star Reach, Ballroom Twirl and Blown Kiss unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on the player's own avatar, so they need no uploaded animations, and every player in the server sees them. "Equip" (gear with powers) and "Wear as look" (appearance only) stay separate, so players never choose between strong and pretty. What she wears is what she fights in.
+
+## Between battles and after the win
+
+- **Endless Night:** after the campaign, monsters keep coming and get tougher until the gate falls. The best wave goes on a leaderboard in the courtyard, for friends and worldwide, and looks-only pieces unlock at waves 20, 25 and 30.
+- **Royal Fashion Show:** a theme, a minute to dress up, a runway walk and a vote. Pet judges make it work for one princess too, and starter pieces can match every theme, so it rewards taste, not progress or purchases.
+- **Royal Boutique:** paid looks for princesses and pets. They change nothing in battle.
 
 ## Look, camera, HUD and sound
 
@@ -193,9 +202,10 @@ The game rules stay server-authoritative and tested; the client was rebuilt.
 | Profile, rewards and save namespace | `src/shared/Profile.luau` |
 | Map geometry | `src/shared/Layout.luau` |
 | Victory poses | `src/shared/Poses.luau` |
+| Fashion Show rules | `src/shared/Show.luau` |
 | Server, world builder, princess outfit | `src/server/` |
 | 3D client, models, effects, Dressing Room panels, pose player | `src/client/` |
-| Tests | `tests/match.luau`, `tests/profile.luau`, `tests/poses.luau` |
+| Tests | `tests/match.luau`, `tests/profile.luau`, `tests/poses.luau`, `tests/show.luau` |
 
 ## Build milestones
 
@@ -216,7 +226,7 @@ A private test experience (place 121951768917956) was published from Studio for 
 | Who is the princess? | Decided: the player's own Roblox avatar wearing our outfits. Briar and Lumi became the Rose and Moon Crowns | Done |
 | Solo or co-op? | Solo only, or 2 to 4 princesses defending together | Build solo first, keep the code ready for co-op as milestone 5 |
 | How free is movement? | Free walking, or tap-to-jump between posts | Free walking; the pad she stands on counts as her post |
-| Paid items | None, cosmetic-only, or paid power | None for now; later, cosmetic-only outfits, never paid power |
+| Paid items | Decided: cosmetic-only, never paid power. Two gowns and a set of pet outfits are built; the live passes, names and prices still need the owner's go-ahead | Start with these three and add more only if players like them |
 | Where art comes from | Hand-built from parts, AI mesh tools, Creator Store, or an artist | Hand-built from parts now, then an artist pass on the princesses |
 | How many maps | One castle, or several | One castle, Moonrose, done well; seasonal reskins after launch |
 

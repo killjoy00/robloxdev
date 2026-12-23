@@ -1,6 +1,6 @@
 # Princess Power TD
 
-You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. Dress up, then defend **Moonrose Castle** in a walkable 3D castle, alone or with up to three friends. One castle, two roads, 16 rose pads, eleven towers in three families and a 15-wave campaign in three chapters. No purchases, PvP, cross-game assets or public release. A private test experience, Princess Power Tower Defense (place 121951768917956, universe 10791082766), was published from Studio for play-testing; it is not public and `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
+You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. Dress up, then defend **Moonrose Castle** in a walkable 3D castle, alone or with up to three friends. One castle, two roads, 16 rose pads, eleven towers in three families, a 15-wave campaign in three chapters, and an Endless Night after it. Between battles there is a Royal Fashion Show. The Royal Boutique sells looks only, never power. No PvP and no cross-game assets. The live game is Princess Power Tower Defense (place 121951768917956, universe 10791082766); `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
 
 ## Play
 
@@ -55,6 +55,14 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Daily rewards.** The first visit each UTC day pays Stitchstones: 3, 3, 4, 4, 5, 5, then 6 and a Blueprint on day 7 and every day after it, for visits on back-to-back days; missing a day starts over at day 1. A card in the Dressing Room shows the reward and a row of seven gems for the streak. Saved in the profile (`daily = {day, streak}`) before it is shown; tests cover once-per-day, streaks and resets.
 
+**Endless Night.** After a win, **Keep going: Endless Night** repairs the gate and the battle goes on under a night sky. Waves 16 and up repeat five kinds of night, every fifth one brings back the Mirror Witch, and foes' health grows 3% a wave on top of the usual growth. It ends when the gate falls or she retreats. Pay, once per run: a Stitchstone for each wave past 15 (one more on every fifth) and a Blueprint for every three. Looks-only pieces unlock by the best wave cleared: **Night Star Tiara** (20), **Nightfall Gown** (25) and **Aurora Gown** (30). In co-op, one princess's choice carries everyone still in the battle on.
+
+**Best waves.** The Hall of Nights sign and the **Leaderboard** panel list the highest wave cleared, worldwide and among friends, from the `PrincessPowerTDBestWave_v1` OrderedDataStore (keyed by user ID). Studio and zero-place-ID builds never read or write it; they list the players in the server. **Invite friends** opens Roblox's own invite prompt.
+
+**Royal Fashion Show.** Ring the bell (or the **Fashion Show** button) between battles. A theme such as Moonlit Ball is drawn, up to eight princesses get 60 seconds to dress up, then each walks the runway and poses while the others give her stars. Three pet judges vote on how well the outfit fits, so it also works alone, and every theme can be matched with starter pieces. Nobody can vote for herself. The first three shows each UTC day pay 2 Stitchstones, and 1 more for the crown.
+
+**Royal Boutique.** One-time game passes for looks only (`C.passes`): Swan Princess Gown, Cherry Blossom Gown and Royal Pet Outfits (Tiny Crown, Wizard Hat, Fairy Wings). Pets themselves are earned, never sold. The server asks Roblox who owns what on joining, on wearing a piece and after a purchase, and never saves the answer. **A pass with `id = 0` has not been created: nobody can own or buy it, and the live game hides it (with all three at 0, the whole stall); Studio still shows it to try on.** All three are 0 for now; creating them, with final names and prices, is the owner's decision.
+
 **Badges** (`src/server/Badges.luau`, ids in `C.badges`): Welcome, Princess! (first visit), Royal Stylist (a new hairstyle or hair colour), Halfway Hero (8 waves in one battle), Castle Saved (all 15 waves) and Week of Wonder (a 7-day streak). A badge with id 0 has not been created yet and is never awarded.
 
 **Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
@@ -72,6 +80,9 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
 | `src/server/World.luau` | Builds the terrain, castle, roads, pads, Dressing Room hall and lighting from code |
 | `src/server/Princess.luau` | Dresses the player's own avatar in her outfit |
+| `src/shared/Show.luau`, `src/server/FashionShow.luau`, `src/client/Fashion.luau` | Fashion Show rules (tested), the show on the server, and its cards and runway camera |
+| `src/server/Board.luau` | Best-wave leaderboard: friends, worldwide and the courtyard sign |
+| `src/server/Passes.luau` | Asks Roblox which boutique passes a player owns |
 | `src/server/PetMeshes.luau` | Loads the pets' plush meshes into ReplicatedStorage |
 | `src/client/PetDriver.luau` | Draws every princess's pet and makes it follow her |
 | `src/client/PoseDriver.luau` | Plays poses on every princess from character attributes, over the joints' animation |
@@ -86,6 +97,7 @@ cd games/princess-power-td
 luau tests/profile.luau
 luau tests/match.luau
 luau tests/poses.luau
+luau tests/show.luau
 rojo build default.project.json --output /tmp/princess-power-td.rbxl
 ```
 
@@ -96,5 +108,7 @@ The server owns enemies, build sites, budgets, inventory, unlocks, cooldowns, tr
 `Lighting.Technology` is retired. Its replacements, `LightingStyle` (Realistic) and `PrioritizeLightingQuality`, can only be set in Studio or by plugins: the world builder tries to set them and carries on if it is refused, so set them in Lighting's properties in Studio for the look you want.
 
 Co-op was tested in Studio with a local server and two players: the Dressing Room banner shows a battle to join, the second princess joins mid-wave with her own purse and "With Player1" in her status line, both earn bounties, and a teammate's tower panel offers only targeting while the server refuses "That's Player1's tower." Not yet tested: three or four players, and co-op over the internet on the published place.
+
+Endless Night, the Fashion Show and the Boutique were checked in Studio on a local build (no saves, no purchases), on desktop and a simulated phone in landscape, with a scripted two-player show and endless battle. Wins, late waves and pass ownership were set by a test fixture that is not in this repo. Not verified: real purchases, the live leaderboard store, real invites, portrait, tablet and gamepad.
 
 Studio acceptance still to do: how the new hall, terrain, castle and gowns look in play (edit-mode screenshots from the Studio tools come back blank), the outfit on different avatar body types, all five victory poses on R15 avatars with AnimationConstraint joints, a full playtest of the Dressing Room stations, both crowns' runs through all 15 waves, troops and cavalry on the roads, the Witch warning and echo, Tier 3 paths, retreat rewards, Workshop and loadout flows, and mouse, keyboard/controller and simulated touch in portrait and landscape. Studio does not write DataStore; durable rejoin needs the private test experience. Luau tests and compilation do not replace this engine acceptance.

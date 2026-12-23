@@ -1664,4 +1664,78 @@ function Models.pet(id)
 	return m, info
 end
 
+-- Pet outfits (C.petOutfits), fitted to each pet: where the top of the head is (y up, z back,
+-- in studs from the pet's feet), how far a side bow sits out, where wings join the back,
+-- and how big to make things.
+local petFit = {
+	bunny = {y = 2.02, z = 0, side = .42, back = .5, wingY = .95, k = 1.05},
+	puppy = {y = 1.9, z = 0, side = .42, back = .6, wingY = .9, k = 1},
+	kitten = {y = 1.82, z = 0, side = .4, back = .6, wingY = .9, k = 1},
+	fox = {y = 1.8, z = 0, side = .36, back = .5, wingY = .9, k = .95},
+	sloth = {y = 1.8, z = .2, side = .4, back = .65, wingY = 1.1, k = .95},
+	dragon = {y = 1.95, z = .1, side = .42, back = .5, wingY = 1, k = 1},
+}
+Models.petFit = petFit
+function Models.petOutfit(m, id, outfit)
+	local def, fit = C.petOutfits[outfit or "none"], petFit[id]
+	if not def or outfit == "none" or not fit then return end
+	local k = fit.k
+	local pivot = m:GetPivot()
+	local function add(props, at)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Material = props.Material or Enum.Material.SmoothPlastic
+		p.Name = "PetOutfit"
+		-- Ball parts always draw as round spheres here, so flat ovals use a sphere mesh.
+		if props.Shape == Enum.PartType.Ball then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		elseif props.Shape then p.Shape = props.Shape end
+		p.Size, p.Color, p.Transparency = props.Size * k, props.Color, props.Transparency or 0
+		p.CFrame = pivot * at
+		p.Parent = m
+		return p
+	end
+	local ball, tube = Enum.PartType.Ball, Enum.PartType.Cylinder
+	local stand = CFrame.Angles(0, 0, math.rad(90))
+	local tint, gold = hex(def.color), hex("F3CC89")
+	local head = CFrame.new(0, fit.y, fit.z)
+	if outfit == "bow" then
+		local at = head * CFrame.new(fit.side, -.02 * k, -.42 * k) * CFrame.Angles(math.rad(18), 0, math.rad(-22))
+		for side = -1, 1, 2 do
+			add({Shape = ball, Size = Vector3.new(.46, .36, .2), Color = tint}, at * CFrame.new(side * .24 * k, 0, 0) * CFrame.Angles(0, 0, math.rad(side * 20)))
+			add({Shape = ball, Size = Vector3.new(.26, .18, .08), Color = tint:Lerp(Color3.new(0, 0, 0), .15)}, at * CFrame.new(side * .24 * k, 0, -.08 * k) * CFrame.Angles(0, 0, math.rad(side * 20)))
+		end
+		add({Shape = ball, Size = Vector3.new(.2, .2, .22), Color = tint:Lerp(Color3.new(1, 1, 1), .35)}, at * CFrame.new(0, 0, -.04 * k))
+	elseif outfit == "crown" then
+		add({Shape = tube, Size = Vector3.new(.2, .72, .72), Color = gold}, head * CFrame.new(0, .06 * k, 0) * stand)
+		for i = 0, 5 do
+			local a = i / 6 * math.pi * 2
+			local at = head * CFrame.Angles(0, a, 0) * CFrame.new(0, .24 * k, -.31 * k)
+			add({Size = Vector3.new(.13, .26, .08), Color = gold}, at)
+			add({Shape = ball, Size = Vector3.one * .13, Color = if i % 2 == 0 then hex("FF8DB5") else hex("9FD8F0")}, at * CFrame.new(0, .17 * k, 0))
+		end
+	elseif outfit == "wizard" then
+		add({Shape = tube, Size = Vector3.new(.08, 1.25, 1.25), Color = tint:Lerp(Color3.new(0, 0, 0), .15)}, head * stand)
+		for i = 0, 7 do -- the cone leans back a little toward its tip
+			add({Shape = tube, Size = Vector3.new(.17, .78 * (1 - i / 8.6), .78 * (1 - i / 8.6)), Color = tint}, head * CFrame.new(0, (.1 + i * .15) * k, i * i * .006 * k) * stand)
+		end
+		add({Shape = tube, Size = Vector3.new(.14, .84, .84), Color = gold}, head * CFrame.new(0, .11 * k, 0) * stand)
+		add({Shape = ball, Size = Vector3.one * .2, Color = hex("FFF0B8"), Material = Enum.Material.Neon}, head * CFrame.new(0, 1.28 * k, .3 * k))
+		for i, s in ipairs({{-.16, .42}, {.14, .62}, {-.02, .88}}) do
+			add({Shape = ball, Size = Vector3.one * .1, Color = hex("FFF0B8"), Material = Enum.Material.Neon}, head * CFrame.new(s[1] * k, s[2] * k, (-.4 + s[2] * .32) * k))
+		end
+	elseif outfit == "wings" then
+		for side = -1, 1, 2 do
+			for i, w in ipairs({{1.05, 1.5, 58, .12}, {.8, 1.05, 112, -.05}}) do
+				local at = CFrame.new(side * .12 * k, fit.wingY + w[4] * k, fit.back) * CFrame.Angles(0, math.rad(side * 24), math.rad(-side * w[3])) * CFrame.new(0, w[2] * .5 * k, 0)
+				add({Shape = ball, Size = Vector3.new(w[1] * .62, w[2], .07), Color = tint, Transparency = .12}, at)
+				add({Shape = ball, Size = Vector3.new(w[1] * .34, w[2] * .62, .09), Color = if i == 1 then hex("F9C6E8") else hex("D9C8FF")}, at)
+			end
+		end
+	end
+end
+
 return Models

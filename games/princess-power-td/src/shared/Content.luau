@@ -49,8 +49,15 @@ C.gear = {
 	ruby = {name="Ruby Heels", slot="shoes", power=false, text="Sparkling ruby heels. Just for looks.", color="#E2526E"},
 	wish = {name="Wishing Star", slot="charm", power=true, text="Earn 1 extra crown for every foe defeated.", next="Level 2: 2 extra crowns per foe.", third="Reach: also 10 crowns after every wave. Focus: 3 extra crowns per foe.", color="#FFE48A"},
 	locket = {name="Heart Locket", slot="charm", power=false, text="A golden heart locket. Just for looks.", color="#FF8DB5"},
+	-- Endless Night looks: `endless` is the wave to clear in one run.
+	nightstar = {name="Night Star Tiara", slot="tiara", power=false, endless=20, text="A crescent moon and glowing stars. Just for looks.", color="#BFC8FF"},
+	nightfall = {name="Nightfall Gown", slot="dress", power=false, endless=25, text="A midnight ball gown lit by constellations. Just for looks.", color="#3E3A86"},
+	aurora = {name="Aurora Gown", slot="dress", power=false, endless=30, text="Northern lights ripple down the skirt. Just for looks.", color="#5CCFC0"},
+	-- Royal Boutique looks: `pass` is a key of C.passes. Never a power.
+	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A white feather gown with folded wings. Just for looks.", color="#AEB2DA"},
+	blossom = {name="Cherry Blossom Gown", slot="dress", power=false, pass="blossom", text="Layers of pink petals under a blossom branch. Just for looks.", color="#EE8DB4"},
 }
-C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "starlight", "roseguard", "wanderweave", "bluebell", "moon",
+C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "nightstar", "starlight", "roseguard", "wanderweave", "bluebell", "moon", "nightfall", "aurora", "swan", "blossom",
 	"glass", "boots", "cloud", "ribbon", "ruby", "lantern", "mirror", "wish", "brooch", "locket"}
 C.defaults = {tiara="thorn", dress="starlight", shoes="glass", charm="lantern"}
 -- Gown colour palettes: appearance only, never power.
@@ -132,6 +139,28 @@ function C.petUnlock(id: string): string
 	if def.streak then return "Visit " .. def.streak .. " days in a row" end
 	return "Free"
 end
+-- Pet outfits: appearance only. `pass` outfits come with the Royal Pet Outfits pass.
+C.petOutfits = {
+	none = {name = "No outfit", color = "#D3C2E0"},
+	bow = {name = "Ribbon Bow", color = "#F28BB8"},
+	crown = {name = "Tiny Crown", color = "#F3CC89", pass = "petoutfits"},
+	wizard = {name = "Wizard Hat", color = "#8C78D8", pass = "petoutfits"},
+	wings = {name = "Fairy Wings", color = "#BFEBFF", pass = "petoutfits"},
+}
+C.petOutfitOrder = {"none", "bow", "crown", "wizard", "wings"}
+-- Royal Fashion Show (see Show): the first shows each UTC day pay Stitchstones.
+C.showsPerDay = 3
+C.showStones = 2
+C.showCrownStones = 1
+-- Royal Boutique: one-time game passes for looks, never power. `id` is the game pass on
+-- the experience; 0 means it hasn't been created, and the item stays out of the shop.
+-- `price` is the planned price in Robux: the shop always shows Roblox's live price.
+C.passes = {
+	swan = {id = 0, price = 149, name = "Swan Princess Gown", gear = "swan", text = "A white feather gown with folded wings. Wear it with any power."},
+	blossom = {id = 0, price = 149, name = "Cherry Blossom Gown", gear = "blossom", text = "Layers of pink petals under a blossom branch. Wear it with any power."},
+	petoutfits = {id = 0, price = 99, name = "Royal Pet Outfits", outfits = {"crown", "wizard", "wings"}, text = "A Tiny Crown, a Wizard Hat and Fairy Wings, for every pet you meet."},
+}
+C.passOrder = {"swan", "blossom", "petoutfits"}
 -- Daily rewards: the first visit each UTC day. Visiting on back-to-back days builds a
 -- streak; day 7 and every day after it pay the top reward. Missing a day starts over at 1.
 C.daily = {{stones = 3}, {stones = 3}, {stones = 4}, {stones = 4}, {stones = 5}, {stones = 5}, {stones = 6, plans = 1}}
@@ -287,6 +316,8 @@ C.sky = {
 	hall = {ClockTime = 14.6, Brightness = 2.3, ExposureCompensation = -.15, OutdoorAmbient = {136, 124, 146}, Ambient = {86, 77, 98}},
 	field = {ClockTime = 14.6, Brightness = 2.6, ExposureCompensation = 0, OutdoorAmbient = {150, 138, 160}, Ambient = {96, 86, 108}},
 	dusk = {ClockTime = 17.2, Brightness = 2.2, ExposureCompensation = 0, OutdoorAmbient = {164, 130, 150}, Ambient = {100, 82, 104}},
+	-- Endless Night: a moonlit sky, still bright enough to read every foe.
+	night = {ClockTime = 20.5, Brightness = 2, ExposureCompensation = .25, OutdoorAmbient = {132, 122, 186}, Ambient = {98, 90, 142}},
 }
 
 C.chapters = {
@@ -311,6 +342,34 @@ C.waves = {
 	{n=22, gap=1.6, mix={"ogre","runner","armor","runner","healer","runner"}, note="The last stand before the Witch."},
 	{n=24, gap=1.52, mix={"runner","armor","runner","shade","healer"}, note="Mirror Witch winds up a cast that sends an echo down the other lane."},
 }
+-- Endless Night: after the campaign is won, a princess can keep going. Waves 16 and up
+-- repeat five kinds of night; every fifth wave brings back the Mirror Witch, and later on
+-- she brings company. Foes' health also grows by endlessGrowth each wave.
+C.endlessGrowth = 1.03
+C.endlessCap = 999 -- the highest wave a save or leaderboard records
+C.endlessNights = {
+	{n=26, gap=1.2, mix={"runner","runner","moth","shade","runner"}, note="A midnight rush. Slow them before they spread out."},
+	{n=18, gap=1.9, mix={"armor","healer","gumdrop","armor","ogre"}, note="A moonlit march of armor and gumdrops."},
+	{n=26, gap=1.2, mix={"moth","runner","moth","healer","moth"}, note="Wings in the dark. Towers that hit fliers matter most."},
+	{n=16, gap=2.2, mix={"ogre","shade","ogre","healer","armor"}, note="Heavy footsteps. Hold the ogres where your towers can reach."},
+	{n=22, gap=1.6, mix={"runner","armor","gumdrop","shade","healer"}, boss=true, note="The Mirror Witch is back!"},
+}
+function C.waveRow(wave: number): any
+	if wave <= #C.waves then return C.waves[wave] end
+	return C.endlessNights[(wave - #C.waves - 1) % #C.endlessNights + 1]
+end
+-- How many Mirror Witches a wave brings, and whether slot `i` of a wave is one of them.
+local witchSlots = {4, 6, 12, 14}
+function C.witches(wave: number): number
+	if wave == #C.waves then return 1 end
+	if wave < #C.waves or not C.waveRow(wave).boss then return 0 end
+	return math.min(#witchSlots, 1 + (wave - #C.waves) // 10)
+end
+function C.isWitch(wave: number, i: number): boolean
+	for k = 1, C.witches(wave) do if witchSlots[k] == i then return true end end
+	return false
+end
+
 -- Foes grow tougher each wave.
 -- Game speeds a player can pick, and the targeting orders an attacking tower can use.
 C.speeds = {1, 2, 3}
@@ -321,12 +380,12 @@ C.autoBreak = 4 -- seconds between waves with auto-start on (16 otherwise)
 
 -- Foe counts in a wave: {kind, count} pairs in first-seen order, for the wave preview.
 function C.waveCounts(wave: number): {{any}}
-	local row = C.waves[wave]
+	local row = C.waveRow(wave)
 	local out, index = {}, {}
 	if not row then return out end
 	for i = 1, row.n do
 		local kind = row.mix[(i - 1) % #row.mix + 1]
-		if wave == #C.waves and i == 4 then kind = "witch" end
+		if C.isWitch(wave, i) then kind = "witch" end
 		local n = if kind == "witch" then 1 else (C.enemy[kind].pack or 1)
 		if not index[kind] then table.insert(out, {kind, 0}); index[kind] = #out end
 		out[index[kind]][2] += n
@@ -335,7 +394,7 @@ function C.waveCounts(wave: number): {{any}}
 end
 
 function C.hpScale(wave: number): number
-	return 1 + math.max(0, wave - 2) * .65
+	return (1 + math.max(0, wave - 2) * .65) * C.endlessGrowth ^ math.max(0, wave - #C.waves)
 end
 function C.chapterOf(wave: number): number
 	for i, ch in ipairs(C.chapters) do if wave <= ch.last then return i end end
