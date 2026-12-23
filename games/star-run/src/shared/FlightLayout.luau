@@ -188,7 +188,7 @@ function L.modal(width,height,kind,count)
     local mh=math.max(1,h-top-8)
     if kind=="draft" then
         -- Cards rarely need a whole monitor. Keep them together in the middle.
-        local cap=mw>=560 and 420 or 660
+        local cap=mw>=820 and (count==0 and 324 or 374) or mw>=560 and 420 or 660
         if mh>cap then top+=math.floor((mh-cap)/2);mh=cap end
     end
     local x=math.floor((w-mw)/2)
