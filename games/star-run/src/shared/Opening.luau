@@ -27,7 +27,7 @@ O.Waves={
     {t=10.2, ships={{"gunship",0},{"scout",-10},{"scout",10}}, lesson="Gunship escort"},
     {t=13.6, ships={{"interceptor",-7},{"interceptor",7}}, extra=true},
     {t=16.2, ships={{"fighter",-5},{"fighter",5}}},
-    {t=19.2, ships={{"scout",-8},{"scout",8}}, extra=true},
+    {t=17.8, ships={{"scout",-8},{"scout",8}}, extra=true},
     {t=22.4, ships={{"fighter",0}}},
 }
 function O.waves(s) return s.opening and O.Waves or O.Original end

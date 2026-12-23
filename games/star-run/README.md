@@ -5,7 +5,7 @@ A Roblox-native interpretation of [Star/Run](https://github.com/killjoy00/StarRu
 Writing or changing any text players see? Follow [WRITING-GUIDELINES.md](WRITING-GUIDELINES.md).
 
 ## Play
-The opening 24 seconds use scripted scout, fighter and gunship formations, short contextual ability tips, and distinct shield, hull and blocked-hit feedback. The remainder of combat uses seeded procedural waves.
+The opening 24 seconds use scripted scout, fighter and gunship formations. New solo campaign runs also start with a 16-second launch boost and extra ships that give no XP, kills or Cores (`Opening.luau`). The opening has short contextual ability tips, and distinct shield, hull and blocked-hit feedback. The remainder of combat uses seeded procedural waves.
 Launch from the Hangar. Weapons target and fire automatically. Start with Aegis and Nova; draft new active abilities into two open slots, or improve equipped abilities to ranks 4, 7 and 10. Choose one of three upgrades at each level. Four active slots, 23 base abilities and the original cooldown schedule are implemented. Defeat the Harvester or return to the Hangar after destruction. Cores purchase permanent weapon, hull and shield upgrades. Touch controls and keyboard 1–4 are supported. There is no steering. Runs are solo instances of the combat simulation within a shared Roblox server; cooperative play is not implemented.
 
 ## Architecture
