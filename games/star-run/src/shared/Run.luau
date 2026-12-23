@@ -16,6 +16,7 @@ local Engines=if script then require(script.Parent.Engines) else require("./Engi
 Run.Engines=Engines
 local Choices=if script then require(script.Parent.Choices) else require("./Choices")
 local Pacing=if script then require(script.Parent.Pacing) else require("./Pacing")
+local Spacing=if script then require(script.Parent.Spacing) else require("./Spacing")
 Run.Choices=Choices; Run.Pacing=Pacing
 local Bosses=if script then require(script.Parent.Bosses) else require("./Bosses")
 Run.Bosses=Bosses
@@ -1582,11 +1583,12 @@ function Run.step(s,dt)
     local parentMap={}
     for _,e in ipairs(s.enemies) do if Campaign.isBoss(e.kind) then parentMap[e.id]=e end end
     local reinforcements={}
+    Spacing.step(s,dt*slow)
     for _,e in ipairs(s.enemies) do
         if e.kind=="module" then
             local parent=parentMap[e.parent]
             if parent then e.x=parent.x+e.offset; e.z=parent.z+2 end
-        else e.z=math.min(Campaign.isBoss(e.kind) and -14 or 1,e.z+dt*e.speed*2.7*slow) end
+        end
         if e.kind=="phase_stalker" then
             e.blink=(e.blink or 2.7)-dt*slow
             if e.blink<=0 then e.x=-e.x+(e.x==0 and 5 or 0); e.blink=2.7 end
