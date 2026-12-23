@@ -107,6 +107,8 @@ The server owns enemies, build sites, budgets, inventory, unlocks, cooldowns, tr
 
 **Lighting and colour.** `default.project.json` sets the lighting style (Realistic, with quality priority) and a `ColorGradingEffect` with the Default tone mapper, because scripts cannot set `LightingStyle` while the game runs. Keep all of them, and keep `Technology` at 4: without them Studio converts the place to Soft lighting with Retro tone mapping, which bleaches pale marble, gold and Neon to white. Neon shows much brighter than its colour value, so glowing parts use dim colours (about 160 per channel at most). Battle light for day, dusk and night is `C.sky` in `src/shared/Content.luau`.
 
+**Phone layout.** On short or narrow screens the Dressing Room shortcuts and the battle status panel sit in the strip beside Roblox's own top buttons (a `ScreenGui` with `TopbarSafeInsets`), and the Dressing Room panel becomes one slim line. Tablets and desktops keep the full panels.
+
 The castle graphics pass was checked in Studio on a local build with a test fixture (not in this repo) that skips waves: the hall, day field, late waves and Endless Night on desktop, a simulated phone in landscape, and the hall and castle front at graphics quality 2. Not verified: a real phone, portrait, tablet and the published place.
 
 Co-op was tested in Studio with a local server and two players: the Dressing Room banner shows a battle to join, the second princess joins mid-wave with her own purse and "With Player1" in her status line, both earn bounties, and a teammate's tower panel offers only targeting while the server refuses "That's Player1's tower." Not yet tested: three or four players, and co-op over the internet on the published place.

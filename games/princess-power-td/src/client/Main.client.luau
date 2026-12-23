@@ -68,9 +68,14 @@ make("UICorner",root,{CornerRadius=UDim.new(0,14)})
 local TweenService=game:GetService("TweenService")
 local ProximityPromptService=game:GetService("ProximityPromptService")
 local hud=rounded(frame(gui,UDim2.fromOffset(660,58),UDim2.fromOffset(0,6),color.plate),12,true)
-local function centreHud() hud.Position=UDim2.fromOffset(math.floor((gui.AbsoluteSize.X-660)/2),6) end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(centreHud)
-centreHud()
+-- Phones are short, so there the shortcuts sit in the empty strip beside Roblox's own
+-- top buttons, and the panel shrinks to one slim line. Larger screens keep the full panel.
+local strip=make("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="PrincessTopStrip",ResetOnSpawn=false,
+	ZIndexBehavior=Enum.ZIndexBehavior.Sibling,ScreenInsets=Enum.ScreenInsets.TopbarSafeInsets})
+local function onPhone()
+	local v=workspace.CurrentCamera.ViewportSize
+	return v.Y<520 or v.X<700
+end
 hud.BackgroundTransparency=.12
 hud.Visible=false
 local hudTitle=label(hud,"",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,4),16,color.pink,true)
@@ -79,6 +84,14 @@ hudTitle.TextScaled=true
 make("UITextSizeConstraint",hudTitle,{MaxTextSize=16,MinTextSize=9})
 local lobbyHint="Step on a glowing ring to try things on. Walk through the Mirror Portal to defend the castle."
 local hudHint=label(hud,lobbyHint,UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
+-- The phone's one line: a battle to join while there is one, how to start until she has
+-- cleared a wave, and then what she has to spend.
+local wideTitle,phoneTitle,phoneParty="","",nil
+local function paintTitle()
+	hudTitle.Text=if not onPhone() then wideTitle
+		elseif phoneParty then phoneParty
+		else phoneTitle
+end
 -- Daily reward card: drops in under the top panel when today's reward is claimed, with a
 -- row of seven gems for the streak. Tap it or wait to dismiss it.
 local dailyShown=nil
@@ -106,7 +119,7 @@ local function showDaily(d)
 	else
 		line(if d.streak>=n then "Top reward! Keep your streak going." else "Come back tomorrow for Day "..(d.streak+1).."!",96,11,color.muted)
 	end
-	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,72)}):Play()
+	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,if onPhone() then 30 else 72)}):Play()
 	local gone=false
 	local function close()
 		if gone then return end
@@ -256,7 +269,8 @@ local function closeStation()
 	showHud()
 	frameCamera(false)
 end
-for i,entry in ipairs({{"invite","Invite friends"},{"show","Fashion Show"},{"board","Leaderboard"},{"shop","Boutique"}}) do
+local shortcuts={{"invite","Invite friends","Invite"},{"show","Fashion Show","Show"},{"board","Leaderboard","Ranks"},{"shop","Boutique","Shop"}}
+for i,entry in ipairs(shortcuts) do
 	local b=rounded(make("TextButton",quick,{LayoutOrder=i,Size=UDim2.fromOffset(122,36),BorderSizePixel=0,Text=entry[2],FontFace=Theme.display,TextSize=16,
 		TextColor3=if i==1 then color.dark else color.text,BackgroundColor3=if i==1 then color.pink else color.plate,Selectable=true}),10,true)
 	b.Activated:Connect(function()
@@ -265,6 +279,31 @@ for i,entry in ipairs({{"invite","Invite friends"},{"show","Fashion Show"},{"boa
 	end)
 	shortcut[entry[1]]=b
 end
+local function layoutTop()
+	local phone=onPhone()
+	local width=if phone then math.min(400,gui.AbsoluteSize.X-16) else 660
+	hud.Size=UDim2.fromOffset(width,if phone then 24 else 58)
+	hud.Position=UDim2.fromOffset(math.floor((gui.AbsoluteSize.X-width)/2),if phone then 2 else 6)
+	hudTitle.Size=if phone then UDim2.new(1,-16,1,-4) else UDim2.new(1,-16,0,26)
+	hudTitle.Position=if phone then UDim2.fromOffset(8,2) else UDim2.fromOffset(8,4)
+	hudHint.Visible=not phone
+	quick.Parent=if phone then strip else gui
+	quick.AnchorPoint=Vector2.new(.5,if phone then .5 else 0)
+	quick.Position=if phone then UDim2.fromScale(.5,.5) else UDim2.new(.5,0,0,70)
+	local w=if phone then math.clamp(math.floor((strip.AbsoluteSize.X-32)/4),44,112) else 122
+	local h=if phone then math.clamp(strip.AbsoluteSize.Y-8,28,40) else 36
+	quick.Size=UDim2.fromOffset(w*4+24,h)
+	for _,entry in ipairs(shortcuts) do
+		local b=shortcut[entry[1]]
+		b.Size=UDim2.fromOffset(w,h)
+		b.TextSize=if phone then 14 else 16
+		b.Text=if w<104 then entry[3] else entry[2]
+	end
+	paintTitle()
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTop)
+strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTop)
+layoutTop()
 shortcut.invite.Visible=false
 task.spawn(function()
 	local ok,can=pcall(function() return SocialService:CanSendGameInviteAsync(Players.LocalPlayer) end)
@@ -954,8 +993,12 @@ draw=function(data)
 			local party=data.party or 0
 			hudHint.Text=if party>0 then string.format("%d princess%s defending the castle. Walk through the Mirror Portal to join %s.",party,if party==1 then " is" else "es are",if party==1 then "her" else "them") else lobbyHint
 			hudHint.TextColor3=if party>0 then color.pink else color.muted
-			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   %s",displayName,C.heroes[p.hero].name,p.stones,p.plans,
+			phoneParty=if party>0 then string.format("%d princess%s in battle: join at the Mirror Portal",party,if party==1 then "" else "es") else nil
+			phoneTitle=if p.best<1 then "Step on a glowing ring, or walk through the Mirror Portal to battle"
+				else string.format("%d Stitchstones   •   %d Blueprints   •   Best wave: %d",p.stones,p.plans,math.max(p.best,p.endless or 0))
+			wideTitle=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   %s",displayName,C.heroes[p.hero].name,p.stones,p.plans,
 				"Best wave: "..math.max(p.best,p.endless or 0))
+			paintTitle()
 			local sale=false
 			for _,key in ipairs(C.passOrder) do if forSale(key) then sale=true end end
 			shortcut.shop.Visible=sale
@@ -1019,7 +1062,7 @@ task.spawn(function()
 		for _,r in ipairs(rings) do r.Transparency=glow end
 	end)
 end)
-fashion.start({gui=gui,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
+fashion.start({gui=gui,onPhone=onPhone,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
 	inLobby=function() return mode=="lobby" and state.profile~=nil end,station=function() return station end,closeStation=closeStation,
 	runway=function(on) if on~=onRunway then onRunway=on; showHud() end end,
 	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})

@@ -109,6 +109,10 @@ function Match3D:buildHud()
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {Name = "PrincessMatchHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling})
 	self.gui = gui
 	self.scale = make("UIScale", gui, {})
+	-- On phones the status panel moves into the empty strip beside Roblox's top buttons.
+	self.strip = make("ScreenGui", player.PlayerGui, {Name = "PrincessMatchStrip", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets})
+	local stripScale = make("UIScale", self.strip, {})
 	-- Top status panel.
 	local top = corner(make("Frame", gui, {AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 0, 6), Size = UDim2.fromOffset(560, 80),
 		BackgroundColor3 = color.plate, BackgroundTransparency = .12, BorderSizePixel = 0}), 12)
@@ -236,8 +240,20 @@ function Match3D:buildHud()
 		local above = if compact then 164 else 84
 		self.hint.Position = UDim2.new(.5, 0, 1, -above)
 		self.message.Position = UDim2.new(.5, 0, 1, -above - 28)
+		local free = self.strip.AbsoluteSize
+		local inStrip = compact and free.X >= 340 and free.Y >= 36
+		stripScale.Scale = math.clamp(math.min(free.X / 568, (free.Y - 2) / 80), .5, 1)
+		top.Parent = if inStrip then self.strip else gui
+		top.AnchorPoint = Vector2.new(.5, if inStrip then .5 else 0)
+		top.Position = if inStrip then UDim2.fromScale(.5, .5) else UDim2.new(.5, 0, 0, 6)
+		local lift = if inStrip then 86 else 0
+		self.boss.Position = UDim2.new(.5, 0, 0, 92 - lift)
+		self.tip.Position = UDim2.new(.5, 0, 0, 92 - lift)
+		self.bannerY = 120 - lift
+		self.bannerFrame.Position = UDim2.new(.5, 0, 0, self.bannerY)
 	end
 	table.insert(self.conns, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit))
+	table.insert(self.conns, self.strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 	fit()
 end
 
@@ -649,8 +665,8 @@ function Match3D:banner(title, sub)
 	local token = self.bannerToken
 	b.GroupTransparency = 1
 	b.Visible = true
-	b.Position = UDim2.new(.5, 0, 0, 132)
-	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, 120)}):Play()
+	b.Position = UDim2.new(.5, 0, 0, self.bannerY + 12)
+	TweenService:Create(b, TweenInfo.new(.35, Enum.EasingStyle.Back), {GroupTransparency = 0, Position = UDim2.new(.5, 0, 0, self.bannerY)}):Play()
 	task.delay(2.8, function()
 		if self.bannerToken == token and b.Parent then TweenService:Create(b, TweenInfo.new(.5), {GroupTransparency = 1}):Play() end
 	end)
@@ -1328,6 +1344,7 @@ function Match3D:destroy()
 	for _, c in ipairs(self.conns) do c:Disconnect() end
 	if self.context then self.context:Destroy() end
 	if self.gui then self.gui:Destroy() end
+	if self.strip then self.strip:Destroy() end
 	if self.folder then self.folder:Destroy() end
 	if self.door then self.door.Color = self.doorColor end
 	TweenService:Create(Lighting, TweenInfo.new(1.5), lightFor(C.sky.hall, C.sky.hall, 0)):Play()
