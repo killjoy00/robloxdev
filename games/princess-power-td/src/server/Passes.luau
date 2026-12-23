@@ -9,12 +9,18 @@ local C = require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
 
 local Passes = {}
 
--- Which passes she holds now: pass key -> true. A failed check counts as not owned.
+-- Which passes she holds now: pass key -> true. Roblox is asked up to three times; a check
+-- that still fails counts as not owned.
 function Passes.owned(player)
 	local out = {}
 	for key, pass in pairs(C.passes) do
 		if pass.id > 0 then
-			local ok, has = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id) end)
+			local ok, has
+			for try = 1, 3 do
+				ok, has = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id) end)
+				if ok or not player.Parent then break end
+				if try < 3 then task.wait(try * .5) end
+			end
 			if ok and has == true then out[key] = true end
 		end
 	end

@@ -628,7 +628,16 @@ end
 local function skyAt(f) return lightFor(C.sky.field, C.sky.dusk, f) end
 function Match3D:ambience(wave)
 	-- Endless Night falls: moonlight, but bright enough to read every foe.
-	if self.nightFell then TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), lightFor(C.sky.night, C.sky.night, 0)):Play(); return end
+	if self.nightFell then
+		TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), lightFor(C.sky.night, C.sky.night, 0)):Play()
+		-- The haze at the horizon darkens too, or it would stay daytime blue.
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		if atmo then
+			self.dayHaze = self.dayHaze or {Color = atmo.Color, Decay = atmo.Decay}
+			TweenService:Create(atmo, TweenInfo.new(4, Enum.EasingStyle.Sine), {Color = Color3.fromRGB(58, 52, 104), Decay = Color3.fromRGB(34, 30, 72)}):Play()
+		end
+		return
+	end
 	local f = math.clamp((wave - 1) / math.max(1, #C.waves - 1), 0, 1)
 	TweenService:Create(Lighting, TweenInfo.new(4, Enum.EasingStyle.Sine), skyAt(f)):Play()
 end
@@ -1322,7 +1331,11 @@ function Match3D:destroy()
 	if self.folder then self.folder:Destroy() end
 	if self.door then self.door.Color = self.doorColor end
 	TweenService:Create(Lighting, TweenInfo.new(1.5), lightFor(C.sky.hall, C.sky.hall, 0)):Play()
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo and self.dayHaze then TweenService:Create(atmo, TweenInfo.new(1.5), self.dayHaze):Play() end
 	local cam = workspace.CurrentCamera
+	-- Look into the castle from behind her, even if she left from the overhead Royal View.
+	cam.CFrame = CFrame.lookAt(cam.CFrame.Position, cam.CFrame.Position + Vector3.new(1, -.3, 0))
 	cam.CameraType = Enum.CameraType.Custom
 	if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then GuiService.SelectedObject = nil end
 end

@@ -79,22 +79,31 @@ function Fashion.start(ctx)
 		if state.phase ~= "walk" or not state.marks then return 0 end
 		return math.clamp(math.floor((workspace:GetServerTimeNow() - state.poseAt - 1) / .6) + 1, 0, #Show.judges)
 	end
+	-- The runway camera, for everyone in the show and anyone who chose to watch.
+	local function onRunway()
+		return ctx.inLobby() and not ctx.station() and (state.phase == "walk" or state.phase == "results") and (watching or entry(me.UserId) ~= nil)
+	end
 	function Fashion.refresh()
 		local open = ctx.station() ~= nil
 		local on = state.phase ~= "idle" and ctx.inLobby()
+		local runway = onRunway()
 		card.Visible = on
+		ctx.runway(runway)
 		if not on then return end
 		local theme = Show.themes[state.theme]
 		local mine = entry(me.UserId)
-		-- Beside an open wardrobe panel the card is narrower and sits over her.
-		local w = if open then 300 else 460
-		card.AnchorPoint = if open then Vector2.zero else Vector2.new(.5, 0)
-		card.Position = if open then UDim2.fromOffset(12, 104) else UDim2.new(.5, 0, 0, 70)
+		-- Beside an open wardrobe panel, and on phones, the card is narrower and sits to the
+		-- left so it never covers her. On the runway the top panel makes room for it.
+		local short = ctx.gui.AbsoluteSize.Y < 460
+		local side = open or short
+		local w = if side then 300 else 460
+		card.AnchorPoint = if side then Vector2.zero else Vector2.new(.5, 0)
+		card.Position = if open then UDim2.fromOffset(12, 104) elseif side then UDim2.fromOffset(8, if runway then 6 else 70) else UDim2.new(.5, 0, 0, if runway then 6 else 70)
 		for _, b in ipairs(stars) do b.Visible = false end
 		for _, r in ipairs(results) do r.Visible = false end
 		setButton(1); setButton(2)
 		detail.Visible, status.Visible = true, true
-		title.Text = if open then theme.name else "Royal Fashion Show:  " .. theme.name
+		title.Text = if side then theme.name else "Royal Fashion Show:  " .. theme.name
 		local half = (w - 30) / 2
 		if state.phase == "dress" then
 			local n = #state.entrants
@@ -111,12 +120,12 @@ function Fashion.start(ctx)
 			local walker = entry(state.walker)
 			local own = state.walker == me.UserId
 			local shown = shownMarks()
-			detail.Text = string.format("%s   (%d of %d)", if own then "Your turn! Walk to the stage and pose." else "On the runway: " .. (if walker then walker.name else ""), state.at, #state.entrants)
+			detail.Text = string.format("%s   (%d of %d)", if own then "Your turn on the runway!" else "On the runway: " .. (if walker then walker.name else ""), state.at, #state.entrants)
 			local parts = {}
 			for i = 1, shown do table.insert(parts, C.pets[Show.judges[i].pet].name .. " " .. string.rep("★", state.marks[i])) end
-			status.Text = if shown > 0 then table.concat(parts, "    ") elseif own then "The judges are watching…" else "Give her your stars:"
+			status.Text = if shown > 0 then table.concat(parts, "    ") elseif own then "The judges are watching…" elseif short and not runway then "" else "Give her your stars:"
 			local y = 74
-			if not own then
+			if not own and (runway or not short) then
 				local sw = math.min(56, (w - 20 - 24) // 5)
 				local left = (w - (sw * 5 + 24)) / 2
 				for i, b in ipairs(stars) do
@@ -127,7 +136,7 @@ function Fashion.start(ctx)
 				y += 46
 			end
 			if not mine and not open then
-				setButton(1, if watching then "Back to walking around" else "Watch from the front row", false, function() watching = not watching; Fashion.refresh() end, w - 20, 10, y)
+				setButton(1, if watching then "Back to walking around" else "Watch and vote", false, function() watching = not watching; Fashion.refresh() end, w - 20, 10, y)
 				y += 42
 			end
 			card.Size = UDim2.fromOffset(w, y + 4)
@@ -139,7 +148,7 @@ function Fashion.start(ctx)
 				row.Visible = true
 				local pay = state.paid and state.paid[tostring(r.id)]
 				row.Text = string.format("%s%s   •   %.1f stars%s", if r.crown then "♛  " else "", if e then e.name else "Princess", r.score,
-					if r.id == me.UserId and pay then (if pay > 0 then "   •   +" .. pay .. " Stitchstones" else "   •   Daily rewards collected") else "")
+					if r.id == me.UserId and pay then (if pay > 0 then "   •   +" .. pay .. (if side then " stones" else " Stitchstones") elseif side then "" else "   •   Daily rewards collected") else "")
 				row.TextColor3 = if r.crown then color.gold elseif r.id == me.UserId then color.pink else color.text
 			end
 			local y = 38 + #state.scores * 22
@@ -241,9 +250,8 @@ function Fashion.start(ctx)
 		end
 		tick += dt
 		if tick > .25 then tick = 0; if state.phase ~= "idle" then Fashion.refresh() end end
-		-- The runway camera, for everyone in the show and anyone who chose to watch.
 		local cam = workspace.CurrentCamera
-		local want = lobby and not ctx.station() and (state.phase == "walk" or state.phase == "results") and (watching or entry(me.UserId) ~= nil)
+		local want = onRunway()
 		if not want then
 			if active then
 				active = false

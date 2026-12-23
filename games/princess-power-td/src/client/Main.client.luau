@@ -74,6 +74,9 @@ centreHud()
 hud.BackgroundTransparency=.12
 hud.Visible=false
 local hudTitle=label(hud,"",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,4),16,color.pink,true)
+-- Long names shrink the line to fit instead of losing its end.
+hudTitle.TextScaled=true
+make("UITextSizeConstraint",hudTitle,{MaxTextSize=16,MinTextSize=9})
 local lobbyHint="Step on a glowing ring to try things on. Walk through the Mirror Portal to defend the castle."
 local hudHint=label(hud,lobbyHint,UDim2.new(1,-16,0,22),UDim2.fromOffset(8,30),12,color.muted)
 -- Daily reward card: drops in under the top panel when today's reward is claimed, with a
@@ -142,7 +145,12 @@ local function send(action,id,arg)
 	if state.busy then return end
 	req:FireServer(action,id,arg)
 end
+-- The top panel shows in the Dressing Room, except beside an open panel or on the runway.
+local onRunway=false
+local function showHud() hud.Visible=mode=="lobby" and state.profile~=nil and station==nil and not onRunway end
 local function layoutRoot()
+	-- An open panel reaches where a phone's jump button sits, so the touch controls hide.
+	GuiService.TouchControlsEnabled=station==nil
 	if station then
 		local w=math.clamp(math.floor(gui.AbsoluteSize.X*.42),320,460)
 		w-=w%2
@@ -174,6 +182,23 @@ local function cameraTarget(rootPart)
 	local focus=rootPart.Position+Vector3.new(0,1.55-1.05*camZoom,0)+right*dist*.22
 	return CFrame.lookAt(eye,focus)
 end
+-- Opened from a shortcut button, she could be standing anywhere: turn her toward the
+-- first direction with room for the camera, so it never ends up inside a wall.
+local function clearView(rootPart)
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances={rootPart.Parent}
+	local start=rootPart.Position+Vector3.new(0,1.6,0)
+	local first=-rootPart.CFrame.LookVector*Vector3.new(1,0,1)
+	local best,bestRoom=first,0
+	for _,turn in ipairs({0,45,-45,90,-90,135,-135,180}) do
+		local dir=CFrame.Angles(0,math.rad(turn),0):VectorToWorldSpace(first)
+		local hit=workspace:Spherecast(start,.8,dir*13,params)
+		if not hit then return dir end
+		if hit.Distance>bestRoom then best,bestRoom=dir,hit.Distance end
+	end
+	return best
+end
 local function frameCamera(open)
 	local cam=workspace.CurrentCamera
 	local char=Players.LocalPlayer.Character
@@ -184,7 +209,7 @@ local function frameCamera(open)
 		if stationPos then
 			local d=(rootPart.Position-stationPos)*Vector3.new(1,0,1)
 			if d.Magnitude>.5 then away=d end
-		end
+		else away=clearView(rootPart) end
 		away=if away.Magnitude>.01 then away.Unit else Vector3.new(1,0,0)
 		rootPart.CFrame=CFrame.lookAt(rootPart.Position,rootPart.Position+away)
 		camAway,camYaw,camZoom=away,0,camGoal
@@ -228,7 +253,7 @@ local function closeStation()
 	if state.trying then send("try","none") end
 	layoutRoot()
 	root.Visible=false
-	hud.Visible=true
+	showHud()
 	frameCamera(false)
 end
 for i,entry in ipairs({{"invite","Invite friends"},{"show","Fashion Show"},{"board","Leaderboard"},{"shop","Boutique"}}) do
@@ -729,7 +754,7 @@ local function lobby()
 		-- before anything is bought.
 		local intro=row(list,52)
 		copy(intro,"Royal Boutique",22,4,color.pink,true)
-		copy(intro,"Just for looks, never power. Try anything on for free.",20,27,color.muted)
+		copy(intro,"Looks only, never power. Free to try on.",20,27,color.muted)
 		local passes=state.passes or {}
 		for _,key in ipairs(C.passOrder) do
 			if forSale(key) then
@@ -922,7 +947,7 @@ draw=function(data)
 			showDaily(data.daily)
 		end
 		root.Visible=not inRoom or station~=nil
-		hud.Visible=inRoom and station==nil
+		hud.Visible=inRoom and station==nil and not onRunway
 		if data.profile then
 			local p=data.profile
 			-- Co-op: a battle others are fighting can be joined through the Mirror Portal.
@@ -930,7 +955,7 @@ draw=function(data)
 			hudHint.Text=if party>0 then string.format("%d princess%s defending the castle. Walk through the Mirror Portal to join %s.",party,if party==1 then " is" else "es are",if party==1 then "her" else "them") else lobbyHint
 			hudHint.TextColor3=if party>0 then color.pink else color.muted
 			hudTitle.Text=string.format("Princess %s   •   %s   •   %d Stitchstones   •   %d Blueprints   •   %s",displayName,C.heroes[p.hero].name,p.stones,p.plans,
-				if (p.endless or 0)>0 then "Best: Endless wave "..p.endless else string.format("Best run: %d of %d waves",p.best,#C.waves))
+				"Best wave: "..math.max(p.best,p.endless or 0))
 			local sale=false
 			for _,key in ipairs(C.passOrder) do if forSale(key) then sale=true end end
 			shortcut.shop.Visible=sale
@@ -994,6 +1019,7 @@ task.spawn(function()
 end)
 fashion.start({gui=gui,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
 	inLobby=function() return mode=="lobby" and state.profile~=nil end,station=function() return station end,closeStation=closeStation,
+	runway=function(on) if on~=onRunway then onRunway=on; showHud() end end,
 	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})
 local receivedEvent=false
 event.OnClientEvent:Connect(function(data)

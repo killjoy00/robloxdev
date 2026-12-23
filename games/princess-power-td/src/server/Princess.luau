@@ -255,13 +255,13 @@ function Princess.gown(id, gown, f, add)
 		skirt(prof, 12, function(t) return glow(t):Lerp(white, .12) end)
 		for r = 0, 2 do
 			local last = nil
-			for k = 0, 12 do
-				local t = .1 + k / 12 * .84
-				local a = r * math.pi * 2 / 3 + k * .3
+			for k = 0, 14 do
+				local t = .08 + k / 14 * .86
+				local a = r * math.pi * 2 / 3 + k * .24
 				local at = onSkirt(t, a, prof(t), .1 + math.sin(k * 1.2) * .05)
 				if last then
-					add({Name = "Ribbon", Size = Vector3.new(.07, .34, (at.Position - last.Position).Magnitude + .06), CFrame = CFrame.lookAt((at.Position + last.Position) / 2, at.Position, -at.LookVector:Cross(at.Position - last.Position)),
-						Color = glow(t + .25, .8):Lerp(white, .25), Material = Enum.Material.Neon, Transparency = .3}, "lower")
+					add({Name = "Ribbon", Size = Vector3.new(.06, .2, (at.Position - last.Position).Magnitude + .06), CFrame = CFrame.lookAt((at.Position + last.Position) / 2, at.Position, -at.LookVector:Cross(at.Position - last.Position)),
+						Color = glow(t + .3, .7):Lerp(white, .45), Transparency = .1}, "lower")
 				end
 				last = at
 			end
@@ -283,7 +283,7 @@ function Princess.gown(id, gown, f, add)
 		-- wings folded behind her.
 		local hem = waist + h * .64
 		local prof = function(t) return waist + (hem - waist) * t ^ .7 end
-		local shade = gown:Lerp(Color3.fromRGB(176, 188, 226), .28)
+		local shade = gown:Lerp(Color3.fromRGB(140, 156, 214), .6)
 		skirt(prof, 6, function(t) return gown:Lerp(shade, .7 - t * .3) end)
 		for tier = 1, 3 do
 			local t = .1 + tier * .27
@@ -305,7 +305,7 @@ function Princess.gown(id, gown, f, add)
 					CFrame = f.back * CFrame.new(side * .3, .35, .3 + k * .04) * CFrame.Angles(math.rad(12), 0, math.rad(side * (14 + k * 19))) * CFrame.new(0, -long * .42, 0),
 					Color = if k % 2 == 0 then gown else gown:Lerp(shade, .5)}, "upper")
 			end
-			add({Name = "WingTop", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, .7, .45), CFrame = f.back * CFrame.new(side * .6, .4, .3) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = gown:Lerp(white, .5)}, "upper")
+			add({Name = "WingTop", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, .7, .45), CFrame = f.back * CFrame.new(side * .6, .4, .3) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = gown}, "upper")
 		end
 		for _, arm in ipairs(f.arms) do
 			for k = -1, 1 do
@@ -319,14 +319,14 @@ function Princess.gown(id, gown, f, add)
 		local hem = waist + h * .62
 		local prof = function(t) return waist + (hem - waist) * t ^ .75 end
 		local bark, heart = Color3.fromRGB(134, 92, 84), Color3.fromRGB(255, 226, 140)
-		skirt(prof, 7, function(t) return gown:Lerp(white, .3 - t * .2) end)
+		skirt(prof, 7, function(t) return gown:Lerp(white, .12 - t * .12) end)
 		for tier = 1, 3 do
 			local t = .08 + tier * .29
 			local n = 7 + tier * 2
 			for i = 1, n do
 				local a = (i + tier * .5) / n * math.pi * 2
 				add({Name = "PetalTier", Shape = Enum.PartType.Ball, Size = Vector3.new(prof(t) * .74, h * .22, .5), CFrame = onSkirt(t, a, prof(t) * .93),
-					Color = gown:Lerp(white, if (i + tier) % 2 == 0 then .42 else .12)}, "lower")
+					Color = gown:Lerp(white, if (i + tier) % 2 == 0 then .22 else 0)}, "lower")
 			end
 		end
 		local function flower(at, size, anchor)
@@ -348,7 +348,7 @@ function Princess.gown(id, gown, f, add)
 		end
 		sash(gown:Lerp(Color3.fromRGB(206, 84, 130), .55))
 		for _, arm in ipairs(f.arms) do
-			add({Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.8, arm.size.Y * .5, arm.size.Z * 1.8), CFrame = arm.cf, Color = gown:Lerp(white, .4)}, arm.anchor)
+			add({Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.new(arm.size.X * 1.8, arm.size.Y * .5, arm.size.Z * 1.8), CFrame = arm.cf, Color = gown:Lerp(white, .12)}, arm.anchor)
 			flower(arm.cf * CFrame.new(0, .05, -arm.size.Z * .9), .5, arm.anchor)
 		end
 		for side = -1, 1, 2 do

@@ -57,6 +57,18 @@ local function part(parent: Instance, props: {[string]: any}): BasePart
 	p.Parent = parent
 	return p
 end
+-- Outside a character, a Ball part always draws as a round sphere, so the flat ovals in
+-- gowns and tiaras (petals, feathers, wings, puff sleeves) get a sphere mesh instead.
+local function oval(p: BasePart): BasePart
+	local q = p :: any
+	if q.Shape == Enum.PartType.Ball and math.max(math.abs(p.Size.X - p.Size.Y), math.abs(p.Size.X - p.Size.Z)) > .02 then
+		q.Shape = Enum.PartType.Block
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+	return p
+end
 local function light(parent: Instance, class: string, color: Color3, range: number, brightness: number): Instance
 	local l = Instance.new(class);
 	(l :: any).Color, (l :: any).Range, (l :: any).Brightness = color, range, brightness
@@ -446,7 +458,7 @@ local function face(x: number, z: number, fx: number, fz: number): CFrame
 end
 local floorY = Y + .6 -- top of the hall's marble floor
 
-local function station(parent: Instance, cf: CFrame, key: string, label: string, action: string, accent: Color3)
+local function station(parent: Instance, cf: CFrame, key: string, label: string, action: string, accent: Color3, raise: number?)
 	local anchor = part(parent, {Name = "Station_" .. key, Size = Vector3.new(2, 2, 2), CFrame = cf * CFrame.new(0, 3, -3), Transparency = 1, CanCollide = false})
 	anchor:SetAttribute("Station", key)
 	local spot = cf * CFrame.new(0, 0, -5)
@@ -463,7 +475,7 @@ local function station(parent: Instance, cf: CFrame, key: string, label: string,
 	prompt.Parent = anchor
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(180, 32)
-	bb.StudsOffset = Vector3.new(0, 7.5, 0)
+	bb.StudsOffset = Vector3.new(0, raise or 7.5, 0)
 	bb.MaxDistance = 80
 	bb.Parent = anchor
 	local text = Instance.new("TextLabel")
@@ -539,6 +551,7 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 		end
 	end
 	part(m, {Name = "Gem", Shape = Enum.PartType.Ball, Size = Vector3.one * .32, CFrame = cf * CFrame.new(0, .22, -.62), Color = color, Material = Enum.Material.Neon})
+	for _, p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then oval(p) end end
 end
 
 -- A dress form wearing gown `id` (the same design the princess wears), on a plinth at cf.
@@ -558,7 +571,7 @@ local function mannequin(parent: Instance, cf: CFrame, id: string, color: Color3
 		arms = {{anchor = "left", cf = form * CFrame.new(-1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}, {anchor = "right", cf = form * CFrame.new(1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}},
 	}
 	Princess.gown(id, color, frame, function(props: {[string]: any}): BasePart
-		local p = part(parent, props)
+		local p = oval(part(parent, props))
 		p.CanCollide = false
 		return p
 	end)
@@ -861,22 +874,29 @@ local function buildDressingRoom(world: Instance)
 		line.Text = if i == 0 then "Best Waves Worldwide" else ""
 		line.Parent = rows
 	end
-	station(room, cf, "board", "Hall of Nights", "See the leaderboard", rgb(180, 188, 255))
-	-- Royal Boutique: its gowns on dress forms, and a gift counter.
-	cf = face(134, 40, 0, -1)
-	mannequin(room, cf * CFrame.new(4, floorY - Y, 0), "swan", lookColor("swan"))
-	mannequin(room, cf * CFrame.new(-4, floorY - Y, 0), "blossom", lookColor("blossom"))
-	part(room, {Name = "Awning", Size = Vector3.new(15, .5, 5), CFrame = cf * CFrame.new(0, 9.6 + (floorY - Y), .6) * CFrame.Angles(math.rad(-14), 0, 0), Color = palette.rose})
-	for k = -3, 3 do
-		part(room, {Name = "AwningScallop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 1.5, .5), CFrame = cf * CFrame.new(k * 2.14, 8.9 + (floorY - Y), -1.8), Color = if k % 2 == 0 then palette.rose else white})
+	station(room, cf, "board", "Hall of Nights", "See the leaderboard", rgb(180, 188, 255), 3.4)
+	-- Royal Boutique: its gowns on dress forms, and a gift counter. The stall opens once one
+	-- of its passes exists on the experience; Studio always shows it, for trying things on.
+	local studio = game:GetService("RunService"):IsStudio()
+	local function onSale(key) return C.passes[key].id > 0 or studio end
+	local open = false
+	for _, key in ipairs(C.passOrder) do open = open or onSale(key) end
+	if open then
+		cf = face(134, 40, 0, -1)
+		if onSale("swan") then mannequin(room, cf * CFrame.new(4, floorY - Y, 0), "swan", lookColor("swan")) end
+		if onSale("blossom") then mannequin(room, cf * CFrame.new(-4, floorY - Y, 0), "blossom", lookColor("blossom")) end
+		part(room, {Name = "Awning", Size = Vector3.new(15, .5, 5), CFrame = cf * CFrame.new(0, 9.6 + (floorY - Y), .6) * CFrame.Angles(math.rad(-14), 0, 0), Color = palette.rose})
+		for k = -3, 3 do
+			oval(part(room, {Name = "AwningScallop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 1.5, .5), CFrame = cf * CFrame.new(k * 2.14, 8.9 + (floorY - Y), -1.8), Color = if k % 2 == 0 then palette.rose else white}))
+		end
+		for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 7.2, 4.8 + (floorY - Y), 2.6), 9.6, .4, gold, "AwningPost").Material = Enum.Material.Metal end
+		for k, gift in ipairs({{0, 1.5, palette.roof}, {.5, 1, palette.rose}, {-.2, .8, palette.glow}}) do
+			local y = ({.75, 2, 2.9})[k]
+			part(room, {Name = "Gift", Size = Vector3.one * gift[2] :: any, CFrame = cf * CFrame.new(gift[1] :: any * .3, y + (floorY - Y), -.8) * CFrame.Angles(0, k * .5, 0), Color = gift[3] :: any})
+		end
+		part(room, {Name = "GiftBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .4, .4), CFrame = cf * CFrame.new(0, 3.45 + (floorY - Y), -.8), Color = gold, Material = Enum.Material.Metal})
+		station(room, cf, "shop", "Royal Boutique", "Browse boutique looks", rgb(255, 170, 205), 9.6)
 	end
-	for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 7.2, 4.8 + (floorY - Y), 2.6), 9.6, .4, gold, "AwningPost").Material = Enum.Material.Metal end
-	for k, gift in ipairs({{0, 1.5, palette.roof}, {.5, 1, palette.rose}, {-.2, .8, palette.glow}}) do
-		local y = ({.75, 2, 2.9})[k]
-		part(room, {Name = "Gift", Size = Vector3.one * gift[2] :: any, CFrame = cf * CFrame.new(gift[1] :: any * .3, y + (floorY - Y), -.8) * CFrame.Angles(0, k * .5, 0), Color = gift[3] :: any})
-	end
-	part(room, {Name = "GiftBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.9, .4, .4), CFrame = cf * CFrame.new(0, 3.45 + (floorY - Y), -.8), Color = gold, Material = Enum.Material.Metal})
-	station(room, cf, "shop", "Royal Boutique", "Browse boutique looks", rgb(255, 170, 205))
 	-- Fashion Show bell beside the runway, and the pet judges' table across from it.
 	cf = face(110, 14, 0, -1)
 	standing(room, cf * CFrame.new(0, .3 + (floorY - Y), 0), .6, 3, white, "BellBase").Material = Enum.Material.Marble
@@ -885,7 +905,7 @@ local function buildDressingRoom(world: Instance)
 	part(room, {Name = "Bell", Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.6, 1.5), CFrame = cf * CFrame.new(0, 4.7 + (floorY - Y), 0), Color = palette.gold, Material = Enum.Material.Metal, Reflectance = .15})
 	standing(room, cf * CFrame.new(0, 4.05 + (floorY - Y), 0), .3, 1.9, palette.gold, "BellRim").Material = Enum.Material.Metal
 	part(room, {Name = "BellClapper", Shape = Enum.PartType.Ball, Size = Vector3.one * .5, CFrame = cf * CFrame.new(0, 3.75 + (floorY - Y), 0), Color = palette.rose})
-	station(room, cf, "show", "Fashion Show Bell", "Join the Fashion Show", rgb(255, 196, 228))
+	station(room, cf, "show", "Fashion Show Bell", "Join the Fashion Show", rgb(255, 196, 228), 4.4)
 	cf = face(121, -12, 0, 1)
 	part(room, {Name = "JudgesTable", Size = Vector3.new(9.6, 2.2, 2), CFrame = cf * CFrame.new(0, 1.1 + (floorY - Y), -1), Color = palette.velvet})
 	part(room, {Name = "JudgesTrim", Size = Vector3.new(9.9, .25, 2.3), CFrame = cf * CFrame.new(0, 2.3 + (floorY - Y), -1), Color = gold, Material = Enum.Material.Metal})

@@ -54,8 +54,8 @@ C.gear = {
 	nightfall = {name="Nightfall Gown", slot="dress", power=false, endless=25, text="A midnight ball gown lit by constellations. Just for looks.", color="#3E3A86"},
 	aurora = {name="Aurora Gown", slot="dress", power=false, endless=30, text="Northern lights ripple down the skirt. Just for looks.", color="#5CCFC0"},
 	-- Royal Boutique looks: `pass` is a key of C.passes. Never a power.
-	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A white feather gown with folded wings. Just for looks.", color="#F4F1FA"},
-	blossom = {name="Cherry Blossom Gown", slot="dress", power=false, pass="blossom", text="Layers of pink petals under a blossom branch. Just for looks.", color="#F9B9D2"},
+	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A white feather gown with folded wings. Just for looks.", color="#AEB2DA"},
+	blossom = {name="Cherry Blossom Gown", slot="dress", power=false, pass="blossom", text="Layers of pink petals under a blossom branch. Just for looks.", color="#EE8DB4"},
 }
 C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "nightstar", "starlight", "roseguard", "wanderweave", "bluebell", "moon", "nightfall", "aurora", "swan", "blossom",
 	"glass", "boots", "cloud", "ribbon", "ruby", "lantern", "mirror", "wish", "brooch", "locket"}
