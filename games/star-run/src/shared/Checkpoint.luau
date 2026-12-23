@@ -64,6 +64,11 @@ function C.decode(data)
         local Curve=if script then require(script.Parent.Curve) else require("./Curve")
         assert(s.curve==Curve.Version and s.draftFlow==Curve.Draft and not s.dailyDay and not s.firstFlight and not s.coopSize,"invalid curve checkpoint")
     end
+    -- Flights saved before the busier opening finish on the original waves.
+    if s.opening~=nil then
+        local Opening=if script then require(script.Parent.Opening) else require("./Opening")
+        assert(s.opening==Opening.Version and s.curve~=nil,"invalid opening checkpoint")
+    end
     -- Flights saved before the autopilot course finish from the old fixed spot.
     s.px,s.pz,s.decoyX,s.decoyZ=s.px or 0,s.pz or 12,s.decoyX or 8,s.decoyZ or 12
     assert(finite(s.px) and finite(s.pz) and finite(s.decoyX) and finite(s.decoyZ),"invalid ship position")
