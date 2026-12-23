@@ -83,7 +83,8 @@
       "tests": [
         "tests/profile.luau",
         "tests/match.luau",
-        "tests/poses.luau"
+        "tests/poses.luau",
+        "tests/show.luau"
       ],
       "universe_id": "10791082766",
       "publish_mode": "assets"
