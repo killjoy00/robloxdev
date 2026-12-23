@@ -105,7 +105,7 @@ function E.onHit(s,e,amount,id,ops)
         local needed=math.max(3,(tier==3 and 3 or 5)-(s.pilotId=="ace" and 1 or 0)-((s.effects.overdrive or 0)>0 and 1 or 0))
         if t.executionHits>=needed and s.t>=t.executionReady then
             t.executionHits=0; t.executionReady=s.t+(tier==3 and .6 or .92)
-            E.proc(s,"execution_network"); ops.strike(s,0,11,e,amount*(tier==3 and 2 or 1.4)*(s.prototypes.volatile_core and 1.1 or 1),"execution")
+            E.proc(s,"execution_network"); ops.strike(s,s.px,s.pz-1,e,amount*(tier==3 and 2 or 1.4)*(s.prototypes.volatile_core and 1.1 or 1),"execution")
         end
     elseif id=="seeker" and E.tier(s,"missile_siege")>=2 and ops.priority(e) then
         if t.siegeTarget~=e.id or t.siegeExpires<s.t then t.siegeTarget=e.id; t.siegeStacks=0 end
@@ -123,7 +123,7 @@ function E.onHit(s,e,amount,id,ops)
             if mark.id==e.id and mark.expires>s.t then
                 table.remove(t.stormMarks,i); t.stormReady=s.t+(tier==3 and .53 or ((s.pilotId=="tactician" or s.prototypes.null_harmonics) and .77 or .87))
                 E.proc(s,"storm_circuit")
-                ops.strike(s,0,11,e,amount*(tier==3 and .95 or .65),"storm")
+                ops.strike(s,s.px,s.pz-1,e,amount*(tier==3 and .95 or .65),"storm")
                 for _,other in ipairs(ops.nearby(s,e,15,(tier==3 or s.shipId=="arcwing") and 2 or 1)) do ops.strike(s,e.x,e.z,other,amount*.35,"storm") end
                 break
             end
@@ -135,7 +135,7 @@ function E.onHit(s,e,amount,id,ops)
         t.prismHits+=1
         if t.prismHits>=(tier==3 and 2 or 3) and s.t>=t.prismReady then
             t.prismHits=0; t.prismReady=s.t+1.5
-            E.proc(s,"prism_hunter"); ops.strike(s,0,11,e,amount*(tier==3 and 1.5 or 1.1)*((s.effects.focus or 0)>0 and 1.1 or 1),"prism_engine")
+            E.proc(s,"prism_hunter"); ops.strike(s,s.px,s.pz-1,e,amount*(tier==3 and 1.5 or 1.1)*((s.effects.focus or 0)>0 and 1.1 or 1),"prism_engine")
         end
     end
 end
@@ -186,7 +186,7 @@ function E.update(s,dt,ops)
     E.tryCapture(s,false,ops)
     local offsets={{-6,6},{6,6},{0,3}}
     for i,a in ipairs(t.allies) do
-        local p=offsets[i]; local dx,dz=p[1]-a.x,p[2]-a.z
+        local p=offsets[i]; local dx,dz=math.clamp(p[1]+s.px,-12.5,12.5)-a.x,math.max(3,p[2]+s.pz-12)-a.z
         local len=math.sqrt(dx*dx+dz*dz)
         if len>.01 then local step=math.min(len,24*dt); a.x+=dx/len*step; a.z+=dz/len*step end
         a.fire=math.max(0,a.fire-dt)
@@ -215,17 +215,17 @@ function E.update(s,dt,ops)
         t.fortressCharge=math.min(9,t.fortressCharge+dt)
         -- guard is represented as its own timer.
         local threshold=(tier==3 and 6 or 8)-(s.pilotId=="engineer" and .7 or 0)-(s.guard>0 and .4 or 0)
-        local target=ops.nearest(s,0,12)
+        local target=ops.nearest(s,s.px,s.pz)
         if t.fortressCharge>=threshold and target then
             t.fortressCharge=0; E.proc(s,"fortress_reactor")
-            ops.strike(s,0,11,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(buildWorld(s)-1))*(s.prototypes.bastion_lattice and 1.18 or 1),"fortress")
+            ops.strike(s,s.px,s.pz-1,target,(tier==3 and 36 or 24)*ops.power(s,"pulse")*(1+.30*(buildWorld(s)-1))*(s.prototypes.bastion_lattice and 1.18 or 1),"fortress")
         end
     else t.fortressCharge=0 end
     tier=E.tier(s,"salvage_carrier")
-    local target=ops.nearest(s,0,12)
+    local target=ops.nearest(s,s.px,s.pz)
     if tier>=2 and t.salvageCharge>=6 and s.t>=t.salvageReady and target and #s.friendly<=94 then
         t.salvageCharge-=6; t.salvageReady=s.t+1.08; E.proc(s,"salvage_carrier")
-        for i=1,(tier==3 and 2 or 1) do ops.friendly(s,"salvage_sortie",i==1 and -3 or 3,10,target,12*ops.power(s,"pulse")*(1+.25*(buildWorld(s)-1))) end
+        for i=1,(tier==3 and 2 or 1) do ops.friendly(s,"salvage_sortie",s.px+(i==1 and -3 or 3),s.pz-2,target,12*ops.power(s,"pulse")*(1+.25*(buildWorld(s)-1))) end
         ops.heal(s,(tier==3 and 4 or 2.5)+(s.pilotId=="engineer" and .5 or 0))
     end
 end

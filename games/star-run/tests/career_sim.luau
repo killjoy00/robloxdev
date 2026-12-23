@@ -62,7 +62,7 @@ local function cast(s,q,rand,mind)
     if s.t<(mind.next or 0) then return end
     mind.next=s.t+.4+rand()*(7-6*q)
     local close=0
-    for _,b in ipairs(s.bullets) do if math.abs(b.x)<6 and b.z>2 and b.z<14 then close+=1 end end
+    for _,b in ipairs(s.bullets) do if not b.passed and math.abs(b.x-s.px)<6 and b.z>s.pz-10 and b.z<s.pz+2 then close+=1 end end
     for _,id in ipairs(table.clone(s.slots)) do
         if ready(s,id) then
             local role=Run.Abilities.ById[id].role
@@ -146,7 +146,7 @@ function S.launch(p,seed)
     local s=Run.new(seed,p.hangar,"vanguard","rookie",Rival.launch(p,seed),"standard",true)
     Run.setDifficulty(s,p.settings.difficulty)
     assert(Run.enableExpeditions(s))
-    if Run.configureCurve then assert(Run.configureCurve(s)) else assert(Run.configureReleaseFlow(s)) end
+    assert(Run.configureCurve(s) and Run.enableCourse(s))
     return s
 end
 function S.career(pilot,index,runs,visit)

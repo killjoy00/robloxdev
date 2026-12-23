@@ -20,12 +20,6 @@ return {
     victory="85174789434434",
     defeat="98206079925118",
     start="74990526916442",
-    readyaegis="125096237551750",
-    readybarrage="98380034382942",
-    readychrono="122487867019339",
-    readymend="104908838710417",
-    readynova="99098510442146",
-    readyoverdrive="93598867784023",
     engine="113477420438857",
     -- Approved original sector scores; see audio/sector-receipts.json.
     starport="123528156324412",

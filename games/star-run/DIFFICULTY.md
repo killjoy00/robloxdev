@@ -47,3 +47,15 @@ Hard and Insane still matter later: a typical pilot with 30% of the Hangar wins 
 - A pilot who never presses an ability usually dies about 47 seconds in, just before the first boss. Abilities are meant to matter, and First Flight teaches them.
 
 `tests/curve.luau` fails if a wall or a solved game comes back.
+
+## Moving ship
+
+The ship now flies a path instead of holding one spot. Enemies lead their shots, so moving is not a dodge. Measured with 640 simulated flights at each Hangar level:
+
+| Hangar bought | Average sectors, still | moving | Win rate, still | moving |
+|---|---:|---:|---:|---:|
+| 0% | 1.20 | 1.21 | 0% | 0% |
+| 15% | 3.11 | 3.07 | 27% | 25% |
+| 35% | 3.79 | 3.75 | 73% | 70% |
+
+The win-rate gaps are within the noise of the test. First Flight takes the same 73 seconds.

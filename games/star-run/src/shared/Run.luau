@@ -34,6 +34,17 @@ local Continuation=if script then require(script.Parent.Continuation) else requi
 Run.Continuation=Continuation
 local Curve=if script then require(script.Parent.Curve) else require("./Curve")
 Run.Curve=Curve
+local Course=if script then require(script.Parent.Course) else require("./Course")
+Run.Course=Course
+-- Where the autopilot is at any moment. Flights saved before the course stay at the old fixed spot.
+local courses=setmetatable({},{__mode="k"})
+local function shipAt(s,t)
+    if not s.course then return 0,12 end
+    local c=courses[s]
+    if not c then c=Course.new(s.seed,s.courseShip,s.courseWing);courses[s]=c end
+    return Course.at(c,t)
+end
+Run.shipAt=shipAt
 Run.stage=Continuation.stage
 local Modes=if script then require(script.Parent.FlightModes) else require("./FlightModes")
 Run.Modes=Modes
@@ -147,7 +158,7 @@ function Run.new(seed,hangar,shipId,pilotId,rival,artifactId,enhancedPacing)
         consumed={},consumedRanks={},engine=Engines.new(),weaponRanks=weapons,evolutions={},evolutionWeapon=nil,mutation=nil,mutationOffers={},labSeen=false,arsenalProc=0,lastArsenalProc="",weaponTimers={seeker=0,arc=0,lance=0},weaponEvents={},weaponSerial=0,xpRemainder=0,synergyFlags={},linkFlags={},
         statuses={},prevented=0,swarmSeen=false,bossPattern=5,bossPhase=1,bossCue="",bossAttack=0,bossAttackIn=2.2,bossBeamDamage=0,bossEmitters={},bossSurge=false,bossCoolingUntil=0,bossBayIn=3,permanentFire=.1,beamsCancelled=0,rerolls=hangar.rerolls+(pilot.id=="tactician" and 1 or 0),banishes=hangar.banishes,skips=hangar.skips,banished={},firstCasts={},emergencyUsed=false,secondWindUsed=false,pilotProc=0,lastPilotProc="",aceChain=0,aceLastKill=-100,aceVolley=0,engineerTurret=0,engineerFire=0,engineerService=false,hunterMark=0,hunterMarkTime=0,hunterNext=0,counterUntil=-1,counterUsed=false,counterPending=false,
         effects={},repairRate=0,escortDamage=0,escortCount=0,guardCount=0,escortFire=0,guardFire=0,salvageCores=0,salvageWindow=0,
-        destroyId=0,lastDestroy="",destroyEvents={},shieldBreakId=0,friendlyFireId=0,lastFriendlyFire="",shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",castX=0,castZ=12,hitId=0,lastHit="",beam=0,beamIn=7,beamEvent=0,lastBeam="",cores=0,reason=""}
+        destroyId=0,lastDestroy="",destroyEvents={},shieldBreakId=0,friendlyFireId=0,lastFriendlyFire="",shotId=0,shotX=0,shotZ=0,castId=0,lastCast="",castX=0,castZ=12,px=0,pz=12,decoyX=8,decoyZ=12,hitId=0,lastHit="",beam=0,beamIn=7,beamEvent=0,lastBeam="",cores=0,reason=""}
 end
 function Run.enableDraftFlow(s,policy) return Flow.enable(s,policy or "balanced") end
 function Run.configureReleaseFlow(s)
@@ -155,6 +166,18 @@ function Run.configureReleaseFlow(s)
     if policy then return Flow.enable(s,policy) end
     -- Do not rewrite a checkpoint or a run that has already begun.
     return s.t==0 and s.draftFlow==nil
+end
+-- New flights only, after any Convoy is set up. A flight in progress keeps the path it started with.
+function Run.enableCourse(s)
+    if s.t~=0 or s.course then return false end
+    s.course=Course.Version;s.courseShip=s.shipId;s.courseWing=s.coopSize~=nil;return true
+end
+-- Where the ship will be when the charging beam fires. Beams wait there for it.
+function Run.beamAim(s)
+    if s.beam<=0 then return s.px,s.pz end
+    local slowed=s.mode=="archive" and 0 or s.effects.chrono or 0
+    local left=s.beam<=slowed*.42 and s.beam/.42 or slowed+s.beam-slowed*.42
+    return shipAt(s,s.t+left)
 end
 -- New solo campaign flights only. Never rewrites a checkpoint or a standardized mode.
 function Run.configureCurve(s)
@@ -445,9 +468,10 @@ end
 local function priority(e)
     return e.rival==true or Campaign.isBoss(e.kind) or e.kind=="module" or e.kind=="carrier" or e.kind=="station" or e.kind=="echo_carrier"
 end
-local function recordWeapon(s,kind,x,z,tx,tz)
+-- `own` marks shots that leave the player's ship or its wing, so they are drawn from its live position.
+local function recordWeapon(s,kind,x,z,tx,tz,own)
     s.weaponSerial+=1
-    table.insert(s.weaponEvents,{id=s.weaponSerial,kind=kind,x=x,z=z,tx=tx,tz=tz})
+    table.insert(s.weaponEvents,{id=s.weaponSerial,kind=kind,x=x,z=z,tx=tx,tz=tz,own=own})
     while #s.weaponEvents>24 do table.remove(s.weaponEvents,1) end
 end
 local function nearby(s,origin,radius,limit)
@@ -470,7 +494,7 @@ local function secondary(s,origin,e,n,kind)
 end
 local engineOps={isBoss=Campaign.isBoss,priority=priority,nearby=nearby,nearest=nearest,power=gunPower,heal=heal,
     strike=function(s,x,z,target,n,kind)
-        if target and target.hp>0 then recordWeapon(s,kind,x,z,target.x,target.z); damage(s,target,n,kind) end
+        if target and target.hp>0 then recordWeapon(s,kind,x,z,target.x,target.z,x==s.px and z==s.pz-1); damage(s,target,n,kind) end
     end}
 local function gunDamage(s,e,n,id)
     if not e or not targetable(s,e) then return 0 end
@@ -515,7 +539,7 @@ local function gunDamage(s,e,n,id)
         cancelBeam(s); e.interceptReady=s.t+7; e.fire=math.max(e.fire,.7); arsenalProc(s,evo)
     end
     if id=="pulse" and s.mutation=="piercing_pulse" then
-        local dx,dz=e.x,e.z-11
+        local dx,dz=e.x-s.px,e.z-s.pz+1
         local len=math.sqrt(dx*dx+dz*dz)
         if len>.01 then
             dx/=len; dz/=len
@@ -556,7 +580,7 @@ local function pulseTarget(s)
     local target,best=nil,math.huge
     local range=41+3*meta(s,"guidance")+(s.pilotId=="ace" and 4 or 0)
     for _,e in ipairs(s.enemies) do
-        local d=e.x^2+(e.z-12)^2
+        local d=(e.x-s.px)^2+(e.z-s.pz)^2
         if targetable(s,e) and d<=range^2 and d<best then target,best=e,d end
     end
     return target
@@ -564,14 +588,15 @@ end
 local function damageAll(s,n,source)
     for _,e in ipairs(s.enemies) do damage(s,e,n,source) end
 end
-local function nearShip(b,dist)
-    return b.x^2+(b.z-12)^2<=dist^2
+local function nearShip(s,b,dist)
+    return not b.passed and (b.x-s.px)^2+(b.z-s.pz)^2<=dist^2
 end
 local function clearBullets(s,predicate,limit)
     local count=0
     for i=#s.bullets,1,-1 do
         if count<(limit or math.huge) and predicate(s.bullets[i]) then
             local b=s.bullets[i]
+            if b.passed then table.remove(s.bullets,i);continue end
             s.prevented+=b.damage or 0
             if b.rivalMine then s.rivalMinesDestroyed+=1 end
             table.remove(s.bullets,i); count+=1
@@ -1043,7 +1068,7 @@ local function reflectShots(s,p,limit,source)
     local count=0
     for i=#s.bullets,1,-1 do
         local b=s.bullets[i]
-        if count<limit and not Campaign.isHeavy(b.kind) and nearShip(b,26) then
+        if count<limit and not Campaign.isHeavy(b.kind) and nearShip(s,b,26) then
             friendly(s,"prism",b.x,b.z,nearest(s,b.x,b.z),12*p,source)
             table.remove(s.bullets,i); count+=1
         end
@@ -1054,11 +1079,11 @@ local function rockets(s,p,count,source)
     local targets={}
     for _,e in ipairs(s.enemies) do if targetable(s,e) then table.insert(targets,e) end end
     for i=1,count do
-        if #targets>0 then friendly(s,"rocket",(i%7-3)*.5,11,targets[(i-1)%#targets+1],9*p,source) end
+        if #targets>0 then friendly(s,"rocket",s.px+(i%7-3)*.5,s.pz-1,targets[(i-1)%#targets+1],9*p,source) end
     end
 end
 local function mines(s,p,count,radius,source)
-    local target=nearest(s,0,12)
+    local target=nearest(s,s.px,s.pz)
     for i=1,count do
         local x,z=target and target.x or 0,target and target.z or -10
         s.serial+=1
@@ -1070,11 +1095,16 @@ local function rechargeOthers(s,id,rank,p)
         if other~=id then s.cooldowns[other]=math.max(0,s.cooldowns[other]*.4-2*rank*p) end
     end
 end
+local function placeDecoy(s)
+    -- The decoy flies low on the far side, where the ship never goes.
+    s.decoyX=s.course and s.px>0 and -8 or 8;s.decoyZ=s.course and 16.8 or 12
+    s.castX=s.decoyX;s.castZ=s.decoyZ
+end
 local function castFusion(s,id,rank,p)
-    local target=nearest(s,0,12)
+    local target=nearest(s,s.px,s.pz)
     if id=="nova_aegis" then
         local imminent=s.beam>0 and s.beam<=.8
-        for _,b in ipairs(s.bullets) do if nearShip(b,6) then imminent=true; break end end
+        for _,b in ipairs(s.bullets) do if nearShip(s,b,6) then imminent=true; break end end
         s.guard=(imminent and 3.8 or 2.4)*p
         shield(s,(imminent and 40 or 28)*p)
         if imminent then heal(s,12*p); s.cooldowns[id]*=.65 end
@@ -1103,9 +1133,9 @@ local function castFusion(s,id,rank,p)
     elseif id=="reflective_wall" then
         timer(s,"barrier",7*p); shield(s,25*p+reflectShots(s,p,24,id)*3*p)
     elseif id=="ghost_signal" then
-        cancelBeam(s); timer(s,"jammer",7*p); timer(s,"decoy",8*p); s.castX=8
+        cancelBeam(s); timer(s,"jammer",7*p); timer(s,"decoy",8*p); placeDecoy(s)
     elseif id=="reactor_surge" then
-        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(b,32) end)
+        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(s,b,32) end)
         damageAll(s,math.min(125,32+n*4)*p,id); rechargeOthers(s,id,rank,p)
     elseif id=="storm_carrier" then
         timer(s,"wing_drones",8*p*(s.synergyFlags.swarm and 1.4 or 1))
@@ -1145,13 +1175,13 @@ function Run.cast(s,id)
     if s.pilotId=="tactician" and not s.counterUsed then s.counterUntil=s.t+.85 end
     Results.cast(s,id)
     if s.coopSize then Convoy.raidCast(s,Catalog.ById[id].role) end
-    s.castId+=1; s.lastCast=id; s.castX=0; s.castZ=12
-    local target=nearest(s,0,12)
+    s.castId+=1; s.lastCast=id; s.castX=s.px; s.castZ=s.pz
+    local target=nearest(s,s.px,s.pz)
     if Catalog.Fusions[id] then
         castFusion(s,id,rank,p)
     elseif id=="aegis" then
         local imminent=s.beam>0 and s.beam<=.8
-        for _,b in ipairs(s.bullets) do if nearShip(b,6) then imminent=true; break end end
+        for _,b in ipairs(s.bullets) do if nearShip(s,b,6) then imminent=true; break end end
         if imminent then shield(s,14*p); s.cooldowns[id]*=.75 end
         s.guard=math.min(3+(rank-1)*.15,6)*p
     elseif id=="nova" then
@@ -1161,7 +1191,7 @@ function Run.cast(s,id)
         local targets={}
         for _,e in ipairs(s.enemies) do if targetable(s,e) then table.insert(targets,e) end end
         for i=1,math.min(17,7+rank-1) do
-            if #targets>0 then friendly(s,"rocket",(i%7-3)*.5,11,targets[(i-1)%#targets+1],8*p,id) end
+            if #targets>0 then friendly(s,"rocket",s.px+(i%7-3)*.5,s.pz-1,targets[(i-1)%#targets+1],8*p,id) end
         end
     elseif id=="overdrive" then timer(s,"overdrive",(4+(rank-1)*.45)*p)
     elseif id=="chrono" then timer(s,"chrono",(4+(rank-1)*.4)*p)
@@ -1172,13 +1202,13 @@ function Run.cast(s,id)
         if rank>=5 then shield(s,15) end
     elseif id=="flak" then
         local imminent=false
-        for _,b in ipairs(s.bullets) do if Campaign.isHeavy(b.kind) and nearShip(b,9) then imminent=true end end
+        for _,b in ipairs(s.bullets) do if Campaign.isHeavy(b.kind) and nearShip(s,b,9) then imminent=true end end
         local count=clearBullets(s,function(b) return Campaign.isHeavy(b.kind) end)
         if count>0 and imminent then shield(s,10*p); s.cooldowns[id]*=.90 end
         for _,e in ipairs(s.enemies) do if e.kind=="gunship" or Campaign.isBoss(e.kind) then damage(s,e,15*p,id) end end
     elseif id=="emp" then cancelBeam(s); timer(s,"emp",(3+rank*.25)*p)
     elseif id=="deflector" then
-        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(b,23) end)
+        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(s,b,23) end)
         shield(s,n*(2+rank*.5)*p)
     elseif id=="strike" then
         target=toughest(s)
@@ -1190,7 +1220,7 @@ function Run.cast(s,id)
         local reflected=0
         for i=#s.bullets,1,-1 do
             local b=s.bullets[i]
-            if reflected<18 and not Campaign.isHeavy(b.kind) and nearShip(b,23) then
+            if reflected<18 and not Campaign.isHeavy(b.kind) and nearShip(s,b,23) then
                 friendly(s,"prism",b.x,b.z,nearest(s,b.x,b.z),9*p,id)
                 table.remove(s.bullets,i); reflected+=1
             end
@@ -1198,7 +1228,7 @@ function Run.cast(s,id)
     elseif id=="barrier" then timer(s,"barrier",(5+rank*.45)*p)
     elseif id=="capacitor" then shield(s,(30+rank*5)*p); s.regen=0; s.statuses.ion=0
     elseif id=="focus" then timer(s,"focus",(5+rank*.45)*p)
-    elseif id=="decoy" then timer(s,"decoy",(5+rank*.4)*p); s.castX=8; s.castZ=12
+    elseif id=="decoy" then timer(s,"decoy",(5+rank*.4)*p); placeDecoy(s)
     elseif id=="jammer" then
         timer(s,"jammer",(5+rank*.35)*p)
         if s.beam>0 and s.beam<=1.5 then
@@ -1211,7 +1241,7 @@ function Run.cast(s,id)
             heal(s,math.min(25*p,damage(s,target,38*p,id)*.45))
         end
     elseif id=="overload" then
-        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(b,32) end)
+        local n=clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(s,b,32) end)
         damageAll(s,math.min(100,18+n*3)*p,id)
     elseif id=="reboot" then
         for _,other in ipairs(s.slots) do
@@ -1281,22 +1311,23 @@ end
 local function fireWeapon(s,id,rank)
     local p=(1+.10*(rank-1))*gunPower(s,id)
     if id=="seeker" then
-        local target=s.beam>0 and toughest(s) or nearest(s,0,12)
+        local target=s.beam>0 and toughest(s) or nearest(s,s.px,s.pz)
         local count=1+(rank>=5 and 1 or 0)+(rank>=10 and 1 or 0)
         -- Wraith carries one more missile, and its volley splits between targets.
         local wraith=s.shipId=="wraith"
         local others=wraith and target and nearby(s,target,60,count) or {}
         if wraith then count+=1 end
-        for i=1,count do friendly(s,"seeker",(i-(count+1)/2)*1.1,11,i>1 and others[i-1] or target,12*p) end
+        for i=1,count do friendly(s,"seeker",s.px+(i-(count+1)/2)*1.1,s.pz-1,i>1 and others[i-1] or target,12*p) end
         s.weaponTimers.seeker=(s.shipId=="wraith" and 1.05 or 1.45)*(s.pilotId=="hunter" and .88 or 1)
     elseif id=="arc" then
-        local target=nearest(s,0,12)
+        local target=nearest(s,s.px,s.pz)
         local hit={}
-        local x,z=0,11
+        local x,z=s.px,s.pz-1
+        local own=true
         local count=2+(rank>=5 and 1 or 0)+(rank>=10 and 1 or 0)+(s.linkFlags.arc_feed and 1 or 0)+(s.evolutions.arc=="tempest" and 1 or 0)
         for _=1,count do
             if not target then break end
-            recordWeapon(s,"arc",x,z,target.x,target.z)
+            recordWeapon(s,"arc",x,z,target.x,target.z,own);own=false
             gunDamage(s,target,8*p*(rank>=10 and 1.25 or 1),"arc"); hit[target.id]=true
             x,z=target.x,target.z
             local nextTarget,best=nil,15^2
@@ -1306,21 +1337,21 @@ local function fireWeapon(s,id,rank)
             end
             if not nextTarget and s.shipId=="arcwing" and target.hp>0 and targetable(s,target) then
                 -- Arcwing never wastes a jump: a fresh bolt from the ship strikes the last target again.
-                nextTarget=target;x,z=0,11
+                nextTarget=target;x,z=s.px,s.pz-1;own=true
             end
             target=nextTarget
         end
         s.weaponTimers.arc=1.55
     elseif id=="lance" then
         local target=toughest(s)
-        local dx,dz=target.x,target.z-11
+        local dx,dz=target.x-s.px,target.z-s.pz+1
         local length=math.max(.01,math.sqrt(dx*dx+dz*dz))
         dx/=length; dz/=length
         local echo,refunded=false,false
         s.lifelineTriggered=false
         local power=19*p*(rank>=10 and 1.25 or 1)
         for _,e in ipairs(s.enemies) do
-            local ex,ez=e.x,e.z-11
+            local ex,ez=e.x-s.px,e.z-s.pz+1
             local along=ex*dx+ez*dz
             local across=math.abs(ex*dz-ez*dx)
             if targetable(s,e) and along>=0 and along<=55 and across<=2.1 then
@@ -1332,7 +1363,7 @@ local function fireWeapon(s,id,rank)
                 end
             end
         end
-        recordWeapon(s,"lance",0,11,dx*52,11+dz*52)
+        recordWeapon(s,"lance",s.px,s.pz-1,s.px+dx*52,s.pz-1+dz*52,true)
         s.weaponTimers.lance=math.max(0,2.1*(rank>=10 and .60 or (rank>=5 and .78 or 1))*(s.shipId=="lancer" and .5 or 1)-(refunded and .65 or 0))
     end
 end
@@ -1410,7 +1441,7 @@ function Run.convoyCast(s,userId,id)
         local targets={}
         for _,e in ipairs(s.enemies) do if targetable(s,e) then table.insert(targets,e) end end
         if #targets==0 then return false end
-        for i=1,7 do friendly(s,"rocket",m.x+(i%3-1)*.5,m.z,targets[(i-1)%#targets+1],(10+(s.earnedLevel or s.level)*1.6)*(1+.18*m.perks.support)*power,"convoy_barrage") end
+        for i=1,7 do friendly(s,"rocket",m.x+s.px+(i%3-1)*.5,m.z+s.pz-12,targets[(i-1)%#targets+1],(10+(s.earnedLevel or s.level)*1.6)*(1+.18*m.perks.support)*power,"convoy_barrage") end
     elseif id=="mend" then
         heal(s,s.maxHull*(.12+.025*m.perks.support)*power);shield(s,s.maxShield*.15)
         for _,ally in ipairs(s.convoy) do if ally.active and not ally.downed and not ally.captain then ally.hull=math.min(ally.maxHull,ally.hull+ally.maxHull*(.12+.025*m.perks.support)*power);ally.shield=math.min(ally.maxShield,ally.shield+ally.maxShield*.15);ally.statuses.corrosion=0;ally.statuses.ion=0;ally.statuses.heat=0 end end
@@ -1418,7 +1449,7 @@ function Run.convoyCast(s,userId,id)
     else return false end
     Convoy.setCooldown(m,id,Convoy.ActiveCooldown[id]/(1+.10*m.perks.support+.07*(rank-1)));Results.cast(s,id)
     Convoy.raidCast(s,id=="aegis" and "defense" or id=="barrage" and "attack" or "support")
-    s.castId+=1;s.lastCast=id;s.castX=m.x;s.castZ=m.z
+    s.castId+=1;s.lastCast=id;s.castX=m.x+s.px;s.castZ=m.z+s.pz-12
     return true
 end
 local function convoyTick(s,dt)
@@ -1427,7 +1458,9 @@ local function convoyTick(s,dt)
     for _,m in ipairs(s.convoy or {}) do
         if m.active and not m.downed and not m.captain then
             local rate=((m.statuses.heat or 0)>0 and .65 or 1)*((m.statuses.gravity or 0)>0 and .75 or 1)*Campaign.Ships[m.shipId].fireRate*(1+.10*m.perks.weapons)
-            local target=nearest(s,m.x,m.z)
+            -- A wing keeps its place in the formation, wherever the captain's autopilot is.
+            local x,z=m.x+s.px,m.z+s.pz-12
+            local target=nearest(s,x,z)
             if target then
                 for _,id in ipairs(Convoy.WeaponOrder) do
                     local rank=m.weaponRanks[id] or 0
@@ -1436,17 +1469,17 @@ local function convoyTick(s,dt)
                         if m.weaponTimers[id]<=0 then
                             local power=(4+.85*(s.earnedLevel or s.level))*(1+.28*(rank-1))*(1+.16*m.perks.weapons)
                             if id=="pulse" then
-                                recordWeapon(s,"pulse",m.x,m.z,target.x,target.z);damage(s,target,power,"wing_pulse");m.weaponTimers[id]=.85
+                                recordWeapon(s,"pulse",x,z,target.x,target.z,true);damage(s,target,power,"wing_pulse");m.weaponTimers[id]=.85
                             elseif id=="seeker" then
-                                friendly(s,"rocket",m.x,m.z,target,power*1.8,"wing_seeker");m.weaponTimers[id]=1.65
+                                friendly(s,"rocket",x,z,target,power*1.8,"wing_seeker");m.weaponTimers[id]=1.65
                             elseif id=="arc" then
-                                recordWeapon(s,"arc",m.x,m.z,target.x,target.z);damage(s,target,power,"wing_arc")
+                                recordWeapon(s,"arc",x,z,target.x,target.z,true);damage(s,target,power,"wing_arc")
                                 for _,other in ipairs(nearby(s,target,6,1+math.floor(rank/3))) do
                                     recordWeapon(s,"arc",target.x,target.z,other.x,other.z);damage(s,other,power*.65,"wing_arc")
                                 end
                                 m.weaponTimers[id]=1.45
                             else
-                                recordWeapon(s,"lance",m.x,m.z,target.x,target.z);damage(s,target,power*2.1,"wing_lance")
+                                recordWeapon(s,"lance",x,z,target.x,target.z,true);damage(s,target,power*2.1,"wing_lance")
                                 for _,other in ipairs(s.enemies) do
                                     if other~=target and math.abs(other.x-target.x)<1.25 then damage(s,other,power*.55,"wing_lance") end
                                 end
@@ -1457,11 +1490,28 @@ local function convoyTick(s,dt)
                 end
                 if m.shipId=="haven" then
                     m.fire-=dt*rate
-                    if m.fire<=0 then friendly(s,"rocket",m.x,m.z,target,(5+.7*(s.earnedLevel or s.level))*(1+.16*m.perks.weapons),"convoy_escort");m.fire=1.4 end
+                    if m.fire<=0 then friendly(s,"rocket",x,z,target,(5+.7*(s.earnedLevel or s.level))*(1+.16*m.perks.weapons),"convoy_escort");m.fire=1.4 end
                 end
             end
         end
     end
+end
+-- Where a target will be at time t: the flagship, or a wing holding its place beside it.
+local function aimAt(s,member,t)
+    local x,z=shipAt(s,t)
+    if member then return member.x+x,member.z+z-12 end
+    return x,z
+end
+-- Slowed shots keep tracking the path they were aimed at, so slowing time is never a free miss.
+local function steer(s,b,member,slow)
+    local speed=math.sqrt(b.vx*b.vx+b.vz*b.vz)
+    local dx,dz,mag=0,0,math.max(.01,b.convoyZ-b.z)
+    for _=1,3 do
+        local x,z=aimAt(s,member,s.t+math.min(6,mag/(speed*slow)))
+        dx,dz=x-b.x,math.max(.2,z-b.z)
+        mag=math.sqrt(dx*dx+dz*dz)
+    end
+    b.vx=dx/mag*speed;b.vz=dz/mag*speed
 end
 function Run.step(s,dt)
     if s.phase=="ejection" and s.firstFlight then
@@ -1472,6 +1522,7 @@ function Run.step(s,dt)
     if s.phase~="combat" then return end
     refreshBuild(s)
     s.t+=dt; s.worldT+=dt
+    s.px,s.pz=shipAt(s,s.t)
     if s.firstFlight and guideTick(s) then return end
     local stage=Continuation.stage(s)
     s.guard=math.max(0,s.guard-dt)
@@ -1570,12 +1621,16 @@ function Run.step(s,dt)
         s.serial+=1
         local decoy=active(s,"decoy")
         local target=s.coopSize and Convoy.target(s,s.serial) or nil
-        local tx=decoy and 8 or target and target.x or 0
-        local tz=target and target.z or 12
         local sx=x or e.x
-        local dx,dz=tx-sx,tz-e.z
-        local mag=math.max(.01,math.sqrt(dx*dx+dz*dz))
         local speed=Campaign.isHeavy(kind) and 11 or 15
+        local tx,tz,dx,dz,mag
+        if decoy then tx,tz=s.decoyX,not s.course and target and target.z or s.decoyZ else tx,tz=aimAt(s,target,s.t) end
+        -- Lead the shot: aim where the ship will be when it gets there.
+        for i=1,s.course and not decoy and 4 or 1 do
+            if i>1 then tx,tz=aimAt(s,target,s.t+mag/speed) end
+            dx,dz=tx-sx,tz-e.z
+            mag=math.max(.01,math.sqrt(dx*dx+dz*dz))
+        end
         local vx,vz=dx/mag*speed,dz/mag*speed
         if angle then vx,vz=vx*math.cos(angle)+vz*math.sin(angle),vz*math.cos(angle)-vx*math.sin(angle) end
         table.insert(s.bullets,{id=s.serial,kind=kind,x=sx,z=e.z,vx=vx,vz=vz,laneShot=angle~=nil,convoyTarget=target and target.id,convoyX=tx,convoyZ=tz-.5,damage=overrideDamage or e.damage,decoy=decoy,status=status,bossShot=Campaign.isBoss(e.kind) or e.kind=="module",source=e.pressure and "pressure" or ((e.rival or e.rivalEscort) and "rival" or e.kind)})
@@ -1620,11 +1675,19 @@ function Run.step(s,dt)
                     end
                     e.rivalTimer=11
                 elseif trait=="mine_scatter" then
+                    -- Mines drift down onto the ship's path.
+                    local drift,fall=0,1
+                    if s.course then
+                        for _=1,3 do
+                            local x,z=shipAt(s,s.t+fall)
+                            fall=math.max(1,(z-e.z-2)/8);drift=(x-e.x)/fall
+                        end
+                    end
                     for _,side in ipairs({-5,0,5}) do
                         if s.parityProgression then
                             if #s.bullets<100 then
                                 s.serial+=1
-                                table.insert(s.bullets,{id=s.serial,kind="mine",x=e.x+side,z=e.z+2,vx=side*.15,vz=8,damage=12*power,rivalMine=true,hp=15,maxHp=15,fuse=3.8,source="rival"})
+                                table.insert(s.bullets,{id=s.serial,kind="mine",x=e.x+side,z=e.z+2,vx=side*.15+drift,vz=8,damage=12*power,rivalMine=true,hp=15,maxHp=15,fuse=3.8,source="rival"})
                             end
                         else emit(e,"mine",nil,e.x+side,12*power) end
                     end
@@ -1648,29 +1711,46 @@ function Run.step(s,dt)
         s.guardFire-=dt
         if s.guardFire<=0 then
             s.guardFire=.45
-            clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(b,8) end,s.guardCount)
+            clearBullets(s,function(b) return not Campaign.isHeavy(b.kind) and nearShip(s,b,8) end,s.guardCount)
         end
     end
     for i=#s.bullets,1,-1 do
         local b=s.bullets[i]
         local oldX,oldZ=b.x,b.z
+        local member=b.convoyTarget and Convoy.member(s.convoy,b.convoyTarget) or nil
+        if s.course and b.convoyZ and not b.laneShot and not b.decoy and not b.passed and not b.rivalMine then
+            b.bent=b.bent or bulletSlow<1
+            if b.bent and bulletSlow>0 then steer(s,b,member,bulletSlow) end
+        end
         b.x+=b.vx*dt*bulletSlow; b.z+=b.vz*dt*bulletSlow
         if b.rivalMine then b.fuse-=dt*bulletSlow end
         if Engines.intercept(s,b,oldX,oldZ) then
             if b.rivalMine then s.rivalMinesDestroyed+=1 end
             table.remove(s.bullets,i)
         elseif b.rivalMine then
-            local distance=b.x^2+(b.z-12)^2
+            local distance=(b.x-s.px)^2+(b.z-s.pz)^2
             if b.fuse<=0 or distance<=1.8^2 or b.z>18 then
                 table.remove(s.bullets,i)
                 if distance<=5.2^2 then hurt(s,b.damage,"mine",nil,false,"rival") end
                 if s.phase=="ended" then return end
             end
+        elseif b.passed then
+            if b.z>21 or math.abs(b.x)>24 then table.remove(s.bullets,i) end
+        elseif s.course and not b.decoy then
+            local x,z=aimAt(s,member,s.t)
+            if b.z>=z-.5 then
+                local cross=math.clamp((z-.5-oldZ)/math.max(.0001,b.z-oldZ),0,1)
+                if (not b.convoyTarget or member) and math.abs(oldX+(b.x-oldX)*cross-x)<=3.0 then
+                    table.remove(s.bullets,i)
+                    hurt(s,b.damage,b.kind or "chaff",b.status,b.bossShot,b.source,b.convoyTarget)
+                    if s.phase=="ended" then return end
+                else b.passed=true end -- It missed. Let it fly off the screen.
+            end
         elseif b.z>=(b.convoyZ or 11.5) then
             table.remove(s.bullets,i)
             local cross=math.clamp(((b.convoyZ or 11.5)-oldZ)/math.max(.0001,b.z-oldZ),0,1)
             local hitX=oldX+(b.x-oldX)*cross
-            local target=b.convoyTarget and Convoy.member(s.convoy,b.convoyTarget)
+            local target=member
             if not b.decoy and (not b.convoyTarget or (target and math.abs(hitX-target.x)<=3.0)) and (not b.laneShot or math.abs(hitX-(b.convoyX or 0))<=3.0) then hurt(s,b.damage,b.kind or "chaff",b.status,b.bossShot,b.source,b.convoyTarget) end
             if s.phase=="ended" then return end
         end
@@ -1751,7 +1831,7 @@ function Run.step(s,dt)
         if s.escortFire<=0 then
             s.escortFire=.65
             for i=1,s.escortCount do
-                friendly(s,"drone",(i-(s.escortCount+1)/2)*2.4,12,nearest(s,0,12),s.escortDamage,s.escortSource or "wing_drones")
+                friendly(s,"drone",s.px+(i-(s.escortCount+1)/2)*2.4,s.pz,nearest(s,s.px,s.pz),s.escortDamage,s.escortSource or "wing_drones")
             end
         end
     end
@@ -1761,7 +1841,7 @@ function Run.step(s,dt)
         if s.permanentFire<=0 then
             s.permanentFire=s.artifactId=="drone_armada" and .48 or .72
             local power=s.artifactId=="drone_armada" and (5+(s.earnedLevel or s.level)*.8)*gunPower(s,"pulse")*(1+.4*((s.mode=="endless" and 4 or s.world)-1)) or (4.5+(s.earnedLevel or s.level)*.35)*(1+.10*meta(s,"damage"))*1.25
-            for i=1,permanent do friendly(s,"drone",(i-(permanent+1)/2)*2.4,12,nearest(s,0,12),power) end
+            for i=1,permanent do friendly(s,"drone",s.px+(i-(permanent+1)/2)*2.4,s.pz,nearest(s,s.px,s.pz),power) end
         end
     end
     if s.pilotId=="engineer" then
@@ -1769,7 +1849,7 @@ function Run.step(s,dt)
         s.engineerTurret=math.max(0,s.engineerTurret-dt)
         if s.engineerTurret>0 then
             s.engineerFire-=dt
-            if s.engineerFire<=0 then s.engineerFire=.65; friendly(s,"turret",-3,12,nearest(s,0,12),7*gunPower(s,"pulse")) end
+            if s.engineerFire<=0 then s.engineerFire=.65; friendly(s,"turret",s.px-3,s.pz,nearest(s,s.px,s.pz),7*gunPower(s,"pulse")) end
         end
     end
     if s.pilotId=="hunter" then
@@ -1779,7 +1859,7 @@ function Run.step(s,dt)
     if s.counterPending then s.counterPending=false; damageAll(s,24,"tactician") end
     if s.aceVolley>0 then
         s.aceVolley=0
-        for i=1,5 do friendly(s,"ace",(i-3)*.6,11,nearest(s,0,12),7*gunPower(s,"pulse")) end
+        for i=1,5 do friendly(s,"ace",s.px+(i-3)*.6,s.pz-1,nearest(s,s.px,s.pz),7*gunPower(s,"pulse")) end
     end
     Engines.update(s,dt,engineOps)
     stepFriendly(s,dt)
@@ -1795,12 +1875,12 @@ function Run.step(s,dt)
             for i=1,barrels do
                 target=pulseTarget(s)
                 if target then
-                    local x=(i-(barrels+1)/2)*.8
+                    local x,z=s.px+(i-(barrels+1)/2)*.8,s.pz-1
                     local n=power*(barrels==1 and 1 or .72)
-                    local mine=Rival.mineOnPath(s,x,11,target.x,target.z)
+                    local mine=Rival.mineOnPath(s,x,z,target.x,target.z)
                     if mine then
-                        local b=s.bullets[mine]; recordWeapon(s,"pulse",x,11,b.x,b.z); hitRivalMine(s,mine,n)
-                    else gunDamage(s,target,n,"pulse"); recordWeapon(s,"pulse",x,11,target.x,target.z) end
+                        local b=s.bullets[mine]; recordWeapon(s,"pulse",x,z,b.x,b.z,true); hitRivalMine(s,mine,n)
+                    else gunDamage(s,target,n,"pulse"); recordWeapon(s,"pulse",x,z,target.x,target.z,true) end
                 end
             end
             s.shotId+=1; s.shotX=target and target.x or s.shotX; s.shotZ=target and target.z or s.shotZ
@@ -1811,7 +1891,7 @@ function Run.step(s,dt)
         local rank=s.weaponRanks[id]
         if rank then
             s.weaponTimers[id]-=dt*gunRate*(id=="arc" and s.linkFlags.arc_feed and 1.15 or 1)
-            if s.weaponTimers[id]<=0 and nearest(s,0,12) then
+            if s.weaponTimers[id]<=0 and nearest(s,s.px,s.pz) then
                 fireWeapon(s,id,rank)
             end
         end
@@ -1826,6 +1906,7 @@ function Run.step(s,dt)
 end
 function Run.snapshot(s)
     local enemies,bullets,shots,mines,allies={},{},{},{},{}
+    local beamX,beamZ=Run.beamAim(s)
     for _,a in ipairs(s.engine.allies) do table.insert(allies,{id=a.id,kind=a.kind,role=a.role,x=a.x,z=a.z,hp=a.hp,maxHp=a.maxHp}) end
     for _,e in ipairs(s.enemies) do table.insert(enemies,{id=e.id,kind=e.kind,x=e.x,z=e.z,hp=e.hp,maxHp=e.maxHp,name=e.name,rival=e.rival,rivalEscort=e.rivalEscort,captured=e.captured,pressure=e.pressure,formation=e.formation,formationName=e.formationName,pack=e.pack and e.pack.id or nil,packSize=e.pack and e.pack.size or nil,phaseObjective=e.phaseObjective,incoming=not targetable(s,e) and e.hp>0,protected=e.moduleShield or e.ventArmor or (e.rivalShield or 0)>0 or (e.kind=="boss_warden" and s.t>=(s.archiveExposedUntil or 0)),courier=e.id==s.signalCourier}) end
     for _,b in ipairs(s.bullets) do table.insert(bullets,{id=b.id,kind=b.kind or "chaff",x=b.x,z=b.z,status=b.status,rivalMine=b.rivalMine,hp=b.hp,maxHp=b.maxHp,fuse=b.fuse}) end
@@ -1836,7 +1917,7 @@ function Run.snapshot(s)
         slots=table.clone(s.slots),abilityRanks=table.clone(s.abilityRanks),cooldowns=table.clone(s.cooldowns),effects=table.clone(s.effects),
         weaponRanks=table.clone(s.weaponRanks),consumedRanks=table.clone(s.consumedRanks),engineTiers=table.clone(s.engine.tiers),engineProcs=table.clone(s.engine.procs),engineSerial=s.engine.serial,lastEngine=s.engine.last,engineOnline=s.engine.online,allies=allies,alliesLost=s.engine.lost,alliesBlocked=s.engine.blocked,evolutions=table.clone(s.evolutions),evolutionWeapon=s.evolutionWeapon,mutation=s.mutation,mutationOffers=table.clone(s.mutationOffers),arsenalProc=s.arsenalProc,lastArsenalProc=s.lastArsenalProc,systemRanks=table.clone(s.ranks),weaponEvents=table.clone(s.weaponEvents),synergies=table.clone(s.synergyFlags),links=table.clone(s.linkFlags),
         escortCount=math.max(active(s,"wing_drones") and s.escortCount or 0,(s.artifactId=="drone_armada" and 3 or Campaign.escortCount(s,Build.sources(s,Catalog)))),guardCount=active(s,"guard_drones") and s.guardCount or 0,salvageCores=s.salvageCores,
-        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,
+        shotId=s.shotId,shotX=s.shotX,shotZ=s.shotZ,castId=s.castId,lastCast=s.lastCast,castX=s.castX,castZ=s.castZ,shipX=s.px,shipZ=s.pz,course=s.course and {seed=s.seed,ship=s.courseShip,wing=s.courseWing} or nil,beamX=beamX,beamZ=beamZ,decoyX=s.decoyX,decoyZ=s.decoyZ,
         destroyId=s.destroyId,lastDestroy=s.lastDestroy,destroyEvents=table.clone(s.destroyEvents),shieldBreakId=s.shieldBreakId,friendlyFireId=s.friendlyFireId,lastFriendlyFire=s.lastFriendlyFire,
         hitId=s.hitId,lastHit=s.lastHit,beamEvent=s.beamEvent,lastBeam=s.lastBeam,blockedBeamDamage=s.blockedBeamDamage,beamOutcome=s.beamOutcomeEvent==s.beamEvent and s.beamOutcome or nil,cores=s.cores,win=s.win,reason=s.reason}
 end

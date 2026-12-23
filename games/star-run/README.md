@@ -58,6 +58,16 @@ Production launches enable the adaptive action director: preserve authored openi
 ## Original audio port
 The original 112 BPM, 16-bar cruise and boss arrangements and eight original effects were imported from pinned StarRun source commit `879700b3838e40856942c0c8a7a37a3abce774a2` with Git blob verification. The ten Roblox asset IDs are recorded in AudioAssets.luau and audio/import-receipts.json. No third-party sounds or Robux fees. SoundGroups give independent session-local four-level music and SFX controls; layered scores crossfade and duck for beams, a capped 24-voice pool plays prioritized event-driven cues with pitch variants for all 35 actives/fusions, weapons, hits, scout kills, warning, ready, draft and results. Unloaded assets fail silently without blocking gameplay. The import succeeded; initial moderation was Reviewing and the explicit universe permission grant returned 403 (missing asset-permissions:write). Do not rerun creation; once the key is updated, regrant the existing IDs to this universe only. Actual player playback and volume balance need Roblox client verification. No combat or save changes beyond presentation event counters.
 
+## Moving ship
+
+The autopilot flies the ship along a seeded path (`src/shared/Course.luau`), ported from the original game. It never reacts to threats and uses its own random numbers, so combat and upgrade rolls are unchanged. Enemies lead their shots, and a charging beam waits where the ship will be when it fires. A Convoy moves as one formation. Flights saved before this version finish from the old fixed spot.
+
+`src/client/Autopilot.luau` draws the ship from the same path between server updates and shows the next two seconds of it.
+
+## Sound set
+
+`audio/synth.py` (effects) and `audio/music.py` (seven loops) generate every new sound from code, with no samples. Run `python audio/synth.py OUT` and `python audio/music.py OUT`. World 1 and boss music share a tempo and length, so switching keeps the beat. `arc`, `beamfire` and `ready` use the sounds in `AudioPlan.Fallback` until they have asset IDs.
+
 ## Primary Roblox parity program
 See [tracking issue #14](https://github.com/killjoy00/robloxdev/issues/14). Focus: boss battles; 60 authored formations; swarm packs and background action; six missing passives and rank milestones; curated drafts and explicit active replacement; rival captains; results breakdowns; graphics and audio. Explicit exclusions: Hangar refunds/resets, achievements, start-world selection. Other modes are secondary, not excluded.
 
