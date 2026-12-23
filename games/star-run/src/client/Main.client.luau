@@ -877,6 +877,7 @@ draw=function(s)
                 cue.TextColor3=r.guideDefense=="blocked" and C.green or C.amber
             elseif Assist.lesson(r) then cue.Text=Assist.lesson(r)
             elseif r.firstFlight and r.guideWing and r.worldT>=25 and r.worldT<28 then cue.Text=r.guideWing
+            elseif (r.launchBoost or 0)>0 and r.worldT<6 then cue.Text="Launch boost! Your guns fire twice as fast"
             elseif r.worldT<6 then local route=Run.Expeditions.Specs[r.destination];cue.Text=route and route.name or stage.description
             elseif r.mode=="campaign" and r.world==1 and r.worldT<24 then
                 local escort=false

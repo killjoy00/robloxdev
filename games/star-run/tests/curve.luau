@@ -28,6 +28,16 @@ old=Checkpoint.decode(Checkpoint.encode(old));assert(old.curve==nil and Run.stag
 for _=1,60 do if s.phase=="combat" then Run.step(s,.1) end end
 local back=Checkpoint.decode(Checkpoint.encode(s));assert(back.curve==1 and Run.stage(back).damage==Curve.Sectors[1].damage)
 s.curve=99;assert(not pcall(Checkpoint.decode,Checkpoint.encode(s)));s.curve=1
+-- The busier opening is for new solo flights only, survives a save, and its extra wings never pay.
+local Opening=Run.Opening
+assert(back.opening==Opening.Version and daily.opening==nil and training.opening==nil and convoy.opening==nil and old.opening==nil)
+assert(Opening.waves(old)==Opening.Original and Opening.boost(old)==0 and Opening.boost(solo())==Opening.Boost.time)
+local busy=solo(5);busy.weaponRanks={}
+for _=1,23 do Run.step(busy,.1) end
+local extras=0
+for _,e in ipairs(busy.enemies) do if e.noReward then extras+=1;e.hp=0 end end
+local kills,xp=busy.kills,busy.earnedXP
+Run.step(busy,.1);assert(extras>=3 and busy.kills==kills and busy.earnedXP==xp,"extra wings give no kills or XP")
 -- Difficulty settings still stack on top, and Endless continues upward from the last sector.
 local hard=solo();hard.difficulty="hard";assert(Run.stage(hard).bossHp>Run.stage(solo()).bossHp)
 local deep=solo();deep.mode="endless";deep.endlessDepth=1;assert(Run.stage(deep).bossHp>Curve.Sectors[4].bossHp)
