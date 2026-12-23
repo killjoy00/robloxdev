@@ -24,7 +24,7 @@ function P.new(root,viewport,world,camera,C)
     Typography.set(self.title,23,15)
     self.sub=new("TextLabel",self.banner,{Position=UDim2.fromScale(.03,.54),Size=UDim2.fromScale(.94,.39),Font=Enum.Font.SourceSans,TextColor3=C.white,TextScaled=false,TextSize=15,TextWrapped=true,BackgroundTransparency=1,ZIndex=17})
     Typography.set(self.sub,15,12)
-    self.skip=new("TextButton",root,{Position=UDim2.fromScale(.80,.75),Size=UDim2.fromScale(.145,.038),BackgroundColor3=C.panel,Text="SKIP VISUAL",TextColor3=C.white,TextScaled=false,TextSize=13,Font=Enum.Font.SourceSansBold,Visible=false,ZIndex=17,BorderSizePixel=0})
+    self.skip=new("TextButton",root,{Position=UDim2.fromScale(.80,.75),Size=UDim2.fromScale(.145,.038),BackgroundColor3=C.panel,Text="SKIP",TextColor3=C.white,TextScaled=false,TextSize=13,Font=Enum.Font.SourceSansBold,Visible=false,ZIndex=17,BorderSizePixel=0})
     new("UICorner",self.skip,{CornerRadius=UDim.new(0,6)})
     self.skip.Activated:Connect(function() self:clear() end)
     self.banner.Size=UDim2.new(.82,0,0,100)
@@ -93,23 +93,23 @@ function P:observe(s,old)
     if not r then self:clear();return end
     local identity=r.personalIdentity or s.profile.identity or {}
     if r.phase=="coopDeparture" and (not old or old.phase~="coopDeparture") then
-        self:begin("departure",math.max(.2,r.coopDepartureRemaining or 3.8),"CONVOY / DEPARTURE","All wings cleared. Forming up for hyperspace.",self.C.green,r.convoy)
+        self:begin("departure",math.max(.2,r.coopDepartureRemaining or 3.8),"CONVOY LAUNCHING","Everyone's aboard",self.C.green,r.convoy)
     elseif old and r.phase~="coopDeparture" and old.phase=="coopDeparture" then self:clear()
     elseif old and (r.world~=old.world or r.mode~=old.mode) and r.phase=="combat" then
         local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
-        self:begin("warp",2.4,stage.name,stage.subtitle or "Fleet has arrived",Color3.fromRGB(table.unpack(stage.color)))
+        self:begin("warp",2.4,stage.name,stage.subtitle or "",Color3.fromRGB(table.unpack(stage.color)))
     elseif not old and r.phase=="combat" then
         local stage=Campaign.Worlds[math.clamp(r.world,1,4)]
         self:begin("arrival",1.9,stage.name,stage.subtitle,self.C.cyan)
     elseif r.boss and (not old or not old.boss or old.world~=r.world) and r.phase=="combat" then
         local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
-        self:begin("boss",2.2,string.upper(stage.bossName or "Archive guardian"),r.coop and "Raid contact / coordinate abilities" or "Heavy contact / prepare defenses",Color3.fromRGB(table.unpack(stage.color)))
+        self:begin("boss",2.2,string.upper(stage.bossName or "Archive guardian"),r.coop and "Use your abilities together" or "Get your abilities ready",Color3.fromRGB(table.unpack(stage.color)))
     elseif old and r.stageClears>old.stageClears and r.phase~="ended" then
         local stage=Campaign.Worlds[math.clamp(old.world,1,4)]
-        self:begin("victory",2.0,"SECTOR CLEARED",stage.name.." / fleet regrouping",self.C.green)
+        self:begin("victory",2.0,"WORLD "..math.clamp(old.world,1,4).." CLEARED",stage.name,self.C.green)
     elseif r.phase=="ended" and r.win and (not old or old.phase~="ended") then
         local spec=I.BySlot.celebration[identity.celebration or "standard"] or I.BySlot.celebration.standard
-        self:begin("victory",2.8,"MISSION COMPLETE",spec.name.." / return to Starport",Color3.fromRGB(table.unpack(spec.color)))
+        self:begin("victory",2.8,"YOU WIN","",Color3.fromRGB(table.unpack(spec.color)))
     end
 end
 function P:tick(dt)
@@ -125,7 +125,7 @@ function P:tick(dt)
             local p=Vector3.new(x*(1-.2*a),.4+1.1*a,z+16*(1-a)-35*a*a*a)
             model:PivotTo(CFrame.new(p)*CFrame.Angles(0,-x*.016*(1-a),0))
         end
-        self.sub.Text=a<.33 and "Flight crews ready / departure lanes open" or a<.70 and "Formation locked / engines online" or "Jumping into sector one"
+        self.sub.Text=a<.33 and "Everyone's aboard" or a<.70 and "Forming up" or "Jumping to World 1"
     end
     local count=self.low and 6 or 18
     for i,m in ipairs(self.marks) do

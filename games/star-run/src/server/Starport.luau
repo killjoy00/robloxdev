@@ -38,7 +38,7 @@ function Port.build()
             terminal=Kit.block(root,"Maintenance terminal",1.9,2,1.5,s.x,1,s.z,palette.coal,Kit.Metal,true)
             Kit.block(fabric,"Maintenance screen",1.3,.7,.08,s.x,1.5,s.z+.78,palette.mint,Kit.Neon)
         else terminal=Decor.station(root,fabric,s) end
-        local q=prompt(terminal,s.id,s.name,s.id=="launch" and "Start run" or s.id=="secret" and "Decode" or "Open")
+        local q=prompt(terminal,s.id,s.name,s.id=="launch" and "Start run" or s.id=="secret" and "Look" or "Open")
         q.MaxActivationDistance=s.id=="launch" and 13 or 10
         q.KeyboardKeyCode=Enum.KeyCode.E
         q.GamepadKeyCode=Enum.KeyCode.ButtonX
@@ -60,10 +60,10 @@ function Port.build()
         Kit.slope(fabric,name.." foot",1.4,.7,1.3,Vector3.new(x,y-sy/2+.35,z),Vector3.new(0,0,-1),palette.silver,Kit.Metal)
         prompt(o,id,label,verb)
     end
-    post("Observation lift terminal",39,1.35,51.6,2.6,palette.cyan,"liftUp","Observation deck","Ascend")
-    post("Concourse lift terminal",39,13.3,51.6,2.6,palette.cyan,"liftDown","Main lobby","Descend")
-    post("Observatory terminal",7.6,13.2,53.4,2.3,palette.mint,"observatory","Observation deck","Explore")
-    local hidden=Kit.block(root,"Hidden observation signal",.6,.6,.6,-24,14.1,65,palette.purple,Kit.Neon,false);prompt(hidden,"observatorySecret","Uncharted beacon","Decode")
+    post("Observation lift terminal",39,1.35,51.6,2.6,palette.cyan,"liftUp","Observation deck","Go up")
+    post("Concourse lift terminal",39,13.3,51.6,2.6,palette.cyan,"liftDown","Main lobby","Go down")
+    post("Observatory terminal",7.6,13.2,53.4,2.3,palette.mint,"observatory","Observation deck","Open")
+    local hidden=Kit.block(root,"Hidden observation signal",.6,.6,.6,-24,14.1,65,palette.purple,Kit.Neon,false);prompt(hidden,"observatorySecret","Old logbook","Read")
     traffic=root:FindFirstChild("TrafficBoard")
     trafficEvent=Instance.new("RemoteEvent");trafficEvent.Name="StarportTraffic";trafficEvent.Parent=RS
     local spawn=Instance.new("SpawnLocation");spawn.Name="Arrival";spawn.Size=Vector3.new(9,.2,6);spawn.Position=Vector3.new(0,.22,Layout.Spawn[3]);spawn.Anchored=true;spawn.Neutral=true;spawn.Duration=0;spawn.Transparency=1;spawn.Parent=root
@@ -102,7 +102,7 @@ local function updateTraffic()
     root:SetAttribute("DockedPilots",docked);root:SetAttribute("FlyingPilots",active)
     local gui=traffic and traffic:FindFirstChildOfClass("SurfaceGui")
     local sub=gui and gui:FindFirstChild("Subtitle",true)
-    if sub then sub.Text=string.format("%d docked  •  %d in flight",docked,active) end
+    if sub then sub.Text=string.format("%d docked · %d flying",docked,active) end
 end
 function Port.sync(player,active,recovery,shipId,identity)
     local state=sessions[player]
@@ -146,10 +146,10 @@ function Port.setBoard(kind,day,rows,err)
     local gui=panel and panel:FindFirstChildOfClass("SurfaceGui")
     local sub=gui and gui:FindFirstChild("Subtitle",true)
     if not sub then return end
-    if err then sub.Text="Records temporarily unavailable";return end
+    if err then sub.Text="Couldn't load the scores";return end
     local lines={}
     for i=1,math.min(3,#(rows or {})) do local r=rows[i];local value=kind=="hop" and string.format("%.2fs",r.value/1000) or tostring(r.value);table.insert(lines,i.."  "..r.name.."  "..value) end
-    sub.Text=(day and day.." UTC\n" or "")..(#lines>0 and table.concat(lines,"\n") or "No global records yet")
+    sub.Text=#lines>0 and table.concat(lines,"\n") or "No scores yet"
 end
 function Port.remove(player) sessions[player]=nil;updateTraffic() end
 return Port

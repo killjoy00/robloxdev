@@ -95,16 +95,16 @@ assert(Look.slot({{left=.2,priority=5},{left=0,priority=0}},"light")==2)
 local yaw,bank=Look.motion(3,1,.1);assert(yaw>0 and bank>0 and yaw<=.32 and bank<=.22)
 local guide={beam=1.8,guard=0,slots={"aegis","flak"},cooldowns={aegis=0,flak=0}}
 local id,kind=Look.beamCounter(guide);assert(id=="aegis" and kind=="block")
-guide.slots={"flak"};id,kind=Look.beamCounter(guide);assert(id==nil and kind=="No counter ready / destroy emitter")
+guide.slots={"flak"};id,kind=Look.beamCounter(guide);assert(id==nil and kind=="Nothing ready to stop this")
 guide.slots={"jammer"};id,kind=Look.beamCounter(guide);assert(id=="jammer" and kind=="wait")
 guide.beam=1.4;id,kind=Look.beamCounter(guide);assert(id=="jammer" and kind=="interrupt")
 guide.slots={"emp","aegis"};guide.cooldowns.emp=0;id,kind=Look.beamCounter(guide);assert(id=="emp" and kind=="interrupt")
 guide.cooldowns.emp=5;id,kind=Look.beamCounter(guide);assert(id=="aegis" and kind=="block")
 local outcome,success=Look.counterOutcome({lastBeam="fired",beamOutcome="blocked"});assert(outcome=="Beam blocked" and success)
-outcome,success=Look.counterOutcome({lastBeam="cancelled"});assert(outcome=="Beam interrupted" and success)
-outcome,success=Look.counterOutcome({lastBeam="fired",beamOutcome="hull"});assert(outcome=="Beam hit hull" and not success)
+outcome,success=Look.counterOutcome({lastBeam="cancelled"});assert(outcome=="Beam stopped" and success)
+outcome,success=Look.counterOutcome({lastBeam="fired",beamOutcome="hull"});assert(outcome=="The beam hit your hull" and not success)
 assert(Look.cardPayoff("flak",guide,Run.Abilities):find("not beams",1,true))
-assert(Look.cardPayoff("pulse",{weaponRanks={pulse=2}},Run.Abilities):find("rank 5",1,true))
+assert(Look.cardPayoff("pulse",{weaponRanks={pulse=2}},Run.Abilities):find("unlocks an evolution",1,true))
 local beamRun=Run.new(41,{},"vanguard","rookie",nil,"standard",true)
 beamRun.beam=1;beamRun.slots={"nova"};beamRun.abilityRanks.nova=1;beamRun.cooldowns.nova=0
 assert(Run.cast(beamRun,"nova"));assert(Run.snapshot(beamRun).beamOutcome=="cancelled")
@@ -164,7 +164,10 @@ do
     assert(Profile.clean({settings={autoRoutine=true}}).settings.autoRoutine==nil)
     assert(not Profile.apply(saved,"preference","retired",{key="autoRoutine",value=true}))
     local lesson=Run.newFirstFlight(15,true)
-    assert(Run.guide(lesson,"continue") and Assist.lesson(Run.snapshot(lesson)))
+    -- The opening card covers the basics, so the first in-flight tip is the sniper warning.
+    assert(Run.guide(lesson,"continue") and Assist.lesson(Run.snapshot(lesson))==nil)
+    while lesson.phase=="combat" and lesson.t<12 do Run.step(lesson,.1) end
+    assert(string.find(Assist.lesson(Run.snapshot(lesson)),"Save Aegis",1,true))
     while lesson.phase=="combat" and lesson.t<18 do Run.step(lesson,.1) end
     assert(Run.guide(lesson,"aegis"))
     for _=1,26 do Run.step(lesson,.1) end

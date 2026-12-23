@@ -41,7 +41,7 @@ function H.new(root,action,C)
     local title=label(dialog,"Title",UDim2.fromOffset(14,8),UDim2.new(1,-90,0,32),C.white,19);title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=21
     self.draftTitle=title
     local close=button(dialog,"Close",UDim2.new(1,-74,0,8),UDim2.fromOffset(64,32),C.white,function() dialog.Visible=false end);close.ZIndex=22;close.Text="CLOSE";self.close=close
-    local note=label(dialog,"Note",UDim2.fromOffset(14,44),UDim2.new(1,-28,0,30),C.muted,13);note.Text="Choose one upgrade per point. Combat continues.";note.TextWrapped=true;note.TextTruncate=Enum.TextTruncate.None;note.ZIndex=21
+    local note=label(dialog,"Note",UDim2.fromOffset(14,44),UDim2.new(1,-28,0,30),C.muted,13);note.Text="The fight keeps going while you pick.";note.TextWrapped=true;note.TextTruncate=Enum.TextTruncate.None;note.ZIndex=21
     local scroll=Instance.new("ScrollingFrame");scroll.Position=UDim2.fromOffset(12,80);scroll.Size=UDim2.new(1,-24,1,-92);scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.ZIndex=21;scroll.Parent=dialog
     local list=Instance.new("UIListLayout");list.SortOrder=Enum.SortOrder.LayoutOrder;list.Padding=UDim.new(0,6);list.Parent=scroll
     for i,id in ipairs(CModel.DraftOrder) do
@@ -49,6 +49,30 @@ function H.new(root,action,C)
         b.LayoutOrder=i;b.ZIndex=22;Typography.set(b,16);self.draftButtons[i]=b
     end
     return self
+end
+-- Phones show the team as a two-by-two grid of cards beside the fight. A disabled
+-- ally's whole card becomes the Rescue button. Other screens use one row on top.
+-- Call after the panel is placed: it shrinks to fit the pilots who are flying.
+function H.arrange(self,grid,height)
+    if grid then
+        local cellH=math.floor(height/2)
+        self.root.Size=UDim2.fromOffset(self.root.Size.X.Offset,cellH*math.ceil((self.count or 4)/2))
+        for i,row in ipairs(self.rows) do
+            row.cell.Position=UDim2.new((i-1)%2*.5,4,0,math.floor((i-1)/2)*cellH+3)
+            row.cell.Size=UDim2.new(.5,-8,0,cellH-6)
+        end
+    end
+    if self.grid==grid then return end
+    self.grid=grid
+    for i,row in ipairs(self.rows) do
+        if grid then
+            row.rescue.Position=UDim2.fromScale(0,0);row.rescue.Size=UDim2.fromScale(1,1)
+        else
+            row.cell.Position=UDim2.fromScale((i-1)*.25+.006,.03);row.cell.Size=UDim2.fromScale(.238,.94)
+            row.rescue.Position=UDim2.fromScale(.03,.43);row.rescue.Size=UDim2.fromScale(.94,.54)
+        end
+    end
+    self.notice.TextWrapped=grid;self.notice.BackgroundColor3=self.C.bg;self.notice.BackgroundTransparency=grid and .32 or 1
 end
 function H.draw(self,r,blocked)
     local live=r and r.coop and r.phase=="combat" and not blocked
@@ -58,34 +82,35 @@ function H.draw(self,r,blocked)
     local me
     for _,m in ipairs(r.convoy or {}) do if m.id==r.coopMember then me=m;break end end
     if not me then return end
+    self.count=#r.convoy
     for i,row in ipairs(self.rows) do
         local m=r.convoy[i];row.cell.Visible=m~=nil and m.active
         if m then
             row.target=m.id
-            row.name.Text=(m.id==me.id and "YOU / " or "")..string.upper(m.role)
+            row.name.Text=m.id==me.id and "YOU" or string.upper(m.role)
             row.name.TextColor3=m.downed and self.C.red or m.id==me.id and self.C.cyan or self.C.white
             row.fill.Size=UDim2.fromScale(math.clamp(m.hull/math.max(1,m.maxHull),0,1),1)
             row.shield.Size=UDim2.fromScale(.96*math.clamp(m.shield/math.max(1,m.maxShield),0,1),.055)
-            row.status.Text=m.downed and "DISABLED" or m.name
+            row.status.Text=m.downed and "DOWN" or m.id==me.id and string.upper(m.role) or m.name
             row.rescue.Visible=m.downed and m.active and not me.downed and me.rescues>0 and me.id~=m.id
-            row.rescue.Text="Rescue"
+            row.rescue.Text=self.grid and "RESCUE\n"..m.name or "Rescue"
         end
     end
-    self.notice.Text=me.downed and "SHIP DISABLED / AWAIT RESCUE" or ("RESCUES "..me.rescues.."  /  "..(r.coopMessage or ""))
+    self.notice.Text=me.downed and "You're down. A teammate can rescue you." or (((r.coopMessage or "")~="" and r.coopMessage.." · " or "").."Rescues left: "..me.rescues)
     self.notice.Visible=true
     if r.raid and (r.raid.state=="counter" or r.raid.state=="exposed") then
-        self.raid.Text=r.raid.state=="counter" and (r.raid.hint.."  /  "..math.ceil(r.raid.remaining).."s") or ("CORE EXPOSED  /  "..math.ceil(r.raid.remaining).."s")
+        self.raid.Text=r.raid.state=="counter" and (r.raid.hint.." · "..math.ceil(r.raid.remaining).."s") or ("Core exposed · "..math.ceil(r.raid.remaining).."s")
         self.raid.TextColor3=r.raid.state=="counter" and self.C.amber or self.C.green
         self.raid.Visible=true
     end
     if not me.downed and not me.captain and me.points>0 then
         self.controls.Visible=true
-        self.openDraft.Text="PERSONAL DRAFT  /  "..me.points.." POINT"..(me.points==1 and "" or "S")
-        self.draftTitle.Text="YOUR BUILD  /  "..me.points.." PT"
+        self.openDraft.Text=me.points==1 and "PICK AN UPGRADE" or "PICK "..me.points.." UPGRADES"
+        self.draftTitle.Text=self.openDraft.Text
         for i,key in ipairs(CModel.DraftOrder) do
             local rank,cap=CModel.draftRank(me,key)
             local b=self.draftButtons[i]
-            b.Text=CModel.DraftNames[key].."  /  "..(rank>=cap and "MAX" or ("R"..rank.." → "..(rank+1)))
+            b.Text=CModel.DraftNames[key].." · "..(rank>=cap and "MAX" or ("Rank "..rank.." → "..(rank+1)))
             b.Active=rank<cap;b.AutoButtonColor=b.Active;b.TextColor3=b.Active and self.C.white or self.C.muted
         end
     else self.dialog.Visible=false end

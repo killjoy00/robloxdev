@@ -132,4 +132,37 @@ assert(dup.cores==55 and dup.stats.maxWorld==1)
 assert(Profile.apply(again,"reward","invalid",{cores=10,maxWorld=5,maxPrevented=1,maxSeeker=1,maxArc=1,swarm=0})==nil)
 local lower=Profile.apply(again,"reward","lower",{cores=5,maxWorld=0,maxPrevented=1,maxSeeker=1,maxArc=1,swarm=0})
 assert(lower.stats.maxWorld==1 and lower.stats.maxArc==10 and C.owned(lower,"lancer"))
+-- Ships keep their distance, still reach the front, and get past a boss.
+do
+    local Spacing=require("../src/shared/Spacing");local Campaign=Run.Campaign
+    for kind in pairs(Campaign.Enemies) do if not Campaign.isBoss(kind) then assert(Spacing.Size[kind],"no hull size for "..kind) end end
+    local function crowded(ships)
+        local worst=0
+        for i,a in ipairs(ships) do for j=i+1,#ships do
+            local b=ships[j];local p,q=Spacing.size(a.kind),Spacing.size(b.kind)
+            worst=math.max(worst,1-math.sqrt(((a.x-b.x)/(p[1]+q[1]))^2+((a.z-b.z)/(p[2]+q[2]))^2))
+        end end
+        return worst
+    end
+    for world,stage in ipairs(Campaign.Worlds) do
+        for _,boss in ipairs({false,true}) do
+            local s={t=99,enemies={}};local ships={}
+            if boss then table.insert(s.enemies,{id=100,kind=stage.boss,x=0,z=-14,speed=1.2}) end
+            for i=1,14 do
+                local kind=stage.enemies[(i-1)%#stage.enemies+1]
+                local e={id=i,kind=kind,x=(i*7)%5-2,z=-23,speed=Campaign.Enemies[kind][4]}
+                table.insert(ships,e);table.insert(s.enemies,e)
+            end
+            for _=1,400 do Spacing.step(s,.1) end
+            assert(crowded(ships)<.12,"ships overlap in world "..world..(boss and " beside a boss" or ""))
+            local front=-99
+            for _,e in ipairs(ships) do front=math.max(front,e.z);assert(math.abs(e.x)+Spacing.size(e.kind)[1]<=Spacing.Edge+.01 and e.z<=Spacing.Front and e.z>-21,"a ship is stuck out of range in world "..world)
+                assert(not boss or math.abs(e.x)>6.8 or math.abs(e.z+14)>6,"a ship sits on the boss in world "..world) end
+            assert(front==Spacing.Front,"nobody reached the front")
+            local before={};for i,e in ipairs(ships) do before[i]={e.x,e.z} end
+            for _=1,20 do Spacing.step(s,.1) end
+            for i,e in ipairs(ships) do assert(math.abs(e.x-before[i][1])+math.abs(e.z-before[i][2])<.5,"a settled ship keeps drifting") end
+        end
+    end
+end
 print("Seven ship loadouts and unlocks, four world transitions/bosses, modules, statuses, persistent reward and purchase integrity passed")

@@ -98,7 +98,7 @@ local function exitGroup(player,s,disconnected)
         g.disconnected[player.UserId]=os.clock()+75
     elseif g.run.phase~="ended" then Telemetry.event(player,"ConvoyAbandoned") end
     Run.convoyLeave(g.run,player.UserId);g.members[player]=nil
-    s.run=nil;s.coop=nil;s.settled=false;s.simulator=false;s.message="Returned from the convoy."
+    s.run=nil;s.coop=nil;s.settled=false;s.simulator=false;s.message="You left the Convoy."
     if not next(g.members) then groups[g.id]=nil else sendGroup(g) end
     send(player,s)
 end
@@ -110,7 +110,7 @@ local function launchGroup(player,s)
     local roster,members={},{}
     for _,id in ipairs(queue) do
         local p=Players:GetPlayerByUserId(id);local q=p and sessions[p]
-        if not p or not eligible(q) then s.message="Wait until all queued pilots are ready, or rejoin the queue.";send(player,s);return false end
+        if not p or not eligible(q) then s.message="Someone isn't ready yet. Try again in a moment.";send(player,s);return false end
         local paint=q.profile.styles[q.selectedShip] or "standard"
         if not Career.styleOwned(q.profile,paint,q.premium) then paint="standard" end
         table.insert(roster,{id=id,shipId=q.selectedShip,pilotId=q.selectedPilot,name=p.Name,paint=paint,identity=Identity.effective(q.profile,q.premium)})
@@ -127,7 +127,7 @@ local function launchGroup(player,s)
     groups[g.id]=g
     table.clear(queue)
     for p,q in pairs(members) do
-        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message="Convoy launched. Personal weapon drafts / raid counters / rescue."
+        q.coop=g;q.run=run;q.runId=g.id..":"..p.UserId;q.simulator=false;q.settled=false;q.unsavedStart=false;q.message=""
     end
     for p,q in pairs(members) do Telemetry.start(p,q) end
     notifyQueue();sendGroup(g);return true
@@ -154,8 +154,8 @@ local function write(player,s,transform)
 end
 local function failed(s,reason)
     if reason=="stale" or reason=="another flight" or reason=="missing flight" or reason=="settled" then
-        s.blocked=true;s.message="A newer session owns this flight. Rejoin to recover your saved state."
-    else s.message="Save failed. Retry; the last confirmed checkpoint is preserved." end
+        s.blocked=true;s.message="This run is open somewhere else. Rejoin to get your latest save."
+    else s.message="Save failed. Try again. Your last save is safe." end
 end
 local function tryRejoin(player,s)
     if s.blocked or s.practice or s.suspended or s.profile.flight then return false end
@@ -164,7 +164,7 @@ local function tryRejoin(player,s)
         if expiry and os.clock()<=expiry and g.run.phase~="ended" and not g.members[player] and Convoy.rejoin(g.run,player.UserId) then
             g.disconnected[player.UserId]=nil;g.members[player]=s
             s.coop=g;s.run=g.run;s.runId=g.id..":"..player.UserId;s.simulator=false;s.settled=false;s.unsavedStart=false
-            s.message="Rejoined your active convoy. Original reward receipt retained."
+            s.message="You're back in the Convoy."
             Telemetry.event(player,"ConvoyRejoined");sendGroup(g)
             return true
         end
@@ -198,15 +198,15 @@ local function load(player)
                 if restored and Campaign.Ships[run.shipId] and Meta.Pilots[run.pilotId] and Run.Choices.Artifacts[run.artifactId] then
                     s.suspended=run;s.runId=id;s.sequence=sequence;s.tickRemainder=tick
                     if not run.dailyDay then s.selectedShip=run.shipId;s.selectedPilot=run.pilotId;s.selectedArtifact=run.artifactId end
-                    s.message="Saved flight recovered. Resume when ready."
+                    s.message="You have a saved run."
                 else
-                    s.blocked=true;s.message="Saved flight cannot be opened by this version. The checkpoint has been retained."
+                    s.blocked=true;s.message="We couldn't open your saved run. It's still safe. Rejoin to try again."
                 end
             end
             tryRejoin(player,s)
-        elseif ok then s.blocked=true;s.message="A newer session has already opened your profile. Rejoin to resume."
+        elseif ok then s.blocked=true;s.message="Your game is open somewhere else. Rejoin to play here."
         else
-            s.practice=true;s.profile=FlightStore.claim(s.profile,s.owner,at);s.message="Save unavailable. Practice only this session."
+            s.practice=true;s.profile=FlightStore.claim(s.profile,s.owner,at);s.message="We couldn't load your save. You can play, but nothing will be saved."
         end
         send(player,s)
         if ok and data and not s.blocked then task.spawn(function() verifyPass(player,s);if sessions[player]==s then send(player,s) end end) end
@@ -223,13 +223,13 @@ local function checkpoint(player,s,kind,synchronous)
         return data
     end)
     if not encoded then
-        s.lastSave=os.clock();s.message="Checkpoint cannot be encoded. Last confirmed save retained."
+        s.lastSave=os.clock();s.message="Save failed. Your last save is safe."
         if kind=="start" then s.unsavedStart=true end
         send(player,s);return
     end
     s.busy=true;s.lastSave=os.clock()
     if kind=="start" then s.unsavedStart=true end
-    if kind=="suspend" or kind=="start" then s.message="Saving flight...";send(player,s) end
+    if kind=="suspend" or kind=="start" then s.message="Saving...";send(player,s) end
     local function perform()
         local ok,result,why=write(player,s,function(old) return FlightStore.save(old,s.owner,record,kind=="start",kind=="start" and not s.run.dailyDay and not s.run.firstFlight and {ship=s.selectedShip,pilot=s.selectedPilot,artifact=s.selectedArtifact} or nil) end)
         s.busy=false
@@ -237,9 +237,9 @@ local function checkpoint(player,s,kind,synchronous)
             s.profile=clean(result);s.sequence=sequence;s.unsavedStart=false
             if kind=="start" then Telemetry.start(player,s) end
             if kind=="suspend" then
-                s.suspended=s.run;s.run=nil;s.message="Flight suspended. Safe to leave."
-            elseif kind=="start" then s.message=s.practice and "Practice flight; no persistent save." or ""
-            elseif s.message:find("Save failed",1,true) then s.message="Flight saved." end
+                s.suspended=s.run;s.run=nil;s.message="Run saved. You can leave now."
+            elseif kind=="start" then s.message=s.practice and "Practice: this run won't be saved." or ""
+            elseif s.message:find("Save failed",1,true) then s.message="Saved." end
         else failed(s,why) end
         send(player,s)
     end
@@ -266,19 +266,19 @@ local function transact(player,s,operation,id,value,synchronous)
             s.profile=clean(result)
             Telemetry.confirmed(player,s,operation,alreadySeen)
             if not s.practice then Achievements.sync(player,s.profile) end
-            s.message=s.practice and "Practice balance only; not saved." or "Saved."
+            s.message=s.practice and "Practice: not saved." or "Saved."
             if operation=="reward" or operation=="dailyReward" or operation=="coopReward" or operation=="firstFlight" then
                 s.settled=true
                 if operation=="dailyReward" and s.run then
                     local row=s.profile.dailyRecords[s.run.dailyDay]
                     s.run.cores=row and row.paidReceipt==id and value.cores or 0
-                    s.message="Daily score "..tostring(value.record.score)..(s.run.cores>0 and " / first completion payout" or " / replay, no additional Cores")
+                    s.message="Daily score: "..tostring(value.record.score)..(s.run.cores>0 and "" or " · You already earned today's Cores")
                 end
                 if operation=="dailyReward" then selected(s) end
-                if operation=="coopReward" then s.message="Convoy settlement saved. Team records and Cores credited." end
+                if operation=="coopReward" then s.message="Saved." end
                 if not s.practice then Boards.sync(player.UserId,s.profile,s.run and s.run.dailyDay) end
                 if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
-            elseif operation=="firstFlightSkip" then s.run=nil;s.settled=false;s.message="First Flight skipped. Replay it anytime from Fleet."
+            elseif operation=="firstFlightSkip" then s.run=nil;s.settled=false;s.message="You can play First Flight later from the Lounge."
             else
                 s.pendingPurchase=nil
                 if operation=="shipPurchase" and Campaign.owned(s.profile,value) then s.selectedShip=value end
@@ -287,10 +287,10 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="hopRecord" and not s.practice then Boards.sync(player.UserId,s.profile) end
             end
         elseif not why and result==nil and (operation=="preference" or operation=="style" or operation=="identity" or operation=="hopRecord") then
-            s.message=transportOK and "Selection unavailable." or "Setting not confirmed. Retry when ready."
+            s.message=transportOK and "You can't pick that yet." or "Couldn't save that. Try again."
         elseif not why and result==nil and (operation=="purchase" or operation=="shipPurchase" or operation=="pilotPurchase") then
-            if transportOK then s.pendingPurchase=nil;s.message="Purchase unavailable."
-            else s.message="Purchase not confirmed. Retry the same receipt." end
+            if transportOK then s.pendingPurchase=nil;s.message="You can't buy that right now."
+            else s.message="We couldn't save that purchase. Try again. You won't be charged twice." end
         else failed(s,why) end
         send(player,s)
     end
@@ -310,7 +310,7 @@ local function settle(player,s,synchronous)
         return
     end
     if not Layout.persistent(s) and s.run and s.run.phase=="ended" then
-        s.run.cores=0;s.settled=true;s.message="Simulator flight complete. No Cores, statistics or unlocks saved."
+        s.run.cores=0;s.settled=true;s.message="Nothing from the simulator is saved."
         return
     end
     if s.run and s.run.phase=="ended" and not s.settled and not s.busy and not s.unsavedStart and not s.blocked then
@@ -390,13 +390,13 @@ channel.OnServerEvent:Connect(function(player,action,value)
     if action=="elevator" and not s.run then Port.elevator(player,value);return end
     if action=="pilotEmote" and not s.run then Port.emote(player);return end
     if s.suspended then
-        if action=="resumeFlight" then s.run=s.suspended;s.suspended=nil;s.message="Flight resumed.";settle(player,s);send(player,s) end
+        if action=="resumeFlight" then s.run=s.suspended;s.suspended=nil;s.message="";settle(player,s);send(player,s) end
         return
     end
     if action=="coopJoin" then
-        if eligible(s) and Convoy.join(queue,player.UserId) then s.message="Joined convoy queue.";notifyQueue()
+        if eligible(s) and Convoy.join(queue,player.UserId) then s.message="You joined the Convoy.";notifyQueue()
         elseif not s.run then
-            s.message=#queue>=4 and "Convoy full. Wait for the next launch." or "Finish or skip training and resolve pending saves first."
+            s.message=#queue>=4 and "This Convoy is full. Wait for the next one." or "You can't join yet. Finish or skip First Flight, and let any saves finish."
             send(player,s)
         end
         return
@@ -469,7 +469,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
         unqueue(player)
         s.run=Run.new(seed,s.profile.hangar,value,s.selectedPilot,nil,"standard",true)
         assert(Run.configureCurve(s.run))
-        s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message="SIMULATION / no persistent rewards"
+        s.simulator=true;s.settled=false;s.unsavedStart=false;s.tickRemainder=0;s.message=""
     elseif (action=="launch" or action=="launchShip") then
         local ship=Layout.launchSelection(s,action,value,Campaign,Meta)
         if not ship then return end
@@ -482,7 +482,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="buy" and not s.run and not s.pendingPurchase and type(value)=="string" and s.profile.hangar[value]~=nil then
         s.pendingPurchase={id=HttpService:GenerateGUID(false),value=value}
         transact(player,s,"purchase",s.pendingPurchase.id,value)
-    elseif action=="simExit" and s.simulator and s.run then s.run=nil;s.simulator=false;s.settled=false;s.message="Simulator closed. No progress changed."
+    elseif action=="simExit" and s.simulator and s.run then s.run=nil;s.simulator=false;s.settled=false;s.message=""
     elseif action=="pause" and s.run then Run.pause(s.run,value)
     elseif action=="speed" and s.run then Run.setSpeed(s.run,value)
     elseif action=="signal" and s.run then Run.signal(s.run,value)

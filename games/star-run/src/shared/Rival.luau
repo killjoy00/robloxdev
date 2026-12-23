@@ -13,11 +13,11 @@ Rival.HistoryLimit=12
 local outcomes={created=true,escaped=true,defeated=true,retired=true}
 Rival.TraitOrder={"charged_barrage","interceptor_screen","reactive_shield","hunter_lock","mine_scatter"}
 Rival.Traits={
-    charged_barrage={name="Charged Barrage",counter="Interrupt both beams with EMP, Nova or a fast kill; Aegis blocks them."},
-    interceptor_screen={name="Interceptor Screen",counter="Destroy the captain or its two interceptors."},
-    reactive_shield={name="Reactive Shield",counter="Heavy hits trigger a brief barrier. Attack between shield pulses."},
-    hunter_lock={name="Hunter Lock",counter="A short beam warning. Time a defense or interrupt."},
-    mine_scatter={name="Mine Scatter",counter="Shoot the mines down, or clear the field with Flak Screen or Nova."},
+    charged_barrage={name="Charged Barrage",counter="It charges two beams at once. EMP and Nova stop them. Aegis blocks them."},
+    interceptor_screen={name="Interceptor Screen",counter="It calls in two escorts."},
+    reactive_shield={name="Reactive Shield",counter="Big hits make it put up a shield for a moment."},
+    hunter_lock={name="Hunter Lock",counter="Its beam charges fast, so be ready to block or stop it."},
+    mine_scatter={name="Mine Scatter",counter="Your guns can shoot its mines. Flak and Nova clear them all."},
 }
 local first={"Vex","Mara","Sable","Kade","Nyro","Tessa","Drake","Iona","Rell","Solan","Kora","Brigg"}
 local last={"Talon","Voss","Serrin","Kest","Orlan","Morrow","Cinder","Vane","Stryx","Hale","Crane","Dusk"}

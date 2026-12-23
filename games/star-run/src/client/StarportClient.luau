@@ -61,6 +61,7 @@ function Client.new(root,openExisting,send,settings,cue)
     self.status.TextTruncate=Enum.TextTruncate.AtEnd;self.status.Visible=false
     rounded(self.status,Color3.fromRGB(86,116,140))
     self.cores=text(self.hud,UDim2.new(.5,-194,0,44),UDim2.fromOffset(120,42),"CORES 0",white,16)
+    self.cores.BackgroundColor3=dark;new("UICorner",self.cores,{CornerRadius=UDim.new(0,8)})
     self.mapButton=button(self.hud,UDim2.new(.5,-66,0,44),UDim2.fromOffset(132,42),"Directory",function() self:openCustom("map") end,white);Typography.set(self.mapButton,16)
     self.nextStep=button(self.hud,UDim2.new(.5,74,0,44),UDim2.fromOffset(120,42),"Upgrades",function()
         if not Layout.available(self.state) then return end
@@ -71,11 +72,13 @@ function Client.new(root,openExisting,send,settings,cue)
         local w=self.hud.AbsoluteSize.X
         if w<=0 then return end
         if self.convoy then self.convoy.Position=UDim2.new(.5,math.clamp(w*.48,168,328)/2-54,1,-18) end
-        local rects=Layout.hudHeader(w)
+        local rects=Layout.hudHeader(w,self.hud.AbsoluteSize.Y)
         for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
             local r=rects[key]
             control.Position=UDim2.fromOffset(r.x,r.y);control.Size=UDim2.fromOffset(r.w,r.h)
         end
+        -- In the corner layout the count sits over bright ceiling lamps.
+        self.cores.BackgroundTransparency=rects.cores.y>rects.directory.y and .2 or 1
     end
     self.hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(header);header()
     self.quick=button(self.hud,UDim2.new(.5,0,1,-18),UDim2.new(.48,0,0,60),"START RUN",function() self:launchPrimary() end,Color3.fromRGB(9,31,43))
@@ -162,6 +165,7 @@ function Client:visibility()
     self.backdrop.Enabled=self.root.Visible and flight==true
     self.hud.Visible=inPort and not self.panel and not self.custom and not cinema
     self.back.Visible=inPort and self.panel and not cinema
+    if self.menuChanged then self.menuChanged(self.back.Visible) end
     self.modal.Visible=inPort and self.custom~=nil and self.custom~="map" and not cinema
     self.nav:visible(inPort and self.custom=="map" and not cinema,self.hud.Visible)
     self.cinema.Visible=cinema
@@ -261,37 +265,37 @@ function Client:renderInspection()
     local title,body
     if tab=="fleet" then
         local ship=Campaign.Ships[key];local owned=Campaign.owned(p,key)
-        title=ship.name.."  /  "..ship.role
-        local status=owned and (s.selectedShip==key and "SELECTED / READY" or "UNLOCKED") or ship.unlock
+        title=ship.name.." · "..ship.role
+        local status=owned and "" or ship.unlock
         if ship.stat and not owned then status=status..string.format(" (%d/%d)",math.min(ship.target,p.stats[ship.stat] or 0),ship.target) end
         local pilot=Meta.Pilots[s.selectedPilot or "rookie"]
         local artifact=Choices.Artifacts[s.selectedArtifact or "standard"]
-        body=string.format("%d base hull  •  %d base shield\n%s\n%s\n\nPilot: %s\nArtifact: %s\nCores: %d",ship.hull,ship.shield,ship.description,status,pilot.name,artifact.name,p.cores)
-        if not s.profile.firstFlightSeen then body=body.."\nFirst Flight uses Vanguard." end
+        body=string.format("%d hull · %d shield\n%s\n%s\nPilot: %s\nArtifact: %s\nCores: %d",ship.hull,ship.shield,ship.description,status~="" and status.."\n" or "",pilot.name,artifact.name,p.cores)
+        if not s.profile.firstFlightSeen then body=body.."\nFirst Flight always uses the Vanguard." end
         if can and owned then
-            option(p.firstFlightSeen and ("START RUN: "..ship.name) or "START FIRST FLIGHT",function() self:depart("launchShip",key) end)
-            if s.selectedShip~=key then option("SET AS QUICK LAUNCH SHIP",function() send("selectShip",key) end)
-            else option("TEST IN SIMULATOR",function() self:depart("simulate",key) end) end
+            option(p.firstFlightSeen and "START RUN" or "START FIRST FLIGHT",function() self:depart("launchShip",key) end)
+            if s.selectedShip~=key then option("MAKE THIS MY SHIP",function() send("selectShip",key) end)
+            else option("TRY IT IN THE SIMULATOR",function() self:depart("simulate",key) end) end
         elseif can and not owned then
-            if ship.cost and p.cores>=ship.cost then option("UNLOCK / "..ship.cost.." CORES",function() send("buyShip",key) end) end
-            option("TEST LOCKED SHIP / NO REWARDS",function() self:depart("simulate",key) end)
+            if ship.cost and p.cores>=ship.cost then option("BUY FOR "..ship.cost.." CORES",function() send("buyShip",key) end) end
+            option("TRY IT IN THE SIMULATOR",function() self:depart("simulate",key) end)
         end
-        option("FLEET CATALOG / CONFIGURE",function() self:catalog(tab,key) end)
+        option("ALL SHIPS",function() self:catalog(tab,key) end)
     elseif tab=="pilots" then
         local spec=Meta.Pilots[key];local owned=Meta.pilotOwned(p,key)
-        title=spec.name;body=spec.trait.."\n\n"..spec.description.."\n\n"..(owned and (s.selectedPilot==key and "ON YOUR CREW" or "AVAILABLE") or spec.unlock).."\nCores: "..p.cores
-        if can and owned and s.selectedPilot~=key then option("RECRUIT / SELECT PILOT",function() send("selectPilot",key) end)
-        elseif can and not owned and spec.purchase and p.cores>=spec.cost then option("RECRUIT / "..spec.cost.." CORES",function() send("buyPilot",key) end) end
+        title=spec.name;body=spec.trait.."\n\n"..spec.description.."\n\n"..(owned and (s.selectedPilot==key and "Flying with you" or "") or spec.unlock..(spec.purchase and "\nCores: "..p.cores or ""))
+        if can and owned and s.selectedPilot~=key then option("SELECT",function() send("selectPilot",key) end)
+        elseif can and not owned and spec.purchase and p.cores>=spec.cost then option("BUY FOR "..spec.cost.." CORES",function() send("buyPilot",key) end) end
         option("ALL PILOTS",function() self:catalog(tab,key) end)
-        option("RETURN TO LOUNGE",function() self:close() end)
+        option("CLOSE",function() self:close() end)
     else
         local spec=Choices.Artifacts[key];local owned=Choices.owned(p,key)
-        title=spec.name;body="RUN MODIFIER\n\n"..spec.description.."\n\n"..(owned and (s.selectedArtifact==key and "EQUIPPED" or "AVAILABLE") or "Unlock by defeating the Last Custodian.")
-        if can and owned and s.selectedArtifact~=key then option("EQUIP ARTIFACT",function() send("selectArtifact",key) end) end
+        title=spec.name;body=spec.description.."\n\n"..(owned and (s.selectedArtifact==key and "Equipped" or "") or "Beat the Last Custodian in the Silent Archive to unlock it.")
+        if can and owned and s.selectedArtifact~=key then option("EQUIP",function() send("selectArtifact",key) end) end
         option("ALL ARTIFACTS",function() self:catalog(tab,key) end)
-        option("RETURN TO VAULT",function() self:close() end)
+        option("CLOSE",function() self:close() end)
     end
-    if s.pendingPurchase and not s.busy then opts={{"RETRY PURCHASE SAVE",function() send("retryPurchase") end}}
+    if s.pendingPurchase and not s.busy then opts={{"TRY SAVING AGAIN",function() send("retryPurchase") end}}
     elseif s.busy then opts={};body=body.."\n\nSaving..."
     elseif s.message and s.message~="" then body=body.."\n"..s.message end
     self:content(title,body,opts)
@@ -321,45 +325,45 @@ function Client:openCustom(kind)
     if Panels.Kinds[kind] then Panels.open(self,kind);self:visibility();return end
     local s=self.state;local stats=s.profile.stats
     if kind=="hangar" then
-        self:content("HANGAR","Install permanent upgrades with earned Cores, configure your fleet, or customize your pilot and ship.",{{"Permanent upgrades",function() local goal=Progression.starter(s.profile,Meta);self:catalog("upgrades",goal and goal.id) end},{"Ship & crew",function() self:catalog("fleet",s.selectedShip) end},{"Customization",function() self:openCustom("customization") end}})
+        self:content("HANGAR","You have "..s.profile.cores.." Cores.",{{"UPGRADES",function() local goal=Progression.starter(s.profile,Meta);self:catalog("upgrades",goal and goal.id) end},{"SHIPS & PILOTS",function() self:catalog("fleet",s.selectedShip) end},{"CUSTOMIZATION",function() self:openCustom("customization") end}})
     elseif kind=="customization" then
-        self:content("CUSTOMIZATION","Change your ship appearance or pilot identity. Cosmetics do not affect combat.",{{"Ship liveries",function() self:openCustom("styles") end},{"Pilot outfitter",function() self:openCustom("identity") end},{"Back to Hangar",function() self:openCustom("hangar") end}})
+        self:content("CUSTOMIZATION","These only change how things look.",{{"SHIP PAINT",function() self:openCustom("styles") end},{"OUTFITS & EFFECTS",function() self:openCustom("identity") end},{"BACK TO HANGAR",function() self:openCustom("hangar") end}})
     elseif kind=="lounge" then
-        self:content("LOUNGE","Take a break between flights. Gravity Hop and the observation lift are behind the concourse.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & SOCIAL",function() self:openCustom("social") end}})
+        self:content("LOUNGE","Gravity Hop and the observation deck lift are at the back of the station.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & EMOTE",function() self:openCustom("social") end}})
     elseif kind=="social" then
-        self:content("SETTINGS & SOCIAL","Adjust audio, graphics and accessibility, or use your equipped pilot emote.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end}})
+        self:content("SETTINGS & EMOTE","You can change your emote in the Hangar.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end}})
     elseif kind=="mission" then
         local lines={}
-        for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i.." · "..w.name.." — "..w.bossName) end
-        self:content("MISSION CONTROL","Four sectors. Your build carries between worlds. Choose expedition routes, survive the Citadel, then bank rewards or continue into Endless.\n\n"..table.concat(lines,"\n"),{{"DAILY CHALLENGE",function() self:openCustom("daily") end},{"DIFFICULTY / "..string.upper(s.profile.settings.difficulty),function() self:openCustom("difficulty") end},{"COOPERATIVE EXPEDITIONS",function() self:openCustom("coop") end}})
+        for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i..". "..w.name.." · "..w.bossName) end
+        self:content("MISSIONS","Beat four worlds in one run. You keep your build the whole way.\n\n"..table.concat(lines,"\n"),{{"DAILY",function() self:openCustom("daily") end},{"DIFFICULTY: "..string.upper(s.profile.settings.difficulty),function() self:openCustom("difficulty") end},{"CONVOY (2 TO 4 PLAYERS)",function() self:openCustom("coop") end}})
     elseif kind=="records" then
         local p=s.profile
-        self:content("FLIGHT RECORDS",string.format("Cores  %d\nFurthest world  %d/4\nBest Endless depth  %d\nArchive clears  %d\nRivals defeated  %d\nMost damage prevented  %d\nBest Seeker / Arc  %d / %d",p.cores,stats.maxWorld or 0,stats.maxEndless or 0,stats.archiveCleared or 0,stats.rivalsDefeated or 0,math.floor(stats.maxPrevented or 0),stats.maxSeeker or 0,stats.maxArc or 0),{{"RECENT RUN HISTORY",function() self:openCustom("history") end},{"ACHIEVEMENTS",function() self:openCustom("achievements") end},{"RANKINGS & INTELLIGENCE",function() self:openCustom("recordsMore") end}})
+        self:content("RECORDS",string.format("Cores: %d\nBest world: %d/4\nMost Endless sectors: %d\nSilent Archive wins: %d\nRivals beaten: %d\nMost damage prevented in a run: %d\nHighest Seeker rank: %d\nHighest Arc rank: %d",p.cores,stats.maxWorld or 0,stats.maxEndless or 0,stats.archiveCleared or 0,stats.rivalsDefeated or 0,math.floor(stats.maxPrevented or 0),stats.maxSeeker or 0,stats.maxArc or 0),{{"RECENT RUNS",function() self:openCustom("history") end},{"BADGES",function() self:openCustom("achievements") end},{"LEADERBOARDS & CODEX",function() self:openCustom("recordsMore") end}})
     elseif kind=="simulator" then
         local id=Campaign.ShipOrder[self.simIndex];local ship=Campaign.Ships[id]
-        self:content("FLIGHT SIMULATOR","Test any of the seven chassis, including locked ships. Your current Hangar upgrades apply. Simulator flights never grant Cores, unlocks, rival changes, or saved checkpoints.\n\n"..ship.name.." / "..ship.role.."\n"..ship.description,{{"TEST "..string.upper(ship.name),function() self:depart("simulate",id) end},{"NEXT SHIP  ›",function() self.simIndex=self.simIndex%#Campaign.ShipOrder+1;self:openCustom("simulator") end},{s.profile.firstFlightSeen and "REPLAY FIRST FLIGHT" or "BEGIN FIRST FLIGHT",function() self:depart("firstFlight") end}})
+        self:content("FLIGHT SIMULATOR","Try any ship, even locked ones. Nothing here is saved.\n\n"..ship.name.." · "..ship.role.."\n"..ship.description,{{"FLY "..string.upper(ship.name),function() self:depart("simulate",id) end},{"NEXT SHIP  ›",function() self.simIndex=self.simIndex%#Campaign.ShipOrder+1;self:openCustom("simulator") end},{s.profile.firstFlightSeen and "REPLAY FIRST FLIGHT" or "START FIRST FLIGHT",function() self:depart("firstFlight") end}})
     elseif kind=="recovery" then
-        self:content("RECOVERY BAY","Recovery crews stand ready. You have no suspended flight. Pause during a campaign to save your exact build and return here.",{{"START RUN",function() self:launchPrimary() end}})
+        self:content("RECOVERY BAY","You don't have a saved run. To save one, pause and pick Save & Exit.",{{"START RUN",function() self:launchPrimary() end}})
     elseif kind=="map" then
         self:visibility()
         if string.find(tostring(UIS:GetLastInputType()),"Gamepad",1,true) then GuiService.SelectedObject=self.nav.markers.launch end
         return
     elseif kind=="sound" then
-        self:content("STATION AUDIO","Choose a comfortable mix for flight and the station.",{{"MUSIC / "..self.settings("music",false),function() self.settings("music",true);self:openCustom("sound") end},{"SFX / "..self.settings("effects",false),function() self.settings("effects",true);self:openCustom("sound") end}})
+        self:content("SOUND","",{{"MUSIC: "..self.settings("music",false),function() self.settings("music",true);self:openCustom("sound") end},{"SOUND EFFECTS: "..self.settings("effects",false),function() self.settings("effects",true);self:openCustom("sound") end}})
     elseif kind=="observatorySecret" then
-        self:content("THE UNCHARTED BEACON","...we charted four sectors...\n...the fifth does not appear on the maps...\n...the signal still carries beyond the Citadel.\n\nAn abandoned observation log. No rewards or unlocks.",{{"BACK TO OBSERVATORY",function() self:openCustom("observatory") end}})
+        self:content("OLD LOGBOOK","Day 212. Mapped four worlds. Found a fifth. Command says to leave it off the map.\n\nDay 213. It's still transmitting.\n\nDay 214. Command says to stop writing in this logbook.",{{"BACK",function() self:openCustom("observatory") end}})
     elseif kind=="secret" then
-        self:content("UNIDENTIFIED TRANSMISSION","...carrier frequency 17...\n...two coordinates...\n...the Custodian remembers...\n\nA curious transmission from beyond the Citadel. Keep an eye out for signals on your expeditions.",{{"RETURN TO STATION",function() self:close() end}})
+        self:content("STRANGE SIGNAL","Someone taped a note to the screen:\n\n\"Two signals out there point to the same place. Catch both in one run before you beat the Void Regent. Also, stop using my mug.\"",{{"CLOSE",function() self:close() end}})
     elseif kind=="arcade" then
-        self:content("SIGNAL ARCADE","Tap the moving signal as many times as possible in 15 seconds. No Cores or persistent rewards.\n\nSession best: "..self.best,{{"START REFLEX TEST",function() self:startArcade() end}})
+        self:content("SIGNAL ARCADE","Tap the signal as many times as you can in 15 seconds. It's just for fun, so no Cores.\n\nYour best: "..self.best,{{"START",function() self:startArcade() end}})
     end
     self:visibility()
     if string.find(tostring(UIS:GetLastInputType()),"Gamepad",1,true) and self.buttons[1].Visible then GuiService.SelectedObject=self.buttons[1] end
 end
 function Client:startArcade()
     self.arcadeScore=0;self.arcadeEnd=self.clock+15;self.arcadeRandom=Random.new();self.arcadeLastHit=nil;self.arcadeCombo=0
-    self.modalTitle.Text="SIGNAL ARCADE / 15s"
-    self.bodyScroll.Size=UDim2.new(1,-36,0,45);self.body.Text="Signals intercepted: 0"
+    self.modalTitle.Text="SIGNAL ARCADE · 15s"
+    self.bodyScroll.Size=UDim2.new(1,-36,0,45);self.body.Text="Hits: 0"
     for _,b in ipairs(self.buttons) do b.Visible=false end
     self.arcadeArea.Visible=true;self.target.Position=UDim2.fromScale(.39,.32)
     if string.find(tostring(UIS:GetLastInputType()),"Gamepad",1,true) then GuiService.SelectedObject=self.target end
@@ -370,7 +374,7 @@ function Client:hit()
     self.arcadeLastHit=self.clock
     self.arcadeScore+=1
     self.cue("pulse",.20,math.min(1.75,1.15+self.arcadeCombo*.06))
-    self.body.Text="Signals intercepted: "..self.arcadeScore.."  •  Combo x"..self.arcadeCombo
+    self.body.Text="Hits: "..self.arcadeScore.." · Combo x"..self.arcadeCombo
     self.target.Position=UDim2.fromScale(self.arcadeRandom:NextNumber(.03,.75),self.arcadeRandom:NextNumber(.04,.69))
 end
 function Client:showShip(id,overrideStyle)
@@ -482,8 +486,8 @@ function Client:depart(name,arg)
     self.cue("start",.43,.91)
     local t={kind="depart",shot="depart",name=name,arg=arg,start=self.clock,id=id,savedFov=workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView}
     self.transition=t;self.cinema.BackgroundTransparency=1
-    self.cinemaTitle.Text=name=="daily" and "DAILY CHALLENGE / "..s.daily.day or name=="simulate" and "SIMULATION LAUNCH" or name=="resumeFlight" and "RECOVERING SAVED FLIGHT" or "DEPARTURE AUTHORIZED"
-    self.cinemaCaption.Text="Boarding "..Campaign.Ships[id].name.." · engines online"
+    self.cinemaTitle.Text=name=="daily" and "DAILY" or name=="simulate" and "SIMULATOR" or name=="resumeFlight" and "RESUMING YOUR RUN" or "LAUNCHING"
+    self.cinemaCaption.Text="Boarding "..Campaign.Ships[id].name
     local port=workspace:FindFirstChild("StarportOne");local source=self:showShip(id)
     if source and source:IsA("Model") and workspace.CurrentCamera and not s.profile.settings.reduced then
         t.source=source;t.base=source:GetPivot();t.model=source:Clone();t.model.Name="Local departure";t.model.Parent=workspace
@@ -501,7 +505,7 @@ end
 function Client:commitDeparture()
     local t=self.transition
     if not t or t.kind~="depart" or t.sent then return end
-    t.sent=self.clock;self.cinemaCaption.Text="Entering combat…"
+    t.sent=self.clock;self.cinemaCaption.Text="Loading the fight..."
     if self.qaPreview then self:cleanup();self:visibility();return end
     self.send(t.name,t.arg)
 end
@@ -520,8 +524,8 @@ function Client:arrive(previous,s)
     if previous.coop then for _,m in ipairs(previous.convoy or {}) do if m.id==previous.coopMember then ship=m.shipId;break end end end
     local t={kind="arrive",shot=dead and "recovery" or "returnShip",dead=dead,start=self.clock,savedFov=workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView}
     self.transition=t;self.cinema.BackgroundTransparency=1
-    self.cinemaTitle.Text=dead and "RECOVERY IN PROGRESS" or s.suspended and "FLIGHT SUSPENDED" or previous.coop and "CONVOY ARRIVED" or previous.win and "VICTORY / WELCOME HOME" or "WELCOME BACK"
-    self.cinemaCaption.Text=dead and "Escape capsule approaching Starport One." or s.suspended and "Your exact flight state is saved." or "Docking at Starport One."
+    self.cinemaTitle.Text=dead and "BRINGING YOU HOME" or s.suspended and "RUN SAVED" or previous.win and "VICTORY" or "WELCOME BACK"
+    self.cinemaCaption.Text=dead and "Your escape capsule is on its way" or s.suspended and "You can pick up right where you left off" or "Docking"
     if workspace.CurrentCamera then
         t.model=dead and Art.escapePod(workspace,identity.pod) or Art.ship(workspace,"player",ship,1)
         if not dead then Art.style(t.model,(s.profile.styles or {})[ship] or "standard");Art.decal(t.model,identity.decal or "none") end
@@ -556,12 +560,12 @@ function Client:update(s)
     elseif s.blocked then self:cleanup();self:leaveInspection();self.panel=false;self.custom=nil
     end
     if not s.run then
-        self.cores.Text="CORES  "..s.profile.cores
+        self.cores.Text="CORES "..s.profile.cores
         local intent,buttonLabel=Layout.launchIntent(s)
         self.quick.Text=buttonLabel or "Preparing..."
         local squad=s.squad or {count=0}
         self.convoy.Visible=not s.suspended and not s.loading and not s.blocked
-        self.convoy.Text=(squad.joined and "Queued " or "Convoy ")..squad.count.."/4"
+        self.convoy.Text=(squad.joined and "Joined " or "Convoy ")..squad.count.."/4"
         self.quick.Position=UDim2.new(.5,self.convoy.Visible and -61 or 0,1,-18)
         self.convoy.Position=UDim2.new(.5,math.clamp(self.hud.AbsoluteSize.X*.48,168,328)/2-54,1,-18)
         if s.invited and self.convoy.Visible and not self.inviteHandled and not self.transition then
@@ -574,19 +578,19 @@ function Client:update(s)
         self.nextStep.BackgroundColor3=starter and Color3.fromRGB(66,48,26) or dark
         self.quick.Active=intent~=nil;self.quick.AutoButtonColor=intent~=nil
         self.quick.BackgroundColor3=intent and cyan or Color3.fromRGB(92,115,132)
-        self.status.Text=s.loading and "Connecting..." or s.blocked and "Profile unavailable" or s.busy and "Saving profile..." or s.suspended and "Saved flight ready" or s.practice and "Practice mode" or ""
+        self.status.Text=s.loading and "Loading..." or s.blocked and "Please rejoin" or s.busy and "Saving..." or s.practice and "Practice: nothing is saved" or ""
         self.status.Visible=self.status.Text~=""
         if s.message and s.message~="" and (not previous or previous.message~=s.message) then self.tip.Text=s.message;self.tip.Visible=true;self.tipUntil=self.clock+5 end
         if previous and previous.run and previous.run.phase=="ended" and not s.suspended and not s.blocked then
             local goal=Progression.starter(s.profile,Meta)
             if goal then
-                self.tip.Text="Next flight: "..goal.title.." ("..goal.cost.." Cores). Tap the upgrade shortcut.";self.tip.Visible=true;self.tipUntil=self.clock+20
+                self.tip.Text="You can afford an upgrade: "..Meta.ById[goal.id].name.." for "..goal.cost.." Cores.";self.tip.Visible=true;self.tipUntil=self.clock+20
             elseif previous.run.firstFlight then
-                self.tip.Text="Ready for your first campaign. Start a run or visit the Hangar.";self.tip.Visible=true;self.tipUntil=self.clock+20
+                self.tip.Text="You're ready for a real run.";self.tip.Visible=true;self.tipUntil=self.clock+20
             end
         end
         if previous and (s.profile.bestHop or 0)>0 and ((previous.profile.bestHop or 0)==0 or s.profile.bestHop<previous.profile.bestHop) then
-            self.courseMessage=string.format("Saved best %.2fs · leaderboard sync pending",s.profile.bestHop/1000);self.courseMessageUntil=self.clock+8
+            self.courseMessage=string.format("New best: %.2fs",s.profile.bestHop/1000);self.courseMessageUntil=self.clock+8
         end
         if not self.transition then self:scan() end
 
@@ -603,14 +607,23 @@ function Client:tick(dt)
         local hrp=char and char:FindFirstChild("HumanoidRootPart")
         local camera=workspace.CurrentCamera
         if char then local wardrobe=char:FindFirstChild("StarportWardrobe");local ownSign=wardrobe and wardrobe:FindFirstChild("StarportIdentity");if ownSign and ownSign:IsA("BillboardGui") then ownSign.Enabled=false end end
-        if hrp and camera and char~=self.arrivalCharacter and hrp.Position.Z>4 and hrp.Position.Z<29 and math.abs(hrp.Position.X)<20 then
-            self.arrivalCharacter=char
-            camera.CFrame=CFrame.lookAt(hrp.Position+Vector3.new(0,7,14),Vector3.new(0,6,Layout.Bay.z))
+        if hrp and camera and not self.transition and char~=self.arrivalCharacter and hrp.Position.Z>4 and hrp.Position.Z<29 and math.abs(hrp.Position.X)<20 then
+            self.arrivalCharacter=char;self.arrivalUntil=self.clock+1
+        end
+        -- Roblox's camera can reset its angle just after the character loads, which
+        -- hid the START RUN sign behind the header. Hold the view until it settles.
+        if self.arrivalUntil then
+            local hum=char and char:FindFirstChildOfClass("Humanoid")
+            if self.clock>self.arrivalUntil or self.transition or char~=self.arrivalCharacter or not hrp or not hum or hum.MoveDirection.Magnitude>.05 then
+                self.arrivalUntil=nil
+            else
+                camera.CFrame=CFrame.lookAt(hrp.Position+Vector3.new(0,7,14),Vector3.new(0,6,Layout.Bay.z))
+            end
         end
     end
     if self.arcadeEnd then
-        local left=math.max(0,self.arcadeEnd-self.clock);self.modalTitle.Text="SIGNAL ARCADE / "..math.ceil(left).."s"
-        if left<=0 then self.arcadeEnd=nil;self.best=math.max(self.best,self.arcadeScore);self:content("SIGNAL ARCADE","Intercepted "..self.arcadeScore.." signals!\nSession best: "..self.best,{{"PLAY AGAIN",function() self:startArcade() end},{"RETURN TO STATION",function() self:close() end}}) end
+        local left=math.max(0,self.arcadeEnd-self.clock);self.modalTitle.Text="SIGNAL ARCADE · "..math.ceil(left).."s"
+        if left<=0 then self.arcadeEnd=nil;self.best=math.max(self.best,self.arcadeScore);self:content("SIGNAL ARCADE","You got "..self.arcadeScore..".\nYour best: "..self.best,{{"PLAY AGAIN",function() self:startArcade() end},{"CLOSE",function() self:close() end}}) end
     end
     local t=self.transition
     if t then
@@ -618,7 +631,7 @@ function Client:tick(dt)
         if t.kind=="depart" then
             if done then self:commitDeparture() end
             if t.sent and self.transition==t and self.clock-t.sent>9 and not (self.state and self.state.busy) then
-                self:cleanup();self.tip.Text="Flight not confirmed. Tap Start Run to retry.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
+                self:cleanup();self.tip.Text="The run didn't start. Try again.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
             end
         elseif done then self:cleanup();self:visibility() end
     end
@@ -689,10 +702,10 @@ function Client:courseTick()
         local best=not self.courseBest or elapsed<self.courseBest
         self.courseBest=math.min(self.courseBest or elapsed,elapsed)
         local saved=self.state and self.state.profile.bestHop or 0
-        self.courseMessage=string.format("Session %.2fs · %s",elapsed,(saved>0 and elapsed*1000>=saved) and string.format("Saved best %.2fs",saved/1000) or (self.state and self.state.practice and "Practice only" or "Awaiting server record"));self.courseMessageUntil=self.clock+8
+        self.courseMessage=string.format("%.2fs%s",elapsed,(saved>0 and elapsed*1000>=saved) and string.format(" · Your best is %.2fs",saved/1000) or (self.state and self.state.practice and " · Practice, not saved" or ""));self.courseMessageUntil=self.clock+8
         self.cue("victory",.4,1.1)
     elseif event=="miss" or event=="timeout" or event=="fall" then
-        self.courseMessage=event=="fall" and "Missed landing • return to START" or event=="miss" and "Checkpoint skipped • return to START" or "Time expired • return to START";self.courseMessageUntil=self.clock+5
+        self.courseMessage=event=="fall" and "You fell. Go back to START." or event=="miss" and "You skipped a pad. Go back to START." or "Out of time. Go back to START.";self.courseMessageUntil=self.clock+5
     end
     self.courseHud.Visible=true;self.tip.Visible=false
     local port=workspace:FindFirstChild("StarportOne")
@@ -703,10 +716,10 @@ function Client:courseTick()
     elseif self.courseHighlight then self.courseHighlight.Enabled=false end
     if self.course then
         self.courseTitle.Text="GRAVITY HOP  "..self.course.index.."/"..#Layout.Course
-        self.courseStatus.Text=string.format("%.2fs  •  jump to %02d",self.clock-self.course.started,self.course.index+1)
+        self.courseStatus.Text=string.format("%.2fs · Next pad: %d",self.clock-self.course.started,self.course.index+1)
     else
         self.courseTitle.Text="GRAVITY HOP"
-        self.courseStatus.Text=self.courseMessageUntil and self.clock<self.courseMessageUntil and self.courseMessage or ((self.state and self.state.profile.bestHop or 0)>0 and string.format("Saved best %.2fs • start at 1",self.state.profile.bestHop/1000) or (self.courseBest and string.format("Session best %.2fs • start at 1",self.courseBest) or "Stand on 1 • jump in order"))
+        self.courseStatus.Text=self.courseMessageUntil and self.clock<self.courseMessageUntil and self.courseMessage or ((self.state and self.state.profile.bestHop or 0)>0 and string.format("Best: %.2fs · Start on pad 1",self.state.profile.bestHop/1000) or (self.courseBest and string.format("Best: %.2fs · Start on pad 1",self.courseBest) or "Start on pad 1 and jump in order"))
     end
 end
 function Client:flyby(kind,id)

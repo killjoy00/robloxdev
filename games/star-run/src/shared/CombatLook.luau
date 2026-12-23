@@ -52,43 +52,43 @@ local function ready(r,id)
     return table.find(r.slots or {},id)~=nil and (r.cooldowns[id] or 0)<=0
 end
 function L.beamCounter(r)
-    if (r.guard or 0)>r.beam then return nil,"Shield active / hold" end
+    if (r.guard or 0)>r.beam then return nil,"You're covered" end
     for _,id in ipairs(interruptOrder) do
         if ready(r,id) and (id~="jammer" or r.beam<=1.5) then return id,"interrupt" end
     end
     if ready(r,"aegis") then return "aegis","block" end
     if ready(r,"jammer") then return "jammer","wait" end
     for _,id in ipairs(r.slots or {}) do
-        if interrupt[id] or block[id] then return nil,"Counter cooling down" end
+        if interrupt[id] or block[id] then return nil,"Your defense is recharging" end
     end
-    return nil,"No counter ready / destroy emitter"
+    return nil,"Nothing ready to stop this"
 end
 function L.successText(r)
     if r.lastBeam=="cancelled" then
-        if r.mode=="archive" then return "Lock broken · core exposed" end
-        return "Beam interrupted · shot cancelled"
+        if r.mode=="archive" then return "Stopped it! Core exposed" end
+        return "Beam stopped"
     end
     if r.blockedBeamDamage then
-        return string.format("Beam blocked · %.1f damage prevented",r.blockedBeamDamage)
+        return string.format("Beam blocked · %.0f damage prevented",r.blockedBeamDamage)
     end
-    return "Beam blocked · no beam damage"
+    return "Beam blocked"
 end
 function L.counterOutcome(r)
-    if r.lastBeam=="cancelled" then return "Beam interrupted",true end
+    if r.lastBeam=="cancelled" then return "Beam stopped",true end
     if r.beamOutcome=="blocked" then return "Beam blocked",true end
-    if r.beamOutcome=="shield" then return "Beam hit shields",false end
-    if r.beamOutcome=="hull" then return "Beam hit hull",false end
+    if r.beamOutcome=="shield" then return "The beam hit your shield",false end
+    if r.beamOutcome=="hull" then return "The beam hit your hull",false end
     return nil,false
 end
 function L.cardPayoff(id,r,catalog)
-    if id=="aegis" then return "Blocks heavy hits, including beams" end
-    if interrupt[id] then return id=="jammer" and "Interrupts during final 1.5s of charge" or "Interrupts charging beams" end
-    if id=="flak" then return "Counters missiles and slag, not beams" end
-    if id=="barrier" or id=="deflector" or id=="guard_drones" then return "Small-shot defense, not a beam counter" end
+    if id=="aegis" then return "Blocks beams and other big hits" end
+    if interrupt[id] then return id=="jammer" and "Stops a beam in its last 1.5 seconds" or "Stops charging beams" end
+    if id=="flak" then return "Stops missiles and slag, not beams" end
+    if id=="barrier" or id=="deflector" or id=="guard_drones" then return "Stops small shots, not beams" end
     local rank=(r.weaponRanks or {})[id]
-    if rank and rank<5 and math.min(10,rank+3)>=5 then return "Next pick reaches rank 5 / evolution available" end
-    if rank and rank<10 and math.min(10,rank+3)>=10 then return "Next pick reaches max rank 10" end
-    if catalog.ById[id] and catalog.ById[id].role=="support" then return "Restore or support your build during combat" end
+    if rank and rank<5 and math.min(10,rank+3)>=5 then return "This pick unlocks an evolution" end
+    if rank and rank<10 and math.min(10,rank+3)>=10 then return "This pick maxes it out" end
+
     return nil
 end
 function L.motion(dx,dz,dt)

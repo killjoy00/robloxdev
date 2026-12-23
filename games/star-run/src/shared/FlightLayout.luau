@@ -2,7 +2,95 @@
 -- describe safe-area-local pixels, not scaled fonts.
 local L={}
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
-function L.screen(width,height,flight)
+-- The part of space where ships fight, in studs. The pilot sits at z=12.
+L.Field={w=28,h=47,z=-5}
+local NoBleed={left=0,top=0,right=0,bottom=0}
+-- Large monitors: keep messages compact instead of stretching a dark band.
+function L.messages(s)
+    local v=s.viewport
+    if s.flight and v.w>520 then return v.x+math.floor((v.w-520)/2),520 end
+    return v.x,v.w
+end
+-- In flight the battle covers the whole screen, including the strips outside the
+-- safe area (`bleed`). Controls float over the parts where nothing fights.
+local function flightScreen(s,bleed,convoy)
+    local w,h=s.w,s.h
+    local phone=h<440
+    local m=phone and 8 or 12
+    s.bleed=bleed or NoBleed;s.flight=true;s.compact=phone;s.narrow=true;s.margin=m;s.usable=w-m*2
+    local function info(x,width)
+        s.info=rect(x,4,width,78)
+        s.header=rect(x+10,8,width-20,24);s.detail=rect(x+10,32,width-20,18)
+        local worldW=math.floor((width-20)*.45)
+        s.xp=rect(x+10,51,width-20-worldW-4,18);s.world=rect(x+width-10-worldW,51,worldW,18)
+        s.rail=rect(x+10,72,width-20,4)
+    end
+    local fieldW=(h+s.bleed.top)*L.Field.w/L.Field.h
+    local free=math.floor((w-fieldW)/2)-m-6
+    if free>=150 then
+        -- Wide screens leave both sides empty, so every control goes there.
+        local col=math.min(free,phone and 200 or 264)
+        local right=w-m-col
+        s.side=true
+        info(m,col)
+        local audioH=phone and 44 or 34;local half=math.floor((col-6)/2)
+        s.music=rect(m,88,half,audioH);s.effects=rect(m+half+6,88,col-half-6,audioH)
+        local meter=phone and 18 or 22
+        s.health=rect(m,h-m-meter*2-16,col,meter*2+16)
+        s.hull=rect(m+6,s.health.y+6,col-12,meter);s.shield=rect(m+6,s.health.y+10+meter,col-12,meter)
+        s.status=rect(m,s.health.y-26,col,22)
+        local pauseW=convoy and 128 or 104
+        s.pause=rect(w-m-pauseW,4,pauseW,44)
+        local ah=62;s.abilityHeight=ah
+        -- The first two slots sit nearest the thumb; three and four stack above.
+        for i=1,4 do s.ability[i]=rect(right+((i-1)%2)*(half+6),h-m-ah-(i>2 and ah+6 or 0),half,ah) end
+        s.viewport=rect(m+col+6,4,w-(m+col+6)*2,h-8)
+        s.fit={top=-s.bleed.top,bottom=h}
+        if convoy and phone and h>=292 then
+            -- Convoy on a phone: the team sits under the pause button, news and the
+            -- personal draft under the sound buttons. The middle is only the fight.
+            local top=138;local bottom=s.status.y-4
+            s.crew={
+                roster=rect(right,54,col,math.min(112,s.ability[3].y-6-54)),
+                notice=rect(m,top,col,math.min(44,bottom-44-4-top)),
+                draft=rect(m,bottom-44,col,44),
+            }
+        end
+        -- Boss messages use the empty middle of Roblox's top bar, clear of the boss.
+        local x,width=L.messages(s)
+        if s.bleed.top>=50 and x>=(s.bleed.freeLeft or 0)+4 and x+width<=(s.bleed.freeRight or w)-4 then s.lift=44 end
+    else
+        -- Tall windows stack slim rows above and below the fight instead.
+        local pauseW=math.clamp(math.floor(s.usable*.3),88,128)
+        info(m,s.usable-pauseW-6)
+        s.pause=rect(w-m-pauseW,4,pauseW,44)
+        s.music=rect(w-m-138,88,66,30);s.effects=rect(w-m-66,88,66,30)
+        local ah=h<500 and 52 or 68;s.abilityHeight=ah
+        local cell=math.floor((s.usable-12)/4)
+        for i=1,4 do s.ability[i]=rect(m+(i-1)*(cell+4),h-6-ah,cell,ah) end
+        local half=math.floor((s.usable-6)/2);local y=h-6-ah-26
+        s.hull=rect(m,y,half,20);s.shield=rect(m+half+6,y,s.usable-half-6,20)
+        s.health=rect(m-4,y-4,s.usable+8,28)
+        s.status=rect(m,y-26,s.usable,20)
+        s.viewport=rect(m,122,s.usable,s.status.y-126)
+        s.fit={top=84,bottom=s.viewport.y+s.viewport.h+4}
+    end
+    -- Keep the pilot's ship above the cue line, and above the Convoy draft button.
+    local rows=(convoy and not s.crew and 28 or 0)+30
+    local gap=math.max(L.Field.h/(s.fit.bottom-s.fit.top),L.Field.w/s.viewport.w)
+    s.fit.bottom-=math.max(0,(rows-3.8/gap)/.9)
+    s.viewportTop=s.viewport.y;s.viewportBottom=s.viewport.y+s.viewport.h;s.viewportHeight=s.viewport.h
+    return s
+end
+-- Studs shown top to bottom, and where the camera looks, so that the whole field
+-- lands between s.fit.top and s.fit.bottom while the picture fills the screen.
+function L.camera(s)
+    local b=s.bleed;local W,H=s.w+b.left+b.right,s.h+b.top+b.bottom
+    local top,bottom=s.fit.top+b.top,s.fit.bottom+b.top
+    local unit=math.max(L.Field.h/(bottom-top),L.Field.w/s.viewport.w)
+    return {unit=unit,span=unit*H,x=(W/2-b.left-s.w/2)*unit,z=L.Field.z+(H/2-(top+bottom)/2)*unit}
+end
+function L.screen(width,height,flight,bleed,convoy)
     local w,h=math.max(240,math.floor(width)),math.max(240,math.floor(height))
     local compact=h<500;local narrow=w<480
     local margin=math.clamp(math.floor(w*.025),8,24)
@@ -59,46 +147,30 @@ function L.screen(width,height,flight)
     }
     for i=1,4 do s.ability[i]=rect(margin+(i-1)*(abilityW+gap),abilityY,abilityW,abilityHeight) end
     for i=1,5 do s.nav[i]=rect(margin+(i-1)*(navW+gap),meterY,navW,compact and 32 or 40) end
-    -- A phone in landscape has too little height for stacked HUD bands.
-    -- Use side columns only in flight; preserve the hangar navigation layout.
-    if flight and h<440 and w>=560 then
-        local m=8;local left=math.clamp(math.floor(w*.23),126,174);local right=math.clamp(math.floor(w*.23),126,180)
-        local rightX=w-m-right;local infoX=m
-        local viewX=m+left+6
-        s.side=true;s.compact=true;s.narrow=true
-        s.header=rect(infoX,4,left,24);s.core=rect(infoX,30,left,20)
-        s.detail=rect(infoX,52,left,20)
-        local aw=math.floor((left-4)/2)
-        -- Side layout has vertical room: give audio controls real touch targets.
-        s.music=rect(infoX,75,aw,44);s.effects=rect(infoX+aw+4,75,left-aw-4,44)
-        s.hull=rect(infoX,122,left,18);s.shield=rect(infoX,143,left,18)
-        s.status=rect(infoX,164,left,17)
-        local ww=math.floor(left*.48)
-        s.xp=rect(infoX,185,left-ww-3,20);s.world=rect(infoX+left-ww,185,ww,20)
-        s.rail=rect(infoX,208,left,4);s.loadout=rect(infoX,216,left,21)
-        s.viewport=rect(viewX,4,rightX-viewX-6,h-8)
-        local ah=math.floor((h-8-40-4*4)/4)
-        s.abilityHeight=ah
-        for i=1,4 do s.ability[i]=rect(rightX,4+(i-1)*(ah+4),right,ah) end
-        s.pause=rect(rightX,h-44,right,40)
-        s.viewportTop=s.viewport.y;s.viewportBottom=s.viewport.y+s.viewport.h;s.viewportHeight=s.viewport.h
-        s.cueY=s.viewportBottom-24;s.wingY=s.viewportBottom-30;s.wingCueY=s.viewportBottom-56
-    end
+    -- Starport menus put Back where the title goes, clear of every menu button.
+    local backW=narrow and 96 or 146
+    s.back=rect(margin,headerY,backW,headerH+detailH-2)
+    s.menuDetail=rect(margin+backW+10,detailY,s.detail.w-backW-10,detailH)
+    if flight then return flightScreen(s,bleed,convoy) end
     return s
 end
--- Internal flight overlays stay within the arena rather than covering header controls.
+-- Boss, cue and Convoy overlays stay in the clear strip between the controls.
 function L.arena(s,convoy)
-    local v=s.viewport;local x,y,w,h=v.x,v.y,v.w,v.h
+    local v=s.viewport;local lift=s.lift or 0
+    local x,w=L.messages(s);local y,h=v.y-lift,v.h+lift
+    local crew=convoy and s.crew or nil
+    if crew then convoy=false end
     local rosterH=convoy and math.min(45,math.floor(h*.24)) or 0
     local warningY=y+2+rosterH+(convoy and 3 or 0)
     return {
-        convoy=rect(x+3,y+2,w-6,math.max(1,rosterH)),
+        grid=crew~=nil,
+        convoy=crew and crew.roster or rect(x+3,y+2,w-6,math.max(1,rosterH)),
         warning=rect(x+4,warningY,w-8,24),
         charge=rect(x+12,warningY+25,w-24,4),
         boss=rect(x+12,warningY+31,w-24,5),
-        notice=rect(x+4,warningY+38,w-8,18),
-        raid=rect(x+4,warningY+58,w-8,18),
-        wing=rect(x+4,y+h-28,w-8,26),
+        notice=crew and crew.notice or rect(x+4,warningY+38,w-8,18),
+        raid=rect(x+4,warningY+(crew and 38 or 58),w-8,18),
+        wing=crew and crew.draft or rect(x+4,y+h-28,w-8,26),
         cue=rect(x+4,y+h-(convoy and 54 or 26),w-8,24),
         roomForNotice=warningY+56<=y+h-(convoy and 54 or 26)-2,roomForRaid=warningY+76<=y+h-(convoy and 54 or 26)-2,
     }
@@ -144,13 +216,17 @@ function L.modal(width,height,kind)
     elseif kind=="pause" then
         local resumeH=tiny and 36 or 48
         local bw=math.floor((iw-8)/3)
-        if tiny then
-            out.resume=rect(inner+2*(bw+4),endY-resumeH,bw,resumeH)
-            out.tools={rect(inner,endY-resumeH,bw,resumeH),rect(inner+bw+4,endY-resumeH,bw,resumeH)}
+        -- Tools: speed, suspend, music, sound effects.
+        out.tools={}
+        if mh<360 then
+            -- Phones: one row of controls leaves the height to the build list.
+            local tw=math.floor((iw-16)/5)
+            for i=1,4 do out.tools[i]=rect(inner+(i-1)*(tw+4),endY-resumeH,tw,resumeH) end
+            out.resume=rect(inner+4*(tw+4),endY-resumeH,iw-4*(tw+4),resumeH)
         else
             out.resume=rect(inner,endY-resumeH,iw,resumeH)
-            local tw=math.floor((iw-6)/2)
-            out.tools={rect(inner,endY-resumeH-controlH-6,tw,controlH),rect(inner+tw+6,endY-resumeH-controlH-6,iw-tw-6,controlH)}
+            local tw=math.floor((iw-12)/4)
+            for i=1,4 do out.tools[i]=rect(inner+(i-1)*(tw+4),endY-resumeH-controlH-6,tw,controlH) end
         end
         local tabsY=y
         out.tabs={}

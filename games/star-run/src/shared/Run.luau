@@ -16,6 +16,7 @@ local Engines=if script then require(script.Parent.Engines) else require("./Engi
 Run.Engines=Engines
 local Choices=if script then require(script.Parent.Choices) else require("./Choices")
 local Pacing=if script then require(script.Parent.Pacing) else require("./Pacing")
+local Spacing=if script then require(script.Parent.Spacing) else require("./Spacing")
 Run.Choices=Choices; Run.Pacing=Pacing
 local Bosses=if script then require(script.Parent.Bosses) else require("./Bosses")
 Run.Bosses=Bosses
@@ -39,11 +40,11 @@ Run.Modes=Modes
 local Convoy=if script then require(script.Parent.Convoy) else require("./Convoy")
 Run.Convoy=Convoy
 Run.Upgrades = {
-    {id="damage", name="Pulse amplifier", description="+6 automatic weapon damage"},
-    {id="rate", name="Rapid fire", description="Fire 14% faster"},
-    {id="hull", name="Hull plating", description="+20 max hull and heal 20"},
-    {id="shield", name="Shield reserve", description="+18 max shield and restore 18"},
-    {id="repair", name="Field repair", description="Restore 45 hull and 20 shield"},
+    {id="damage", name="Pulse amplifier", description="+6 gun damage"},
+    {id="rate", name="Rapid fire", description="Your guns fire 14% faster."},
+    {id="hull", name="Hull plating", description="+20 max hull and repair 20"},
+    {id="shield", name="Shield reserve", description="+18 max shield and recharge 18"},
+    {id="repair", name="Field repair", description="Repair 45 hull and recharge 20 shield"},
 }
 Run.Hangar=Meta.Hangar
 -- Hand-authored opening formations. Times advance only during combat.
@@ -105,7 +106,7 @@ local function newBossPart(s,core,offset,index)
     local stage=Continuation.stage(s)
     if #s.enemies>=Pacing.PhysicalCap then error("boss objective capacity invariant") end
     s.serial+=1
-    local name=s.world==3 and (index==3 and "Final cooling vent" or (index==1 and "Reconfigured port vent" or "Reconfigured starboard vent")) or (index==1 and "Reconfigured left pylon" or "Reconfigured right pylon")
+    local name=s.world==3 and (index==3 and "Final cooling vent" or (index==1 and "New left vent" or "New right vent")) or (index==1 and "New left pylon" or "New right pylon")
     local hp=stage.moduleHp
     local part={id=s.serial,kind="module",name=name,parent=core.id,offset=offset,x=core.x+offset,z=core.z+2,hp=hp,maxHp=hp,damage=8*stage.damage,interval=3.5,speed=0,shotKind=s.world==3 and "slag" or "ordnance",status=s.world==3 and "heat" or "gravity",xp=0,fire=2.5,moduleBonus=1+.06*(s.meta.module_breaker or 0),noReward=true,phaseObjective=true}
     table.insert(s.enemies,part)
@@ -189,7 +190,7 @@ function Run.configureConvoy(s,roster)
     local members=Convoy.new(roster);if not members then return false end
     for _,m in ipairs(members) do if not Campaign.Ships[m.shipId] or not Meta.Pilots[m.pilotId] then return false end end
     s.convoy=members;s.coopSize=#members;s.rival=nil;s.difficulty="normal";s.speed=1
-    s.coopEvent=0;s.coopMessage="Independent hulls online. One rescue charge per pilot."
+    s.coopEvent=0;s.coopMessage=""
     Convoy.init(s,Campaign,Meta)
     Run.enableExpeditions(s);return true
 end
@@ -291,7 +292,7 @@ local function lifeCheck(s,reason)
     end
     if s.hull<=0 then
         if s.coopSize and Convoy.downCommand(s) then return end
-        finish(s,false,s.coopSize and "All convoy ships disabled" or reason); return
+        finish(s,false,s.coopSize and "Everyone in the Convoy went down" or reason); return
     end
     if s.hull<=s.maxHull*.25 and meta(s,"emergency")>0 and not s.emergencyUsed then
         s.emergencyUsed=true; s.guard=math.max(s.guard,1.5+.5*(meta(s,"emergency")-1)); proc(s,"EMERGENCY FIELD")
@@ -303,7 +304,7 @@ end
 local function hurtFlagship(s,d,kind,status,bossShot,source)
     d*=Expeditions.factor(s,"defense")
     s.hitId+=1
-    if s.pilotId=="tactician" and not s.counterUsed and s.t<=s.counterUntil then s.counterUsed=true; s.counterPending=true; proc(s,"TACTICIAN COUNTER") end
+    if s.pilotId=="tactician" and not s.counterUsed and s.t<=s.counterUntil then s.counterUsed=true; s.counterPending=true; proc(s,"TACTICIAN BONUS") end
     -- Scale before damage prevention so training statistics reflect the actual threat.
     if s.firstFlight then d*=kind=="beam" and .35 or .055 end
     local trackedBeam=kind=="beam" and source~="raid" and s.lastBeam=="fired" and s.beamEvent>0
@@ -379,7 +380,7 @@ local function hurt(s,d,kind,status,bossShot,source,targetId)
 end
 function Run.convoyLeave(s,id)
     local ok,alive=Convoy.leaveFlight(s,id)
-    if ok and not alive and s.phase~="ended" then finish(s,false,"Convoy abandoned") end
+    if ok and not alive and s.phase~="ended" then finish(s,false,"Everyone left the Convoy") end
     return ok
 end
 function Run.convoyRescue(s,id,target)
@@ -423,7 +424,7 @@ local function damage(s,e,n,source)
     if not e or not targetable(s,e) then return 0 end
     if e.rivalTrait=="reactive_shield" then
         if (e.rivalShield or 0)>0 then n*=.5
-        elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5; s.rivalCue="REACTIVE SHIELD / WAIT FOR OPENING" end
+        elseif n>=14 and (e.rivalShieldCD or 0)<=0 then e.rivalShield=1.3; e.rivalShieldCD=8; n*=.5; s.rivalCue="Its shield is up for a moment" end
     end
     if e.kind=="boss_warden" then n*=s.t<(s.archiveExposedUntil or 0) and 1 or .18
     elseif s.director.enabled and Campaign.isBoss(e.kind) then n*=Bosses.protection(s,e)
@@ -700,7 +701,7 @@ local function collect(s)
             end
             Bosses.moduleDestroyed(s,e)
             if e.id==s.signalCourier and s.signalStatus=="courier" and s.t<s.signalUntil then Continuation.receive(s) end
-            if e.kind=="boss_warden" then finish(s,true,"The Last Custodian defeated / archive unlocked");return end
+            if e.kind=="boss_warden" then finish(s,true,"You beat the Last Custodian");return end
             if e.pressure or e.noReward or e.packFollower then continue end
             if e.captured then awardXP(s,e); continue end
             if e.rival or e.rivalEscort then
@@ -730,7 +731,7 @@ local function collect(s)
     if deadBoss then
         if s.rivalSpawned and not s.rivalOutcome then s.rivalOutcome="escaped" end
         if s.mode=="endless" then
-            s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Escalation sector secured";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)));s.endlessBank=s.cores
+            s.endlessCleared+=1;s.phase="endlessChoice";s.reason="Endless sector cleared";s.cores=math.min(10000,math.max(s.campaignPayout,payout(s,true)+Continuation.endlessBonus(s.endlessCleared)));s.endlessBank=s.cores
             s.enemies={};s.bullets={};s.friendly={};s.mines={};s.offers={};s.effects={};s.statuses={};s.guard=0;s.beam=0
             return
         end
@@ -741,8 +742,8 @@ local function collect(s)
         s.effects={}; s.statuses={}; s.guard=0; s.beam=0
         if s.world==#Campaign.Worlds then
             if s.expeditions and not s.coopSize then
-                s.phase="campaignChoice";s.reason="Void Regent defeated / campaign secured";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout
-            else finish(s,true,"Void Regent defeated - campaign complete") end
+                s.phase="campaignChoice";s.reason="You beat the Void Regent";s.win=true;s.campaignPayout=payout(s,true);s.cores=s.campaignPayout
+            else finish(s,true,"You beat the Void Regent") end
         else
             s.phase="intermission"; s.reason=Campaign.Worlds[s.world].bossName.." defeated"
             s.prototypeOffers=Choices.prototypeOffers(s)
@@ -763,7 +764,7 @@ local function collect(s)
     if s.mode=="archive" then
         for _,e in ipairs(s.enemies) do
             if e.kind=="boss_warden" and s.bossPhase<3 and e.hp<=e.maxHp*Continuation.Floors[s.bossPhase]+.001 then
-                s.bossPhase+=1;s.beam=0;s.archiveExposedUntil=0;s.archiveNext=s.t+.85;s.archiveSurge=true;s.bossCue="PHASE "..s.bossPhase.." / RECONFIGURING"
+                s.bossPhase+=1;s.beam=0;s.archiveExposedUntil=0;s.archiveNext=s.t+.85;s.archiveSurge=true;s.bossCue="New phase"
             end
         end
     else Bosses.advance(s,function(core,offset,index) newBossPart(s,core,offset,index) end) end
@@ -849,7 +850,7 @@ function Run.merchant(s,action,id)
         local mutation=offer.id:match("^mutation:(.+)$")
         if not mutation or not installMutation(s,mutation) then return false end
     end
-    table.insert(s.merchantTrades,offer.name); s.merchantReceipt=offer.name.." installed"; s.merchantOffers={}; s.merchantSelected=nil; s.merchantStep="receipt"; return true
+    table.insert(s.merchantTrades,offer.name); s.merchantReceipt="You got "..offer.name.."."; s.merchantOffers={}; s.merchantSelected=nil; s.merchantStep="receipt"; return true
 end
 function Run.chooseDestination(s,id)
     if not s.expeditions or s.phase~="intermission" or s.stageClears~=s.world or s.world>=#Campaign.Worlds or s.pendingDestination or #s.prototypeOffers>0 or #s.mutationOffers>0 or type(id)~="string" or not table.find(s.routeOffers,id) then return false end
@@ -910,20 +911,20 @@ end
 function Run.continueCampaign(s,choice)
     if s.phase=="campaignChoice" then
         if (s.dailyDay or s.coopSize) and choice~="finish" then return false end
-        if choice=="finish" then finish(s,true,"Void Regent defeated - campaign complete");return true end
+        if choice=="finish" then finish(s,true,"You beat the Void Regent");return true end
         if choice=="archive" and s.signalCount>=2 then
             s.mode="archive";s.archiveWon=false;bonusWarp(s);s.archiveNext=0;s.archiveExposedUntil=0;s.archiveSurge=false;s.phase="archiveIntro"
             return true
         elseif choice=="endless" then s.mode="endless";s.endlessDepth=1;s.endlessBank=s.campaignPayout;s.world=1;bonusWarp(s);return true end
     elseif s.phase=="endlessChoice" then
-        if choice=="finish" then finish(s,true,"Endless victory banked / "..s.endlessCleared.." bonus sectors");return true end
+        if choice=="finish" then finish(s,true,"You headed home");return true end
         if choice=="endless" then s.endlessDepth+=1;s.world=(s.endlessDepth-1)%4+1;bonusWarp(s);return true end
     elseif s.phase=="archiveIntro" and choice=="enter" then s.phase="combat";return true end
     return false
 end
 function Run.retreat(s)
     if s.phase~="intermission" then return false end
-    finish(s,false,"Returned to Hangar after clearing World "..s.stageClears)
+    finish(s,false,"You headed home")
     return true
 end
 function Run.reward(s)
@@ -1118,7 +1119,7 @@ function Run.cast(s,id)
     refreshBuild(s)
     if Continuation.castWindow(s) then Continuation.receive(s) end
     if s.mode=="archive" and s.boss and s.beam>0 then
-        s.beam=0;s.archiveExposedUntil=s.t+4.2;s.archiveNext=s.t+6.5;s.beamEvent+=1;s.lastBeam="cancelled";s.beamsCancelled+=1;s.bossCue="LOCK INTERRUPTED / CORE EXPOSED"
+        s.beam=0;s.archiveExposedUntil=s.t+4.2;s.archiveNext=s.t+6.5;s.beamEvent+=1;s.lastBeam="cancelled";s.beamsCancelled+=1;s.bossCue="Stopped it! Core exposed"
     end
     local p=Catalog.power(rank)*(1+.06*rankOf(s,"amplifier")+Passives.extra(s,"amplifier",.15,.25)+.08*meta(s,"ability_power"))
     if s.synergyFlags.assault then p*=1.20 end
@@ -1363,7 +1364,7 @@ local function guideTick(s)
         s.guideWingSent=true
         local pick=s.guideWeapon
         local wing=pick=="arc" and {{"drone",-4},{"drone",0},{"drone",4}} or (pick=="seeker" and {{"gunship",0},{"scout",-6},{"scout",6}} or {{"interceptor",0},{"interceptor",0},{"interceptor",0}})
-        s.guideWing=pick=="arc" and "ARC / CLUSTERED TARGETS" or (pick=="seeker" and "SEEKER / ARMORED TARGET" or "LANCE / ALIGNED TARGETS")
+        s.guideWing=pick=="arc" and "A group! Watch Arc jump between them" or (pick=="seeker" and "A tough one. Watch your Seekers chase it" or "They're lined up. Watch Lance hit them all")
         for i,spec in ipairs(wing) do
             local e=spawn(s,spec[1],spec[2],-22-(i-1)*1.8,true)
             if e then e.formation=true;e.formationName=s.guideWing;e.entryUntil=s.t+1.0;e.fire=3+i*.3 end
@@ -1382,7 +1383,7 @@ local function guideTick(s)
         local e=spawn(s,"boss",0,nil,true)
         if e then
             s.guideStage=7; s.guideBeat="harvester"; s.boss=true; s.guideBoss=e.id; s.guideEndAt=s.t+5.2
-            s.bossCue="HARVESTER / EVACUATION ALERT"; e.speed=4; e.fire=999; s.bossEmitters={e.id}
+            s.bossCue="The Harvester is here"; e.speed=4; e.fire=999; s.bossEmitters={e.id}
         end
     elseif s.guideStage==7 then
         local remain=s.guideEndAt-s.t
@@ -1465,7 +1466,7 @@ end
 function Run.step(s,dt)
     if s.phase=="ejection" and s.firstFlight then
         s.guideEjectTime=math.max(0,s.guideEjectTime-dt)
-        if s.guideEjectTime<=.0001 then finish(s,false,"Harvester main gun overloaded the Vanguard. Pilot recovered.") end
+        if s.guideEjectTime<=.0001 then finish(s,false,"The Harvester got your ship, but you made it out") end
         return
     end
     if s.phase~="combat" then return end
@@ -1482,7 +1483,7 @@ function Run.step(s,dt)
         local oldHull=s.hull
         s.hull=math.max(0,s.hull-dt*2.8*Passives.statusDamage(s)*(s.shipId=="vanguard" and (1-.06*s.stageClears) or 1))
         Results.take(s,"corrosion","corrosion",oldHull-s.hull,0)
-        lifeCheck(s,"Hull lost to corrosion"); if s.phase=="ended" then return end
+        lifeCheck(s,"Corrosion ate through your hull"); if s.phase=="ended" then return end
     end
     if active(s,"mend") then heal(s,s.repairRate*dt) end
     s.regen=math.max(0,s.regen-dt)
@@ -1582,11 +1583,12 @@ function Run.step(s,dt)
     local parentMap={}
     for _,e in ipairs(s.enemies) do if Campaign.isBoss(e.kind) then parentMap[e.id]=e end end
     local reinforcements={}
+    Spacing.step(s,dt*slow)
     for _,e in ipairs(s.enemies) do
         if e.kind=="module" then
             local parent=parentMap[e.parent]
             if parent then e.x=parent.x+e.offset; e.z=parent.z+2 end
-        else e.z=math.min(Campaign.isBoss(e.kind) and -14 or 1,e.z+dt*e.speed*2.7*slow) end
+        end
         if e.kind=="phase_stalker" then
             e.blink=(e.blink or 2.7)-dt*slow
             if e.blink<=0 then e.x=-e.x+(e.x==0 and 5 or 0); e.blink=2.7 end
@@ -1608,13 +1610,13 @@ function Run.step(s,dt)
                     if s.beam<=0 then
                         s.rivalBeam=true; s.rivalBeamDamage=(trait=="charged_barrage" and 38 or 24)*power; s.beam=trait=="charged_barrage" and 1.9 or 1.6
                         s.rivalBeamSource=e.id; s.rivalBeamLanes=trait=="charged_barrage" and {-1.45,1.45} or {0}
-                        s.rivalCue=trait=="charged_barrage" and "TWIN BEAMS / INTERRUPT" or "HUNTER LOCK / DEFEND NOW"
+                        s.rivalCue=trait=="charged_barrage" and "Two beams charging" or "Quick beam charging"
                     end
                     e.rivalTimer=trait=="charged_barrage" and 9.5 or 7
                 elseif trait=="interceptor_screen" then
                     if not e.escortsUsed and #s.enemies<=11 then
                         for _,side in ipairs({-1,1}) do table.insert(reinforcements,{kind="interceptor",x=e.x+side*5,z=e.z+2,rivalEscort=true}) end
-                        e.escortsUsed=true; s.rivalCue="INTERCEPTOR SCREEN / TWO ESCORTS"
+                        e.escortsUsed=true; s.rivalCue="Two escorts launched"
                     end
                     e.rivalTimer=11
                 elseif trait=="mine_scatter" then
@@ -1626,7 +1628,7 @@ function Run.step(s,dt)
                             end
                         else emit(e,"mine",nil,e.x+side,12*power) end
                     end
-                    s.rivalCue="MINE FIELD / SHOOT OR CLEAR"; e.rivalTimer=10
+                    s.rivalCue="Mines incoming"; e.rivalTimer=10
                 else e.rivalTimer=8 end
             end
         end
@@ -1702,13 +1704,13 @@ function Run.step(s,dt)
             if s.beam>0 then
                 s.beam=math.max(0,s.beam-dt)
                 if s.beam<=0 then
-                    s.beamEvent+=1;s.lastBeam="fired";s.archiveExposedUntil=s.t+1.8;s.archiveNext=s.t+5.8;s.bossCue="UNANSWERED LOCK / BRIEF EXPOSURE"
+                    s.beamEvent+=1;s.lastBeam="fired";s.archiveExposedUntil=s.t+1.8;s.archiveNext=s.t+5.8;s.bossCue="Core exposed for a moment"
                     if s.bossPhase~=2 then hurt(s,s.bossPhase==3 and 82 or 66,"beam",nil,true,"boss_warden") end
                     if s.phase=="ended" then return end
                     if s.bossPhase>=2 then for i=1,(s.bossPhase==2 and 15 or 9) do emit(core,"void",nil,core.x,6,(i-5)*.12) end end
                 end
             elseif s.t>=s.archiveNext then
-                s.beam=2.4;s.bossCue=Continuation.Attacks[s.bossPhase].." / CAST ANY READY ABILITY"
+                s.beam=2.4;s.bossCue="Use any ability to stop it"
             end
             core.fire-=dt
             if core.fire<=0 then core.fire=({2.6,2.2,1.85})[s.bossPhase];for i=1,4+s.bossPhase do emit(core,"chaff",nil,core.x,4.5,(i-3)*.13) end end
@@ -1820,7 +1822,7 @@ function Run.step(s,dt)
         if penalty>0 then hurt(s,penalty,"beam",nil,true,"raid") end
     end
     collect(s)
-    if s.phase=="combat" and s.worldT>=stage.timeout then finish(s,false,"Retreat: world time limit") end
+    if s.phase=="combat" and s.worldT>=stage.timeout then finish(s,false,"You hit the time limit") end
 end
 function Run.snapshot(s)
     local enemies,bullets,shots,mines,allies={},{},{},{},{}

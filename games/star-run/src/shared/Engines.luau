@@ -4,19 +4,19 @@ local E={}
 local function buildWorld(s) return s.mode=="endless" and 4 or s.world end
 E.Order={"execution_network","missile_siege","storm_circuit","prism_hunter","fortress_reactor","salvage_carrier","hijacker"}
 E.Specs={
-    execution_network={name="Execution Network",primary="pulse",secondary="targeting",third="finisher",description="Repeated Pulse hits unleash a precision volley."},
-    missile_siege={name="Missile Siege",primary="seeker",secondary="boss_hunter",third="opening_salvo",description="Seeker hits open a stacking breach on priority targets."},
-    storm_circuit={name="Storm Circuit",primary="arc",secondary="autoloader",thirdAny={"pulse","seeker","lance"},description="Arc charges enemies; other weapons detonate them."},
-    prism_hunter={name="Prism Hunter",primary="lance",secondary="targeting",third="opening_salvo",description="Repeated Lance hits trigger a heavy strike."},
-    fortress_reactor={name="Fortress Reactor",primary="shield",secondary="regen",third="shield_focus",description="Sustained shields power counterbattery fire."},
-    salvage_carrier={name="Salvage Carrier",primary="harvester",secondary="repair_bots",third="wing_drones",description="Kills and boss damage charge repair sorties."},
-    hijacker={name="Hijacker",primary="jammer",secondary="emp",third="decoy",description="Capture weakened ships: manual capture at T1, automatic at T2, three allies at T3."},
+    execution_network={name="Execution Network",primary="pulse",secondary="targeting",third="finisher",description="Hitting the same enemy with Pulse fires off an extra burst."},
+    missile_siege={name="Missile Siege",primary="seeker",secondary="boss_hunter",third="opening_salvo",description="Seeker hits make tough enemies take more and more damage."},
+    storm_circuit={name="Storm Circuit",primary="arc",secondary="autoloader",thirdAny={"pulse","seeker","lance"},description="Arc charges enemies. Your other guns set them off."},
+    prism_hunter={name="Prism Hunter",primary="lance",secondary="targeting",third="opening_salvo",description="Every few Lance hits land one big hit."},
+    fortress_reactor={name="Fortress Reactor",primary="shield",secondary="regen",third="shield_focus",description="Your ship fires back while your shield holds."},
+    salvage_carrier={name="Salvage Carrier",primary="harvester",secondary="repair_bots",third="wing_drones",description="Kills and boss damage send out attack ships."},
+    hijacker={name="Hijacker",primary="jammer",secondary="emp",third="decoy",description="Take over weak enemies with Jammer or EMP. Tier 2 does it on its own. Tier 3 holds three at once."},
 }
 E.Cards={
-    {id="boss_hunter",name="Siege rounds",description="+5% gun damage per rank against bosses; bonus at ranks 5 and 10.",max=10,minWorld=2},
-    {id="finisher",name="Finisher rounds",description="+4% gun damage per rank against badly hurt enemies; milestone bonus.",max=10,minWorld=2},
-    {id="opening_salvo",name="First strike",description="+4% gun damage per rank against healthy enemies; milestone bonus.",max=10,minWorld=2},
-    {id="shield_focus",name="Shield focus",description="Guns hit harder while shields exceed 75%; milestone bonuses.",max=10,minWorld=2},
+    {id="boss_hunter",name="Siege rounds",description="Guns do 5% more damage to bosses per rank. Bonus at ranks 5 and 10.",max=10,minWorld=2},
+    {id="finisher",name="Finisher rounds",description="Guns do 4% more damage per rank to badly hurt enemies. Bonus at ranks 5 and 10.",max=10,minWorld=2},
+    {id="opening_salvo",name="First strike",description="Guns do 4% more damage per rank to healthy enemies. Bonus at ranks 5 and 10.",max=10,minWorld=2},
+    {id="shield_focus",name="Shield focus",description="Guns hit harder while your shield is above 75%. Bonus at ranks 5 and 10.",max=10,minWorld=2},
 }
 E.Roles={scout="gunship",fighter="gunship",drone="gunship",gunship="gunship",interceptor="gunship",rusher="gunship",ion_frigate="gunship",storm_weaver="gunship",ember_hunter="gunship",phase_stalker="gunship",splitter="gunship",missile_bomber="bomber",slag_bomber="bomber",minelayer="bomber",shieldguard="guard",gravity_sentinel="guard",arc_spire="arc",forge_turret="arc",disruptor="disruptor",corroder="disruptor",carrier="carrier",echo_carrier="carrier",void_lancer="lancer",sniper="lancer"}
 function E.rank(s,id)
@@ -63,7 +63,7 @@ function E.hint(s,id)
                 local c=0
                 if spec.thirdAny then for _,w in ipairs(spec.thirdAny) do c=math.max(c,E.rank(s,w)) end else c=E.rank(s,spec.third) end
                 local progress=(a>=(target==3 and 8 or 5) and 1 or 0)+(b>=(target==3 and 5 or 2) and 1 or 0)+(c>=(target==3 and 5 or 2) and 1 or 0)
-                return spec.name.." "..progress.."/3 (T"..target..")"
+                return "Part of "..spec.name.." ("..progress.."/3)"
             end
         end
     end

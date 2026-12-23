@@ -9,10 +9,10 @@ L.Bay={x=0,y=4.6,z=-25,promptZ=-2,gateZ=-57.5,scale=3.65}
 L.Zones={
     {id="launch",tab="launch",name="START RUN",hint="Board your ship",x=0,z=-2,color={85,228,239}},
     {id="hangar",tab="hangar",name="HANGAR",hint="Ships and upgrades",x=-43,z=1,color={255,196,111}},
-    {id="mission",tab="mission",name="MISSIONS",hint="Daily and co-op",x=43,z=1,color={132,213,248}},
-    {id="records",tab="records",name="RECORDS",hint="Career and rankings",x=-43,z=38,color={165,190,220}},
+    {id="mission",tab="mission",name="MISSIONS",hint="Daily and Convoy",x=43,z=1,color={132,213,248}},
+    {id="records",tab="records",name="RECORDS",hint="Runs and leaderboards",x=-43,z=38,color={165,190,220}},
     {id="lounge",tab="lounge",name="LOUNGE",hint="Practice and extras",x=43,z=38,color={129,218,183}},
-    {id="secret",tab="secret",name="MAINTENANCE",hint="Unidentified signal",x=-74,z=-42,color={120,190,190}},
+    {id="secret",tab="secret",name="MAINTENANCE",hint="Strange signal",x=-74,z=-42,color={120,190,190}},
 }
 local zoneById={}
 for _,zone in ipairs(L.Zones) do zoneById[zone.id]=zone end
@@ -66,20 +66,20 @@ function L.courseUnderMezzanine(p)
 end
 L.Stations={
     {id="engineering",tab="upgrades",name="ENGINEERING",hint="Permanent upgrades",x=-64,z=0,color={255,185,88}},
-    {id="mission",tab="mission",name="MISSION CONTROL",hint="Campaign briefing",x=0,z=5,color={85,228,239}},
-    {id="pilots",tab="pilots",name="PILOT LOUNGE",hint="Recruit your crew",x=61,z=-2,color={189,151,255}},
-    {id="artifacts",tab="artifacts",name="ARTIFACT VAULT",hint="Run modifiers",x=61,z=21,color={95,239,172}},
-    {id="rivals",tab="rivals",name="INTELLIGENCE",hint="Rival captains",x=-61,z=23,color={255,117,139}},
-    {id="simulator",tab="simulator",name="FLIGHT SIMULATOR",hint="Training and test flights",x=-60,z=43,color={108,193,255}},
-    {id="records",tab="records",name="FLIGHT RECORDS",hint="Career statistics",x=28,z=43,color={255,211,120}},
-    {id="recovery",tab="recovery",name="RECOVERY BAY",hint="Resume saved flight",x=-25,z=43,color={129,230,192}},
+    {id="mission",tab="mission",name="MISSIONS",hint="Choose a mission",x=0,z=5,color={85,228,239}},
+    {id="pilots",tab="pilots",name="PILOT LOUNGE",hint="Choose your pilot",x=61,z=-2,color={189,151,255}},
+    {id="artifacts",tab="artifacts",name="ARTIFACT VAULT",hint="Change how a run plays",x=61,z=21,color={95,239,172}},
+    {id="rivals",tab="rivals",name="RIVALS",hint="Meet the captains",x=-61,z=23,color={255,117,139}},
+    {id="simulator",tab="simulator",name="FLIGHT SIMULATOR",hint="Try any ship",x=-60,z=43,color={108,193,255}},
+    {id="records",tab="records",name="RECORDS",hint="Your best runs",x=28,z=43,color={255,211,120}},
+    {id="recovery",tab="recovery",name="RECOVERY BAY",hint="Resume your saved run",x=-25,z=43,color={129,230,192}},
     {id="arcade",tab="arcade",name="SIGNAL ARCADE",hint="Reflex challenge",x=62,z=44,color={255,143,221}},
-    {id="secret",tab="secret",name="MAINTENANCE TERMINAL",hint="Unidentified signal",x=-75,z=-19,color={120,190,190}},
-    {id="daily",tab="daily",name="DAILY CHALLENGE",hint="Shared UTC mission",x=-29,z=-4,color={255,190,89}},
-    {id="coop",tab="coop",name="CONVOY DEPARTURES",hint="2–4 pilots / shared expedition",x=29,z=-4,color={99,235,182}},
-    {id="styles",tab="styles",name="LIVERY WORKSHOP",hint="Customize your ship",x=-37,z=23,color={187,147,249}},
-    {id="boards",tab="boards",name="GLOBAL RECORDS",hint="Daily / campaign / Endless / Gravity Hop",x=28,z=23,color={255,212,119}},
-    {id="identity",tab="identity",name="PILOT OUTFITTER",hint="Callsigns, uniforms and insignia",x=29,z=9,color={153,185,245}},
+    {id="secret",tab="secret",name="MAINTENANCE TERMINAL",hint="Strange signal",x=-75,z=-19,color={120,190,190}},
+    {id="daily",tab="daily",name="DAILY",hint="Same run for everyone",x=-29,z=-4,color={255,190,89}},
+    {id="coop",tab="coop",name="CONVOY",hint="2 to 4 players",x=29,z=-4,color={99,235,182}},
+    {id="styles",tab="styles",name="SHIP PAINT",hint="Change your ship's look",x=-37,z=23,color={187,147,249}},
+    {id="boards",tab="boards",name="LEADERBOARDS",hint="Top scores",x=28,z=23,color={255,212,119}},
+    {id="identity",tab="identity",name="PILOT OUTFITTER",hint="Outfits and effects",x=29,z=9,color={153,185,245}},
 }
 -- Legacy destinations still resolve to their own interfaces, but share the
 -- appropriate physical hub. No separate kiosk, prop or marker for each feature.
@@ -116,7 +116,18 @@ function L.launchIntent(s)
 end
 -- Center the lobby's compact utility strip away from Roblox's upper-right
 -- player list. The compass starts at y=94, below this row.
-function L.hudHeader(width)
+-- Phones held sideways show the START RUN sign at the top center, so there the
+-- controls move to the top corners. Both columns end above the compass too.
+function L.hudHeader(width,height)
+    if height and height>0 and height<=400 and width/2-height*.4>=138 then
+        local right=width-134
+        return {
+            directory={x=14,y=12,w=120,h=42},
+            cores={x=14,y=58,w=120,h=30},
+            upgrades={x=right,y=12,w=120,h=42},
+            status={x=width-164,y=58,w=150,h=30},
+        }
+    end
     local w=math.max(0,math.min(388,width-28))
     local x=(width-w)/2
     local status=math.min(210,w)

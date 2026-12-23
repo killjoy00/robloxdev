@@ -56,16 +56,16 @@ function D.relevance(s,id,Build,Catalog,Passives,Engines)
     local score,hint=0,nil
     local nextRank=D.nextRank(s,id,Build,Catalog,Passives)
     local function consider(n,label)
-        if n>score then score=n; hint=label end
+        if n>score then score=n; hint=label or hint end
     end
-    if Catalog.Fusions[id] and not s.abilityRanks[id] and not declined(s,id) then consider(25,"Combine two rank-5 actives; free a slot") end
+    if Catalog.Fusions[id] and not s.abilityRanks[id] and not declined(s,id) then consider(25,"Combines two abilities and frees a slot") end
     if Catalog.ById[id] and not Catalog.Fusions[id] and s.artifactId~="drone_armada" then
         local options=D.fusionOptions(s,id,Catalog)
         if #options>0 and (s.abilityRanks[id] or 0)<5 then
-            local prefix=nextRank>=5 and "Fusion ready: " or "Fusion path: "
-            consider(nextRank>=5 and 23 or 17,prefix..table.concat(options," / "))
+            local prefix=nextRank>=5 and "Can fuse into " or "Leads to "
+            consider(nextRank>=5 and 23 or 17,prefix..table.concat(options," or "))
         end
-        if #D.swapTargets(s,id,Catalog)>0 then consider(20,"Replace an unrelated active; pursue "..table.concat(options," / ")) end
+        if #D.swapTargets(s,id,Catalog)>0 then consider(20,"Swap one out to work toward "..table.concat(options," or ")) end
     end
     if s.artifactId~="drone_armada" then
         for _,engine in ipairs(Engines.Order) do
@@ -75,8 +75,8 @@ function D.relevance(s,id,Build,Catalog,Passives,Engines)
                 local target=t==2 and 3 or 2
                 local before=progress(s,spec,target,function(key) return rank(s,key) end)
                 local after=progress(s,spec,target,function(key) return key==id and nextRank or rank(s,key) end)
-                if after>before then consider(after==3 and 22 or 8+before*3,(after==3 and "Completes " or "Builds ")..spec.name..(after==3 and (" T"..target) or (" "..after.."/3")))
-                elseif rank(s,id)>0 then consider(3,"Build: "..spec.name) end
+                if after>before then consider(after==3 and 22 or 8+before*3,(after==3 and "Completes " or "Part of ")..spec.name..(after==3 and (" tier "..target) or (" ("..after.."/3)")))
+                elseif rank(s,id)>0 then consider(3,"Part of "..spec.name) end
             end
         end
     end
@@ -94,13 +94,13 @@ function D.relevance(s,id,Build,Catalog,Passives,Engines)
             if not before[spec.id] then
                 for _,a in ipairs(spec.first) do
                     for _,b in ipairs(spec.second) do
-                        if a~=b and ((a==id and sources[b]) or (b==id and sources[a])) then consider(5,"Enables "..spec.name) end
+                        if a~=b and ((a==id and sources[b]) or (b==id and sources[a])) then consider(5,"Completes "..spec.name) end
                     end
                 end
             end
         end
     end
-    if Build.Weapons[id] and rank(s,id)>0 and rank(s,id)<5 and nextRank>=5 then consider(12,"Unlocks weapon evolution") end
+    if Build.Weapons[id] and rank(s,id)>0 and rank(s,id)<5 and nextRank>=5 then consider(12,hint or "Unlocks an evolution") end
     return score,hint
 end
 function D.curate(s,hand,pool,Build,Catalog,Passives,Engines,random)

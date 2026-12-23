@@ -6,27 +6,26 @@ Prepared December 11, 2026. Roblox only; not the standalone mobile game. Place 9
 
 **Name:** Star/Run
 
-**Short pitch:** Build your ship. Break the enemy fleet. Fly again.
+**Short pitch:** A space shooter where you build your ship as you fight.
 
 **Description:**
 
-Your ship fires automatically. Your choices decide whether it survives.
+Pick upgrades, use your abilities at the right moment and beat the boss at the end of each world. Your ship flies and shoots by itself.
 
-Launch from Starport One, pick powerful upgrades and time your active abilities to break enemy formations and defeat massive bosses. Every flight offers a different build.
+- Seven ships to unlock
+- Four worlds, then Endless
+- Weapons that evolve and abilities you can combine
+- Rival captains who show up mid-run
+- A new Daily every day, the same for everyone
+- Convoy: 2 to 4 players in one fight
 
-- Unlock seven ships and discover weapon evolutions and ability fusions.
-- Fight through four sectors, then push into Endless or uncover the Silent Archive.
-- Earn Cores to upgrade your fleet and take on rival captains.
-- Fly solo, compete in Daily Challenges or join a 2–4-pilot Convoy.
-- Return to Starport One to prepare your next run.
-
-Free to play. Optional purchases are cosmetic only.
+Earn Cores each run and spend them on upgrades you keep. The game is free. The only thing for sale is paint and outfits.
 
 **Audience/genre:** Space combat roguelike; Action (verify current available taxonomy and existing configuration rather than overwriting it). Keep title recognizable; no keyword stuffing, unsupported claims, fake reward hooks, or unverified performance claims.
 
 **Announcement draft (use only after live release is verified):**
 
-Star/Run is ready for its next flight. Build a ship, choose upgrades as you fight, and time your abilities against enemy fleets and sector bosses. Fly solo or form a Convoy with friends. Every run is a chance to try a different build.
+Star/Run is out. It's a space shooter where you build your ship as you fight. Play solo or bring up to three friends in a Convoy.
 
 Play Star/Run: https://www.roblox.com/games/94083437446941
 

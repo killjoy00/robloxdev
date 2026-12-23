@@ -59,7 +59,7 @@ function B.read(kind,day)
     local old=cache[key]
     if old and os.clock()-old.at<45 then return old.rows end
     local ok,rows=pcall(function() return store(kind,day):GetSortedAsync(false,10):GetCurrentPage() end)
-    if not ok then return nil,"Leaderboard unavailable. Try again." end
+    if not ok then return nil,"Couldn't load the scores. Try again." end
     local ids={}
     for _,row in ipairs(rows) do local id=tonumber(row.key);if id and not names[id] then table.insert(ids,id) end end
     if #ids>0 then

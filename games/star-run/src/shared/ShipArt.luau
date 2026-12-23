@@ -348,10 +348,10 @@ function Art.pose(model,phase,charge,time)
     end
 end
 Art.Palettes={
-    {bg={7,16,34},ambient={64,83,117},light={242,248,255},star={130,183,240},debris={56,69,94},planet={34,62,99}},
-    {bg={10,11,42},ambient={74,70,137},light={215,222,255},star={159,178,255},debris={65,67,124},planet={58,47,125}},
-    {bg={33,12,13},ambient={115,63,40},light={255,218,168},star={255,178,102},debris={111,67,52},planet={116,51,25}},
-    {bg={12,6,29},ambient={73,44,114},light={235,198,255},star={193,144,251},debris={72,47,111},planet={55,23,89}},
+    {bg={13,18,24},ambient={84,84,88},light={255,244,226},star={176,196,214},debris={128,110,88},planet={36,82,100}},
+    {bg={18,36,70},ambient={84,104,150},light={222,236,255},star={190,214,255},debris={62,90,150},planet={34,56,108},stars=0,rocks=false},
+    {bg={36,12,8},ambient={112,70,52},light={255,214,168},star={255,178,102},debris={82,60,54},planet={96,50,8},stars=0,rocks=false},
+    {bg={5,3,12},ambient={66,46,96},light={226,196,255},star={193,144,251},debris={50,38,78},planet={96,34,128},stars=.35,rocks=false},
     {bg={15,18,22},ambient={90,83,72},light={242,212,155},star={224,208,171},debris={83,85,76},planet={42,65,65}},
 }
 function Art.applyPalette(viewport,index,destination)
@@ -372,30 +372,162 @@ local function derelict(parent,kind,cf,scale,base,shade,glow)
     return m
 end
 local planets={
-    {x=24,z=-19,r=16,bands=3,ring=21},
-    {x=-25,z=-22,r=14,bands=4,ring=19},
-    {x=25,z=-20,r=18,bands=0,cracks=true},
-    {x=22,z=-21,r=11,bands=0,ring=15,hole=true},
-    {x=-24,z=-18,r=13,bands=2,ring=18},
+    [1]={x=24,z=-19,r=14,bands=3},
+    [5]={x=-24,z=-18,r=13,bands=2,ring=18},
 }
--- Two or three large landmarks per sector: blueprint, x, z, scale, yaw.
+-- Large landmarks: blueprint, x, z, scale, yaw.
 local landmarks={
-    {{"carrier",-25,-14,5.2,.7},{"ion_frigate",27,14,4.4,-2.3},{"gunship",-20,20,3.6,2.5}},
-    {{"arc_spire",26,-6,5.4,-.5},{"station",-27,12,4.6,.3},{"disruptor",22,22,3.4,2.2}},
-    {{"forge_turret",-26,-10,6.4,.4},{"station",28,12,5.0,.2},{"slag_bomber",-22,22,3.8,2.7}},
-    {{"echo_carrier",-26,-8,5.0,.8},{"gravity_sentinel",27,12,5.2,.2},{"phase_stalker",-21,22,4.0,-2.4}},
-    {{"archive_relay",26,-10,6.0,.4},{"archive_shard",-25,4,6.2,.5},{"archive_relay",21,20,3.6,.9}},
+    [1]={{"carrier",-25,-14,5.2,.7},{"ion_frigate",27,14,4.4,-2.3},{"gunship",-20,20,3.6,2.5}},
+    [5]={{"archive_relay",26,-10,6.0,.4},{"archive_shard",-25,4,6.2,.5},{"archive_relay",21,20,3.6,.9}},
 }
 local routes={
     shipyard={"carrier","station"},research={"disruptor","module"},blockade={"gunship","shieldguard"},pirates={"rusher","gunship"},
     rift={"archive_shard","storm_weaver"},graveyard={"boulder","boulder"},smugglers={"module","missile_bomber"},
 }
+local function cluster(parent,name)
+    local m=Instance.new("Model");m.Name=name;m.Parent=parent;return m
+end
+-- Overlapping lumps with craters on the side facing the camera.
+local function boulder(parent,rng,r,tint)
+    local m=cluster(parent,"Boulder")
+    for i=1,3 do
+        local a,out=i*2.1+rng:NextNumber(-.4,.4),i==1 and 0 or .36*r
+        local s=(i==1 and 1 or .80)*r
+        local at=CFrame.new(math.sin(a)*out,0,math.cos(a)*out)*CFrame.Angles(0,a,0)
+        sphere(make(m,"Part",Vector3.new(rng:NextNumber(1.5,2.0),1.3,rng:NextNumber(1.3,1.7))*s,tint,at,Enum.Material.Slate))
+        local c=s*rng:NextNumber(.34,.52)
+        sphere(make(m,"Part",Vector3.new(c*1.2,.12*s,c),tint:Lerp(black,.55),at*CFrame.new(.16*s,.62*s,.12*s),plastic))
+    end
+    m.WorldPivot=identity
+    return m
+end
+-- Rows of ground that scroll past and repeat past the edge of the screen.
+local rows,rowDepth=10,11
+local function ground(folder,items,speed,fill)
+    for i=1,rows do
+        local m=cluster(folder,"Ground row");fill(m,i);m.WorldPivot=identity
+        table.insert(items,{part=m,x=0,y=0,z=-62+(i-1)*rowDepth,angle=0,spin=0,speed=speed,tilt=identity,last=48,span=rows*rowDepth})
+    end
+end
+local scenery={}
+-- Ion Storm: above a thunderhead, with a cyclone turning below.
+scenery[2]=function(folder,items,p,accent,rng)
+    local deep,cloud,bg=color(p.planet),color(p.debris),color(p.bg)
+    -- Flat discs of one color merge, so a stack of three shades gives a cloud with a lit top.
+    local function puff(m,x,y,z,rx,rz,tint) sphere(make(m,"Part",Vector3.new(rx*2,.05,rz*2),tint,CFrame.new(x,y,z),plastic)) end
+    local cyclone=cluster(folder,"Cyclone")
+    for arm=0,2 do
+        for k=1,17 do
+            local a,r=arm*2*math.pi/3+k*.32,3.4+k*1.5
+            local x,z,s=20+math.sin(a)*r,-18+math.cos(a)*r,2+k*.24
+            puff(cyclone,x,-34,z,s*1.25,s*1.2,bg:Lerp(deep,.75))
+            puff(cyclone,x-.3*s,-33,z-.3*s,s*.80,s*.72,deep:Lerp(cloud,.62-k*.025))
+        end
+    end
+    puff(cyclone,20,-32,-18,3.4,3.4,bg:Lerp(black,.7))
+    for i=1,14 do
+        local side=i%2==0 and 1 or -1
+        local wide=i>9
+        local m=cluster(folder,"Cloud bank");local size=rng:NextNumber(3.4,5.6)
+        local lit=rng:NextNumber(0,.2)
+        for j=1,5 do
+            local a=j*1.26+rng:NextNumber(-.3,.3)
+            local r=size*rng:NextNumber(.55,1.0)
+            local s=size*rng:NextNumber(.58,.88)
+            local x,z=math.sin(a)*r*1.7,math.cos(a)*r*.75
+            puff(m,x+.10*size,0,z+.16*size,s*1.3,s*1.08,bg:Lerp(black,.30))
+            puff(m,x,.4,z,s*1.25,s,deep:Lerp(cloud,.40+lit))
+            if j>1 then puff(m,x-.16*size,.8,z-.20*size,s*.95,s*.68,deep:Lerp(cloud,.78+lit)) end
+        end
+        m.WorldPivot=identity
+        local x=side*(wide and rng:NextNumber(38,72) or rng:NextNumber(14,34))
+        table.insert(items,{part=m,x=x,y=-14-i%3*3,z=-50+(i*37%90),angle=rng:NextNumber(-.5,.5),spin=0,speed=3.4-i%3*.7,tilt=identity})
+    end
+    for i=1,5 do
+        local m=cluster(folder,"Lightning");local bolt={}
+        local x,z,a=(i%2==0 and 1 or -1)*rng:NextNumber(13,24),-34+i*9,rng:NextNumber(-.7,.7)
+        local function segment(x1,z1,x2,z2,w)
+            local from,to=Vector3.new(x1,-9,z1),Vector3.new(x2,-9,z2)
+            local s=make(m,"Part",Vector3.new(w,.1,(to-from).Magnitude+w),accent:Lerp(white,.45),CFrame.lookAt((from+to)*.5,to),neon,1)
+            table.insert(bolt,s)
+        end
+        for k=1,7 do
+            local turn=a+(k%2==0 and -.75 or .65)
+            local nx,nz=x+math.sin(turn)*1.9,z+math.cos(turn)*1.9
+            segment(x,z,nx,nz,.26-k*.02)
+            if k==3 or k==5 then segment(nx,nz,nx+math.sin(turn-1.1)*2.4,nz+math.cos(turn-1.1)*2.4,.10) end
+            x,z=nx,nz
+        end
+        table.insert(items,{flash=bolt,offset=i*.37})
+    end
+end
+-- Solar Foundry: a steel deck laid over molten rock.
+scenery[3]=function(folder,items,p,accent,rng)
+    local steel,bg=color(p.debris),color(p.bg)
+    make(folder,"Part",Vector3.new(180,.1,140),color(p.planet),CFrame.new(0,-27,-5),neon)
+    for i=1,14 do
+        local x,z=rng:NextNumber(-60,60),rng:NextNumber(-42,32)
+        for shell=1,2 do sphere(make(folder,"Part",Vector3.new(16-shell*5,.1,11-shell*4),accent,CFrame.new(x,-26.9+shell*.1,z),plastic,.78)) end
+    end
+    ground(folder,items,3.2,function(m,row)
+        for col=-5,5 do
+            local x=col*13+(row%2)*3
+            if rng:NextNumber()>(math.abs(col)<=1 and .10 or .24) then
+                local top=-22+rng:NextNumber(-.7,.7)
+                local tint=steel:Lerp(bg,rng:NextNumber(.30,.60))
+                local w,d=13-rng:NextNumber(.7,1.6),rowDepth-rng:NextNumber(.7,1.4)
+                make(m,"Part",Vector3.new(w,2,d),tint,CFrame.new(x,top-1,0),plastic)
+                make(m,"Part",Vector3.new(w-1.6,.3,d-1.6),tint:Lerp(white,.05),CFrame.new(x,top+.1,0),plastic)
+                local kind=(row*3+col*5)%7
+                if math.abs(col)>=1 and kind==0 then
+                    local up=CFrame.Angles(0,0,math.pi/2)
+                    make(m,"Part",Vector3.new(4,6.4,6.4),tint:Lerp(black,.25),CFrame.new(x,top+2,0)*up,plastic).Shape=Enum.PartType.Cylinder
+                    make(m,"Part",Vector3.new(.2,4.4,4.4),accent:Lerp(bg,.62),CFrame.new(x,top+4,0)*up,neon).Shape=Enum.PartType.Cylinder
+                    make(m,"Part",Vector3.new(6.6,.5,.7),tint,CFrame.new(x,top+4.2,0),plastic)
+                elseif kind==2 or kind==5 then
+                    for slot=-1,1 do make(m,"Part",Vector3.new(4.6,.1,.42),accent:Lerp(bg,.62),CFrame.new(x,top+.3,slot*1.5),neon) end
+                elseif math.abs(col)>=1 and kind==3 then
+                    for pipe=-1,1,2 do make(m,"Part",Vector3.new(12.6,1,1),tint:Lerp(white,.10),CFrame.new(x,top+.7,pipe*1.6),plastic).Shape=Enum.PartType.Cylinder end
+                end
+            end
+        end
+    end)
+end
+-- Void Citadel: a trench between fortress walls, open to a collapsed star.
+scenery[4]=function(folder,items,p,accent,rng)
+    local stone,bg=color(p.debris),color(p.bg)
+    local function disc(r,y,tint,alpha) sphere(make(folder,"Part",Vector3.new(r*2,.4,r*2),tint,CFrame.new(0,y,-20),neon,alpha)) end
+    for i=1,5 do disc(15.5-i*1.3,-40+i*.5,accent:Lerp(bg,.70-i*.03),.86-i*.04) end
+    disc(8.3,-37,accent:Lerp(bg,.62),0);disc(7.8,-36.5,Color3.fromRGB(2,1,5),0)
+    ground(folder,items,3.0,function(m,row)
+        for side=-1,1,2 do
+            local tint=stone:Lerp(bg,row%2==0 and .30 or .42)
+            local function slab(from,to,h,y,d,c,mat) return make(m,"Part",Vector3.new(to-from,h,d),c,CFrame.new(side*(from+to)*.5,y,0),mat or plastic) end
+            slab(18,90,5,-24,10.7,tint:Lerp(black,.35))
+            slab(22.5,90,4,-20,9.0,tint)
+            slab(29,90,3,-17,7.2,tint:Lerp(white,.06))
+            slab(19.4,20.0,.1,-21.4,7.4,accent:Lerp(bg,.55),neon)
+            if row%2==0 then
+                -- Buttress blades point into the trench.
+                local blade=make(m,"WedgePart",Vector3.new(2.6,9,3.4),tint:Lerp(white,.04),CFrame.new(side*15.6,-22.4,0)*CFrame.Angles(0,side*math.pi/2,0)*CFrame.Angles(math.pi/2,0,0),plastic)
+                blade.Name="Buttress"
+                make(m,"Part",Vector3.new(5.6,6,5.6),tint:Lerp(black,.2),CFrame.new(side*33,-14.5,0)*CFrame.Angles(0,math.pi/4,0),plastic)
+                make(m,"Part",Vector3.new(2.6,.2,2.6),accent:Lerp(bg,.50),CFrame.new(side*33,-11.4,0)*CFrame.Angles(0,math.pi/4,0),neon)
+            else
+                for window=-1,1 do slab(24.2,27.4,.1,-17.9,.5,accent:Lerp(bg,.64),neon).CFrame+=Vector3.new(0,0,window*2) end
+                slab(42,56,3,-14,5,tint:Lerp(black,.15));slab(44,54,.1,-12.4,.5,accent:Lerp(bg,.35),neon)
+            end
+        end
+    end)
+end
 function Art.scene(parent,index,destination)
     local folder=Instance.new("Folder"); folder.Name="World environment"
     local p=Art.Palettes[index];local rng=Random.new(index*71+7)
     local accent=color((index==5 and Continuation.Archive or Campaign.Worlds[index]).color)
     local bg,debris,surface=color(p.bg),color(p.debris),color(p.planet)
     local items={}
+    local hull=debris:Lerp(bg,.68);local glow=accent:Lerp(bg,.74)
+    if scenery[index] then scenery[index](folder,items,p,accent,rng) else
     local function prop(size,tint,cf,mat,alpha,class) return make(folder,class,size,tint,cf,mat or plastic,alpha) end
     local function ball(x,y,z,rx,ry,rz,tint,mat,alpha) return sphere(prop(Vector3.new(rx*2,ry*2,rz*2),tint,CFrame.new(x,y,z),mat,alpha)) end
     -- Soft nebula: wide, faint shells that overlap into a gradient.
@@ -406,33 +538,25 @@ function Art.scene(parent,index,destination)
         for shell=1,8 do ball(x,-34+i+shell*.1,z,rx*(1-shell*.11),.05,rz*(1-shell*.11),tint,neon,.985) end
     end
     local w=planets[index]
-    if w.hole then
-        -- A collapsed star: bright accretion shells around a black core.
-        for i=1,4 do ball(w.x,-24+i*.4,w.z,w.r*(1.75-i*.15),1,w.r*(1.75-i*.15),accent:Lerp(white,i*.08),neon,.94-i*.04) end
-        ball(w.x,-19,w.z,w.r,4,w.r,Color3.fromRGB(3,2,8),neon)
-    else
-        ball(w.x,-25,w.z,w.r*1.10,6,w.r*1.10,accent,neon,.88)
-        ball(w.x,-24,w.z,w.r,7,w.r,surface,plastic)
-        -- Offset discs just above the globe step it from a day side to a night side.
-        for i=1,4 do
-            local shift=w.r*.045*i
-            ball(w.x-shift,-16.9+i*.1,w.z-shift,w.r*(.98-i*.075),.04,w.r*(.98-i*.075),surface:Lerp(accent,.45),plastic,.80)
-        end
-        for i=1,w.bands do
-            local dz=(i-(w.bands+1)/2)*w.r*.42;local half=math.sqrt(math.max(1,w.r^2-dz^2))*.90
-            ball(w.x,-16.2,w.z+dz,half,.5,w.r*.055,surface:Lerp(white,.22),plastic,.62)
-        end
-        if w.cracks then
-            -- Three branching lava rifts.
-            for rift=1,3 do
-                local x,z,a=w.x+(rift-2)*w.r*.42,w.z-w.r*.5,.5*(rift-2)
-                for i=1,6 do
-                    a+=(i%2==0 and -1 or 1)*(.55+.12*rift)
-                    local nx,nz=x+math.sin(a)*w.r*.18,z+math.cos(a)*w.r*.18
-                    prop(Vector3.new(.34-i*.03,.1,w.r*.19),accent:Lerp(surface,.35),CFrame.lookAt(Vector3.new((x+nx)*.5,-16,(z+nz)*.5),Vector3.new(nx,-16,nz)),neon,.25)
-                    x,z=nx,nz
-                end
-            end
+    ball(w.x,-25,w.z,w.r*1.10,6,w.r*1.10,accent,neon,.88)
+    ball(w.x,-24,w.z,w.r,7,w.r,surface,plastic)
+    -- Offset discs just above the globe step it from a day side to a night side.
+    for i=1,4 do
+        local shift=w.r*.045*i
+        ball(w.x-shift,-16.9+i*.1,w.z-shift,w.r*(.98-i*.075),.04,w.r*(.98-i*.075),surface:Lerp(accent,.45),plastic,.80)
+    end
+    for i=1,w.bands do
+        local dz=(i-(w.bands+1)/2)*w.r*.42;local half=math.sqrt(math.max(1,w.r^2-dz^2))*.90
+        ball(w.x,-16.2,w.z+dz,half,.5,w.r*.055,surface:Lerp(white,.22),plastic,.62)
+    end
+    if index==1 then
+        -- The planet's rings are the belt itself: two sweeps of broken rock.
+        for i=1,104 do
+            local outer=i>56
+            local a=i*2.39996;local r=(outer and 33 or 19.5)+rng:NextNumber(-1,1)*(outer and 3.2 or 1.7)
+            local s=rng:NextNumber(.5,1.2)*(outer and 1.35 or 1)
+            local rock=prop(Vector3.new(s*1.7,s,s*1.2),debris:Lerp(bg,rng:NextNumber(.25,.60)),CFrame.new(w.x+math.sin(a)*r,-15,w.z+math.cos(a)*r)*CFrame.Angles(a,a*2,a*3),Enum.Material.Slate,0,i%3==0 and "WedgePart" or "Part")
+            if i%3~=0 then sphere(rock) end
         end
     end
     if w.ring then
@@ -445,28 +569,20 @@ function Art.scene(parent,index,destination)
             end
         end
     end
-    local hull=debris:Lerp(bg,.68);local glow=accent:Lerp(bg,.74)
     for _,v in ipairs(landmarks[index]) do
         derelict(folder,v[1],CFrame.new(v[2],-13,v[3])*CFrame.Angles(-.20,v[5],0),v[4]*.85,hull,bg:Lerp(debris,.14),index~=1 and glow or nil)
     end
     -- Drifting pieces. A tilted block reads as a faceted rock or crystal from above.
-    for i=1,16 do
+    for i=1,index==1 and 24 or 16 do
         local side=i%2==0 and 1 or -1
-        local x,z=side*rng:NextNumber(11,31),-44+i*4.7
-        local tilt=CFrame.Angles(rng:NextNumber(.4,1.1),0,rng:NextNumber(.4,1.1))
+        local x,z=side*(i>16 and rng:NextNumber(34,66) or rng:NextNumber(11,31)),-44+(i*4.7)%76
+        local tilt=CFrame.Angles(rng:NextNumber(-.2,.2),0,rng:NextNumber(-.2,.2))
         local item
-        if index==2 then
-            local long=rng:NextNumber(2.6,6)
-            item=prop(Vector3.new(.62,.62,long),accent:Lerp(bg,.66),CFrame.new(x,-8,z),i%3==0 and neon or plastic,i%3==0 and .35 or 0);tilt=CFrame.Angles(.12,0,math.pi/4)
-        elseif index==3 then
-            item=prop(Vector3.new(rng:NextNumber(1.2,3),.9,rng:NextNumber(1.2,2.8)),i%4==0 and accent:Lerp(bg,.62) or debris:Lerp(bg,.42),CFrame.new(x,-8,z),i%4==0 and neon or Enum.Material.Slate)
-        elseif index>=4 then
+        if index==5 then
             item=prop(Vector3.new(.9,.9,rng:NextNumber(2.4,5.4)),i%4==0 and glow or debris:Lerp(bg,.42),CFrame.new(x,-8,z),i%4==0 and neon or plastic);tilt=CFrame.Angles(.2,0,math.pi/4)
-        else
-            local r=rng:NextNumber(.9,2.6)
-            item=prop(Vector3.new(r*1.2,r,r*1.35),debris:Lerp(bg,.36),CFrame.new(x,-8,z),Enum.Material.Slate)
-        end
-        table.insert(items,{part=item,x=x,y=-8-i%3,z=z,angle=i*.7,spin=rng:NextNumber(-.2,.2),speed=rng:NextNumber(2,3.8),tilt=tilt,pulse=index==2 and i%3==0})
+        else item=boulder(folder,rng,rng:NextNumber(1.1,3.2),debris:Lerp(bg,.38)) end
+        table.insert(items,{part=item,x=x,y=-8-i%3,z=z,angle=i*.7,spin=rng:NextNumber(-.2,.2),speed=rng:NextNumber(2,3.8),tilt=tilt})
+    end
     end
     local route=Expeditions.Specs[destination]
     if route then
@@ -474,7 +590,7 @@ function Art.scene(parent,index,destination)
         for i=1,4 do
             local side=i%2==0 and 1 or -1;local kind=set[(i-1)%2+1]
             local at=CFrame.new(side*(15+i*1.6),-11,-34+i*13)*CFrame.Angles(.1,i*.8,.1)
-            if kind=="boulder" then prop(Vector3.new(4.6,4,5.2),debris:Lerp(bg,.2),at*CFrame.Angles(.7,0,.6),Enum.Material.Slate)
+            if kind=="boulder" then boulder(folder,rng,3.8,debris:Lerp(bg,.3)):PivotTo(at)
             else derelict(folder,kind,at,2.1,hull:Lerp(tint,.16),bg:Lerp(debris,.14),tint:Lerp(bg,.60)) end
         end
     end
@@ -483,12 +599,18 @@ function Art.scene(parent,index,destination)
 end
 function Art.animate(items,dt,time,move)
     for i,v in ipairs(items) do
-        if move then
-            v.z+=v.speed*dt; v.angle+=v.spin*dt
-            if v.z>32 then v.z=-44 end
+        if v.flash then
+            -- A slow fade instead of a strobe; it holds dim when motion is reduced.
+            local t=(time*.16+v.offset)%1
+            local alpha=move and (t<.14 and .15+.85*t/.14 or 1) or .72
+            if v.alpha~=alpha then v.alpha=alpha;for _,p in ipairs(v.flash) do p.Transparency=alpha end end
+        else
+            if move then
+                v.z+=v.speed*dt; v.angle+=v.spin*dt
+                if v.z>(v.last or 40) then v.z-=v.span or 90 end
+            end
+            v.part:PivotTo(CFrame.new(v.x,v.y,v.z)*CFrame.Angles(0,v.angle,0)*v.tilt)
         end
-        v.part.CFrame=CFrame.new(v.x,v.y,v.z)*CFrame.Angles(0,v.angle,0)*v.tilt
-        if v.pulse then v.part.Transparency=.48+.22*math.sin(time*4+i*.7) end
     end
 end
 return Art
