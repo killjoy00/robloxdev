@@ -149,7 +149,7 @@ for _,kind in ipairs({"depart","recovery","returnShip"}) do
 end
 for _,name in ipairs(F.Screens) do
     local s,previous=F.build(name)
-    assert(s.practice and s.passId==0 and not s.premium and s.selectedShip=="vanguard")
+    assert(s.practice and next(s.passes)==nil and not s.premium and s.selectedShip=="vanguard")
     if name=="First Flight" or string.sub(name,1,8)=="Training" then
         assert(s.run and s.run.firstFlight)
         if name=="Training debrief" then assert(s.settled and s.profile.cores==15 and s.run.phase=="ended")

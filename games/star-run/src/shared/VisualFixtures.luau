@@ -6,7 +6,7 @@ F.Screens={"First Flight","Training beam","Training draft","Training debrief","C
 local catalog=Run.Abilities
 function F.build(screen)
     local p=Profile.clean({cores=25,firstFlightSeen=true,firstFlightRewarded=true,hangar={hull=2,shield=1,rerolls=1,banishes=1,skips=1}})
-    local s={profile=p,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard",passId=0,practice=true,premium=false,settled=true,loading=false,blocked=false,busy=false,squad={count=0,joined=false,captain=false},daily={day="2026-12-06",ship="vanguard",pilot="rookie",grade="Standard",share=10,best=0,paid=false},message=""}
+    local s={profile=p,selectedShip="vanguard",selectedPilot="rookie",selectedArtifact="standard",passes={},practice=true,premium=false,settled=true,loading=false,blocked=false,busy=false,squad={count=0,joined=false,captain=false},daily={day="2026-12-06",ship="vanguard",pilot="rookie",grade="Standard",share=10,best=0,paid=false,streak=0},message=""}
     if string.sub(screen,1,8)=="Training" or screen=="First Flight" then
         local training=Run.newFirstFlight(5401,true)
         s.profile=Profile.clean(nil);s.settled=false

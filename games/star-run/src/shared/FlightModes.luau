@@ -23,6 +23,14 @@ end
 function F.day(timestamp)
     return os.date("!%Y-%m-%d",timestamp or os.time())
 end
+-- Whole days since a fixed date, so two days in a row always differ by one.
+function F.dayNumber(day)
+    assert(F.validDay(day),"invalid UTC day")
+    local y,m,d=string.match(day,"^(%d+)%-(%d+)%-(%d+)$")
+    y,m,d=tonumber(y),tonumber(m),tonumber(d)
+    if m<=2 then y-=1;m+=12 end
+    return 365*y+y//4-y//100+y//400+(153*(m-3)+2)//5+d
+end
 local months={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"}
 -- "2026-12-22" reads as "Dec 22" on every player-facing screen.
 function F.dayLabel(day)

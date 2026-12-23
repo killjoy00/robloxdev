@@ -68,6 +68,8 @@ function Profile.apply(old,operation,id,value)
         if not Career.equip(p,value) then return nil end
     elseif operation=="identity" then
         if not Career.Identity.equip(p,value) then return nil end
+    elseif operation=="lookPurchase" then
+        if not Career.buyLook(p,value) then return nil end
     elseif operation=="dailyReward" then
         local pay=type(value)=="table" and Career.daily(p,value,id)
         if type(pay)~="number" then return nil end
@@ -87,7 +89,8 @@ function Profile.apply(old,operation,id,value)
                 if not bounded(v,max) then return nil end
                 p.stats[stat]=math.max(p.stats[stat],v)
             end
-            local kills=value.kills or 0
+            -- Older saved results only carry the scoring count.
+            local kills=value.destroyed or value.kills or 0
             if not bounded(kills,100000) then return nil end
             p.stats.finishedRuns=math.min(cumulative.finishedRuns,p.stats.finishedRuns+1)
             p.stats.totalKills=math.min(cumulative.totalKills,p.stats.totalKills+kills)

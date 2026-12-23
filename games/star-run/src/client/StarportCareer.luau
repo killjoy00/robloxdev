@@ -9,13 +9,15 @@ local Modes=require(shared:WaitForChild("FlightModes"))
 local Campaign=require(shared:WaitForChild("Campaign"))
 local Curve=require(shared:WaitForChild("Curve"))
 local Meta=require(shared:WaitForChild("Meta"))
+local Choices=require(shared:WaitForChild("Choices"))
+local Progression=require(shared:WaitForChild("Progression"))
 local Catalog=require(shared:WaitForChild("Abilities"))
 local Build=require(shared:WaitForChild("Build"))
 local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Achievements=require(shared:WaitForChild("Achievements"))
 local Panels={}
-Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,identityItem=true,graphics=true}
+Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,shop=true,hangar=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY",campaign="CAMPAIGN",endless="ENDLESS",hop="GRAVITY HOP",coop="CONVOY"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -49,7 +51,7 @@ local function rankRows(map,limit)
     return #out>0 and table.concat(out," · ") or "None"
 end
 function Panels.attach(client)
-    client.career={historyIndex=1,detailPage=1,group=1,entry=1,styleIndex=1,boardIndex=1,boards={},prefIndex=1,identitySlot=1,identityItem=1}
+    client.career={historyIndex=1,detailPage=1,group=1,entry=1,boardIndex=1,boards={},prefIndex=1,look={},slot="title",pack="collection",prices={}}
     task.spawn(function()
         local channel=RS:WaitForChild("StarRunBoards",15)
         if not channel then return end
@@ -75,13 +77,168 @@ function Panels.open(client,kind)
     if kind=="boards" then Panels.request(client,boardKeys[c.boardIndex]) end
     Panels.render(client,kind)
 end
+-- Asks Roblox what this player would pay. A failed request is tried again on the next look.
+local function loadPrices(client)
+    local c=client.career;local passes=client.state.passes or {}
+    for _,pack in ipairs(Product.Order) do
+        local id=passes[pack] or 0
+        if id>0 and not c.prices[pack] then
+            c.prices[pack]={loading=true}
+            task.spawn(function()
+                local ok,info=pcall(function() return MarketplaceService:GetProductInfoAsync(id,Enum.InfoType.GamePass) end)
+                c.prices[pack]=ok and info and {robux=info.IsForSale and info.PriceInRobux or nil} or {failed=true}
+                if client.custom=="shop" then Panels.render(client,"shop") end
+            end)
+        end
+    end
+end
+local slotNotes={
+    style="",decal="",
+    callsign="Shows above your pilot.",title="Shows under your pilot's name.",uniform="Your pilot wears it in the station.",helmet="Your pilot wears it in the station.",
+    badge="Your pilot wears it in the station.",emote="Use it from Settings & Emote in the Lounge.",departure="Colors your engines at launch.",
+    pod="Brings you home when your ship is destroyed.",celebration="Plays when a run ends.",
+}
+local function sentence(text) return text~="" and string.sub(text,-1)~="." and text.."." or text end
+-- Everything the grids need to know about one look for this player and ship.
+local function lookup(s,key,ship)
+    local p=s.profile;local spec,slot,id=Career.look(key)
+    local owned=Identity.unlocked(p,spec,s.premium,key,ship)
+    local worn=slot=="style" and (p.styles[ship] or "standard") or slot~="style" and ((p.identity or {})[slot] or Identity.Catalog[slot][1].id)
+    local colors
+    if slot=="style" then
+        local base=spec.color or Campaign.Ships[ship].color
+        colors={base,spec.stripe,spec.trail or {120,214,255}}
+        if not spec.stripe then colors={base,spec.trail or {120,214,255}} end
+    elseif spec.color then colors={spec.color} end
+    return {key=key,spec=spec,slot=slot,id=id,owned=owned,on=owned and worn==id,colors=colors}
+end
+local function tile(look,named)
+    local status=look.on and "Equipped" or named or look.owned and "" or look.spec.cores and look.spec.cores.." Cores" or look.spec.pack and Product.Packs[look.spec.pack].short.." pack" or "Locked"
+    return {id=look.key,title=look.spec.name,status=status,colors=look.colors,done=look.on,dim=not look.owned and not named}
+end
+-- The one button under a selected look: wear it, buy it with Cores, or see its pack.
+local function lookAction(client,look,ship,can)
+    local s=client.state;local spec=look.spec
+    if look.on then return nil end
+    if look.owned then
+        return {"EQUIP",can and function()
+            if look.slot=="style" then client.send("equipStyle",{ship=ship,style=look.id}) else client.send("equipIdentity",{slot=look.slot,id=look.id}) end
+        end or nil}
+    elseif spec.cores then
+        local short=spec.cores-s.profile.cores
+        if short>0 then return {short.." MORE CORES TO GO"} end
+        return {"BUY FOR "..spec.cores.." CORES",can and function() client.send("buyLook",{key=look.key,ship=ship}) end or nil}
+    end
+    return nil
+end
+local function describe(s,look,ship)
+    local text=sentence(look.spec.description or slotNotes[look.slot] or "")
+    if not look.owned and not look.spec.cores then text=text.." "..Identity.requirement(look.spec,s.profile,ship) end
+    if s.message and s.message~="" and not s.busy and s.pendingPurchase then text=s.message end
+    return text
+end
+local function count(list,owned)
+    local n=0;for _,id in ipairs(list) do if owned(id) then n+=1 end end
+    return n,#list
+end
+local function counted(id,title,n,total) return {id=id,title=title,status=n.." of "..total,progress=n/total} end
+local function hangarTiles(s)
+    local p=s.profile;local bought,total=0,0
+    for _,u in ipairs(Meta.Hangar) do bought+=p.hangar[u.id] or 0;total+=u.max end
+    local outfits,have=0,0
+    for _,slot in ipairs(Identity.Order) do for _,spec in ipairs(Identity.Catalog[slot]) do outfits+=1;if Identity.owned(p,slot,spec.id,s.premium) then have+=1 end end end
+    return {
+        counted("upgrades","Upgrades",bought,total),
+        counted("fleet","Ships",count(Campaign.ShipOrder,function(id) return Campaign.owned(p,id) end)),
+        counted("pilots","Pilots",count(Meta.PilotOrder,function(id) return Meta.pilotOwned(p,id) end)),
+        counted("artifacts","Artifacts",count(Choices.ArtifactOrder,function(id) return Choices.owned(p,id) end)),
+        counted("styles","Ship paint",count(Career.StyleOrder,function(id) return Career.styleOwned(p,id,s.premium,s.selectedShip) end)),
+        counted("identity","Outfits & effects",have,outfits),
+    }
+end
+function Panels.gallery(client,kind)
+    local s=client.state;local p=s.profile;local c=client.career
+    local can=not s.busy and not s.loading and not s.blocked and not s.pendingPurchase and not s.suspended
+    local function again() Panels.render(client,kind) end
+    local ship=s.selectedShip
+    if kind=="hangar" then
+        client:gallery({view="hangar",title="HANGAR · "..p.cores.." CORES",tiles=hangarTiles(s),onTile=function(id)
+            if id=="upgrades" then local goal=Progression.starter(p,Meta);client:catalog("upgrades",goal and goal.id)
+            elseif id=="styles" or id=="identity" then client:openCustom(id)
+            else client:catalog(id,id=="fleet" and s.selectedShip or id=="pilots" and s.selectedPilot or s.selectedArtifact) end
+        end})
+        return
+    end
+    local tabs,tiles,tab,look,note,action,title,selected={},{},nil,nil,nil,nil,nil,nil
+    local function pick(key) c.look[kind]=key;again() end
+    local function choose(id) c.look[kind]=nil;if kind=="styles" then c.ship=id elseif kind=="identity" then c.slot=id else c.pack=id;if c.prices[id] and c.prices[id].failed then c.prices[id]=nil end end;again() end
+    if kind=="styles" then
+        title="SHIP PAINT"
+        if not c.ship or not Campaign.owned(p,c.ship) then c.ship=ship end
+        ship=c.ship;tab=ship
+        for _,id in ipairs(Campaign.ShipOrder) do if Campaign.owned(p,id) then table.insert(tabs,{id,Campaign.Ships[id].name}) end end
+        selected=c.look[kind] or "style:"..(p.styles[ship] or "standard")
+        for _,id in ipairs(Career.StyleOrder) do table.insert(tiles,tile(lookup(s,"style:"..id,ship))) end
+    elseif kind=="identity" then
+        title="OUTFITS & EFFECTS";tab=c.slot
+        for _,slot in ipairs(Identity.Order) do table.insert(tabs,{slot,Identity.Names[slot]}) end
+        selected=c.look[kind] or tab..":"..((p.identity or {})[tab] or Identity.Catalog[tab][1].id)
+        for _,spec in ipairs(Identity.Catalog[tab]) do table.insert(tiles,tile(lookup(s,tab..":"..spec.id,ship))) end
+    else
+        title="SHOP · "..p.cores.." CORES";tab=c.pack;selected=c.look[kind]
+        for _,pack in ipairs(Product.Order) do table.insert(tabs,{pack,Product.Packs[pack].short}) end
+        table.insert(tabs,{"cores","For Cores"})
+        local function add(key,spec,slotName)
+            if (tab=="cores" and spec.cores) or spec.pack==tab then
+                table.insert(tiles,tile(lookup(s,key,ship),tab=="cores" and (Identity.unlocked(p,spec,s.premium,key,ship) and slotName or spec.cores.." Cores") or slotName))
+            end
+        end
+        for _,id in ipairs(Career.StyleOrder) do add("style:"..id,Career.Styles[id],"Ship paint") end
+        for _,slot in ipairs(Identity.Order) do for _,spec in ipairs(Identity.Catalog[slot]) do add(slot..":"..spec.id,spec,Identity.Names[slot]) end end
+        if tab=="supporter" then for _,pack in ipairs({"collection","cosmic"}) do table.insert(tiles,{id="pack:"..pack,title=Product.Packs[pack].name,status="Included"}) end end
+    end
+    if selected then
+        look=lookup(s,selected,ship);note=describe(s,look,ship);action=lookAction(client,look,ship,can)
+    end
+    local pack=kind=="shop" and Product.Packs[tab]
+    if pack then
+        local owns=Product.owns(s.premium,tab)
+        if not look then note=owns and "You own this pack. Pick a look to equip it." or pack.summary
+        else note=Identity.Names[look.slot] and slotNotes[look.slot]~="" and slotNotes[look.slot] or sentence(look.spec.description or "Painted on your ship") end
+        if not owns then
+            loadPrices(client)
+            local id=(s.passes or {})[tab] or 0;local price=c.prices[tab]
+            local buy=function() MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer,id) end
+            if id==0 then action={pack.price.." ROBUX"} -- Practice, or a pass that isn't set up.
+            elseif not price or price.loading then action={"LOADING PRICE..."}
+            elseif price.failed then action={"BUY THIS PACK",buy}
+            elseif price.robux then action={"BUY FOR "..price.robux.." ROBUX",buy}
+            else action={"NOT ON SALE"} end
+        end
+    elseif kind=="shop" and not look then note="Looks you can buy with the Cores you earn." end
+    if look and not look.owned and look.spec.pack and kind~="shop" then
+        action={"SEE THE "..string.upper(Product.Packs[look.spec.pack].short).." PACK",function() c.pack=look.spec.pack;c.look.shop=selected;client:openCustom("shop") end}
+    end
+    if s.pendingPurchase and not s.busy then action={"TRY SAVING AGAIN",function() client.send("retryPurchase") end}
+    elseif s.busy then action={"SAVING..."}
+    elseif s.suspended and action and action[1]=="EQUIP" then note="Finish your saved run first." end
+    client:gallery({view=kind,title=title,tabs=tabs,tab=tab,onTab=choose,tiles=tiles,selected=selected,note=note,action=action,onTile=function(id)
+        local included=string.match(id,"^pack:(%w+)$")
+        if included then choose(included) else pick(id) end
+    end})
+    -- Show the look on the real ship. Outfits that only the pilot wears leave the ship alone.
+    if kind~="identity" or look.slot=="decal" or look.slot=="departure" then
+        client:previewLook(ship,look and {[look.slot]=look.id} or pack and {style=tab=="collection" and "royal" or tab=="cosmic" and "nebula" or "supernova"} or {})
+    else client:clearStylePreview();client:leaveInspection() end
+end
 function Panels.render(client,kind)
+    if kind=="styles" or kind=="identity" or kind=="shop" or kind=="hangar" then return Panels.gallery(client,kind) end
     local s=client.state;local p=s.profile;local c=client.career
     local function open(k) client:openCustom(k) end
     local function send(k,v) client.send(k,v) end
     local function pref(k,v) send("preference",{key=k,value=v}) end
     local can=not s.busy and not s.loading and not s.blocked and not s.pendingPurchase
-    local body,title,options
+    local body,title,options,cells
     if kind=="achievements" then
         title="BADGES"
         local eligible=Achievements.eligible(p);local lines={}
@@ -100,7 +257,9 @@ function Panels.render(client,kind)
         local d=s.daily
         if not d then return client:content("DAILY","Loading...",{}) end
         title="DAILY · "..string.upper(Modes.dayLabel(d.day))
-        body="Ship: "..Campaign.Ships[d.ship].name.."\nPilot: "..Meta.Pilots[d.pilot].name.."\n\nEveryone gets the same ship, pilot, upgrades and enemies today.\n\nYour best: "..score(d.best).."\n"..(d.paid and "You already earned today's Cores." or "Your first finish today earns Cores.")..(s.practice and "\nPractice: your score won't be saved." or "")
+        local left=86400-math.floor(workspace:GetServerTimeNow())%86400
+        cells=Panels.streak(d)
+        body="Finish the Daily every day for a bigger bonus. Miss a day and you start over. Seven days in a row unlocks Streak paint.\n\nShip: "..Campaign.Ships[d.ship].name.."\nPilot: "..Meta.Pilots[d.pilot].name.."\nEveryone gets the same upgrades and enemies.\n\nYour best today: "..score(d.best).."\nNext Daily in "..math.floor(left/3600).."h "..math.floor(left%3600/60).."m"..(s.practice and "\nPractice: your score won't be saved." or "")
         options={}
         if can and not s.suspended and p.firstFlightSeen then table.insert(options,opt("PLAY TODAY'S DAILY",function() client:depart("daily") end))
         elseif not p.firstFlightSeen then table.insert(options,opt("START FIRST FLIGHT",function() client:depart("firstFlight") end))
@@ -125,7 +284,7 @@ function Panels.render(client,kind)
                 else body="Dealt "..score(row.totalDealt).."\n"..rows(row.dealt,8).."\n\nTaken "..score(row.totalTaken).."\n"..rows(row.taken,8) end
                 options={opt(c.detailPage==1 and "SEE DAMAGE" or "SEE BUILD",function() c.detailPage=nextIndex(c.detailPage,2);Panels.render(client,kind) end),opt("BACK TO THE RUN",function() open("history") end)}
             else
-                body=mode.."\n"..Campaign.Ships[row.ship].name.." · "..string.upper(string.sub(row.difficulty,1,1))..string.sub(row.difficulty,2)..(row.role~="" and (" · "..row.role) or "").."\n\n"..row.reason.."\n"..row.world.."/4 worlds"..(row.endless>0 and " · "..row.endless.." Endless sectors" or "").." · "..math.floor(row.seconds/60).."m "..(row.seconds%60).."s\nLevel "..row.level.." · "..row.kills.." kills · +"..row.cores.." Cores\nScore "..score(row.score)
+                body=mode.."\n"..Campaign.Ships[row.ship].name.." · "..string.upper(string.sub(row.difficulty,1,1))..string.sub(row.difficulty,2)..(row.role~="" and (" · "..row.role) or "").."\n\n"..row.reason.."\n"..row.world.."/4 worlds"..(row.endless>0 and " · "..row.endless.." Endless sectors" or "").." · "..math.floor(row.seconds/60).."m "..(row.seconds%60).."s\nLevel "..row.level.." · "..row.destroyed.." kills · +"..row.cores.." Cores\nScore "..score(row.score)
                 options={opt("BUILD & DAMAGE",function() c.detailPage=1;open("historyDetail") end),opt("OLDER RUN  ›",function() c.historyIndex=nextIndex(c.historyIndex,#list);Panels.render(client,kind) end),opt("BACK TO RECORDS",function() open("records") end)}
             end
         end
@@ -153,36 +312,6 @@ function Panels.render(client,kind)
             body=(#lines>0 and table.concat(lines,"\n") or "No scores yet.").."\n\nYour best: "..(key=="hop" and (p.bestHop>0 and string.format("%.2fs",p.bestHop/1000) or "none yet") or score(key=="daily" and s.daily.best or key=="campaign" and p.bestCampaign or key=="endless" and p.stats.maxEndless or p.bestCoop))
         end
         options={opt("NEXT BOARD  ›",function() c.boardIndex=nextIndex(c.boardIndex,#boardKeys);Panels.request(client,boardKeys[c.boardIndex]);Panels.render(client,kind) end),opt("REFRESH",function() Panels.request(client,key);Panels.render(client,kind) end),opt("BACK TO RECORDS",function() open("records") end)}
-    elseif kind=="styles" then
-        local id=Career.StyleOrder[c.styleIndex];local style=Career.Styles[id];local ship=s.selectedShip
-        local owned=Career.styleOwned(p,id,s.premium)
-        title="SHIP PAINT · "..style.name
-        body=Campaign.Ships[ship].name.."\n"..style.description.."\n\n"..(owned and ((p.styles[ship] or "standard")==id and "Equipped" or "") or Identity.requirement(style))
-        options={}
-        if owned and can and not s.suspended and (p.styles[ship] or "standard")~=id then table.insert(options,opt("EQUIP "..string.upper(style.name),function() send("equipStyle",{ship=ship,style=id}) end))
-        elseif style.premium and not owned and s.passId and s.passId>0 then table.insert(options,opt("SEE THE PAINT COLLECTION",function() MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer,s.passId) end))
-        elseif style.premium and not owned then body=body.."\nIt's not on sale yet." end
-        table.insert(options,opt("NEXT PAINT  ›",function() c.styleIndex=nextIndex(c.styleIndex,#Career.StyleOrder);Panels.render(client,kind) end))
-        table.insert(options,opt("CHOOSE SHIP",function() client:open("ship:"..ship) end))
-        if client.previewStyle then client:previewStyle(ship,id) end
-    elseif kind=="identity" or kind=="identityItem" then
-        local slot=Identity.Order[c.identitySlot]
-        local list=Identity.Catalog[slot];c.identityItem=math.clamp(c.identityItem,1,#list)
-        local item=list[c.identityItem]
-        local equipped=(p.identity or {})[slot] or list[1].id
-        local owned=Identity.owned(p,slot,item.id,s.premium)
-        title=string.upper(Identity.Names[slot])
-        if kind=="identity" then
-            body="Equipped: "..Identity.BySlot[slot][equipped].name.."\n\n"..c.identitySlot.."/"..#Identity.Order
-            options={opt("CHANGE IT",function() c.identityItem=1;open("identityItem") end),opt("NEXT CATEGORY  ›",function() c.identitySlot=nextIndex(c.identitySlot,#Identity.Order);c.identityItem=1;Panels.render(client,kind) end),opt("SHIP PAINT",function() open("styles") end)}
-        else
-            body=item.name.."\n"..(equipped==item.id and "Equipped" or owned and "" or Identity.requirement(item)).."\n\n"..c.identityItem.."/"..#list
-            options={}
-            if can and not s.suspended and owned and equipped~=item.id then table.insert(options,opt("EQUIP "..string.upper(item.name),function() send("equipIdentity",{slot=slot,id=item.id}) end))
-            elseif item.premium and not owned and s.passId and s.passId>0 then table.insert(options,opt("SEE THE PAINT COLLECTION",function() MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer,s.passId) end)) end
-            table.insert(options,opt("NEXT  ›",function() c.identityItem=nextIndex(c.identityItem,#list);Panels.render(client,kind) end))
-            table.insert(options,opt("BACK",function() open("identity") end))
-        end
     elseif kind=="preferences" then
         title="SETTINGS"
         local keys={"music","effects"};local names={"OFF","LOW","MEDIUM","HIGH"}
@@ -249,6 +378,17 @@ function Panels.render(client,kind)
         title="OBSERVATION DECK";body="Good spot to watch other players launch."
         options={opt("LEADERBOARDS",function() open("boards") end),opt("STRANGE SIGNAL",function() open("secret") end),opt("STATION MAP",function() open("map") end)}
     end
-    if title then client:content(title,body,options) end
+    if title then client:content(title,body,options);client:showStreak(cells) end
+end
+-- Seven days at a time: done, today, and what is still ahead.
+function Panels.streak(d)
+    local today=d.paid and d.streak or (d.streak or 0)+1
+    local first=math.floor((today-1)/7)*7
+    local cells={}
+    for i=1,7 do
+        local day=first+i
+        cells[i]={day=day,cores=Career.streakCores(day),done=day<today or (day==today and d.paid),now=day==today and not d.paid}
+    end
+    return cells
 end
 return Panels

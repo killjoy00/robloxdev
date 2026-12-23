@@ -238,7 +238,8 @@ local function build(kind,shipId,worldIndex)
                 p:SetAttribute("FactoryColor",p.Color)
                 if p.Name=="EngineFlame" or p.Name=="EngineTrail" then p:SetAttribute("PaintZone","trail")
                 elseif p.Material==neon then p:SetAttribute("PaintZone","accent")
-                elseif p.Color~=black and p.Color~=white and p.Color~=tints.L and p.Color~=tints.G then p:SetAttribute("PaintZone","hull") end
+                elseif p.Color~=black and p.Color~=white and p.Color~=tints.L and p.Color~=tints.G then p:SetAttribute("PaintZone","hull")
+                elseif p.Color==tints.L then p:SetAttribute("PaintZone","panel") end
             end
         end
     end
@@ -268,6 +269,16 @@ function Art.ship(parent,kind,shipId,worldIndex,low)
     m.Parent=parent
     return m
 end
+-- Stripes as half outlines {x,z, ...} from the nose (negative z) to the tail.
+local function stripes(pattern)
+    local out={}
+    local function both(points) table.insert(out,{-1,points});table.insert(out,{1,points}) end
+    if pattern=="center" then both({0,-.88,.10,-.62,.10,.74,0,.84})
+    elseif pattern=="bars" then for _,z in ipairs({-.34,.02,.38}) do both({0,z,.36,z+.07,.36,z+.20,0,z+.13}) end
+    elseif pattern=="sash" then table.insert(out,{-1,{0,0,.44,-.34,.44,-.12,0,.22}});table.insert(out,{1,{0,0,.44,.34,.44,.56,0,.22}})
+    else both({.09,-.62,.20,-.34,.20,.62,.09,.74}) end
+    return out
+end
 function Art.style(model,id)
     if not model or not Career.Styles[id] or model:GetAttribute("AppliedLivery")==id then return end
     model:SetAttribute("AppliedLivery",id)
@@ -278,9 +289,11 @@ function Art.style(model,id)
             local original=p:GetAttribute("FactoryColor");local zone=p:GetAttribute("PaintZone")
             if original then
                 if style.color and zone=="hull" then p.Color=original:Lerp(color(style.color),.85)
-                elseif style.color and zone=="accent" then p.Color=color(style.color)
+                elseif style.color and zone=="accent" then p.Color=color(style.accent or style.color)
+                elseif style.stripe and zone=="panel" then p.Color=color(style.stripe)
                 elseif style.trail and zone=="trail" then p.Color=color(style.trail)
                 else p.Color=original end
+                if zone=="hull" then p.Reflectance=style.metal and .10 or 0 end
             end
         end
     end
@@ -288,9 +301,11 @@ function Art.style(model,id)
         local accents=Instance.new("Folder");accents.Name="LiveryDetail";accents.Parent=model
         local deck=decks[model]
         if deck then
-            -- Twin racing stripes laid along the fuselage plates.
+            -- Painted onto the fuselage plates.
             local scale=deck.scale*model:GetScale();local frame=model.PrimaryPart.CFrame*CFrame.new(0,.10*scale,0)
-            for side=-1,1,2 do panel(accents,deck.surface,{.09,-.62,.20,-.34,.20,.62,.09,.74},color(style.color):Lerp(white,.35),scale,frame,side) end
+            local tint=style.stripe and color(style.stripe) or color(style.color):Lerp(white,.35)
+            for _,half in ipairs(stripes(style.pattern)) do panel(accents,deck.surface,half[2],tint,scale,frame,half[1]) end
+            if style.glow then for _,p in ipairs(accents:GetDescendants()) do if p:IsA("BasePart") then p.Material=neon end end end
         end
     end
 end
@@ -303,13 +318,20 @@ function Art.decal(model,id)
     local folder=Instance.new("Folder");folder.Name="HullMarkings";folder.Parent=model
     local deck=decks[model];if not deck then return end
     local scale=deck.scale*model:GetScale();local c=color(spec.color)
-    local frame=model.PrimaryPart.CFrame*CFrame.new(0,.10*scale,0)
+    -- Just above the paint stripes, so the two never flicker together.
+    local frame=model.PrimaryPart.CFrame*CFrame.new(0,.12*scale,0)
     for side=-1,1,2 do
         if id=="constellation" then
             for i=1,3 do
                 local x,z=.24+(i%2)*.09,-.30+i*.22
-                make(folder,"Part",Vector3.new(.11,.05,.11)*scale,c,frame*CFrame.new(Vector3.new(x*side,surfaceHeight(deck.surface,x,z)+.06,z)*scale),neon).Shape=Enum.PartType.Ball
+                sphere(make(folder,"Part",Vector3.new(.13,.10,.13)*scale,c,frame*CFrame.new(Vector3.new(x*side,surfaceHeight(deck.surface,x,z)+.06,z)*scale),neon))
             end
+        elseif spec.shape=="bolt" then
+            panel(folder,deck.surface,{.30,-.34,.40,-.30,.32,.02,.22,.02},c,scale,frame,side)
+            panel(folder,deck.surface,{.22,.02,.40,-.04,.26,.46,.28,.12},c,scale,frame,side)
+        elseif spec.shape=="comet" then
+            panel(folder,deck.surface,{.18,-.42,.34,-.36,.26,.62},c,scale,frame,side)
+            panel(folder,deck.surface,{.38,-.14,.52,-.08,.44,.50},c,scale,frame,side)
         else
             for i=1,(id=="rescue" and 3 or 2) do
                 local z=-.34+i*.24

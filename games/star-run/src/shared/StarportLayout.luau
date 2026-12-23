@@ -122,21 +122,52 @@ function L.hudHeader(width,height)
     if height and height>0 and height<=400 and width/2-height*.4>=138 then
         local right=width-134
         return {
-            directory={x=14,y=12,w=120,h=42},
+            directory={x=14,y=12,w=70,h=42},
+            shop={x=88,y=12,w=46,h=42},
             cores={x=14,y=58,w=120,h=30},
             upgrades={x=right,y=12,w=120,h=42},
             status={x=width-164,y=58,w=150,h=30},
         }
     end
-    local w=math.max(0,math.min(388,width-28))
+    local w=math.max(0,math.min(width>=900 and 440 or 376,width-28))
     local x=(width-w)/2
     local status=math.min(210,w)
     return {
         status={x=(width-status)/2,y=12,w=status,h=30},
-        cores={x=x,y=44,w=w*.31,h=42},
-        directory={x=x+w*.33,y=44,w=w*.34,h=42},
-        upgrades={x=x+w*.69,y=44,w=w*.31,h=42},
+        cores={x=x,y=44,w=w*.24,h=42},
+        directory={x=x+w*.26,y=44,w=w*.26,h=42},
+        upgrades={x=x+w*.54,y=44,w=w*.27,h=42},
+        shop={x=x+w*.83,y=44,w=w*.17,h=42},
     }
+end
+-- The grid screen: tabs, tiles, then a note and one button at the bottom. Short
+-- screens put the note beside the button so a full row of tiles stays visible.
+function L.gallery(w,h,tabs,note,action,count)
+    local pad=h<360 and 12 or 18;local iw=w-pad*2
+    local short=h<360
+    local y=short and 58 or 68
+    local tabH=short and 36 or 40
+    local out={tabH=tabH,tabMin=64}
+    if tabs>0 then out.tabs={x=pad,y=y,w=iw,h=tabH};y+=tabH+(short and 4 or 6) end
+    local bottom=h-(short and 8 or 14)
+    if short and note and action then
+        local half=(iw-8)/2
+        out.note={x=pad,y=bottom-46,w=half,h=46};out.action={x=pad+half+8,y=bottom-46,w=half,h=46};bottom-=52
+        note=false
+    elseif action then out.action={x=pad,y=bottom-46,w=iw,h=46};bottom-=52 end
+    if note then local nh=short and 34 or 50;out.note={x=pad,y=bottom-nh,w=iw,h=nh};bottom-=nh+4 end
+    out.grid={x=pad,y=y,w=iw,h=math.max(1,bottom-y)}
+    local gap=8;local room=iw-8 -- clear of the scroll bar
+    local columns=math.max(2,math.min(math.max(count,2),math.floor((room+gap)/(112+gap))))
+    if count<=6 and columns>3 then columns=3 end
+    local tw=(room-gap*(columns-1))/columns
+    out.columns=columns
+    local rows=math.ceil(count/columns)
+    -- Tiles grow to use spare room, so a short list doesn't leave the panel half empty.
+    local tileH=math.max(short and 74 or 84,math.min(count<=6 and 270 or 124,math.floor(out.grid.h/rows)-gap))
+    function out.tile(i) return {x=1+((i-1)%columns)*(tw+gap),y=1+math.floor((i-1)/columns)*(tileH+gap),w=tw-2,h=tileH} end
+    out.canvas=rows*(tileH+gap)
+    return out
 end
 function L.mapPoint(x,z)
     return (x+L.Floor[1]/2)/L.Floor[1],(z+L.Floor[2]/2)/L.Floor[2]
