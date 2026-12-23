@@ -178,8 +178,12 @@ do
 end
 -- Royal Boutique: looks only, seen only while the pass is held; never equipped for power.
 do
+	local passIds={}
 	for key,pass in pairs(C.passes) do
 		assert(table.find(C.passOrder,key) and pass.price>0 and pass.id>=0)
+		-- Two items must never share one pass: buying one would unlock both.
+		assert(pass.id==0 or not passIds[pass.id],"duplicate pass id: "..key)
+		passIds[pass.id]=key
 		if pass.gear then assert(C.gear[pass.gear].pass==key and C.gear[pass.gear].power==false) end
 		for _,id in ipairs(pass.outfits or {}) do assert(C.petOutfits[id].pass==key) end
 	end

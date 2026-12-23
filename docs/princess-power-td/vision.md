@@ -226,7 +226,7 @@ A private test experience (place 121951768917956) was published from Studio for 
 | Who is the princess? | Decided: the player's own Roblox avatar wearing our outfits. Briar and Lumi became the Rose and Moon Crowns | Done |
 | Solo or co-op? | Solo only, or 2 to 4 princesses defending together | Build solo first, keep the code ready for co-op as milestone 5 |
 | How free is movement? | Free walking, or tap-to-jump between posts | Free walking; the pad she stands on counts as her post |
-| Paid items | Decided: cosmetic-only, never paid power. Two gowns and a set of pet outfits are built; the live passes, names and prices still need the owner's go-ahead | Start with these three and add more only if players like them |
+| Paid items | Decided: cosmetic-only, never paid power. Two gowns (149 Robux each) and a set of pet outfits (99) were approved and created | Start with these three and add more only if players like them |
 | Where art comes from | Hand-built from parts, AI mesh tools, Creator Store, or an artist | Hand-built from parts now, then an artist pass on the princesses |
 | How many maps | One castle, or several | One castle, Moonrose, done well; seasonal reskins after launch |
 
