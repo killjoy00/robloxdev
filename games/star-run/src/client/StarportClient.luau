@@ -6,6 +6,7 @@ local UIS=game:GetService("UserInputService")
 local GuiService=game:GetService("GuiService")
 local Nav=require(script.Parent:WaitForChild("StarportNav"))
 local Panels=require(script.Parent:WaitForChild("StarportCareer"))
+local Gallery=require(script.Parent:WaitForChild("StarportGallery"))
 local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local shared=RS:WaitForChild("Shared")
 local Layout=require(shared:WaitForChild("StarportLayout"))
@@ -70,12 +71,13 @@ function Client.new(root,openExisting,send,settings,cue)
         local goal=Progression.starter(self.state.profile,Meta)
         self:catalog("upgrades",goal and goal.id)
     end,amber);Typography.set(self.nextStep,16,12);self.nextStep.Visible=false
+    self.shop=button(self.hud,UDim2.new(.5,150,0,44),UDim2.fromOffset(64,42),"Shop",function() self:openCustom("shop") end,mint);Typography.set(self.shop,16,13);self.shop.Visible=false
     local function header()
         local w=Fit.width(self.hud)
         if w<=0 then return end
         if self.convoy then self.convoy.Position=UDim2.new(.5,math.clamp(w*.48,168,328)/2-54,1,-18) end
         local rects=Layout.hudHeader(w,Fit.height(self.hud))
-        for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep}) do
+        for key,control in pairs({status=self.status,cores=self.cores,directory=self.mapButton,upgrades=self.nextStep,shop=self.shop}) do
             local r=rects[key]
             control.Position=UDim2.fromOffset(r.x,r.y);control.Size=UDim2.fromOffset(r.w,r.h)
         end
@@ -114,6 +116,14 @@ function Client.new(root,openExisting,send,settings,cue)
     for i=1,3 do
         local b=button(self.modal,UDim2.new(0,18,1,-(4-i)*56-10),UDim2.new(1,-36,0,48),"",function() local f=self.handlers and self.handlers[i];if f then f() end end,white)
         self.buttons[i]=b
+    end
+    self.grid=Gallery.new(self.modal)
+    self.streak=new("Frame",self.modal,{Name="Streak",Position=UDim2.fromOffset(18,70),Size=UDim2.new(1,-36,0,58),BackgroundTransparency=1,Visible=false})
+    self.streakCells={}
+    for i=1,7 do
+        local cell=new("Frame",self.streak,{Position=UDim2.new((i-1)/7,2,0,1),Size=UDim2.new(1/7,-4,1,-2),BackgroundColor3=Color3.fromRGB(31,49,69),BorderSizePixel=0})
+        rounded(cell,Color3.fromRGB(86,116,140))
+        self.streakCells[i]={frame=cell,stroke=cell:FindFirstChildOfClass("UIStroke"),day=text(cell,UDim2.fromScale(0,.05),UDim2.fromScale(1,.42),"",muted,14,Enum.Font.SourceSans),cores=text(cell,UDim2.fromScale(0,.47),UDim2.fromScale(1,.45),"",white,17)}
     end
     self.arcadeArea=new("Frame",self.modal,{Position=UDim2.fromOffset(18,124),Size=UDim2.new(1,-36,1,-144),BackgroundColor3=Color3.fromRGB(9,20,37),Visible=false,ClipsDescendants=true,BorderSizePixel=0});rounded(self.arcadeArea,cyan)
     self.target=button(self.arcadeArea,UDim2.fromScale(.2,.2),UDim2.fromScale(.22,.27),"TAP",function() self:hit() end,mint)
@@ -214,19 +224,43 @@ function Client:open(id)
         self:catalog(tab,key)
     else self:openCustom(tab) end
 end
+function Client:gallery(spec)
+    self.modalTitle.Text=spec.title;self.body.Text="";self.handlers={};self.arcadeArea.Visible=false;self.streak.Visible=false
+    self.bodyScroll.Visible=false
+    for _,b in ipairs(self.buttons) do b.Visible=false end
+    self.grid:show(spec)
+end
+function Client:showStreak(cells)
+    self.streak.Visible=cells~=nil
+    if not cells then return end
+    local low=Fit.height(self.modal)<360
+    self.streak.Position=UDim2.fromOffset(18,low and 60 or 70);self.streak.Size=UDim2.new(1,-36,0,low and 42 or 58)
+    local top=low and 108 or 138
+    self.bodyScroll.Position=UDim2.fromOffset(18,top);self.bodyScroll.Size=UDim2.new(1,-36,1,self.bodyScroll.Size.Y.Offset+72-top)
+    for i,cell in ipairs(cells) do
+        local c=self.streakCells[i]
+        c.day.Text="Day "..cell.day;c.cores.Text=cell.done and "Done" or "+"..cell.cores
+        c.cores.TextColor3=cell.done and mint or cell.now and amber or white
+        c.stroke.Color=cell.now and amber or Color3.fromRGB(86,116,140);c.stroke.Thickness=cell.now and 2 or 1;c.stroke.Transparency=cell.now and 0 or .48
+    end
+end
 function Client:content(title,body,options)
+    self.grid:hide();self.streak.Visible=false
+    self.bodyScroll.Visible=true;self.bodyScroll.Position=UDim2.fromOffset(18,72)
     if self.modalTitle.Text~=title then self.bodyScroll.CanvasPosition=Vector2.zero end
     self.modalTitle.Text=title;self.body.Text=body;self.handlers={};self.arcadeArea.Visible=false
     local count=math.min(#(options or {}),3)
     -- Short phone panels pair the secondary buttons so the text stays visible.
-    local paired=count==3 and Fit.height(self.modal)<360
-    local rows=paired and 2 or count
+    local paired=count>1 and Fit.height(self.modal)<360
+    local rows=paired and count-1 or count
+    local top=count==2 and 1 or 2 -- the first button that shares a row
     self.bodyScroll.Size=UDim2.new(1,-36,1,-(84+rows*56))
     for i,b in ipairs(self.buttons) do
         local o=options and options[i];b.Visible=o~=nil;b.Text=o and o[1] or "";self.handlers[i]=o and o[2]
-        local half=paired and i>1
+        local half=paired and i>=top
+        local right=half and i==count
         b.Size=half and UDim2.new(.5,-21,0,48) or UDim2.new(1,-36,0,48)
-        b.Position=UDim2.new(half and i==3 and .5 or 0,half and i==3 and 3 or 18,1,-(half and 1 or rows-i+1)*56-10)
+        b.Position=UDim2.new(right and .5 or 0,right and 3 or 18,1,-(half and 1 or rows-i+1)*56-10)
         b.BackgroundColor3=i==1 and cyan or Color3.fromRGB(31,49,69);b.TextColor3=i==1 and Color3.fromRGB(9,31,43) or white
     end
 end
@@ -239,7 +273,13 @@ function Client:catalog(tab,key)
 end
 function Client:leaveInspection()
     if self.inspection then
-        if self.inspection.focus then self:restoreCamera() end
+        if self.inspection.focus then
+            -- Put the player's own view back, or the camera keeps the ship's angle.
+            local camera=workspace.CurrentCamera
+            if camera and self.ownView then camera.CFrame=self.ownView end
+            self:restoreCamera()
+        end
+        self.ownView=nil
         self.inspection=nil
         self.modal.Position=UDim2.fromScale(.5,.50);self.modal.Size=UDim2.fromScale(.94,.90)
     end
@@ -313,8 +353,11 @@ function Client:inspectionTick(dt)
     self.modal.Position=wide and UDim2.fromScale(.755,.50) or UDim2.fromScale(.5,.61)
     self.modal.Size=wide and UDim2.fromScale(.46,.90) or UDim2.fromScale(.94,.75)
     -- Frame the physical hull in the part of the screen not covered by controls.
-    local target=CFrame.lookAt(center+Vector3.new(wide and 22 or 16,wide and 10 or 16,27),center)
-    target=target*CFrame.new(wide and 6 or 0,wide and 0 or -5,0)
+    -- Paint is on top of the ship, so look down on it from beside the launch sign.
+    local from=(i.tab=="stylePreview" or not wide) and Vector3.new(26,17,19) or Vector3.new(22,10,27)
+    local target=CFrame.lookAt(center+from,center)
+    target=target*(wide and CFrame.new(6,0,0) or CFrame.Angles(-math.rad(23),0,0))
+    self.ownView=self.ownView or camera.CFrame
     camera.CameraType=Enum.CameraType.Scriptable
     if self.clock-i.start<.45 then camera.CFrame=camera.CFrame:Lerp(target,1-math.exp(-dt*12)) else camera.CFrame=target end
 end
@@ -324,20 +367,20 @@ function Client:openCustom(kind)
     self:clearStylePreview()
     self.modalTitle.TextColor3=white
     self.panel=false;self.custom=kind;self.arcadeEnd=nil
-    if Panels.Kinds[kind] then Panels.open(self,kind);self:visibility();return end
+    if Panels.Kinds[kind] then
+        Panels.open(self,kind);self:visibility()
+        if string.find(tostring(UIS:GetLastInputType()),"Gamepad",1,true) then GuiService.SelectedObject=self.grid.spec and self.grid:first() or self.buttons[1] end
+        return
+    end
     local s=self.state;local stats=s.profile.stats
-    if kind=="hangar" then
-        self:content("HANGAR","You have "..s.profile.cores.." Cores.",{{"UPGRADES",function() local goal=Progression.starter(s.profile,Meta);self:catalog("upgrades",goal and goal.id) end},{"SHIPS & PILOTS",function() self:catalog("fleet",s.selectedShip) end},{"CUSTOMIZATION",function() self:openCustom("customization") end}})
-    elseif kind=="customization" then
-        self:content("CUSTOMIZATION","These only change how things look.",{{"SHIP PAINT",function() self:openCustom("styles") end},{"OUTFITS & EFFECTS",function() self:openCustom("identity") end},{"BACK TO HANGAR",function() self:openCustom("hangar") end}})
-    elseif kind=="lounge" then
+    if kind=="lounge" then
         self:content("LOUNGE","Gravity Hop and the observation deck lift are at the back of the station.",{{"FLIGHT SIMULATOR",function() self:openCustom("simulator") end},{"SIGNAL ARCADE",function() self:openCustom("arcade") end},{"SETTINGS & EMOTE",function() self:openCustom("social") end}})
     elseif kind=="social" then
         self:content("SETTINGS & EMOTE","You can change your emote in the Hangar.",{{"SETTINGS",function() self:openCustom("preferences") end},{"USE EMOTE",function() self.send("pilotEmote");self:close() end}})
     elseif kind=="mission" then
         local lines={}
         for i,w in ipairs(Campaign.Worlds) do table.insert(lines,i..". "..w.name.." · "..w.bossName) end
-        self:content("MISSIONS","Beat four worlds in one run. You keep your build the whole way.\n\n"..table.concat(lines,"\n"),{{"DAILY",function() self:openCustom("daily") end},{"DIFFICULTY: "..string.upper(s.profile.settings.difficulty),function() self:openCustom("difficulty") end},{"CONVOY (2 TO 4 PLAYERS)",function() self:openCustom("coop") end}})
+        self:content("MISSIONS","Beat four worlds in one run. You keep your build the whole way.\n\n"..table.concat(lines,"\n"),{{s.daily and not s.daily.paid and "DAILY · DAY "..(s.daily.streak+1).." BONUS: "..Career.streakCores(s.daily.streak+1).." CORES" or "DAILY · DONE TODAY",function() self:openCustom("daily") end},{"DIFFICULTY: "..string.upper(s.profile.settings.difficulty),function() self:openCustom("difficulty") end},{"CONVOY (2 TO 4 PLAYERS)",function() self:openCustom("coop") end}})
     elseif kind=="records" then
         local p=s.profile
         self:content("RECORDS",string.format("Cores: %d\nBest world: %d/4\nMost Endless sectors: %d\nSilent Archive wins: %d\nRivals beaten: %d\nMost damage prevented in a run: %d\nHighest Seeker rank: %d\nHighest Arc rank: %d",p.cores,stats.maxWorld or 0,stats.maxEndless or 0,stats.archiveCleared or 0,stats.rivalsDefeated or 0,math.floor(stats.maxPrevented or 0),stats.maxSeeker or 0,stats.maxArc or 0),{{"RECENT RUNS",function() self:openCustom("history") end},{"BADGES",function() self:openCustom("achievements") end},{"LEADERBOARDS & CODEX",function() self:openCustom("recordsMore") end}})
@@ -379,7 +422,8 @@ function Client:hit()
     self.body.Text="Hits: "..self.arcadeScore.." · Combo x"..self.arcadeCombo
     self.target.Position=UDim2.fromScale(self.arcadeRandom:NextNumber(.03,.75),self.arcadeRandom:NextNumber(.04,.69))
 end
-function Client:showShip(id,overrideStyle)
+-- `look` tries on paint, a decal or an engine effect without equipping it.
+function Client:showShip(id,look)
     local port=workspace:FindFirstChild("StarportOne")
     local s=self.state
     if not port or not s or not Campaign.Ships[id] then return nil end
@@ -391,9 +435,12 @@ function Client:showShip(id,overrideStyle)
         if model.PrimaryPart then new("PointLight",model.PrimaryPart,{Color=Color3.fromRGB(196,228,255),Brightness=.32,Range=20,Shadows=false}) end
     end
     local model=self.showcase
-    local style=overrideStyle or (s.profile.styles or {})[id] or "standard"
-    if not overrideStyle and not Career.styleOwned(s.profile,style,s.premium) then style="standard" end
-    Art.style(model,style);Art.decal(model,(s.profile.identity or {}).decal or "none")
+    look=look or {}
+    local style=look.style or (s.profile.styles or {})[id] or "standard"
+    if not look.style and not Career.styleOwned(s.profile,style,s.premium,id) then style="standard" end
+    if model:GetAttribute("Wake")~=look.departure then model:SetAttribute("Wake",look.departure);model:SetAttribute("AppliedLivery",nil) end
+    Art.style(model,style);Art.decal(model,look.decal or (s.profile.identity or {}).decal or "none")
+    if look.departure then Art.departure(model,look.departure) end
     return model
 end
 function Client:currentShip()
@@ -415,7 +462,7 @@ function Client:scan()
     local s=self.state
     if not s or s.loading or s.run or self.transition then return end
     local id=self.stylePreview and self.stylePreview.ship or self.inspection and self.inspection.tab=="fleet" and self.inspection.key or self:currentShip()
-    self:showShip(id,self.stylePreview and self.stylePreview.id)
+    self:showShip(id,self.stylePreview and self.stylePreview.look)
     local terminal=port:FindFirstChild("Boarding terminal")
     local q=terminal and terminal:FindFirstChildOfClass("ProximityPrompt")
     if q then
@@ -577,6 +624,7 @@ function Client:update(s)
         local starter=Progression.starter(s.profile,Meta)
         self.nextStep.Visible=Layout.available(s) and s.profile.firstFlightSeen==true
         self.nextStep.Text=starter and ((starter.id=="hull" and "Hull" or starter.id=="damage" and "Weapons" or "Shield").." · "..starter.cost.." Cores") or "Upgrades"
+        self.shop.Visible=self.nextStep.Visible
         self.nextStep.BackgroundColor3=starter and Color3.fromRGB(66,48,26) or dark
         self.quick.Active=intent~=nil;self.quick.AutoButtonColor=intent~=nil
         self.quick.BackgroundColor3=intent and cyan or Color3.fromRGB(92,115,132)
@@ -591,6 +639,7 @@ function Client:update(s)
                 self.tip.Text="You're ready for a real run.";self.tip.Visible=true;self.tipUntil=self.clock+20
             end
         end
+        self:streakTip()
         if previous and (s.profile.bestHop or 0)>0 and ((previous.profile.bestHop or 0)==0 or s.profile.bestHop<previous.profile.bestHop) then
             self.courseMessage=string.format("New best: %.2fs",s.profile.bestHop/1000);self.courseMessageUntil=self.clock+8
         end
@@ -601,9 +650,17 @@ function Client:update(s)
     elseif self.custom and Panels.Kinds[self.custom] and not s.run and not s.blocked then Panels.render(self,self.custom) end
     self:visibility()
 end
+-- Once per visit, if there is a streak to keep. Waits for any other message to clear.
+function Client:streakTip()
+    local s=self.state;local daily=s and s.daily
+    if self.streakTold or self.tip.Visible or not s or s.run or not Layout.available(s) or not s.profile.firstFlightSeen then return end
+    if not daily or daily.streak<1 or daily.paid then return end
+    self.streakTold=true
+    self.tip.Text="Play today's Daily to keep your "..daily.streak.."-day streak.";self.tip.Visible=true;self.tipUntil=self.clock+10
+end
 function Client:tick(dt)
     self.clock+=dt
-    if self.tipUntil and self.clock>self.tipUntil then self.tip.Visible=false;self.tipUntil=nil end
+    if self.tipUntil and self.clock>self.tipUntil then self.tip.Visible=false;self.tipUntil=nil;self:streakTip() end
     if self.hud.Visible then
         local char=Players.LocalPlayer.Character
         local hrp=char and char:FindFirstChild("HumanoidRootPart")
@@ -656,11 +713,10 @@ function Client:tick(dt)
         end
     end
 end
-function Client:previewStyle(ship,id)
-    self.stylePreview={ship=ship,id=id}
-    local model=self:showShip(ship,id)
+function Client:previewLook(ship,look)
+    self.stylePreview={ship=ship,look=look}
+    local model=self:showShip(ship,look)
     if model and model:IsA("Model") then
-        Art.style(model,id)
         -- Use the actual ship instead of a decorative product thumbnail.
         if not self.inspection or self.inspection.focus~=model then self.inspection={tab="stylePreview",focus=model,start=self.clock} end
     end

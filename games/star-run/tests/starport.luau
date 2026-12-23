@@ -105,11 +105,12 @@ for _,w in ipairs({280,320,360,390,480,568,720,900,1280,1594,1920}) do
         assert(r.x>=14-.001 and r.x+r.w<=w-14+.001 and r.w>0 and r.y+r.h<94)
     end
     assert(h.cores.x+h.cores.w<h.directory.x)
-    assert(h.directory.x+h.directory.w<h.upgrades.x)
+    assert(h.directory.x+h.directory.w<h.upgrades.x and h.upgrades.x+h.upgrades.w<h.shop.x)
     assert(h.status.y+h.status.h<h.directory.y)
-    assert(math.abs(h.directory.x+h.directory.w/2-w/2)<.001)
+    assert(math.abs(h.cores.x+h.shop.x+h.shop.w-w)<.001,"the row is centered")
+    assert(h.shop.w>=42 and h.directory.w>=60,"touch targets")
     if w>=720 then
-        assert(h.directory.x+h.directory.w<w-170,"Directory enters desktop player-list region")
+        assert(h.shop.x+h.shop.w<w-170,"Header enters desktop player-list region")
     end
 end
 for _,s in ipairs({{568,262},{667,317},{750,323},{844,332},{932,372},{1000,400}}) do
@@ -120,9 +121,27 @@ for _,s in ipairs({{568,262},{667,317},{750,323},{844,332},{932,372},{1000,400}}
         assert(r.x+r.w<w/2-height*.38 or r.x>w/2+height*.38,name.." covers the START RUN sign")
     end
     assert(h.directory.y+h.directory.h<h.cores.y and h.upgrades.y+h.upgrades.h<h.status.y)
-    assert(h.directory.h>=42 and h.upgrades.h>=42,"touch targets")
+    assert(h.directory.x+h.directory.w<h.shop.x)
+    assert(h.directory.h>=42 and h.upgrades.h>=42 and h.shop.w>=42 and h.shop.h>=42,"touch targets")
 end
 assert(L.hudHeader(1024,710).directory.x==L.hudHeader(1024).directory.x,"tall screens keep the centered row")
+-- Grid screens keep a usable row of tiles and never overlap, from small phones up.
+for _,size in ipairs({{264,430},{301,640},{338,555},{261,236},{307,285},{340,288},{435,335},{500,560},{660,630}}) do
+    local w,height=size[1],size[2]
+    for _,case in ipairs({{0,false,false,6},{7,true,true,26},{10,true,true,4},{4,true,false,15}}) do
+        local m=L.gallery(w,height,case[1],case[2],case[3],case[4])
+        local top=m.tabs and m.tabs.y+m.tabs.h or 56
+        assert(m.grid.y>=top and m.grid.h>=74 and m.columns>=2,w.."x"..height)
+        local below=m.note or m.action
+        if below then assert(m.grid.y+m.grid.h<=below.y) end
+        local a=m.action
+        if m.note and a then assert(m.note.y+m.note.h<=a.y or m.note.x+m.note.w<=a.x) end
+        if a then assert(a.x>=0 and a.x+a.w<=w and a.y+a.h<=height and a.h>=42 and a.w>=100) end
+        for i=1,case[4] do
+            local r=m.tile(i);assert(r.w>=96 and r.x>=0 and r.x+r.w<=m.grid.w and r.y+r.h<=m.canvas)
+        end
+    end
+end
 print("Starport: phone header leaves the START RUN sign clear at 6 sizes")
 print("Starport: centered utility row clears the route compass and remains in bounds at 11 widths")
 print("Starport: one launch bay, five public zones, seven chassis, fifteen routed features, first-flight/normal/resume intent, ownership guards, course and lift passed")

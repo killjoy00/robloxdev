@@ -143,3 +143,13 @@ The former fifteen individual stations, seven simultaneous ship displays, centra
 The Starport is built from three server modules: `StarportKit` (shapes, lamps, signs), `StarportDecor` (hull, launch bay, wings, course, deck) and `StarportScenery` (space, outer hull, crew, cargo). `StarportLayout` coordinates and the names the client looks up are unchanged. Static scenery sits in the `Structure` folder, which each client stops drawing during a flight. Base light alone must keep the station readable, because lamps are skipped on low graphics levels. Use transparent plastic for windows: the Glass material hides see-through parts behind it.
 
 `Effects.luau` owns every combat effect with fixed limits for normal and low detail. Weapons change look at ranks 5 and 10, explosions use pieces of the destroyed ship, bosses burn as they lose hull, and menus wait for a boss's death sequence to finish.
+
+### Shop, looks and Daily streak
+
+- **Shop:** the lobby header opens one grid (`StarportGallery.luau`) with a tab per pack and a tab of looks sold for Cores. Tapping a look shows it on the real ship. Hangar, ship paint and outfits use the same grid. Robux prices come from Roblox on the player's device, so regional prices are right.
+- **Packs** are listed in `CosmeticProduct.luau`; receipts are in `commerce/receipt.json`. The server checks ownership with Roblox. The Supporter Pack includes the other two. A pack with `passId=0` can't be bought. Packs only sell looks.
+- **One unlock rule:** every look is a `slot:id` key checked by `PilotIdentity.unlocked`: a pack, Cores, ship mastery, a stat, Daily days or a Convoy run. Looks bought with Cores are saved in `profile.looks`.
+- **Ship mastery:** `profile.mastery` counts Worlds and full wins per ship from settled runs. It unlocks Veteran (5 Worlds), Champion (one full win) and Master (25 Worlds) for that ship, and two titles.
+- **Daily streak:** the first finished Daily each UTC day adds 25, 50, 75, 100, 150, 200, then 300 Cores. A missed day goes back to day 1. The streak is worked out from `dailyRecords`, not stored separately. Seven days in a row unlocks Streak paint.
+- **Kill count:** `destroyed` counts every enemy ship destroyed and is what players see. `kills` still counts only the ones that pay, and drives Cores, XP and score.
+- **Skip intro** during First Flight starts a real run.

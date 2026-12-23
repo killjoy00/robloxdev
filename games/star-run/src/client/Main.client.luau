@@ -426,7 +426,7 @@ local function resultNote(label,note,color)
 end
 local function fmt(n) return tostring(math.floor((n or 0)+.5)) end
 local function showResults(r,page,profile,settled,practice)
-    local key=tostring(r.t)..":"..tostring(r.kills)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
+    local key=tostring(r.t)..":"..tostring(r.destroyed)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
     if key==resultKey then return end
     resultKey=key;resultScroll.CanvasPosition=Vector2.zero
     for _,child in ipairs(resultContent:GetChildren()) do if child~=resultLayout then child:Destroy() end end
@@ -689,7 +689,7 @@ draw=function(s)
         own:Destroy(); displayedShip=shipId; own=ship("player")
     end
     local livery=r and r.paint or (s.profile.styles or {})[shipId] or "standard"
-    if not (r and r.coop and r.paint) and not Career.styleOwned(s.profile,livery,s.premium) then livery="standard" end
+    if not (r and r.coop and r.paint) and not Career.styleOwned(s.profile,livery,s.premium,shipId) then livery="standard" end
     Art.style(own,livery)
     Art.decal(own,((r and r.identity) or s.profile.identity or {}).decal or "none")
     local visibleWings={}
@@ -762,7 +762,7 @@ draw=function(s)
         elseif r.mode=="endless" then header.Text="ENDLESS"
         elseif r.difficulty~="normal" then header.Text=string.upper(r.difficulty)
         else header.Text=stage.name end
-        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..(r.dailyDay and r.dailyScore.." PTS" or r.kills.." kills")
+        detail.Text="LV "..r.level.."  ·  "..string.format("%02d:%02d",math.floor(r.worldT/60),math.floor(r.worldT%60)).."  ·  "..(r.dailyDay and r.dailyScore.." PTS" or r.destroyed.." kills")
     end
     hullTrack.Visible=r~=nil; shieldTrack.Visible=r~=nil
     for _,b in ipairs(activeButtons) do b.Visible=r~=nil and r.phase=="combat" and not r.coopDowned and not s.blocked and not s.unsavedStart end
@@ -1269,7 +1269,7 @@ draw=function(s)
             local again=s.settled and not s.busy and not r.coop and not r.firstFlight
             local m=FlightLayout.modal(Fit.width(root),Fit.height(root),"results",again and 2 or 1)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
-            desc.Text=r.reason.." · "..(r.firstFlight and "" or (r.mode=="endless" and (r.endlessCleared.." Endless sectors · ") or (r.stageClears.."/4 worlds · ")))..r.kills.." kills · +"..r.cores.." Cores\n"..(s.message or "")
+            desc.Text=r.reason.." · "..(r.firstFlight and "" or (r.mode=="endless" and (r.endlessCleared.." Endless sectors · ") or (r.stageClears.."/4 worlds · ")))..r.destroyed.." kills · +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
             resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled,s.practice or s.simulator)
             local tabs={{"overview","Summary"},{"dealt","Dealt"},{"taken","Taken"},{"build","Build"}}
