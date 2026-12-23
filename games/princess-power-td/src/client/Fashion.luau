@@ -95,10 +95,11 @@ function Fashion.start(ctx)
 		-- Beside an open wardrobe panel, and on phones, the card is narrower and sits to the
 		-- left so it never covers her. On the runway the top panel makes room for it.
 		local short = ctx.gui.AbsoluteSize.Y < 460
+		local below = if ctx.onPhone() then 32 else 70 -- under the top panel, which is slim on phones
 		local side = open or short
 		local w = if side then 300 else 460
 		card.AnchorPoint = if side then Vector2.zero else Vector2.new(.5, 0)
-		card.Position = if open then UDim2.fromOffset(12, 104) elseif side then UDim2.fromOffset(8, if runway then 6 else 70) else UDim2.new(.5, 0, 0, if runway then 6 else 70)
+		card.Position = if open then UDim2.fromOffset(12, 104) elseif side then UDim2.fromOffset(8, if runway then 6 else below) else UDim2.new(.5, 0, 0, if runway then 6 else below)
 		for _, b in ipairs(stars) do b.Visible = false end
 		for _, r in ipairs(results) do r.Visible = false end
 		setButton(1); setButton(2)
