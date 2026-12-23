@@ -42,7 +42,24 @@
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0.6,
         "GlobalShadows": true,
-        "ShadowSoftness": 0.35
+        "ShadowSoftness": 0.35,
+        "Technology": {
+          "Enum": 4
+        },
+        "LightingStyle": {
+          "Enum": 0
+        },
+        "PrioritizeLightingQuality": {
+          "Bool": true
+        }
+      },
+      "ColorGrading": {
+        "$className": "ColorGradingEffect",
+        "$properties": {
+          "TonemapperPreset": {
+            "Enum": 0
+          }
+        }
       },
       "Atmosphere": {
         "$className": "Atmosphere",
