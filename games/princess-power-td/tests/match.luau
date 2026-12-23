@@ -705,4 +705,45 @@ do
 	assert(M.cast(c,2) and math.abs((c.castReady-c.now)-18)<.001)
 end
 
+-- Endless Night: only after a win; the gate is repaired, waves keep coming and get tougher,
+-- newcomers start their own battle, and it ends when the gate falls.
+do
+	assert(not M.goEndless(first("Briar")))
+	local s=bot("Briar",{},mixed)
+	assert(s.phase=="won" and s.cleared==#C.waves)
+	s.gate=3
+	local purse=s.crowns
+	assert(M.goEndless(s) and s.phase=="build" and s.gate==s.maxGate and s.crowns>purse and not M.goEndless(s))
+	local v=M.view(s)
+	assert(v.endless and v.canCall and #v.preview>0)
+	assert(not M.join(s,P.normalize({}),"late","Late"))
+	for _=1,40000 do
+		if s.phase=="lost" then break end
+		if s.phase=="wave" then
+			local count={0,0}
+			for _,e in ipairs(s.enemies) do count[e.lane]+=1 end
+			local want=if count[1]>=count[2] then 2 else 6
+			if s.post~=want then M.arrive(s,want) end
+			M.cast(s,s.post)
+		end
+		M.tick(s,.1)
+	end
+	print(string.format("PTD_ENDLESS_RUN mixed result=%s waves=%d",s.phase,s.cleared))
+	assert(s.phase=="lost" and s.cleared>#C.waves and s.cleared<25 and M.reached(s)==s.cleared)
+	-- Leaving keeps the wave she reached, even as the others go on.
+	local t=M.new(P.normalize({}),140,"a","Ana")
+	assert(M.join(t,P.normalize({}),"b","Bea"))
+	t.phase="won"; t.wave=#C.waves; t.cleared=#C.waves
+	assert(M.goEndless(t,"b") and M.leave(t,"a"))
+	t.cleared=18
+	assert(M.reached(t,"a")==#C.waves and M.reached(t,"b")==18 and M.isLive(t))
+	-- Rows: campaign waves are unchanged; every fifth night brings Witches, more of them later.
+	for w=1,#C.waves do assert(C.waveRow(w)==C.waves[w] and C.witches(w)==(if w==#C.waves then 1 else 0)) end
+	assert(C.witches(20)==1 and C.witches(21)==0 and C.witches(25)==2 and C.witches(35)==3 and C.witches(995)==4)
+	for w=16,60 do
+		local witches,foes=0,0
+		for _,r in ipairs(C.waveCounts(w)) do assert(C.enemy[r[1]]); foes+=r[2]; if r[1]=="witch" then witches=r[2] end end
+		assert(witches==C.witches(w) and foes<=100 and C.hpScale(w)>C.hpScale(w-1))
+	end
+end
 print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers, Sleepy Sloth, Gumdrops, pets")
