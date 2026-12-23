@@ -54,7 +54,7 @@ C.gear = {
 	nightfall = {name="Nightfall Gown", slot="dress", power=false, endless=25, text="A midnight ball gown lit by constellations. Just for looks.", color="#3E3A86"},
 	aurora = {name="Aurora Gown", slot="dress", power=false, endless=30, text="Northern lights ripple down the skirt. Just for looks.", color="#5CCFC0"},
 	-- Royal Boutique looks: `pass` is a key of C.passes. Never a power.
-	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A white feather gown with folded wings. Just for looks.", color="#AEB2DA"},
+	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A pale feather gown with folded wings. Just for looks.", color="#AEB2DA"},
 	blossom = {name="Cherry Blossom Gown", slot="dress", power=false, pass="blossom", text="Layers of pink petals under a blossom branch. Just for looks.", color="#EE8DB4"},
 }
 C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "nightstar", "starlight", "roseguard", "wanderweave", "bluebell", "moon", "nightfall", "aurora", "swan", "blossom",
@@ -156,9 +156,9 @@ C.showCrownStones = 1
 -- the experience; 0 means it hasn't been created, and the item stays out of the shop.
 -- `price` is the planned price in Robux: the shop always shows Roblox's live price.
 C.passes = {
-	swan = {id = 0, price = 149, name = "Swan Princess Gown", gear = "swan", text = "A white feather gown with folded wings. Wear it with any power."},
-	blossom = {id = 0, price = 149, name = "Cherry Blossom Gown", gear = "blossom", text = "Layers of pink petals under a blossom branch. Wear it with any power."},
-	petoutfits = {id = 0, price = 99, name = "Royal Pet Outfits", outfits = {"crown", "wizard", "wings"}, text = "A Tiny Crown, a Wizard Hat and Fairy Wings, for every pet you meet."},
+	swan = {id = 2130806057, price = 149, name = "Swan Princess Gown", gear = "swan", text = "A pale feather gown with folded wings. Wear it with any power."},
+	blossom = {id = 2132323382, price = 149, name = "Cherry Blossom Gown", gear = "blossom", text = "Layers of pink petals under a blossom branch. Wear it with any power."},
+	petoutfits = {id = 2128957795, price = 99, name = "Royal Pet Outfits", outfits = {"crown", "wizard", "wings"}, text = "A Tiny Crown, a Wizard Hat and Fairy Wings, for every pet you meet."},
 }
 C.passOrder = {"swan", "blossom", "petoutfits"}
 -- Daily rewards: the first visit each UTC day. Visiting on back-to-back days builds a
