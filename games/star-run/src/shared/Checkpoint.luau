@@ -64,6 +64,11 @@ function C.decode(data)
         local Curve=if script then require(script.Parent.Curve) else require("./Curve")
         assert(s.curve==Curve.Version and s.draftFlow==Curve.Draft and not s.dailyDay and not s.firstFlight and not s.coopSize,"invalid curve checkpoint")
     end
+    -- Endless flights saved before Endless had its own areas finish on the old tables.
+    if s.ascent~=nil then
+        local Endless=if script then require(script.Parent.Endless) else require("./Endless")
+        assert(s.ascent==Endless.Version and s.curve~=nil and s.mode=="endless" and integer(s.endlessDepth,1,100000),"invalid Endless checkpoint")
+    end
     -- Flights saved before the busier opening finish on the original waves.
     if s.opening~=nil then
         local Opening=if script then require(script.Parent.Opening) else require("./Opening")

@@ -2,13 +2,16 @@
 local Campaign=if script then require(script.Parent.Campaign) else require("./Campaign")
 local Modes=if script then require(script.Parent.FlightModes) else require("./FlightModes")
 local Curve=if script then require(script.Parent.Curve) else require("./Curve")
+local Endless=if script then require(script.Parent.Endless) else require("./Endless")
 local C={}
+C.Endless=Endless
 C.Archive={id="silent_archive",name="SILENT ARCHIVE",subtitle="The station beyond the Citadel",description="Destroy the guard ships first",boss="boss_warden",bossName="The Last Custodian",bossAt=65,timeout=250,bossHp=7600,damage=2.3,spawn=1.55,enemies={"archive_relay","archive_shard"},color={242,212,155}}
 C.SignalNames={"WRECK TRANSMISSION","UNLISTED DISTRESS CALL","RETURNING ECHO"}
 
 C.Floors={.68,.34,0}
 function C.stage(s)
     if s.mode=="archive" then return Modes.stage(C.Archive,s.difficulty,s.coopSize) end
+    if Endless.on(s) then return Modes.stage(Endless.stage(s.world,s.endlessDepth),s.difficulty,s.coopSize) end
     local base=Campaign.Worlds[s.world]
     if s.curve then base=Curve.stage(base,s.world) end
     if s.mode~="endless" then return Modes.stage(base,s.difficulty,s.coopSize) end

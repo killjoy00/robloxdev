@@ -684,7 +684,7 @@ draw=function(s)
     local preview=Campaign.ShipOrder[fleetIndex]
     if not r and hangarTab~="fleet" then preview=s.selectedShip or "vanguard" end
     local shipId=r and r.shipId or preview
-    environment(r and (r.mode=="archive" and 5 or r.world) or 1,r and r.destination)
+    environment(r and (r.mode=="archive" and 5 or Run.Continuation.Endless.on(r) and Run.Continuation.Endless.area(r.endlessDepth).scene or r.world) or 1,r and r.destination)
     if displayedShip~=shipId then
         own:Destroy(); displayedShip=shipId; own=ship("player")
     end
@@ -887,7 +887,7 @@ draw=function(s)
                 elseif not r.firstFlight and (s.profile.stats.finishedRuns or 0)<3 then cue.Text="Guns fire on their own. You tap abilities." end
             elseif r.worldT<stage.bossAt and r.worldT>=stage.bossAt-6 then cue.Text="Boss incoming"
             elseif r.boss and r.bossCue and r.bossCue~="" then
-                cue.Text=(r.world>=3 and ("Phase "..r.bossPhase.." · ") or "")..r.bossCue
+                cue.Text=((r.world>=3 or r.ascent) and ("Phase "..r.bossPhase.." · ") or "")..r.bossCue
             elseif r.boss and r.world>1 then
                 for _,e in ipairs(r.enemies) do if e.kind=="module" then cue.Text="Break its parts to weaken it"; break end end
             end
@@ -1030,8 +1030,13 @@ draw=function(s)
             title.Text=endless and "ENDLESS SECTOR "..r.endlessCleared.." CLEARED" or "YOU BEAT THE CAMPAIGN";title.TextColor3=C.green
             descBox.Size=UDim2.fromScale(.90,.17)
             desc.Text="Your "..(endless and r.cores or r.campaignPayout).." Cores are safe, even if you keep going and lose."
-            setChoice(1,endless and "KEEP GOING\nThe next sector is tougher." or "PLAY ENDLESS\nKeep your build. Every sector is tougher than the last.",function() action("continueCampaign","endless") end)
+            local look,kind,sector=Career.nextEndless(s.profile,r.endlessCleared)
+            local prize=look and " Clear sector "..sector.." for the "..look.." "..kind.."." or ""
+            setChoice(1,endless and "KEEP GOING\nThe next sector is tougher."..prize or "PLAY ENDLESS\nEvery sector is tougher than the last."..prize,function() action("continueCampaign","endless") end)
             setChoice(2,not endless and (r.signalCount>=2 and "ENTER THE SILENT ARCHIVE\nA hidden boss. No XP or Cores." or "SILENT ARCHIVE LOCKED\nYou found "..r.signalCount.." of 2 signals.") or nil,not endless and r.signalCount>=2 and function() action("continueCampaign","archive") end or nil)
+            -- Two lines of text need room on a phone, so the panel fills a short screen.
+            if Fit.height(root)<500 then overlay.Position=UDim2.fromScale(.06,.04);overlay.Size=UDim2.fromScale(.88,.92) end
+            for i=1,2 do choices[i].Position=UDim2.fromScale(.05,.32+(i-1)*.24);choices[i].Size=UDim2.fromScale(.90,.21) end
             setChoice(3,nil,nil);setChoice(4,nil,nil)
             setPrimary("FINISH WITH "..r.cores.." CORES",function() action("continueCampaign","finish") end)
         elseif r.phase=="signal" then

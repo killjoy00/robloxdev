@@ -13,7 +13,7 @@ C.HistoryLimit=24
 C.DailyLimit=3660
 -- Extra Cores for finishing the Daily several days in a row. Later days pay the last amount.
 C.StreakCores={25,50,75,100,150,200,300}
-C.StyleOrder={"standard","sunburst","copper","aurora","midnight","spectrum","streak","veteran","champion","master","cobalt","rally","jade","hazard","chrome","royal","neon","arctic","ember","eclipse","nebula","pulsar","meteor","saturn","bubblegum","supernova"}
+C.StyleOrder={"standard","sunburst","copper","aurora","midnight","spectrum","streak","veteran","champion","master","derelict","borealis","singularity","cobalt","rally","jade","hazard","chrome","royal","neon","arctic","ember","eclipse","nebula","pulsar","meteor","saturn","bubblegum","supernova"}
 -- color: hull. accent: lights. stripe: panels and painted stripes (glow lights the stripes).
 -- pattern: twin, center, bars or sash. metal: shiny hull.
 C.Styles={
@@ -32,6 +32,9 @@ C.Styles={
     veteran={name="Veteran",description="Gray and blue armor, blue engine trails",color={112,124,138},accent={96,190,255},stripe={72,156,232},pattern="sash",trail={96,190,255},mastery="worlds",target=5},
     champion={name="Champion",description="White and red armor, red engine trails",color={236,238,242},accent={255,86,86},stripe={214,48,52},pattern="center",trail={255,86,86},mastery="wins",target=1},
     master={name="Master",description="Polished gold and black armor, gold engine trails",color={250,190,48},accent={255,232,150},stripe={44,38,34},metal=true,trail={255,214,96},mastery="worlds",target=Identity.MasterWorlds},
+    derelict={name="Derelict",description="Rust and bone armor, red engine trails",color={138,66,46},accent={255,120,96},stripe={226,214,190},pattern="sash",trail={255,96,78},stat="maxEndless",target=2},
+    borealis={name="Borealis",description="Deep teal armor, glowing green stripes, green engine trails",color={16,70,82},accent={150,255,200},stripe={70,255,160},glow=true,pattern="bars",trail={96,255,176},stat="maxEndless",target=5},
+    singularity={name="Singularity",description="Polished black armor, a glowing violet stripe, violet engine trails",color={16,13,24},accent={255,206,150},stripe={184,96,255},glow=true,metal=true,pattern="center",trail={196,124,255},stat="maxEndless",target=10},
     cobalt={name="Cobalt",description="Blue armor, white engine trails",color={38,92,214},trail={226,240,255},cores=300},
     rally={name="Rally",description="Cream and orange armor, orange engine trails",color={240,226,198},accent={255,140,52},stripe={236,106,34},pattern="center",trail={255,152,70},cores=600},
     jade={name="Jade",description="Green and gold armor, gold engine trails",color={24,122,86},accent={255,214,110},stripe={246,200,92},trail={255,214,110},cores=1000},
@@ -56,6 +59,14 @@ function C.look(key)
     if not slot then return nil end
     if slot=="style" then return C.Styles[id],slot,id end
     return Identity.BySlot[slot] and Identity.BySlot[slot][id],slot,id
+end
+-- The next look a pilot can earn in Endless: its name, what it is, and the sector to clear.
+function C.nextEndless(p,cleared)
+    local best=math.max((p.stats or {}).maxEndless or 0,cleared or 0);local name,kind,target
+    local function try(spec,what) if spec.stat=="maxEndless" and spec.target>best and (not target or spec.target<target) then name,kind,target=spec.name,what,spec.target end end
+    for _,id in ipairs(C.StyleOrder) do try(C.Styles[id],"paint") end
+    for _,spec in ipairs(Identity.Catalog.title) do try(spec,"title") end
+    return name,kind,target
 end
 local function number(v,max,default)
     if type(v)~="number" or v~=v or v<0 or v>max then return default or 0 end

@@ -96,13 +96,13 @@ function P:observe(s,old)
         self:begin("departure",math.max(.2,r.coopDepartureRemaining or 3.8),"CONVOY LAUNCHING","Everyone's aboard",self.C.green,r.convoy)
     elseif old and r.phase~="coopDeparture" and old.phase=="coopDeparture" then self:clear()
     elseif old and (r.world~=old.world or r.mode~=old.mode) and r.phase=="combat" then
-        local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
+        local stage=Continuation.stage(r)
         self:begin("warp",2.4,stage.name,stage.subtitle or "",Color3.fromRGB(table.unpack(stage.color)))
     elseif not old and r.phase=="combat" then
-        local stage=Campaign.Worlds[math.clamp(r.world,1,4)]
+        local stage=Continuation.stage(r)
         self:begin("arrival",1.9,stage.name,stage.subtitle,self.C.cyan)
     elseif r.boss and (not old or not old.boss or old.world~=r.world) and r.phase=="combat" then
-        local stage=r.mode=="archive" and Continuation.Archive or Campaign.Worlds[math.clamp(r.world,1,4)]
+        local stage=Continuation.stage(r)
         self:begin("boss",2.2,string.upper(stage.bossName or "Archive guardian"),r.coop and "Use your abilities together" or "Get your abilities ready",Color3.fromRGB(table.unpack(stage.color)))
     elseif old and r.stageClears>old.stageClears and r.phase~="ended" then
         local stage=Campaign.Worlds[math.clamp(old.world,1,4)]
