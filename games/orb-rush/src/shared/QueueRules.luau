@@ -26,5 +26,27 @@ function Q.idle(st,score,travel)
 end
 -- Who starts the next round: queued players not browsing the locker or shop.
 -- A browsing player stays queued and joins the round after they close it.
-function Q.ready(st) return st.queued==true and st.browsing~=true end
+-- A player whose device is still loading (or showing a pre-roll ad) waits too.
+function Q.ready(st) return st.queued==true and st.browsing~=true and st.present~=false end
+-- Who gets the match loop going: queued, on screen, and with their career read
+-- settled (loaded, or failed), so the first-round decision has its facts.
+function Q.waiting(st) return st.queued==true and st.present~=false and st.loaded==true end
+-- Has this player finished a round, here or before? A failed career read counts
+-- as yes: only a player known to be new skips the ballot.
+function Q.played(st)
+    return st.finishedMatch==true or st.loadError==true or (st.committed~=nil and (st.committed.rounds or 0)>0)
+end
+-- Fast first round: true when everyone queued is known to be new and at least
+-- one of them can start now. Anyone queued who has finished a round, or whose
+-- career is still loading, keeps the normal breather and ballot.
+function Q.firstRound(states)
+    local starter=false
+    for _,st in pairs(states) do
+        if st.queued then
+            if not st.loaded or Q.played(st) then return false end
+            if Q.ready(st) then starter=true end
+        end
+    end
+    return starter
+end
 return Q

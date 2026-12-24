@@ -30,7 +30,7 @@ modules=[
     ("Experience","src/shared/Experience.luau",{'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("Career","src/shared/Career.luau",{}),
     ("ScreenComposition","src/shared/ScreenComposition.luau",{'if script then require(script.Parent.Career) else require("./Career")':"Career"}),
-    ("Profile","src/shared/Profile.luau",{'if script then require(script.Parent.Career) else require("./Career")':"Career",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience"}),
+    ("Profile","src/shared/Profile.luau",{'if script then require(script.Parent.Career) else require("./Career")':"Career",'if script then require(script.Parent.Experience) else require("./Experience")':"Experience",'if script then require(script.Parent.Rules) else require("./Rules")':"Rules"}),
     ("UI","src/client/UI.luau",{}),
     ("TrialBallot","src/shared/TrialBallot.luau",{}),
     ("InvitePrompt","src/client/InvitePrompt.luau",{}),

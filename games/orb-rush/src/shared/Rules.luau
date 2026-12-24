@@ -7,6 +7,10 @@ Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
 -- A short pause after results before the map vote opens (all platforms).
 Rules.VoteBreather = 3
+-- Rounds count down for this long. A queue of only new players goes straight
+-- to it (QueueRules.firstRound), on this flat, open arena.
+Rules.CountdownSeconds = 3
+Rules.FirstArena = "stadium"
 Rules.Capacity = 12
 -- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
 Rules.MaxCapacity = Rules.Capacity+6

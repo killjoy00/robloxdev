@@ -1316,3 +1316,99 @@ do
     assert(C.lift(0)==0 and C.lift(1)==1 and C.lift(C.Period-.01)==0 and C.lift(.55)==1)
     print("ORB_CELEBRATION_PREVIEW_PASS")
 end
+
+-- Fast first round: only a queue made up entirely of new players skips the
+-- ballot. Mixed, returning, still-loading and failed-read queues all vote.
+do
+    local Q=require("../src/shared/QueueRules")
+    local Rules=require("../src/shared/Rules")
+    local function player(rounds,extra)
+        local st={loaded=true,present=true,committed=P.normalize({rounds=rounds})}; Q.fresh(st)
+        for k,v in pairs(extra or {}) do st[k]=v end
+        return st
+    end
+    local new,back=player(0),player(3)
+    assert(not Q.firstRound({}) and Q.firstRound({new}) and Q.firstRound({player(0),player(0),player(0)}))
+    assert(not Q.firstRound({back}) and not Q.firstRound({new,back}) and not Q.firstRound({back,player(0),player(0)}))
+    -- One finished round this session is enough, before the save lands.
+    assert(not Q.firstRound({player(0,{finishedMatch=true})}))
+    -- Sitting out: a veteran in the lobby doesn't hold up the new players.
+    assert(Q.firstRound({new,player(9,{queued=false})}) and not Q.firstRound({player(0,{queued=false})}))
+    -- Unknown is not new: a career still loading, or one that failed to load.
+    assert(not Q.firstRound({new,player(0,{loaded=false})}) and not Q.firstRound({player(0,{loadError=true})}))
+    -- Someone behind a loading screen or in the shop neither starts nor blocks.
+    assert(not Q.firstRound({player(0,{present=false})}) and Q.firstRound({new,player(0,{present=false})}))
+    assert(not Q.firstRound({player(0,{browsing=true})}) and Q.firstRound({new,player(0,{browsing=true})}))
+    assert(not Q.firstRound({new,player(4,{present=false})}))
+    -- The match loop waits for a queued player who is here with a settled read.
+    assert(Q.waiting(new) and Q.waiting(back) and Q.waiting(player(0,{loadError=true})))
+    assert(not Q.waiting(player(0,{present=false})) and not Q.waiting(player(0,{loaded=false})) and not Q.waiting(player(0,{queued=false})))
+    assert(Q.ready(new) and not Q.ready(player(0,{present=false})))
+    assert(table.find(Rules.Maps,Rules.FirstArena) and Rules.CountdownSeconds==3)
+    -- Worst case after someone else's round: the breather, then the countdown.
+    assert(Rules.VoteBreather==3 and Rules.VoteBreather+Rules.CountdownSeconds<8)
+    print("ORB_FAST_FIRST_ROUND_PASS")
+end
+
+-- Badges: exact conditions, arena history saved compatibly, awards that can
+-- fail without reaching the match.
+do
+    local B=require("../src/server/BadgeAwards")
+    local Rules=require("../src/shared/Rules")
+    local S=require("../src/shared/RoundScoring")
+    local function has(keys,...)
+        local want={...}
+        assert(#keys==#want,"unexpected badges: "..table.concat(keys,","))
+        for _,key in ipairs(want) do assert(table.find(keys,key),"missing badge "..key) end
+    end
+    has(B.deposit(0,false,50)); has(B.deposit(5,false,50),"first_bank")
+    has(B.deposit(7,true,58),"first_bank","hot_bank")
+    has(B.deposit(5,false,1.01),"first_bank"); has(B.deposit(5,false,1),"first_bank","last_second")
+    has(B.deposit(5,false,.01),"first_bank","last_second"); has(B.deposit(5,false,0))
+    -- Through the real scoring gate, on the same clock it uses.
+    local function bank(t,target)
+        local s=Rules.new(); s.carry=4
+        local amount,_,_,_,hot=S.depositAt("solo",s,1,nil,0,0,"PLAYING",t,90,target)
+        return B.deposit(amount,hot,90-t)
+    end
+    has(bank(40,"primary"),"first_bank"); has(bank(15,"primary"),"first_bank","hot_bank"); has(bank(15,"relay"),"first_bank")
+    has(bank(89.2,"primary"),"first_bank","last_second"); has(bank(88.9,"primary"),"first_bank"); has(bank(90,"primary"))
+    -- Arena history.
+    assert(next(P.normalize(nil).arenas)==nil and next(P.normalize({version=6,rounds=40,wins=9}).arenas)==nil)
+    local dirty=P.normalize({arenas={stadium=true,sky=1,moon=true}})
+    assert(dirty.arenas.stadium and not dirty.arenas.sky and not dirty.arenas.moon)
+    local career=P.normalize({version=6,rounds=7,points=500})
+    for i,id in ipairs(Rules.Maps) do
+        has(B.finish(false,career))
+        local score=Rules.new(); score.bank=3
+        local entry={kind="round",id="arena-"..i,score=score,won=false,day=1,week=1,mode="solo",map=id}
+        career=P.applyOperation(career,entry)
+        assert(career.arenas[id] and P.normalize(career).arenas[id])
+        career=P.applyOperation(career,entry)
+    end
+    assert(career.rounds==13 and career.points==518)
+    has(B.finish(false,career),"all_arenas"); has(B.finish(true,career),"first_win","all_arenas")
+    has(B.finish(true,P.normalize(nil)),"first_win"); has(B.finish(false,P.normalize(nil)))
+    -- Rounds recorded without an arena (older servers) still apply.
+    assert(next(P.applyOperation(nil,{kind="round",id="old",score=Rules.new(),won=false,mode="solo"}).arenas)==nil)
+    -- Awards.
+    assert(#B.List==5)
+    local list={{key="a",id=11},{key="none",id=0}}
+    local calls,waits,reports,down={},{},0,false
+    local queue=B.new(list,function(user,id) table.insert(calls,user..":"..id); if down then error("offline") end; return false end,
+        function(fn) fn() end,function(n) table.insert(waits,n) end,function() reports+=1 end)
+    local st={}
+    assert(not queue.earn(st,7,"none") and not queue.earn(st,7,"unknown") and #calls==0 and st.badges==nil)
+    assert(queue.earn(st,7,"a") and calls[1]=="7:11" and not queue.earn(st,7,"a") and #calls==1)
+    down=true
+    local other={}
+    assert(queue.earn(other,8,"a") and #calls==1+B.Attempts and #waits==B.Attempts-1 and reports==1)
+    down=false
+    assert(queue.earn(other,8,"a") and #calls==2+B.Attempts and not queue.earn(other,8,"a"))
+    -- A request still in flight is not repeated, and earning never waits on it.
+    local held={}
+    local slow=B.new(list,function() end,function(fn) table.insert(held,fn) end,function() end,function() end)
+    local mid={}
+    assert(slow.earn(mid,9,"a") and not slow.earn(mid,9,"a") and #held==1)
+    print("ORB_BADGE_RULES_PASS")
+end

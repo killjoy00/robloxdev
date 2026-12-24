@@ -40,10 +40,20 @@ local RoundRoster=require(RS.Shared:WaitForChild("RoundRoster"))
 local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
+local BadgeAwards=require(script.Parent:WaitForChild("BadgeAwards"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
 local boards=Boards.new()
 local StorageEpoch=require(RS.Shared:WaitForChild("StorageEpoch"))
 -- Local Studio playtests never touch the real profile store.
+local badges=BadgeAwards.new(BadgeAwards.List,function(userId,badgeId)
+    return game:GetService("BadgeService"):AwardBadgeAsync(userId,badgeId)
+end,task.spawn,task.wait,warn)
+local function earnBadges(p,st,keys)
+    for _,key in ipairs(keys) do
+        -- Studio never awards; it reports what a live server would have.
+        if Run:IsStudio() then print("ORB_QA_BADGE",key) else badges.earn(st,p.UserId,key) end
+    end
+end
 local store=not Run:IsStudio() and DS:GetDataStore(StorageEpoch.profileNamespace) or nil
 local function remote(name)
     local r=Instance.new("RemoteEvent"); r.Name=name; r.Parent=RS; return r
@@ -374,6 +384,17 @@ local function onPlayer(p)
     local st={id=p.UserId,name=p.Name,premium={},activity=nil,activityBests={},committed=Profile.normalize(nil),pending={},loaded=false,saving=false,saveError=false,loadError=false,tutorial=3,nextDash=0,actionAt={},queued=false,autoJoin=false,queueTouched=false,browsing=false,reward=nil,trial={next=1,best=0,finished=0}}
     Queue.fresh(st) -- auto-join: queued for the next round until they sit out
     players[p]=st
+    -- PlayerAdded fires while the device is still loading or showing an ad.
+    -- Rounds wait for Connected, so nobody's first round runs behind one.
+    st.joinedAt=clock()
+    st.present=p.Presence==Enum.PlayerPresence.Connected
+    if not st.present then
+        local connection
+        connection=p:GetPropertyChangedSignal("Presence"):Connect(function()
+            if p.Presence~=Enum.PlayerPresence.Connected then return end
+            connection:Disconnect(); st.present=true
+        end)
+    end
     telemetry.onboard(p,st,1)
     -- Launch data can arrive a few seconds after join (invite notifications),
     -- so poll briefly, as Roblox's invite-prompt guide recommends.
@@ -413,7 +434,7 @@ local function onPlayer(p)
             for key in pairs(st.committed.soloWeeks) do if tonumber(key)~=week then reconcileBoards(st,tonumber(key)) end end
         end
         if not ok then st.loadError=true; warn("Orb Rush career load failed for",p.UserId) end
-        st.loaded=true
+        st.loaded=true; st.loadedAt=clock()
         if st.committed.tutorialDone then
             st.tutorial=3
             if participants[p.UserId]~=p then carryVisual(p,nil) end
@@ -586,8 +607,10 @@ end
 local function deposit(id,s,pos,p,bot,bankTarget,targetKind)
     local team=(ModeRegistry.get(mode).teamPlay) and teams[id]
     local teamGoal=team and map.rush and map.rush.teams[team]
-    local amount,shared,coopCompleted,teamCompleted,hot,raw=Scoring.depositAt(mode,s,id,teamGoal,coopBank,coopGoal,phase,clock(),endsAt,targetKind)
+    local at=clock()
+    local amount,shared,coopCompleted,teamCompleted,hot,raw=Scoring.depositAt(mode,s,id,teamGoal,coopBank,coopGoal,phase,at,endsAt,targetKind)
     if amount==0 then return end
+    if p and players[p] then earnBadges(p,players[p],BadgeAwards.deposit(amount,hot,endsAt-at)) end
     if p and players[p] then telemetry.first(p,players[p],"first_bank",mode,humanCount(false),mapId); telemetry.onboard(p,players[p],4) end
     coopBank=shared
     if coopCompleted then
@@ -677,10 +700,14 @@ require(script.Parent:WaitForChild("MatchSimulation")).start({
     lobby=lobby,orbFolder=orbFolder,field=field,updateVault=updateVault,carryVisual=carryVisual,supplyLimit=supplyLimit,spawnOrb=spawnOrb,deposit=deposit,
 })
 local function anyQueued()
-    for _,st in pairs(players) do if st.queued then return true end end
+    for _,st in pairs(players) do if Queue.waiting(st) then return true end end
     return false
 end
-local function intermission()
+-- Returns true for a voted round, "first" for a fast first round (no ballot),
+-- false when nobody is left to play. skipFirst: the last fast start could not
+-- build its arena, so vote normally instead of retrying in a loop.
+local function intermission(skipFirst)
+    local afterResults=phase=="RESULTS"
     RushFeatures.clearPickups(map.rush); RushFeatures.clearCapacity(map.rush)
     if map.rush then table.clear(map.rush.powers) end
     map.chargeSpot=nil; map.relaySpot=nil
@@ -697,20 +724,27 @@ local function intermission()
     mapChoices=Rules.ballotMaps(previousPlayedMap,function(n) return rng:NextInteger(1,n) end)
     -- Breather first, so the ballot doesn't pop up the moment results close.
     voteOpensAt=start+Rules.VoteBreather
-    lockedMap=nil; mapVoteEndsAt=voteOpensAt+Rules.MapVoteSeconds; endsAt=voteOpensAt+Rules.Intermission
-    while clock()<endsAt do
+    lockedMap=nil; mapVoteEndsAt=voteOpensAt+Rules.MapVoteSeconds
+    local ballotEndsAt=voteOpensAt+Rules.Intermission; endsAt=ballotEndsAt
+    while clock()<ballotEndsAt do
+        -- Only new players: straight to the countdown. After someone else's
+        -- round the breather still runs. Once a ballot opens, it finishes.
+        local first=not skipFirst and clock()<voteOpensAt and Queue.firstRound(players)
+        if first and (not afterResults or clock()>=voteOpensAt-.3) then return "first" end
+        endsAt=first and voteOpensAt or ballotEndsAt
         seconds=math.max(1,math.ceil(endsAt-clock())); broadcast(); task.wait(.25)
         if next(players)==nil or not anyQueued() then return false end
     end
     lockArena(clock())
     return anyQueued()
 end
-local function begin()
+local function begin(first)
     -- Roster first: with nobody ready (all browsing), keep the podium and arena.
     local roster={}
     for _,p in ipairs(Players:GetPlayers()) do if players[p] and Queue.ready(players[p]) then table.insert(roster,p) end end
     if #roster==0 then return false end
-    mapId=assert(lockedMap,"map ballot must be locked"); mode=Arcade.chooseBallot(modeVotes,eventMode)
+    if first then mapId,mode=Rules.FirstArena,"solo"
+    else mapId=assert(lockedMap,"map ballot must be locked"); mode=Arcade.chooseBallot(modeVotes,eventMode) end
     maps:ClearAllChildren(); clearPodium()
     local valid
     local reason
@@ -719,7 +753,7 @@ local function begin()
         warn("ORB_RUSH_LAYOUT_REJECTED",mapId,mode,reason)
         diag("layout_invalid","placement",1,true)
         for p,st in pairs(players) do if st.queued then fx:FireClient(p,"layoutUnavailable") end end
-        return false
+        return false,"layout"
     end
     ArenaIdentity.step(map.identity,0)
     updateVault(Rules.RoundSeconds,false)
@@ -741,7 +775,7 @@ local function begin()
         if lap==0 or inward.Magnitude<1 then return base end
         return base+inward.Unit*(4*lap)
     end
-    phase="COUNTDOWN"; seconds=3; endsAt=clock()+3
+    phase="COUNTDOWN"; seconds=Rules.CountdownSeconds; endsAt=clock()+Rules.CountdownSeconds
     for i,p in ipairs(roster) do
         local st=players[p]
         if st then
@@ -766,6 +800,10 @@ local function begin()
     phase="PLAYING"; seconds=Rules.RoundSeconds; endsAt=clock()+Rules.RoundSeconds
     for _,p in pairs(participants) do
         local st=players[p]; if st then place(p,st.roundSpawn) end
+        if Run:IsStudio() and st and not st.firstPlayAt and st.loadedAt then
+            st.firstPlayAt=clock()
+            print(string.format("ORB_QA_FIRST_PLAY user=%d ballot=%s join_to_play=%.2f profile_to_play=%.2f",p.UserId,tostring(not first),st.firstPlayAt-st.joinedAt,st.firstPlayAt-st.loadedAt))
+        end
     end
     RushFeatures.spawnCapacity(map.rush,map,field,clock(),Rules.RoundSeconds)
     local initialSupply=supplyLimit(); local placed,required=field.seed(initialSupply)
@@ -830,9 +868,10 @@ local function finish()
             local before=profileView(st)
             local day,week=Career.periods(os.time())
             local season=Career.season(os.time())
-            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season,mode=mode}
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season,mode=mode,map=mapId}
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
+            earnBadges(p,st,BadgeAwards.finish(entry.won,after))
             st.profileRefreshAt=0
             st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
             syncCosmetics(p,st); saveWorker(st)
@@ -899,6 +938,7 @@ Run.Heartbeat:Connect(function()
     end
 end)
 task.spawn(function()
+    local skipFirst=false
     while true do
         while not anyQueued() do
             if phase~="WAITING" then
@@ -913,10 +953,14 @@ task.spawn(function()
                 end
             end
             if next(players)~=nil then broadcast() end
-            task.wait(.5)
+            task.wait(.25)
         end
-        if intermission() and next(players)~=nil then
-            if begin() then finish() end
+        local start=intermission(skipFirst)
+        skipFirst=false
+        if start and next(players)~=nil then
+            local played,why=begin(start=="first")
+            if played then finish() end
+            skipFirst=why=="layout"
         end
     end
 end)
