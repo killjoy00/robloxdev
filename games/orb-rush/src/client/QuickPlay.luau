@@ -143,6 +143,8 @@ function C.create(gui,action)
     local context=UI.card(gui,"Round action",UDim2.new(),UDim2.new()); context.Visible=false
     local open=control(context,"Vote chooser","VOTE",c.selected)
     local watch=control(context,"Spectate","Watch")
+    local jump=control(context,"Jump in","JUMP IN",c.selected); jump.Font=UI.font.display; jump.Visible=false
+    jump.Activated:Connect(function() action:FireServer("jumpIn") end)
     -- Compatibility handles; actual Repeat and Rankings controls are in Profile.
     local auto=control(dock,"Auto join","Repeat off"); auto.Visible=false; auto.Active=false; auto.Selectable=false
     local ranks=control(dock,"Open ranks","Ranks"); ranks.Visible=false; ranks.Active=false; ranks.Selectable=false
@@ -283,7 +285,7 @@ function C.create(gui,action)
         local function put(obj,r) obj.Position=UDim2.fromOffset(r.x,r.y); obj.Size=UDim2.fromOffset(r.w,r.h) end
         put(dock,p.dock); put(panel,p.panel); put(context,p.context)
         shade.BackgroundTransparency=p.compact and .6 or .24 -- lighter dim around the phone ballot
-        open.Size=UDim2.fromScale(1,1); watch.Size=UDim2.fromScale(1,1)
+        open.Size=UDim2.fromScale(1,1)
         self.narrowDock=p.dock.w<340
         status.TextWrapped=true
         self.arrangeHead()
@@ -311,6 +313,17 @@ function C.create(gui,action)
         panel.Visible=voting; shade.Visible=voting
         if client and not voting and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then GuiService.SelectedObject=nil end
         if voting and (not was or self.focusPending) then self.focusPending=false; focus() end
+    end
+    -- Round action row while a round is on: Jump in (when a robot can be
+    -- replaced) with Watch beside it, or Watch on its own.
+    function self.roundActions(canWatch,canJump)
+        jump.Visible=canJump; jump.Active=canJump; jump.Selectable=canJump
+        jump.Size=UDim2.new(.62,-3,1,0)
+        watch.Position=canJump and UDim2.new(.62,3,0,0) or UDim2.new()
+        watch.Size=canJump and UDim2.new(.38,-3,1,0) or UDim2.fromScale(1,1)
+        jump.NextSelectionRight=watch; jump.NextSelectionDown=queue
+        watch.NextSelectionLeft=canJump and jump or nil
+        return canJump and jump or (canWatch and watch or nil)
     end
     function self.setOpen(value)
         self.opened=value==true and self.eligible
@@ -416,7 +429,7 @@ function C.create(gui,action)
     end
     self.dock=dock; self.panel=panel; self.shade=shade; self.context=context; self.queue=queue; self.profile=career; self.open=open; self.close=close
     self.auto=auto; self.footer=footer; self.maps=mapButtons; self.modes=modeButtons; self.status=status
-    self.goal=goal; self.invite=invite; self.locker=locker; self.goals=goals; self.ranks=ranks; self.watch=watch
+    self.goal=goal; self.invite=invite; self.locker=locker; self.goals=goals; self.ranks=ranks; self.watch=watch; self.jump=jump
     return self
 end
 return C

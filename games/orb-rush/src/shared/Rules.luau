@@ -26,6 +26,7 @@ Rules.PickupRadius = 4.4
 Rules.BankRadius = 9
 Rules.Orbs = {cyan = 1, gold = 3, purple = 5}
 Rules.Maps = {"stadium", "sky", "temple", "reactor", "frost", "harbor"}
+Rules.JumpInSeconds=20 -- a late arrival needs at least this much round left
 function Rules.new()
     return {capacity=Rules.Capacity, carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end

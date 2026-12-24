@@ -119,6 +119,7 @@ local round=0
 local endsAt=0
 local scores,participants,bots,votes={}, {}, {}, {}
 local seats,claimSerial,slots={},0,0
+local seatSpawns={} -- seat number -> starting position this round
 local mode,modeVotes,teams,departed="solo",{}, {}, {cyan=0,gold=0}
 local eventMode=Arcade.eventMode(os.time())
 local relayPos,relayUntil=nil,0
@@ -322,7 +323,7 @@ local function stateFor(p,rows,counts)
         phase=phase,playing=playing,inMatch=inMatch,wasParticipant=participants[p.UserId]==p,seconds=seconds,endsAt=endsAt,stage=playing and Rules.stage(seconds) or phase,
         carry=s.carry,bank=s.bank,objective=Arcade.objective(mode,s),fullHauls=s.fullHauls or 0,capacity=Rules.capacity(s),rank=rank,total=#rows,leaders=leaders,
         coopBank=coopBank,coopGoal=coopGoal,power=inMatch and power or nil,powerUntil=inMatch and powerUntil or 0,powerTargets=playing and RushFeatures.targets(map.rush) or nil,teamGoal=teamGoal and {hauls=teamGoal.hauls,count=teamGoal.count,complete=teamGoal.complete} or nil,
-        activeHumans=humanCount(false),activeRobots=(function() local n=0; for _ in pairs(bots) do n+=1 end; return n end)(),queuedHumans=humanCount(true),
+        canJumpIn=RoundRoster.canTakeOver(phase,endsAt-nowTime,scores[p.UserId]~=nil,bots),activeHumans=humanCount(false),activeRobots=(function() local n=0; for _ in pairs(bots) do n+=1 end; return n end)(),queuedHumans=humanCount(true),
         profile=profile,careerReward=phase=="RESULTS" and st.reward or nil,queued=st.queued,autoJoin=st.autoJoin==true,saveStatus=not store and "LOCAL • NO SAVE" or not st.loaded and "LOADING" or (st.saveError and "SAVE RETRY" or (st.loadError and "LOAD UNAVAILABLE" or (st.saving and "SAVING" or (#st.pending>0 and "UNSAVED" or "SAVED")))),
         mapId=mapId,mapName=Arena.Maps[mapId].name,voteStage=phase=="INTERMISSION" and Rules.voteStage(nowTime,mapVoteEndsAt,endsAt,voteOpensAt) or nil,mapChoices=phase=="INTERMISSION" and mapChoices or nil,mapVoteEndsAt=mapVoteEndsAt,lockedMap=lockedMap,counts=counts,vote=votes[p.UserId],mode=mode,modeCounts=modeCounts,modeVote=modeVotes[p.UserId],eventMode=eventMode,rankings=publishProfile and boards:snapshot() or nil,team=teams[p.UserId],teamScores=teamScores,relayPos=relayPos,relayUntil=relayUntil,vaultPos=vaultPos,vaultLeg=vaultLeg,chargePos=chargePos,chargeUntil=chargeUntil,chargeUsed=chargeUsed[p.UserId]==true,activity=st.activity,activityTarget=st.activity and st.activity.start and lobby.activities[st.activity.kind].points[st.activity.order[st.activity.next]] or nil,trial=st.trial,trialTarget=lobby.checkpoints[st.trial.next],trialCount=#lobby.checkpoints,
         tutorial=tutorial,eventName=currentEvent,eventPos=currentPos,eventUntil=eventUntil,eventPreview=phase=="PLAYING" and eventPreview or nil,
@@ -499,12 +500,34 @@ end)
 local function eligible(p,root,t)
     return Movement.eligible(players[p],p,root,t,lose,place)
 end
+-- Everything about a player's own state when they take a seat, at the start or late.
+local function takeSeat(p,st,spawn)
+    Queue.nextRound(st)
+    participants[p.UserId]=p
+    telemetry.onboard(p,st,2) -- auto-join: step 2 is entering the first round
+    if st.finishedMatch or (st.loaded and profileView(st).rounds>0) then telemetry.onboard(p,st,6) end
+    st.roundSpawn=spawn; st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
+    place(p,spawn); carryVisual(p,scores[p.UserId]); syncCosmetics(p,st)
+end
+local function modeObjective(s) return Arcade.objective(mode,s) end
+-- Late arrival takes over a robot. Nothing here yields before the swap is complete.
+local function jumpIn(p,st,t)
+    local taken=table.clone(bots)
+    local robot=RoundRoster.takeOver(scores,seats,teams,departed,bots,p.UserId,phase,endsAt-t,modeObjective)
+    if not robot then return false end
+    reconnects[p.UserId]=nil
+    RushFeatures.dropPower(map.rush,robot)
+    taken[robot].model:Destroy()
+    takeSeat(p,st,seatSpawns[seats[p.UserId]])
+    st.profileRefreshAt=0
+    return true
+end
 actionEvent.OnServerEvent:Connect(function(p,action,arg)
     local st=players[p]
     if not st or type(action)~="string" or #action>20 then return end
     local t=clock()
     if t-(st.actionAt[action] or -100)<.15 then return end
-    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" and action~="browsing" then return end
+    if action~="ready" and action~="vote" and action~="dash" and action~="equip" and action~="queue" and action~="autoJoin" and action~="mode" and action~="activity" and action~="settings" and action~="airJump" and action~="pass" and action~="browsing" and action~="jumpIn" then return end
     st.actionAt[action]=t
     lockArena(t)
     if action=="ready" then
@@ -519,6 +542,8 @@ actionEvent.OnServerEvent:Connect(function(p,action,arg)
             end
         end
         broadcast()
+    elseif action=="jumpIn" then
+        if jumpIn(p,st,t) then broadcast() end
     elseif action=="autoJoin" and type(arg)=="boolean" then
         Queue.setAuto(st,arg,participants[p.UserId]==p)
         broadcast()
@@ -775,17 +800,14 @@ local function begin(first)
         if lap==0 or inward.Magnitude<1 then return base end
         return base+inward.Unit*(4*lap)
     end
+    table.clear(seatSpawns); for i=1,count do seatSpawns[i]=startPos(i) end
     phase="COUNTDOWN"; seconds=Rules.CountdownSeconds; endsAt=clock()+Rules.CountdownSeconds
     for i,p in ipairs(roster) do
         local st=players[p]
         if st then
-            Queue.nextRound(st)
-            participants[p.UserId]=p; scores[p.UserId]=Rules.new(); seats[p.UserId]=i
-            telemetry.onboard(p,st,2) -- auto-join: step 2 is entering the first round
-            if st.finishedMatch or (st.loaded and profileView(st).rounds>0) then telemetry.onboard(p,st,6) end
+            scores[p.UserId]=Rules.new(); seats[p.UserId]=i
             if (ModeRegistry.get(mode).teamPlay) then teams[p.UserId]=Modes.team(i) end
-            st.roundSpawn=startPos(i); st.nextDash=0; st.trial={next=1,best=st.trial.best,finished=0}; st.trialContact=nil; st.activity=nil; st.activityContact=nil
-            place(p,st.roundSpawn); carryVisual(p,scores[p.UserId]); syncCosmetics(p,st)
+            takeSeat(p,st,startPos(i))
         end
     end
     for i=1,math.max(0,Rules.TargetPlayers-#roster) do
@@ -864,16 +886,17 @@ local function finish()
         local st=players[p]; local s=scores[id]
         if st and s then
             telemetry.first(p,st,"first_round",mode,humanCount(false),mapId)
-            telemetry.onboard(p,st,5); st.finishedMatch=true
+            local late=s.late==true
+            if not late then telemetry.onboard(p,st,5); st.finishedMatch=true end
             local before=profileView(st)
             local day,week=Career.periods(os.time())
             local season=Career.season(os.time())
-            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=table.find(winners,id)~=nil,day=day,week=week,season=season,mode=mode,map=mapId}
+            local entry={kind="round",id=session..":"..round,score=table.clone(s),won=not late and table.find(winners,id)~=nil,late=late or nil,day=day,week=week,season=season,mode=mode,map=mapId}
             local after=Profile.applyOperation(before,entry)
             table.insert(st.pending,entry)
             earnBadges(p,st,BadgeAwards.finish(entry.won,after))
             st.profileRefreshAt=0
-            st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,score=s.bank}
+            st.reward={xp=Career.xp(after)-Career.xp(before),missionXP=after.challengeXP-before.challengeXP,level=Career.progress(after).level,leveled=Career.progress(after).level>Career.progress(before).level,unlocks=Career.unlockedBetween(before,after),won=entry.won,late=late,score=s.bank}
             syncCosmetics(p,st); saveWorker(st)
         end
     end
@@ -882,7 +905,8 @@ local function finish()
             Queue.nextRound(st)
             local root=rootFor(p)
             local travel=root and st.roundSpawn and (root.Position-st.roundSpawn).Magnitude or nil
-            if Queue.idle(st,scores[p.UserId],travel) then fx:FireClient(p,"satOut") end
+            local s=scores[p.UserId]
+            if not (s and s.late) and Queue.idle(st,s,travel) then fx:FireClient(p,"satOut") end
             carryVisual(p,nil); place(p,lobbyPos(p))
         end
     end

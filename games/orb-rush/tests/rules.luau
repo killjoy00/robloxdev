@@ -1412,3 +1412,89 @@ do
     assert(slow.earn(mid,9,"a") and not slow.earn(mid,9,"a") and #held==1)
     print("ORB_BADGE_RULES_PASS")
 end
+
+-- Jump in: a late arrival takes a robot's seat. One robot, one player, no
+-- points moved to the newcomer and none lost or copied in any mode.
+do
+    local Roster=require("../src/shared/RoundRoster")
+    local Rules=require("../src/shared/Rules")
+    local Modes=require("../src/shared/Modes")
+    local Arcade=require("../src/shared/Arcade")
+    local Scoring=require("../src/shared/RoundScoring")
+    local Registry=require("../src/shared/ModeRegistry")
+    local function match(mode)
+        local m={scores={},seats={},teams={},departed={cyan=0,gold=0},bots={}}
+        for seat,id in ipairs({101,-1,-2,-3,-4,-5}) do
+            local s=Rules.new(); s.bank=id>0 and 40 or 10-id*7; s.fullHauls=id>0 and 2 or -id; s.carry=5; s.collected=30
+            m.scores[id]=s; m.seats[id]=seat; if id<0 then m.bots[id]={} end
+            if Registry.get(mode).teamPlay then m.teams[id]=Modes.team(seat) end
+        end
+        function m.take(id,left,phase)
+            return Roster.takeOver(m.scores,m.seats,m.teams,m.departed,m.bots,id,phase or "PLAYING",left or 60,function(s) return Arcade.objective(mode,s) end)
+        end
+        function m.count() local n=0; for _ in pairs(m.scores) do n+=1 end; return n end
+        return m
+    end
+    for _,mode in ipairs(Arcade.ModeOrder) do
+        local m=match(mode); local team=Registry.get(mode).teamPlay
+        local before=team and Modes.totals(m.scores,m.teams,m.departed)
+        local human=table.clone(m.scores[101]); local others={}
+        for id,s in pairs(m.scores) do others[id]=s.bank end
+        local robot=m.take(202)
+        assert(robot and robot<0 and not m.scores[robot] and not m.bots[robot] and not m.seats[robot] and not m.teams[robot])
+        local s=m.scores[202]
+        assert(s.bank==0 and s.carry==0 and s.collected==0 and s.fullHauls==0 and Rules.capacity(s)==Rules.Capacity and s.late==true)
+        assert(m.count()==6 and m.scores[101].bank==human.bank and m.scores[101].carry==human.carry)
+        for id,bank in pairs(others) do if id~=robot then assert(m.scores[id].bank==bank) end end
+        if team then
+            local after=Modes.totals(m.scores,m.teams,m.departed)
+            assert(after.cyan==before.cyan and after.gold==before.gold,"team total moved in "..mode)
+            -- One human on cyan already, so the newcomer evens up gold.
+            assert(m.teams[101]~=m.teams[202])
+        else
+            assert(robot==-1 and m.departed.cyan==0 and m.departed.gold==0) -- lowest score goes first
+        end
+        -- Same seat, seats still unique.
+        local used={}; for _,seat in pairs(m.seats) do assert(not used[seat]); used[seat]=true end; assert(#used==6)
+        -- Two players asking at once get different robots; asking twice does nothing.
+        local second=m.take(303); assert(second and second~=robot and m.count()==6 and not m.take(202) and not m.take(101))
+        assert(m.take(304) and m.take(305) and m.take(306) and next(m.bots)==nil)
+        assert(not m.take(307) and not m.scores[307] and m.count()==6)
+        if team then local last=Modes.totals(m.scores,m.teams,m.departed); assert(last.cyan==before.cyan and last.gold==before.gold) end
+    end
+    -- Exactly one robot left, two players: the second gets nothing.
+    local m=match("solo"); for id in pairs(m.bots) do if id~=-3 then m.bots[id]=nil; m.scores[id]=nil; m.seats[id]=nil end end
+    assert(m.take(1)==-3 and m.take(2)==nil and m.scores[2]==nil and m.seats[2]==nil)
+    -- The end of the round, and every phase that is not play.
+    m=match("solo")
+    assert(not m.take(1,19.99) and not m.take(1,0) and not m.take(1,-1) and m.count()==6 and not m.scores[1])
+    for _,phase in ipairs({"WAITING","INTERMISSION","COUNTDOWN","RESULTS"}) do assert(not m.take(1,60,phase)) end
+    assert(m.take(1,20) and Roster.canTakeOver("PLAYING",20,false,m.bots) and not Roster.canTakeOver("PLAYING",20,true,m.bots) and not Roster.canTakeOver("PLAYING",60,false,{}))
+    -- A reconnecting player's seat is not on offer, and late survives a drop-out.
+    m=match("solo"); local receipts={}
+    Roster.leave(m.scores,m.seats,m.teams,m.departed,receipts,101,3,"PLAYING",10,{spawn=1})
+    for id=1,5 do assert(m.take(id) and m.seats[id]~=1) end
+    assert(not m.take(6))
+    local back=Roster.rejoin(m.scores,m.seats,m.teams,m.departed,receipts,101,3,"PLAYING",20,true)
+    assert(back and m.seats[101]==1 and m.scores[101].bank==40 and not m.scores[101].late)
+    m.scores[2].bank=9
+    Roster.leave(m.scores,m.seats,m.teams,m.departed,receipts,2,3,"PLAYING",30,{spawn=1})
+    assert(Roster.rejoin(m.scores,m.seats,m.teams,m.departed,receipts,2,3,"PLAYING",31,true) and m.scores[2].late and m.scores[2].bank==9)
+    -- Points only: XP points, orbs, deposits, seasons and those goals count.
+    -- No round, win, best, leaderboard score, match goal or arena.
+    local C=require("../src/shared/Career")
+    local score=Rules.new(); score.bank=33; score.collected=20; score.deposits=4; score.largest=12; score.late=true
+    for _,mode in ipairs(Arcade.ModeOrder) do
+        local entry={kind="round",id="late-"..mode,score=score,won=true,late=true,day=5,week=2,season=8,mode=mode,map="sky"}
+        local p=P.applyOperation(P.normalize({rounds=2,wins=1,best=20,soloBest=20,points=100}),entry)
+        assert(p.points==133 and p.orbs==20 and p.deposits==4 and p.largest==12)
+        assert(p.rounds==2 and p.wins==1 and p.best==20 and p.soloBest==20 and next(p.soloWeeks)==nil and next(p.arenas)==nil)
+        assert(p.daily["5"].rounds==0 and p.daily["5"].points==33 and p.weekly["2"].orbs==20 and p.seasonPoints["8"]==33)
+        assert(C.xp(p)-p.challengeXP-C.xp(P.normalize({rounds=2,wins=1,points=100}))==33,"a late round is worth its points only")
+        assert(P.applyOperation(p,entry).points==133)
+        entry=table.clone(entry); entry.late=nil; entry.id="full-"..mode
+        local full=P.applyOperation(p,entry); assert(full.rounds==3 and full.wins==2 and full.best==33 and full.arenas.sky and full.daily["5"].rounds==1)
+    end
+    assert(Scoring and Rules.JumpInSeconds==20)
+    print("ORB_JUMP_IN_PASS")
+end

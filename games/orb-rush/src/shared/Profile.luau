@@ -77,12 +77,16 @@ function Profile.normalize(raw)
     end
     return p
 end
-function Profile.apply(raw, receipt, score, won)
+-- late: a round joined partway counts its points, orbs and deposits, but is not
+-- a match: no round, win or personal best (docs/late-join.md).
+function Profile.apply(raw, receipt, score, won, late)
     local p=Profile.normalize(raw)
     if table.find(p.receipts,receipt) then return p end
-    p.rounds += 1
-    if won then p.wins += 1 end
-    p.best=math.max(p.best,integer(score.bank))
+    if not late then
+        p.rounds += 1
+        if won then p.wins += 1 end
+        p.best=math.max(p.best,integer(score.bank))
+    end
     p.points+=integer(score.bank)
     p.orbs+=integer(score.collected)
     p.deposits+=integer(score.deposits)
@@ -127,13 +131,13 @@ function Profile.applyOperation(raw,entry)
         return p
     end
     if table.find(p.receipts,entry.id) then return p end
-    local result=Profile.apply(p,entry.id,entry.score,entry.won)
-    if table.find(Rules.Maps,entry.map) then result.arenas[entry.map]=true end
+    local result=Profile.apply(p,entry.id,entry.score,entry.won,entry.late)
+    if not entry.late and table.find(Rules.Maps,entry.map) then result.arenas[entry.map]=true end
     if entry.day~=nil and entry.week~=nil then
-        result.challengeXP+=Career.recordChallenges(result,"daily",entry.day,entry.score)
-        result.challengeXP+=Career.recordChallenges(result,"weekly",entry.week,entry.score)
+        result.challengeXP+=Career.recordChallenges(result,"daily",entry.day,entry.score,entry.late)
+        result.challengeXP+=Career.recordChallenges(result,"weekly",entry.week,entry.score,entry.late)
     end
-    if (ModeRegistry.get(entry.mode).soloRanked) then
+    if not entry.late and (ModeRegistry.get(entry.mode).soloRanked) then
         result.soloBest=math.max(result.soloBest,integer(entry.score.bank))
         if type(entry.week)=="number" and entry.week>=0 and entry.week==math.floor(entry.week) then
             local newest=entry.week
