@@ -156,7 +156,7 @@ for _,name in ipairs(F.Screens) do
         else assert(not s.settled and s.profile.cores==0 and not s.profile.firstFlightSeen) end
         if name=="Training beam" then assert(s.run.phase=="guide" and s.run.beam>0) end
         if name=="Training draft" then assert(s.run.phase=="draft" and #s.run.offers==3) end
-        if name=="First Flight" then assert(s.run.phase=="guide" and s.run.guideBeat=="autopilot") end
+        if name=="First Flight" then assert(s.run.phase=="combat" and s.run.guideBeat=="autopilot") end
     else assert(s.profile.cores==25 and s.profile.firstFlightSeen) end
     if name=="Recovery" or name=="Ship docking" then assert(previous and previous.phase=="ended" and not s.run) end
     if name=="Upgrade draft" then assert(s.run.phase=="draft" and #s.run.offers==4) end
@@ -164,4 +164,5 @@ for _,name in ipairs(F.Screens) do
     if name=="Paused build" or name=="Damage dealt" or name=="Damage taken" then assert(s.run.phase=="paused" and s.run.results) end
 end
 print("Player experience: 15 safe-area device layouts, four modal types, 30 touch-sized training layouts, continuous cinematic routes, 16 Studio fixture screens passed")
+require("./arrival")
 return true

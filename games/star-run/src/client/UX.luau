@@ -125,6 +125,13 @@ local function drawIcon(c,strokes,color)
         if o:IsA("Path2D") then o.Color3=color else o.BackgroundColor3=color end
     end
 end
+-- One upgrade icon on its own, for the run card.
+function UX.icon(parent,r,id,color,z)
+    local art=Instance.new("Frame");art.BackgroundTransparency=1;art.ZIndex=z
+    art.Position=UDim2.fromOffset(r.x,r.y);art.Size=UDim2.fromOffset(r.w,r.h);art.Parent=parent
+    drawIcon({plate=art,art=art},Icons.get(id),color)
+    return art
+end
 -- Lays out one card at this width and returns the height it needs.
 local function fitCard(b,c,width,tall)
     local d=c.data

@@ -17,7 +17,7 @@ local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Achievements=require(shared:WaitForChild("Achievements"))
 local Panels={}
-Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,shop=true,hangar=true,preferences=true,intelligence=true,coop=true,observatory=true,identity=true,graphics=true}
+Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,shop=true,hangar=true,preferences=true,intelligence=true,coop=true,convoyOffer=true,observatory=true,identity=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY",campaign="CAMPAIGN",endless="ENDLESS",hop="GRAVITY HOP",coop="CONVOY"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -374,6 +374,10 @@ function Panels.render(client,kind)
             end
             if q.joined then table.insert(options,opt("LEAVE CONVOY",function() send("coopLeave") end)) end
         end
+    elseif kind=="convoyOffer" then
+        title="FLY WITH FRIENDS"
+        body="You beat World 1! Bring up to 3 friends on your next run. Everyone flies their own ship in a Convoy."
+        options={opt("OPEN CONVOY",function() open("coop") end),opt("NOT NOW",function() client:close() end)}
     elseif kind=="observatory" then
         title="OBSERVATION DECK";body="Good spot to watch other players launch."
         options={opt("LEADERBOARDS",function() open("boards") end),opt("STRANGE SIGNAL",function() open("secret") end),opt("STATION MAP",function() open("map") end)}

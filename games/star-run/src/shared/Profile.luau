@@ -49,6 +49,14 @@ function Profile.clean(v)
         while #p.receipts>48 do table.remove(p.receipts,1) end
     end
     Career.clean(p,v)
+    -- One Convoy invite, owed after a first World 1 win. Pilots who had already
+    -- won, or already flown a Convoy, before this was added are never asked.
+    if v.convoyOffer=="due" or v.convoyOffer=="done" then p.convoyOffer=v.convoyOffer
+    else
+        local won=p.stats.maxWorld>=1 or p.bestCoop>0
+        for _,row in pairs(p.dailyRecords) do won=won or row.world>=1 end
+        if won then p.convoyOffer="done" end
+    end
     return p
 end
 function Profile.apply(old,operation,id,value)
@@ -74,9 +82,14 @@ function Profile.apply(old,operation,id,value)
         local pay=type(value)=="table" and Career.daily(p,value,id)
         if type(pay)~="number" then return nil end
         p.cores=math.min(10000000,p.cores+pay)
+        if value.record.world>=1 then p.convoyOffer=p.convoyOffer or "due" end
     elseif operation=="coopReward" then
         if type(value)~="table" or not bounded(value.cores,80) or not value.record or value.record.mode~="coop" or not Career.record(p,value,id,value.cores) then return nil end
         p.cores=math.min(10000000,p.cores+value.cores)
+        p.convoyOffer="done"
+    elseif operation=="convoyOffer" then
+        if value~=true or p.convoyOffer~="due" then return nil end
+        p.convoyOffer="done"
     elseif operation=="hopRecord" then
         if not bounded(value,60000) or value<1000 then return nil end
         if p.bestHop==0 or value<p.bestHop then p.bestHop=value end
@@ -94,6 +107,7 @@ function Profile.apply(old,operation,id,value)
             if not bounded(kills,100000) then return nil end
             p.stats.finishedRuns=math.min(cumulative.finishedRuns,p.stats.finishedRuns+1)
             p.stats.totalKills=math.min(cumulative.totalKills,p.stats.totalKills+kills)
+            if value.maxWorld>=1 then p.convoyOffer=p.convoyOffer or "due" end
             if value.maxWorld>=1 then p.stats.clearedRuns=math.min(cumulative.clearedRuns,p.stats.clearedRuns+1) end
             Rival.settle(p,id,value.rivalResult)
             if value.record and not Career.record(p,value,id,cores) then return nil end

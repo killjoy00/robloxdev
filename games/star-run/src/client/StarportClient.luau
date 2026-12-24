@@ -52,6 +52,11 @@ function Client.new(root,openExisting,send,settings,cue)
     -- Cover the station behind the top bar and notch insets during a flight.
     self.backdrop=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarRunBackdrop",ResetOnSpawn=false,DisplayOrder=5,ScreenInsets=Enum.ScreenInsets.None,Enabled=false})
     new("Frame",self.backdrop,{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(7,13,28),BorderSizePixel=0})
+    -- Covers the menus while the save loads, so a new pilot's first sight is the fight.
+    self.cover=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarRunLoading",ResetOnSpawn=false,DisplayOrder=30,ScreenInsets=Enum.ScreenInsets.None})
+    local sheet=new("Frame",Fit.attach(self.cover),{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(7,13,28),BorderSizePixel=0,Active=true})
+    text(sheet,UDim2.new(.1,0,.5,-46),UDim2.new(.8,0,0,46),"Star/Run",cyan,38)
+    text(sheet,UDim2.new(.1,0,.5,6),UDim2.new(.8,0,0,28),"Loading your ship...",white,18,Enum.Font.SourceSans)
     local gui=new("ScreenGui",Players.LocalPlayer:WaitForChild("PlayerGui"),{Name="StarportOneHUD",ResetOnSpawn=false,DisplayOrder=15,Enabled=false})
     self.gui=gui
     local canvas=Fit.attach(gui)
@@ -164,6 +169,7 @@ function Client:visibility()
     local s=self.state
     local loading=not s or s.loading or s.blocked
     local flight=s and s.run~=nil
+    self.cover.Enabled=not s or s.loading==true or (flight and s.run.firstFlight==true and s.unsavedStart==true and s.busy==true)
     local inPort=not loading and not flight
     local cinema=self.transition~=nil
     -- The flight screen covers the station, so its scenery is not drawn then.
@@ -621,6 +627,11 @@ function Client:update(s)
             self.inviteHandled=true
             self:openCustom("coop")
         end
+        -- Waits for the ride home to finish, and never covers another panel.
+        if s.convoyOffer and not self.offerHandled and self.convoy.Visible and not self.transition and not self.custom and not self.panel then
+            self.offerHandled=true
+            self:openCustom("convoyOffer")
+        end
         local starter=Progression.starter(s.profile,Meta)
         self.nextStep.Visible=Layout.available(s) and s.profile.firstFlightSeen==true
         self.nextStep.Text=starter and ((starter.id=="hull" and "Hull" or starter.id=="damage" and "Weapons" or "Shield").." · "..starter.cost.." Cores") or "Upgrades"
@@ -692,7 +703,7 @@ function Client:tick(dt)
             if t.sent and self.transition==t and self.clock-t.sent>9 and not (self.state and self.state.busy) then
                 self:cleanup();self.tip.Text="The run didn't start. Try again.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
             end
-        elseif done then self:cleanup();self:visibility() end
+        elseif done then self:cleanup();self:visibility();if self.state and self.state.convoyOffer and not self.offerHandled then self:update(self.state) end end
     end
     self:inspectionTick(dt)
     self.nav:update(dt,self.hud.Visible)
