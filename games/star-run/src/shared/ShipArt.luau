@@ -6,6 +6,7 @@ local Career=require(RS:WaitForChild("Shared"):WaitForChild("Career"))
 local Identity=Career.Identity
 local Expeditions=require(RS:WaitForChild("Shared"):WaitForChild("Expeditions"))
 local Continuation=require(RS:WaitForChild("Shared"):WaitForChild("Continuation"))
+local Endless=Continuation.Endless
 local function color(rgb) return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
 local function make(parent,class,size,tint,cf,material,transparency)
     local p=Instance.new(class or "Part")
@@ -179,7 +180,10 @@ local function build(kind,shipId,worldIndex)
     local friendly=player or kind=="escort"
     local boss=Campaign.isBoss(kind) and Hulls.Boss[kind] or nil
     local spec=Campaign.Ships[shipId or "vanguard"] or Campaign.Ships.vanguard
-    local stage=enemyWorld[kind] or worldIndex or 1
+    -- Scenes above 5 are Endless areas, where bosses are Ascendant.
+    local area=worldIndex and worldIndex>5 and Endless.Areas[worldIndex-5] or nil
+    local ascendant=boss and area
+    local stage=enemyWorld[kind] or area and 1 or worldIndex or 1
     local accent=friendly and color(player and spec.color or {102,255,209}) or (stage==1 and Color3.fromRGB(255,104,99) or color((stage==5 and Continuation.Archive or Campaign.Worlds[stage]).color))
     local scale=player and 1.19 or (kind=="escort" and .47 or hostileScale(kind))
     if kind=="boulder" then
@@ -198,6 +202,11 @@ local function build(kind,shipId,worldIndex)
         tints={A=Color3.fromRGB(128,108,66),B=Color3.fromRGB(62,56,50),L=Color3.fromRGB(226,208,160)}
     else
         tints={A=Color3.fromRGB(84,62,82):Lerp(accent,.34),B=Color3.fromRGB(44,36,56):Lerp(accent,.16),L=Color3.fromRGB(206,186,192):Lerp(accent,.22)}
+    end
+    if ascendant then
+        -- Black armor with gold edges and the area's own glow.
+        accent=color(area.color)
+        tints={A=Color3.fromRGB(52,46,62):Lerp(accent,.10),B=Color3.fromRGB(26,23,34),L=Color3.fromRGB(238,190,92)}
     end
     tints.K=black;tints.N=accent;tints.W=white;tints.G=Color3.fromRGB(38,92,138)
     -- The core stays unrotated so PivotTo(heading) points hostile noses at the player.
@@ -232,6 +241,16 @@ local function build(kind,shipId,worldIndex)
             mounted("BossCharge",.13,.34,z2-.06,accent,neon)
         end
     end
+    if ascendant then
+        -- A crown of blades around the hull. Drawn in hull units, so it fits every boss.
+        for side=-1,1,2 do
+            for i,v in ipairs({{1.15,-1.75,.42,1.5},{2.05,-1.15,.95,1.25},{2.55,-.15,1.45,1.05},{2.35,.95,2.0,.95}}) do
+                local at=frame*CFrame.new(Vector3.new(side*v[1],-.12,v[2])*scale)*CFrame.Angles(0,-side*v[3],0)
+                make(m,"WedgePart",Vector3.new(.10,.34,v[4])*scale,tints.L,at*CFrame.Angles(0,0,math.pi/2),plastic).Name="Crown"
+                make(m,"Part",Vector3.new(.07,.10,v[4]*.72)*scale,accent,at*CFrame.new(0,.12*scale,.08*scale),neon).Name="Crown light"
+            end
+        end
+    end
     if player then
         for _,p in ipairs(m:GetChildren()) do
             if p:IsA("BasePart") then
@@ -253,7 +272,8 @@ function Art.ship(parent,kind,shipId,worldIndex,low)
     local m
     if kind=="player" then m=build(kind,shipId,worldIndex)
     else
-        local key=kind..":"..(enemyWorld[kind] or worldIndex or 1)..(low and ":low" or "")
+        local look=worldIndex and worldIndex>5 and (Campaign.isBoss(kind) and worldIndex or enemyWorld[kind] or 1) or enemyWorld[kind] or worldIndex or 1
+        local key=kind..":"..look..(low and ":low" or "")
         local template=templates[key]
         if not template then
             template=build(kind,shipId,worldIndex);templates[key]=template
@@ -375,6 +395,11 @@ Art.Palettes={
     {bg={36,12,8},ambient={112,70,52},light={255,214,168},star={255,178,102},debris={82,60,54},planet={96,50,8},stars=0,rocks=false},
     {bg={5,3,12},ambient={66,46,96},light={226,196,255},star={193,144,251},debris={50,38,78},planet={96,34,128},stars=.35,rocks=false},
     {bg={15,18,22},ambient={90,83,72},light={242,212,155},star={224,208,171},debris={83,85,76},planet={42,65,65}},
+    -- Endless areas.
+    {bg={26,9,14},ambient={96,72,76},light={255,214,200},star={240,150,140},debris={112,84,88},planet={86,58,62},stars=.6,rocks=false},
+    {bg={4,24,26},ambient={62,100,92},light={214,255,232},star={170,255,214},debris={26,92,132},planet={14,96,74},stars=.8,rocks=false},
+    {bg={20,9,13},ambient={104,82,70},light={255,232,190},star={255,216,160},debris={58,42,46},planet={176,44,24},stars=.4,rocks=false},
+    {bg={7,6,16},ambient={78,66,104},light={240,222,255},star={214,196,255},debris={255,176,112},planet={118,48,150},stars=1,rocks=false},
 }
 function Art.applyPalette(viewport,index,destination)
     local p=Art.Palettes[index]
@@ -542,10 +567,121 @@ scenery[4]=function(folder,items,p,accent,rng)
         end
     end)
 end
+-- Endless areas. Each sits far below the fight and stays darker than any ship.
+-- Ship Graveyard: the campaign's bosses, dead and drifting, over a broken moon.
+scenery[6]=function(folder,items,p,accent,rng)
+    local bg,steel,rock=color(p.bg),color(p.debris),color(p.planet)
+    for i=1,3 do
+        local x,z=rng:NextNumber(-26,26),rng:NextNumber(-30,18)
+        for shell=1,7 do sphere(make(folder,"Part",Vector3.new(46-shell*5,.05,32-shell*3.6),accent,CFrame.new(x,-38+shell*.1,z),neon,.982)) end
+    end
+    -- The moon is split in two, with rubble in the gap.
+    for side=-1,1,2 do
+        local at=CFrame.new(-21+side*7.5,-30,-15+side*2)*CFrame.Angles(0,.35,0)
+        sphere(make(folder,"Part",Vector3.new(23,6,27),rock:Lerp(bg,side<0 and .15 or .30),at,Enum.Material.Slate))
+        for i=1,5 do sphere(make(folder,"Part",Vector3.new(4.4-i*.4,.3,3.8-i*.3),rock:Lerp(black,.45),at*CFrame.new(rng:NextNumber(-6,6),2.7,rng:NextNumber(-8,8)),plastic)) end
+        for i=1,6 do make(folder,"Part",Vector3.new(.7,.1,3.4),accent:Lerp(bg,.72),at*CFrame.new(-side*(9.6-math.abs(i-3.5)*.55),2.2,(i-3.5)*3.5)*CFrame.Angles(0,side*(i-3.5)*.10,0),neon) end
+    end
+    for i=1,16 do boulder(folder,rng,rng:NextNumber(.6,1.5),rock:Lerp(bg,.25)):PivotTo(CFrame.new(-21+rng:NextNumber(-3,3),-24,-32+i*2.2)*CFrame.Angles(0,i,0)) end
+    for i,v in ipairs({{"boss2",22,-20,5.4,.7},{"boss",-17,13,4.8,-2.2},{"boss3",25,13,4.6,2.6},{"boss4",3,-33,4.4,-.5}}) do
+        derelict(folder,v[1],CFrame.new(v[2],-19-i,v[3])*CFrame.Angles(-.16,v[5],.10),v[4],steel:Lerp(bg,.62),bg:Lerp(steel,.10))
+    end
+    local kinds={"carrier","gunship","echo_carrier","interceptor","forge_turret","sniper"}
+    for i=1,12 do
+        local side=i%2==0 and 1 or -1
+        local m=derelict(folder,kinds[i%#kinds+1],identity,rng:NextNumber(1.5,2.6),steel:Lerp(bg,.50),bg:Lerp(steel,.15));m.WorldPivot=identity
+        table.insert(items,{part=m,x=side*rng:NextNumber(9,34),y=-10-i%3,z=-50+(i*37%90),angle=i*1.3,spin=rng:NextNumber(-.16,.16),speed=rng:NextNumber(1.8,3.2),tilt=CFrame.Angles(rng:NextNumber(-.3,.3),0,rng:NextNumber(-.3,.3))})
+    end
+end
+-- Green Nebula: northern lights that drift past, with crystal-studded rocks in front.
+scenery[7]=function(folder,items,p,accent,rng)
+    local bg,deep,blue=color(p.bg),color(p.planet),color(p.debris)
+    for i=1,5 do
+        local x,z=rng:NextNumber(-34,34),rng:NextNumber(-34,24)
+        for shell=1,7 do sphere(make(folder,"Part",Vector3.new(50-shell*6,.05,36-shell*4.4),i%2==0 and deep or blue,CFrame.new(x,-40+i*.8+shell*.1,z)*CFrame.Angles(0,i*.6,0),neon,.955)) end
+    end
+    for band=1,3 do
+        local m=cluster(folder,"Curtain");local phase=band*1.7
+        for i=-20,19 do
+            local function wave(k) return math.sin(k*.42+phase)*4.2+math.sin(k*.17+phase*2)*3 end
+            local a,b=Vector3.new(i*5.4,0,wave(i)),Vector3.new((i+1)*5.4,0,wave(i+1))
+            local at=CFrame.lookAt((a+b)*.5,b);local length=(b-a).Magnitude+.25
+            local tint=accent:Lerp(blue,(math.sin(i*.4+phase)+1)*.35)
+            -- Solid shades that fade to the background, so the joins between pieces don't show.
+            for layer=1,7 do make(m,"Part",Vector3.new(1.2,.05,length),tint:Lerp(bg,.57+layer*.055),at+Vector3.new(0,-layer*.12,-(layer-1)*.92),neon) end
+        end
+        m.WorldPivot=identity
+        table.insert(items,{part=m,x=0,y=-24-band*2,z=-52+band*33,angle=band%2==0 and .16 or -.12,spin=0,speed=1.5+band*.25,tilt=identity,last=50,span=100})
+    end
+    for i=1,14 do
+        local side=i%2==0 and 1 or -1
+        local s=rng:NextNumber(1.0,2.4);local m=boulder(folder,rng,s,deep:Lerp(bg,.45))
+        for k=1,4 do
+            local size=s*rng:NextNumber(.45,.85)
+            local at=CFrame.new(rng:NextNumber(-.5,.5)*s,.75*s,rng:NextNumber(-.5,.5)*s)*CFrame.Angles(0,k*1.9+i,0)*CFrame.Angles(0,0,math.pi/4)
+            make(m,"Part",Vector3.new(.20*size,.20*size,size*1.5),accent:Lerp(bg,.30+k*.08),at,plastic)
+        end
+        table.insert(items,{part=m,x=side*rng:NextNumber(12,34),y=-9-i%3,z=-48+(i*41%90),angle=i,spin=rng:NextNumber(-.18,.18),speed=rng:NextNumber(2.2,3.6),tilt=CFrame.Angles(.2,0,.1)})
+    end
+end
+-- Dying Sun: a dark red giant fills one side of the sky. Kept dim so shots stand out.
+scenery[8]=function(folder,items,p,accent,rng)
+    local bg,rock,ember=color(p.bg),color(p.debris),color(p.planet)
+    local x,z,r=-33,-19,30
+    local function disc(radius,y,tint,alpha) sphere(make(folder,"Part",Vector3.new(radius*2,.2,radius*2),tint,CFrame.new(x,y,z),neon,alpha)) end
+    for i=1,12 do disc(r*(1.9-i*.07),-48+i*.2,bg:Lerp(ember,i*.014)) end
+    for i=1,14 do disc(r*(1.02-i*.05),-44+i*.2,bg:Lerp(ember:Lerp(accent,math.max(0,i-7)/7*.12),.27+i*.018)) end
+    -- Cracks where the surface is cooling.
+    for i=1,26 do
+        local a,d=i*2.39996,r*(.20+.70*((i*7)%13)/13)
+        local at=CFrame.new(x+math.sin(a)*d,-40.5,z+math.cos(a)*d)*CFrame.Angles(0,a+1.2,0)
+        for k=0,2 do
+            at=at*CFrame.Angles(0,rng:NextNumber(-.7,.7),0)
+            local long=rng:NextNumber(1.6,3.4)
+            make(folder,"Part",Vector3.new(.55-k*.14,.1,long),bg:Lerp(ember,.16),at*CFrame.new(0,0,-long*.5),neon)
+            at=at*CFrame.new(0,0,-long*.94)
+        end
+    end
+    -- Embers blowing off the sun, and rocks lit from its side.
+    for i=1,16 do
+        local e=make(folder,"Part",Vector3.new(.16,.06,rng:NextNumber(.8,2.0)),ember:Lerp(accent,.25),identity,plastic,.25)
+        table.insert(items,{part=e,x=rng:NextNumber(-30,34),y=-14-i%4,z=-50+(i*29%92),angle=rng:NextNumber(-.5,-.2),spin=0,speed=rng:NextNumber(6,10),tilt=identity})
+    end
+    for i=1,16 do
+        local side=i%3==0 and -1 or 1
+        local m=boulder(folder,rng,rng:NextNumber(1.1,3.2),rock:Lerp(bg,rng:NextNumber(.10,.40)))
+        table.insert(items,{part=m,x=side*rng:NextNumber(9,36),y=-9-i%4,z=-50+(i*37%92),angle=i*.8,spin=rng:NextNumber(-.2,.2),speed=rng:NextNumber(2.4,4.4),tilt=CFrame.Angles(rng:NextNumber(-.3,.3),0,rng:NextNumber(-.3,.3))})
+    end
+end
+-- Black Hole: a bright, tilted ring around nothing, with rocks being pulled in.
+scenery[9]=function(folder,items,p,accent,rng)
+    local bg,violet,gold=color(p.bg),color(p.planet),color(p.debris)
+    local at=CFrame.new(13,-36,-13)*CFrame.Angles(0,-.45,0)
+    local function oval(rx,rz,y,tint,alpha,mat) sphere(make(folder,"Part",Vector3.new(rx*2,.2,rz*2),tint,at*CFrame.new(0,y,0),mat or neon,alpha)) end
+    for i=1,6 do oval(40-i*2.4,24-i*1.4,-3+i*.15,violet,.955) end
+    for i=1,11 do local u=i/11;oval(33-i*1.55,17.5-i*.72,-1+i*.12,violet:Lerp(gold,u):Lerp(bg,.72-u*.22),i<4 and .55 or 0) end
+    -- Gaps in the ring, so it reads as spinning gas instead of a flat plate.
+    for i=1,54 do
+        local a=i*2.39996;local d=.62+.36*((i*7)%10)/10
+        local x,z=math.sin(a)*32*d,math.cos(a)*17*d
+        make(folder,"Part",Vector3.new(.30+(i%3)*.16,.05,3.2+(i%4)*1.5),i%3==0 and gold:Lerp(white,.25):Lerp(bg,.30) or bg:Lerp(violet,.30),at*CFrame.new(x,.6,z)*CFrame.Angles(0,math.atan2(math.cos(a)*32,-math.sin(a)*17),0),neon,.25)
+    end
+    oval(13.9,10.35,.8,gold:Lerp(white,.25):Lerp(bg,.30),0);oval(13.4,9.9,1.0,Color3.fromRGB(0,0,0),0)
+    for i=1,18 do
+        local side=i%2==0 and 1 or -1
+        local m=boulder(folder,rng,rng:NextNumber(.7,2.4),violet:Lerp(bg,rng:NextNumber(.45,.70)))
+        table.insert(items,{part=m,x=side*rng:NextNumber(9,34),y=-10-i%3,z=-50+(i*37%92),angle=i,spin=rng:NextNumber(-.5,.5),speed=rng:NextNumber(3.4,6),tilt=CFrame.Angles(rng:NextNumber(-.4,.4),0,rng:NextNumber(-.4,.4))})
+    end
+end
+-- Scenes 6 to 9 are Endless areas; 5 is the Archive.
+local function sceneColor(index)
+    if index==5 then return Continuation.Archive.color end
+    return index>5 and Endless.Areas[index-5].color or Campaign.Worlds[index].color
+end
 function Art.scene(parent,index,destination)
     local folder=Instance.new("Folder"); folder.Name="World environment"
     local p=Art.Palettes[index];local rng=Random.new(index*71+7)
-    local accent=color((index==5 and Continuation.Archive or Campaign.Worlds[index]).color)
+    local accent=color(sceneColor(index))
     local bg,debris,surface=color(p.bg),color(p.debris),color(p.planet)
     local items={}
     local hull=debris:Lerp(bg,.68);local glow=accent:Lerp(bg,.74)

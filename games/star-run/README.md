@@ -153,3 +153,12 @@ The Starport is built from three server modules: `StarportKit` (shapes, lamps, s
 - **Daily streak:** the first finished Daily each UTC day adds 25, 50, 75, 100, 150, 200, then 300 Cores. A missed day goes back to day 1. The streak is worked out from `dailyRecords`, not stored separately. Seven days in a row unlocks Streak paint.
 - **Kill count:** `destroyed` counts every enemy ship destroyed and is what players see. `kills` still counts only the ones that pay, and drives Cores, XP and score.
 - **Skip intro** during First Flight starts a real run.
+
+### Endless
+
+- **`Endless.luau`** holds everything that is only in Endless: four areas, mixed groups, boss attacks and the difficulty numbers (`E.Scale`). The campaign, Daily and Convoy don't use it.
+- **Difficulty:** every sector is a fixed step harder than the last. A sector is 42 seconds of waves and then the boss.
+- **Ascendant bosses** fight in three phases. A boss can't drop past a phase until its special attack is over. Jamming delays the special for at most 6 seconds. After 30 seconds the boss takes more and more damage, so a slow build doesn't run out the clock.
+- **Looks:** backdrops are scenes 6 to 9 in `ShipArt.luau`. Three paints (2, 5 and 10 sectors) and three titles (3, 7 and 12) unlock from `stats.maxEndless`.
+- **Old saves:** new flights set `ascent`. An Endless flight saved before that finishes on the old tables in `Continuation.luau`.
+- **Tuning:** from `tests`, run `luau endless_sim.luau -a <hangar share> <skill> <runs>`. It shows how many sectors a build clears and what beat it.

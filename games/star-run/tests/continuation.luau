@@ -3,6 +3,7 @@ local C=Run.Continuation
 local Checkpoint=require("../src/shared/Checkpoint")
 local FlightStore=require("../src/shared/FlightStore")
 local Profile=require("../src/shared/Profile")
+require("./endless")
 local function eq(a,b) assert(math.abs(a-b)<.001,tostring(a).." ~= "..tostring(b)) end
 local function flight()
     local s=Run.new(31,{},"vanguard","rookie",nil,"standard",true)

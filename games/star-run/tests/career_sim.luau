@@ -84,15 +84,16 @@ local function progress(s)
     end
     return math.min(3.999,s.stageClears+(s.phase=="intermission" and 0 or part))
 end
-function S.play(s,q,seed)
+-- endless=N keeps going past the Void Regent until the ship is lost or N sectors are cleared.
+function S.play(s,q,seed,endless)
     local rand=generator(seed*31+17);local mind={};local wall=0;local first,low=nil,1;local marks={}
-    local depth=0
+    local depth=0;local sectors={};local danger,fight,campaignBoss=1,0,0
     while s.phase~="ended" do
         local phase=s.phase
         if phase=="combat" or phase=="ejection" then
             if phase=="combat" then cast(s,q,rand,mind) end
             depth=math.max(depth,progress(s))
-            Run.step(s,.1);wall+=.1
+            Run.step(s,.1);wall+=.1;danger=math.min(danger,s.hull/s.maxHull);if s.boss then fight+=.1 end
             if s.stageClears>#marks then marks[s.stageClears]=s.hull/s.maxHull end
             if s.world==1 then low=math.min(low,s.hull/s.maxHull) end
         else
@@ -107,23 +108,26 @@ function S.play(s,q,seed)
             elseif phase=="rivalIntro" or phase=="rivalVictory" then assert(Run.continueRival(s))
             elseif phase=="merchant" then assert(Run.merchant(s,"leave"))
             elseif phase=="signal" then assert(Run.signal(s,"ignore"))
-            elseif phase=="intermission" then
+            elseif phase=="intermission" then fight=0
                 if #s.prototypeOffers>0 then assert(Run.prototype(s,s.prototypeOffers[math.floor(rand()*#s.prototypeOffers)+1]))
                 elseif #s.mutationOffers>0 then assert(Run.mutate(s,s.mutationOffers[math.floor(rand()*#s.mutationOffers)+1]) or Run.skipMutation(s))
                 elseif s.expeditions and not s.pendingDestination then assert(Run.chooseDestination(s,s.routeOffers[math.floor(rand()*#s.routeOffers)+1]))
                 else assert(Run.advance(s)) end
-            elseif phase=="campaignChoice" then assert(Run.continueCampaign(s,"finish"))
+            elseif phase=="campaignChoice" then campaignBoss=fight;danger=1;fight=0;assert(Run.continueCampaign(s,endless and "endless" or "finish"))
+            elseif phase=="endlessChoice" then
+                table.insert(sectors,{seconds=s.worldT,hull=danger,boss=fight});danger=1;fight=0
+                if endless and #sectors>=endless then assert(Run.continueCampaign(s,"finish")) else assert(Run.continueCampaign(s,"endless")) end
             else error("Unhandled phase "..phase) end
         end
-        assert(wall<4000,"run did not end")
+        assert(wall<(endless and 12000 or 4000),"run did not end")
     end
     if s.win then depth=4 end
     local why="won"
-    if not s.win then
+    if not s.win or s.mode=="endless" then
         why=string.find(s.reason,"time limit") and "timeout" or (s.lastKillingSource or "attrition")
         if s.boss and why~="timeout" then why="boss:"..why end
     end
-    return {depth=depth,win=s.win==true,wall=wall,seconds=s.t,level=s.level,cores=s.cores,kills=s.kills,first=first or -1,low=low,why=why,clears=s.stageClears,marks=marks}
+    return {depth=depth,win=s.win==true,wall=wall,seconds=s.t,level=s.level,cores=s.cores,kills=s.kills,first=first or -1,low=low,why=why,clears=s.stageClears,marks=marks,sectors=sectors,campaignBoss=campaignBoss}
 end
 local function shop(p,q,rand,tag)
     local bought=0
