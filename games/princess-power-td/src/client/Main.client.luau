@@ -5,6 +5,7 @@ local GuiService=game:GetService("GuiService")
 local UIS=game:GetService("UserInputService")
 local C=require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
 local Theme=require(RS:WaitForChild("PrincessShared"):WaitForChild("Theme"))
+local FirstVisit=require(RS:WaitForChild("PrincessShared"):WaitForChild("FirstVisit"))
 require(script.Parent:WaitForChild("PoseDriver"))
 require(script.Parent:WaitForChild("PetDriver"))
 local Models=require(script.Parent:WaitForChild("Models"))
@@ -140,6 +141,7 @@ local function invite()
 	if not canInvite then return end
 	local options=Instance.new("ExperienceInviteOptions")
 	options.PromptMessage="Come defend Moonrose Castle with me!"
+	options.LaunchData="invite_lobby" -- counted when a friend joins from it (see JoinSource)
 	pcall(function() SocialService:PromptGameInvite(Players.LocalPlayer,options) end)
 end
 -- Shortcuts under the top panel, so nothing needs a walk across the hall.
@@ -160,10 +162,16 @@ local function send(action,id,arg)
 end
 -- The top panel shows in the Dressing Room, except beside an open panel or on the runway.
 local onRunway=false
-local function showHud() hud.Visible=mode=="lobby" and state.profile~=nil and station==nil and not onRunway end
+local firstLook=nil -- the first visit's cards, made below
+local function choosing() return firstLook~=nil and firstLook.isOpen() end
+local function showHud() hud.Visible=mode=="lobby" and state.profile~=nil and station==nil and not onRunway and not choosing() end
+local function touchControls()
+	-- An open panel or the first-look cards reach where a phone's thumbstick and jump
+	-- button sit, so the touch controls hide.
+	GuiService.TouchControlsEnabled=station==nil and not choosing()
+end
 local function layoutRoot()
-	-- An open panel reaches where a phone's jump button sits, so the touch controls hide.
-	GuiService.TouchControlsEnabled=station==nil
+	touchControls()
 	if station then
 		local w=math.clamp(math.floor(gui.AbsoluteSize.X*.42),320,460)
 		w-=w%2
@@ -251,6 +259,7 @@ local function openStation(key)
 	if key=="show" then req:FireServer("showJoin"); return end
 	if key=="board" then loadBoard() end
 	station=key
+	if firstLook then firstLook.explore() end
 	if key=="hero" or key=="tree" or key=="towers" or key=="pose" or key=="board" or key=="shop" then openTab=key else openTab="gear"; category=key; picked={} end
 	pickedPose=nil
 	zoomFor()
@@ -965,6 +974,10 @@ local function profileKey(p)
 	for _,id in ipairs(C.petOrder) do table.insert(a,id..tostring(p.pets and p.pets[id] or 0)) end
 	return table.concat(a,"/")
 end
+firstLook=require(script.Parent:WaitForChild("FirstLook")).start({gui=gui,color=color,make=make,rounded=rounded,label=label,
+	pick=function(id) req:FireServer("firstLook",id) end,
+	changed=function() showHud(); touchControls() end,
+	idle=function() return mode=="lobby" and station==nil and not onRunway and fashion.phase~=nil and fashion.phase()=="idle" end})
 draw=function(data)
 	if not data then return end
 	state=data
@@ -972,6 +985,7 @@ draw=function(data)
 	if data.match then
 		if lobbyResize then lobbyResize:Disconnect(); lobbyResize=nil end
 		mode="match"
+		firstLook.close()
 		root.Visible=false
 		hud.Visible=false
 		if station then station=nil; layoutRoot(); frameCamera(false) end
@@ -981,12 +995,13 @@ draw=function(data)
 		if match3d then match3d:destroy(); match3d=nil end
 		local inRoom=data.profile~=nil
 		if inRoom then Sfx.music("castle") end
-		if inRoom and data.daily and data.daily.day~=dailyShown then
+		if inRoom and FirstVisit.showDaily(data,dailyShown) then
 			dailyShown=data.daily.day
 			showDaily(data.daily)
 		end
 		root.Visible=not inRoom or station~=nil
-		hud.Visible=inRoom and station==nil and not onRunway
+		if inRoom then firstLook.update(data,data.party or 0) end
+		hud.Visible=inRoom and station==nil and not onRunway and not choosing()
 		if data.profile then
 			local p=data.profile
 			-- Co-op: a battle others are fighting can be joined through the Mirror Portal.
@@ -1063,7 +1078,7 @@ task.spawn(function()
 	end)
 end)
 fashion.start({gui=gui,onPhone=onPhone,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
-	inLobby=function() return mode=="lobby" and state.profile~=nil end,station=function() return station end,closeStation=closeStation,
+	inLobby=function() return mode=="lobby" and state.profile~=nil and not choosing() end,station=function() return station end,closeStation=closeStation,
 	runway=function(on) if on~=onRunway then onRunway=on; showHud() end end,
 	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})
 local receivedEvent=false

@@ -188,10 +188,26 @@ function P.claimDaily(raw, today)
 	end
 	return P.normalize(p),nil,{stones=reward.stones or 0,plans=reward.plans or 0,streak=streak,day=today,pet=newPet}
 end
-function P.begin(raw, token)
+-- New: she has never started a battle, so she gets the short first visit.
+function P.isNew(p)
+	return p~=nil and p.runs==0
+end
+-- Puts on a ready-made first look: appearance only, from pieces she already owns.
+function P.firstLook(raw, id)
+	local p=P.normalize(raw)
+	local look=if type(id)=="string" then C.firstLooks[id] else nil
+	if not look then return p end
+	for slot,piece in pairs(look.looks) do p.looks[slot]=piece end
+	p.tint=look.tint
+	return P.normalize(p)
+end
+-- Starts a battle once per token, so a repeated or retried start counts once. `look` is a
+-- first look to put on in the same save; it only applies to her very first battle.
+function P.begin(raw, token, look)
 	local p=P.normalize(raw)
 	if type(token)~="string" or #token==0 or #token>64 then return nil end
 	if p.startToken~=token then
+		if P.isNew(p) then p=P.firstLook(p,look) end
 		p.runs+=1
 		p.startToken=token
 	end
