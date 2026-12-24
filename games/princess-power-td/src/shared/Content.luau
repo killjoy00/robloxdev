@@ -67,6 +67,14 @@ C.palettes = {
 	midnight={name="Midnight", color="#4B3F8F"}, berry={name="Berry", color="#B44B7E"},
 }
 C.paletteOrder = {"rose", "lilac", "moon", "mint", "sunrise", "pearl", "midnight", "berry"}
+-- First visit: ready-made looks, one tap from the first battle. Appearance only (her powers
+-- stay the starter set's), and every piece is one she already owns.
+C.firstLooks = {
+	court = {name="Midnight Court", text="A sleek gown in midnight blue", tint="midnight", looks={tiara="butterfly", dress="moon", shoes="ribbon", charm="brooch"}},
+	rose = {name="Rose Ball", text="A full ball gown and a petal circlet", tint="berry", looks={tiara="petal", dress="starlight", shoes="ruby", charm="locket"}},
+	wild = {name="Wildflower", text="Bell-flower skirts and a star tiara", tint="mint", looks={tiara="starburst", dress="bluebell", shoes="cloud", charm="wish"}},
+}
+C.firstLookOrder = {"court", "rose", "wild"}
 -- Hairstyles: appearance only, built on her head (see Princess.hair). "own" keeps the
 -- avatar's own hair. `best` is the best run (waves cleared) needed to unlock the style.
 C.hairstyles = {

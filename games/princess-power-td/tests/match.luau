@@ -746,4 +746,36 @@ do
 		assert(witches==C.witches(w) and foes<=100 and C.hpScale(w)>C.hpScale(w-1))
 	end
 end
-print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers, Sleepy Sloth, Gumdrops, pets")
+-- First visit: a brand-new princess in a ready-made look joins a battle already under way,
+-- and the look gives her no power.
+do
+	local s=M.new(P.normalize({runs=5,settled=5,best=6}),140,"vet","Ana")
+	assert(M.place(s,2,"archer","vet") and s.phase=="wave")
+	for _=1,120 do M.tick(s,.1) end
+	assert(s.phase=="wave" and #s.enemies>0)
+	local wave,cleared=s.wave,s.cleared
+	local new=P.begin(nil,"tap",C.firstLookOrder[1])
+	assert(M.join(s,new,"new","Bea") and M.count(s)==2)
+	-- The same tap again can't put her in twice, and the battle carries on as it was.
+	assert(not M.join(s,new,"new","Bea") and M.count(s)==2 and s.phase=="wave" and s.wave==wave and s.cleared==cleared)
+	assert(s.princesses.new.crowns==112+cleared*C.lateCrowns and M.clearedBy(s,"new")==0)
+	assert(M.place(s,4,"archer","new") and M.view(s,"new").towers["4"].mine and not M.view(s,"vet").towers["4"].mine)
+	-- A full battle turns her away, so the server starts her a new one.
+	assert(M.join(s,P.normalize({}),"c","Cy") and M.join(s,P.normalize({}),"d","Di"))
+	assert(not M.join(s,P.begin(nil,"tap","rose"),"e","Eve"))
+	-- The same battle in every first look and in none: crowns, foes and gate all match.
+	local function fight(profile)
+		local b=M.new(profile,140,"a","Ana")
+		assert(M.place(b,2,"archer","a") and M.place(b,6,"mage","a"))
+		for i=1,900 do
+			if i%50==0 then M.cast(b,1,"a") end
+			M.tick(b,.1)
+		end
+		local hp=0
+		for _,foe in ipairs(b.enemies) do hp+=foe.hp+foe.pos end
+		return table.concat({b.wave,b.phase,b.gate,b.princesses.a.crowns,#b.enemies,string.format("%.6f",hp)},"|")
+	end
+	local plain=fight(P.normalize(nil))
+	for _,id in ipairs(C.firstLookOrder) do assert(fight(P.begin(nil,"tap",id))==plain,id.." changes the battle") end
+end
+print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers, Sleepy Sloth, Gumdrops, pets, first-visit looks joining a battle under way")
