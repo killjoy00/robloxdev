@@ -146,7 +146,8 @@ local function visibility()
     quickPlay.context.Visible=canVote or canWatch
     quickPlay.open.Visible=canVote; quickPlay.open.Active=canVote; quickPlay.open.Selectable=canVote
     spectate.Visible=canWatch; spectate.Active=canWatch; spectate.Selectable=canWatch; spectate.AutoButtonColor=canWatch
-    queueToggle.NextSelectionUp=canVote and quickPlay.open or (canWatch and spectate or nil)
+    local roundAction=quickPlay.roundActions(canWatch,canWatch and state.canJumpIn==true and not cameraFX.watching)
+    queueToggle.NextSelectionUp=canVote and quickPlay.open or roundAction
     quickPlay.invite.NextSelectionUp=queueToggle
     quickPlay.open.NextSelectionDown=queueToggle; spectate.NextSelectionDown=queueToggle
     spectate.TextColor3=canWatch and white or muted
@@ -362,7 +363,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     local personal=nil
     for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
     local personalScore=personal and modePolicy.personalResult(personal) or ""
-    resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
+    resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.late and "JOINED LATE" or reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
     local summary=Screen.result(personal,reward)
     local values=summary and {summary.banked,summary.orbs,summary.largest}
     for i,tile in ipairs(view.resultMetrics) do tile.Value.Text=values and tostring(values[i]) or "—" end

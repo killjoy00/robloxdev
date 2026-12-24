@@ -2,12 +2,13 @@
 local ModeRegistry=if script then require(script.Parent.ModeRegistry) else require("./ModeRegistry")
 local Career=if script then require(script.Parent.Career) else require("./Career")
 local Experience=if script then require(script.Parent.Experience) else require("./Experience")
+local Rules=if script then require(script.Parent.Rules) else require("./Rules")
 local Profile = {}
 local function integer(v)
     return type(v) == "number" and v == v and v >= 0 and v < math.huge and math.floor(v) or 0
 end
 function Profile.normalize(raw)
-    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},arcadeBests={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",outfit="original",premiumSelection={},earned={},seasonPoints={},receipts={}}
+    local p = {version=6,tutorialDone=false,settings=Experience.settings(nil),best=0,soloBest=0,soloWeeks={},arcadeBests={},rounds=0,wins=0,orbs=0,deposits=0,points=0,largest=0,challengeXP=0,daily={},weekly={},trail="classic",title="rookie",celebration="burst",aura="none",deposit="pulse",outfit="original",premiumSelection={},earned={},seasonPoints={},arenas={},receipts={}}
     if type(raw) ~= "table" then return p end
     p.tutorialDone=raw.tutorialDone==true or integer(raw.rounds)>0
     p.settings=Experience.settings(raw.settings)
@@ -47,6 +48,10 @@ function Profile.normalize(raw)
     if type(raw.earned)=="table" then
         for _,theme in ipairs(Career.Seasons) do if raw.earned[theme.id]==true then p.earned[theme.id]=true end end
     end
+    -- Arenas with a finished round. Profiles saved before this field start empty.
+    if type(raw.arenas)=="table" then
+        for _,id in ipairs(Rules.Maps) do if raw.arenas[id]==true then p.arenas[id]=true end end
+    end
     if type(raw.seasonPoints)=="table" then
         local keys={}
         for id,value in pairs(raw.seasonPoints) do
@@ -72,12 +77,16 @@ function Profile.normalize(raw)
     end
     return p
 end
-function Profile.apply(raw, receipt, score, won)
+-- late: a round joined partway counts its points, orbs and deposits, but is not
+-- a match: no round, win or personal best (docs/late-join.md).
+function Profile.apply(raw, receipt, score, won, late)
     local p=Profile.normalize(raw)
     if table.find(p.receipts,receipt) then return p end
-    p.rounds += 1
-    if won then p.wins += 1 end
-    p.best=math.max(p.best,integer(score.bank))
+    if not late then
+        p.rounds += 1
+        if won then p.wins += 1 end
+        p.best=math.max(p.best,integer(score.bank))
+    end
     p.points+=integer(score.bank)
     p.orbs+=integer(score.collected)
     p.deposits+=integer(score.deposits)
@@ -122,12 +131,13 @@ function Profile.applyOperation(raw,entry)
         return p
     end
     if table.find(p.receipts,entry.id) then return p end
-    local result=Profile.apply(p,entry.id,entry.score,entry.won)
+    local result=Profile.apply(p,entry.id,entry.score,entry.won,entry.late)
+    if not entry.late and table.find(Rules.Maps,entry.map) then result.arenas[entry.map]=true end
     if entry.day~=nil and entry.week~=nil then
-        result.challengeXP+=Career.recordChallenges(result,"daily",entry.day,entry.score)
-        result.challengeXP+=Career.recordChallenges(result,"weekly",entry.week,entry.score)
+        result.challengeXP+=Career.recordChallenges(result,"daily",entry.day,entry.score,entry.late)
+        result.challengeXP+=Career.recordChallenges(result,"weekly",entry.week,entry.score,entry.late)
     end
-    if (ModeRegistry.get(entry.mode).soloRanked) then
+    if not entry.late and (ModeRegistry.get(entry.mode).soloRanked) then
         result.soloBest=math.max(result.soloBest,integer(entry.score.bank))
         if type(entry.week)=="number" and entry.week>=0 and entry.week==math.floor(entry.week) then
             local newest=entry.week
