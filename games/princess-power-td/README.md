@@ -55,6 +55,10 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Pets.** A pet follows her everywhere and adds a small power from her post: Hoppy the Bunny (everyone starts with him: she walks faster), Biscuit the Puppy (clear 3 waves: stronger knights and unicorns), Mittens the Kitten (clear 6: towers near her reach farther), Snooze the Sloth (3-day streak: foes beside her get drowsy), Pip the Fox (7-day streak: faster tiara and she spots hidden foes) and Ember the Baby Dragon (win the campaign: towers near her set foes alight). Level 2 costs 4 Stitchstones. Pets are earned, never sold. Each pet is a plush mesh made with Studio's mesh generator (a Model asset owned by the game's creator, id in `C.pets[id].mesh`); `src/server/PetMeshes.luau` loads them into ReplicatedStorage and clients clone them, with a part-built stand-in until one arrives. The Pets tab in the wardrobe shows each pet in 3D (silhouettes for pets not met yet).
 
+**Pet cuddles.** In the Dressing Room, stand still beside your pet or walk up to a friend's and press **G** (gamepad Y, or tap the button). She crouches, the pet leaps into her arms for a hug with hearts floating up, then hops down and does its own trick: Hoppy backflips, Biscuit chases his tail, Mittens flops over for a tummy rub, Snooze drifts back for one more squeeze, Pip pounces and Ember sneezes hearts. Just for fun: no power, no reward, nothing saved. The client asks to cuddle a pet by its owner's user ID; the server checks that both are in the Dressing Room, close together, off the runway and not already cuddling, then sets `CuddleBy` and `CuddleAt` on the owner's character, and every client draws the same cuddle from those. Timing, rules and tricks are in `src/shared/Cuddle.luau`.
+
+![Pet cuddles](docs/pet-cuddles.jpg)
+
 **Daily rewards.** The first visit each UTC day pays Stitchstones: 3, 3, 4, 4, 5, 5, then 6 and a Blueprint on day 7 and every day after it, for visits on back-to-back days; missing a day starts over at day 1. A card in the Dressing Room shows the reward and a row of seven gems for the streak. Saved in the profile (`daily = {day, streak}`) before it is shown; tests cover once-per-day, streaks and resets.
 
 **Endless Night.** After a win, **Keep going: Endless Night** repairs the gate and the battle goes on under a night sky. Waves 16 and up repeat five kinds of night, every fifth one brings back the Mirror Witch, and foes' health grows 3% a wave on top of the usual growth. It ends when the gate falls or she retreats. Pay, once per run: a Stitchstone for each wave past 15 (one more on every fifth) and a Blueprint for every three. Looks-only pieces unlock by the best wave cleared: **Night Star Tiara** (20), **Nightfall Gown** (25) and **Aurora Gown** (30). In co-op, one princess's choice carries everyone still in the battle on.
@@ -73,7 +77,7 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
 
-**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook, JoinSource and InviteReward events.
+**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook, JoinSource, InviteReward and PetCuddle (which pet) events.
 
 ## Code map
 
@@ -83,7 +87,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Match.luau` | Server-authoritative match rules: placement, upgrades, troops, charges, waves |
 | `src/shared/Profile.luau` | Save data: wardrobe, loadout, tech tree, rewards |
 | `src/shared/Layout.luau` | 3D map geometry: roads, 16 pads, spawn points (plain numbers, tested) |
-| `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
+| `src/shared/Poses.luau` | Victory poses and the cuddle as joint keyframes (plain numbers, tested) |
+| `src/shared/Cuddle.luau` | Pet cuddles: timing, who may cuddle, each pet's trick (tested) |
 | `src/shared/FirstVisit.luau`, `src/client/FirstLook.luau` | Rules for starting a battle and holding the daily card (tested), and the first visit's cards |
 | `src/server/Referral.luau` | The invite reward's rules (tested) |
 | `src/shared/JoinSource.luau` | Reads the tag on the link or invite a player came from (tested) |
@@ -93,7 +98,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/server/Board.luau` | Best-wave leaderboard: friends, worldwide and the courtyard sign |
 | `src/server/Passes.luau` | Asks Roblox which boutique passes a player owns |
 | `src/server/PetMeshes.luau` | Loads the pets' plush meshes into ReplicatedStorage |
-| `src/client/PetDriver.luau` | Draws every princess's pet and makes it follow her |
+| `src/client/PetDriver.luau` | Draws every princess's pet, makes it follow her and moves it through a cuddle |
+| `src/client/Cuddles.luau` | The Cuddle button on each pet, and a cuddle's hearts and sounds |
 | `src/client/PoseDriver.luau` | Plays poses on every princess from character attributes, over the joints' animation |
 | `src/client/Match3D.luau` | 3D match view, HUD and controls |
 | `src/client/Models.luau`, `Effects.luau` | Part-built tower, foe and troop models; shot and burst effects |
@@ -107,6 +113,7 @@ luau tests/profile.luau
 luau tests/match.luau
 luau tests/poses.luau
 luau tests/show.luau
+luau tests/cuddle.luau
 rojo build default.project.json --output /tmp/princess-power-td.rbxl
 ```
 

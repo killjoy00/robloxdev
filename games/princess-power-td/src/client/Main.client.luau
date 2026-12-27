@@ -7,7 +7,7 @@ local C=require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
 local Theme=require(RS:WaitForChild("PrincessShared"):WaitForChild("Theme"))
 local FirstVisit=require(RS:WaitForChild("PrincessShared"):WaitForChild("FirstVisit"))
 require(script.Parent:WaitForChild("PoseDriver"))
-require(script.Parent:WaitForChild("PetDriver"))
+local Cuddles=require(script.Parent:WaitForChild("Cuddles"))
 local Models=require(script.Parent:WaitForChild("Models"))
 local remotes=RS:WaitForChild("PrincessRemotes")
 local req=remotes:WaitForChild("Request")
@@ -1132,6 +1132,9 @@ fashion.start({gui=gui,onPhone=onPhone,color=color,make=make,rounded=rounded,lab
 	inLobby=function() return mode=="lobby" and state.profile~=nil and not choosing() end,station=function() return station end,closeStation=closeStation,
 	runway=function(on) if on~=onRunway then onRunway=on; showHud(); nextCard() end end,
 	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})
+-- Pets can be cuddled while she is free in the Dressing Room.
+task.spawn(Cuddles.start,{ask=function(action,id) req:FireServer(action,id) end,
+	free=function() return mode=="lobby" and state.profile~=nil and station==nil and not onRunway and not choosing() and not topCard end})
 local receivedEvent=false
 event.OnClientEvent:Connect(function(data)
 	receivedEvent=true

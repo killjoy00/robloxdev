@@ -28,6 +28,9 @@ local library = {
 	build = {id = 9120888980, volume = .5, speed = .9, gap = .1},
 	upgrade = {id = 9120752412, volume = .45, speed = 1.5, gap = .2},
 	tiara = {id = 9125647212, volume = .6, speed = 1.2, gap = .5},
+	-- Pet cuddles: one squeaky toy, pitched for each pet, and a soft chime for the hug.
+	squeak = {id = 9125994310, volume = .4, speed = 1.2, gap = .15},
+	hug = {id = 9125647212, volume = .3, speed = 1.7, gap = .4},
 	victory = {id = 1844584698, volume = .6, speed = 1, gap = 5},
 }
 Sfx.library = library
@@ -55,14 +58,15 @@ local function wire(from, to, parent)
 	w.Parent = parent
 end
 
--- Play sound `key` at world position `at` (or as a 2D sound when `at` is nil).
-function Sfx.play(key, at)
+-- Play sound `key` at world position `at` (or as a 2D sound when `at` is nil), its speed
+-- times `pitch` if given.
+function Sfx.play(key, at, pitch)
 	local def = library[key]
 	if not def then return end
 	local now = os.clock()
 	if last[key] and now - last[key] < def.gap then return end
 	last[key] = now
-	local speed = def.speed * (.92 + math.random() * .16)
+	local speed = def.speed * (pitch or 1) * (.92 + math.random() * .16)
 	local ok = audioApi and pcall(function()
 		local playerNode = Instance.new("AudioPlayer")
 		playerNode.Asset = "rbxassetid://" .. def.id

@@ -59,6 +59,22 @@ local defs: {[string]: Pose} = {
 		{t = 1.9, j = {Waist = {-6, 0, 0}, RightShoulder = {76, 0, 34}, RightElbow = {10, 0, 0}, LeftShoulder = {0, 0, -58}, LeftElbow = {12, 0, 0},
 			LeftHip = {-14, 0, 0}, LeftKnee = {-55, 0, 0}, Neck = {8, 0, 0}}},
 	}},
+	-- Not a victory pose: cuddling a pet (timed to Cuddle.luau). Crouch with open arms,
+	-- gather it in, sway with a pat or two, and set it down.
+	cuddle = {length = 3.4, keys = {
+		{t = 0, j = rest},
+		{t = .4, j = {Root = {0, 0, 0, -.7}, LeftHip = {34, 0, 0}, LeftKnee = {-52, 0, 0}, RightHip = {-14, 0, 0}, RightKnee = {-52, 0, 0},
+			Waist = {-14, 0, 0}, Neck = {-6, 0, 0}, LeftShoulder = {58, 0, -34}, RightShoulder = {58, 0, 34}, LeftElbow = {18, 0, 0}, RightElbow = {18, 0, 0}}},
+		{t = .85, j = {Root = {0, 0, 0, -.5}, LeftHip = {24, 0, 0}, LeftKnee = {-38, 0, 0}, RightHip = {-10, 0, 0}, RightKnee = {-38, 0, 0},
+			Neck = {-8, 0, 8}, LeftShoulder = {20, -34, 0}, RightShoulder = {20, 34, 0}, LeftElbow = {54, 0, 0}, RightElbow = {54, 0, 0}}},
+		{t = 1.35, j = {Waist = {4, 0, -6}, Neck = {-8, 0, 14}, LeftShoulder = {20, -34, 0}, RightShoulder = {20, 34, 0}, LeftElbow = {56, 0, 0}, RightElbow = {56, 0, 0}}},
+		{t = 1.75, j = {Waist = {4, 0, 6}, Neck = {-8, 0, 12}, LeftShoulder = {20, -34, 0}, RightShoulder = {34, 34, 0}, LeftElbow = {56, 0, 0}, RightElbow = {66, 0, 0}}},
+		{t = 2.15, j = {Waist = {4, 0, -6}, Neck = {-8, 0, 14}, LeftShoulder = {20, -34, 0}, RightShoulder = {20, 34, 0}, LeftElbow = {56, 0, 0}, RightElbow = {56, 0, 0}}},
+		{t = 2.6, j = {Waist = {4, 0, 5}, Neck = {-8, 0, 12}, LeftShoulder = {20, -34, 0}, RightShoulder = {34, 34, 0}, LeftElbow = {56, 0, 0}, RightElbow = {66, 0, 0}}},
+		{t = 3, j = {Root = {0, 0, 0, -.4}, LeftHip = {20, 0, 0}, LeftKnee = {-32, 0, 0}, RightHip = {-10, 0, 0}, RightKnee = {-32, 0, 0},
+			Waist = {-10, 0, 0}, LeftShoulder = {56, 0, -16}, RightShoulder = {56, 0, 16}, LeftElbow = {16, 0, 0}, RightElbow = {16, 0, 0}}},
+		{t = 3.4, j = {Neck = {-4, 0, 6}, LeftShoulder = {24, -34, 0}, RightShoulder = {24, 34, 0}, LeftElbow = {56, 0, 0}, RightElbow = {56, 0, 0}}},
+	}},
 }
 
 Poses.joints = {"Root", "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow", "LeftHip", "RightHip", "LeftKnee", "RightKnee"}

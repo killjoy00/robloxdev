@@ -9,6 +9,7 @@ local P=require(S.Profile)
 local M=require(S.Match)
 local L=require(S.Layout)
 local Poses=require(S.Poses)
+local Cuddle=require(S.Cuddle)
 local FirstVisit=require(S.FirstVisit)
 local JoinSource=require(S.JoinSource)
 local world=require(script.Parent:WaitForChild("World")).build()
@@ -110,7 +111,7 @@ end
 local function strikePose(player,id,hold)
 	local char=player.Character
 	local hum=char and char:FindFirstChildOfClass("Humanoid")
-	if not hum or not C.poses[id] then return end
+	if not hum or not Poses.has(id) then return end
 	local token=(char:GetAttribute("PoseToken") or 0)+1
 	char:SetAttribute("PoseToken",token)
 	char:SetAttribute("Pose",id)
@@ -617,6 +618,24 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 		e.trying=if piece and piece.pass and (C.passes[piece.pass].id>0 or not persistence) then id else nil
 		e.message=""
 		redress(player,e)
+	elseif action=="cuddle" then
+		-- Cuddle a pet in the Dressing Room, hers or a friend's: `id` is the user ID of the
+		-- princess it belongs to. Nothing is saved or earned; every client draws it from
+		-- these attributes (see Cuddle and PetDriver).
+		local friend=if type(id)=="string" then Players:GetPlayerByUserId(tonumber(id) or 0) else nil
+		local other=friend and states[friend]
+		local from,to=player.Character,friend and friend.Character
+		if not other or other.match or not from or not to or not C.pets[to:GetAttribute("Pet") or ""] then return end
+		if FashionShow.onStage(player) or FashionShow.onStage(friend) then return end
+		local a,b=from:FindFirstChild("HumanoidRootPart"),to:FindFirstChild("HumanoidRootPart")
+		if not a or not b or not Cuddle.can(now,e.cuddledAt,other.petBusyUntil,(a.Position-b.Position).Magnitude) then return end
+		e.cuddledAt=now
+		other.petBusyUntil=now+Cuddle.length
+		strikePose(player,"cuddle",.2)
+		to:SetAttribute("CuddleBy",player.UserId)
+		to:SetAttribute("CuddleAt",workspace:GetServerTimeNow())
+		Analytics.event(player,"PetCuddle",1,to:GetAttribute("Pet"))
+		return
 	elseif action=="strike" then
 		if FashionShow.onStage(player) then return end
 		-- Preview a pose in the Dressing Room: any unlocked pose (or the chosen victory
