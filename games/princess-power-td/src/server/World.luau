@@ -59,20 +59,16 @@ local function part(parent: Instance, props: {[string]: any}): BasePart
 	for k, v in pairs(props) do
 		if k ~= "Shape" then (p :: any)[k] = v end
 	end
-	if shape then (p :: any).Shape = shape end
-	p.Parent = parent
-	return p
-end
--- Outside a character, a Ball part always draws as a round sphere, so the flat ovals in
--- gowns and tiaras (petals, feathers, wings, puff sleeves) get a sphere mesh instead.
-local function oval(p: BasePart): BasePart
-	local q = p :: any
-	if q.Shape == Enum.PartType.Ball and math.max(math.abs(p.Size.X - p.Size.Y), math.abs(p.Size.X - p.Size.Z)) > .02 then
-		q.Shape = Enum.PartType.Block
+	-- Outside a character, a Ball part always draws as a round sphere, so flat ovals
+	-- (petals, wings, leaves, bows) are a plain part with a sphere mesh instead.
+	if shape == Enum.PartType.Ball and math.max(math.abs(p.Size.X - p.Size.Y), math.abs(p.Size.X - p.Size.Z)) > .02 then
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = p
+	elseif shape then
+		(p :: any).Shape = shape
 	end
+	p.Parent = parent
 	return p
 end
 local function light(parent: Instance, class: string, color: Color3, range: number, brightness: number): Instance
@@ -647,7 +643,7 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 		Color = if id == "petal" then rgb(150, 200, 130) else palette.gold, Material = Enum.Material.Metal, Reflectance = .2})
 	m.PrimaryPart = band
 	if id == "forgetmenot" then
-		Princess.circlet(function(props: {[string]: any}): BasePart return oval(part(m, props)) end, cf, 1.3, color)
+		Princess.circlet(function(props: {[string]: any}): BasePart return part(m, props) end, cf, 1.3, color)
 		return
 	end
 	for i = 0, 4 do
@@ -682,7 +678,6 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 		end
 	end
 	part(m, {Name = "Gem", Shape = Enum.PartType.Ball, Size = Vector3.one * .32, CFrame = cf * CFrame.new(0, .22, -.62), Color = color, Material = Enum.Material.Neon})
-	for _, p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then oval(p) end end
 end
 
 -- A dress form wearing gown `id` (the same design the princess wears), on a plinth at cf.
@@ -702,7 +697,7 @@ local function mannequin(parent: Instance, cf: CFrame, id: string, color: Color3
 		arms = {{anchor = "left", cf = form * CFrame.new(-1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}, {anchor = "right", cf = form * CFrame.new(1.15, .6, 0), size = Vector3.new(.9, 1.8, .9)}},
 	}
 	Princess.gown(id, color, frame, function(props: {[string]: any}): BasePart
-		local p = oval(part(parent, props))
+		local p = part(parent, props)
 		p.CanCollide = false
 		return p
 	end)
@@ -1103,7 +1098,7 @@ local function buildDressingRoom(world: Instance)
 		if onSale("blossom") then mannequin(room, cf * CFrame.new(-4, floorY - Y, 0), "blossom", lookColor("blossom")) end
 		part(room, {Name = "Awning", Size = Vector3.new(15, .5, 5), CFrame = cf * CFrame.new(0, 9.6 + (floorY - Y), .6) * CFrame.Angles(math.rad(-14), 0, 0), Color = palette.rose})
 		for k = -3, 3 do
-			oval(part(room, {Name = "AwningScallop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 1.5, .5), CFrame = cf * CFrame.new(k * 2.14, 8.9 + (floorY - Y), -1.8), Color = if k % 2 == 0 then palette.rose else white}))
+			part(room, {Name = "AwningScallop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 1.5, .5), CFrame = cf * CFrame.new(k * 2.14, 8.9 + (floorY - Y), -1.8), Color = if k % 2 == 0 then palette.rose else white})
 		end
 		for side = -1, 1, 2 do standing(room, cf * CFrame.new(side * 7.2, 4.8 + (floorY - Y), 2.6), 9.6, .4, gold, "AwningPost").Material = Enum.Material.Metal end
 		for k, gift in ipairs({{0, 1.5, palette.roof}, {.5, 1, palette.rose}, {-.2, .8, palette.glow}}) do
@@ -1140,7 +1135,7 @@ local function buildDressingRoom(world: Instance)
 	standing(room, cf * CFrame.new(0, 6.05 + lift, 0), .5, .3, palette.iron, "BellHook").Material = Enum.Material.Metal
 	part(room, {Name = "BellClapper", Shape = Enum.PartType.Ball, Size = Vector3.one * .6, CFrame = cf * CFrame.new(0, 3.6 + lift, 0), Color = palette.iron, Material = Enum.Material.Metal})
 	for side = -1, 1, 2 do
-		oval(part(room, {Name = "BellBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.8, .5, .3), CFrame = cf * CFrame.new(side * .4, 5.75 + lift, -.45) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = palette.rose, CanCollide = false, CastShadow = false}))
+		part(room, {Name = "BellBow", Shape = Enum.PartType.Ball, Size = Vector3.new(.8, .5, .3), CFrame = cf * CFrame.new(side * .4, 5.75 + lift, -.45) * CFrame.Angles(0, 0, math.rad(side * 18)), Color = palette.rose, CanCollide = false, CastShadow = false})
 		part(room, {Name = "BellRibbon", Size = Vector3.new(.24, .9, .08), CFrame = cf * CFrame.new(side * .24, 5.25 + lift, -.6) * CFrame.Angles(math.rad(-8), 0, math.rad(side * 14)), Color = palette.rose, CanCollide = false, CastShadow = false})
 	end
 	part(room, {Name = "BellBow", Shape = Enum.PartType.Ball, Size = Vector3.one * .34, CFrame = cf * CFrame.new(0, 5.75 + lift, -.55), Color = palette.rose, CanCollide = false, CastShadow = false})
@@ -1149,7 +1144,7 @@ local function buildDressingRoom(world: Instance)
 	part(room, {Name = "JudgesTable", Size = Vector3.new(9.6, 2.2, 2), CFrame = cf * CFrame.new(0, 1.1 + (floorY - Y), -1), Color = palette.velvet})
 	part(room, {Name = "JudgesTrim", Size = Vector3.new(9.9, .25, 2.3), CFrame = cf * CFrame.new(0, 2.3 + (floorY - Y), -1), Color = gold, Material = Enum.Material.Metal})
 	for k = -3, 3 do
-		oval(part(room, {Name = "JudgesCloth", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1, .2), CFrame = cf * CFrame.new(k * 1.37, 1.85 + (floorY - Y), -2.02), Color = if k % 2 == 0 then white else palette.rose, CastShadow = false}))
+		part(room, {Name = "JudgesCloth", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1, .2), CFrame = cf * CFrame.new(k * 1.37, 1.85 + (floorY - Y), -2.02), Color = if k % 2 == 0 then white else palette.rose, CastShadow = false})
 	end
 	for k, judge in ipairs(Show.judges) do
 		local seat = part(room, {Name = "JudgeSeat", Size = Vector3.new(2.4, 2.2, 2), CFrame = cf * CFrame.new((2 - k) * 3.1, 1.1 + (floorY - Y), 1.2), Color = palette.marblePink})

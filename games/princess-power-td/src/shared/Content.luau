@@ -140,6 +140,21 @@ C.pets = {
 	fox = {name = "Pip", kind = "Fox", streak = 7, text = "Your tiara recharges 2 seconds faster, and you spot hidden foes near you.", next = "Level 2: 3 seconds faster.", color = "#F2A16B", mesh = 96832046200762, height = 2.1},
 	dragon = {name = "Ember", kind = "Baby Dragon", best = 15, text = "Towers near you set foes alight: they burn for 3 seconds.", next = "Level 2: a hotter burn.", color = "#9ADFB0", mesh = 74855404742029, height = 2.3, fly = 1.1},
 }
+-- Plush figures: the foes, troops and tower animals, made and loaded the same way as the
+-- pets (see PetMeshes). `height` is in studs; Models draws the built-in stand-ins until
+-- they load.
+C.plush = {
+	foot = {mesh = 91825144537677, height = 3.3}, runner = {mesh = 113052651965405, height = 3.3},
+	armor = {mesh = 92846890467242, height = 4.1}, shade = {mesh = 81598819758258, height = 3.2},
+	witch = {mesh = 91643365735252, height = 10}, moth = {mesh = 89093014431949, height = 2.3},
+	ogre = {mesh = 110340392712426, height = 7}, healer = {mesh = 98843941406091, height = 4.4},
+	gumdrop = {mesh = 111277113406669, height = 3.2}, gumbaby = {mesh = 92022901474282, height = 1.8},
+	knight = {mesh = 106632490380042, height = 4.4}, unicorn = {mesh = 107333975925939, height = 5},
+	kitty = {mesh = 103084530773948, height = 3}, owl = {mesh = 131106975046375, height = 3.7},
+	corgi = {mesh = 96062161095727, height = 2.8}, bear = {mesh = 96241376243175, height = 4},
+	griffin = {mesh = 129657141104315, height = 2.6}, hedgehog = {mesh = 94211200275545, height = 1.9},
+	frog = {mesh = 74905032157987, height = 1.9}, chick = {mesh = 81577116938198, height = 1.8},
+}
 C.petOrder = {"bunny", "puppy", "kitten", "sloth", "fox", "dragon"}
 C.petLevelCost = 4
 -- How a pet is earned, in words.

@@ -79,6 +79,7 @@ Match3D.__index = Match3D
 function Match3D.new(send)
 	local self = setmetatable({}, Match3D)
 	self.send = send
+	task.spawn(Models.preload)
 	self.selected = "archer"
 	self.hover = nil
 	self.preview = nil
@@ -944,8 +945,8 @@ function Match3D:renderTroops(m)
 		for i, ratio in ipairs(sq.knights) do
 			local k = v.knights[i]
 			if not k then
-				local model, body = Models.knightUnit(hex(C.towers.knight.color), hall and hall.tier or 1, hall and hall.path)
-				k = {model = model, body = body, fill = self:healthBar(body, 3.4, "knight", false), spot = knightSpots[(i - 1) % #knightSpots + 1]}
+				local model, body, top = Models.knightUnit(hex(C.towers.knight.color), hall and hall.tier or 1, hall and hall.path)
+				k = {model = model, body = body, fill = self:healthBar(body, top, "knight", false), spot = knightSpots[(i - 1) % #knightSpots + 1]}
 				v.knights[i] = k
 			end
 			k.alive = ratio > 0
@@ -1040,6 +1041,7 @@ function Match3D:renderEnemies(m)
 			-- Each foe walks its own line across the road, so packs spread out sideways.
 			v = {model = model, info = info, body = info.body, fill = fill, base = info.base, kind = e.kind, look = look, lane = e.lane, shown = e.pos, seed = math.random() * 6,
 				lateral = (math.random() - .5) * (L.roadWidth - 4.5)}
+			info.seed = v.seed
 			self.enemies[e.id] = v
 		end
 		v.target = e.pos
@@ -1047,7 +1049,7 @@ function Match3D:renderEnemies(m)
 		v.fill.Size = UDim2.fromScale(math.clamp(e.hp, 0, 1), 1)
 		v.fill.BackgroundColor3 = if e.hp > .5 then color.green elseif e.hp > .25 then color.gold else color.warn
 		local tint = if e.status then statusColor[e.status] else nil
-		v.body.Color = if e.flash then Color3.new(1, 1, 1) elseif tint then v.base:Lerp(tint, if e.status == "drowsy" then .35 else .6) else v.base
+		Models.tintFoe(v.info, e.flash, tint, if e.status == "drowsy" then .35 else .6)
 		-- Sleepy foes: a drifting "Zz" (small while drowsy, big asleep).
 		local sleepy = e.status == "sleep" or e.status == "drowsy"
 		if sleepy and not v.zz then
@@ -1092,7 +1094,10 @@ function Match3D:renderEnemies(m)
 			end
 			for _, d in ipairs(v.model:GetDescendants()) do
 				if d:IsA("BasePart") then
-					TweenService:Create(d, TweenInfo.new(.25), {Transparency = 1, Size = d.Size * (if reached then .4 else 1.6)}):Play()
+					local grow = if reached then .4 else 1.6
+					TweenService:Create(d, TweenInfo.new(.25), {Transparency = 1, Size = d.Size * grow}):Play()
+					local file = d:FindFirstChildOfClass("SpecialMesh")
+					if file and file.MeshType == Enum.MeshType.FileMesh then TweenService:Create(file, TweenInfo.new(.25), {Scale = file.Scale * grow}):Play() end
 				elseif d:IsA("BillboardGui") then d:Destroy() end
 			end
 			Debris:AddItem(v.model, .3)
