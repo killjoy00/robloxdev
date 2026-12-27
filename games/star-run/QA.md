@@ -12,6 +12,10 @@ This branch includes a Studio-only QA inspector. Preview fixtures are synthetic;
 7. Exit preview, stop the playtest you started, restore device simulation to default and leave the updated working copy in Edit mode. No direct publish or explicit cloud save without authorization.
 
 ## Release acceptance
+- First visit: a fresh profile goes from the loading screen into First Flight with an enemy on screen within about 5 seconds of the save loading. Skip intro works in the fight and on the cards. Afterwards the Starport opens and the flight doesn't start again.
+- Returning pilot (workspace attribute `ReturningPilot`): starts in the Starport.
+- Run card: ship, weapons, time, World or sector and score are readable on a small phone in landscape, and all four results tabs still open.
+- Convoy offer: appears once in the Starport after a first World 1 win, never during a flight, and both buttons work.
 - Portrait and landscape: readable controls, no XP/world/pause/ability collisions; sufficient space to play.
 - Draft/hangar: title, ranks/cost, description and recommendations readable; scrolling and selection work.
 - Pause: resume, speed, build and damage views visible and usable.
