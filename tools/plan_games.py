@@ -12,6 +12,11 @@ TEST = re.compile(r"tests/[a-zA-Z0-9_-]+\.luau\Z")
 ID = re.compile(r"[1-9][0-9]*\Z")
 COMMON = ("tools/", ".github/workflows/", "packages/")
 
+def not_in_a_place(path):
+    """Repository files that never end up inside a published place."""
+    return (path in ("tools/plan_games.py", "tools/test_plan_games.py", "README.md", "AGENTS.md")
+            or path.startswith((".github/workflows/", "docs/")))
+
 def validate(registry, root):
     if not isinstance(registry, dict) or registry.get("schema") != 1:
         raise ValueError("Unsupported games.json schema")
@@ -78,7 +83,8 @@ def isolated_registration(previous, current, changed):
     return added
 
 def tests_only_registry_edit(previous, current, changed):
-    """Updating only game test lists in games.json must not publish unchanged places."""
+    """Updating only game test lists in games.json must not publish unchanged places,
+    whether alone or together with the source of the game that gained the test."""
     if not changed or not isinstance(previous, dict) or previous.get("schema") != current.get("schema"):
         return False
     old = {g["id"]: g for g in previous["games"]}
@@ -95,8 +101,8 @@ def tests_only_registry_edit(previous, current, changed):
         changed_tests = True
     if not changed_tests:
         return False
-    allowed = {"games.json", "README.md", "tools/plan_games.py", "tools/test_plan_games.py"}
-    return all(p in allowed or p.startswith(".github/workflows/") for p in filter(None, changed))
+    folders = tuple(f"games/{g}/" for g in new)
+    return all(p == "games.json" or not_in_a_place(p) or p.startswith(folders) for p in filter(None, changed))
 
 def isolated_source_release(games, changed, tests_only_registry=False):
     """CI/routing maintenance (alone or accompanying game source changes) can require
@@ -109,9 +115,7 @@ def isolated_source_release(games, changed, tests_only_registry=False):
         game = next((g["game"] for g in games if path.startswith(g["directory"] + "/")), None)
         if game:
             touched.add(game)
-        elif (path.startswith(".github/workflows/")
-              or path in ("tools/plan_games.py", "tools/test_plan_games.py", "README.md")
-              or (tests_only_registry and path == "games.json")):
+        elif not_in_a_place(path) or (tests_only_registry and path == "games.json"):
             saw_maintenance = True
             continue
         else:

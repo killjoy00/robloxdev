@@ -95,6 +95,27 @@ class WorkspaceTests(unittest.TestCase):
         updated_place = json.loads(json.dumps(updated))
         updated_place["games"][0]["place_id"] = "999"
         self.assertFalse(tests_only_registry_edit(self.registry, updated_place, paths))
+    def test_new_test_with_game_source_publishes_only_that_game(self):
+        """A game's own new test must not send every other game out to be published."""
+        self.registry["games"][1].update(place_id="200", universe_id="20", auto_publish=True)
+        (self.root / "games/new-game/tests/extra.luau").write_text("print('extra')")
+        updated = json.loads(json.dumps(self.registry))
+        updated["games"][1]["tests"].append("tests/extra.luau")
+        paths = ["games.json", "games/new-game/src/main.luau", "games/new-game/tests/extra.luau",
+                 "docs/new-game/notes.md", "AGENTS.md", ""]
+        def published(registry, changed):
+            tests_only = tests_only_registry_edit(self.registry, registry, changed)
+            b, p = select(validate(registry, self.root), "push", changed, tests_only_registry=tests_only)
+            self.assertEqual(len(b), 2)
+            return [x["game"] for x in p]
+        self.assertEqual(published(updated, paths), ["new-game"])
+        # The same change to a game that is published by hand publishes nothing.
+        self.registry["games"][1]["auto_publish"] = updated["games"][1]["auto_publish"] = False
+        self.assertEqual(published(updated, paths), [])
+        # Shared code, or any other registry change, still reaches every opt-in game.
+        self.assertEqual(published(updated, paths + ["packages/runtime/module.luau"]), ["star-run"])
+        updated["games"][1]["save_namespace"] = "renamed"
+        self.assertEqual(published(updated, paths), ["star-run"])
     def test_manual(self):
         g = validate(self.registry, self.root)
         with self.assertRaises(ValueError): select(g, "workflow_dispatch", game="all", publish=True)
