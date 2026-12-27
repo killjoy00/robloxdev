@@ -1,6 +1,6 @@
 # Princess Power TD
 
-You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. Dress up, then defend **Moonrose Castle** in a walkable 3D castle, alone or with up to three friends. One castle, two roads, 16 rose pads, eleven towers in three families, a 15-wave campaign in three chapters, and an Endless Night after it. Between battles there is a Royal Fashion Show. The Royal Boutique sells looks only, never power. No PvP and no cross-game assets. The live game is Princess Power Tower Defense (place 121951768917956, universe 10791082766); `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
+You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. Dress up, then defend **Moonrose Castle** in a walkable 3D castle, alone or with up to three friends. One castle, two roads, 16 rose pads, twelve towers in three families, a 15-wave campaign in three chapters, and an Endless Night after it. Between battles there is a Royal Fashion Show. The Royal Boutique sells looks only, never power. No PvP and no cross-game assets. The live game is Princess Power Tower Defense (place 121951768917956, universe 10791082766); `auto_publish` stays off. The design and roadmap live in [`docs/princess-power-td/vision.md`](../../docs/princess-power-td/vision.md).
 
 ## Play
 
@@ -20,7 +20,7 @@ You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. 
    Attacking towers can target **First**, **Last**, **Strongest** or **Closest** from the tower panel.
 5. **Walk and cast.** The rose pad you stand on becomes your post (pink ring): towers near it attack faster, and your **Tiara** casts over the road beside it. **Next wave** skips intermission; **Royal View** switches to an overhead camera; two taps of Retreat leave the battle and settle cleared-wave rewards.
 6. **Co-op.** Up to four princesses defend the castle together. Walking through the Mirror Portal joins the battle already under way, if it has room; the Dressing Room's top panel says when one is on. Princesses share the roads, foes, gate hearts and wave controls; each has her own crowns, post, tiara and towers. Every princess earns each foe's bounty and the end-of-wave crowns, and foes gain 20% health for each princess past the first (tuned so 2 to 4 princesses win about as often as one). Outfit powers and crown perks near a princess's post help every tower there, whoever built it. Only a tower's builder can upgrade or sell it; anyone can change its targeting. A princess who joins late starts with 30 extra crowns for each wave already cleared, and her rewards count the waves cleared while she was there. Retreat leaves the battle: your towers stay to help the others, and the battle is lost only when the last princess leaves.
-7. **Victory.** When the gate holds, you strike your victory pose while the camera circles you, with confetti and fireworks over the castle. **Royal Curtsy** and **Crown Cheer** are open from the start; **Star Reach**, **Ballroom Twirl** and **Blown Kiss** unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on your own avatar, so they need no uploaded animations.
+7. **Victory.** When the gate holds, you strike your victory pose while the camera circles you, with confetti and fireworks over the castle. **Royal Curtsy** and **Crown Cheer** are open from the start; **Star Reach**, **Ballroom Twirl** and **Blown Kiss** unlock at a best run of 5, 10 and 15 waves. Poses are joint keyframes played on your own avatar, so they need no uploaded animations. An optional **Take a photo** button beside the result card hides the HUD and name tags, takes one picture with Roblox's `CaptureService`, and lets Roblox ask whether to save it to the player's captures. Nothing is taken before the tap, and the game never uploads or stores the picture.
 8. **Progress.** Stitchstones come from waves; Blueprints come from every three waves cleared plus first-time challenges. The **Royal Workshop** unlocks outfit recipes and the tower tech tree.
 
 ### Tower families
@@ -45,6 +45,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Phones.** The battle screen scales to the screen's height as well as its width. On short screens (phones in landscape) the hotbar folds into two rows in the middle, leaving the lower corners free for the thumbstick and jump button.
 
+**First visit.** A player who has never started a battle (`runs` is 0 in her save) sees three ready-made looks on her own avatar: **Midnight Court**, **Rose Ball** and **Wildflower** (`C.firstLooks`). One tap puts the look on and starts the battle in the same save, joining a battle already under way if there is one. The looks change appearance only, from pieces every player owns, so her powers stay the starter set's. The cards don't hold her: **Explore the Dressing Room**, Backspace, gamepad B, walking off, opening a station or using the Mirror Portal all put them away, and a **Start your first battle** button brings them back. Today's daily reward is paid and saved as usual, but its card waits until she is back from that battle. Everyone else loads straight into the Dressing Room as before. A `FirstLook` event counts which look was picked.
+
 **First run.** Until a player has cleared a wave, a pink tip card under the status panel walks through the first battle (build a tower, cast the tiara, upgrade, stand near towers), and a pink gem bobs over the nearest free rose pad until the first tower is up.
 
 **Sleepy Sloth** (Court branch, needs Glass Guard). Her lullaby makes foes in range drowsy, slowing them up to 60%; once drowsiness fills they fall asleep for 1.5 s, then stay wakeful for 3 s. Bosses (the Witch and the Echo Queen) never fall asleep, and fliers only feel it with Hammock Sloth. Dream Weaver: longer naps, and sleeping foes take 25% more damage. Hammock Sloth: a wider lullaby that also reaches fliers. The tower shows Snooze's plush napping on her cloud.
@@ -59,6 +61,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Best waves.** The Hall of Nights sign and the **Leaderboard** panel list the highest wave cleared, worldwide and among friends, from the `PrincessPowerTDBestWave_v1` OrderedDataStore (keyed by user ID). Studio and zero-place-ID builds never read or write it; they list the players in the server. **Invite friends** opens Roblox's own invite prompt.
 
+**Where players come from.** `src/shared/JoinSource.luau` (this game's own copy of Orb Rush's approach) turns Roblox launch data into a short tag and logs one `JoinSource` event per session, only on the published game. Launch data is untrusted: anything that isn't a plain tag of up to 32 letters, digits, `_` or `-` becomes `other`, and so does a run of six or more digits, so a user ID never reaches analytics. Invites sent from the **Invite friends** button carry `invite_lobby`; a Share Link can set its own, such as `yt_trailer`.
+
 **Royal Fashion Show.** Ring the bell (or the **Fashion Show** button) between battles. A theme such as Moonlit Ball is drawn, up to eight princesses get 60 seconds to dress up, then each walks the runway and poses while the others give her stars. Three pet judges vote on how well the outfit fits, so it also works alone, and every theme can be matched with starter pieces. Nobody can vote for herself. The first three shows each UTC day pay 2 Stitchstones, and 1 more for the crown.
 
 **Royal Boutique.** One-time game passes for looks only (`C.passes`): Swan Princess Gown, Cherry Blossom Gown and Royal Pet Outfits (Tiny Crown, Wizard Hat, Fairy Wings). Pets themselves are earned, never sold. The server asks Roblox who owns what on joining, on wearing a piece and after a purchase, and never saves the answer. **A pass with `id = 0` has not been created: nobody can own or buy it, and the live game hides it (with all three at 0, the whole stall); Studio still shows it to try on.** All three were created on the live game on 2026-12-23 at the owner's approved prices: Swan Princess Gown (149 Robux, `2130806057`), Cherry Blossom Gown (149, `2132323382`) and Royal Pet Outfits (99, `2128957795`). Free trials and automatic pricing are off. Passes can't be deleted, only taken off sale in Creator Hub. The shop shows the price Roblox reports, so `price` in `C.passes` is only a record.
@@ -67,7 +71,7 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
 
-**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) and TowerBuilt (tower kind) events.
+**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook and JoinSource events.
 
 ## Code map
 
@@ -78,6 +82,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Profile.luau` | Save data: wardrobe, loadout, tech tree, rewards |
 | `src/shared/Layout.luau` | 3D map geometry: roads, 16 pads, spawn points (plain numbers, tested) |
 | `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
+| `src/shared/FirstVisit.luau`, `src/client/FirstLook.luau` | Rules for starting a battle and holding the daily card (tested), and the first visit's cards |
+| `src/shared/JoinSource.luau` | Reads the tag on the link or invite a player came from (tested) |
 | `src/server/World.luau` | Builds the terrain, castle, roads, pads, Dressing Room hall and lighting from code |
 | `src/server/Princess.luau` | Dresses the player's own avatar in her outfit |
 | `src/shared/Show.luau`, `src/server/FashionShow.luau`, `src/client/Fashion.luau` | Fashion Show rules (tested), the show on the server, and its cards and runway camera |

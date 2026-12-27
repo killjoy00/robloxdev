@@ -9,6 +9,8 @@ local P=require(S.Profile)
 local M=require(S.Match)
 local L=require(S.Layout)
 local Poses=require(S.Poses)
+local FirstVisit=require(S.FirstVisit)
+local JoinSource=require(S.JoinSource)
 local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
@@ -59,10 +61,36 @@ end
 -- What she is seen wearing: her save, with boutique looks only while she holds the pass or
 -- is trying one on.
 local function worn(e) return P.worn(e.p,e.passes,e.trying) end
+-- First visit: her own avatar in each ready-made look, for the cards she picks from. Sent
+-- to her alone; the cards work before these arrive.
+local function showLooks(player,e)
+	local cutoff=os.clock()+4
+	while player.Parent==Players and not player:HasAppearanceLoaded() and os.clock()<cutoff do task.wait(.1) end
+	local gui=player:FindFirstChildOfClass("PlayerGui")
+	if not gui then return end
+	local folder=Instance.new("Folder")
+	folder.Name="FirstLooks"
+	e.looks=folder
+	folder.Parent=gui
+	for _,id in ipairs(C.firstLookOrder) do
+		local char=player.Character
+		if not char or e.match or not P.isNew(e.p) then return end
+		local model=Princess.preview(char,P.firstLook(e.p,id))
+		if model then
+			model.Name=id
+			model.Parent=folder
+		end
+		task.wait()
+	end
+end
 local spawnPrincess
 spawnPrincess=function(player,e)
-	if not e.p or player.Parent~=Players then return end
-	player:LoadCharacter()
+	-- One at a time: she can tap a first look while her avatar is still loading, and the
+	-- load under way already puts her where she belongs.
+	if not e.p or player.Parent~=Players or e.spawning then return end
+	e.spawning=true
+	pcall(function() player:LoadCharacter() end)
+	e.spawning=false
 	local char=player.Character
 	if not char or not e.p then return end
 	local hum=char:WaitForChild("Humanoid",5)
@@ -71,6 +99,7 @@ spawnPrincess=function(player,e)
 	placePrincess(char,if e.match then "castle" else "lobby")
 	hum.WalkSpeed=walkSpeed(e.p)
 	Princess.dress(char,worn(e))
+	if P.isNew(e.p) and not e.looks then task.spawn(showLooks,player,e) end
 	hum.Died:Connect(function()
 		task.delay(2,function() if player.Character==char then spawnPrincess(player,e) end end)
 	end)
@@ -147,7 +176,7 @@ end
 local function snapshot(e)
 	local match=if e.match then M.view(e.match,e.key) else nil
 	if match then match.away=e.away==true end
-	return {profile=if e.p then P.view(P.worn(e.p,e.passes)) else nil,passes=e.passes,trying=e.trying,match=match,busy=e.busy or e.saving,
+	return {profile=if e.p then P.view(P.worn(e.p,e.passes)) else nil,first=P.isNew(e.p),passes=e.passes,trying=e.trying,match=match,busy=e.busy or e.saving,
 		message=e.message,rewarded=e.rewarded,settleBlocked=e.settleBlocked==true,
 		lastReward=e.lastReward,isStudio=not persistence,party=if e.match then nil else partySize(),daily=e.daily}
 end
@@ -198,6 +227,10 @@ function transact(player,e,operation)
 		return false,why,extra
 	end
 	activeSaves+=1
+	-- One save at a time per player: today's reward can still be saving when a new player
+	-- taps a look, and the older answer must not land on top of the newer one.
+	while e.storing do task.wait() end
+	e.storing=true
 	local okFinal,whyFinal,metaFinal=false,"Couldn't save just now. Try again in a moment.",nil
 	for attempt=1,2 do
 		reason=nil
@@ -225,6 +258,7 @@ function transact(player,e,operation)
 		end
 		if attempt==1 then task.wait(1.25) end
 	end
+	e.storing=false
 	activeSaves-=1
 	return okFinal,whyFinal,metaFinal
 end
@@ -299,6 +333,14 @@ local function playerAdded(player)
 	local e={tokens=12,last=os.clock(),rewarded=true,settleBlocked=false,message=""}
 	states[player]=e
 	task.spawn(loadPlayer,player,e)
+	-- Which link or invite she came from: one event per session, never in Studio.
+	if persistence then
+		task.spawn(JoinSource.track,function()
+			if states[player]~=e then return false end
+			local ok,data=pcall(function() return player:GetJoinData() end)
+			return if ok and type(data)=="table" then data.LaunchData else nil
+		end,function(tag) Analytics.event(player,"JoinSource",1,tag) end,function() task.wait(1) end)
+	end
 end
 Players.PlayerAdded:Connect(playerAdded)
 Players.PlayerRemoving:Connect(function(player)
@@ -320,20 +362,23 @@ current.OnServerInvoke=function(player)
 	if not e then return nil end
 	return snapshot(e)
 end
--- Start a run: the Mirror Portal's prompt, the panel button, or walking through the mirror.
-local function beginRun(player,e)
-	if e.match or e.busy or e.saving or not e.p then return end
+-- Start a run: the Mirror Portal's prompt, the panel button, walking through the mirror, or
+-- a first look (`look`), which goes on in the same save.
+local function beginRun(player,e,look)
+	if not FirstVisit.canBegin(e) then return end
 	e.busy=true
 	e.message="Heading to the castle…"
 	sync(player,e)
 	local token=e.startToken or HTTP:GenerateGUID(false)
 	e.startToken=token
-	local ok,why=transact(player,e,function(p) return P.begin(p,token) end)
+	local ok,why=transact(player,e,function(p) return P.begin(p,token,look) end)
 	e.busy=false
 	e.message=why or ""
 	if ok then
 		FashionShow.leave(player)
-		if e.trying then e.trying=nil; redress(player,e) end
+		if e.trying or look then e.trying=nil; redress(player,e) end
+		if look then Analytics.event(player,"FirstLook",1,look) end
+		if e.looks then e.looks:Destroy() end
 		e.endless=false
 		e.seq=e.p.runs
 		e.startToken=nil
@@ -461,6 +506,9 @@ request.OnServerEvent:Connect(function(player,action,id,arg)
 	if type(id)=="string" and #id>32 or type(arg)=="string" and #arg>32 then return end
 	if action=="begin" then
 		beginRun(player,e)
+	elseif action=="firstLook" then
+		if not P.isNew(e.p) or type(id)~="string" or not C.firstLooks[id] then return end
+		beginRun(player,e,id)
 	elseif action=="return" then
 		if e.match and (e.rewarded or e.settleBlocked) then
 			e.endless=false

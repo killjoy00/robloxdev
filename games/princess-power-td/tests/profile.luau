@@ -197,4 +197,76 @@ do
 	assert(P.worn(assert(P.action(nil,"petOutfit","bow")),{}).petOutfit=="bow" and not P.action(nil,"petOutfit","tuxedo"))
 	assert(P.normalize({petOutfit=7}).petOutfit=="none")
 end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks")
+-- First visit: new players only, starter pieces only, one battle however often she taps.
+do
+	local F=require("../src/shared/FirstVisit")
+	local new=P.normalize(nil)
+	assert(P.isNew(new) and not P.isNew(nil) and not P.isNew(P.normalize({runs=1})) and P.isNew(P.normalize({runs=-4})))
+	assert(#C.firstLookOrder==3)
+	for _,id in ipairs(C.firstLookOrder) do
+		local look=C.firstLooks[id]
+		for _,slot in ipairs(C.slots) do
+			local item=C.gear[look.looks[slot]]
+			assert(item and item.slot==slot and P.owns(new,look.looks[slot]),id.." uses a piece a new player doesn't own")
+			assert(not item.pass and not item.unlock and not item.endless)
+		end
+		assert(C.palettes[look.tint])
+		local p=assert(P.begin(nil,"tap",id))
+		assert(p.runs==1 and p.tint==look.tint and not P.isNew(p))
+		for _,slot in ipairs(C.slots) do
+			-- Seen wearing the look; still fighting with the starter powers.
+			assert(P.worn(p,{}).looks[slot]==look.looks[slot] and p.equip[slot]==new.equip[slot])
+		end
+		assert(p.hero==new.hero and p.stones==0 and p.plans==0 and p.hair=="own" and table.concat(p.loadout,",")==table.concat(new.loadout,","))
+		-- The save retried, or the same tap sent twice: still one battle, same look.
+		local again=assert(P.begin(p,"tap",C.firstLookOrder[1]))
+		assert(again.runs==1 and again.tint==look.tint and again.looks.dress==look.looks.dress)
+	end
+	-- Returning players: a first look never touches their outfit.
+	local vet=assert(P.action(P.normalize({runs=7,settled=7,best=9,tint="pearl"}),"look","moon","dress"))
+	local next=assert(P.begin(vet,"later","rose"))
+	assert(next.runs==8 and next.tint=="pearl" and next.looks.dress=="moon" and next.looks.tiara==nil)
+	-- Unknown or missing looks just start the battle in what she has on.
+	for _,bad in ipairs({"swan","",7,{},false}) do
+		local p=assert(P.begin(nil,"tap",bad))
+		assert(p.runs==1 and next~=nil and p.looks.dress==nil and p.tint==nil)
+	end
+	assert(P.begin(nil,"","rose")==nil)
+	-- Two quick taps: the first marks her busy while it saves, so the second is refused.
+	local e={p=new}
+	assert(F.canBegin(e))
+	e.busy=true
+	assert(not F.canBegin(e))
+	e.busy=false; e.p=P.begin(new,"tap","rose"); e.match={}
+	assert(not F.canBegin(e) and not F.canBegin({p=new,saving=true}) and not F.canBegin({}))
+	-- The daily card waits for the first battle, then shows once; returning players see it at once.
+	local today={day=20000,streak=1}
+	assert(not F.showDaily({first=true,daily=today},nil) and F.showDaily({first=false,daily=today},nil))
+	assert(not F.showDaily({first=false,daily=today},20000) and not F.showDaily({first=false},nil))
+	-- The held reward itself is still paid on the day she joined.
+	local paid=assert(P.claimDaily(new,20000))
+	assert(P.isNew(paid) and paid.stones==C.daily[1].stones and P.begin(paid,"tap","rose").stones==paid.stones)
+end
+-- Join source: plain short tags only, one event per session.
+do
+	local J=require("../src/shared/JoinSource")
+	assert(J.parse(nil)==nil and J.parse("")==nil and J.parse("   ")==nil and J.parse(7)==nil and J.parse({})==nil)
+	assert(J.parse("yt_trailer")=="yt_trailer" and J.parse(" YT_Trailer ")=="yt_trailer" and J.parse("invite_lobby")=="invite_lobby")
+	assert(J.parse("src=short1&v=2")=="short1" and J.parse("v=2&src=discord")=="discord" and J.parse('{"src": "TikTok","room":2}')=="tiktok")
+	for _,odd in ipairs({'{"room":2}',"a=1","has space","src=","<b>x</b>",string.rep("a",33),string.rep("a",201),"123456789","user_4025551234",'{"src":"id-1234567"}',"caf\u{e9}"}) do
+		assert(J.parse(odd)=="other",odd)
+	end
+	assert(J.parse("short-2026")=="short-2026" and J.parse(string.rep("a",32))==string.rep("a",32))
+	local sent,rests,reads={},0,0
+	local function log(tag) table.insert(sent,tag) end
+	local function rest() rests+=1 end
+	-- Late launch data is still found, logged once, and then nothing more is read.
+	assert(J.track(function() reads+=1; return if reads>=4 then "yt_trailer" else "" end,log,rest)=="yt_trailer")
+	assert(#sent==1 and sent[1]=="yt_trailer" and reads==4 and rests==3)
+	-- No launch data: gives up quietly. She left: stops at once.
+	reads,rests=0,0
+	assert(J.track(function() reads+=1; return nil end,log,rest)==nil and #sent==1 and reads==J.Tries)
+	reads=0
+	assert(J.track(function() reads+=1; return false end,log,rest)==nil and #sent==1 and reads==1)
+end
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks, first visit looks and duplicate taps, join-source tags")

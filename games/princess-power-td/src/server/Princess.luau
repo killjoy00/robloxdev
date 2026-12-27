@@ -725,4 +725,18 @@ function Princess.dress(char, p)
 	line(C.heroes[p.hero].name, 19, 12, tColor:Lerp(white, .4))
 end
 
+-- A still copy of her in another outfit, for the first-visit cards.
+function Princess.preview(char, p)
+	local was = char.Archivable
+	char.Archivable = true
+	local copy = char:Clone()
+	char.Archivable = was
+	if not copy then return nil end
+	Princess.dress(copy, p)
+	for _, d in ipairs(copy:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound") then d:Destroy() end
+	end
+	return copy
+end
+
 return Princess

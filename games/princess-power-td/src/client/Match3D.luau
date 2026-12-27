@@ -31,6 +31,8 @@ local color = {bg = hex("161629"), plate = hex("25233D"), card = hex("302B47"), 
 	muted = hex("D3C2E0"), pink = hex("EEAAD8"), gold = hex("F3CC89"), green = hex("A0E2C0"), warn = hex("FAC2A6"), dark = hex("25172D")}
 local padColor, padHover, padTaken = hex("F6B0D6"), hex("F3CC89"), hex("C9B6D8")
 local statusColor = {root = hex("A1E591"), frost = hex("8FE4ED"), slow = hex("B7E5D0"), sleep = hex("C9B8FF"), drowsy = hex("DCD2FF"), burn = hex("FFB27A")}
+local CaptureService = game:GetService("CaptureService")
+local photoText = 'Take a photo\n<font size="12" color="#D3C2E0">Optional</font>'
 local enemyGlyph = {runner = "Runner", armor = "Knight", shade = "Shade", witch = "WITCH", echo = "Echo", moth = "Moths", ogre = "OGRE", healer = "Healer"}
 
 local function make(klass, parent, props)
@@ -228,6 +230,11 @@ function Match3D:buildHud()
 		local s = self.state
 		if s and s.rewarded then self.send("endless") end
 	end)
+	-- Beside the card: an optional photo of her victory pose, taken only when she asks.
+	self.photoButton = corner(make("TextButton", result, {Position = UDim2.new(1, 12, 0, 0), Size = UDim2.fromOffset(148, 56), BackgroundColor3 = color.card, BorderSizePixel = 0,
+		FontFace = Theme.bold, TextSize = 15, TextColor3 = color.text, RichText = true, Text = photoText, Visible = false}), 10)
+	stroke(self.photoButton)
+	self.photoButton.Activated:Connect(function() self:takePhoto() end)
 	local function fit()
 		-- Phones in landscape are short: scale by height too, and fold the hotbar into two
 		-- rows in the middle so the lower corners stay free for the thumbstick and jump button.
@@ -332,7 +339,8 @@ function Match3D:bindInput()
 	table.insert(self.conns, UIS.InputEnded:Connect(function(input)
 		local start = touchStart[input]
 		touchStart[input] = nil
-		if start and (input.Position - start.pos).Magnitude < 12 and os.clock() - start.t < .4 then
+		-- Drags are ruled out by distance. The time limit is loose because a phone that drops frames reports quick taps as long ones.
+		if start and (input.Position - start.pos).Magnitude < 12 and os.clock() - start.t < 1 then
 			self:pick(self:padAt(input.Position), true)
 		end
 	end))
@@ -716,6 +724,50 @@ function Match3D:victory()
 	end
 end
 
+-- Victory photo, with Roblox's own capture tools: hide the HUD and name tags, take one picture of the
+-- scene, put the HUD back, then let Roblox ask whether to save it to her captures. Nothing
+-- is taken before she taps, and the game never uploads or keeps the picture.
+function Match3D:takePhoto()
+	if self.shooting or not self.victoryAt then return end
+	local shot = {}
+	self.shooting = shot
+	local hidden = {}
+	for _, d in ipairs(player.PlayerGui:GetChildren()) do
+		if d:IsA("LayerCollector") and d.Enabled then d.Enabled = false; table.insert(hidden, d) end
+	end
+	-- Floating name tags and badges are part of the scene, so they'd be in the picture too.
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("BillboardGui") and d.Enabled then d.Enabled = false; table.insert(hidden, d) end
+	end
+	local function done(message)
+		if self.shooting ~= shot then return end
+		self.shooting = nil
+		for _, d in ipairs(hidden) do d.Enabled = true end
+		if not (self.photoButton and self.photoButton.Parent) then return end
+		self.photoButton.Text = message
+		task.delay(3, function() if self.photoButton.Parent and not self.shooting then self.photoButton.Text = photoText end end)
+	end
+	-- Whatever happens to the capture, the HUD comes back.
+	task.delay(5, function() done("No photo this time") end)
+	task.spawn(function()
+		RunService.RenderStepped:Wait()
+		RunService.RenderStepped:Wait()
+		local ok = pcall(function()
+			CaptureService:TakeScreenshotCaptureAsync(function(result, capture)
+				if self.shooting ~= shot then return end
+				if result ~= Enum.ScreenshotCaptureResult.Success or not capture then done("No photo this time"); return end
+				done(photoText)
+				pcall(function()
+					CaptureService:PromptSaveCapturesToGallery({capture}, function(results)
+						if results and results[capture] and self.photoButton.Parent then self.photoButton.Text = "Photo saved" end
+					end)
+				end)
+			end, {UICaptureMode = Enum.UICaptureMode.None})
+		end)
+		if not ok then done("No photo this time") end
+	end)
+end
+
 -- Endless Night begins: put the result card away and hand the camera back.
 function Match3D:beginNight()
 	self.nightFell = true
@@ -739,7 +791,8 @@ function Match3D:stepVictory()
 	local t = os.clock() - self.victoryAt
 	local face = self.victoryFacing
 	if face.Magnitude < .1 then face = Vector3.new(-1, 0, 0) end
-	local angle = math.sin(t * .35) * .9
+	-- A photo is taken from just off her front.
+	local angle = if self.shooting then .3 else math.sin(t * .35) * .9
 	local dist = 13 - math.min(t, 3) * 1.2
 	local dir = (CFrame.Angles(0, angle, 0) * face.Unit)
 	local center = root.Position + Vector3.new(0, 1.2, 0)
@@ -1213,7 +1266,7 @@ function Match3D:refresh()
 		local tap = if pad then "press X" elseif keys then "click it" else "tap it"
 		if m.phase == "first" then
 			tip = if pad then "Walk onto a glowing rose pad, then press X to build your first tower."
-				elseif keys then "Walk onto a glowing rose pad, then press E to build your first tower."
+				elseif keys then "Click a glowing rose pad to build your first tower."
 				else "Tap a glowing rose pad twice to build your first tower."
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1317,6 +1370,7 @@ function Match3D:refresh()
 		self.endlessButton.Visible = canGoOn
 		self.endlessButton.Text = if state.rewarded then "Keep going: Endless Night" else "Saving your win…"
 		self.result.Size = UDim2.fromOffset(380, if canGoOn then 242 else 190)
+		self.photoButton.Visible = canGoOn and not m.endless and self.victoryAt ~= nil
 		self.resultTitle.Text = if m.endless then "Endless Night: you reached wave " .. math.max(m.wave, #C.waves) elseif m.left then "You left the battle" elseif m.phase == "won" then "You won!" else "The gate fell"
 		local last = state.lastReward
 		self.resultDetail.Text = if m.endless then (if last and last.record then "New record! " else "") .. string.format("Waves cleared: %d   •   Your best: %d", if last then last.wave else m.cleared, if p then math.max(p.best, p.endless) else m.cleared)
