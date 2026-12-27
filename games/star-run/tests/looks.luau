@@ -46,7 +46,7 @@ assert(Profile.clean({stats={bestStreak=99,finishedRuns=1}}).stats.bestStreak==0
 -- Every look is well formed, reachable by exactly one rule, and has words for how to get it.
 local seen={}
 for _,id in ipairs(C.StyleOrder) do assert(C.Styles[id] and not seen[id],id);seen[id]=true end
-local rules={"pack","cores","mastery","masters","stat","daily","coop"}
+local rules={"pack","cores","mastery","masters","stat","daily","coop","referral"}
 local packed,sold={},0
 local function check(key,spec)
     local found,slot,id=C.look(key);assert(found==spec,key)

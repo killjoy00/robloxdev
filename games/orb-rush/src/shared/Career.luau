@@ -64,6 +64,8 @@ Career.Outfits={
 }
 table.insert(Career.Trails,{id="neon_comet",name="Neon Comet",premium=true,rgb={96,244,255},style="comet",rarity="Epic"})
 table.insert(Career.Trails,{id="void_ribbon",name="Void Ribbon",premium=true,rgb={188,93,255},style="prism",rarity="Legendary"})
+-- Only from inviting a friend, or being invited (docs/invite-reward.md). Never sold.
+table.insert(Career.Trails,{id="duo",name="Duo Comet",referral=true,rgb={64,232,255},rgb2={255,205,70},style="comet",rarity="Epic"})
 table.insert(Career.Deposits,{id="plasma",name="Plasma Surge",premium=true,rgb={72,220,255},rarity="Epic"})
 table.insert(Career.Auras,{id="solar_crown",name="Solar Crown",premium=true,rgb={255,196,65},style="halo",rarity="Epic"})
 table.insert(Career.Celebrations,{id="galaxy",name="Galaxy Finale",premium=true,rgb={188,93,255},rarity="Legendary"})
@@ -194,6 +196,7 @@ function Career.canEquip(p,slot,id)
     local item=Career.item(slot,id)
     if not item then return false end
     if item.premium then return Career.ownsPremium(p.premium,slot,id) end
+    if item.referral then return p.duo==true end
     if item.season then return type(p.earned)=="table" and p.earned[item.season]==true end
     if item.collection then
         for _,set in ipairs(Career.Collections) do
@@ -244,7 +247,7 @@ function Career.challengeRows(p,kind,key)
     end
     return rows
 end
-function Career.recordChallenges(p,kind,key,score)
+function Career.recordChallenges(p,kind,key,score,late)
     if type(key)~="number" or key~=math.floor(key) or key<0 then return 0 end
     local catalog=kind=="daily" and Career.Daily or Career.Weekly
     local buckets=p[kind]
@@ -255,7 +258,8 @@ function Career.recordChallenges(p,kind,key,score)
     if key<newest-2 then return 0 end
     local b=buckets[k] or {rounds=0,points=0,orbs=0,deposits=0}
     local previous=table.clone(b)
-    b.rounds=count(b.rounds)+1; b.points=count(b.points)+count(score.bank)
+    if not late then b.rounds=count(b.rounds)+1 end
+    b.points=count(b.points)+count(score.bank)
     b.orbs=count(b.orbs)+count(score.collected); b.deposits=count(b.deposits)+count(score.deposits)
     buckets[k]=b
     for id in pairs(buckets) do if (tonumber(id) or -1)<newest-2 then buckets[id]=nil end end

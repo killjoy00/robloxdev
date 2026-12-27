@@ -164,8 +164,8 @@ do
     assert(Profile.clean({settings={autoRoutine=true}}).settings.autoRoutine==nil)
     assert(not Profile.apply(saved,"preference","retired",{key="autoRoutine",value=true}))
     local lesson=Run.newFirstFlight(15,true)
-    -- The opening card covers the basics, so the first in-flight tip is the sniper warning.
-    assert(Run.guide(lesson,"continue") and Assist.lesson(Run.snapshot(lesson))==nil)
+    -- The basics are told in flight, then the sniper warning.
+    assert(string.find(Assist.lesson(Run.snapshot(lesson)),"flies and shoots by itself",1,true))
     while lesson.phase=="combat" and lesson.t<12 do Run.step(lesson,.1) end
     assert(string.find(Assist.lesson(Run.snapshot(lesson)),"Save Aegis",1,true))
     while lesson.phase=="combat" and lesson.t<18 do Run.step(lesson,.1) end

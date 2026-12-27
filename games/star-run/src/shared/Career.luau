@@ -13,7 +13,7 @@ C.HistoryLimit=24
 C.DailyLimit=3660
 -- Extra Cores for finishing the Daily several days in a row. Later days pay the last amount.
 C.StreakCores={25,50,75,100,150,200,300}
-C.StyleOrder={"standard","sunburst","copper","aurora","midnight","spectrum","streak","veteran","champion","master","derelict","borealis","singularity","cobalt","rally","jade","hazard","chrome","royal","neon","arctic","ember","eclipse","nebula","pulsar","meteor","saturn","bubblegum","supernova"}
+C.StyleOrder={"standard","sunburst","copper","aurora","midnight","spectrum","streak","veteran","champion","master","derelict","borealis","singularity","wingmate","cobalt","rally","jade","hazard","chrome","royal","neon","arctic","ember","eclipse","nebula","pulsar","meteor","saturn","bubblegum","supernova"}
 -- color: hull. accent: lights. stripe: panels and painted stripes (glow lights the stripes).
 -- pattern: twin, center, bars or sash. metal: shiny hull.
 C.Styles={
@@ -35,6 +35,7 @@ C.Styles={
     derelict={name="Derelict",description="Rust and bone armor, red engine trails",color={138,66,46},accent={255,120,96},stripe={226,214,190},pattern="sash",trail={255,96,78},stat="maxEndless",target=2},
     borealis={name="Borealis",description="Deep teal armor, glowing green stripes, green engine trails",color={16,70,82},accent={150,255,200},stripe={70,255,160},glow=true,pattern="bars",trail={96,255,176},stat="maxEndless",target=5},
     singularity={name="Singularity",description="Polished black armor, a glowing violet stripe, violet engine trails",color={16,13,24},accent={255,206,150},stripe={184,96,255},glow=true,metal=true,pattern="center",trail={196,124,255},stat="maxEndless",target=10},
+    wingmate={name="Wingmate",description="Teal armor with two coral stripes, coral engine trails",color={18,138,148},accent={255,164,140},stripe={255,108,88},trail={255,134,108},referral=true},
     cobalt={name="Cobalt",description="Blue armor, white engine trails",color={38,92,214},trail={226,240,255},cores=300},
     rally={name="Rally",description="Cream and orange armor, orange engine trails",color={240,226,198},accent={255,140,52},stripe={236,106,34},pattern="center",trail={255,152,70},cores=600},
     jade={name="Jade",description="Green and gold armor, gold engine trails",color={24,122,86},accent={255,214,110},stripe={246,200,92},trail={255,214,110},cores=1000},

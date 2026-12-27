@@ -7,6 +7,10 @@ Rules.ModeVoteSeconds = Rules.Intermission - Rules.MapVoteSeconds
 Rules.ResultsSeconds = 8
 -- A short pause after results before the map vote opens (all platforms).
 Rules.VoteBreather = 3
+-- Rounds count down for this long. A queue of only new players goes straight
+-- to it (QueueRules.firstRound), on this flat, open arena.
+Rules.CountdownSeconds = 3
+Rules.FirstArena = "stadium"
 Rules.Capacity = 12
 -- Each +1 CARRY pickup adds one, stacking within a round up to this ceiling.
 Rules.MaxCapacity = Rules.Capacity+6
@@ -22,6 +26,7 @@ Rules.PickupRadius = 4.4
 Rules.BankRadius = 9
 Rules.Orbs = {cyan = 1, gold = 3, purple = 5}
 Rules.Maps = {"stadium", "sky", "temple", "reactor", "frost", "harbor"}
+Rules.JumpInSeconds=20 -- a late arrival needs at least this much round left
 function Rules.new()
     return {capacity=Rules.Capacity, carry = 0, bank = 0, collected = 0, deposits = 0, largest = 0, lost = 0, fullHauls = 0}
 end

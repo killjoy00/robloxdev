@@ -35,14 +35,17 @@ assert(not Profile.apply(p,"reward","forged",{firstFlight=true,cores=15}))
 -- Same initial flight mechanics and identical seeded opening (before the special beats).
 local tutorial=Run.newFirstFlight(77,true)
 local regular=Run.new(77,{},"vanguard","rookie",nil,"standard",true);regular.need=1000000
-assert(tutorial.phase=="guide" and not Run.cast(tutorial,"aegis"))
-assert(not Run.guide(tutorial,"aegis"));assert(not Run.guide(regular,"continue"))
-local time=tutorial.t;Run.step(tutorial,1);assert(tutorial.t==time)
-assert(Run.guide(tutorial,"continue"))
+-- Training starts in the fight, with nothing to press first.
+assert(tutorial.phase=="combat" and not Run.guide(tutorial,"continue") and not Run.guide(tutorial,"aegis"))
+assert(not Run.guide(regular,"continue"))
+do
+    local s=Run.newFirstFlight(77,true)
+    while #s.enemies==0 do Run.step(s,.1);assert(s.t<2,"first enemy is late") end
+end
 for i=1,120 do Run.step(tutorial,.1);Run.step(regular,.1) end
 assert(tutorial.kills==regular.kills and tutorial.openerIndex==regular.openerIndex and tutorial.rng==regular.rng)
 -- Lethal ordinary damage must actually end First Flight, not pin hull at one.
-local lethal=Run.newFirstFlight(17,true);assert(Run.guide(lethal,"continue"))
+local lethal=Run.newFirstFlight(17,true)
 lethal.hull=1;lethal.shield=0;lethal.guard=0
 lethal.bullets={{id=99999,kind="chaff",x=0,z=11.4,vx=0,vz=15,damage=1000,source="scout"}}
 Run.step(lethal,.1)
@@ -54,7 +57,6 @@ for _,defend in ipairs({false,true}) do
     for first=1,3 do
         for second=1,3 do
             local s=Run.newFirstFlight(seed,true)
-            assert(Run.guide(s,"continue"))
             local prompts,drafts,hadBoss,hadSecondBeam=0,0,false,false
             local hadEjection,hadWing=false,false
             local hadAegis=false
