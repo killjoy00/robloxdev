@@ -244,7 +244,7 @@ function Career.challengeRows(p,kind,key)
     end
     return rows
 end
-function Career.recordChallenges(p,kind,key,score)
+function Career.recordChallenges(p,kind,key,score,late)
     if type(key)~="number" or key~=math.floor(key) or key<0 then return 0 end
     local catalog=kind=="daily" and Career.Daily or Career.Weekly
     local buckets=p[kind]
@@ -255,7 +255,8 @@ function Career.recordChallenges(p,kind,key,score)
     if key<newest-2 then return 0 end
     local b=buckets[k] or {rounds=0,points=0,orbs=0,deposits=0}
     local previous=table.clone(b)
-    b.rounds=count(b.rounds)+1; b.points=count(b.points)+count(score.bank)
+    if not late then b.rounds=count(b.rounds)+1 end
+    b.points=count(b.points)+count(score.bank)
     b.orbs=count(b.orbs)+count(score.collected); b.deposits=count(b.deposits)+count(score.deposits)
     buckets[k]=b
     for id in pairs(buckets) do if (tonumber(id) or -1)<newest-2 then buckets[id]=nil end end

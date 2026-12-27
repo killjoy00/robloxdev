@@ -44,4 +44,13 @@ function S.result(personal,reward)
     if not personal then return nil end
     return {banked=personal.points or 0,orbs=personal.collected or 0,largest=personal.largest or 0,xp=reward and reward.xp or nil}
 end
+-- One line under the results: score, whether the player joined mid-round (no win or match credit), then XP.
+function S.personalLine(score,reward)
+    if not reward then return score end
+    local parts={}
+    if score~="" then table.insert(parts,score) end
+    if reward.late then table.insert(parts,"JOINED LATE") elseif score=="" then table.insert(parts,reward.won and "VICTORY" or "COMPLETED") end
+    table.insert(parts,"+"..reward.xp.." XP")
+    return table.concat(parts,"  •  ")
+end
 return S

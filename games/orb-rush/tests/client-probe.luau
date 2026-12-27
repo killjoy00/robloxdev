@@ -53,6 +53,15 @@ for _,size in ipairs(sizes) do
         assert(view.quickPlay.dock.Size.Y.Offset==ballot.dock.h and view.quickPlay.close.Size.Y.Offset>=44 and not view.quickPlay.panel:FindFirstChild("Vote next step"))
         assert(not view.quickPlay.auto.Visible and not view.quickPlay.ranks.Visible and not view.mute.Visible)
         assert(view.quickPlay.open.Parent==view.quickPlay.context and view.quickPlay.watch.Parent==view.quickPlay.context)
+        do -- Jump in sits beside Watch, both full touch height, and leaves when the offer ends.
+            local quick=view.quickPlay; local w,h=ballot.context.w,ballot.context.h
+            assert(quick.jump.Parent==quick.context and quick.roundActions(true,true)==quick.jump and quick.jump.Visible and quick.jump.Selectable)
+            local jumpWidth=quick.jump.Size.X.Scale*w+quick.jump.Size.X.Offset; local watchLeft=quick.watch.Position.X.Scale*w+quick.watch.Position.X.Offset
+            local watchWidth=quick.watch.Size.X.Scale*w+quick.watch.Size.X.Offset
+            assert(h>=44 and jumpWidth>=44 and watchWidth>=44 and jumpWidth<=watchLeft and watchLeft+watchWidth<=w+.01)
+            assert(quick.roundActions(true,false)==quick.watch and not quick.jump.Visible and not quick.jump.Active and quick.watch.Size.X.Scale==1)
+            assert(quick.roundActions(false,false)==nil)
+        end
         assert(ballot.context.h>=44 and ballot.context.w>=44)
         for _,b in ipairs({view.quickPlay.queue,view.quickPlay.invite,view.quickPlay.locker,view.quickPlay.goals,view.quickPlay.profile}) do
             assert(b.Size.Y.Offset>=44 and ballot.dock.w*b.Size.X.Scale+b.Size.X.Offset>=44 and bottom(b)<=ballot.dock.h)
