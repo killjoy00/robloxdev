@@ -662,6 +662,10 @@ local _,leave=Screen.lobby(true,3,"INTERMISSION"); assert(leave=="Sit out")
 local summary=Screen.result({points=45,collected=30,largest=12},{xp=100})
 assert(summary.banked==45 and summary.orbs==30 and summary.largest==12 and summary.xp==100)
 assert(Screen.result(nil,nil)==nil)
+assert(Screen.personalLine("YOU #4  •  9 pts",{xp=9,late=true})=="YOU #4  •  9 pts  •  JOINED LATE  •  +9 XP")
+assert(Screen.personalLine("YOU #1  •  9 pts",{xp=59,won=true})=="YOU #1  •  9 pts  •  +59 XP")
+assert(Screen.personalLine("",{xp=9,late=true})=="JOINED LATE  •  +9 XP" and Screen.personalLine("",{xp=9,won=true})=="VICTORY  •  +9 XP" and Screen.personalLine("",{xp=9})=="COMPLETED  •  +9 XP")
+assert(Screen.personalLine("YOU #2",nil)=="YOU #2")
 do
     local Registry=require("../src/shared/ModeRegistry")
     local snapshot={phase="PLAYING",inMatch=true,wasParticipant=true,bank=16,objective=16,carry=5,capacity=13,fullHauls=2,profile={best=108,progress={level=3}}}

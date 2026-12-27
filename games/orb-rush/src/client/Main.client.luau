@@ -363,7 +363,7 @@ stateEvent.OnClientEvent:Connect(function(s)
     local personal=nil
     for _,r in ipairs(s.results) do if r.id==player.UserId then personal=r; break end end
     local personalScore=personal and modePolicy.personalResult(personal) or ""
-    resultPersonal.Text=reward and ((personalScore~="" and personalScore or (reward.late and "JOINED LATE" or reward.won and "VICTORY" or "COMPLETED")).."  •  +"..reward.xp.." XP") or personalScore
+    resultPersonal.Text=Screen.personalLine(personalScore,reward)
     local summary=Screen.result(personal,reward)
     local values=summary and {summary.banked,summary.orbs,summary.largest}
     for i,tile in ipairs(view.resultMetrics) do tile.Value.Text=values and tostring(values[i]) or "—" end
