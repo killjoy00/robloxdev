@@ -31,6 +31,8 @@ C.poseOrder = {"curtsy", "cheer", "star", "twirl", "kiss"}
 C.gear = {
 	thorn = {name="Thorn Tiara", slot="tiara", power=true, text="Roots foes near you in place for 3 seconds.", next="Level 2: root lasts 0.6 seconds longer.", third="Wider cast: covers more of the road. Quick cast: recharges 5 seconds faster.", color="#BEE890"},
 	frost = {name="Frost Tiara", slot="tiara", power=true, text="Slows foes near you for 5 seconds.", next="Level 2: frost lasts 1 second longer.", third="Wider cast: covers more of the road. Quick cast: recharges 5 seconds faster.", color="#91E6FF", unlock="frost"},
+	-- The invite reward (see Referral.luau): both friends get one. Never sold.
+	forgetmenot = {name="Forget-Me-Not Circlet", slot="tiara", power=false, invite=true, text="Little blue flowers and a gold heart. You and a friend each get one. Just for looks.", color="#7FB2F5"},
 	starlight = {name="Starlight Gown", slot="dress", power=true, text="Nearby Lantern Owls splash a wider area.", next="Level 2: an even wider splash.", third="Reach: works farther from you. Focus: an even bigger splash.", color="#5967BB"},
 	roseguard = {name="Roseguard Dress", slot="dress", power=true, text="Thorn Hedges and Glass Guards near you hold foes longer.", next="Level 2: holds foes even longer.", third="Reach: works farther from you. Focus: holds foes longer.", color="#B3537F", unlock="roseguard"},
 	wanderweave = {name="Wanderweave Dress", slot="dress", power=true, text="When you move, the rose pad you left keeps slowing foes for a few seconds.", next="Level 2: the rose pad you leave slows foes for 2 more seconds.", third="Reach: works farther from you. Focus: holds foes longer.", color="#7558A3", unlock="wanderweave"},
@@ -57,7 +59,7 @@ C.gear = {
 	swan = {name="Swan Princess Gown", slot="dress", power=false, pass="swan", text="A pale feather gown with folded wings. Just for looks.", color="#AEB2DA"},
 	blossom = {name="Cherry Blossom Gown", slot="dress", power=false, pass="blossom", text="Layers of pink petals under a blossom branch. Just for looks.", color="#EE8DB4"},
 }
-C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "nightstar", "starlight", "roseguard", "wanderweave", "bluebell", "moon", "nightfall", "aurora", "swan", "blossom",
+C.gearOrder = {"thorn", "frost", "starburst", "petal", "butterfly", "nightstar", "forgetmenot", "starlight", "roseguard", "wanderweave", "bluebell", "moon", "nightfall", "aurora", "swan", "blossom",
 	"glass", "boots", "cloud", "ribbon", "ruby", "lantern", "mirror", "wish", "brooch", "locket"}
 C.defaults = {tiara="thorn", dress="starlight", shoes="glass", charm="lantern"}
 -- Gown colour palettes: appearance only, never power.

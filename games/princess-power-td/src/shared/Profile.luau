@@ -11,6 +11,7 @@ function P.owns(p, id)
 	-- Boutique looks are never owned by the save: the server checks the game pass each time.
 	return item ~= nil and item.pass == nil and (item.unlock == nil or p.nodes[item.unlock] == true)
 		and (item.endless == nil or (p.endless or 0) >= item.endless)
+		and (not item.invite or (p.circlet or 0) > 0)
 end
 function P.normalize(raw)
 	raw = dict(raw)
@@ -28,6 +29,8 @@ function P.normalize(raw)
 	p.endless = int(raw.endless,0,C.endlessCap)
 	if p.endless<=#C.waves then p.endless=0 end
 	p.endlessSettled = math.min(int(raw.endlessSettled,0,9007199254740991),p.settled)
+	-- The invite reward: 0 not earned, 1 earned but not shown to her yet, 2 shown.
+	p.circlet = int(raw.circlet,0,2)
 	p.petOutfit = if type(raw.petOutfit)=="string" and C.petOutfits[raw.petOutfit] then raw.petOutfit else "none"
 	local show = dict(raw.show)
 	p.show = {day=int(show.day,0,10000000), count=int(show.count,0,1000), wins=int(show.wins,0,1000000)}
@@ -111,6 +114,10 @@ function P.action(raw, action, id, arg, op)
 		local shop = action=="look" and C.gear[id] and C.gear[id].pass -- the server has checked her pass
 		if id ~= "none" and (not (P.owns(p,id) or shop) or C.gear[id].slot~=arg) then return nil,"That item doesn't go there, or it's still locked." end
 		if action=="equip" then p.equip[arg]=id else p.looks[arg]=if id=="none" then nil else id end
+		if C.gear[id] and C.gear[id].invite then p.circlet=2 end
+	elseif action=="seen" then
+		if id~="circlet" or p.circlet~=1 then return nil,"" end
+		p.circlet=2
 	elseif action=="level" then
 		local g=p.gear[id]
 		if not g or g.level>=3 then return nil,"That item is already at its top level." end
@@ -187,6 +194,15 @@ function P.claimDaily(raw, today)
 		if def.streak and streak>=def.streak and not p.pets[id] then p.pets[id]=1; newPet=id end
 	end
 	return P.normalize(p),nil,{stones=reward.stones or 0,plans=reward.plans or 0,streak=streak,day=today,pet=newPet}
+end
+-- The invite reward, once per player. `missing` means she has no save at all (she has never
+-- played, or her data was erased); no save is made for her.
+function P.giveCirclet(raw, missing)
+	if missing then return nil,nil,{missing=true} end
+	local p=P.normalize(raw)
+	if p.circlet>0 then return nil,nil,{alreadySettled=true,profile=p} end
+	p.circlet=1
+	return p,nil,{}
 end
 -- New: she has never started a battle, so she gets the short first visit.
 function P.isNew(p)

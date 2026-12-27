@@ -61,6 +61,8 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Best waves.** The Hall of Nights sign and the **Leaderboard** panel list the highest wave cleared, worldwide and among friends, from the `PrincessPowerTDBestWave_v1` OrderedDataStore (keyed by user ID). Studio and zero-place-ID builds never read or write it; they list the players in the server. **Invite friends** opens Roblox's own invite prompt.
 
+**Invite reward.** When an invited friend who has never cleared a wave clears their first, both friends get the **Forget-Me-Not Circlet**: looks only, once each, never sold. The server reads the inviter from Roblox's own referral data (`src/server/Referral.luau`) and saves the reward to both, even if the inviter is offline. The rules and the optional Creator Hub banner are in [`docs/invite-reward.md`](docs/invite-reward.md).
+
 **Where players come from.** `src/shared/JoinSource.luau` (this game's own copy of Orb Rush's approach) turns Roblox launch data into a short tag and logs one `JoinSource` event per session, only on the published game. Launch data is untrusted: anything that isn't a plain tag of up to 32 letters, digits, `_` or `-` becomes `other`, and so does a run of six or more digits, so a user ID never reaches analytics. Invites sent from the **Invite friends** button carry `invite_lobby`; a Share Link can set its own, such as `yt_trailer`.
 
 **Royal Fashion Show.** Ring the bell (or the **Fashion Show** button) between battles. A theme such as Moonlit Ball is drawn, up to eight princesses get 60 seconds to dress up, then each walks the runway and poses while the others give her stars. Three pet judges vote on how well the outfit fits, so it also works alone, and every theme can be matched with starter pieces. Nobody can vote for herself. The first three shows each UTC day pay 2 Stitchstones, and 1 more for the crown.
@@ -71,7 +73,7 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
 
-**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook and JoinSource events.
+**Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook, JoinSource and InviteReward events.
 
 ## Code map
 
@@ -83,6 +85,7 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Layout.luau` | 3D map geometry: roads, 16 pads, spawn points (plain numbers, tested) |
 | `src/shared/Poses.luau` | Victory poses as joint keyframes (plain numbers, tested) |
 | `src/shared/FirstVisit.luau`, `src/client/FirstLook.luau` | Rules for starting a battle and holding the daily card (tested), and the first visit's cards |
+| `src/server/Referral.luau` | The invite reward's rules (tested) |
 | `src/shared/JoinSource.luau` | Reads the tag on the link or invite a player came from (tested) |
 | `src/server/World.luau` | Builds the terrain, castle, roads, pads, Dressing Room hall and lighting from code |
 | `src/server/Princess.luau` | Dresses the player's own avatar in her outfit |

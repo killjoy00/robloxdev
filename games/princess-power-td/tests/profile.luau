@@ -269,4 +269,57 @@ do
 	reads=0
 	assert(J.track(function() reads+=1; return false end,log,rest)==nil and #sent==1 and reads==1)
 end
-print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks, first visit looks and duplicate taps, join-source tags")
+-- Invite reward: a new friend's first wave gives both a circlet, once each.
+do
+	local R=require("../src/server/Referral")
+	-- Only a real user ID that isn't her own counts as an invite.
+	assert(R.inviter({ReferredByPlayerId=42},7)==42)
+	for _,bad in ipairs({0,-1,7,1.5,0/0,math.huge,2^53,"42",true,{}}) do assert(R.inviter({ReferredByPlayerId=bad},7)==nil) end
+	assert(R.inviter(nil,7)==nil and R.inviter({},7)==nil and R.inviter("x",7)==nil and R.inviter({LaunchData="42"},7)==nil)
+	-- New: no wave ever cleared. Leaving before the first one keeps the invite open.
+	local new=P.normalize(nil)
+	assert(R.newcomer(new) and R.newcomer(P.claimDaily(new,20000)) and R.newcomer(P.begin(new,"a","rose")))
+	local zero=P.reward(P.begin(new,"a"),1,0,false,"Briar")
+	assert(zero.settled==1 and R.newcomer(zero))
+	local one=P.reward(P.begin(new,"a"),1,1,false,"Briar")
+	assert(one.best==1 and not R.newcomer(one) and not R.newcomer(P.normalize({best=9})) and not R.newcomer(P.normalize({circlet=2})))
+	assert(not R.newcomer(nil)) -- her save didn't load
+	-- Paid at the first wave cleared while she was there, and only once.
+	local e={invitedBy=42,newcomer=true}
+	assert(R.claim(e,0)==nil and R.claim(e,nil)==nil and e.invitedBy==42)
+	assert(R.claim(e,1)==42 and R.claim(e,1)==nil and R.claim(e,2)==nil)
+	assert(R.claim({invitedBy=42,newcomer=false},3)==nil and R.claim({newcomer=true},3)==nil and R.claim({invitedBy=42},3)==nil)
+	-- Late join data is still found; leaving stops the search.
+	local reads,rests=0,0
+	local function rest() rests+=1 end
+	assert(R.find(function() reads+=1; return if reads>=3 then {ReferredByPlayerId=42} else {} end,7,rest)==42 and reads==3 and rests==2)
+	reads=0
+	assert(R.find(function() reads+=1; return nil end,7,rest)==nil and reads==R.Tries)
+	reads=0
+	assert(R.find(function() reads+=1; return false end,7,rest)==nil and reads==1)
+	-- Locked until earned, never sold, and never a power.
+	local def=C.gear.forgetmenot
+	assert(def.invite and not def.power and not def.pass and not def.endless and not def.unlock)
+	for _,pass in pairs(C.passes) do assert(pass.gear~="forgetmenot") end
+	local rich=P.normalize({best=15,endless=60,plans=999,stones=999,runs=20,settled=20})
+	assert(not P.owns(rich,"forgetmenot") and not P.action(rich,"look","forgetmenot","tiara") and not P.action(rich,"equip","forgetmenot","tiara") and not P.action(rich,"seen","circlet"))
+	assert(P.normalize({looks={tiara="forgetmenot"},equip={tiara="forgetmenot"}}).looks.tiara==nil and P.normalize({equip={tiara="forgetmenot"}}).equip.tiara=="thorn")
+	for _,bad in ipairs({-1,0/0,"1",true,{}}) do assert(P.normalize({circlet=bad}).circlet==0) end
+	-- Given once; everything else in the save stays as it was.
+	local given,_,meta=P.giveCirclet(rich)
+	assert(given.circlet==1 and meta and given.plans==999 and given.stones==999 and given.runs==20 and given.best==15)
+	local again,_,twice=P.giveCirclet(given)
+	assert(again==nil and twice.alreadySettled and twice.profile.circlet==1)
+	-- Someone with no save (or an erased one) isn't given a new save.
+	local none,_,gone=P.giveCirclet(P.normalize(nil),true)
+	assert(none==nil and gone.missing and not gone.alreadySettled)
+	-- The card shows until she closes it or puts the circlet on.
+	assert(P.view(given).circlet==1 and assert(P.action(given,"seen","circlet")).circlet==2)
+	local worn=assert(P.action(given,"look","forgetmenot","tiara"))
+	assert(worn.circlet==2 and worn.looks.tiara=="forgetmenot" and worn.equip.tiara=="thorn")
+	assert(P.normalize(P.normalize(worn)).looks.tiara=="forgetmenot" and select(3,P.giveCirclet(worn)).alreadySettled)
+	-- It outlasts later battles, daily rewards and shows.
+	local later=P.claimDaily(P.reward(P.begin(worn,"b"),21,4,false,"Briar"),20001)
+	assert(later.circlet==2 and later.looks.tiara=="forgetmenot" and P.finishShow(later,20001,true).circlet==2)
+end
+print("PASS PTD wardrobe: ownership, cosmetics, slots, save normalization, capped levels, free specialization, independent tree, reward replay and sequencing, gown palettes, tower loadouts, victory poses, hairstyles and hair colours, daily rewards and streaks, pets, crown unlocks, first visit looks and duplicate taps, join-source tags, invite reward")

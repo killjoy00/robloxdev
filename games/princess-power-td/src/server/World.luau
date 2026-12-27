@@ -627,8 +627,8 @@ local function gear(slot: string): {{id: string, color: Color3}}
 	local out = {}
 	for _, id in ipairs(C.gearOrder) do
 		local g = C.gear[id]
-		-- Endless Night and boutique looks have displays of their own.
-		if g.slot == slot and not g.endless and not g.pass then table.insert(out, {id = id, color = Color3.fromHex((g.color:gsub("#", "")))}) end
+		-- Endless Night, boutique and invite looks have displays of their own.
+		if g.slot == slot and not g.endless and not g.pass and not g.invite then table.insert(out, {id = id, color = Color3.fromHex((g.color:gsub("#", "")))}) end
 	end
 	return out
 end
@@ -646,6 +646,10 @@ local function miniTiara(parent: Instance, cf: CFrame, id: string, color: Color3
 	local band = part(m, {Name = "Band", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.16, 1.5, 1.5), CFrame = cf * upright,
 		Color = if id == "petal" then rgb(150, 200, 130) else palette.gold, Material = Enum.Material.Metal, Reflectance = .2})
 	m.PrimaryPart = band
+	if id == "forgetmenot" then
+		Princess.circlet(function(props: {[string]: any}): BasePart return oval(part(m, props)) end, cf, 1.3, color)
+		return
+	end
 	for i = 0, 4 do
 		local a = math.rad(-64 + i * 32)
 		local mid = i == 2
@@ -915,6 +919,10 @@ local function buildDressingRoom(world: Instance)
 		part(room, {Name = "Cushion", Size = Vector3.new(step - .12, .45, 1.9), CFrame = at, Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
 		miniTiara(room, at * CFrame.new(0, .4, 0), g.id, g.color)
 	end
+	-- The invite reward, on a stand of its own beside the table.
+	standing(room, cf * CFrame.new(5.5, 1.75 + (floorY - Y), -.2), 3.5, 1.3, white, "Pedestal").Material = Enum.Material.Marble
+	part(room, {Name = "Cushion", Size = Vector3.new(1.7, .4, 1.7), CFrame = cf * CFrame.new(5.5, 3.7 + (floorY - Y), -.2), Color = palette.velvet, Material = Enum.Material.SmoothPlastic})
+	miniTiara(room, cf * CFrame.new(5.5, 4.05 + (floorY - Y), -.2), "forgetmenot", Color3.fromHex((C.gear.forgetmenot.color:gsub("#", ""))))
 	station(room, cf, "hair", "Hair & Tiara Vanity", "Do your hair", rgb(255, 214, 123))
 	-- Gown Gallery: a dress form for every gown.
 	cf = face(119, -38, 0, 1)

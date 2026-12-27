@@ -778,4 +778,23 @@ do
 	local plain=fight(P.normalize(nil))
 	for _,id in ipairs(C.firstLookOrder) do assert(fight(P.begin(nil,"tap",id))==plain,id.." changes the battle") end
 end
+-- Invite reward in co-op: a friend who joins a battle already under way is paid for the
+-- first wave cleared while she is there, not for waves cleared before; and the circlet
+-- changes nothing in battle.
+do
+	local R=require("../src/server/Referral")
+	local t=M.new(P.normalize(nil),140,"a","Ann")
+	t.cleared=4
+	assert(M.join(t,P.normalize(nil),"b","Bea"))
+	local e={invitedBy=42,newcomer=true}
+	assert(M.clearedBy(t,"b")==0 and R.claim(e,M.clearedBy(t,"b"))==nil)
+	t.cleared=5
+	assert(R.claim(e,M.clearedBy(t,"b"))==42 and R.claim(e,M.clearedBy(t,"b"))==nil)
+	-- She left before a wave was cleared: nothing, however far the others get.
+	local u=M.new(P.normalize(nil),140,"a","Ann")
+	assert(M.join(u,P.normalize(nil),"b","Bea"))
+	M.leave(u,"b")
+	u.cleared=6
+	assert(R.claim({invitedBy=42,newcomer=true},M.clearedBy(u,"b"))==nil)
+end
 print("PASS PTD 15-wave campaign (mixed wins, damage-only loses), loss, determinism, gear, Tier 2 and 3 upgrades, sell, troops, support towers, new foes, 16 pads, 3D walking posts, packs, early calls, game speed, auto-start, targeting, back plots covering both roads, co-op battles and campaign, new wardrobe powers, Sleepy Sloth, Gumdrops, pets, first-visit looks joining a battle under way")

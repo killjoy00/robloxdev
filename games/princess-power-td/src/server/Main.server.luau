@@ -13,6 +13,7 @@ local FirstVisit=require(S.FirstVisit)
 local JoinSource=require(S.JoinSource)
 local world=require(script.Parent:WaitForChild("World")).build()
 local Princess=require(script.Parent:WaitForChild("Princess"))
+local Referral=require(script.Parent:WaitForChild("Referral"))
 local Analytics=require(script.Parent:WaitForChild("Analytics"))
 local Badges=require(script.Parent:WaitForChild("Badges"))
 require(script.Parent:WaitForChild("PetMeshes"))
@@ -194,6 +195,7 @@ local function loadPlayer(player,e)
 	e.busy=false
 	if ok then
 		e.p=P.normalize(raw)
+		e.newcomer=Referral.newcomer(e.p) -- only ever set from a save that loaded
 		e.passes=Passes.owned(player)
 		Analytics.onboarding(player,1)
 		Board.record(player,P.score(e.p))
@@ -237,7 +239,7 @@ function transact(player,e,operation)
 		meta=nil
 		local ok,value=pcall(function()
 			return store:UpdateAsync("p:"..player.UserId,function(raw)
-				local next,why,extra=operation(P.normalize(raw))
+				local next,why,extra=operation(P.normalize(raw),raw==nil)
 				reason=why
 				meta=extra
 				return next
@@ -261,6 +263,28 @@ function transact(player,e,operation)
 	e.storing=false
 	activeSaves-=1
 	return okFinal,whyFinal,metaFinal
+end
+-- Saves the invite reward for one princess: in this server, on another one, or offline (it's
+-- there the next time her save is read). P.giveCirclet pays once however often this runs.
+-- `known` is her entry when we already have it, so leaving early doesn't lose the reward.
+local function giveCirclet(userId,known)
+	for attempt=1,4 do
+		local player=Players:GetPlayerByUserId(userId)
+		local e=known or (player and states[player])
+		local cutoff=os.clock()+10
+		while e and not e.p and os.clock()<cutoff do task.wait(.25) end
+		if not (e and e.p) then e=nil end
+		if not e and not store then return end
+		local ok,_,meta=transact(player or {UserId=userId},e or {},P.giveCirclet)
+		if ok or (meta and meta.missing) then
+			if ok and player and e and not meta.alreadySettled then
+				if e.match then e.message="You and your friend both earned the Forget-Me-Not Circlet! It's with your tiaras." end
+				sync(player,e)
+			end
+			return
+		end
+		if attempt<4 then task.wait(8) end
+	end
 end
 -- Her battle is over for her: it ended, or she left it.
 local function finished(e)
@@ -333,6 +357,13 @@ local function playerAdded(player)
 	local e={tokens=12,last=os.clock(),rewarded=true,settleBlocked=false,message=""}
 	states[player]=e
 	task.spawn(loadPlayer,player,e)
+	task.spawn(function()
+		e.invitedBy=Referral.find(function()
+			if states[player]~=e then return false end
+			local ok,data=pcall(function() return player:GetJoinData() end)
+			return if ok then data else nil
+		end,player.UserId,function() task.wait(1) end)
+	end)
 	-- Which link or invite she came from: one event per session, never in Studio.
 	if persistence then
 		task.spawn(JoinSource.track,function()
@@ -392,6 +423,9 @@ local function beginRun(player,e,look)
 		else
 			battle=M.new(e.p,140,key,player.DisplayName)
 			table.insert(battles,battle)
+		end
+		if e.invitedBy and e.newcomer then
+			e.message=(if e.message~="" then e.message.." " else "").."Clear a wave and you and your friend both get a new tiara."
 		end
 		e.match=battle
 		e.key=key
@@ -486,7 +520,7 @@ end)
 boardView.OnServerInvoke=function(player) return Board.view(player) end
 local boardRows=world.DressingRoom:FindFirstChild("BoardRows",true)
 if boardRows then Board.show(boardRows) end
-local profileActions={petOutfit=true,hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true,pet=true,petLevel=true}
+local profileActions={petOutfit=true,hero=true,buy=true,equip=true,look=true,level=true,style=true,tint=true,loadout=true,pose=true,hair=true,hairColor=true,pet=true,petLevel=true,seen=true}
 request.OnServerEvent:Connect(function(player,action,id,arg)
 	local e=states[player]
 	if not e or type(action)~="string" or #action>16 then return end
@@ -648,6 +682,13 @@ Run.Heartbeat:Connect(function(dt)
 				local pr=m.princesses[e.key]
 				-- Analytics: how far this run got.
 				local mine=M.clearedBy(m,e.key)
+				local inviter=pr and Referral.claim(e,mine)
+				if inviter then
+					-- An invited friend's first wave: a circlet each.
+					Analytics.event(p,"InviteReward",1)
+					task.spawn(giveCirclet,p.UserId,e)
+					task.spawn(giveCirclet,inviter)
+				end
 				if e.runId and pr and not pr.left and mine>(e.loggedCleared or 0) then
 					for w=(e.loggedCleared or 0)+1,mine do
 						if w==1 then Analytics.onboarding(p,4); Analytics.battle(p,e.runId,3)

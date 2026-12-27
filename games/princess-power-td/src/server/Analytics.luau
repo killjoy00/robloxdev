@@ -12,7 +12,7 @@
 --   Custom events: RunEnded (value = waves cleared; result, crown, team size) and
 --   TowerBuilt (tower kind), FirstLook (the ready-made look a new player started in) and
 --   JoinSource (the tag on the link or invite she came from, once per session; see
---   JoinSource.luau). No event carries a user ID or name.
+--   JoinSource.luau) and InviteReward (an invited friend's first wave). No event carries a user ID or name.
 local AnalyticsService = game:GetService("AnalyticsService")
 
 local Analytics = {}

@@ -592,7 +592,8 @@ function Princess.dress(char, p)
 	local ring = math.min(head.Size.X, 1.6) * .82
 	wear(head, {Name = "TiaraBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.16, ring, ring), CFrame = crown * upright,
 		Color = if tiaraId == "petal" then Color3.fromRGB(150, 200, 130) else gold, Material = Enum.Material.Metal, Reflectance = .25})
-	for i = 0, 4 do
+	local circlet = if tiaraId == "forgetmenot" then Princess.circlet(function(props) return wear(head, props) end, crown, ring, tColor) else nil
+	for i = 0, if circlet then -1 else 4 do
 		local a = math.rad(-64 + i * 32)
 		local mid = i == 2
 		local place = crown * CFrame.new(math.sin(a) * ring * .48, 0, -math.cos(a) * ring * .48)
@@ -635,7 +636,7 @@ function Princess.dress(char, p)
 			wear(head, {Name = "TiaraPoint", Size = Vector3.new(.12, if mid then .5 else .32, .12), CFrame = place * CFrame.new(0, .2, 0) * CFrame.Angles(0, math.rad(45), 0), Color = gold, Material = Enum.Material.Metal})
 		end
 	end
-	local gem = wear(head, {Name = "TiaraGem", Shape = Enum.PartType.Ball, Size = Vector3.one * .3,
+	local gem = circlet or wear(head, {Name = "TiaraGem", Shape = Enum.PartType.Ball, Size = Vector3.one * .3,
 		CFrame = crown * CFrame.new(0, .2, -ring * .5), Color = tColor:Lerp(white, .15), Material = Enum.Material.Neon})
 	local glint = Instance.new("PointLight")
 	glint.Color, glint.Range, glint.Brightness = tColor, 5, .8
@@ -723,6 +724,34 @@ function Princess.dress(char, p)
 	end
 	line("Princess " .. (if player then player.DisplayName else "of Moonrose"), 0, 15, hex("FFEDF8"))
 	line(C.heroes[p.hero].name, 19, 12, tColor:Lerp(white, .4))
+end
+
+-- The Forget-Me-Not Circlet above its band: four little blue flowers with leaves between
+-- them, and a gold heart in front. `add` makes a part; the crown's centre is at cf, front -Z,
+-- and the band is `ring` studs across. Returns the heart. The vanity shows the same design.
+function Princess.circlet(add, cf, ring, blue)
+	local gold, leaf = Color3.fromRGB(255, 206, 84), Color3.fromRGB(122, 184, 118)
+	local function around(degrees, up, out)
+		return cf * CFrame.Angles(0, math.rad(-degrees), 0) * CFrame.new(0, up, -ring * .5 - out)
+	end
+	for i, degrees in ipairs({-76, -40, 40, 76}) do
+		local near = i == 2 or i == 3
+		local size = if near then 1 else .82
+		local at = around(degrees, .26, .04) * CFrame.Angles(math.rad(14), 0, 0)
+		for k = 0, 4 do
+			add({Name = "ForgetMeNot", Shape = Enum.PartType.Ball, Size = Vector3.new(.2, .22, .1) * size,
+				CFrame = at * CFrame.Angles(0, 0, k * math.pi * 2 / 5) * CFrame.new(0, .14 * size, 0), Color = if k % 2 == 0 then blue else blue:Lerp(Color3.new(1, 1, 1), .22)})
+		end
+		add({Name = "FlowerEye", Shape = Enum.PartType.Ball, Size = Vector3.one * .13 * size, CFrame = at * CFrame.new(0, 0, -.05), Color = Color3.fromRGB(255, 226, 120), Material = Enum.Material.Neon})
+	end
+	for _, degrees in ipairs({-58, -22, 22, 58}) do
+		add({Name = "CircletLeaf", Shape = Enum.PartType.Ball, Size = Vector3.new(.3, .13, .08), CFrame = around(degrees, .16, .03) * CFrame.Angles(0, 0, math.rad(if degrees < 0 then 24 else -24)), Color = leaf})
+	end
+	local heart = around(0, .32, .07)
+	for side = -1, 1, 2 do
+		add({Name = "HeartHalf", Shape = Enum.PartType.Ball, Size = Vector3.new(.22, .22, .12), CFrame = heart * CFrame.new(side * .078, .075, 0), Color = gold, Reflectance = .08})
+	end
+	return add({Name = "Heart", Size = Vector3.new(.21, .21, .11), CFrame = heart * CFrame.Angles(0, 0, math.rad(45)), Color = gold, Reflectance = .08})
 end
 
 -- A still copy of her in another outfit, for the first-visit cards.
