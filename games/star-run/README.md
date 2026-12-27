@@ -160,6 +160,7 @@ The Starport is built from three server modules: `StarportKit` (shapes, lamps, s
 - **Join source:** `JoinSource.luau` reads a tag from a marketing link and `Telemetry.joinSource` reports it once. The Convoy invite tag still works.
 - **Run card:** `RunCard.luau` builds the ship, weapons, time, World or Endless sector and score from the finished run. `RunCardView.luau` draws it at the top of the Summary tab.
 - **Convoy offer:** `profile.convoyOffer` is `due` after a first World 1 win and `done` once shown, so it appears once per profile.
+- **Invite reward:** when an invited friend who is new to Star/Run finishes their first run, both friends get Wingmate paint, once each. Rules and banner text: [docs/invite-reward.md](docs/invite-reward.md).
 
 ### Endless
 

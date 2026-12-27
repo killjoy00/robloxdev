@@ -628,9 +628,9 @@ function Client:update(s)
             self:openCustom("coop")
         end
         -- Waits for the ride home to finish, and never covers another panel.
-        if s.convoyOffer and not self.offerHandled and self.convoy.Visible and not self.transition and not self.custom and not self.panel then
-            self.offerHandled=true
-            self:openCustom("convoyOffer")
+        if self.convoy.Visible and not self.transition and not self.custom and not self.panel then
+            if s.wingmateNews and not self.newsHandled then self.newsHandled=true;self:openCustom("wingmate")
+            elseif s.convoyOffer and not self.offerHandled then self.offerHandled=true;self:openCustom("convoyOffer") end
         end
         local starter=Progression.starter(s.profile,Meta)
         self.nextStep.Visible=Layout.available(s) and s.profile.firstFlightSeen==true
@@ -703,7 +703,7 @@ function Client:tick(dt)
             if t.sent and self.transition==t and self.clock-t.sent>9 and not (self.state and self.state.busy) then
                 self:cleanup();self.tip.Text="The run didn't start. Try again.";self.tip.Visible=true;self.tipUntil=self.clock+6;self:visibility()
             end
-        elseif done then self:cleanup();self:visibility();if self.state and self.state.convoyOffer and not self.offerHandled then self:update(self.state) end end
+        elseif done then self:cleanup();self:visibility();local s=self.state;if s and (s.wingmateNews and not self.newsHandled or s.convoyOffer and not self.offerHandled) then self:update(s) end end
     end
     self:inspectionTick(dt)
     self.nav:update(dt,self.hud.Visible)

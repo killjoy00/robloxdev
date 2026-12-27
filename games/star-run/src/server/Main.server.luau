@@ -10,6 +10,7 @@ local Profile=require(shared:WaitForChild("Profile"))
 local Checkpoint=require(shared:WaitForChild("Checkpoint"))
 local FlightStore=require(shared:WaitForChild("FlightStore"))
 local Arrival=require(shared:WaitForChild("Arrival"))
+local Referral=require(shared:WaitForChild("Referral"))
 local JoinSource=require(shared:WaitForChild("JoinSource"))
 local store=DataStoreService:GetDataStore("StarRunProfiles_v1")
 Players.CharacterAutoLoads=false
@@ -93,7 +94,7 @@ local function send(player,s,sharedSnapshot)
         end
     end
     Telemetry.observe(player,s)
-    channel:FireClient(player,{invited=s.invited,convoyOffer=s.convoyOffer,profile=profile,squad={roster=not s.run and table.clone(queue) or nil,count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false,streak=inLobby and Career.streak(s.profile,d.day) or 0},premium=s.premium,passes=passes(),selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading or Arrival.waiting(s),practice=s.practice,busy=s.busy,
+    channel:FireClient(player,{invited=s.invited,convoyOffer=s.convoyOffer,wingmateNews=s.wingmateNews,profile=profile,squad={roster=not s.run and table.clone(queue) or nil,count=#queue,joined=table.find(queue,player.UserId)~=nil,captain=queue[1]==player.UserId},daily={day=d.day,ship=d.ship,pilot=d.pilot,grade=d.grade,share=d.share,best=ownRecord and ownRecord.best or 0,paid=ownRecord and ownRecord.paid or false,streak=inLobby and Career.streak(s.profile,d.day) or 0},premium=s.premium,passes=passes(),selectedShip=s.selectedShip,selectedPilot=s.selectedPilot,selectedArtifact=s.selectedArtifact,loading=s.loading or Arrival.waiting(s),practice=s.practice,busy=s.busy,
         message=s.message,settled=s.settled,simulator=s.simulator==true,blocked=s.blocked,unsavedStart=s.unsavedStart,suspended=s.suspended and {mode=s.suspended.mode,stage=Run.stage(s.suspended).name,world=s.suspended.world,level=s.suspended.level,shipId=s.suspended.shipId,t=s.suspended.t,phase=s.suspended.phase,firstFlight=s.suspended.firstFlight,dailyDay=s.suspended.dailyDay,difficulty=s.suspended.difficulty} or nil,pendingPurchase=s.pendingPurchase~=nil,run=snapshot})
 end
 local function notifyQueue()
@@ -192,12 +193,13 @@ end
 local function readJoin(player,s)
     local ok,join=pcall(function() return player:GetJoinData() end)
     local data=ok and type(join)=="table" and join.LaunchData or nil
+    s.invitedBy=s.invitedBy or ok and Referral.inviter(join,player.UserId) or nil
     s.source=JoinSource.parse(data)
     if not s.source then return end
     s.invited=data==Arrival.ConvoyInvite
     Telemetry.joinSource(player,s.source)
 end
-local launch,offerConvoy
+local launch,offerNews
 -- Waits for the save, the player's device and any link, then picks the first scene.
 local function settleIn(player,s)
     while sessions[player]==s and not s.closing do
@@ -209,7 +211,7 @@ local function settleIn(player,s)
         s.present=player.Presence==Enum.PlayerPresence.Connected
         local scene=Arrival.step(s,os.clock())
         if scene=="fight" then launch(player,s)
-        elseif scene=="port" then if not offerConvoy(player,s) then send(player,s) end end
+        elseif scene=="port" then if not offerNews(player,s) then send(player,s) end end
         if s.arrived and (s.source or os.clock()-s.joinedAt>Arrival.LinkLimit) then return end
         task.wait(s.arrived and 1 or .1)
     end
@@ -223,6 +225,8 @@ local function load(player)
     if RunService:IsStudio() then
         -- Studio starts as a new pilot. This attribute starts as a returning one.
         if workspace:GetAttribute("ReturningPilot")==true then s.profile.firstFlightSeen=true end
+        -- And this one starts as an invited pilot. Practice never rewards the inviter.
+        s.invitedBy=Referral.inviter({ReferredByPlayerId=workspace:GetAttribute("InvitedBy")},player.UserId)
         s.practice=true;s.loading=false;s.profile=FlightStore.claim(s.profile,s.owner,DateTime.now().UnixTimestampMillis);selected(s)
         s.message="Studio practice. Production saves disabled.";send(player,s);return
     end
@@ -326,9 +330,28 @@ function launch(player,s)
     end
     start(player,s,run)
 end
+-- The inviter may be here, on another server or offline. Their save is updated
+-- directly, and they are told the next time they're in the Starport.
+local giving=0
+local function giveWingmate(id)
+    giving+=1
+    task.spawn(function()
+        local added=Referral.give(store,id,task.wait)
+        giving-=1
+        local player=Players:GetPlayerByUserId(id)
+        local s=player and sessions[player]
+        if not added or not s then return end
+        while sessions[player]==s and (s.busy or s.saving or s.loading) do task.wait(.1) end
+        if sessions[player]~=s or s.practice or s.blocked or s.closing then return end
+        s.profile.wingmate=s.profile.wingmate or "new"
+        if not offerNews(player,s) then send(player,s) end
+    end)
+end
+-- Saves the player didn't ask for, so they aren't shown "Saving...".
+local quietly={convoyOffer="convoyOffer",wingmateSeen="wingmateNews"}
 local function transact(player,s,operation,id,value,synchronous)
     if s.busy or s.loading or s.blocked then return end
-    local quiet=operation=="convoyOffer" -- the player didn't ask for this save
+    local quiet=quietly[operation]
     s.busy=true;s.message=quiet and "" or "Saving..."
     send(player,s)
     local function perform()
@@ -341,7 +364,12 @@ local function transact(player,s,operation,id,value,synchronous)
         s.busy=false
         if ok and result then
             local alreadySeen=s.profile.firstFlightSeen
+            local hadWingmate=s.profile.wingmate~=nil
             s.profile=clean(result)
+            if s.invitedBy and not hadWingmate and s.profile.wingmate and type(value)=="table" and value.invited then
+                if not s.practice then giveWingmate(s.invitedBy) end
+                s.invitedBy=nil
+            end
             Telemetry.confirmed(player,s,operation,alreadySeen)
             if not s.practice then Achievements.sync(player,s.profile) end
             s.message=s.practice and "Practice: not saved." or "Saved."
@@ -359,7 +387,7 @@ local function transact(player,s,operation,id,value,synchronous)
                 if operation=="coopReward" then s.message="Saved." end
                 if not s.practice then Boards.sync(player.UserId,s.profile,s.run and s.run.dailyDay) end
                 if operation=="firstFlight" and s.run then s.run.cores=s.profile.firstFlightReceipt==id and 15 or 0 end
-            elseif quiet then s.convoyOffer=true;s.message=""
+            elseif quiet then s[quiet]=true;s.message=""
             elseif operation=="firstFlightSkip" then
                 -- Skipping from inside training goes straight to a real run.
                 local flying=s.run~=nil
@@ -385,8 +413,14 @@ local function transact(player,s,operation,id,value,synchronous)
     end
     if synchronous then perform() else task.spawn(perform) end
 end
--- Saved as shown before it appears, so a pilot can never see it twice.
-function offerConvoy(player,s)
+-- One piece of news per visit to the Starport. It is saved as shown before it
+-- appears, so a pilot can never see it twice.
+function offerNews(player,s)
+    if Arrival.tellWingmate(s) then
+        s.told=true
+        transact(player,s,"wingmateSeen",HttpService:GenerateGUID(false),true)
+        return true
+    end
     if not Arrival.offerConvoy(s) then return false end
     s.offered=true
     transact(player,s,"convoyOffer",HttpService:GenerateGUID(false),true)
@@ -400,7 +434,7 @@ local function settle(player,s,synchronous)
                 local row=Career.summary(s.run,s.runId,Modes.day());row.mode="coop";row.role=m.role;row.ship=m.shipId;row.pilot=m.pilotId
                 row.rescues=m.rescued;row.downed=m.downed;row.wingPerks=table.clone(m.perks)
                 if not m.captain then row.weapons=table.clone(m.weaponRanks);row.abilities=table.clone(m.abilityRanks) end
-                transact(player,s,"coopReward",s.runId,{record=row,seen=s.run.seenEnemies,cores=Convoy.reward(s.run)},synchronous)
+                transact(player,s,"coopReward",s.runId,{record=row,seen=s.run.seenEnemies,cores=Convoy.reward(s.run),invited=s.invitedBy~=nil},synchronous)
             end
         end
         return
@@ -412,7 +446,7 @@ local function settle(player,s,synchronous)
     if s.run and s.run.phase=="ended" and not s.settled and not s.busy and not s.unsavedStart and not s.blocked then
         if s.run.firstFlight then transact(player,s,"firstFlight",s.runId,true,synchronous)
         else
-            local value=Run.reward(s.run);value.record=Career.summary(s.run,s.runId,Modes.day());value.seen=s.run.seenEnemies
+            local value=Run.reward(s.run);value.record=Career.summary(s.run,s.runId,Modes.day());value.seen=s.run.seenEnemies;value.invited=s.invitedBy~=nil
             transact(player,s,s.run.dailyDay and "dailyReward" or "reward",s.runId,value,synchronous)
         end
     end
@@ -471,7 +505,7 @@ game:BindToClose(function()
         task.spawn(function() flush(player,s);pending-=1 end)
     end
     local deadline=os.clock()+25
-    while pending>0 and os.clock()<deadline do task.wait(.1) end
+    while (pending>0 or giving>0) and os.clock()<deadline do task.wait(.1) end
 end)
 local checkpointActions={destination=true,skipMutation=true,choose=true,resolveSwap=true,resolveFusion=true,continueRival=true,evolve=true,prototype=true,skipPrototype=true,merchant=true,mutate=true,reroll=true,banish=true,skip=true,advance=true,signal=true,continueCampaign=true,guide=true}
 channel.OnServerEvent:Connect(function(player,action,value)
@@ -621,7 +655,7 @@ channel.OnServerEvent:Connect(function(player,action,value)
     elseif action=="settle" then settle(player,s)
     elseif action=="hangar" and s.run and s.run.phase=="ended" and s.settled then
         s.run=nil;s.simulator=false; s.message=""
-        if offerConvoy(player,s) then return end
+        if offerNews(player,s) then return end
     else return end
     if s.run and not s.coop and not s.simulator and not s.busy and not s.settled and not s.unsavedStart and (s.run.phase~=prior or checkpointActions[action]) and s.run.phase~="ended" and action~="pause" and action~="speed" then
         checkpoint(player,s,"transition")

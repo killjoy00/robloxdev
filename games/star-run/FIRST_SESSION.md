@@ -31,7 +31,7 @@ Flags persist with fenced profile saves and a best-effort departure write. Abrup
 
 ## Marketing links
 
-Create a Share Link in Creator Hub and set its launch data to a short tag, for example `yt_trailer` or `src=yt_trailer`. A tag is up to 32 letters, numbers, dashes and underscores; anything else is counted as `other`. Never put anything about a player in a tag. The Convoy invite tag `star-run-convoy-v1` still opens the Convoy panel. Studio sends no events.
+Create a Share Link in Creator Hub and set its launch data to a short tag, for example `yt_trailer` or `src=yt_trailer`. A tag is up to 32 letters, numbers, dashes and underscores; anything else is counted as `other`. Never put anything about a player in a tag. The Convoy invite tag `star-run-convoy-v1` still opens the Convoy panel. `friend_invite` is already used by invites sent from the Wingmate paint screen. Studio sends no events.
 
 ## Published-client checks still required
 

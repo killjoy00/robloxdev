@@ -26,9 +26,15 @@ function A.step(s,now)
     if not s.ready or (not s.present and waited<A.PresentLimit) or (not s.source and waited<A.LinkWait) then return nil end
     s.arrived=true;return "fight"
 end
+-- In the Starport with nothing loading, saving or waiting to be finished.
+local function idle(s)
+    return s.arrived==true and not s.loadFailed and not s.run and not s.suspended and not s.loading and not s.busy
+        and not s.saving and not s.blocked and not s.closing and not s.pendingPurchase
+end
+-- Tell a pilot once that an invite earned them Wingmate paint.
+function A.tellWingmate(s) return idle(s) and s.profile.wingmate=="new" and not s.told end
 -- A Convoy invite is offered once, back in the Starport after a first World 1 win.
 function A.offerConvoy(s)
-    return s.arrived==true and s.profile.convoyOffer=="due" and not s.offered and not s.loadFailed and not s.invited
-        and not s.run and not s.suspended and not s.loading and not s.busy and not s.saving and not s.blocked and not s.closing and not s.pendingPurchase
+    return idle(s) and s.profile.convoyOffer=="due" and not s.offered and not s.invited
 end
 return A

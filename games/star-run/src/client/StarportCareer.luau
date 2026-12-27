@@ -17,7 +17,7 @@ local Results=require(shared:WaitForChild("Results"))
 local Product=require(shared:WaitForChild("CosmeticProduct"))
 local Achievements=require(shared:WaitForChild("Achievements"))
 local Panels={}
-Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,shop=true,hangar=true,preferences=true,intelligence=true,coop=true,convoyOffer=true,observatory=true,identity=true,graphics=true}
+Panels.Kinds={assist=true,achievements=true,recordsMore=true,daily=true,difficulty=true,history=true,historyDetail=true,codex=true,boards=true,styles=true,shop=true,hangar=true,preferences=true,intelligence=true,coop=true,convoyOffer=true,wingmate=true,observatory=true,identity=true,graphics=true}
 local boardKeys={"daily","campaign","endless","hop","coop"}
 local boardLabels={daily="DAILY",campaign="CAMPAIGN",endless="ENDLESS",hop="GRAVITY HOP",coop="CONVOY"}
 local groups={"enemies","bosses","abilities","fusions","weapons"}
@@ -156,6 +156,26 @@ local function hangarTiles(s)
         counted("identity","Outfits & effects",have,outfits),
     }
 end
+-- Opens Roblox's invite window from the panel `kind`, if the player is still there.
+local function invite(client,kind,message,link,wanted)
+    local c=client.career
+    if c.inviting then return end
+    c.inviting=true
+    task.spawn(function()
+        local social=game:GetService("SocialService")
+        local ok,allowed=pcall(function() return social:CanSendGameInviteAsync(Players.LocalPlayer) end)
+        c.inviting=false
+        if client.custom~=kind or (wanted and not wanted()) then return end
+        local opened=ok and allowed and pcall(function()
+            local options=Instance.new("ExperienceInviteOptions")
+            options.PromptMessage=message
+            options.LaunchData=link
+            social:PromptGameInvite(Players.LocalPlayer,options)
+        end)
+        c.inviteNote=not opened and "Invites didn't open. Friends can still join your server from Roblox." or nil
+        if client.custom==kind then Panels.render(client,kind) end
+    end)
+end
 function Panels.gallery(client,kind)
     local s=client.state;local p=s.profile;local c=client.career
     local can=not s.busy and not s.loading and not s.blocked and not s.pendingPurchase and not s.suspended
@@ -218,6 +238,10 @@ function Panels.gallery(client,kind)
     elseif kind=="shop" and not look then note="Looks you can buy with the Cores you earn." end
     if look and not look.owned and look.spec.pack and kind~="shop" then
         action={"SEE THE "..string.upper(Product.Packs[look.spec.pack].short).." PACK",function() c.pack=look.spec.pack;c.look.shop=selected;client:openCustom("shop") end}
+    end
+    if look and not look.owned and look.spec.referral then
+        if c.inviteNote then note=c.inviteNote end
+        action={"INVITE A FRIEND",function() invite(client,kind,"Fly with me in Star/Run!","friend_invite") end}
     end
     if s.pendingPurchase and not s.busy then action={"TRY SAVING AGAIN",function() client.send("retryPurchase") end}
     elseif s.busy then action={"SAVING..."}
@@ -352,24 +376,12 @@ function Panels.render(client,kind)
             elseif not q.captain then body="Waiting for the captain to launch.\n"..roster end
             if q.joined and q.count<4 then
                 table.insert(options,opt(c.inviting and "CHECKING…" or "INVITE FRIENDS",function()
-                    if c.inviting then return end
-                    c.inviting=true
-                    task.spawn(function()
-                        local social=game:GetService("SocialService")
-                        local ok,allowed=pcall(function() return social:CanSendGameInviteAsync(Players.LocalPlayer) end)
+                    invite(client,"coop","Join my Convoy in Star/Run!","star-run-convoy-v1",function()
                         local current=client.state.squad
-                        c.inviting=false
-                        if client.custom~="coop" or not current or not current.joined or current.count>=4 then return end
-                        local opened=ok and allowed and pcall(function()
-                            local invite=Instance.new("ExperienceInviteOptions")
-                            invite.PromptMessage="Join my Convoy in Star/Run!"
-                            invite.LaunchData="star-run-convoy-v1"
-                            social:PromptGameInvite(Players.LocalPlayer,invite)
-                        end)
-                        c.inviteNote=not opened and "Invites didn't open. Friends can still join your server from Roblox." or nil
-                        if client.custom=="coop" then Panels.render(client,"coop") end
+                        return current and current.joined and current.count<4
                     end)
                 end))
+                if not p.wingmate then body=body.."\n\nInvite a friend who's new to Star/Run. When they finish a run, you both get Wingmate paint." end
                 if c.inviteNote then body=c.inviteNote.."\n"..body end
             end
             if q.joined then table.insert(options,opt("LEAVE CONVOY",function() send("coopLeave") end)) end
@@ -378,6 +390,10 @@ function Panels.render(client,kind)
         title="FLY WITH FRIENDS"
         body="You beat World 1! Bring up to 3 friends on your next run. Everyone flies their own ship in a Convoy."
         options={opt("OPEN CONVOY",function() open("coop") end),opt("NOT NOW",function() client:close() end)}
+    elseif kind=="wingmate" then
+        title="WINGMATE PAINT UNLOCKED"
+        body="You and a friend both earned this with an invite. It fits every ship."
+        options={opt("SEE THE PAINT",function() c.look.styles="style:wingmate";open("styles") end),opt("CLOSE",function() client:close() end)}
     elseif kind=="observatory" then
         title="OBSERVATION DECK";body="Good spot to watch other players launch."
         options={opt("LEADERBOARDS",function() open("boards") end),opt("STRANGE SIGNAL",function() open("secret") end),opt("STATION MAP",function() open("map") end)}

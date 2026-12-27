@@ -16,6 +16,7 @@ This branch includes a Studio-only QA inspector. Preview fixtures are synthetic;
 - Returning pilot (workspace attribute `ReturningPilot`): starts in the Starport.
 - Run card: ship, weapons, time, World or sector and score are readable on a small phone in landscape, and all four results tabs still open.
 - Convoy offer: appears once in the Starport after a first World 1 win, never during a flight, and both buttons work.
+- Invite reward (workspace attribute `InvitedBy`): the first finished run gives Wingmate paint, the Starport says so once, and the paint can be worn. Locked, its button opens Roblox's invite window. The inviter's side needs a live server.
 - Portrait and landscape: readable controls, no XP/world/pause/ability collisions; sufficient space to play.
 - Draft/hangar: title, ranks/cost, description and recommendations readable; scrolling and selection work.
 - Pause: resume, speed, build and damage views visible and usable.

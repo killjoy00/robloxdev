@@ -165,4 +165,5 @@ for _,name in ipairs(F.Screens) do
 end
 print("Player experience: 15 safe-area device layouts, four modal types, 30 touch-sized training layouts, continuous cinematic routes, 16 Studio fixture screens passed")
 require("./arrival")
+require("./referral")
 return true
