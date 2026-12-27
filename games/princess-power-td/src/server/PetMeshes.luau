@@ -1,10 +1,11 @@
 --!nonstrict
--- Loads each pet's plush mesh (C.pets[id].mesh: a Model asset made with Studio's mesh
--- generator, owned by the game's creator) into ReplicatedStorage.PetMeshes. Each one is
--- normalised there: anchored and non-colliding, scaled to C.pets[id].height studs tall,
--- with its pivot at the bottom centre facing -Z, so clients can clone it straight onto a
--- spot (Models.pet). Until a mesh arrives, or if its load fails, clients draw the built-in
--- primitive pet instead.
+-- Loads the plush meshes (Model assets made with Studio's mesh generator, owned by the
+-- game's creator): each pet (C.pets[id].mesh) into ReplicatedStorage.PetMeshes, and each
+-- foe, troop and tower animal (C.plush) into ReplicatedStorage.PlushMeshes. Each one is
+-- normalised there: anchored and non-colliding, scaled to its `height` in studs, with its
+-- pivot at the bottom centre facing -Z, so clients can clone it straight onto a spot (see
+-- Models). Until a mesh arrives, or if its load fails, clients draw the built-in primitive
+-- figure instead.
 local RS = game:GetService("ReplicatedStorage")
 local InsertService = game:GetService("InsertService")
 local C = require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
@@ -12,11 +13,14 @@ local C = require(RS:WaitForChild("PrincessShared"):WaitForChild("Content"))
 local folder = Instance.new("Folder")
 folder.Name = "PetMeshes"
 folder.Parent = RS
+local plush = Instance.new("Folder")
+plush.Name = "PlushMeshes"
+plush.Parent = RS
 
-local function load(id, def)
+local function load(id, def, into)
 	local ok, asset = pcall(InsertService.LoadAsset, InsertService, def.mesh)
 	if not ok or not asset then
-		warn("Pet mesh for " .. id .. " did not load: " .. tostring(asset))
+		warn("Plush mesh for " .. id .. " did not load: " .. tostring(asset))
 		return
 	end
 	local m = Instance.new("Model")
@@ -36,12 +40,13 @@ local function load(id, def)
 	box, size = m:GetBoundingBox()
 	m.WorldPivot = box * CFrame.new(0, -size.Y / 2, 0)
 	m:PivotTo(CFrame.identity)
-	m.Parent = folder
+	m.Parent = into
 end
 
 for _, id in ipairs(C.petOrder) do
 	local def = C.pets[id]
-	if def.mesh then task.spawn(load, id, def) end
+	if def.mesh then task.spawn(load, id, def, folder) end
 end
+for id, def in pairs(C.plush) do task.spawn(load, id, def, plush) end
 
 return folder
