@@ -71,6 +71,46 @@ function Effects:confetti(pos, colors, count)
 	Debris:AddItem(holder, 3.6)
 end
 
+-- Little hearts that float up on either side of `pos` (so they never hide a face) and
+-- shrink away. `push`: they pour out of `pos` itself and drift this far instead.
+function Effects:hearts(pos, colors, count, size, push)
+	local right = workspace.CurrentCamera.CFrame.RightVector
+	self.side = -(self.side or 1)
+	for i = 1, count do
+		local out = (if i % 2 == 0 then 1 else -1) * self.side * (1.3 + math.random() * .9)
+		local from = pos + (if push then Vector3.zero else right * out) + Vector3.new(0, (math.random() - .5) * 1.2, 0)
+		local holder = part(self.folder, {Name = "Heart", Size = Vector3.one * .2, CFrame = CFrame.new(from), Transparency = 1})
+		local s = size * (.75 + math.random() * .5)
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromScale(0, 0)
+		bb.LightInfluence = 0
+		bb.MaxDistance = 90
+		bb.Parent = holder
+		local color = colors[(i - 1) % #colors + 1]
+		-- A heart is a square on its corner with a circle on each upper side.
+		for k = -1, 1 do
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(.5, .5)
+			f.BorderSizePixel = 0
+			f.BackgroundColor3 = color
+			f.Size = UDim2.fromScale(.5, .5)
+			f.Position = if k == 0 then UDim2.fromScale(.5, .56) else UDim2.fromScale(.5 + k * .177, .56 - .177)
+			if k == 0 then f.Rotation = 45
+			else
+				local round = Instance.new("UICorner")
+				round.CornerRadius = UDim.new(.5, 0)
+				round.Parent = f
+			end
+			f.Parent = bb
+		end
+		local life = 1.1 + math.random() * .5
+		tween(bb, .22, {Size = UDim2.fromScale(s, s)}, Enum.EasingStyle.Back)
+		tween(holder, life, {CFrame = CFrame.new(from + Vector3.new((math.random() - .5) * 1.4, 1.8 + math.random(), 0) + (push or Vector3.zero))}, Enum.EasingStyle.Sine)
+		task.delay(life - .3, function() if bb.Parent then tween(bb, .3, {Size = UDim2.fromScale(0, 0)}) end end)
+		Debris:AddItem(holder, life + .1)
+	end
+end
+
 -- Flat ring that expands and fades.
 function Effects:shockwave(pos, color, size, time)
 	local ring = part(self.folder, {Name = "Shockwave", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.15, 1, 1),
