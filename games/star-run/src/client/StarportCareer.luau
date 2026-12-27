@@ -133,7 +133,11 @@ local function lookAction(client,look,ship,can)
 end
 local function describe(s,look,ship)
     local text=sentence(look.spec.description or slotNotes[look.slot] or "")
-    if not look.owned and not look.spec.cores then text=text.." "..Identity.requirement(look.spec,s.profile,ship) end
+    if not look.owned and not look.spec.cores then
+        -- The ship beside the panel shows the paint. A small phone only has room for how to get it.
+        local how=Identity.requirement(look.spec,s.profile,ship)
+        text=look.slot=="style" and how or text.." "..how
+    end
     if s.message and s.message~="" and not s.busy and s.pendingPurchase then text=s.message end
     return text
 end

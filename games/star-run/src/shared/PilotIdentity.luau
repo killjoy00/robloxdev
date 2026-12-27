@@ -84,7 +84,7 @@ function I.requirement(spec,p,ship)
     if spec.masters then return (spec.masters==1 and "Unlock Master paint on any ship." or "Unlock Master paint on all "..spec.masters.." ships.")..progress(p and I.mastered(p) or 0,spec.masters) end
     if spec.daily then return "Finish the Daily on "..spec.daily.." different days."..progress(p and p.dailyDays or 0,spec.daily) end
     if spec.coop then return "Finish a Convoy run." end
-    if spec.referral then return "Invite a friend who's new to Star/Run. When they finish a run, you both get it." end
+    if spec.referral then return "Invite a friend who's new to Star/Run. You both get it when they finish a run." end
     if spec.stat=="bestStreak" then return "Finish the Daily "..spec.target.." days in a row."..progress(stats.bestStreak or 0,spec.target) end
     if spec.stat=="maxEndless" then return "Clear "..spec.target.." Endless sectors in one run."..progress(stats.maxEndless or 0,spec.target) end
     if spec.stat=="maxWorld" then return "Clear World "..spec.target.."." end
