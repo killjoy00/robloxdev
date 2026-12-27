@@ -73,7 +73,7 @@ function Preview.create(parent)
                 local a=i*math.pi*2/9
                 local pos=item.style=="comet" and Vector3.new(math.sin(a)*.7,1.4+i*.14,.65+i*.30) or Vector3.new(math.cos(a)*2.25,2.15+math.sin(a*2)*.4,math.sin(a)*2.25)
                 local size=.25+(9-i)*.035
-                part("Trail sample",Vector3.new(size,size,size),CFrame.new(pos),item.style=="prism" and Color3.fromHSV(i/9,.7,1) or color,Enum.PartType.Ball,Enum.Material.Neon)
+                part("Trail sample",Vector3.new(size,size,size),CFrame.new(pos),item.style=="prism" and Color3.fromHSV(i/9,.7,1) or item.rgb2 and i%2==0 and Color3.fromRGB(table.unpack(item.rgb2)) or color,Enum.PartType.Ball,Enum.Material.Neon)
             end
         elseif slot=="aura" and item.id~="none" then
             for i=1,10 do

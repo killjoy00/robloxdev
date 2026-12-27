@@ -195,6 +195,13 @@ fxEvent.OnClientEvent:Connect(function(kind,a,b,c,d,e,f,g)
     elseif kind=="teamGoal" then flash("TEAM GOAL COMPLETE • MAGNET!",gold,3); ring(a,gold,15); cue("bank",{0,4,7,12})
     elseif kind=="coopGoal" then flash("SHARED VAULT FILLED!",gold,3); ring(a,gold,18); cue("bank",{0,4,7,12})
     elseif kind=="layoutUnavailable" then flash("Arena placement retry • still queued",gold,4)
+    elseif kind=="duo" then
+        -- Results hide notices, so wait for them to close.
+        task.spawn(function()
+            local waited=os.clock()
+            repeat task.wait(1.2); local latest=getState() until not latest or latest.phase~="RESULTS" or os.clock()-waited>20
+            flash("DUO COMET UNLOCKED • Equip it in Locker",cyan,4,4)
+        end)
     elseif kind=="satOut" then
         -- Sent as results open, where notices are hidden: show it once they close.
         task.spawn(function()
@@ -308,7 +315,7 @@ local function decorate(model,root,amount,t,state)
         local outline=Instance.new("Highlight"); outline.Name="Team outline"; outline.Adornee=model; outline.DepthMode=Enum.HighlightDepthMode.Occluded; outline.FillTransparency=.96; outline.OutlineTransparency=.30; outline.Enabled=false; outline.Parent=model
         d={root=root,parts={a,b,trail,tag,outline},trail=trail,tag=tag,label=label,outline=outline,auraParts={},armor={}}; decorations[model]=d
     end
-    if d.lastColor~=color then d.trail.Color=ColorSequence.new(color); d.lastColor=color end
+    if d.lastColor~=color then d.trail.Color=item.rgb2 and ColorSequence.new(color,Color3.fromRGB(table.unpack(item.rgb2))) or ColorSequence.new(color); d.lastColor=color end
     d.trail.Enabled=budget.auraCount>0 and amount>0 and root.AssemblyLinearVelocity.Magnitude>5
     local title=Career.item("title",titleId)
     local team=model:GetAttribute("OrbRushTeam")
@@ -364,7 +371,7 @@ local function decorate(model,root,amount,t,state)
             spark.Transparency=.20
         end
     end
-    return color,item.style
+    return color,item.style,item.rgb2
 end
 local function visualFor(model)
     local v=visuals[model]
@@ -479,7 +486,8 @@ end
         if r and (model==player.Character or (focus and (r.Position-focus).Magnitude<budget.avatarDistance)) then
             active[model]=true
             local v,amount=visualFor(model)
-            local color,style=decorate(model,r,amount,t,state)
+            local color,style,second=decorate(model,r,amount,t,state)
+            second=second and Color3.fromRGB(table.unpack(second))
             for i,orb in ipairs(v) do
                 local a=(motion and t*2.4 or 0)+i*math.pi*2/math.max(1,#v)
                 local bob=motion and math.sin(t*3+i)*.35 or 0
@@ -490,7 +498,7 @@ end
                     orb.Position=r.Position+Vector3.new(math.cos(a)*1.25,3.7+bob*.4,math.sin(a)*1.25)
                 end
                 -- A full load turns the halo gold: that runner has to bank.
-                orb.Color=amount>=Rules.Capacity and gold or (style=="prism" and Color3.fromHSV(((motion and t*.12 or 0)+i*.15)%1,.65,1) or color)
+                orb.Color=amount>=Rules.Capacity and gold or (style=="prism" and Color3.fromHSV(((motion and t*.12 or 0)+i*.15)%1,.65,1) or second and i%2==0 and second or color)
             end
         end
     end

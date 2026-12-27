@@ -128,6 +128,7 @@ function Panel.create(parent,remote,presentation)
     end
     local function reason(item)
         if item.premium then return "Premium cosmetic" end
+        if item.referral then return "Invite a new friend" end
         if item.season then return "Earn through season goal" end
         if item.collection then return "Complete collection" end
         return item.level==1 and "Free" or ("Unlock at level "..item.level)

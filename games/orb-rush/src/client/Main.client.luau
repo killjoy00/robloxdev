@@ -129,6 +129,7 @@ local function visibility()
     chatFocus.set(voting or profileOpen)
     setBrowsing(profileOpen)
     result.Visible=state.phase=="RESULTS" and state.wasParticipant
+    if view.resultInvite.Text~="Unavailable" then view.resultInvite.Text=Screen.inviteLabel(view.resultInvite:GetAttribute("Inside"),state.profile.duo) end
     view.resultInvite.Visible=result.Visible; view.resultInvite.Active=result.Visible; view.resultInvite.Selectable=result.Visible
     setCompactPlayerList(voting or (compact and (state.inMatch or result.Visible)))
     local scoreModal=state.playing and showScores and plan.short

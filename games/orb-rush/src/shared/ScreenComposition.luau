@@ -44,6 +44,10 @@ function S.result(personal,reward)
     if not personal then return nil end
     return {banked=personal.points or 0,orbs=personal.collected or 0,largest=personal.largest or 0,xp=reward and reward.xp or nil}
 end
+-- The results invite names the reward until the player has it.
+function S.inviteLabel(inside,owned)
+    return inside and "Invite" or owned and "Invite friends" or "Invite • Get Duo Comet"
+end
 -- One line under the results: score, whether the player joined mid-round (no win or match credit), then XP.
 function S.personalLine(score,reward)
     if not reward then return score end
