@@ -1138,11 +1138,13 @@ draw=function(s)
             local id=r.pendingSwap; local spec=Catalog.ById[id]
             title.Text="SWAP AN ABILITY"; title.TextColor3=C.purple
             desc.Text="Pick one to give up for "..spec.name..", which starts at rank 1 and can become part of a fusion."
-            for i,slot in ipairs(Drafts.swapTargets(r,id,Catalog)) do
+            local targets=Drafts.swapTargets(r,id,Catalog)
+            for i,slot in ipairs(targets) do
                 choices[i].Position=UDim2.fromScale(.05,.33+(i-1)*.145); choices[i].Size=UDim2.fromScale(.90,.13)
                 setChoice(i,"GIVE UP "..Catalog.ById[slot].name.." · Rank "..r.abilityRanks[slot],function() action("resolveSwap",slot) end)
                 choices[i].TextColor3=C.white; choices[i]:FindFirstChildOfClass("UIStroke").Color=C.amber
             end
+            for i=#targets+1,4 do setChoice(i,nil,nil) end
             setPrimary("BACK TO UPGRADES",function() action("resolveSwap","back") end)
         elseif r.phase=="fusionChoice" then
             local id=r.pendingFusion; local spec=Catalog.Fusions[id]
@@ -1153,6 +1155,7 @@ draw=function(s)
             choices[2].Position=UDim2.fromScale(.05,.63); choices[2].Size=UDim2.fromScale(.9,.13)
             setChoice(1,"FUSE INTO "..spec.name.."\n"..spec.description,function() action("resolveFusion","fuse") end)
             setChoice(2,"KEEP BOTH FOR THIS RUN",function() action("resolveFusion","keep") end)
+            setChoice(3,nil,nil);setChoice(4,nil,nil)
             choices[1].TextColor3=C.white; choices[2].TextColor3=C.white
             choices[1]:FindFirstChildOfClass("UIStroke").Color=C.purple
             setPrimary(nil,nil)
