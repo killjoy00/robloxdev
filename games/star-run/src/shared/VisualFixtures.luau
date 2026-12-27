@@ -11,7 +11,6 @@ function F.build(screen)
         local training=Run.newFirstFlight(5401,true)
         s.profile=Profile.clean(nil);s.settled=false
         if screen~="First Flight" then
-            assert(Run.guide(training,"continue"))
             for _=1,1000 do
                 if screen=="Training beam" and training.phase=="guide" then break end
                 if screen=="Training draft" and training.phase=="draft" then break end

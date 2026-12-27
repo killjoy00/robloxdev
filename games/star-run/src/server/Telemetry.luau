@@ -16,6 +16,10 @@ local function report(player,t,event)
         T.event(player,event)
     end
 end
+-- One event per session with the cleaned link tag, such as yt_trailer. No identifiers.
+function T.joinSource(player,source)
+    T.event(player,"JoinSource",1,{[Enum.AnalyticsCustomFieldKeys.CustomField01.Name]="Source - "..source})
+end
 function T.cast(player,s)
     local t=s.telemetry
     if not t or s.simulator or s.practice then return end

@@ -270,6 +270,7 @@ ux.pod=Art.escapePod(world);ux.pod:PivotTo(hiddenPose)
 ux.pause=button(root,UDim2.fromScale(.76,.795),UDim2.fromScale(.195,.047),"Pause",function()
     if latest and latest.run and latest.run.coop then
         if os.clock()-leaveAt<3 and leaveAt>0 then action("coopExit");leaveAt=0 else leaveAt=os.clock();ux.pause.Text="Leave? Tap again" end
+    elseif latest and latest.run and latest.run.firstFlight then action("skipFirstFlight")
     else action("pause",true) end
 end,C.cyan);ux.pause.Visible=false;ux.pause.ZIndex=4;ux.pause.Name="PauseButton";ux.xp.Name="ExperienceBar";Typography.fixed(ux.pause,17)
 ux.warp=UX.warpBanner(root,C,box,text,outline)
@@ -425,8 +426,8 @@ local function resultNote(label,note,color)
     local body=text(row,UDim2.new(),UDim2.new(1,0,0,0),note,16,C.white);body.ZIndex=8;body.AutomaticSize=Enum.AutomaticSize.Y;body.LayoutOrder=2;body.Visible=note~="";Typography.fixed(body,16)
 end
 local function fmt(n) return tostring(math.floor((n or 0)+.5)) end
-local function showResults(r,page,profile,settled,practice)
-    local key=tostring(r.t)..":"..tostring(r.destroyed)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
+local function showResults(r,page,profile,settled,practice,simulator,width)
+    local key=tostring(width)..":"..tostring(r.t)..":"..tostring(r.destroyed)..":"..page..":"..tostring(settled)..":"..tostring(practice)..":"..profile.cores
     if key==resultKey then return end
     resultKey=key;resultScroll.CanvasPosition=Vector2.zero
     for _,child in ipairs(resultContent:GetChildren()) do if child~=resultLayout then child:Destroy() end end
@@ -438,7 +439,11 @@ local function showResults(r,page,profile,settled,practice)
             else
                 resultNote("Want another go?","First Flight is in the Lounge, under Flight Simulator. You can also jump straight into a real run.",C.amber)
             end
-            
+        else
+            local ship=r.personalShipId or r.shipId
+            local paint=r.paint or (profile.styles or {})[ship] or "standard"
+            if not r.paint and not Career.styleOwned(profile,paint,latest.premium,ship) then paint="standard" end
+            require(script.Parent.RunCardView).draw(resultContent,r,width,simulator,paint,(r.identity or profile.identity or {}).decal or "none")
         end
         if settled then
             local goal=Progression.next(profile,Campaign,Meta)
@@ -456,7 +461,7 @@ local function showResults(r,page,profile,settled,practice)
         resultRow("Abilities used",fmt(stats.abilityUses),nil,C.purple)
         resultRow("Critical hits",fmt(r.critCount),nil,C.amber)
         resultRow("Damage to mines",fmt(stats.projectileDamage),nil,C.green)
-        resultRow("Time",string.format("%d:%02d",math.floor(r.t/60),math.floor(r.t%60)),nil,C.cyan)
+        if r.firstFlight then resultRow("Time",string.format("%d:%02d",math.floor(r.t/60),math.floor(r.t%60)),nil,C.cyan) end
         if #r.routeHistory>0 then for i,id in ipairs(r.routeHistory) do resultRow("World "..(i+1),Run.Expeditions.Specs[id].name,nil,C.cyan) end end
         if r.mode=="endless" then resultRow("Endless sectors cleared",tostring(r.endlessCleared),nil,C.green) elseif r.mode=="archive" then resultRow("Archive",r.archiveWon and "CLEARED" or "NOT CLEARED",nil,C.amber);resultRow("Campaign Cores",tostring(r.campaignPayout),nil,C.green) end
         local worst=Results.rows(stats.taken)[1]
@@ -677,8 +682,8 @@ draw=function(s)
     if not foot then foot=FlightLayout.screen(640,480,r~=nil);arena=FlightLayout.arena(foot,false) end
     convoyHUD.notice.Visible=convoyHUD.notice.Visible and arena.roomForNotice
     convoyHUD.raid.Visible=convoyHUD.raid.Visible and arena.roomForRaid
-    ux.pause.Visible=r~=nil and r.phase=="combat" and not r.firstFlight and not s.blocked and not s.unsavedStart
-    ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "Confirm leave" or "Leave convoy") or "Pause"
+    ux.pause.Visible=r~=nil and r.phase=="combat" and not s.blocked and not s.unsavedStart
+    ux.pause.Text=r and r.coop and (leaveAt>0 and os.clock()-leaveAt<3 and "Confirm leave" or "Leave convoy") or r and r.firstFlight and "Skip intro" or "Pause"
     local stage=r and Run.stage(r) or Campaign.Worlds[1]
     if r and oldRun and (r.world~=oldRun.world or r.mode~=oldRun.mode or r.endlessDepth~=oldRun.endlessDepth) then UX.beginWarp(ux,Run.Expeditions.Specs[r.destination] and Run.Expeditions.Specs[r.destination].name or stage.name) end
     local preview=Campaign.ShipOrder[fleetIndex]
@@ -1072,21 +1077,14 @@ draw=function(s)
             Typography.fixed(tools[1],18);Typography.set(tools[2],18,15);Typography.fixed(primary,22)
             primary.BackgroundColor3=s.busy and C.panel or C.cyan;primary.TextColor3=s.busy and C.white or C.bg
         elseif r.phase=="guide" then
-            title.Text=r.guideBeat=="aegis" and "Incoming beam" or "First Flight"; title.TextColor3=C.cyan
-            local guideLayout=FlightLayout.guide(Fit.width(root),Fit.height(root),r.guideBeat=="aegis")
+            title.Text="Incoming beam"; title.TextColor3=C.cyan
+            local guideLayout=FlightLayout.guide(Fit.width(root),Fit.height(root),true)
             place(overlay,guideLayout.panel);place(title,guideLayout.title);place(descBox,guideLayout.context)
-            place(choices[1],guideLayout.choices[1])
-            if guideLayout.choices[2] then place(choices[2],guideLayout.choices[2]) end
+            place(choices[1],guideLayout.choices[1]);place(choices[2],guideLayout.choices[2])
             place(primary,guideLayout.skip)
-            if r.guideBeat=="aegis" then
-                desc.Text="Block this one with Aegis. Next time, tap the Aegis button yourself."
-                setChoice(1,"Use Aegis",function() action("guide","aegis") end)
-                setChoice(2,"Don't block",function() action("guide","continue") end)
-            else
-                desc.Text="Your ship flies and shoots by itself. You tap abilities and pick upgrades."
-                setChoice(1,"Start training",function() action("guide","continue") end)
-                setChoice(2,nil,nil)
-            end
+            desc.Text="Block this one with Aegis. Next time, tap the Aegis button yourself."
+            setChoice(1,"Use Aegis",function() action("guide","aegis") end)
+            setChoice(2,"Don't block",function() action("guide","continue") end)
             -- Training is the main path. Skip stays available but quiet.
             choices[1].BackgroundColor3=C.cyan;choices[1].TextColor3=C.bg
             setChoice(3,nil,nil);setChoice(4,nil,nil)
@@ -1208,6 +1206,7 @@ draw=function(s)
             -- Tools you have none of stay out of the way.
             local list={}
             if removeMode then list={{"Cancel",function() removeMode=false; draw(latest) end}}
+            elseif r.firstFlight then list={{"Skip intro",function() action("skipFirstFlight") end}}
             else
                 if r.rerolls>0 then table.insert(list,{"Reroll · "..r.rerolls,function() action("reroll",{serial=r.draftSerial or 0}) end}) end
                 if r.banishes>0 then table.insert(list,{"Remove one · "..r.banishes,function() removeMode=true; draw(latest) end}) end
@@ -1276,7 +1275,7 @@ draw=function(s)
             place(overlay,m.panel);place(title,m.title);place(descBox,m.context);place(resultScroll,m.list);place(primary,m.resume)
             desc.Text=r.reason.." · "..(r.firstFlight and "" or (r.mode=="endless" and (r.endlessCleared.." Endless sectors · ") or (r.stageClears.."/4 worlds · ")))..r.destroyed.." kills · +"..r.cores.." Cores\n"..(s.message or "")
             for i=1,4 do setChoice(i,nil,nil) end
-            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled,s.practice or s.simulator)
+            resultScroll.Visible=true;showResults(r,resultPage,s.profile,s.settled,s.practice or s.simulator,s.simulator,m.list.w-12)
             local tabs={{"overview","Summary"},{"dealt","Dealt"},{"taken","Taken"},{"build","Build"}}
             for i,v in ipairs(tabs) do
                 local key,label=v[1],v[2]
