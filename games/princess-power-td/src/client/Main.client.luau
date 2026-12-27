@@ -96,6 +96,9 @@ end
 -- Daily reward card: drops in under the top panel when today's reward is claimed, with a
 -- row of seven gems for the streak. Tap it or wait to dismiss it.
 local dailyShown=nil
+local topCard=nil -- the card showing now: one at a time
+local hideGift=nil -- puts the invite reward's card away for later, while it is showing
+local nextCard -- shows the next card that is waiting; defined below
 local function showDaily(d)
 	local card=rounded(make("TextButton",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,-140),Size=UDim2.fromOffset(380,124),
 		BackgroundColor3=color.plate,BorderSizePixel=0,Text="",AutoButtonColor=false,ZIndex=30}),16)
@@ -121,10 +124,13 @@ local function showDaily(d)
 		line(if d.streak>=n then "Top reward! Keep your streak going." else "Come back tomorrow for Day "..(d.streak+1).."!",96,11,color.muted)
 	end
 	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,if onPhone() then 30 else 72)}):Play()
+	topCard=card
 	local gone=false
 	local function close()
 		if gone then return end
 		gone=true
+		topCard=nil
+		nextCard()
 		local t=TweenService:Create(card,TweenInfo.new(.3),{Position=UDim2.new(.5,0,0,-140)})
 		t.Completed:Connect(function() card:Destroy() end)
 		t:Play()
@@ -137,11 +143,11 @@ local state={}
 local fashion=require(script.Parent:WaitForChild("Fashion"))
 -- Invite friends to this server with Roblox's own prompt; hidden when she can't invite.
 local canInvite=false
-local function invite()
+local function invite(from)
 	if not canInvite then return end
 	local options=Instance.new("ExperienceInviteOptions")
 	options.PromptMessage="Come defend Moonrose Castle with me!"
-	options.LaunchData="invite_lobby" -- counted when a friend joins from it (see JoinSource)
+	options.LaunchData=from or "invite_lobby" -- counted when a friend joins from it (see JoinSource)
 	pcall(function() SocialService:PromptGameInvite(Players.LocalPlayer,options) end)
 end
 -- Shortcuts under the top panel, so nothing needs a walk across the hall.
@@ -259,6 +265,7 @@ local function openStation(key)
 	if key=="show" then req:FireServer("showJoin"); return end
 	if key=="board" then loadBoard() end
 	station=key
+	if hideGift then hideGift() end
 	if firstLook then firstLook.explore() end
 	if key=="hero" or key=="tree" or key=="towers" or key=="pose" or key=="board" or key=="shop" then openTab=key else openTab="gear"; category=key; picked={} end
 	pickedPose=nil
@@ -276,6 +283,7 @@ local function closeStation()
 	layoutRoot()
 	root.Visible=false
 	showHud()
+	task.defer(nextCard)
 	frameCamera(false)
 end
 local shortcuts={{"invite","Invite friends","Invite"},{"show","Fashion Show","Show"},{"board","Leaderboard","Ranks"},{"shop","Boutique","Shop"}}
@@ -388,6 +396,7 @@ end)
 local function unlock(p,id)
 	local spec=C.gear[id]
 	if spec.pass then return (state.passes or {})[spec.pass]==true end
+	if spec.invite then return (p.circlet or 0)>0 end
 	if spec.endless then return (p.endless or 0)>=spec.endless end
 	return not spec.unlock or p.nodes[spec.unlock]==true
 end
@@ -738,6 +747,7 @@ local function lobby()
 					local owned=unlock(p,id)
 					local sub,ink
 					if def.pass and not owned then sub=if id==wearing then "Trying on" else "Boutique: try it"
+					elseif def.invite and not owned then sub="Invite a friend"
 					elseif def.endless and not owned then sub="Endless wave "..def.endless
 					elseif not owned then sub="Locked"
 					elseif p.equip[slot]==id then sub,ink="★ Your power",color.gold
@@ -763,19 +773,23 @@ local function lobby()
 				local using=p.equip[slot]==pick
 				local power=def.power and owned
 				local sale=def.pass and not owned
-				local h=if power then (if using and item then 212 else 150) elseif sale then 150 else 98
+				local gift=def.invite and not owned
+				local h=if gift then (if canInvite then 170 else 118) elseif power then (if using and item then 212 else 150) elseif sale then 150 else 98
 				local r=row(list,h)
 				copy(r,def.name..(if item then "  •  Level "..lv else ""),24,4,hex(def.color):Lerp(color.text,.32),true)
 				copy(r,def.text,40,30,color.muted)
 				local current=C.gear[p.equip[slot]]
 				local status=if sale then "A Royal Boutique gown: "..price(def.pass).."."
+					elseif gift then "Invite a friend who's new here. When they clear their first wave, you both get one."
 					elseif not owned and def.endless then "Clear wave "..def.endless.." in Endless Night. Your best: "..(if (p.endless or 0)>0 then p.endless else p.best).."."
 					elseif not owned then "Unlock it at the Royal Workshop."
 					elseif not def.power then "Just for looks: wear it with any power."
 					elseif using then "★ Your "..slot.." power in battle"..(if item and item.style then "  •  "..(if slot=="tiara" then (if item.style=="reach" then "Wider cast" else "Quick cast") else (if item.style=="reach" then "Reach" else "Focus")) else "")
 					else "Its power is off. Your power now: "..(if current then current.name else "none").."."
-				copy(r,status,22,70,if using then color.gold else (if owned then color.muted else color.gold),using or not owned)
-				if sale then
+				copy(r,status,if gift then 42 else 22,70,if using then color.gold else (if owned then color.muted else color.gold),using or not owned)
+				if gift then
+					if canInvite then button(r,"Invite a friend",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,118),function() invite("invite_circlet") end,true) end
+				elseif sale then
 					button(r,if C.passes[def.pass].id>0 then "Get it  •  "..price(def.pass) else "Coming soon",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,98),function() buy(def.pass) end,C.passes[def.pass].id>0)
 				elseif power and not using then
 					button(r,"Use its power in battle",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,98),function() send("equip",pick,slot) end,true)
@@ -867,8 +881,12 @@ local function lobby()
 		end
 		section("Friends",lists.friends,"Win a wave to start the list, then invite your friends!")
 		section("Worldwide",lists.global,"Be the first princess on the board!")
-		local r=row(list,60)
-		button(r,"Invite friends",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,8),function() invite() end,true)
+		if canInvite then
+			local reward=(p.circlet or 0)==0
+			local r=row(list,if reward then 104 else 60)
+			if reward then copy(r,"When a friend who's new here clears their first wave, you both get the Forget-Me-Not Circlet.",40,6,color.muted) end
+			button(r,"Invite friends",UDim2.new(1,-16,0,44),UDim2.fromOffset(8,if reward then 52 else 8),function() invite("invite_board") end,true)
+		end
 		local head=row(list,96)
 		copy(head,"Endless Night looks",22,4,color.pink,true)
 		copy(head,"Win the campaign, then keep going. Clear wave 20 for the Night Star Tiara, 25 for the Nightfall Gown and 30 for the Aurora Gown.",60,28,color.muted)
@@ -960,9 +978,40 @@ local Match3D=require(script.Parent:WaitForChild("Match3D"))
 local Sfx=require(script.Parent:WaitForChild("Sfx"))
 local match3d=nil
 local lastProfile=nil
+-- The invite reward's card, once: after any other card, and never over a panel, the runway
+-- or the first-look cards. Closing it, or putting the circlet on, saves that she has seen it.
+local giftShown=false
+nextCard=function()
+	local p=state.profile
+	if giftShown or topCard or mode~="lobby" or not p or p.circlet~=1 or station or onRunway or choosing() then return end
+	giftShown=true
+	local small=onPhone()
+	local blue=hex(C.gear.forgetmenot.color)
+	local card=rounded(make("Frame",gui,{Name="GiftCard",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,-170),Size=UDim2.fromOffset(380,146),
+		BackgroundColor3=color.plate,BorderSizePixel=0,ZIndex=30,Active=true}),16)
+	make("UIStroke",card,{Color=blue,Thickness=3,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+	for _,l in ipairs({{"New tiara: Forget-Me-Not Circlet",10,18,color.gold,true,24},{"An invited friend cleared their first wave, so you each get one. Wear them together!",36,13,color.text,false,36}}) do
+		local t=label(card,l[1],UDim2.new(1,-28,0,l[6]),UDim2.fromOffset(14,l[2]),l[3],l[4],l[5])
+		t.TextWrapped=true
+		t.ZIndex=31
+	end
+	topCard=card
+	local function close()
+		if topCard~=card then return end
+		topCard,hideGift=nil,nil
+		local t=TweenService:Create(card,TweenInfo.new(.3),{Position=UDim2.new(.5,0,0,-170)})
+		t.Completed:Connect(function() card:Destroy() end)
+		t:Play()
+	end
+	hideGift=function() giftShown=false; close() end
+	local wear=button(card,"Put it on",UDim2.new(.5,-18,0,44),UDim2.fromOffset(12,88),function() send("look","forgetmenot","tiara"); close() end,true)
+	local later=button(card,"Later",UDim2.new(.5,-18,0,44),UDim2.new(.5,6,0,88),function() send("seen","circlet"); close() end)
+	wear.ZIndex,later.ZIndex=31,31
+	TweenService:Create(card,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.new(.5,0,0,if small then 30 else 72)}):Play()
+end
 local function profileKey(p)
 	if not p then return "loading" end
-	local a={p.hero,tostring(p.stones),tostring(p.plans),tostring(p.best),tostring(p.endless),p.petOutfit or "",state.trying or ""}
+	local a={tostring(p.circlet),p.hero,tostring(p.stones),tostring(p.plans),tostring(p.best),tostring(p.endless),p.petOutfit or "",state.trying or ""}
 	for _,key in ipairs(C.passOrder) do table.insert(a,tostring((state.passes or {})[key]==true)) end
 	for _,slot in ipairs(C.slots) do table.insert(a,p.equip[slot]..":"..(p.looks[slot] or "")) end
 	for _,id in ipairs(C.gearOrder) do
@@ -976,7 +1025,7 @@ local function profileKey(p)
 end
 firstLook=require(script.Parent:WaitForChild("FirstLook")).start({gui=gui,color=color,make=make,rounded=rounded,label=label,
 	pick=function(id) req:FireServer("firstLook",id) end,
-	changed=function() showHud(); touchControls() end,
+	changed=function() showHud(); touchControls(); nextCard() end,
 	idle=function() return mode=="lobby" and station==nil and not onRunway and fashion.phase~=nil and fashion.phase()=="idle" end})
 draw=function(data)
 	if not data then return end
@@ -985,6 +1034,7 @@ draw=function(data)
 	if data.match then
 		if lobbyResize then lobbyResize:Disconnect(); lobbyResize=nil end
 		mode="match"
+		if hideGift then hideGift() end
 		firstLook.close()
 		root.Visible=false
 		hud.Visible=false
@@ -999,6 +1049,7 @@ draw=function(data)
 			dailyShown=data.daily.day
 			showDaily(data.daily)
 		end
+		task.defer(nextCard)
 		root.Visible=not inRoom or station~=nil
 		if inRoom then firstLook.update(data,data.party or 0) end
 		hud.Visible=inRoom and station==nil and not onRunway and not choosing()
@@ -1079,7 +1130,7 @@ task.spawn(function()
 end)
 fashion.start({gui=gui,onPhone=onPhone,color=color,make=make,rounded=rounded,label=label,remote=remotes:WaitForChild("Show"),
 	inLobby=function() return mode=="lobby" and state.profile~=nil and not choosing() end,station=function() return station end,closeStation=closeStation,
-	runway=function(on) if on~=onRunway then onRunway=on; showHud() end end,
+	runway=function(on) if on~=onRunway then onRunway=on; showHud(); nextCard() end end,
 	ask=function(action,id) req:FireServer(action,id) end,celebrate=function() Sfx.play("victory") end})
 local receivedEvent=false
 event.OnClientEvent:Connect(function(data)
