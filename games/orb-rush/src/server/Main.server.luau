@@ -41,6 +41,7 @@ local RoundLayout=require(script.Parent:WaitForChild("RoundLayout"))
 local Queue=require(RS.Shared:WaitForChild("QueueRules"))
 local Bots=require(script.Parent:WaitForChild("Bots"))
 local BadgeAwards=require(script.Parent:WaitForChild("BadgeAwards"))
+local ReferralReward=require(script.Parent:WaitForChild("ReferralReward"))
 local Boards=require(script.Parent:WaitForChild("Leaderboards"))
 local boards=Boards.new()
 local StorageEpoch=require(RS.Shared:WaitForChild("StorageEpoch"))
@@ -403,6 +404,7 @@ local function onPlayer(p)
         for _=1,10 do
             if players[p]~=st then return end
             local ok,data=pcall(function() return p:GetJoinData() end)
+            st.invitedBy=st.invitedBy or ReferralReward.inviter(ok and data,p.UserId) or nil
             local source=ok and type(data)=="table" and JoinSource.parse(data.LaunchData) or nil
             if source then telemetry.joinSource(p,st,source,humanCount(false)); return end
             task.wait(1)
@@ -435,6 +437,7 @@ local function onPlayer(p)
             for key in pairs(st.committed.soloWeeks) do if tonumber(key)~=week then reconcileBoards(st,tonumber(key)) end end
         end
         if not ok then st.loadError=true; warn("Orb Rush career load failed for",p.UserId) end
+        st.newcomer=ok and ReferralReward.newcomer(st.committed)
         st.loaded=true; st.loadedAt=clock()
         if st.committed.tutorialDone then
             st.tutorial=3
@@ -629,6 +632,25 @@ local function updateVault(remaining,announce)
         if announce and (old~=vaultLeg or (map.identity.moving and not wasMoving)) then fx:FireAllClients("vaultMove",vaultPos,map.identity.seconds) end
     end
 end
+-- An invited newcomer just banked: give both friends the Duo Comet trail.
+local function grantDuo(p,st)
+    local inviterId=ReferralReward.claim(st)
+    if not inviterId then return end
+    local inviter=Players:GetPlayerByUserId(inviterId)
+    local both={{p,st},{inviter,inviter and players[inviter]}}
+    for i=1,2 do
+        local who,record=both[i][1],both[i][2]
+        if who and record then
+            if not careerStore.view(record).duo then
+                table.insert(record.pending,table.clone(ReferralReward.Entry)); record.profileRefreshAt=0
+                saveWorker(record); fx:FireClient(who,"duo")
+            end
+        elseif store then
+            local absent=ReferralReward.absent(inviterId,Profile.normalize(nil))
+            retired[absent]=true; saveWorker(absent)
+        end
+    end
+end
 local function deposit(id,s,pos,p,bot,bankTarget,targetKind)
     local team=(ModeRegistry.get(mode).teamPlay) and teams[id]
     local teamGoal=team and map.rush and map.rush.teams[team]
@@ -652,6 +674,7 @@ local function deposit(id,s,pos,p,bot,bankTarget,targetKind)
     if p then carryVisual(p,s); pose(p,"bank"); fx:FireClient(p,"bank",amount,pos,bankTarget,signature,Rules.capacity(s),hot,raw)
     else bot.model:SetAttribute("OrbRushCarry",0); Bots.pose(bot,"bank",clock()) end
     fx:FireAllClients("bankWorld",bankTarget or pos,amount,signature,id)
+    if p and players[p] then grantDuo(p,players[p]) end
 end
 require(script.Parent:WaitForChild("MatchSimulation")).start({
     snapshot=function()

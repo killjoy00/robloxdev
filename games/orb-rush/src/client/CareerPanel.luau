@@ -128,6 +128,7 @@ function Panel.create(parent,remote,presentation)
     end
     local function reason(item)
         if item.premium then return "Premium cosmetic" end
+        if item.referral then return "Invite a new friend" end
         if item.season then return "Earn through season goal" end
         if item.collection then return "Complete collection" end
         return item.level==1 and "Free" or ("Unlock at level "..item.level)
@@ -172,7 +173,7 @@ function Panel.create(parent,remote,presentation)
             local core=part(Vector3.new(.68,.68,.68),Vector3.new(0,1.22,0),color,Enum.PartType.Ball)
             for i=1,8 do
                 local angle=i*math.pi/4; local x,z=math.cos(angle),math.sin(angle)
-                local tint=(item.style=="prism" or item.style=="spectrum" or item.id=="galaxy") and Color3.fromHSV(i/8,.68,1) or color
+                local tint=(item.style=="prism" or item.style=="spectrum" or item.id=="galaxy") and Color3.fromHSV(i/8,.68,1) or item.rgb2 and i%2==0 and Color3.fromRGB(table.unpack(item.rgb2)) or color
                 local pos=slot=="trail" and Vector3.new(-1.3+i*.32,.7+i*.12,math.sin(i*.7)*.6) or Vector3.new(x*1.18,slot=="celebration" and 1.1+i%3*.45 or (slot=="aura" and 1.5+math.sin(angle)*.36 or .42+i%3*.4),z*1.18)
                 local r=.20+i*.014; part(Vector3.new(r,r,r),pos,tint,Enum.PartType.Ball)
             end

@@ -61,6 +61,8 @@ function Profile.normalize(raw)
         table.sort(keys,function(a,b) return a>b end)
         for i=1,math.min(2,#keys) do if keys[i]>=keys[1]-1 then local key=tostring(keys[i]); p.seasonPoints[key]=integer(raw.seasonPoints[key]) end end
     end
+    -- Duo Comet, earned once from a friend invite. Set before slots are checked.
+    if raw.duo==true then p.duo=true end
     p.trail=raw.trail; p.title=raw.title; p.celebration=raw.celebration; p.aura=raw.aura; p.deposit=raw.deposit; p.outfit=raw.outfit
     if type(raw.premiumSelection)=="table" then
         for _,slot in ipairs(Career.Slots) do
@@ -100,6 +102,8 @@ function Profile.applyOperation(raw,entry)
     if entry.kind=="settings" then
         if type(entry.key)=="string" and Experience.Settings[entry.key]~=nil and type(entry.value)=="boolean" then p.settings[entry.key]=entry.value end
         return p
+    elseif entry.kind=="duo" then
+        p.duo=true; return p
     elseif entry.kind=="tutorial" then
         p.tutorialDone=true; return p
     elseif entry.kind=="arcade_best" then
@@ -152,6 +156,6 @@ function Profile.applyOperation(raw,entry)
     return result
 end
 function Profile.public(p,day,week,season)
-    return {tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,arcadeBests=table.clone(p.arcadeBests),rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,deposit=p.deposit,outfit=p.outfit,premium=table.clone(p.premium or {}),earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
+    return {duo=p.duo==true,tutorialDone=p.tutorialDone,settings=table.clone(p.settings),best=p.best,soloBest=p.soloBest,arcadeBests=table.clone(p.arcadeBests),rounds=p.rounds,wins=p.wins,orbs=p.orbs,deposits=p.deposits,points=p.points,largest=p.largest,trail=p.trail,title=p.title,celebration=p.celebration,aura=p.aura,deposit=p.deposit,outfit=p.outfit,premium=table.clone(p.premium or {}),earned=table.clone(p.earned),season=season and Career.seasonStatus(p,season) or nil,progress=Career.progress(p),challengeXP=p.challengeXP,daily=Career.challengeRows(p,"daily",day or -1),weekly=Career.challengeRows(p,"weekly",week or -1)}
 end
 return Profile

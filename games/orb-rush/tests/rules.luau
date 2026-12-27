@@ -1502,3 +1502,36 @@ do
     assert(Scoring and Rules.JumpInSeconds==20)
     print("ORB_JUMP_IN_PASS")
 end
+do -- Beat my score: Duo Comet for both friends, once each, decided by the server.
+    local R=require("../src/server/ReferralReward"); local C=require("../src/shared/Career"); local Screen=require("../src/shared/ScreenComposition")
+    assert(R.inviter({ReferredByPlayerId=42},7)==42)
+    for _,bad in ipairs({{},{ReferredByPlayerId=0},{ReferredByPlayerId=-3},{ReferredByPlayerId=7},{ReferredByPlayerId="42"},{ReferredByPlayerId=1.5},{ReferredByPlayerId=0/0},{ReferredByPlayerId=math.huge}}) do assert(R.inviter(bad,7)==nil) end
+    assert(R.inviter(nil,7)==nil and R.inviter(false,7)==nil)
+    local empty=P.normalize(nil); assert(R.newcomer(empty) and not empty.duo)
+    for _,raw in ipairs({{rounds=1},{points=3},{orbs=2},{duo=true}}) do assert(not R.newcomer(P.normalize(raw)),"returning players are not newcomers") end
+    local function visit(raw,id) local p=P.normalize(raw); return {committed=p,loaded=true,loadError=false,newcomer=R.newcomer(p),invitedBy=id} end
+    local st=visit(nil,42); assert(R.claim(st)==42 and R.claim(st)==nil,"one claim per newcomer")
+    st.invitedBy=43; assert(R.claim(st)==nil,"join data read again cannot pay twice")
+    assert(R.claim(visit(nil,nil))==nil and R.claim(visit({rounds=1},42))==nil and R.claim(visit({duo=true},42))==nil)
+    st=visit(nil,42); st.loaded=false; assert(R.claim(st)==nil); st.loaded=true; assert(R.claim(st)==42,"waits for the career to load")
+    st=visit(nil,42); st.loadError=true; assert(R.claim(st)==nil,"a failed load is never treated as new")
+    -- Saved once, changes nothing else, and survives saving and loading.
+    local before=P.normalize({rounds=9,wins=2,points=400,trail="ember",receipts={"a"}})
+    local after=P.applyOperation(before,R.Entry); local again=P.applyOperation(after,R.Entry)
+    assert(after.duo and again.duo and C.xp(after)==C.xp(before) and after.trail=="ember" and #again.receipts==1)
+    assert(P.normalize(after).duo==true and P.normalize({duo="yes"}).duo==nil and P.public(after).duo==true and P.public(before).duo==false)
+    local round={kind="round",id="r1",score=require("../src/shared/Rules").new(),won=false,mode="solo",map="sky"}
+    assert(P.applyOperation(after,round).duo==true)
+    -- Looks only: it can be worn only once earned, and no pass or level grants it.
+    local equip={kind="equip",id="e1",slot="trail",item="duo"}
+    assert(P.applyOperation(before,equip).trail=="ember" and P.applyOperation(after,equip).trail=="duo")
+    assert(P.normalize({trail="duo"}).trail=="classic" and P.normalize({trail="duo",duo=true}).trail=="duo")
+    local item=C.item("trail","duo"); assert(item.referral and not item.level and not item.premium and C.offerFor("trail","duo")==nil)
+    assert(not C.canEquip(P.normalize({points=1e8}),"trail","duo"))
+    for _,offer in ipairs(C.Offers) do for _,pair in ipairs(offer.items) do assert(pair[2]~="duo") end end
+    -- An absent inviter goes through the normal save queue against their own record.
+    local absent=R.absent(42,P.normalize(nil)); assert(absent.id==42 and absent.loaded and #absent.pending==1 and absent.pending[1]~=R.Entry)
+    assert(P.applyOperation({rounds=30,points=5000},absent.pending[1]).points==5000)
+    assert(Screen.inviteLabel(true,false)=="Invite" and Screen.inviteLabel(false,true)=="Invite friends" and Screen.inviteLabel(false,false)=="Invite • Get Duo Comet")
+    print("ORB_DUO_COMET_PASS")
+end

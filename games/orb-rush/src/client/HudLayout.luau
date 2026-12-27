@@ -22,7 +22,7 @@ function H.apply(view,plan,prefs)
     -- The slim header lives in Roblox's top bar strip when it fits there.
     top.Parent=plan.topInBar and view.barGui or view.gui
     put(view.resultInvite,plan.resultInvite)
-    view.resultInvite.Text=plan.resultInviteInside and "Invite" or "Invite friends"
+    view.resultInvite:SetAttribute("Inside",plan.resultInviteInside==true)
     topMax.MaxSize=Vector2.new(560,plan.top.h)
     resultMax.MaxSize=Vector2.new(460,plan.result.h)
     view.quickPlay.layout(Ballot.plan(plan.w,plan.h,plan.touch))
