@@ -2,14 +2,13 @@
 -- Server-only. Pure apart from the injected award call, so CI can test it.
 local Rules=if script then require(game:GetService("ReplicatedStorage").Shared.Rules) else require("../shared/Rules")
 local B={}
--- Paste each badge ID here once it exists in Creator Hub. 0 = not created yet:
--- the badge is skipped. Names, descriptions and icon briefs: docs/badges.md.
+-- Live badge IDs on Roblox. An ID of 0 is skipped. Details: docs/badges.md.
 B.List={
-    {key="first_bank",name="First Bank",id=0},
-    {key="first_win",name="First Win",id=0},
-    {key="hot_bank",name="Hot Bank",id=0},
-    {key="last_second",name="Last-Second Bank",id=0},
-    {key="all_arenas",name="All Six Arenas",id=0},
+    {key="first_bank",name="First Bank",id=4283413826660798},
+    {key="first_win",name="First Win",id=3793753772530310},
+    {key="hot_bank",name="Hot Bank",id=758365029355389},
+    {key="last_second",name="Last-Second Bank",id=2685861280025127},
+    {key="all_arenas",name="All Six Arenas",id=3156091977187862},
 }
 B.LastSeconds=1
 B.Attempts=3

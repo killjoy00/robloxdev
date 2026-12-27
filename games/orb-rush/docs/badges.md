@@ -1,10 +1,8 @@
 # Badges
 
-The game already checks for these five moments, but awards nothing yet: every ID in `src/server/BadgeAwards.luau` is 0, and 0 means skip.
+All five badges exist on Roblox (created 2026-12-26, free) and the game awards them. Their IDs are in `src/server/BadgeAwards.luau`; an ID of 0 turns that badge off.
 
-To turn one on, create it in Creator Hub (Engagement › Badges), then paste its ID into `B.List`. Check Creator Hub for any creation fee before you confirm.
-
-| Badge | Description to paste | Earned when | Icon brief (512×512, readable inside a circle) |
+| Badge | Description | Earned when | Icon (512×512, readable inside a circle) |
 |---|---|---|---|
 | First Bank | Bank your first orbs. | A deposit scores at least 1 point in a match. | One cyan orb dropping into the round gold bank, seen from above on dark navy. |
 | First Win | Win a round. | You finish a full round as a winner. Shared team and co-op wins count. | A robot on the top podium step with one arm raised, gold light behind. |

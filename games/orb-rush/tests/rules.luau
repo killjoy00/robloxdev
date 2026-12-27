@@ -1414,6 +1414,13 @@ do
     local slow=B.new(list,function() end,function(fn) table.insert(held,fn) end,function() end,function() end)
     local mid={}
     assert(slow.earn(mid,9,"a") and not slow.earn(mid,9,"a") and #held==1)
+    -- Every live badge has its own real ID, small enough to be exact in Luau.
+    local seen={}
+    for _,badge in ipairs(B.List) do
+        assert(badge.id>0 and badge.id<2^53 and badge.id%1==0 and not seen[badge.id],"bad badge ID "..badge.key)
+        seen[badge.id]=true
+    end
+    assert(#B.List==5)
     print("ORB_BADGE_RULES_PASS")
 end
 
