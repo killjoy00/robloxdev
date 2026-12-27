@@ -1,5 +1,7 @@
 --!nonstrict
--- Tower, troop and enemy models for the 3D match, built from parts (no uploaded assets).
+-- Tower, troop and enemy models for the 3D match: buildings made from parts, with plush
+-- meshes (C.plush, loaded by PetMeshes) for the animals, foes and troops who live in them.
+-- Every plush figure has a stand-in built from parts, drawn until its mesh has loaded.
 -- Every model is built around the origin, standing on y = 0 and facing -Z, with an
 -- identity WorldPivot; callers place it with PivotTo (towers on top of a build plot).
 -- `info` lists parts that move each frame (see Models.animate).
@@ -36,7 +38,15 @@ local function part(parent, props, class)
 	p.Material = Enum.Material.SmoothPlastic
 	local shape = props.Shape
 	for k, v in pairs(props) do if k ~= "Shape" then p[k] = v end end
-	if shape then p.Shape = shape end
+	-- Outside a character, a Ball part always draws as a round sphere, so ovals (eyes,
+	-- cheeks, ears, wings, petals) are a plain part with a sphere mesh instead.
+	if shape == Enum.PartType.Ball and math.max(math.abs(p.Size.X - p.Size.Y), math.abs(p.Size.X - p.Size.Z)) > .02 then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	elseif shape then
+		p.Shape = shape
+	end
 	if props.Material == nil then p.Material = materialFor[p.Color:ToHex()] or Enum.Material.SmoothPlastic end
 	-- Small details (eyes, cheeks, whiskers, trim) cast no shadow: about 70% of all parts,
 	-- their shadows are barely visible, and shadows are costly on phones.
@@ -182,6 +192,57 @@ local function track(m, cf, build)
 		if not before[c] and c:IsA("BasePart") then table.insert(list, {c, cf:ToObjectSpace(c.CFrame)}) end
 	end
 	return list, extra
+end
+
+-- Adds the plush figure `id` (C.plush) to m, height studs tall (its own height by default),
+-- standing with its bottom centre on cf and facing -Z. Returns its parts, main body first,
+-- or nil while its mesh has not loaded. With `tint`, each part draws through a file mesh
+-- whose VertexColor can change (a MeshPart's texture ignores its colour); those meshes are
+-- added to the `tint` list.
+local function plush(m, id, cf, height, tint)
+	local meshes = RS:FindFirstChild("PlushMeshes")
+	local mesh = meshes and meshes:FindFirstChild(id)
+	if not mesh then return nil end
+	local k = if height then height / C.plush[id].height else 1
+	local parts = {}
+	local pivot = mesh:GetPivot()
+	for _, d in ipairs(mesh:GetChildren()) do
+		local p
+		if tint then
+			p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			local file = Instance.new("SpecialMesh")
+			file.MeshType = Enum.MeshType.FileMesh
+			file.MeshId, file.TextureId = d.MeshId, d.TextureID
+			file.Scale = d.Size * k / d.MeshSize
+			file.Parent = p
+			table.insert(tint, file)
+		else
+			p = d:Clone()
+		end
+		local off = pivot:ToObjectSpace(d.CFrame)
+		p.Name = d.Name
+		p.Size = d.Size * k
+		p.CFrame = cf * CFrame.new(off.Position * k) * off.Rotation
+		p.Parent = m
+		table.insert(parts, p)
+	end
+	table.sort(parts, function(a, b) return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z end)
+	return parts
+end
+-- Fetches the plush figures' shapes and textures early, so foes don't pop in half-drawn.
+function Models.preload()
+	local folder = RS:WaitForChild("PlushMeshes", 30)
+	if not folder then return end
+	local function fetch(mesh) pcall(function() game:GetService("ContentProvider"):PreloadAsync({mesh}) end) end
+	folder.ChildAdded:Connect(fetch)
+	for _, mesh in ipairs(folder:GetChildren()) do task.spawn(fetch, mesh) end
+end
+-- A plush figure that sits still on its tower, gently breathing.
+local function sitting(m, info, id, cf, height)
+	local parts = plush(m, id, cf, height)
+	for _, p in ipairs(parts or {}) do table.insert(info.bob, {part = p, cf = p.CFrame, amp = .06, speed = 1.8}) end
+	return parts
 end
 
 -- A heart facing -Z at cf, about s across.
@@ -420,6 +481,8 @@ local builders = {}
 local function kittyArcher(m, base, tint, coat)
 	local bow
 	local list = track(m, base, function()
+		local figure = plush(m, "kitty", base)
+		if figure then bow = figure[1]; return end
 		critter(m, base, "kitty", coat, {scarf = tint})
 		bow = block(m, base * CFrame.new(.8, .95, -.5), Vector3.new(.13, 1.5, .14), deep(tint))
 		for side = -1, 1, 2 do
@@ -487,7 +550,7 @@ function builders.mage(m, info, big, tint)
 	local base = at(0, top + .5, 0)
 	local staffRel = CFrame.new(1.05, 1.7, -.45) * CFrame.Angles(0, 0, math.rad(90))
 	local parts = track(m, base, function()
-		owl(m, base, hex("C2A08E"), ink.robe)
+		if not plush(m, "owl", base) then owl(m, base, hex("C2A08E"), ink.robe) end
 		part(m, {Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, .2, .2), CFrame = base * staffRel, Color = ink.wood})
 	end)
 	table.insert(info.aim, {base = base.Position, parts = parts})
@@ -537,7 +600,9 @@ function builders.ballista(m, info, big, tint)
 	local extra = track(m, pivot, function()
 		heart(m, pivot * CFrame.new(0, .95, -2.75), .45, pink)
 		if big then block(m, pivot * CFrame.new(0, 1, -.6), Vector3.new(1.6, 1.2, .15), ink.gold) end
-		critter(m, pivot * CFrame.new(0, -.25, 2.05), "puppy", hex("EBC79E"), {scarf = tint, scale = .9})
+		if not plush(m, "corgi", pivot * CFrame.new(0, -.25, 2.25)) then
+			critter(m, pivot * CFrame.new(0, -.25, 2.05), "puppy", hex("EBC79E"), {scarf = tint, scale = .9})
+		end
 	end)
 	for _, pr in ipairs(extra) do table.insert(parts, pr) end
 	table.insert(info.aim, {base = base, parts = parts})
@@ -590,14 +655,28 @@ function builders.hedge(m, info, big, tint)
 	local s = if big then 1.2 else 1
 	cyl(m, at(0, .45, 0), .9, 7 * s, cream)
 	cyl(m, at(0, .95, 0), .15, 7.2 * s, ink.gold)
-	local mounds = {{-1.7, 0, 3.6}, {1.7, .4, 3.4}, {0, -1.8, 3.2}, {.3, 1.8, 3.2}, {0, 0, 4.2}}
+	local mounds = {{-1.7, 0, 3.6}, {1.7, .4, 3.4}, {0, -1.1, 3.1}, {.3, 1.8, 3.2}, {0, 0, 4.2}}
 	for i, b in ipairs(mounds) do
 		ball(m, at(b[1] * s, 1 + 1.5 * s + (if i == 5 then .6 else 0), b[2] * s), b[3] * s, if i % 2 == 0 then ink.leafDark else ink.leaf)
 	end
-	for i = 0, 11 do
-		local a = i * math.pi / 6
-		local dir = Vector3.new(math.cos(a), .4 + (i % 3) * .2, math.sin(a)).Unit
-		spike(m, Vector3.new(math.cos(a) * 2.1 * s, 1.4 + 1.2 * s, math.sin(a) * 2.1 * s), dir, 1.4 * s, .22, ink.thorn)
+	-- Daisies all over it.
+	for i, b in ipairs(mounds) do
+		local c, r = Vector3.new(b[1] * s, 1 + 1.5 * s + (if i == 5 then .6 else 0), b[2] * s), b[3] * s / 2
+		for k = 0, (if i == 5 then 3 else 2) do
+			local out = math.atan2(b[2], b[1]) + (if i == 5 then k * math.pi / 2 else (k - 1) * .75)
+			local dir = Vector3.new(math.cos(out), if i == 5 then 1.1 else -.1 + k * .35, math.sin(out)).Unit
+			flower(m, CFrame.lookAt(c + dir * (r + .02), c + dir * (r + 1)), 1.1, if (i + k) % 3 == 0 then pink elseif (i + k) % 3 == 1 then ink.white else hex("FFE7A0"))
+		end
+	end
+	-- Soft little thorns between the daisies.
+	for i = 1, 4 do
+		local b = mounds[i]
+		local c, r = Vector3.new(b[1] * s, 1 + 1.5 * s, b[2] * s), b[3] * s / 2
+		for k = -1, 1 do
+			local out = math.atan2(b[2], b[1]) + k * .6 + .3
+			local dir = Vector3.new(math.cos(out), .75 - math.abs(k) * .3, math.sin(out)).Unit
+			cone(m, CFrame.lookAt(c + dir * r * .96, c + dir * r * 2) * CFrame.Angles(math.rad(-90), 0, 0), .7 * s, .5 * s, 3, ink.leaf:Lerp(ink.white, .45))
+		end
 	end
 	local roses = if big then {{0, 4.1}, {-1.6, 3.2}, {1.7, 3.3}, {.4, 3}, {-.6, 3.4}} else {{0, 4}, {-1.5, 3.1}, {1.6, 3.2}}
 	for i, r in ipairs(roses) do
@@ -606,7 +685,7 @@ function builders.hedge(m, info, big, tint)
 		table.insert(info.bob, {part = rose, cf = rose.CFrame, amp = .08, speed = 2 + i * .3})
 		if i == 1 then info.top = rose end
 	end
-	hedgehog(m, at(0, .95, -2.95 * s), s)
+	if not sitting(m, info, "hedgehog", at(0, .95, -2.75 * s), 2.2 * s) then hedgehog(m, at(0, .95, -2.95 * s), s) end
 end
 
 function builders.guard(m, info, big, tint)
@@ -615,6 +694,8 @@ function builders.guard(m, info, big, tint)
 	block(m, at(0, 1.3, 0), Vector3.new(3.9, .2, 3.9), ink.gold)
 	local base = at(0, 1.4, 0)
 	local s = if big then 1.35 else 1.15
+	local figure = sitting(m, info, "bear", base, 3.5 * s)
+	if figure then info.top = figure[1]; return end
 	local c, r = critter(m, base, "bear", hex("D3E8F6"), {scale = s, scarf = tint})
 	ball(m, CFrame.new(c + Vector3.new(0, .68 * r, .05 * r)), Vector3.new(2.12 * r, 1.05 * r, 2.12 * r), hex("E6F7FF"), {Material = Enum.Material.Glass, Transparency = .45})
 	block(m, CFrame.new(c + Vector3.new(0, 1.25 * r, .1 * r)), Vector3.new(.14, .45, .8) * s, tint, neon)
@@ -638,7 +719,7 @@ function builders.bell(m, info, big, tint)
 	for _, p in ipairs({{-1.7, -1.7}, {1.7, -1.7}, {-1.7, 1.7}, {1.7, 1.7}}) do cyl(m, at(p[1], top + 1.8, p[2]), 3.2, .6, cream) end
 	block(m, at(0, top + 3.5, 0), Vector3.new(4.2, .4, 4.2), cream)
 	cone(m, at(0, top + 3.7, 0), 3.2, 5.4, 5, tint)
-	chick(m, at(0, top + 6.85, 0), 1.3)
+	if not sitting(m, info, "chick", at(0, top + 6.8, 0)) then chick(m, at(0, top + 6.85, 0), 1.3) end
 	local bell = cyl(m, at(0, top + 2.2, 0), 1.5, if big then 2.2 else 1.8, ink.gold)
 	table.insert(info.bob, {part = bell, cf = bell.CFrame, amp = .22, speed = 3, roll = true})
 	block(m, at(0, top + 3.1, 0), Vector3.new(.2, .6, .2), ink.wood)
@@ -672,7 +753,7 @@ function builders.fountain(m, info, big, tint)
 		local fairy = ball(m, at(2.6, 4.2, 0), .4, ink.rose, neon)
 		table.insert(info.orbit, {part = fairy, center = Vector3.new(0, 4.2, 0), r = 2.6, speed = 1.5, phase = i * 2.1})
 	end
-	frog(m, at(0, 1.1, -3.3))
+	if not sitting(m, info, "frog", at(0, 1.05, -2.9), 2.3) then frog(m, at(0, 1.1, -3.3)) end
 	info.top = spout
 end
 
@@ -725,8 +806,12 @@ function builders.stables(m, info, big, tint)
 		block(m, at(x, 1.3, -1.5), Vector3.new(1.6, 1.4, .2), ink.wood)
 		heart(m, at(x, 1.35, -1.62), .5, pink)
 	end
-	unicornHead(m, Vector3.new(0, 2.95, -1.85), hex("FFF8FC"), 1, if big then hex("FFFFFF") else nil)
-	unicornHead(m, Vector3.new(2.1, 2.95, -1.85), hex("EEDFFF"), 1, nil)
+	if not sitting(m, info, "unicorn", at(0, .1, -.55), 4) then
+		unicornHead(m, Vector3.new(0, 2.95, -1.85), hex("FFF8FC"), 1, if big then hex("FFFFFF") else nil)
+	end
+	if not sitting(m, info, "unicorn", at(2.1, .1, -.55), 3.8) then
+		unicornHead(m, Vector3.new(2.1, 2.95, -1.85), hex("EEDFFF"), 1, nil)
+	end
 	block(m, at(-3.4, .9, -2.2), Vector3.new(1.4, .9, .9), ink.hay)
 	for _, x in ipairs({-3.6, 3.6}) do
 		block(m, at(x, 1, -2.6), Vector3.new(.25, 1.4, .25), cream)
@@ -744,6 +829,21 @@ local function griffinParts(m, cf, tint, path)
 	local fur, feather = hex("ECC896"), hex("FFF8EE")
 	local head
 	local list = track(m, cf, function()
+		local figure = plush(m, "griffin", cf * CFrame.new(0, -1.1, 0))
+		if figure then
+			head = figure[1]
+			if path == "b" then
+				-- Royal Griffins: a little gold crown.
+				cyl(m, cf * CFrame.new(0, 1.5, -.1), .3, .8, ink.gold)
+				for k = 0, 4 do
+					local a = k * math.pi * 2 / 5
+					ball(m, cf * CFrame.new(math.cos(a) * .35, 1.75, -.1 + math.sin(a) * .35), .18, ink.gold)
+				end
+			elseif path == "a" then
+				for k = -1, 1 do ball(m, cf * CFrame.new(k * .26, 1.6, 0) * CFrame.Angles(0, 0, math.rad(-k * 25)), Vector3.new(.24, .7, .24), hex("8FD8FF")) end
+			end
+			return
+		end
 		ball(m, cf * CFrame.new(0, 0, .35), Vector3.new(1.25, 1.1, 1.9), fur)
 		local c, r = (cf * CFrame.new(0, .55, -.65)).Position, .68
 		head = ball(m, CFrame.new(c), 2 * r, feather)
@@ -1026,9 +1126,24 @@ local function tuft(m, p, n, size, color)
 	end
 end
 
+-- Draws the foe as its plush figure, centred on the origin and `scale` times its usual
+-- size; false while it has not loaded. The whole figure hops, with a little squash and
+-- stretch (info.squash).
+local function plushFoe(m, info, id, scale, look)
+	info.tint = {}
+	local h = C.plush[id].height * (scale or 1)
+	local parts = plush(m, id, at(0, -h / 2, 0), h, info.tint)
+	if not parts then info.tint = nil; return false end
+	info.body, info.ground, info.top = parts[1], h / 2, h / 2 - .2
+	if #parts == 1 then info.squash = {mesh = info.tint[1], scale = info.tint[1].Scale} end
+	if look then for _, p in ipairs(parts) do for k, v in pairs(look) do p[k] = v end end end
+	return parts
+end
+
 local enemyBuilders = {}
 function enemyBuilders.foot(m, info, base)
 	-- Thistle Foe: a round lavender thistle puff in a cup of leaves, with a fluffy tuft.
+	if plushFoe(m, info, "foot") then return end
 	info.body = ball(m, CFrame.identity, Vector3.new(2.8, 2.6, 2.6), base)
 	for i = 0, 5 do
 		local a = i * math.pi / 3
@@ -1043,9 +1158,23 @@ function enemyBuilders.foot(m, info, base)
 	legs(m, info, .55, -1.1, .6, .42, ink.leafDark:Lerp(ink.white, .2), nil, 10)
 	info.ground, info.top = 1.8, 2.4
 end
+local function runnerTrail(info, base)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, .5, .6), Vector3.new(0, -.5, .6)
+	a0.Parent, a1.Parent = info.body, info.body
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Color = ColorSequence.new(base)
+	trail.Transparency = NumberSequence.new(.4, 1)
+	trail.Lifetime = .3
+	trail.LightEmission = .4
+	trail.Parent = info.body
+end
 function enemyBuilders.runner(m, info, base)
 	-- Briar Runner: a speedy little imp with a big head, nubby horns, leaf ears and a curly
 	-- tail.
+	info.lean = 12
+	if plushFoe(m, info, "runner") then runnerTrail(info, base); return end
 	info.body = ball(m, at(0, -.2, .1), Vector3.new(1.3, 1.4, 1.2), base)
 	local headC = Vector3.new(0, 1.1, -.15)
 	ball(m, CFrame.new(headC), 1.9, base:Lerp(ink.white, .15))
@@ -1060,22 +1189,13 @@ function enemyBuilders.runner(m, info, base)
 	for i = 1, 3 do ball(m, at(0, -.45 + i * .12, .6 + i * .32), Vector3.one * (.42 - i * .06), base:Lerp(ink.dark, .1)) end
 	ball(m, at(0, .1, 1.7), Vector3.new(.25, .5, .45), ink.leaf:Lerp(ink.white, .2))
 	legs(m, info, .32, -.75, .8, .32, base:Lerp(ink.dark, .2), nil, 14)
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position = Vector3.new(0, .5, .6), Vector3.new(0, -.5, .6)
-	a0.Parent, a1.Parent = info.body, info.body
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Color = ColorSequence.new(base)
-	trail.Transparency = NumberSequence.new(.4, 1)
-	trail.Lifetime = .3
-	trail.LightEmission = .4
-	trail.Parent = info.body
-	info.lean = 12
+	runnerTrail(info, base)
 	info.ground, info.top = 1.6, 2.6
 end
 function enemyBuilders.armor(m, info, base)
 	-- Mirror Knight: a chibi knight in rounded armour, peeking through the visor with
 	-- glowing eyes, behind a glass shield with a heart.
+	if plushFoe(m, info, "armor") then return end
 	local metal = {Material = Enum.Material.Metal}
 	info.body = ball(m, CFrame.identity, Vector3.new(2.3, 2, 1.9), base, metal)
 	local headC = Vector3.new(0, 1.9, 0)
@@ -1093,20 +1213,7 @@ function enemyBuilders.armor(m, info, base)
 	legs(m, info, .5, -.9, .7, .55, base:Lerp(ink.dark, .1), metal, 6)
 	info.ground, info.top = 1.75, 3.4
 end
-function enemyBuilders.shade(m, info, base)
-	-- Mirror Shade: a soft, see-through little ghost with a wavy tail, tiny arms and a
-	-- surprised face.
-	local soft = {Material = Enum.Material.SmoothPlastic, Transparency = .3}
-	local pale = base:Lerp(ink.white, .45)
-	info.body = ball(m, CFrame.identity, Vector3.new(2.5, 2.6, 2.4), pale, soft)
-	ball(m, at(0, -.3, .3), .7, base:Lerp(ink.white, .2), {Material = Enum.Material.Neon, Transparency = .7})
-	for i = 1, 3 do
-		ball(m, at(math.sin(i * 1.7) * .25, -1 - i * .4, .25 + i * .3), Vector3.one * (1.9 - i * .45), pale, soft)
-	end
-	for side = -1, 1, 2 do
-		ball(m, at(side * 1.35, -.2, -.2) * CFrame.Angles(0, 0, math.rad(side * 30)), Vector3.new(.45, .8, .45), pale, soft)
-	end
-	face(m, Vector3.zero, 1.25, {mouth = "o", eye = .55})
+local function shadeWisps(info, pale)
 	local wisps = Instance.new("ParticleEmitter")
 	wisps.Color = ColorSequence.new(pale)
 	wisps.LightEmission = .5
@@ -1117,12 +1224,39 @@ function enemyBuilders.shade(m, info, base)
 	wisps.Speed = NumberRange.new(.5, 1.2)
 	wisps.SpreadAngle = Vector2.new(180, 180)
 	wisps.Parent = info.body
-	info.lift, info.ground, info.top = .8, 1.6, 2.2
+end
+function enemyBuilders.shade(m, info, base)
+	-- Mirror Shade: a soft, see-through little ghost with a wavy tail, tiny arms and a
+	-- surprised face.
+	local soft = {Material = Enum.Material.SmoothPlastic, Transparency = .3}
+	local pale = base:Lerp(ink.white, .45)
+	info.lift = .8
+	if plushFoe(m, info, "shade", 1, {Transparency = .15}) then shadeWisps(info, pale); return end
+	info.body = ball(m, CFrame.identity, Vector3.new(2.5, 2.6, 2.4), pale, soft)
+	ball(m, at(0, -.3, .3), .7, base:Lerp(ink.white, .2), {Material = Enum.Material.Neon, Transparency = .7})
+	for i = 1, 3 do
+		ball(m, at(math.sin(i * 1.7) * .25, -1 - i * .4, .25 + i * .3), Vector3.one * (1.9 - i * .45), pale, soft)
+	end
+	for side = -1, 1, 2 do
+		ball(m, at(side * 1.35, -.2, -.2) * CFrame.Angles(0, 0, math.rad(side * 30)), Vector3.new(.45, .8, .45), pale, soft)
+	end
+	face(m, Vector3.zero, 1.25, {mouth = "o", eye = .55})
+	shadeWisps(info, pale)
+	info.ground, info.top = 1.6, 2.2
 end
 local function witch(m, info, base, scale, ghost)
 	-- Mirror Witch: a tall robe, a ruffled collar, a cape and a crooked hat with a star,
 	-- with a mirror that circles her. Her Echo is a smaller see-through copy.
 	local s = scale
+	if plushFoe(m, info, "witch", s, if ghost then {Transparency = .35} else nil) then
+		local shard = cyl(m, at(3.6 * s, 0, 0) * CFrame.Angles(math.rad(90), 0, 0), .3, 1.5 * s, base, {Material = Enum.Material.Neon})
+		table.insert(info.orbit, {part = shard, center = Vector3.new(0, -.5 * s, 0), r = 4.4 * s, speed = 1.6, face = true})
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = base, 18 * s, 1.4
+		light.Parent = shard
+		info.lift = 1.2 * s
+		return
+	end
 	local fx = if ghost then {Material = Enum.Material.SmoothPlastic, Transparency = .35} else {Material = Enum.Material.SmoothPlastic}
 	local robe = if ghost then ink.witch:Lerp(base, .5) else ink.witch:Lerp(base, .15)
 	cone(m, at(0, -4 * s, 0), 4.2 * s, 5 * s, 6, robe, fx)
@@ -1157,6 +1291,19 @@ function enemyBuilders.echo(m, info, base) witch(m, info, base, .65, true) end
 function enemyBuilders.moth(m, info, base)
 	-- Moth Swarm: two fluffy round moths with big eyes, feathery antennae and soft,
 	-- flapping wings.
+	info.lift = 4
+	if plushFoe(m, info, "moth") then
+		local second = plush(m, "moth", at(1.9, -.4, 1.6), 1.9, info.tint)
+		for _, p in ipairs(m:GetChildren()) do
+			local x = p.Position.X - (if table.find(second, p) then 1.9 else 0)
+			if math.abs(x) > .4 then
+				-- Wings flap from the edge that joins the body.
+				local side = if x > 0 then 1 else -1
+				table.insert(info.bob, {part = p, cf = p.CFrame, amp = .65 * side, speed = 14, hinge = CFrame.new(-side * p.Size.X / 2, 0, 0)})
+			end
+		end
+		return
+	end
 	for i, o in ipairs({{0, 0, 0}, {1.6, .8, 1.3}}) do
 		local cf = at(o[1], o[2], o[3])
 		local fluff = base:Lerp(ink.white, .45)
@@ -1176,11 +1323,12 @@ function enemyBuilders.moth(m, info, base)
 			end
 		end
 	end
-	info.lift, info.ground, info.top = 4, 1, 1.8
+	info.ground, info.top = 1, 1.8
 end
 function enemyBuilders.ogre(m, info, base)
 	-- Thorn Ogre: a big, round, gentle lug with tiny horns, a flower crown, leafy shoulder
 	-- pads and a giant swirly lollipop.
+	if plushFoe(m, info, "ogre") then return end
 	info.body = ball(m, CFrame.identity, Vector3.new(5, 4.4, 4), base)
 	ball(m, at(0, -.5, -1.3), Vector3.new(3.2, 2.8, 1.6), base:Lerp(ink.white, .35))
 	local headC = Vector3.new(0, 2.7, -.5)
@@ -1208,6 +1356,13 @@ function enemyBuilders.ogre(m, info, base)
 end
 function enemyBuilders.healer(m, info, base)
 	-- Mirror Healer: a little cleric in a soft hood, with a halo and a glowing heart staff.
+	if plushFoe(m, info, "healer") then
+		info.lift = .4
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = base, 10, 1
+		light.Parent = info.body
+		return
+	end
 	info.body = cyl(m, CFrame.identity, 1.6, 1.8, base, {Material = Enum.Material.SmoothPlastic})
 	cone(m, at(0, -2.6, 0), 1.9, 2.8, 4, base:Lerp(ink.white, .1), {Material = Enum.Material.SmoothPlastic})
 	local headC = Vector3.new(0, 1.45, -.05)
@@ -1227,6 +1382,16 @@ end
 -- Gumdrops: wobbly, sugar-dusted jelly drops with big eyes, a bow and little feet. The
 -- Mama carries a baby on her head and pops into three Gumdrop Babies.
 local function gumdrop(m, info, base, s, mama)
+	if plushFoe(m, info, if mama then "gumdrop" else "gumbaby") then
+		if mama then
+			local top = info.ground
+			for _, p in ipairs(plush(m, "gumbaby", at(-.25, top - .2, .1), 1.4, info.tint) or {}) do
+				table.insert(info.bob, {part = p, cf = p.CFrame, amp = .14, speed = 6})
+			end
+			info.top += 1
+		end
+		return
+	end
 	local jelly = {Material = Enum.Material.SmoothPlastic, Reflectance = .12}
 	info.body = ball(m, CFrame.identity, Vector3.new(2.8, 2.4, 2.8) * s, base, jelly)
 	ball(m, at(0, .85 * s, 0), Vector3.new(1.9, 1.5, 1.9) * s, base:Lerp(ink.white, .12), jelly)
@@ -1265,7 +1430,20 @@ function enemyBuilders.hidden(m, info, base)
 	info.ground, info.top = 1.7, 2.6
 end
 
--- Returns model, info. info.body tints with status; ground/lift/top place it.
+-- Colours a foe for its status (`tint`, mixed in by `amount`) or white for a hit flash.
+local plain = Vector3.one
+function Models.tintFoe(info, flash, tint, amount)
+	if not info.tint then
+		info.body.Color = if flash then ink.white elseif tint then info.base:Lerp(tint, amount) else info.base
+		return
+	end
+	local v = if flash then plain * 1.9 elseif tint then plain:Lerp(Vector3.new(tint.R, tint.G, tint.B) * 1.25, amount) else plain
+	if info.tinted == v then return end
+	info.tinted = v
+	for _, mesh in ipairs(info.tint) do mesh.VertexColor = v end
+end
+
+-- Returns model, info. info.body carries the health bar; ground/lift/top place it.
 function Models.enemy(kind, hidden)
 	local key = if hidden then "hidden" else kind
 	local base = if hidden then hex("8C7FA8") else hex(C.enemy[kind].color)
@@ -1318,12 +1496,50 @@ local function bunnyTop(m, cf, tint, armor, tier, path)
 	return torso
 end
 
+-- A troop's plush figure: Paladins and Winged Unicorns glow warm white, Lancers a cool blue.
+local function troopPlush(m, id, cf, height, path)
+	local tint = {}
+	local parts = plush(m, id, cf, height, tint)
+	local look = if path == "a" then Vector3.new(1.2, 1.14, 1) elseif path == "b" then Vector3.new(.86, .93, 1.2) else Vector3.one
+	for _, mesh in ipairs(tint) do mesh.VertexColor = look end
+	return parts
+end
+
+-- The bunny knight's plush figure standing on cf; from tier 2 her helmet gets a gold band
+-- with a glowing star.
+local function plushKnight(m, cf, height, tier, path)
+	local parts = troopPlush(m, "knight", cf, height, path)
+	if parts and tier >= 2 then
+		local k = height / 4.4
+		cyl(m, cf * CFrame.new(0, 2.42 * k, 0), .2 * k, 1.98 * k, ink.gold)
+		ball(m, cf * CFrame.new(0, 2.6 * k, -.98 * k), Vector3.new(.44, .44, .22) * k, hex("FFE9A8"), neon)
+	end
+	return parts
+end
+
 -- A bunny knight (about 4.5 studs to the ear tips) standing on the ground at the origin,
--- facing -Z, with a heart shield and a raised sword (or a lance, for Lancers).
+-- facing -Z, with a heart shield and a raised sword (or a lance, for Lancers). Returns
+-- the model, the part its health bar hangs on, and how far above that part the bar sits.
 function Models.knightUnit(tint, tier, path)
 	tier = tier or 1
 	local m = Instance.new("Model")
 	m.Name = "BunnyKnight"
+	local figure = plushKnight(m, CFrame.identity, 4.4, tier, path)
+	if figure then
+		if path == "a" then
+			local halo = cyl(m, at(0, 4.75, .1), .1, 1.5, ink.gold, neon)
+			local glow = Instance.new("PointLight")
+			glow.Color, glow.Range, glow.Brightness = ink.gold, 6, .6
+			glow.Parent = halo
+		elseif path == "b" then
+			cyl(m, at(1.35, 1.9, -1.4) * CFrame.Angles(math.rad(-75), 0, 0), 4.2, .2, ink.white)
+			cone(m, at(1.35, 2.45, -3.45) * CFrame.Angles(math.rad(-75), 0, 0), .9, .36, 4, ink.gold)
+			block(m, at(1.35, 2.35, -2.6), Vector3.new(.06, .45, .8), tint, fabric)
+		end
+		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
+		m.WorldPivot = CFrame.identity
+		return m, figure[1], 2.2
+	end
 	local armor = if path == "a" then hex("F2EEF8") elseif path == "b" then hex("8A9BC8") else ink.steel
 	for side = -1, 1, 2 do
 		ball(m, at(side * .34, .55, 0), Vector3.new(.55, .9, .6), armor:Lerp(ink.dark, if path == "a" then .05 else .2), armorLook(armor))
@@ -1348,7 +1564,7 @@ function Models.knightUnit(tint, tier, path)
 	end
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery = false end end
 	m.WorldPivot = CFrame.identity
-	return m, torso
+	return m, torso, 3.4
 end
 
 -- A bunny knight riding a chibi unicorn, lance couched, at the origin facing -Z. (`horn` is
@@ -1357,16 +1573,31 @@ function Models.rider(tint, horn, tier, path)
 	tier = tier or 1
 	local m = Instance.new("Model")
 	m.Name = "UnicornRider"
-	local coat = if path == "b" then hex("F1E4FF") else hex("FFF8FC")
-	local body = ball(m, at(0, 2.1, .25), Vector3.new(1.9, 1.75, 3.1), coat)
-	ball(m, at(0, 2.5, -1), Vector3.new(1.6, 1.6, 1.4), coat)
-	ball(m, at(0, 3.1, -1.4), Vector3.new(1, 1.4, 1), coat)
-	for _, p in ipairs({{-.5, -.85}, {.5, -.85}, {-.5, 1.25}, {.5, 1.25}}) do
-		cyl(m, at(p[1], .95, p[2]), 1.4, .52, coat)
-		ball(m, at(p[1], .2, p[2] - .05), Vector3.new(.62, .36, .7), if path == "a" then ink.gold else pink:Lerp(ink.gold, .3))
+	local figure = troopPlush(m, "unicorn", CFrame.identity, nil, path)
+	local body = figure and figure[1]
+	if figure then
+		plushKnight(m, at(0, 2.45, .45), 3.4, tier, if path == "a" then "a" else nil)
+		if tier >= 2 then for side = -1, 1, 2 do heart(m, at(side * .92, 2.1, .6) * CFrame.Angles(0, math.rad(-side * 90), 0), .6, ink.gold) end end
+	else
+		local coat = if path == "b" then hex("F1E4FF") else hex("FFF8FC")
+		body = ball(m, at(0, 2.1, .25), Vector3.new(1.9, 1.75, 3.1), coat)
+		ball(m, at(0, 2.5, -1), Vector3.new(1.6, 1.6, 1.4), coat)
+		ball(m, at(0, 3.1, -1.4), Vector3.new(1, 1.4, 1), coat)
+		for _, p in ipairs({{-.5, -.85}, {.5, -.85}, {-.5, 1.25}, {.5, 1.25}}) do
+			cyl(m, at(p[1], .95, p[2]), 1.4, .52, coat)
+			ball(m, at(p[1], .2, p[2] - .05), Vector3.new(.62, .36, .7), if path == "a" then ink.gold else pink:Lerp(ink.gold, .3))
+		end
+		unicornHead(m, Vector3.new(0, 3.85, -1.95), coat, 1.05, if path == "b" then ink.white else nil)
+		for i, col in ipairs(rainbowColors) do ball(m, at(0, 2.5 - i * .22, 1.8 + i * .12), .55, col) end
+		-- A saddle; from tier 2, a full blanket with gold hearts.
+		if tier >= 2 then
+			ball(m, at(0, 2.3, .25), Vector3.new(2, 1.6, 2), tint)
+			for side = -1, 1, 2 do heart(m, at(side * 1.02, 2.2, .25) * CFrame.Angles(0, math.rad(-side * 90), 0), .55, ink.gold) end
+		else
+			ball(m, at(0, 2.95, .3), Vector3.new(1.4, .5, 1.3), tint)
+		end
+		bunnyTop(m, at(0, 2.95, .35), tint, if path == "a" then hex("F2EEF8") else ink.steel, tier, nil)
 	end
-	unicornHead(m, Vector3.new(0, 3.85, -1.95), coat, 1.05, if path == "b" then ink.white else nil)
-	for i, col in ipairs(rainbowColors) do ball(m, at(0, 2.5 - i * .22, 1.8 + i * .12), .55, col) end
 	if path == "a" then
 		-- Winged Unicorns: three soft feathers fan out on each side.
 		for side = -1, 1, 2 do
@@ -1375,14 +1606,6 @@ function Models.rider(tint, horn, tier, path)
 			end
 		end
 	end
-	-- A saddle; from tier 2, a full blanket with gold hearts.
-	if tier >= 2 then
-		ball(m, at(0, 2.3, .25), Vector3.new(2, 1.6, 2), tint)
-		for side = -1, 1, 2 do heart(m, at(side * 1.02, 2.2, .25) * CFrame.Angles(0, math.rad(-side * 90), 0), .55, ink.gold) end
-	else
-		ball(m, at(0, 2.95, .3), Vector3.new(1.4, .5, 1.3), tint)
-	end
-	bunnyTop(m, at(0, 2.95, .35), tint, if path == "a" then hex("F2EEF8") else ink.steel, tier, nil)
 	-- Lance couched forward with a pennant.
 	cyl(m, at(.8, 3.9, -1.2) * CFrame.Angles(math.rad(-80), 0, 0), 4.8, .2, ink.white)
 	cone(m, at(.8, 4.31, -3.56) * CFrame.Angles(math.rad(-80), 0, 0), .9, .4, 4, ink.gold)
@@ -1408,9 +1631,15 @@ end
 
 -- Moves animated parts of a placed model. `root` is the model's world CFrame.
 function Models.animate(info, root, t, aimAt)
+	if info.squash then
+		-- In step with the hop in Match3D: squat as it lands, stretch at the top.
+		local f = if info.lift > 0 then math.sin(t * 2 + (info.seed or 0)) * .025 else (math.abs(math.sin(t * 8 + (info.seed or 0))) - .5) * .16
+		local s = info.squash.scale
+		info.squash.mesh.Scale = Vector3.new(s.X * (1 - f * .5), s.Y * (1 + f), s.Z * (1 - f * .5))
+	end
 	for _, b in ipairs(info.bob) do
 		local off = math.sin(t * b.speed + (b.phase or 0)) * b.amp
-		b.part.CFrame = root * (if b.roll then b.cf * CFrame.Angles(off, 0, 0) elseif b.flap then b.cf * CFrame.Angles(0, 0, off) else b.cf + Vector3.new(0, off, 0))
+		b.part.CFrame = root * (if b.hinge then b.cf * b.hinge * CFrame.Angles(0, off, 0) * b.hinge:Inverse() elseif b.roll then b.cf * CFrame.Angles(off, 0, 0) elseif b.flap then b.cf * CFrame.Angles(0, 0, off) else b.cf + Vector3.new(0, off, 0))
 	end
 	for _, o in ipairs(info.orbit) do
 		local a = t * o.speed + (o.phase or 0)

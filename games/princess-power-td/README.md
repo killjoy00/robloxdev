@@ -31,7 +31,11 @@ You are the princess: your own Roblox avatar, dressed in a ball gown and tiara. 
 | Utility | Thorn Hedge (starter); Glass Guard, Sleepy Sloth, Bell Tower, Fairy Fountain (Court branch) | Slow, stall, lull foes to sleep, speed up nearby towers, earn crowns and heal troops. |
 | Troops | Knight Hall (starter); Unicorn Stables, Griffin Roost (Barracks branch) | Bunny Knights hold up to two ground foes each at a rally point and fight; unicorn riders charge from the gate; griffins dive on fliers and the Witch. |
 
-**The look.** Everything on the field is storybook-cute: pastel towers with chibi animal crews (kitty archers on a cat-eared turret, an owl wizard, a puppy at the ballista, a smiling star over the observatory, a hedgehog in the hedge, a teddy bear Glass Guard, a chick on the bell tower, a frog prince on the fountain, a carrot sign and bunny-eared turret on the Knight Hall, unicorns under a rainbow at the stables, baby griffins). Foes are round, big-eyed troublemakers; the Thorn Ogre wears a flower crown and swings a giant lollipop.
+**The look.** Everything on the field is storybook-cute: pastel towers with chibi animal crews (kitty archers on a cat-eared turret, an owl wizard, a puppy at the ballista, a smiling star over the observatory, a hedgehog in the hedge, a teddy bear Glass Guard, a chick on the bell tower, a frog prince on the fountain, a carrot sign and bunny-eared turret on the Knight Hall, unicorns under a rainbow at the stables, baby griffins). Foes are big-eyed plush toys: a blushing thistle, a leafy-eared runner, a gumdrop with a tiny friend on its head, a surprised little ghost, a mint ogre in a flower crown and a button-eyed Mirror Witch. They squash and stretch as they walk, flash white when hit and turn blue or purple when slowed or asleep. Bunny Knights are floppy-eared rabbits in helmets; upgraded ones wear a gold band with a star.
+
+![Before and after](docs/plush-before-after.jpg)
+
+The foes, troops and tower animals are plush meshes made with Studio's mesh generator (Model assets owned by the game's creator, ids and heights in `C.plush`), loaded the same way as the pets. Foes and troops draw them through a `SpecialMesh`, because its `VertexColor` can flash and tint a textured mesh. If a mesh has not loaded, the older part-built figure stands in.
 
 Workshop boosts: **Rose Steel** (damage towers +10%) and **Knight Captains** (+1 knight per hall). New foes test each family: **Moth Swarms** fly over knights and hedges, **Thorn Ogres** smash knights, **Mirror Healers** heal nearby foes. Waves 11-15 add runner rushes that slip past slows.
 
@@ -75,7 +79,7 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 
 **Badges** (`src/server/Badges.luau`, ids in `C.badges`): Welcome, Princess! (first visit), Royal Stylist (a new hairstyle or hair colour), Halfway Hero (8 waves in one battle), Castle Saved (all 15 waves) and Week of Wonder (a 7-day streak). A badge with id 0 has not been created yet and is never awarded.
 
-**Performance.** Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
+**Performance.** Each plush foe is one to six parts (the part-built ones were 17 to 44). Model parts smaller than 1.2 studs (about 70% of them: eyes, cheeks, trim) cast no shadow, and foes more than 110 studs from the camera update their limb animation every third frame.
 
 **Analytics** (`src/server/Analytics.luau`, server only; recorded only in the published experience): an onboarding funnel (loaded in, entered a battle, built a first tower, cleared wave 1, cleared wave 5, won), a per-run Battle funnel, Stitchstone and Blueprint earnings and spending, and RunEnded (waves cleared, result, crown, team size) TowerBuilt (tower kind), FirstLook, JoinSource, InviteReward and PetCuddle (which pet) events.
 
@@ -97,12 +101,12 @@ Shortcuts use the Input Action System. Keyboard: 1-5 select loadout towers, E bu
 | `src/shared/Show.luau`, `src/server/FashionShow.luau`, `src/client/Fashion.luau` | Fashion Show rules (tested), the show on the server, and its cards and runway camera |
 | `src/server/Board.luau` | Best-wave leaderboard: friends, worldwide and the courtyard sign |
 | `src/server/Passes.luau` | Asks Roblox which boutique passes a player owns |
-| `src/server/PetMeshes.luau` | Loads the pets' plush meshes into ReplicatedStorage |
+| `src/server/PetMeshes.luau` | Loads the plush meshes (pets, foes, troops, tower animals) into ReplicatedStorage |
 | `src/client/PetDriver.luau` | Draws every princess's pet, makes it follow her and moves it through a cuddle |
 | `src/client/Cuddles.luau` | The Cuddle button on each pet, and a cuddle's hearts and sounds |
 | `src/client/PoseDriver.luau` | Plays poses on every princess from character attributes, over the joints' animation |
 | `src/client/Match3D.luau` | 3D match view, HUD and controls |
-| `src/client/Models.luau`, `Effects.luau` | Part-built tower, foe and troop models; shot and burst effects |
+| `src/client/Models.luau`, `Effects.luau` | Tower, foe and troop models (plush meshes on part-built towers, with part-built stand-ins); shot and burst effects |
 | `src/client/Main.client.luau` | Dressing Room panels (crown, wardrobe, poses, towers, workshop), spinning displays and the match hand-off |
 
 ## Build and audit
