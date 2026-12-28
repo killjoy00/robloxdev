@@ -1099,8 +1099,13 @@ local spinners,rings,dirty={},{},true
 task.spawn(function()
 	local room=workspace:WaitForChild("MoonroseCastle"):WaitForChild("DressingRoom")
 	room.DescendantAdded:Connect(function() dirty=true end)
+	local portal=room:WaitForChild("PortalMirror")
 	RunService.RenderStepped:Connect(function()
 		if mode~="lobby" then return end
+		-- She arrives just inside the Mirror Portal, so her camera starts behind its glass. Clear
+		-- the glass from that side, or her first look at the hall is tinted pink.
+		local behind=portal.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position).Z>-.5
+		portal.LocalTransparencyModifier=if behind then 1 else 0
 		if dirty then
 			dirty=false
 			spinners,rings={},{}
