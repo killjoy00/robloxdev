@@ -692,6 +692,23 @@ function Match3D:tiaraEffect(m)
 	end
 	local px, pz = L.pad(m.post)
 	self.effects:tiara(pts, Vector3.new(px, Y + .6, pz), pulseColor(m.pulse))
+	if m.pulse == "starburst" then
+		-- A star for every foe in reach (nearest the gate first), and a few on the road so it always rains.
+		local spots, hit = {}, {}
+		for _, e in ipairs(m.enemies) do
+			if e.lane == lane and math.abs(e.pos - pos) <= m.radius then table.insert(hit, e) end
+		end
+		table.sort(hit, function(a, b) return a.pos > b.pos end)
+		for i = 1, math.min(#hit, 12) do
+			local v = self.enemies[hit[i].id]
+			if v and v.body then table.insert(spots, v.body.Position) end
+		end
+		for k = 1, 5 do
+			if #spots >= 8 then break end
+			table.insert(spots, pts[k * 2 - 1] + Vector3.new(0, .3, math.random(-3, 3)))
+		end
+		self.effects:starRain(spots, pulseColor(m.pulse))
+	end
 	Sfx.play("tiara", Vector3.new(px, Y + 3, pz))
 end
 

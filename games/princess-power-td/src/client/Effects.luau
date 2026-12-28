@@ -191,4 +191,54 @@ function Effects:tiara(points, post, color)
 	self:shockwave(post, color, 18, .6)
 end
 
+-- Starburst Tiara: a chubby five-pointed star streaks down onto each spot and pops.
+-- Looks only: the server has already struck the foes.
+local STAR_FALL = .42
+function Effects:starRain(spots, color)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for i, spot in ipairs(spots) do
+		task.delay((i - 1) * .035, function()
+			if not self.folder.Parent then return end
+			local from = spot + Vector3.new(-7 + math.random() * 3, 24, -3 + math.random() * 6)
+			-- Five points are welded to the core, so one tween moves the whole star.
+			local flat = Vector3.new(eye.X - spot.X, 0, eye.Z - spot.Z)
+			local face = if flat.Magnitude > .1 then CFrame.lookAt(Vector3.zero, flat) else CFrame.identity
+			local core = part(self.folder, {Name = "FallingStar", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.25,
+				CFrame = CFrame.new(from) * face, Color = color, Material = Enum.Material.Neon})
+			for k = 0, 4 do
+				local point = part(core, {Name = "Point", Size = Vector3.one, Color = color, Material = Enum.Material.Neon,
+					CFrame = core.CFrame * CFrame.Angles(0, 0, math.rad(k * 72)) * CFrame.new(0, .72, 0)})
+				point.Anchored, point.Massless = false, true
+				local round = Instance.new("SpecialMesh")
+				round.MeshType = Enum.MeshType.Sphere
+				round.Scale = Vector3.new(.72, 1.35, .6)
+				round.Parent = point
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = core, point
+				weld.Parent = point
+			end
+			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+			a.Position, b.Position = Vector3.new(-.6, 0, 0), Vector3.new(.6, 0, 0)
+			a.Parent, b.Parent = core, core
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = a, b
+			trail.Color = ColorSequence.new(color)
+			trail.LightEmission = .7
+			trail.Transparency = NumberSequence.new(.25, 1)
+			trail.WidthScale = NumberSequence.new(1, .1)
+			trail.Lifetime = .3
+			trail.FaceCamera = true
+			trail.Parent = core
+			TweenService:Create(core, TweenInfo.new(STAR_FALL, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{CFrame = CFrame.new(spot) * face * CFrame.Angles(0, 0, math.rad(144))}):Play()
+			task.delay(STAR_FALL, function()
+				if not core.Parent then return end
+				core:Destroy()
+				self:burst(spot, color, 16, 14, .8)
+				self:shockwave(spot - Vector3.new(0, .9, 0), color, 7, .4)
+			end)
+		end)
+	end
+end
+
 return Effects
