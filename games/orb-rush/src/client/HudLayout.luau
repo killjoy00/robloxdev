@@ -85,11 +85,12 @@ function H.apply(view,plan,prefs)
 
 end
 -- The hot-bank countdown replaces the stage line under the timer while it runs.
-function H.hot(view,text,active)
+-- Team and co-op rounds also keep their score here, in that side's color.
+function H.hot(view,text,active,color)
     local show=text~=""
     view.hotBank.Visible=show
     view.stage.Visible=not show
     view.hotBank.Text=text
-    view.hotBank.TextColor3=active and Color3.fromRGB(255,151,64) or view.gold
+    view.hotBank.TextColor3=active and Color3.fromRGB(255,151,64) or color or view.gold
 end
 return H

@@ -973,12 +973,30 @@ do
     assert(#Registry.order==6,"six registered modes")
     for _,id in ipairs(Registry.order) do
         local mode=Registry.get(id)
-        for _,method in ipairs({"canDeposit","scoreDeposit","rank","onTick","primaryBank","bankTarget","objective","winners","individualWinners","roundHint","hud","hudBank","finalStage","personalResult","resultText","finishSuccess","liveSuffix","roundGoal","sameSide","bankAdvice","botBankAdvice","botFallback","guidanceVaultName"}) do
+        for _,method in ipairs({"canDeposit","scoreDeposit","rank","onTick","primaryBank","bankTarget","objective","winners","individualWinners","roundHint","hud","hudBank","finalStage","personalResult","resultText","finishSuccess","liveSuffix","liveScore","roundGoal","sameSide","bankAdvice","botBankAdvice","botFallback","guidanceVaultName"}) do
             assert(type(mode[method])=="function",id.." missing "..method)
         end
         assert(type(mode.bankCaption)=="string" and type(mode.podiumSuffix)=="string")
         assert(mode.onTick(80,10).finalBank,"final bank tick "..id)
     end
+end
+
+-- Team and co-op rounds keep their shared score beside the hot-bank countdown.
+do
+    local Registry=require("../src/shared/ModeRegistry")
+    local Hot=require("../src/shared/HotBank")
+    local s={playing=true,inMatch=true,team="cyan",teamScores={cyan=153,gold=126},coopBank=451,coopGoal=180}
+    local teams,coop=Registry.get("teams"),Registry.get("coop")
+    local text,color=teams.liveScore(s); assert(text=="CYAN 153 : 126" and color=="cyan")
+    s.team="gold"; text,color=teams.liveScore(s); assert(text=="GOLD 126 : 153" and color=="gold")
+    local vault,vaultColor=coop.liveScore(s); assert(vault=="VAULT 451/180" and vaultColor=="coop")
+    for _,id in ipairs({"solo","vault","haul","power"}) do assert(Registry.get(id).liveScore(s)==nil,id.." has no shared score") end
+    s.inMatch=false; assert(teams.liveScore(s)==nil and coop.liveScore(s)==nil)
+    s.inMatch=true; s.playing=false; assert(teams.liveScore(s)==nil and coop.liveScore(s)==nil)
+    local line,active=Hot.hudText(72,text); assert(line=="GOLD 126 : 153 • HOT x1.5" and active)
+    line,active=Hot.hudText(70,text); assert(line=="GOLD 126 : 153 • HOT 10s" and not active)
+    line,active=Hot.hudText(8,text); assert(line=="GOLD 126 : 153" and not active)
+    assert(Hot.hudText(70)=="HOT IN 10s" and Hot.hudText(72)=="HOT x1.5 • 1s" and Hot.hudText(8)=="")
 end
 
 -- Event ballot is UTC-stable, excludes off-ballot votes, and defaults to Solo

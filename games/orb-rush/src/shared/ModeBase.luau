@@ -79,6 +79,8 @@ function Base.new(spec)
         else return M.defaultHint end
     end
     function M.hud(s) return {rank=s.playing and ("#"..s.rank.." / "..s.total) or ""} end
+    -- Score shared with other runners, shown in the header all round (nil: none).
+    function M.liveScore() return nil end
     function M.finalStage(s) return s.seconds<=10 and "FINAL BANK" or "FINAL RUSH" end
     function M.hudBank(s) return s.bank end
     function M.personalResult(personal)

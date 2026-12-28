@@ -413,8 +413,9 @@ RunService.RenderStepped:Connect(function(dt)
         dashSub.Text=({touch=cd>0 and "RECHARGE" or "READY",gamepad="X",keyboard="Q"})[InputMode.kind()]
         dashCharge.Size=UDim2.new(math.clamp(1-cd/Rules.DashCooldown,0,1),-12*math.clamp(1-cd/Rules.DashCooldown,0,1),0,3)
         local hotText,hotActive="",false
-        if state.playing then hotText,hotActive=HotBank.hudText(state.endsAt-t) end
-        HudLayout.hot(view,hotText,hotActive)
+        local score,scoreColor=ModeRegistry.get(state.mode).liveScore(state)
+        if state.playing then hotText,hotActive=HotBank.hudText(state.endsAt-t,score) end
+        HudLayout.hot(view,hotText,hotActive,score and ({cyan=cyan,gold=gold,coop=view.modeColors.coop})[scoreColor])
         local remain=math.max(0,math.ceil(state.endsAt-t))
         if state.phase=="PLAYING" or state.phase=="INTERMISSION" or state.phase=="COUNTDOWN" then timer.Text=string.format("%02d:%02d",math.floor(remain/60),remain%60) end
         timer.TextColor3=state.playing and remain<=10 and gold or white
