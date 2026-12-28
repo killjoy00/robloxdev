@@ -23,6 +23,10 @@ function M.hud(s)
     if s.inMatch then return {stage="SHARED VAULT",rank=tostring(s.coopBank or 0).."/"..tostring(s.coopGoal or 0),color="coop"} end
     return baseHud(s)
 end
+function M.liveScore(s)
+    if not s.playing or not s.inMatch then return nil end
+    return "VAULT "..(s.coopBank or 0).."/"..(s.coopGoal or 0),"coop"
+end
 function M.personalResult(personal) return "YOU CONTRIBUTED "..personal.points.." pts" end
 function M.liveSuffix(leader,teamScore,shared,goal) return "\nShared vault "..shared.." / "..goal end
 function M.resultText(best,names,teamTotals,winningTeams,shared,goal) return (M.coopWon(shared,goal) and "VAULT FILLED!" or "VAULT NOT FILLED").." • "..shared.." / "..goal end

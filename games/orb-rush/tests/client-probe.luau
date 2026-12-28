@@ -37,6 +37,15 @@ for _,size in ipairs(sizes) do
                 assert(bounds.X<=view.hotBank.Size.X.Offset,"hot countdown does not fit")
             end
         end
+        for _,score in ipairs({"CYAN 999 : 999","GOLD 999 : 999","VAULT 1999/180"}) do
+            for _,remaining in ipairs({90,75,11,5}) do
+                local text,active=__HotBank.hudText(remaining,score)
+                __HudLayout.hot(view,text,active,Color3.new(1,1,1))
+                assert(view.hotBank.Visible and not view.stage.Visible and view.hotBank.Text:sub(1,#score)==score)
+                local bounds=game:GetService("TextService"):GetTextSize(text,view.hotBank.TextSize,view.hotBank.Font,Vector2.new(10000,10000))
+                assert(bounds.X<=view.hotBank.Size.X.Offset,"shared score does not fit: "..text.." "..bounds.X)
+            end
+        end
         __HudLayout.hot(view,"",false)
         assert(view.stage.Visible)
         do

@@ -18,8 +18,14 @@ end
 function H.payout(carry,hot)
     return hot and math.floor(carry*1.5) or carry
 end
-function H.hudText(remaining)
+-- score: the live team or shared-vault score, for modes that have one. It shares
+-- this line, and keeps it once the last hot-bank window has passed.
+function H.hudText(remaining,score)
     local active,seconds=H.status(remaining)
+    if score then
+        if not seconds then return score,false end
+        return score.." • HOT "..(active and "x1.5" or math.ceil(seconds).."s"),active
+    end
     if active then return "HOT x1.5 • "..math.ceil(seconds).."s",true end
     if seconds then return "HOT IN "..math.ceil(seconds).."s",false end
     return "",false

@@ -59,6 +59,12 @@ function M.hud(s)
     if s.inMatch then return {rank=rank,stage=(s.team=="cyan" and "CYAN" or "GOLD").." • "..(s.playing and (s.seconds<=10 and "BANK" or "TEAM") or "READY"),color=s.team=="cyan" and "cyan" or "gold"} end
     return {rank=rank}
 end
+-- The runner's own team comes first and names their side.
+function M.liveScore(s)
+    if not s.playing or not s.inMatch or not s.teamScores then return nil end
+    local mine=s.team=="cyan" and "cyan" or "gold"
+    return string.upper(mine).." "..s.teamScores[mine].." : "..s.teamScores[mine=="cyan" and "gold" or "cyan"],mine
+end
 function M.finalStage(s) return (s.team=="cyan" and "CYAN" or "GOLD").." RUSH" end
 function M.liveSuffix(leader,teamScore,shared,goal) return "\nCyan "..teamScore.cyan.." : "..teamScore.gold.." Gold" end
 local baseResult=M.resultText
